@@ -142,6 +142,7 @@ enum SettingsAction {
     ToggleMuteUnfocus,
     DecFpsHud,
     IncFpsHud,
+    ToggleScreenshotMode,
     ToggleHighContrastCrosshair,
     ToggleDynamicCrosshair,
     ToggleMainHand,
@@ -225,6 +226,9 @@ struct MuteUnfocusLabel;
 
 #[derive(Component)]
 struct FpsHudLabel;
+
+#[derive(Component)]
+struct ScreenshotModeLabel;
 
 #[derive(Component)]
 struct HighContrastCrosshairLabel;
@@ -864,6 +868,25 @@ fn spawn_settings_menu(
                                     SettingsAction::DecFpsHud,
                                     SettingsAction::IncFpsHud,
                                     FpsHudLabel,
+                                    font_handle.as_ref(),
+                                );
+
+                                spawn_toggle_button(
+                                    col_acc,
+                                    SettingsAction::ToggleScreenshotMode,
+                                    format!(
+                                        "{}: {}",
+                                        loc.t("menu.settings.screenshot_mode"),
+                                        match local_config.screenshot_mode {
+                                            crate::core::ScreenshotMode::Clean => {
+                                                loc.t("screenshot.mode.clean")
+                                            }
+                                            crate::core::ScreenshotMode::Full => {
+                                                loc.t("screenshot.mode.full")
+                                            }
+                                        }
+                                    ),
+                                    ScreenshotModeLabel,
                                     font_handle.as_ref(),
                                 );
 
@@ -2782,6 +2805,9 @@ fn handle_settings_buttons(
                         hud.mode = local_config.fps_hud_mode;
                     }
                 }
+                SettingsAction::ToggleScreenshotMode => {
+                    local_config.screenshot_mode = local_config.screenshot_mode.toggle();
+                }
                 SettingsAction::ToggleHighContrastCrosshair => {
                     game_settings.high_contrast_crosshair = !game_settings.high_contrast_crosshair;
                     local_config.high_contrast_crosshair = game_settings.high_contrast_crosshair;
@@ -3442,6 +3468,7 @@ fn update_extended_settings_labels(
             Option<&UiVolLabel>,
             Option<&MuteUnfocusLabel>,
             Option<&FpsHudLabel>,
+            Option<&ScreenshotModeLabel>,
             Option<&HighContrastCrosshairLabel>,
             Option<&DynamicCrosshairLabel>,
             Option<&MainHandLabel>,
@@ -3484,6 +3511,7 @@ fn update_extended_settings_labels(
             ui_vol,
             mute_unfocus,
             fps_hud,
+            screenshot_mode,
             crosshair,
             dyn_crosshair,
             main_hand,
@@ -3547,6 +3575,15 @@ fn update_extended_settings_labels(
             );
         } else if fps_hud.is_some() {
             text.0 = format_fps_hud(local_config.fps_hud_mode, &loc);
+        } else if screenshot_mode.is_some() {
+            text.0 = format!(
+                "{}: {}",
+                loc.t("menu.settings.screenshot_mode"),
+                match local_config.screenshot_mode {
+                    crate::core::ScreenshotMode::Clean => loc.t("screenshot.mode.clean"),
+                    crate::core::ScreenshotMode::Full => loc.t("screenshot.mode.full"),
+                }
+            );
         } else if crosshair.is_some() {
             text.0 = format!(
                 "{}: {}",

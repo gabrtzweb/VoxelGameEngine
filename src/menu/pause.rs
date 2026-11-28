@@ -34,6 +34,7 @@ enum PauseMenuAction {
     Settings,
     Controls,
     WorldSession,
+    Screenshots,
     Restart,
     Quit,
     ExitGame,
@@ -194,6 +195,8 @@ fn spawn_pause_sidebar(
                         loc.map_or("Controls & Keybinds", |l| l.t("menu.pause.controls"));
                     let session_lbl =
                         loc.map_or("World & Session", |l| l.t("menu.pause.world_session"));
+                    let screenshots_lbl =
+                        loc.map_or("Screenshots", |l| l.t("menu.pause.screenshots"));
                     let restart_lbl = loc.map_or("Restart World", |l| l.t("menu.pause.restart"));
                     let quit_lbl = loc.map_or("Return to Main Menu", |l| l.t("menu.pause.quit"));
                     let exit_lbl = loc.map_or("Exit Game", |l| l.t("menu.pause.exit_game"));
@@ -221,6 +224,7 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::Settings, settings_lbl, true),
                         (PauseMenuAction::Controls, controls_lbl, true),
                         (PauseMenuAction::WorldSession, session_lbl, true),
+                        (PauseMenuAction::Screenshots, screenshots_lbl, true),
                     ] {
                         spawn_sidebar_item(sidebar, action, label, has_submenu, &make_font);
                     }
@@ -828,6 +832,11 @@ fn handle_pause_menu_buttons(
                     } else {
                         *pause_submenu = PauseSubmenu::WorldSession;
                     }
+                }
+                PauseMenuAction::Screenshots => {
+                    *pause_submenu = PauseSubmenu::None;
+                    menu_return_target.0 = MenuState::Pause;
+                    next_state.set(MenuState::Screenshots);
                 }
                 PauseMenuAction::Restart => {
                     // 1. Reset Environment to default Day 1 Noon

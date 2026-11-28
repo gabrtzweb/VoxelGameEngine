@@ -610,7 +610,7 @@ fn spawn_world_map_ui(
     let is_creative = game_mode
         .as_ref()
         .is_some_and(|m| **m == GameMode::Creative);
-    let is_adventure = terrain_generator
+    let _is_adventure = terrain_generator
         .as_deref()
         .is_some_and(|g| g.adventure_map.is_some());
     let on_str = t("map.state.on", "ON");
@@ -1138,7 +1138,7 @@ fn spawn_world_map_ui(
                             TextColor(palette::TEXT_MUTED),
                         ));
 
-                        if is_adventure {
+                        {
                             let overlay_label = t(
                                 layers.overlay_mode.loc_key(),
                                 layers.overlay_mode.fallback_label(),
@@ -1602,6 +1602,7 @@ fn handle_world_map_sidebar_buttons(
     mouse: Res<ButtonInput<MouseButton>>,
     player_query: Query<&Transform, With<Player>>,
     loc: Option<Res<Localization>>,
+    terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     mut local_config: Option<ResMut<crate::core::config::LocalConfig>>,
     mut map_state: ResMut<WorldMapState>,
     mut waypoints: ResMut<WorldWaypoints>,
@@ -1694,7 +1695,10 @@ fn handle_world_map_sidebar_buttons(
         if hovered.get() && clicked {
             match kind {
                 WorldMapLayerKind::OverlayMode => {
-                    layers.overlay_mode = layers.overlay_mode.next();
+                    let is_adventure = terrain_generator
+                        .as_deref()
+                        .is_some_and(|g| g.adventure_map.is_some());
+                    layers.overlay_mode = layers.overlay_mode.next_for_world(is_adventure);
                 }
                 WorldMapLayerKind::PlayerMarker => {
                     layers.show_player_marker = !layers.show_player_marker
@@ -2230,8 +2234,28 @@ fn sync_world_map_terrain(
     } else {
         None
     };
-    let use_atlas_overlay =
-        adv_map.is_some() && layers.overlay_mode != crate::generation::AdventureOverlayMode::Terrain;
+    let use_atlas_overlay = layers.overlay_mode != crate::generation::AdventureOverlayMode::Terrain;
+    // For Sandbox & Laboratory modes, compute a fast 225x110 (4x4 pixel cell) procedural overlay
+    // supporting Continents (BFS landmass/island grouping), Macro-Biomes, and Micro-Biomes.
+    const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 4;
+    const PROC_H: usize = (WORLD_MAP_HEIGHT as usize) / 4;
+    let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay && adv_map.is_none() {
+        terrain_generator.as_deref().map(|gen_ref| {
+            build_procedural_overlay_grid(
+                gen_ref,
+                layers.overlay_mode,
+                center,
+                zoom_x,
+                zoom,
+                half_w,
+                half_h,
+                PROC_W,
+                PROC_H,
+            )
+        })
+    } else {
+        None
+    };
 
     for py in 0..WORLD_MAP_HEIGHT {
         let raw_z = center.y + (py as f32 - half_h) / zoom;
@@ -2293,10 +2317,21 @@ fn sync_world_map_terrain(
                 };
             }
 
-            let mut color = if use_atlas_overlay
-                && let Some(rgb) =
-                    adv_map.and_then(|m| m.sample_overlay_rgb(wx, wz, layers.overlay_mode))
-            {
+            let overlay_rgb = if use_atlas_overlay {
+                if let Some(m) = adv_map {
+                    m.sample_overlay_rgb(wx, wz, layers.overlay_mode)
+                } else if let Some(ref grid) = proc_overlay {
+                    let gx = ((px as usize) / 4).min(PROC_W - 1);
+                    let gy = ((py as usize) / 4).min(PROC_H - 1);
+                    Some(grid[gy * PROC_W + gx])
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let mut color = if let Some(rgb) = overlay_rgb {
                 let mut c = if let Some(chunk) = current_chunk {
                     let pixel = chunk.get(lx, lz);
                     if pixel.voxel != Voxel::Air {
@@ -2666,7 +2701,14 @@ fn update_world_map_ui(
                                     tr(macro_b.translation_key(), macro_b.name()),
                                 ))
                             } else {
-                                None
+                                let col = g.sample_column(cursor_world_x, cursor_world_z);
+                                let micro = col.biome;
+                                let macro_b = micro.parent_macro_biome().unwrap_or_default();
+                                Some(format!(
+                                    "\n{}  •  {}",
+                                    tr(micro.translation_key(), micro.name()),
+                                    tr(macro_b.translation_key(), macro_b.name()),
+                                ))
                             }
                         })
                         .unwrap_or_default();
@@ -2716,4 +2758,206 @@ fn update_world_map_ui(
             **text = format!("Zoom: {:.2}x", safe_zoom);
         }
     }
+}
+
+/// Builds a fast coarse procedural Atlas Overlay grid (`gw x gh`, 4x4 screen px per cell)
+/// for Sandbox and Laboratory worlds supporting `Continents`, `MacroBiomes`, and `MicroBiomes`.
+fn build_procedural_overlay_grid(
+    generator: &crate::generation::TerrainGenerator,
+    mode: crate::generation::AdventureOverlayMode,
+    center: Vec2,
+    zoom_x: f32,
+    zoom_y: f32,
+    half_w: f32,
+    half_h: f32,
+    gw: usize,
+    gh: usize,
+) -> Vec<[u8; 3]> {
+    use crate::generation::{AdventureOverlayMode, MacroBiome};
+
+    let lab_map = generator.laboratory_map.as_ref();
+    let total = gw * gh;
+    let mut rgb_out = vec![[34u8, 86, 146]; total];
+
+    const CONTINENT_PALETTE: [[u8; 3]; 6] = [
+        [66, 168, 92],  // Emerald green
+        [228, 174, 58], // Warm gold
+        [214, 96, 72],  // Terracotta red
+        [72, 176, 172], // Teal jade
+        [218, 132, 58], // Amber orange
+        [142, 188, 66], // Olive chartreuse
+    ];
+    const OCEAN_RGB: [u8; 3] = [34, 86, 146];
+    const RIVER_RGB: [u8; 3] = [56, 128, 192];
+    const ISLAND_RGB: [u8; 3] = [152, 92, 206];
+
+    if mode == AdventureOverlayMode::MicroBiomes || mode == AdventureOverlayMode::MacroBiomes {
+        for gy in 0..gh {
+            let py = (gy * 4 + 2) as f32;
+            let wz = (center.y + (py - half_h) / zoom_y)
+                .clamp(-2_000_000.0, 2_000_000.0)
+                .floor() as i32;
+            for gx in 0..gw {
+                let px = (gx * 4 + 2) as f32;
+                let wx = (center.x + (px - half_w) / zoom_x)
+                    .clamp(-2_000_000.0, 2_000_000.0)
+                    .floor() as i32;
+                let (micro, macro_b) = if let Some(lab) = lab_map {
+                    lab.sample_biome_and_macro(wx, wz)
+                } else {
+                    let b = generator.sample_column(wx, wz).biome;
+                    (b, b.parent_macro_biome().unwrap_or_default())
+                };
+                rgb_out[gy * gw + gx] = if mode == AdventureOverlayMode::MicroBiomes {
+                    micro.legend_rgb()
+                } else {
+                    macro_b.legend_rgb()
+                };
+            }
+        }
+        return rgb_out;
+    }
+
+    // Continents mode:
+    // In Laboratory, color the 6 radial slices, central hub, rivers/oceans, and outer islands directly.
+    if let Some(lab) = lab_map {
+        for gy in 0..gh {
+            let py = (gy * 4 + 2) as f32;
+            let wz = (center.y + (py - half_h) / zoom_y)
+                .clamp(-2_000_000.0, 2_000_000.0)
+                .floor() as i32;
+            for gx in 0..gw {
+                let px = (gx * 4 + 2) as f32;
+                let wx = (center.x + (px - half_w) / zoom_x)
+                    .clamp(-2_000_000.0, 2_000_000.0)
+                    .floor() as i32;
+                let (_, macro_b) = lab.sample_biome_and_macro(wx, wz);
+                rgb_out[gy * gw + gx] = match macro_b {
+                    MacroBiome::Ocean | MacroBiome::CoastalSea => OCEAN_RGB,
+                    MacroBiome::RiverAndLake => RIVER_RGB,
+                    MacroBiome::CoastalIslands
+                    | MacroBiome::OceanicIslands
+                    | MacroBiome::ContinentalIslands => ISLAND_RGB,
+                    _ => {
+                        let r_sq = (wx as f32) * (wx as f32) + (wz as f32) * (wz as f32);
+                        if r_sq < 185.0 * 185.0 {
+                            [92, 196, 120]
+                        } else {
+                            let angle =
+                                (wz as f32).atan2(wx as f32).rem_euclid(std::f32::consts::TAU);
+                            let sector =
+                                ((angle / std::f32::consts::TAU) * 6.0).floor() as usize % 6;
+                            CONTINENT_PALETTE[sector]
+                        }
+                    }
+                };
+            }
+        }
+        return rgb_out;
+    }
+
+    // In Sandbox, classify cells into Ocean (0), River/Lake (1), or Dry Land (2), then run
+    // 4-connected BFS to group landmasses into Continents (>= 65 cells) vs. Islands (< 65 cells).
+    let mut cell_kind = vec![0u8; total];
+    let mut cell_wx = vec![0i32; total];
+    let mut cell_wz = vec![0i32; total];
+
+    for gy in 0..gh {
+        let py = (gy * 4 + 2) as f32;
+        let wz = (center.y + (py - half_h) / zoom_y)
+            .clamp(-2_000_000.0, 2_000_000.0)
+            .floor() as i32;
+        for gx in 0..gw {
+            let px = (gx * 4 + 2) as f32;
+            let wx = (center.x + (px - half_w) / zoom_x)
+                .clamp(-2_000_000.0, 2_000_000.0)
+                .floor() as i32;
+            let idx = gy * gw + gx;
+            cell_wx[idx] = wx;
+            cell_wz[idx] = wz;
+            let b = generator.sample_column(wx, wz).biome;
+            let mb = b.parent_macro_biome().unwrap_or_default();
+            match mb {
+                MacroBiome::Ocean | MacroBiome::CoastalSea => {
+                    cell_kind[idx] = 0;
+                    rgb_out[idx] = OCEAN_RGB;
+                }
+                MacroBiome::RiverAndLake => {
+                    cell_kind[idx] = 1;
+                    rgb_out[idx] = RIVER_RGB;
+                }
+                _ => {
+                    cell_kind[idx] = 2;
+                }
+            }
+        }
+    }
+
+    let mut visited = vec![false; total];
+    let mut queue = std::collections::VecDeque::with_capacity(512);
+    let mut comp = Vec::with_capacity(512);
+
+    for start in 0..total {
+        if cell_kind[start] != 2 || visited[start] {
+            continue;
+        }
+        visited[start] = true;
+        queue.clear();
+        comp.clear();
+        queue.push_back(start);
+
+        let mut sum_x: i64 = 0;
+        let mut sum_z: i64 = 0;
+        while let Some(cur) = queue.pop_front() {
+            comp.push(cur);
+            sum_x += cell_wx[cur] as i64;
+            sum_z += cell_wz[cur] as i64;
+            let cx = cur % gw;
+            let cy = cur / gw;
+            if cx > 0 {
+                let n = cur - 1;
+                if cell_kind[n] == 2 && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cx + 1 < gw {
+                let n = cur + 1;
+                if cell_kind[n] == 2 && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cy > 0 {
+                let n = cur - gw;
+                if cell_kind[n] == 2 && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+            if cy + 1 < gh {
+                let n = cur + gw;
+                if cell_kind[n] == 2 && !visited[n] {
+                    visited[n] = true;
+                    queue.push_back(n);
+                }
+            }
+        }
+
+        let color = if comp.len() < 65 {
+            ISLAND_RGB
+        } else {
+            let count = comp.len() as i64;
+            let mean_x = (sum_x / count).div_euclid(256);
+            let mean_z = (sum_z / count).div_euclid(256);
+            let hash =
+                (mean_x.wrapping_mul(73856093) ^ mean_z.wrapping_mul(19349663)).unsigned_abs();
+            CONTINENT_PALETTE[(hash as usize) % CONTINENT_PALETTE.len()]
+        };
+        for &idx in &comp {
+            rgb_out[idx] = color;
+        }
+    }
+
+    rgb_out
 }

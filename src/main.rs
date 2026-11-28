@@ -258,6 +258,7 @@ fn main() {
         .add_plugins(GameplayPlugin)
         .add_plugins(DevStatsPlugin)
         .add_plugins(DynamicFpsPlugin)
+        .add_plugins(voxel_game_engine::core::ScreenshotPlugin)
         .add_plugins(EngineAudioPlugin)
         .add_plugins(MapPlugin)
         .add_plugins(MenuPlugin)

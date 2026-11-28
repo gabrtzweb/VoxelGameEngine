@@ -76,6 +76,7 @@ pub enum MainMenuButtonAction {
     SelectCharacter,
     Settings,
     Controls,
+    Screenshots,
     Quit,
 }
 
@@ -530,9 +531,13 @@ fn spawn_main_menu(
                         }
 
                         // Secondary Buttons
+                        let screenshots_str = loc
+                            .as_deref()
+                            .map_or("Screenshots", |l| l.t("menu.main.screenshots"));
                         let secondary = [
                             (MainMenuButtonAction::Settings, settings_str),
                             (MainMenuButtonAction::Controls, controls_str),
+                            (MainMenuButtonAction::Screenshots, screenshots_str),
                             (MainMenuButtonAction::Quit, quit_str),
                         ];
 
@@ -1696,6 +1701,13 @@ fn handle_main_menu_action_buttons(
                     }
                     menu_return_target.0 = MenuState::MainMenu;
                     next_state.set(MenuState::Controls);
+                }
+                MainMenuButtonAction::Screenshots => {
+                    if *phase != MainMenuPhase::ActionMenu {
+                        return;
+                    }
+                    menu_return_target.0 = MenuState::MainMenu;
+                    next_state.set(MenuState::Screenshots);
                 }
                 MainMenuButtonAction::Quit => {
                     if *phase != MainMenuPhase::ActionMenu {

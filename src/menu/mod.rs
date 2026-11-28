@@ -7,6 +7,7 @@ pub mod menu_bar;
 pub mod pause;
 pub mod quests;
 pub mod race_selection;
+pub mod screenshots;
 pub mod settings;
 pub mod skills;
 pub mod theme;
@@ -43,6 +44,7 @@ pub enum MenuState {
     Quests,
     WorldMap,
     Journal,
+    Screenshots,
 }
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -327,6 +329,7 @@ impl Plugin for MenuPlugin {
                 skills::SkillsMenuPlugin,
                 quests::QuestsMenuPlugin,
                 journal::JournalMenuPlugin,
+                screenshots::ScreenshotsMenuPlugin,
                 menu_bar::MenuBarPlugin,
             ))
             .add_systems(Startup, setup_custom_cursor)
@@ -557,7 +560,7 @@ fn handle_menu_key_inputs(
             MenuState::Journal => {
                 next_state.set(MenuState::None);
             }
-            MenuState::MainMenu | MenuState::Loading => {}
+            MenuState::MainMenu | MenuState::Loading | MenuState::Screenshots => {}
         }
     }
 
@@ -838,7 +841,10 @@ fn manage_menu_time_pause(
         MenuState::None => {
             virtual_time.unpause();
         }
-        MenuState::Pause | MenuState::Settings | MenuState::Controls => match pause_mode {
+        MenuState::Pause
+        | MenuState::Settings
+        | MenuState::Controls
+        | MenuState::Screenshots => match pause_mode {
             MenuPauseMode::SystemOnly | MenuPauseMode::AllMenus => virtual_time.pause(),
             MenuPauseMode::Never => virtual_time.unpause(),
         },

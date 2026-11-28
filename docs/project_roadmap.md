@@ -209,6 +209,9 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Redesigned `src/menu/main_menu.rs` Action Phase into a 2-side layout: Left side displays title, primary `New Game` button (locked via `CharacterReady(false)` with localized hint until a character is selected), `Settings`, `Controls`, and `Quit`; Right side displays the Dark Iron Character Panel with subrace portrait, player name, subrace title, stat summary pills, and `Create Character >` / `Change Character >` routing to `MenuState::RaceSelection`.
 - [x] **World Mode Selection Screen (`Laboratory`, `Sandbox`, `Adventure`)**:
   - Added `MainMenuPhase::NewGameModeSelect` and `SelectedWorldMode` in `src/menu/main_menu.rs` with three Dark Iron cards presenting **Laboratory** (compact radial 78-biome showcase atlas, Creative default), **Sandbox World** (infinite procedurally generated world with random seeds), and **Adventure Mode** (bounded handcrafted map), complete with EN/PT-BR localization and `ESC` / Back navigation.
+- [x] **Screenshot Capture (`F9`) & In-Game Screenshots Gallery (`src/core/screenshot.rs`, `src/menu/screenshots.rs`)**:
+  - Added rebindable `InputAction::Screenshot` (`F9`) saving timestamped PNGs to `Pictures/VoxelEngine` with `Clean (No HUD)` and `Full (With HUD)` modes in *Settings → Accessibility & UI*, shutter flash feedback, and a centered save toast.
+  - Built a Dark Iron Screenshots Gallery accessible from both the Main Menu (below *Controls*) and System Menu (below *World & Session*) featuring thumbnail grid, multi-select batch delete, quick individual delete, full-size preview lightbox, and *Open Folder*.
 - [ ] **Future Main Menu Expansions**:
   - Live 3D voxel character preview render on the Main Menu, multi-character roster slots, and saved world / Continue list.
 

@@ -753,6 +753,28 @@ pub struct LocalConfig {
     /// Preload the full Adventure World Map immediately on world entry without needing to explore.
     #[serde(default)]
     pub preload_full_world_map: bool,
+
+    /// Screenshot capture mode (`Clean` hides gameplay HUD; `Full` includes HUD).
+    #[serde(default)]
+    pub screenshot_mode: ScreenshotMode,
+}
+
+/// Controls whether in-game screenshots hide gameplay HUD (`Clean`) or capture everything (`Full`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScreenshotMode {
+    #[default]
+    Clean,
+    Full,
+}
+
+impl ScreenshotMode {
+    pub fn toggle(self) -> Self {
+        match self {
+            Self::Clean => Self::Full,
+            Self::Full => Self::Clean,
+        }
+    }
 }
 
 fn default_coated_textures() -> CoatedTextureMode {
@@ -1098,6 +1120,7 @@ impl Default for LocalConfig {
             dynamic_lighting: default_dynamic_lighting(),
             show_undiscovered_compendium: false,
             preload_full_world_map: false,
+            screenshot_mode: ScreenshotMode::Clean,
         }
     }
 }

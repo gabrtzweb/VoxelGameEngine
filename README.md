@@ -140,6 +140,7 @@ src/
 │   ├── mod.rs
 │   ├── noise.rs
 │   ├── render_scale.rs
+│   ├── screenshots.rs
 │   ├── ui_scale.rs
 │   ├── window_aspect.rs
 │   └── window_clip.rs
@@ -220,6 +221,7 @@ src/
 │   ├── pause.rs
 │   ├── quests.rs
 │   ├── race_selection.rs
+│   ├── screenshots.rs
 │   ├── settings.rs
 │   ├── skills.rs
 │   └── theme.rs

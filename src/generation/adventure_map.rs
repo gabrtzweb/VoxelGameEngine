@@ -334,6 +334,19 @@ impl AdventureOverlayMode {
         }
     }
 
+    pub fn next_for_world(self, is_adventure: bool) -> Self {
+        if is_adventure {
+            self.next()
+        } else {
+            match self {
+                Self::Terrain => Self::Continents,
+                Self::Continents | Self::Regions => Self::MacroBiomes,
+                Self::MacroBiomes => Self::MicroBiomes,
+                Self::MicroBiomes => Self::Terrain,
+            }
+        }
+    }
+
     pub fn loc_key(self) -> &'static str {
         match self {
             Self::Terrain => "map.overlay.terrain",

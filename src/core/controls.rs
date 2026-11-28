@@ -33,6 +33,7 @@ pub enum InputAction {
     WorldMap,
     MenuTabPrev,
     MenuTabNext,
+    Screenshot,
 
     // Hotbar Quick Slots
     Hotbar1,
@@ -79,6 +80,7 @@ impl InputAction {
         InputAction::WorldMap,
         InputAction::MenuTabPrev,
         InputAction::MenuTabNext,
+        InputAction::Screenshot,
         InputAction::Hotbar1,
         InputAction::Hotbar2,
         InputAction::Hotbar3,
@@ -116,7 +118,8 @@ impl InputAction {
             | Self::Quests
             | Self::WorldMap
             | Self::MenuTabPrev
-            | Self::MenuTabNext => ActionCategory::Interfaces,
+            | Self::MenuTabNext
+            | Self::Screenshot => ActionCategory::Interfaces,
 
             Self::Hotbar1
             | Self::Hotbar2
@@ -157,6 +160,7 @@ impl InputAction {
             Self::WorldMap => "controls.action.world_map",
             Self::MenuTabPrev => "controls.action.tab_prev",
             Self::MenuTabNext => "controls.action.tab_next",
+            Self::Screenshot => "controls.action.screenshot",
 
             Self::Hotbar1 => "controls.action.hotbar_1",
             Self::Hotbar2 => "controls.action.hotbar_2",
@@ -197,6 +201,7 @@ impl InputAction {
             Self::WorldMap => "world_map",
             Self::MenuTabPrev => "menu_tab_prev",
             Self::MenuTabNext => "menu_tab_next",
+            Self::Screenshot => "screenshot",
 
             Self::Hotbar1 => "hotbar_1",
             Self::Hotbar2 => "hotbar_2",
@@ -237,6 +242,7 @@ impl InputAction {
             "world_map" => Some(Self::WorldMap),
             "menu_tab_prev" => Some(Self::MenuTabPrev),
             "menu_tab_next" => Some(Self::MenuTabNext),
+            "screenshot" => Some(Self::Screenshot),
 
             "hotbar_1" => Some(Self::Hotbar1),
             "hotbar_2" => Some(Self::Hotbar2),
@@ -542,6 +548,7 @@ impl Default for ControlSettings {
         bindings.insert(InputAction::WorldMap, InputBinding::Key(KeyCode::KeyM));
         bindings.insert(InputAction::MenuTabPrev, InputBinding::Key(KeyCode::KeyQ));
         bindings.insert(InputAction::MenuTabNext, InputBinding::Key(KeyCode::KeyE));
+        bindings.insert(InputAction::Screenshot, InputBinding::Key(KeyCode::F9));
 
         // Hotbar
         bindings.insert(InputAction::Hotbar1, InputBinding::Key(KeyCode::Digit1));
