@@ -11,7 +11,7 @@ use crate::{
     player::{CharacterRace, CharacterReady, CharacterSubrace, SelectedRace, SelectedSubrace},
 };
 
-use super::{MenuBackdrop, MenuState, ThemedButton, main_menu::MainMenuPhase, theme::palette};
+use super::{MenuState, ThemedButton, main_menu::MainMenuPhase, theme::palette};
 
 #[derive(Component)]
 pub struct RaceSelectionRoot;
@@ -102,7 +102,6 @@ fn spawn_race_selection_menu(
     commands
         .spawn((
             RaceSelectionRoot,
-            MenuBackdrop,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0.0),
@@ -112,156 +111,129 @@ fn spawn_race_selection_menu(
                 width: percent(100.0),
                 height: percent(100.0),
                 display: Display::Flex,
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
+                flex_direction: FlexDirection::Column,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Stretch,
+                padding: UiRect::axes(px(28.0), px(22.0)),
+                row_gap: px(14.0),
                 ..default()
             },
             ZIndex(300),
         ))
-        .with_children(|backdrop| {
-            // Live 3D Campfire Diorama renders directly behind Create Character!
-            backdrop.spawn((
+        .with_children(|root| {
+            // Top Floating Title Header (unobtrusive so the 3D hero & campfire shine in the center!)
+            root.spawn((
                 Pickable::IGNORE,
                 Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(0.0),
                     width: percent(100.0),
-                    height: percent(100.0),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: px(2.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.58)),
-                ZIndex(1),
-            ));
+            ))
+            .with_children(|header| {
+                header.spawn((
+                    Pickable::IGNORE,
+                    Text::new(title_str),
+                    make_text_font(font_handle.as_ref(), 26.0),
+                    TextColor(palette::TEXT_ACCENT),
+                    text_shadow_default(),
+                ));
+                header.spawn((
+                    Pickable::IGNORE,
+                    Text::new(subtitle_str),
+                    make_text_font(font_handle.as_ref(), 13.0),
+                    TextColor(palette::TEXT_MUTED),
+                    text_shadow_default(),
+                ));
+            });
 
-            backdrop
-                .spawn((
-                    Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Stretch,
-                        justify_content: JustifyContent::SpaceBetween,
-                        width: px(1080.0),
-                        max_width: percent(94.0),
-                        padding: UiRect::axes(px(28.0), px(24.0)),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        row_gap: px(18.0),
-                        ..default()
-                    },
-                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                    BackgroundColor(palette::DRAWER_COL1_BG),
-                    ZIndex(10),
-                ))
-                .with_children(|card| {
-                    // Header
-                    card.spawn((
-                        Pickable::IGNORE,
-                        Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Column,
-                            align_items: AlignItems::Center,
-                            row_gap: px(4.0),
-                            padding: UiRect::bottom(px(14.0)),
-                            border: UiRect::bottom(px(1.0)),
-                            ..default()
-                        },
-                        BorderColor::all(palette::DRAWER_DIVIDER),
-                    ))
-                    .with_children(|header| {
-                        header.spawn((
-                            Pickable::IGNORE,
-                            Text::new(title_str),
-                            make_text_font(font_handle.as_ref(), 24.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                            text_shadow_default(),
-                        ));
+            // Split Left / Open Center / Right Body
+            root.spawn((
+                RaceColumnsContainer,
+                Node {
+                    flex_grow: 1.0,
+                    min_height: px(0.0),
+                    width: percent(100.0),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::Stretch,
+                    ..default()
+                },
+            ))
+            .with_children(|cols| {
+                spawn_three_columns(
+                    cols,
+                    current_subrace,
+                    &asset_server,
+                    loc.as_deref(),
+                    font_handle.as_ref(),
+                );
+            });
 
-                        header.spawn((
-                            Pickable::IGNORE,
-                            Text::new(subtitle_str),
-                            make_text_font(font_handle.as_ref(), 13.0),
-                            TextColor(palette::TEXT_MUTED),
-                            text_shadow_default(),
-                        ));
-                    });
+            // Floating Bottom Footer: Back (bottom-left) & Confirm (bottom-right), center 100% open!
+            root.spawn(Node {
+                width: percent(100.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_children(|bottom| {
+                let actions = [
+                    (RaceMenuAction::Back, back_str, false),
+                    (RaceMenuAction::Confirm, confirm_str, true),
+                ];
 
-                    // 3-Column Body
-                    card.spawn((
-                        RaceColumnsContainer,
-                        Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Stretch,
-                            width: percent(100.0),
-                            column_gap: px(18.0),
-                            min_height: px(420.0),
-                            ..default()
-                        },
-                    ))
-                    .with_children(|cols| {
-                        spawn_three_columns(
-                            cols,
-                            current_subrace,
-                            &asset_server,
-                            loc.as_deref(),
-                            font_handle.as_ref(),
-                        );
-                    });
-
-                    // Footer: Back & Confirm
-                    card.spawn((
-                        Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            padding: UiRect::top(px(14.0)),
-                            border: UiRect::top(px(1.0)),
-                            ..default()
-                        },
-                        BorderColor::all(palette::DRAWER_DIVIDER),
-                    ))
-                    .with_children(|bottom| {
-                        let actions = [
-                            (RaceMenuAction::Back, back_str),
-                            (RaceMenuAction::Confirm, confirm_str),
-                        ];
-
-                        for (action, label) in actions {
-                            let theme = ThemedButton::default();
-                            bottom
-                                .spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    action,
-                                    theme,
-                                    BackgroundColor(theme.normal_bg),
-                                    BorderColor::all(theme.normal_border),
-                                    Node {
-                                        width: px(200.0),
-                                        height: px(44.0),
-                                        display: Display::Flex,
-                                        align_items: AlignItems::Center,
-                                        justify_content: JustifyContent::Center,
-                                        border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(5.0)),
-                                        ..default()
-                                    },
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        Pickable::IGNORE,
-                                        RaceActionButtonLabel,
-                                        Text::new(label),
-                                        make_text_font(font_handle.as_ref(), 16.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                        text_shadow_default(),
-                                    ));
-                                });
-                        }
-                    });
-                });
+                for (action, label, is_primary) in actions {
+                    let theme = ThemedButton::default();
+                    bottom
+                        .spawn((
+                            Button,
+                            Hovered::default(),
+                            action,
+                            theme,
+                            BackgroundColor(if is_primary {
+                                palette::BTN_HOVER_BG
+                            } else {
+                                Color::srgba(0.06, 0.07, 0.10, 0.88)
+                            }),
+                            BorderColor::all(if is_primary {
+                                palette::ACCENT_LINE
+                            } else {
+                                theme.normal_border
+                            }),
+                            Node {
+                                width: px(220.0),
+                                height: px(46.0),
+                                display: Display::Flex,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                border: UiRect::all(px(1.5)),
+                                border_radius: BorderRadius::all(px(5.0)),
+                                ..default()
+                            },
+                        ))
+                        .with_children(|btn| {
+                            btn.spawn((
+                                Pickable::IGNORE,
+                                RaceActionButtonLabel,
+                                Text::new(label),
+                                make_text_font(font_handle.as_ref(), 16.0),
+                                TextColor(if is_primary {
+                                    palette::TEXT_ACCENT
+                                } else {
+                                    palette::TEXT_PRIMARY
+                                }),
+                                text_shadow_default(),
+                            ));
+                        });
+                }
+            });
         });
 }
 
@@ -279,141 +251,144 @@ fn spawn_three_columns(
     let attrs_lbl = loc.map_or("ATTRIBUTES", |l| l.t("menu.race_selection.attributes"));
     let traits_lbl = loc.map_or("RACIAL TRAITS", |l| l.t("menu.race_selection.traits"));
 
-    // Column 1: Core Races (Human, Elf, Dwarf)
+    let panel_bg = Color::srgba(0.055, 0.063, 0.088, 0.88);
+
+    // LEFT PANEL: Core Race + Race Lore + Subrace Selection
     cols.spawn((
         Node {
-            width: px(230.0),
-            min_width: px(230.0),
+            width: px(360.0),
+            min_width: px(330.0),
+            max_height: percent(100.0),
             flex_shrink: 0.0,
             display: Display::Flex,
             flex_direction: FlexDirection::Column,
-            row_gap: px(10.0),
-            padding: UiRect::right(px(16.0)),
-            border: UiRect::right(px(1.0)),
+            row_gap: px(12.0),
+            padding: UiRect::all(px(18.0)),
+            border: UiRect::all(px(1.5)),
+            border_radius: BorderRadius::all(px(8.0)),
+            overflow: Overflow::scroll_y(),
             ..default()
         },
-        BorderColor::all(palette::DRAWER_DIVIDER),
+        BackgroundColor(panel_bg),
+        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
     ))
-    .with_children(|col1| {
-        col1.spawn((
+    .with_children(|left_panel| {
+        left_panel.spawn((
             Pickable::IGNORE,
             Text::new(select_race_lbl.to_uppercase()),
             make_text_font(font_handle, 12.0),
             TextColor(palette::TEXT_MUTED),
         ));
 
-        for race in CharacterRace::PLAYABLE {
-            let is_selected = race == active_race;
-            let icon = asset_server.load(race.icon_asset_path());
-            let name = race.display_name(loc);
+        // Compact 3-button horizontal row for Human / Elf / Dwarf (BG3-style!)
+        left_panel
+            .spawn(Node {
+                width: percent(100.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                column_gap: px(8.0),
+                ..default()
+            })
+            .with_children(|race_row| {
+                for race in CharacterRace::PLAYABLE {
+                    let is_selected = race == active_race;
+                    let icon = asset_server.load(race.icon_asset_path());
+                    let name = race.display_name(loc);
 
-            let (bg, border) = if is_selected {
-                (palette::BTN_HOVER_BG, palette::ACCENT_LINE)
-            } else {
-                (palette::PANEL_INNER_BG, palette::PANEL_BORDER_SUBTLE)
-            };
-
-            col1.spawn((
-                Button,
-                Hovered::default(),
-                CoreRaceCardButton(race),
-                Node {
-                    width: percent(100.0),
-                    padding: UiRect::axes(px(14.0), px(12.0)),
-                    border: UiRect::all(px(1.5)),
-                    border_radius: BorderRadius::all(px(6.0)),
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(12.0),
-                    ..default()
-                },
-                BackgroundColor(bg),
-                BorderColor::all(border),
-            ))
-            .with_children(|card| {
-                card.spawn((
-                    Pickable::IGNORE,
-                    ImageNode {
-                        image: icon,
-                        image_mode: NodeImageMode::Stretch,
-                        ..default()
-                    },
-                    Node {
-                        width: px(36.0),
-                        height: px(36.0),
-                        flex_shrink: 0.0,
-                        ..default()
-                    },
-                ));
-
-                card.spawn((
-                    Pickable::IGNORE,
-                    CoreRaceCardLabel,
-                    Text::new(name),
-                    make_text_font(font_handle, 15.0),
-                    TextColor(if is_selected {
-                        palette::TEXT_ACCENT
+                    let (bg, border) = if is_selected {
+                        (palette::BTN_HOVER_BG, palette::ACCENT_LINE)
                     } else {
-                        palette::TEXT_PRIMARY
-                    }),
-                    text_shadow_default(),
-                ));
-            });
-        }
-    });
+                        (palette::PANEL_INNER_BG, palette::PANEL_BORDER_SUBTLE)
+                    };
 
-    // Column 2: Active Core Race Lore + Subraces
-    cols.spawn((
-        Node {
-            width: px(290.0),
-            min_width: px(290.0),
-            flex_shrink: 0.0,
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            row_gap: px(12.0),
-            padding: UiRect::right(px(16.0)),
-            border: UiRect::right(px(1.0)),
-            ..default()
-        },
-        BorderColor::all(palette::DRAWER_DIVIDER),
-    ))
-    .with_children(|col2| {
+                    race_row
+                        .spawn((
+                            Button,
+                            Hovered::default(),
+                            CoreRaceCardButton(race),
+                            Node {
+                                flex_grow: 1.0,
+                                padding: UiRect::axes(px(8.0), px(10.0)),
+                                border: UiRect::all(px(1.5)),
+                                border_radius: BorderRadius::all(px(6.0)),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                row_gap: px(6.0),
+                                ..default()
+                            },
+                            BackgroundColor(bg),
+                            BorderColor::all(border),
+                        ))
+                        .with_children(|card| {
+                            card.spawn((
+                                Pickable::IGNORE,
+                                ImageNode {
+                                    image: icon,
+                                    image_mode: NodeImageMode::Stretch,
+                                    ..default()
+                                },
+                                Node {
+                                    width: px(42.0),
+                                    height: px(42.0),
+                                    flex_shrink: 0.0,
+                                    ..default()
+                                },
+                            ));
+
+                            card.spawn((
+                                Pickable::IGNORE,
+                                CoreRaceCardLabel,
+                                Text::new(name),
+                                make_text_font(font_handle, 14.0),
+                                TextColor(if is_selected {
+                                    palette::TEXT_ACCENT
+                                } else {
+                                    palette::TEXT_PRIMARY
+                                }),
+                                text_shadow_default(),
+                            ));
+                        });
+                }
+            });
+
         let race_name = active_race.display_name(loc);
         let race_desc = loc.map_or("", |l| l.t(active_race.desc_key()));
 
         // Core race lore card
-        col2.spawn((
-            Pickable::IGNORE,
-            Node {
-                width: percent(100.0),
-                padding: UiRect::all(px(12.0)),
-                border: UiRect::all(px(1.0)),
-                border_radius: BorderRadius::all(px(6.0)),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Column,
-                row_gap: px(6.0),
-                ..default()
-            },
-            BackgroundColor(palette::PANEL_INNER_BG),
-            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-        ))
-        .with_children(|lore| {
-            lore.spawn((
+        left_panel
+            .spawn((
                 Pickable::IGNORE,
-                Text::new(race_name.to_uppercase()),
-                make_text_font(font_handle, 13.0),
-                TextColor(palette::TEXT_ACCENT),
-            ));
-            lore.spawn((
-                Pickable::IGNORE,
-                Text::new(race_desc),
-                make_text_font(font_handle, 12.0),
-                TextColor(palette::TEXT_MUTED),
-            ));
-        });
+                Node {
+                    width: percent(100.0),
+                    padding: UiRect::all(px(12.0)),
+                    border: UiRect::all(px(1.0)),
+                    border_radius: BorderRadius::all(px(6.0)),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(5.0),
+                    ..default()
+                },
+                BackgroundColor(palette::PANEL_INNER_BG),
+                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+            ))
+            .with_children(|lore| {
+                lore.spawn((
+                    Pickable::IGNORE,
+                    Text::new(race_name.to_uppercase()),
+                    make_text_font(font_handle, 13.0),
+                    TextColor(palette::TEXT_ACCENT),
+                ));
+                lore.spawn((
+                    Pickable::IGNORE,
+                    Text::new(race_desc),
+                    make_text_font(font_handle, 12.0),
+                    TextColor(palette::TEXT_MUTED),
+                ));
+            });
 
-        col2.spawn((
+        left_panel.spawn((
             Pickable::IGNORE,
             Text::new(select_subrace_lbl.to_uppercase()),
             make_text_font(font_handle, 12.0),
@@ -435,65 +410,76 @@ fn spawn_three_columns(
                 (palette::PANEL_INNER_BG, palette::PANEL_BORDER_SUBTLE)
             };
 
-            col2.spawn((
-                Button,
-                Hovered::default(),
-                SubraceCardButton(subrace),
-                Node {
-                    width: percent(100.0),
-                    padding: UiRect::axes(px(14.0), px(12.0)),
-                    border: UiRect::all(px(1.5)),
-                    border_radius: BorderRadius::all(px(6.0)),
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(12.0),
-                    ..default()
-                },
-                BackgroundColor(bg),
-                BorderColor::all(border),
-            ))
-            .with_children(|card| {
-                card.spawn((
-                    Pickable::IGNORE,
-                    ImageNode {
-                        image: icon,
-                        image_mode: NodeImageMode::Stretch,
-                        ..default()
-                    },
+            left_panel
+                .spawn((
+                    Button,
+                    Hovered::default(),
+                    SubraceCardButton(subrace),
                     Node {
-                        width: px(40.0),
-                        height: px(40.0),
-                        flex_shrink: 0.0,
+                        width: percent(100.0),
+                        padding: UiRect::axes(px(14.0), px(10.0)),
+                        border: UiRect::all(px(1.5)),
+                        border_radius: BorderRadius::all(px(6.0)),
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(12.0),
                         ..default()
                     },
-                ));
+                    BackgroundColor(bg),
+                    BorderColor::all(border),
+                ))
+                .with_children(|card| {
+                    card.spawn((
+                        Pickable::IGNORE,
+                        ImageNode {
+                            image: icon,
+                            image_mode: NodeImageMode::Stretch,
+                            ..default()
+                        },
+                        Node {
+                            width: px(38.0),
+                            height: px(38.0),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
 
-                card.spawn((
-                    Pickable::IGNORE,
-                    SubraceCardLabel,
-                    Text::new(name),
-                    make_text_font(font_handle, 15.0),
-                    TextColor(if is_selected {
-                        palette::TEXT_ACCENT
-                    } else {
-                        palette::TEXT_PRIMARY
-                    }),
-                    text_shadow_default(),
-                ));
-            });
+                    card.spawn((
+                        Pickable::IGNORE,
+                        SubraceCardLabel,
+                        Text::new(name),
+                        make_text_font(font_handle, 15.0),
+                        TextColor(if is_selected {
+                            palette::TEXT_ACCENT
+                        } else {
+                            palette::TEXT_PRIMARY
+                        }),
+                        text_shadow_default(),
+                    ));
+                });
         }
     });
 
-    // Column 3: Selected Subrace Details, Attributes & Traits
-    cols.spawn(Node {
-        flex_grow: 1.0,
-        min_width: px(360.0),
-        display: Display::Flex,
-        flex_direction: FlexDirection::Column,
-        row_gap: px(14.0),
-        ..default()
-    })
+    // RIGHT PANEL: Selected Subrace Details, Attributes & Traits (Center stays 100% open!)
+    cols.spawn((
+        Node {
+            width: px(400.0),
+            min_width: px(360.0),
+            max_height: percent(100.0),
+            flex_shrink: 0.0,
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            row_gap: px(12.0),
+            padding: UiRect::all(px(18.0)),
+            border: UiRect::all(px(1.5)),
+            border_radius: BorderRadius::all(px(8.0)),
+            overflow: Overflow::scroll_y(),
+            ..default()
+        },
+        BackgroundColor(panel_bg),
+        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+    ))
     .with_children(|col3| {
         let sub_icon = asset_server.load(current_subrace.icon_asset_path());
         let sub_name = current_subrace.display_name(loc);

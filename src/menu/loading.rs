@@ -38,6 +38,7 @@ pub struct LoadingState {
     pub min_duration: f32,
     pub max_duration: f32,
     pub is_complete: bool,
+    pub return_cleanup_done: bool,
     pub current_tip_idx: usize,
     pub tip_cycle_timer: f32,
 }
@@ -53,11 +54,22 @@ impl Default for LoadingState {
             min_duration: 0.5,
             max_duration: 8.0,
             is_complete: false,
+            return_cleanup_done: false,
             current_tip_idx: random_loading_tip(),
             tip_cycle_timer: 0.0,
         }
     }
 }
+
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LoadingPurpose {
+    #[default]
+    EnteringWorld,
+    ReturningToMainMenu,
+}
+
+#[derive(Resource, Default)]
+struct LoadingBackgroundCache(Vec<Handle<Image>>);
 
 #[derive(Component)]
 pub struct LoadingScreenRoot;
@@ -82,6 +94,9 @@ pub struct LoadingScreenPlugin;
 impl Plugin for LoadingScreenPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LoadingState>()
+            .init_resource::<LoadingPurpose>()
+            .init_resource::<LoadingBackgroundCache>()
+            .add_systems(Startup, preload_loading_backgrounds)
             .add_systems(OnEnter(MenuState::Loading), spawn_loading_screen)
             .add_systems(OnExit(MenuState::Loading), despawn_loading_screen)
             .add_systems(
@@ -97,15 +112,54 @@ impl Plugin for LoadingScreenPlugin {
     }
 }
 
+const LOADING_BG_PATHS: [&str; 6] = [
+    "textures/interfaces/loading/loading_bg_01.png",
+    "textures/interfaces/loading/loading_bg_02.png",
+    "textures/interfaces/loading/loading_bg_03.png",
+    "textures/interfaces/loading/loading_bg_04.png",
+    "textures/interfaces/loading/loading_bg_05.png",
+    "textures/interfaces/loading/loading_bg_06.png",
+];
+
+fn preload_loading_backgrounds(
+    asset_server: Res<AssetServer>,
+    mut cache: ResMut<LoadingBackgroundCache>,
+) {
+    cache.0 = LOADING_BG_PATHS
+        .iter()
+        .map(|path| asset_server.load(*path))
+        .collect();
+}
+
 fn spawn_loading_screen(
     mut commands: Commands,
-    _asset_server: Res<AssetServer>,
+    asset_server: Res<AssetServer>,
+    bg_cache: Res<LoadingBackgroundCache>,
+    purpose: Res<LoadingPurpose>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
     mut loading_state: ResMut<LoadingState>,
+    mut last_bg_idx: Local<Option<usize>>,
 ) {
     *loading_state = LoadingState::default();
+    if *purpose == LoadingPurpose::ReturningToMainMenu {
+        loading_state.min_duration = 0.55;
+    }
     let initial_tip = loading_state.current_tip_idx;
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0usize, |d| d.subsec_nanos() as usize);
+    let mut bg_idx = (nanos.wrapping_mul(2654435761) >> 12) % LOADING_BG_PATHS.len();
+    if Some(bg_idx) == *last_bg_idx {
+        bg_idx = (bg_idx + 1) % LOADING_BG_PATHS.len();
+    }
+    *last_bg_idx = Some(bg_idx);
+    let bg_texture: Handle<Image> = bg_cache
+        .0
+        .get(bg_idx)
+        .cloned()
+        .unwrap_or_else(|| asset_server.load(LOADING_BG_PATHS[bg_idx]));
 
     let font_handle = app_font.map(|f| f.source());
 
@@ -126,12 +180,18 @@ fn spawn_loading_screen(
     let version_str = loc
         .as_ref()
         .map_or("Alpha 0.1.0", |l| l.t("menu.main.version"));
-    let loading_header_str = loc
-        .as_ref()
-        .map_or("LOADING WORLD...", |l| l.t("menu.loading.title"));
-    let initial_status_str = loc
-        .as_ref()
-        .map_or("Generating terrain...", |l| l.t("menu.loading.generating"));
+    let loading_header_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
+        "RETURNING TO MAIN MENU..."
+    } else {
+        loc.as_ref()
+            .map_or("LOADING WORLD...", |l| l.t("menu.loading.title"))
+    };
+    let initial_status_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
+        "Unloading world & preparing camp..."
+    } else {
+        loc.as_ref()
+            .map_or("Generating terrain...", |l| l.t("menu.loading.generating"))
+    };
 
     let tip_key = format!("menu.loading.tip_{initial_tip}");
     let tip_str = loc.as_ref().map_or(
@@ -142,6 +202,7 @@ fn spawn_loading_screen(
     commands
         .spawn((
             LoadingScreenRoot,
+            BackgroundColor(Color::srgb(0.03, 0.04, 0.06)),
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0.0),
@@ -160,9 +221,13 @@ fn spawn_loading_screen(
             ZIndex(350),
         ))
         .with_children(|root| {
-            // Clean Dark Iron background during world generation
+            // Randomized blurred in-game scenic screenshot background
             root.spawn((
-                BackgroundColor(Color::srgb(0.05, 0.06, 0.09)),
+                ImageNode {
+                    image: bg_texture,
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
                 Node {
                     position_type: PositionType::Absolute,
                     left: px(0.0),
@@ -174,7 +239,7 @@ fn spawn_loading_screen(
                 ZIndex(0),
             ));
 
-            // Atmospheric Vignette & Contrast Overlay
+            // Atmospheric Dimming & Contrast Overlay
             root.spawn((
                 Node {
                     position_type: PositionType::Absolute,
@@ -184,7 +249,7 @@ fn spawn_loading_screen(
                     height: percent(100.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.01, 0.02, 0.03, 0.58)),
+                BackgroundColor(Color::srgba(0.01, 0.02, 0.03, 0.44)),
                 ZIndex(1),
             ));
 
@@ -347,7 +412,10 @@ fn despawn_loading_screen(mut commands: Commands, query: Query<Entity, With<Load
 }
 
 fn update_loading_progress(
+    mut commands: Commands,
     time: Res<Time<Real>>,
+    purpose: Res<LoadingPurpose>,
+    diorama: Option<Res<super::diorama::MenuDioramaState>>,
     mut loading_state: ResMut<LoadingState>,
     streaming_state: Res<ChunkStreamingState>,
     world: Res<VoxelWorld>,
@@ -357,6 +425,101 @@ fn update_loading_progress(
 ) {
     let dt = time.delta_secs();
     loading_state.elapsed_time += dt;
+
+    if *purpose == LoadingPurpose::ReturningToMainMenu {
+        // Perform the heavy world/mesh/session teardown ONLY after the opaque Loading Screen
+        // has rendered for at least 1 frame (elapsed_time >= 0.03s) so zero void frame is ever visible!
+        if !loading_state.return_cleanup_done && loading_state.elapsed_time >= 0.03 {
+            loading_state.return_cleanup_done = true;
+            commands.queue(|w: &mut World| {
+                if let Some(mut session) = w.get_resource_mut::<crate::world::WorldSession>() {
+                    session.is_active = false;
+                }
+                if let Some(mut vw) = w.get_resource_mut::<VoxelWorld>() {
+                    vw.clear();
+                }
+                if let Some(mut mods) =
+                    w.get_resource_mut::<crate::world::WorldModificationStore>()
+                {
+                    mods.clear();
+                }
+                if let Some(mut cache) = w.get_resource_mut::<crate::map::cache::MapCache>() {
+                    cache.clear();
+                }
+                // Despawn chunk & LOD render entities
+                let mut cmd_queue = bevy::ecs::world::CommandQueue::default();
+                if let Some(mut mesh_reg) =
+                    w.remove_resource::<crate::meshing::ChunkMeshRegistry>()
+                {
+                    let mut cmds = Commands::new(&mut cmd_queue, w);
+                    mesh_reg.clear(&mut cmds);
+                    cmd_queue.apply(w);
+                    w.insert_resource(mesh_reg);
+                }
+                if let Some(mut lod_reg) =
+                    w.remove_resource::<crate::meshing::LodMeshRegistry>()
+                {
+                    let mut cmds = Commands::new(&mut cmd_queue, w);
+                    lod_reg.clear(&mut cmds);
+                    cmd_queue.apply(w);
+                    w.insert_resource(lod_reg);
+                }
+
+                if let Some(mut st) = w.get_resource_mut::<ChunkStreamingState>() {
+                    *st = ChunkStreamingState::default();
+                }
+                if let Some(mut q) = w.get_resource_mut::<ChunkStreamingQueues>() {
+                    *q = ChunkStreamingQueues::default();
+                }
+                if let Some(mut env) =
+                    w.get_resource_mut::<crate::environment::EnvironmentState>()
+                {
+                    *env = crate::environment::EnvironmentState::default();
+                }
+                if let Some(mut weather) =
+                    w.get_resource_mut::<crate::environment::weather::WeatherManager>()
+                {
+                    *weather = crate::environment::weather::WeatherManager::default();
+                }
+                if let Some(mut lightning) =
+                    w.get_resource_mut::<crate::environment::weather::LightningState>()
+                {
+                    *lightning = crate::environment::weather::LightningState::default();
+                }
+                if let Some(mut wind) =
+                    w.get_resource_mut::<crate::environment::weather::WindState>()
+                {
+                    *wind = crate::environment::weather::WindState::default();
+                }
+                if let Some(mut pool) =
+                    w.get_resource_mut::<crate::environment::particles::WorldParticlePool>()
+                {
+                    pool.clear();
+                }
+                if let Some(mut hb) = w.get_resource_mut::<crate::player::hotbar::Hotbar>() {
+                    *hb = crate::player::hotbar::Hotbar::default();
+                }
+                if let Some(mut inv) = w.get_resource_mut::<crate::player::PlayerInventory>() {
+                    *inv = crate::player::PlayerInventory::default();
+                }
+                if let Some(mut sel) = w.get_resource_mut::<crate::gameplay::SelectedVoxel>() {
+                    sel.0 = None;
+                }
+            });
+        }
+
+        let diorama_ready = loading_state.return_cleanup_done && diorama.is_none_or(|d| d.loaded);
+        let t = (loading_state.elapsed_time / loading_state.min_duration.max(0.25)).clamp(0.0, 1.0);
+        loading_state.target_progress = if diorama_ready { t } else { t.min(0.85) };
+        let smooth = 1.0 - (-10.0 * dt).exp();
+        loading_state.display_progress +=
+            (loading_state.target_progress - loading_state.display_progress) * smooth;
+        if diorama_ready && loading_state.elapsed_time >= loading_state.min_duration {
+            loading_state.display_progress = 1.0;
+            loading_state.is_complete = true;
+        }
+        return;
+    }
 
     let total_desired = streaming_state.desired_chunks.len();
     if total_desired == 0 {
@@ -501,12 +664,21 @@ fn animate_loading_ui(
 
 fn check_loading_transition(
     mut next_state: ResMut<NextState<MenuState>>,
+    mut purpose: ResMut<LoadingPurpose>,
     loading_state: Res<LoadingState>,
 ) {
     if loading_state.is_complete
         && loading_state.elapsed_time >= loading_state.min_duration
         && loading_state.display_progress >= 0.98
     {
-        next_state.set(MenuState::None);
+        match *purpose {
+            LoadingPurpose::EnteringWorld => {
+                next_state.set(MenuState::None);
+            }
+            LoadingPurpose::ReturningToMainMenu => {
+                *purpose = LoadingPurpose::EnteringWorld;
+                next_state.set(MenuState::MainMenu);
+            }
+        }
     }
 }

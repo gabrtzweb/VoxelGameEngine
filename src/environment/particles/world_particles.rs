@@ -277,7 +277,7 @@ impl WorldParticlePool {
         self.particles[slot] = p;
     }
 
-    fn clear(&mut self) {
+    pub fn clear(&mut self) {
         for p in self.particles.iter_mut() {
             p.alive = false;
         }

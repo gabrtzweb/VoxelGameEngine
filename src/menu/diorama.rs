@@ -83,6 +83,7 @@ pub struct MenuDioramaState {
     pub loaded: bool,
     pub editing: bool,
     pub request_enter_edit: bool,
+    pub intro_ui_alpha: f32,
     pub data: MenuDioramaData,
     pub cam_pos: Vec3,
     pub cam_look: Vec3,
@@ -97,6 +98,7 @@ impl Default for MenuDioramaState {
             loaded: false,
             editing: false,
             request_enter_edit: false,
+            intro_ui_alpha: 0.0,
             cam_pos: Vec3::from_array(data.camera_splash_pos),
             cam_look: Vec3::from_array(data.camera_splash_look),
             cam_initialized: false,
@@ -118,19 +120,108 @@ struct DioramaEditorBanner;
 #[derive(Component)]
 struct DioramaEditorStatusText;
 
+#[derive(Component)]
+struct DioramaIntroCurtain {
+    frames_ready: u8,
+    hold_timer: f32,
+    fade_timer: f32,
+}
+
 pub struct MenuDioramaPlugin;
 
 impl Plugin for MenuDioramaPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<MenuDioramaState>().add_systems(
-            Update,
-            (
-                sync_diorama_lifecycle,
-                update_diorama_camera_and_lights,
-                handle_diorama_editor_controls,
-            )
-                .chain(),
-        );
+        app.init_resource::<MenuDioramaState>()
+            .add_systems(Startup, spawn_intro_curtain)
+            .add_systems(
+                Update,
+                (
+                    sync_diorama_lifecycle,
+                    update_diorama_camera_and_lights,
+                    update_intro_curtain,
+                    handle_diorama_editor_controls,
+                )
+                    .chain(),
+            );
+    }
+}
+
+fn spawn_intro_curtain(mut commands: Commands) {
+    // Fullscreen solid black intro curtain with GlobalZIndex(900) covering EVERY UI node
+    // (including MainMenuRoot) until the 3D Campfire Diorama is 100% loaded & uploaded to GPU,
+    // then fades smoothly to reveal the diorama first, followed by the Splash title fade-in!
+    commands.spawn((
+        DioramaIntroCurtain {
+            frames_ready: 0,
+            hold_timer: 0.0,
+            fade_timer: 0.0,
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            right: Val::Px(0.0),
+            bottom: Val::Px(0.0),
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..default()
+        },
+        BackgroundColor(Color::BLACK),
+        bevy::picking::Pickable::IGNORE,
+        GlobalZIndex(900),
+    ));
+}
+
+fn update_intro_curtain(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    mut diorama: ResMut<MenuDioramaState>,
+    mut curtain_q: Query<(Entity, &mut DioramaIntroCurtain, &mut BackgroundColor)>,
+) {
+    let dt = time.delta_secs().min(0.05);
+    if curtain_q.is_empty() {
+        if diorama.intro_ui_alpha < 1.0 {
+            diorama.intro_ui_alpha = (diorama.intro_ui_alpha + dt * 1.4).min(1.0);
+        }
+        return;
+    }
+    for (entity, mut curtain, mut bg) in &mut curtain_q {
+        if !diorama.loaded {
+            diorama.intro_ui_alpha = 0.0;
+            continue;
+        }
+        // Wait for BOTH 12 rendered frames AND 2.2s of wall-clock hold after diorama loads so
+        // WGPU finishes compiling voxel_opaque/grass_blades/transparent pipelines 100% before fading in!
+        if curtain.frames_ready < 12 {
+            curtain.frames_ready += 1;
+            diorama.intro_ui_alpha = 0.0;
+            continue;
+        }
+        curtain.hold_timer += dt;
+        const SHADER_WARMUP_HOLD: f32 = 2.2;
+        if curtain.hold_timer < SHADER_WARMUP_HOLD {
+            diorama.intro_ui_alpha = 0.0;
+            continue;
+        }
+        curtain.fade_timer += dt;
+
+        // Stage 1 (0.0s .. 1.30s): Smoothly fade black curtain out to reveal the live 3D diorama first
+        const CURTAIN_FADE_DURATION: f32 = 1.30;
+        let ct = (curtain.fade_timer / CURTAIN_FADE_DURATION).clamp(0.0, 1.0);
+        let curtain_eased = ct * ct * (3.0 - 2.0 * ct);
+        let curtain_alpha = (1.0 - curtain_eased).clamp(0.0, 1.0);
+        bg.0 = Color::srgba(0.0, 0.0, 0.0, curtain_alpha);
+
+        // Stage 2 (0.95s .. 1.95s): Smoothly fade in the Splash title & "Press any key" over the glowing diorama
+        const UI_FADE_START: f32 = 0.95;
+        const UI_FADE_DURATION: f32 = 1.00;
+        let ut = ((curtain.fade_timer - UI_FADE_START) / UI_FADE_DURATION).clamp(0.0, 1.0);
+        diorama.intro_ui_alpha = ut * ut * (3.0 - 2.0 * ut);
+
+        if ct >= 1.0 && ut >= 1.0 {
+            diorama.intro_ui_alpha = 1.0;
+            commands.entity(entity).despawn();
+        }
     }
 }
 
@@ -422,6 +513,10 @@ fn build_default_campfire_diorama() -> MenuDioramaData {
     for x in -79..=15i32 {
         build_border_col(x, 47, x, 46);
     }
+    // East border (x = 15 Basalt, x = 14 PineLeaves) so turning the camera in Create Character has full 360° depth
+    for z in -47..=46i32 {
+        build_border_col(15, z, 14, z);
+    }
 
     // Collect all non-Air voxels from the 6x4x6 Verdant Woods forest chunks
     let mut blocks = Vec::with_capacity(96_000);
@@ -522,6 +617,7 @@ fn sync_diorama_lifecycle(
     mut commands: Commands,
     menu_state: Res<State<MenuState>>,
     world_session: Option<Res<WorldSession>>,
+    loading_purpose: Option<Res<super::loading::LoadingPurpose>>,
     mut diorama: ResMut<MenuDioramaState>,
     mut world: ResMut<VoxelWorld>,
     mut registry: ResMut<ChunkMeshRegistry>,
@@ -533,15 +629,18 @@ fn sync_diorama_lifecycle(
     editor_banners: Query<Entity, With<DioramaEditorBanner>>,
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+    let returning_to_menu = *menu_state.get() == MenuState::Loading
+        && loading_purpose.is_some_and(|p| *p == super::loading::LoadingPurpose::ReturningToMainMenu);
     let in_menu_backdrop = !session_active
-        && matches!(
-            *menu_state.get(),
-            MenuState::MainMenu
-                | MenuState::RaceSelection
-                | MenuState::Settings
-                | MenuState::Controls
-                | MenuState::Screenshots
-        );
+        && (returning_to_menu
+            || matches!(
+                *menu_state.get(),
+                MenuState::MainMenu
+                    | MenuState::RaceSelection
+                    | MenuState::Settings
+                    | MenuState::Controls
+                    | MenuState::Screenshots
+            ));
     let need_diorama = in_menu_backdrop || (!session_active && diorama.editing);
 
     if !need_diorama {
@@ -701,10 +800,10 @@ fn update_diorama_camera_and_lights(
     // Choose cinematic camera target based on current menu screen
     let (target_pos, target_look, show_character) = match state {
         MenuState::RaceSelection => {
-            // Smooth close-up onto the character sitting on the right-side bench by the fire!
+            // Smooth close-up framing the standing character (stepped out in front of the bench) head-to-toe!
             let seat = Vec3::from_array(diorama.data.seat_pos);
-            let look = seat + Vec3::new(0.0, 0.95, 0.0);
-            let pos = seat + Vec3::new(2.2, 1.35, 3.0);
+            let look = seat + Vec3::new(0.20, 0.65, 0.80);
+            let pos = seat + Vec3::new(1.50, 0.98, 3.60);
             (pos, look, true)
         }
         MenuState::MainMenu if phase == MainMenuPhase::Splash => (

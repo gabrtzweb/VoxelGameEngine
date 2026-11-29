@@ -246,6 +246,57 @@ pub fn setup_player_model(
     let right_leg_mesh = meshes.add(build_right_leg_mesh());
     let dummy_item_mesh = meshes.add(build_left_arm_mesh());
 
+    // Pre-warm the vertex-colored StandardMaterial PBR pipeline used by extruded 3D held items
+    // (flint tools, torches, etc.) during startup so they NEVER flash sky-blue on frame 0 of gameplay!
+    let mut warmup_mesh = Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    );
+    warmup_mesh.insert_attribute(
+        Mesh::ATTRIBUTE_POSITION,
+        vec![[0.0, 0.0, 0.0], [0.001, 0.0, 0.0], [0.0, 0.001, 0.0]],
+    );
+    warmup_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 3]);
+    warmup_mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 3]);
+    warmup_mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0, 1.0, 1.0, 1.0]; 3]);
+    warmup_mesh.insert_indices(bevy::mesh::Indices::U32(vec![0, 1, 2]));
+    let warmup_mat = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        perceptual_roughness: 0.78,
+        reflectance: 0.22,
+        ..default()
+    });
+    commands.spawn((
+        Mesh3d(meshes.add(warmup_mesh)),
+        MeshMaterial3d(warmup_mat),
+        NotShadowCaster,
+        bevy::camera::visibility::NoFrustumCulling,
+        Transform::from_xyz(0.0, -500.0, 0.0),
+        Visibility::Visible,
+    ));
+
+    // Also pre-warm the non-vertex-colored double-sided StandardMaterial pipeline used by the
+    // player character limbs so Create Character never flashes blue/gray on first reveal!
+    let mut char_warmup_mesh = Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    );
+    char_warmup_mesh.insert_attribute(
+        Mesh::ATTRIBUTE_POSITION,
+        vec![[0.0, 0.0, 0.0], [0.001, 0.0, 0.0], [0.0, 0.001, 0.0]],
+    );
+    char_warmup_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 3]);
+    char_warmup_mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 3]);
+    char_warmup_mesh.insert_indices(bevy::mesh::Indices::U32(vec![0, 1, 2]));
+    commands.spawn((
+        Mesh3d(meshes.add(char_warmup_mesh)),
+        MeshMaterial3d(skin_mat.clone()),
+        NotShadowCaster,
+        bevy::camera::visibility::NoFrustumCulling,
+        Transform::from_xyz(0.0, -500.0, 0.0),
+        Visibility::Visible,
+    ));
+
     // Root entity at player origin (feet at y=0)
     let root = commands
         .spawn((
@@ -584,10 +635,12 @@ pub fn update_player_model(
     time: Res<Time>,
     env_status: Res<PlayerEnvironmentStatus>,
     game_mode: Res<GameMode>,
-    (selected_race, game_settings, free_cam): (
+    (selected_race, game_settings, free_cam, world_session, mut diorama_stand_blend): (
         Option<Res<SelectedRace>>,
         Option<Res<crate::menu::GameSettings>>,
         Option<Res<super::FreeCamState>>,
+        Option<Res<crate::world::WorldSession>>,
+        Local<f32>,
     ),
     menu_state: Option<Res<State<MenuState>>>,
     mut hand_anim: ResMut<PlayerHandAnimState>,
@@ -741,16 +794,41 @@ pub fn update_player_model(
     let has_left_item = hand_anim.displayed_left_voxel.is_some();
     let left_handed = game_settings.as_ref().is_some_and(|s| s.left_handed);
 
-    // Cozy seated campfire pose for the live 3D Main Menu & Character Creator diorama
-    if matches!(
-        current_menu,
-        Some(MenuState::MainMenu | MenuState::RaceSelection)
-    ) {
+    // Cozy seated/standing campfire pose across ALL pre-game diorama menus
+    // (MainMenu, RaceSelection, Settings, Controls, Screenshots).
+    // Smoothly stands up in front of the oak bench in Create Character (RaceSelection)
+    // and stays cleanly seated on the bench in MainMenu, Settings, Controls, and Screenshots!
+    let in_diorama_menu = !world_session.as_ref().is_some_and(|s| s.is_active)
+        && matches!(
+            current_menu,
+            Some(
+                MenuState::MainMenu
+                    | MenuState::RaceSelection
+                    | MenuState::Settings
+                    | MenuState::Controls
+                    | MenuState::Screenshots
+            )
+        );
+    if in_diorama_menu {
+        let dt = time.delta_secs().min(0.05);
+        let target_stand = if current_menu == Some(MenuState::RaceSelection) {
+            1.0f32
+        } else {
+            0.0f32
+        };
+        let step = 1.0 - (-6.0 * dt).exp();
+        *diorama_stand_blend += (target_stand - *diorama_stand_blend) * step;
+        let sb = diorama_stand_blend.clamp(0.0, 1.0);
+        // Smoothstep easing for natural stand-up / sit-down motion
+        let s = sb * sb * (3.0 - 2.0 * sb);
+
         let breathe = (time.elapsed_secs() * 1.8).sin() * 0.028;
         let head_sway = (time.elapsed_secs() * 0.7).sin() * 0.06;
 
-        // Place model root directly at the player's seated position & facing yaw
-        root_transform.translation = player_transform.translation;
+        // Step cleanly forward off the 1.0m oak slab bench onto the grass as the hero stands up
+        let forward_dir = player_transform.rotation * Vec3::Z;
+        let stand_offset = forward_dir * (0.85 * s) - Vec3::Y * (0.48 * s);
+        root_transform.translation = player_transform.translation + stand_offset;
         root_transform.rotation = player_transform.rotation;
 
         for (_, mut fp_vis) in &mut fp_rig_query {
@@ -767,7 +845,15 @@ pub fn update_player_model(
         }
 
         let seat_hip_y = 6.0 * PIXEL_SCALE * props.leg_scale.y;
+        let stand_hip_y = 12.0 * PIXEL_SCALE * props.leg_scale.y;
+        let hip_y = seat_hip_y + (stand_hip_y - seat_hip_y) * s;
         let hip_x = 2.0 * PIXEL_SCALE * props.torso_scale.x;
+
+        let torso_lean = 0.08 * (1.0 - s);
+        let arm_pitch = -0.55 * (1.0 - s) + -0.06 * s;
+        let arm_splay = 0.14 * (1.0 - s) + 0.07 * s;
+        let leg_pitch = -1.35 * (1.0 - s);
+        let leg_splay = 0.10 * (1.0 - s);
 
         for (limb, mut transform, mut vis) in &mut limbs_query {
             if let Some(ref mut vis) = vis
@@ -778,36 +864,36 @@ pub fn update_player_model(
             match limb {
                 PlayerLimb::Torso => {
                     transform.scale = props.torso_scale;
-                    transform.translation = Vec3::new(0.0, seat_hip_y, 0.0);
-                    transform.rotation = Quat::from_rotation_x(0.08 + breathe * 0.5);
+                    transform.translation = Vec3::new(0.0, hip_y, 0.0);
+                    transform.rotation = Quat::from_rotation_x(torso_lean + breathe * 0.5);
                 }
                 PlayerLimb::Head => {
                     transform.scale = props.head_scale / props.torso_scale;
                     transform.translation = Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0);
                     transform.rotation = Quat::from_rotation_y(head_sway)
-                        * Quat::from_rotation_x(0.06 - breathe * 0.4);
+                        * Quat::from_rotation_x(0.04 * (1.0 - s) - breathe * 0.4);
                 }
                 PlayerLimb::LeftArm => {
                     transform.scale = props.arm_scale / props.torso_scale;
                     transform.rotation =
-                        Quat::from_rotation_x(-0.55 + breathe) * Quat::from_rotation_z(0.14);
+                        Quat::from_rotation_x(arm_pitch + breathe) * Quat::from_rotation_z(arm_splay);
                 }
                 PlayerLimb::RightArm => {
                     transform.scale = props.arm_scale / props.torso_scale;
-                    transform.rotation =
-                        Quat::from_rotation_x(-0.55 - breathe) * Quat::from_rotation_z(-0.14);
+                    transform.rotation = Quat::from_rotation_x(arm_pitch - breathe)
+                        * Quat::from_rotation_z(-arm_splay);
                 }
                 PlayerLimb::LeftLeg => {
                     transform.scale = props.leg_scale;
-                    transform.translation = Vec3::new(hip_x, seat_hip_y, 0.0);
+                    transform.translation = Vec3::new(hip_x, hip_y, 0.0);
                     transform.rotation =
-                        Quat::from_rotation_x(-1.35) * Quat::from_rotation_y(0.10);
+                        Quat::from_rotation_x(leg_pitch) * Quat::from_rotation_y(leg_splay);
                 }
                 PlayerLimb::RightLeg => {
                     transform.scale = props.leg_scale;
-                    transform.translation = Vec3::new(-hip_x, seat_hip_y, 0.0);
+                    transform.translation = Vec3::new(-hip_x, hip_y, 0.0);
                     transform.rotation =
-                        Quat::from_rotation_x(-1.35) * Quat::from_rotation_y(-0.10);
+                        Quat::from_rotation_x(leg_pitch) * Quat::from_rotation_y(-leg_splay);
                 }
             }
         }

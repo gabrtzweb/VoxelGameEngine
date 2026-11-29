@@ -254,11 +254,13 @@ fn sync_cloud_system(
     mut meshes: ResMut<Assets<Mesh>>,
     cloud_map: Res<clouds::CloudTextureMap>,
     mut layers_res: ResMut<clouds::CloudLayersResource>,
-    (env_status, local_config, weather, lightning): (
+    (env_status, local_config, weather, lightning, world_session, time): (
         Option<Res<crate::player::PlayerEnvironmentStatus>>,
         Option<Res<crate::core::config::LocalConfig>>,
         Option<Res<weather::WeatherManager>>,
         Option<Res<weather::LightningState>>,
+        Option<Res<crate::world::WorldSession>>,
+        Res<Time>,
     ),
     mut cloud_drift_secs: Local<f64>,
     mut last_in_game_secs: Local<Option<f64>>,
@@ -287,8 +289,13 @@ fn sync_cloud_system(
     );
     let lightning_flash = lightning.as_ref().map_or(0.0, |l| l.flash_intensity);
 
+    let in_menu_diorama = !world_session.as_ref().is_some_and(|s| s.is_active);
     let now_in_game = state.total_in_game_seconds();
-    if let Some(prev) = *last_in_game_secs {
+    if in_menu_diorama {
+        // Main Menu diorama exclusive: gently drift clouds across the moonlit sky even while
+        // time-of-day stays locked at 03:40 AM (in-game time pause still freezes clouds normally).
+        *cloud_drift_secs += time.delta_secs_f64() * 2.4;
+    } else if let Some(prev) = *last_in_game_secs {
         let delta = now_in_game - prev;
         if delta.abs() > 0.5 {
             // F6 time scrub / phase jump: advance clouds directly in lockstep with time

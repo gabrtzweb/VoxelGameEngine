@@ -57,6 +57,12 @@ pub struct MainMenuAdventureSetupContainer;
 pub struct MainMenuPromptText;
 
 #[derive(Component)]
+pub struct MainMenuSplashTitleText;
+
+#[derive(Component)]
+pub struct MainMenuSplashVersionText;
+
+#[derive(Component)]
 pub struct MainMenuQuitModal;
 
 #[derive(Component)]
@@ -338,19 +344,24 @@ fn spawn_main_menu(
                     })
                     .with_children(|hdr| {
                         hdr.spawn((
+                            MainMenuSplashTitleText,
                             Text::new(title_str),
                             make_font(68.0),
-                            TextColor(Color::srgb(1.0, 0.88, 0.42)),
+                            TextColor(Color::srgba(1.0, 0.88, 0.42, 0.0)),
                             TextShadow {
                                 offset: Vec2::new(3.0, 3.0),
-                                color: Color::srgba(0.0, 0.0, 0.0, 0.90),
+                                color: Color::srgba(0.0, 0.0, 0.0, 0.0),
                             },
                         ));
                         hdr.spawn((
+                            MainMenuSplashVersionText,
                             Text::new(version_str),
                             make_font(18.0),
-                            TextColor(Color::srgba(0.85, 0.89, 0.96, 0.80)),
-                            text_shadow_default(),
+                            TextColor(Color::srgba(0.85, 0.89, 0.96, 0.0)),
+                            TextShadow {
+                                offset: Vec2::new(1.5, 1.5),
+                                color: Color::srgba(0.0, 0.0, 0.0, 0.0),
+                            },
                         ));
                     });
 
@@ -358,10 +369,10 @@ fn spawn_main_menu(
                     MainMenuPromptText,
                     Text::new(press_any_str),
                     make_font(26.0),
-                    TextColor(Color::srgb(0.96, 0.97, 1.0)),
+                    TextColor(Color::srgba(0.96, 0.97, 1.0, 0.0)),
                     TextShadow {
                         offset: Vec2::new(2.5, 2.5),
-                        color: Color::srgba(0.0, 0.0, 0.0, 0.95),
+                        color: Color::srgba(0.0, 0.0, 0.0, 0.0),
                     },
                 ));
             });
@@ -1524,6 +1535,7 @@ fn despawn_main_menu(mut commands: Commands, query: Query<Entity, With<MainMenuR
 fn handle_main_menu_splash_inputs(
     time: Res<Time>,
     mut phase: ResMut<MainMenuPhase>,
+    diorama: Option<Res<super::diorama::MenuDioramaState>>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut quit_modal_q: Query<(&mut Node, &mut Visibility), With<MainMenuQuitModal>>,
@@ -1534,8 +1546,9 @@ fn handle_main_menu_splash_inputs(
         return;
     }
 
-    // Brief startup grace window so launch keys or initial window-focus clicks never skip Splash
-    if time.elapsed_secs() < 0.45 {
+    // Wait until the startup black curtain & Splash title fade-in are underway
+    let ui_alpha = diorama.as_ref().map_or(1.0, |d| d.intro_ui_alpha);
+    if time.elapsed_secs() < 0.45 || ui_alpha < 0.35 {
         return;
     }
 
@@ -1975,17 +1988,51 @@ fn update_main_menu_button_hover(
 fn animate_main_menu_splash(
     time: Res<Time>,
     phase: Res<MainMenuPhase>,
-    mut prompt_query: Query<&mut TextColor, With<MainMenuPromptText>>,
+    diorama: Option<Res<super::diorama::MenuDioramaState>>,
+    mut title_query: Query<
+        (&mut TextColor, &mut TextShadow),
+        (
+            With<MainMenuSplashTitleText>,
+            Without<MainMenuSplashVersionText>,
+            Without<MainMenuPromptText>,
+        ),
+    >,
+    mut version_query: Query<
+        (&mut TextColor, &mut TextShadow),
+        (
+            With<MainMenuSplashVersionText>,
+            Without<MainMenuSplashTitleText>,
+            Without<MainMenuPromptText>,
+        ),
+    >,
+    mut prompt_query: Query<
+        (&mut TextColor, &mut TextShadow),
+        (
+            With<MainMenuPromptText>,
+            Without<MainMenuSplashTitleText>,
+            Without<MainMenuSplashVersionText>,
+        ),
+    >,
 ) {
     if *phase != MainMenuPhase::Splash {
         return;
     }
 
+    let ui_a = diorama.as_ref().map_or(1.0, |d| d.intro_ui_alpha);
     let t = time.elapsed_secs() * 3.5;
-    let alpha = 0.35 + 0.65 * t.sin().abs();
+    let prompt_pulse = (0.35 + 0.65 * t.sin().abs()) * ui_a;
 
-    for mut color in &mut prompt_query {
-        color.0 = Color::srgba(0.96, 0.97, 1.0, alpha);
+    for (mut color, mut shadow) in &mut title_query {
+        color.0 = Color::srgba(1.0, 0.88, 0.42, ui_a);
+        shadow.color = Color::srgba(0.0, 0.0, 0.0, 0.90 * ui_a);
+    }
+    for (mut color, mut shadow) in &mut version_query {
+        color.0 = Color::srgba(0.85, 0.89, 0.96, 0.80 * ui_a);
+        shadow.color = Color::srgba(0.0, 0.0, 0.0, 0.85 * ui_a);
+    }
+    for (mut color, mut shadow) in &mut prompt_query {
+        color.0 = Color::srgba(0.96, 0.97, 1.0, prompt_pulse);
+        shadow.color = Color::srgba(0.0, 0.0, 0.0, 0.95 * prompt_pulse);
     }
 }
 
