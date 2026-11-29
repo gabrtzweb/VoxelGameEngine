@@ -544,10 +544,22 @@ pub struct InventoryUtilitySlot;
 pub struct InventoryOffhandIcon;
 
 #[derive(Component)]
+pub struct InventoryOffhandPlaceholder;
+
+#[derive(Component)]
 pub struct InventoryOffhandCount;
 
 #[derive(Component)]
 pub struct InventoryUtilityIcon;
+
+#[derive(Component)]
+pub struct InventoryUtilityPlaceholder;
+
+#[derive(Component)]
+struct InventoryEquipSlotTooltip {
+    loc_key: &'static str,
+    fallback: &'static str,
+}
 
 #[derive(Component)]
 pub struct InventoryHotbarSlot {
@@ -582,13 +594,150 @@ pub struct InventoryTooltipText;
 #[derive(Component)]
 pub struct ActionBtnHover;
 
-#[derive(Component)]
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub enum InventoryAction {
     Sort,
-    Trash,
-    Options,
     Lock,
+    TransferUp,
+    TransferDown,
 }
+
+#[derive(Resource, Default)]
+struct PocketCraftingState {
+    selected_idx: usize,
+}
+
+#[derive(Component)]
+struct PocketRecipeButton(usize);
+
+#[derive(Component)]
+struct PocketPreviewNameText;
+
+#[derive(Component)]
+struct PocketPreviewIcon;
+
+#[derive(Component)]
+struct PocketPreviewIngredientsText;
+
+#[derive(Component)]
+struct InvCharPreviewBox;
+
+#[derive(Component)]
+struct InvCharPreviewCamera;
+
+#[derive(Component)]
+struct InvCharPreviewRoot;
+
+#[derive(Component)]
+struct InvCharPreviewHead;
+
+#[derive(Component)]
+struct InvCharPreviewTorso;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum InvCharPreviewLimbKind {
+    Torso,
+    Head,
+    LeftArm,
+    RightArm,
+    LeftLeg,
+    RightLeg,
+}
+
+#[derive(Resource)]
+struct InventoryCharPreviewAssets {
+    image: Handle<Image>,
+    skin_mat: Handle<StandardMaterial>,
+    torso_mat: Handle<StandardMaterial>,
+    arms_mat: Handle<StandardMaterial>,
+    legs_mat: Handle<StandardMaterial>,
+    last_subrace: Option<crate::player::CharacterSubrace>,
+    yaw: f32,
+    head_yaw: f32,
+    head_pitch: f32,
+}
+
+#[derive(Component)]
+struct InvCharSubraceLabel;
+
+#[derive(Component)]
+struct InvStatHealthText;
+
+#[derive(Component)]
+struct InvStatStaminaText;
+
+#[derive(Component)]
+struct InvStatDefenseText;
+
+#[derive(Component)]
+struct InvStatSpeedText;
+
+struct PocketRecipeStub {
+    voxel: Voxel,
+    ingredients: &'static [(u8, Voxel)],
+}
+
+impl PocketRecipeStub {
+    fn localized_name(&self, loc: Option<&crate::core::Localization>) -> String {
+        loc.map_or_else(
+            || self.voxel.label().to_uppercase(),
+            |l| l.t_block(self.voxel).to_uppercase(),
+        )
+    }
+
+    fn localized_ingredients(&self, loc: Option<&crate::core::Localization>) -> String {
+        self.ingredients
+            .iter()
+            .map(|(qty, v)| {
+                let name = loc.map_or_else(
+                    || v.label().to_string(),
+                    |l| l.t_block(*v).to_string(),
+                );
+                format!("{qty}x {name}")
+            })
+            .collect::<Vec<_>>()
+            .join("  •  ")
+    }
+}
+
+const POCKET_RECIPES: [PocketRecipeStub; 9] = [
+    PocketRecipeStub {
+        voxel: Voxel::Campfire,
+        ingredients: &[(4, Voxel::OakLog), (2, Voxel::ItemFlintShard)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::EmitTorchFire,
+        ingredients: &[(1, Voxel::ItemStick), (1, Voxel::ItemPlantFiber)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFireStarter,
+        ingredients: &[(2, Voxel::ItemFlintShard), (1, Voxel::ItemPlantString)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintPickaxe,
+        ingredients: &[(3, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintAxe,
+        ingredients: &[(3, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintShovel,
+        ingredients: &[(1, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintHoe,
+        ingredients: &[(2, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintKnife,
+        ingredients: &[(1, Voxel::ItemFlintShard), (1, Voxel::ItemStick)],
+    },
+    PocketRecipeStub {
+        voxel: Voxel::ToolFlintHammer,
+        ingredients: &[(4, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+    },
+];
 
 pub struct InventoryMenuPlugin;
 
@@ -598,6 +747,8 @@ impl Plugin for InventoryMenuPlugin {
             .init_resource::<InventoryTab>()
             .init_resource::<CreativeSearchQuery>()
             .init_resource::<ActiveCreativeCategory>()
+            .init_resource::<PocketCraftingState>()
+            .add_systems(Startup, setup_inventory_character_preview)
             .add_systems(OnEnter(MenuState::Inventory), spawn_inventory_menu)
             .add_systems(OnExit(MenuState::Inventory), despawn_inventory_menu)
             .add_systems(
@@ -609,12 +760,543 @@ impl Plugin for InventoryMenuPlugin {
                     handle_inventory_scroll,
                     handle_inventory_action_buttons,
                     handle_inventory_slot_interaction,
+                    handle_pocket_crafting_selection,
+                    sync_inventory_character_panel,
                     update_inventory_tooltip,
                     sync_inventory_hotbar_icons,
                 )
                     .chain()
                     .run_if(in_state(MenuState::Inventory)),
             );
+    }
+}
+
+fn setup_inventory_character_preview(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    use bevy::camera::{ClearColorConfig, RenderTarget, visibility::RenderLayers};
+    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
+    use crate::player::{CharacterSubrace, model::PIXEL_SCALE};
+
+    let size = Extent3d {
+        width: 256,
+        height: 400,
+        depth_or_array_layers: 1,
+    };
+    let mut image = Image {
+        data: Some(vec![0u8; (size.width * size.height * 4) as usize]),
+        ..default()
+    };
+    image.texture_descriptor.size = size;
+    image.texture_descriptor.dimension = TextureDimension::D2;
+    image.texture_descriptor.format = TextureFormat::Bgra8UnormSrgb;
+    image.texture_descriptor.usage =
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
+    let image_handle = images.add(image);
+
+    let preview_layer = RenderLayers::layer(7);
+
+    // Isolated 3D camera framed generously for tall Elves (~2.02m) and short Dwarves (~1.42m)
+    commands.spawn((
+        InvCharPreviewCamera,
+        Camera3d::default(),
+        Camera {
+            order: -2,
+            is_active: false,
+            clear_color: ClearColorConfig::Custom(Color::NONE),
+            ..default()
+        },
+        RenderTarget::Image(image_handle.clone().into()),
+        Transform::from_xyz(0.0, 1.12, 3.30).looking_at(Vec3::new(0.0, 0.96, 0.0), Vec3::Y),
+        preview_layer.clone(),
+    ));
+
+    // Soft ground contact shadow disc beneath the character's feet
+    let shadow_mat = materials.add(StandardMaterial {
+        base_color: Color::srgba(0.0, 0.0, 0.0, 0.56),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        ..default()
+    });
+    commands.spawn((
+        Mesh3d(meshes.add(Circle::new(0.56))),
+        MeshMaterial3d(shadow_mat),
+        Transform::from_xyz(0.0, 0.005, 0.0)
+            .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2))
+            .with_scale(Vec3::new(1.0, 0.78, 1.0)),
+        preview_layer.clone(),
+    ));
+
+    // Clean studio lighting on layer 7 so the preview hero is always crisp and well-lit
+    commands.spawn((
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.97, 0.92),
+            illuminance: 14_000.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(2.5, 4.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+        preview_layer.clone(),
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.68, 0.80, 1.0),
+            intensity: 45_000.0,
+            range: 12.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-2.2, 1.8, 2.2),
+        preview_layer.clone(),
+    ));
+
+    let subrace = CharacterSubrace::default();
+    let rig_race = subrace.rig_race();
+
+    let skin_mat = materials.add(StandardMaterial {
+        base_color: subrace.skin_color(),
+        perceptual_roughness: 0.85,
+        reflectance: 0.2,
+        cull_mode: None,
+        ..default()
+    });
+    let torso_mat = materials.add(StandardMaterial {
+        base_color: subrace.torso_color(),
+        perceptual_roughness: 0.85,
+        reflectance: 0.2,
+        cull_mode: None,
+        ..default()
+    });
+    let arms_mat = materials.add(StandardMaterial {
+        base_color: subrace.arms_color(),
+        perceptual_roughness: 0.85,
+        reflectance: 0.2,
+        cull_mode: None,
+        ..default()
+    });
+    let legs_mat = materials.add(StandardMaterial {
+        base_color: subrace.legs_color(),
+        perceptual_roughness: 0.85,
+        reflectance: 0.2,
+        cull_mode: None,
+        ..default()
+    });
+
+    let root = commands
+        .spawn((
+            InvCharPreviewRoot,
+            Transform::from_rotation(Quat::from_rotation_y(0.32)),
+            Visibility::Visible,
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let torso = commands
+        .spawn((
+            InvCharPreviewTorso,
+            InvCharPreviewLimbKind::Torso,
+            Mesh3d(meshes.add(crate::player::model::build_torso_mesh(rig_race))),
+            MeshMaterial3d(torso_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let head = commands
+        .spawn((
+            InvCharPreviewHead,
+            InvCharPreviewLimbKind::Head,
+            Mesh3d(meshes.add(crate::player::model::build_head_mesh(rig_race))),
+            MeshMaterial3d(skin_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let left_arm = commands
+        .spawn((
+            InvCharPreviewLimbKind::LeftArm,
+            Mesh3d(meshes.add(crate::player::model::build_left_arm_mesh())),
+            MeshMaterial3d(arms_mat.clone()),
+            Transform::from_translation(Vec3::new(6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0))
+                .with_rotation(Quat::from_rotation_z(0.07)),
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let right_arm = commands
+        .spawn((
+            InvCharPreviewLimbKind::RightArm,
+            Mesh3d(meshes.add(crate::player::model::build_right_arm_mesh())),
+            MeshMaterial3d(arms_mat.clone()),
+            Transform::from_translation(Vec3::new(-6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0))
+                .with_rotation(Quat::from_rotation_z(-0.07)),
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let left_leg = commands
+        .spawn((
+            InvCharPreviewLimbKind::LeftLeg,
+            Mesh3d(meshes.add(crate::player::model::build_left_leg_mesh())),
+            MeshMaterial3d(legs_mat.clone()),
+            Transform::from_translation(Vec3::new(2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
+            preview_layer.clone(),
+        ))
+        .id();
+
+    let right_leg = commands
+        .spawn((
+            InvCharPreviewLimbKind::RightLeg,
+            Mesh3d(meshes.add(crate::player::model::build_right_leg_mesh())),
+            MeshMaterial3d(legs_mat.clone()),
+            Transform::from_translation(Vec3::new(-2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
+            preview_layer,
+        ))
+        .id();
+
+    commands
+        .entity(torso)
+        .add_children(&[head, left_arm, right_arm]);
+    commands
+        .entity(root)
+        .add_children(&[torso, left_leg, right_leg]);
+
+    commands.insert_resource(InventoryCharPreviewAssets {
+        image: image_handle,
+        skin_mat,
+        torso_mat,
+        arms_mat,
+        legs_mat,
+        last_subrace: None,
+        yaw: 0.22,
+        head_yaw: 0.0,
+        head_pitch: 0.0,
+    });
+}
+
+fn handle_pocket_crafting_selection(
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut state: ResMut<PocketCraftingState>,
+    icons: Option<Res<BlockIcons>>,
+    loc: Option<Res<crate::core::Localization>>,
+    mut recipe_btns: Query<(&Hovered, &PocketRecipeButton, &mut BackgroundColor, &mut BorderColor)>,
+    mut name_q: Query<&mut Text, (With<PocketPreviewNameText>, Without<PocketPreviewIngredientsText>)>,
+    mut ing_q: Query<&mut Text, (With<PocketPreviewIngredientsText>, Without<PocketPreviewNameText>)>,
+    mut icon_q: Query<&mut ImageNode, With<PocketPreviewIcon>>,
+) {
+    let clicked = mouse.just_pressed(MouseButton::Left);
+    let mut newly_selected = None;
+
+    for (hovered, btn, mut bg, mut border) in &mut recipe_btns {
+        if clicked && hovered.get() {
+            state.selected_idx = btn.0;
+            newly_selected = Some(btn.0);
+        }
+        let is_sel = btn.0 == state.selected_idx;
+        if is_sel {
+            bg.0 = crate::menu::theme::palette::BTN_HOVER_BG;
+            *border = BorderColor::all(crate::menu::theme::palette::ACCENT_LINE);
+        } else if hovered.get() {
+            bg.0 = crate::menu::theme::palette::SLOT_HOVER_BG;
+            *border = BorderColor::all(crate::menu::theme::palette::SLOT_HOVER_BORDER);
+        } else {
+            bg.0 = crate::menu::theme::palette::SLOT_BG;
+            *border = BorderColor::all(crate::menu::theme::palette::SLOT_BORDER);
+        }
+    }
+
+    if let Some(idx) = newly_selected
+        && let Some(recipe) = POCKET_RECIPES.get(idx)
+    {
+        let r_name = recipe.localized_name(loc.as_deref());
+        let r_ing = recipe.localized_ingredients(loc.as_deref());
+        for mut txt in &mut name_q {
+            txt.0 = r_name.clone();
+        }
+        for mut txt in &mut ing_q {
+            txt.0 = r_ing.clone();
+        }
+        if let Some(ref ic) = icons {
+            let handle = ic.get(recipe.voxel);
+            for mut img in &mut icon_q {
+                img.image = handle.clone();
+            }
+        }
+    }
+}
+
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn sync_inventory_character_panel(
+    time: Res<Time<Real>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut motion_evr: MessageReader<bevy::input::mouse::MouseMotion>,
+    selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
+    vitals: Option<Res<crate::player::PlayerVitals>>,
+    loc: Option<Res<crate::core::Localization>>,
+    ui_scale: Option<Res<UiScale>>,
+    mut preview_assets: Option<ResMut<InventoryCharPreviewAssets>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    window_q: Query<&Window, With<PrimaryWindow>>,
+    (
+        mut preview_cam_q,
+        mut preview_root_q,
+        mut preview_limbs_q,
+        mut preview_head_q,
+        mut preview_torso_q,
+        mut preview_img_q,
+    ): (
+        Query<&mut Camera, With<InvCharPreviewCamera>>,
+        Query<&mut Transform, (With<InvCharPreviewRoot>, Without<InvCharPreviewLimbKind>)>,
+        Query<(&InvCharPreviewLimbKind, &mut Transform), Without<InvCharPreviewRoot>>,
+        Query<&mut Mesh3d, (With<InvCharPreviewHead>, Without<InvCharPreviewTorso>)>,
+        Query<&mut Mesh3d, (With<InvCharPreviewTorso>, Without<InvCharPreviewHead>)>,
+        Query<(&Hovered, &mut ImageNode, &UiGlobalTransform), With<InvCharPreviewBox>>,
+    ),
+    (mut sub_q, mut hp_q, mut stam_q, mut def_q, mut spd_q): (
+        Query<
+            &mut Text,
+            (
+                With<InvCharSubraceLabel>,
+                Without<InvStatHealthText>,
+                Without<InvStatStaminaText>,
+                Without<InvStatDefenseText>,
+                Without<InvStatSpeedText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<InvStatHealthText>,
+                Without<InvCharSubraceLabel>,
+                Without<InvStatStaminaText>,
+                Without<InvStatDefenseText>,
+                Without<InvStatSpeedText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<InvStatStaminaText>,
+                Without<InvCharSubraceLabel>,
+                Without<InvStatHealthText>,
+                Without<InvStatDefenseText>,
+                Without<InvStatSpeedText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<InvStatDefenseText>,
+                Without<InvCharSubraceLabel>,
+                Without<InvStatHealthText>,
+                Without<InvStatStaminaText>,
+                Without<InvStatSpeedText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<InvStatSpeedText>,
+                Without<InvCharSubraceLabel>,
+                Without<InvStatHealthText>,
+                Without<InvStatStaminaText>,
+                Without<InvStatDefenseText>,
+            ),
+        >,
+    ),
+) {
+    use crate::player::model::PIXEL_SCALE;
+
+    let subrace = selected_subrace.map_or(crate::player::CharacterSubrace::default(), |s| s.0);
+    let rig_race = subrace.rig_race();
+    let props = rig_race.proportions();
+    let attrs = subrace.attributes();
+
+    // Activate isolated 3D preview camera while Inventory is open
+    for mut cam in &mut preview_cam_q {
+        if !cam.is_active {
+            cam.is_active = true;
+        }
+    }
+
+    // Drag left mouse on the character box to rotate the live 3D hero!
+    let mut drag_dx = 0.0f32;
+    for ev in motion_evr.read() {
+        drag_dx += ev.delta.x;
+    }
+
+    let cursor_pos = window_q.single().ok().and_then(|w| w.cursor_position());
+    let scale = ui_scale.map_or(1.0, |s| s.0);
+    let dt = time.delta_secs().min(0.1);
+
+    let mut box_hovered = false;
+    let mut box_center_px: Option<Vec2> = None;
+
+    if let Some(ref mut pa) = preview_assets {
+        for (hovered, mut img, ui_gt) in &mut preview_img_q {
+            if hovered.get() {
+                box_hovered = true;
+            }
+            if img.image != pa.image {
+                img.image = pa.image.clone();
+            }
+            box_center_px = Some(ui_gt.translation * scale);
+        }
+
+        if box_hovered && mouse.pressed(MouseButton::Left) {
+            pa.yaw += drag_dx * 0.012;
+        }
+
+        // Minecraft-style mouse-tracking head look (smoothly tracks cursor)
+        let (target_head_yaw, target_head_pitch) =
+            if let (Some(cursor), Some(center)) = (cursor_pos, box_center_px) {
+                let head_screen = Vec2::new(center.x, center.y - 42.0 * scale);
+                let dx = cursor.x - head_screen.x;
+                let dy = cursor.y - head_screen.y;
+                let world_yaw = (dx * 0.0024).clamp(-0.75, 0.75);
+                let mut rel_yaw = (world_yaw - pa.yaw) % std::f32::consts::TAU;
+                if rel_yaw > std::f32::consts::PI {
+                    rel_yaw -= std::f32::consts::TAU;
+                } else if rel_yaw < -std::f32::consts::PI {
+                    rel_yaw += std::f32::consts::TAU;
+                }
+                let hy = rel_yaw.clamp(-0.78, 0.78);
+                let hp = (dy * 0.0022).clamp(-0.36, 0.40);
+                (hy, hp)
+            } else {
+                (0.0, 0.0)
+            };
+
+        let lerp_t = (dt * 12.0).min(1.0);
+        pa.head_yaw += (target_head_yaw - pa.head_yaw) * lerp_t;
+        pa.head_pitch += (target_head_pitch - pa.head_pitch) * lerp_t;
+
+        let breathe = (time.elapsed_secs() * 2.2).sin() * 0.018;
+        let gentle_yaw = (time.elapsed_secs() * 1.1).sin() * 0.03;
+
+        // Apply true race root scale & rotation
+        for mut tf in &mut preview_root_q {
+            tf.scale = props.root_scale;
+            tf.rotation = Quat::from_rotation_y(pa.yaw + gentle_yaw);
+        }
+
+        // Apply true race proportions to every limb (matches src/player/model.rs 100%)
+        let hip_y = 12.0 * PIXEL_SCALE * props.leg_scale.y;
+        let shoulder_x = 6.0 * PIXEL_SCALE * props.shoulder_spread;
+        let hip_x = 2.0 * PIXEL_SCALE * props.hip_spread;
+
+        for (limb, mut tf) in &mut preview_limbs_q {
+            match limb {
+                InvCharPreviewLimbKind::Torso => {
+                    tf.scale = props.torso_scale;
+                    tf.translation = Vec3::new(0.0, hip_y, 0.0);
+                    tf.rotation = Quat::from_rotation_x(breathe * 0.5);
+                }
+                InvCharPreviewLimbKind::Head => {
+                    tf.scale = props.head_scale / props.torso_scale;
+                    tf.translation = Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0);
+                    tf.rotation = Quat::from_rotation_y(pa.head_yaw)
+                        * Quat::from_rotation_x(pa.head_pitch - breathe * 0.3);
+                }
+                InvCharPreviewLimbKind::LeftArm => {
+                    tf.scale = props.arm_scale / props.torso_scale;
+                    tf.translation =
+                        Vec3::new(shoulder_x / props.torso_scale.x, 12.0 * PIXEL_SCALE, 0.0);
+                    tf.rotation = Quat::from_rotation_x(breathe) * Quat::from_rotation_z(0.07);
+                }
+                InvCharPreviewLimbKind::RightArm => {
+                    tf.scale = props.arm_scale / props.torso_scale;
+                    tf.translation =
+                        Vec3::new(-shoulder_x / props.torso_scale.x, 12.0 * PIXEL_SCALE, 0.0);
+                    tf.rotation = Quat::from_rotation_x(-breathe) * Quat::from_rotation_z(-0.07);
+                }
+                InvCharPreviewLimbKind::LeftLeg => {
+                    tf.scale = props.leg_scale;
+                    tf.translation = Vec3::new(hip_x, hip_y, 0.0);
+                    tf.rotation = Quat::IDENTITY;
+                }
+                InvCharPreviewLimbKind::RightLeg => {
+                    tf.scale = props.leg_scale;
+                    tf.translation = Vec3::new(-hip_x, hip_y, 0.0);
+                    tf.rotation = Quat::IDENTITY;
+                }
+            }
+        }
+
+        if pa.last_subrace != Some(subrace) {
+            pa.last_subrace = Some(subrace);
+            if let Some(mut m) = materials.get_mut(&pa.skin_mat) {
+                m.base_color = subrace.skin_color();
+            }
+            if let Some(mut m) = materials.get_mut(&pa.torso_mat) {
+                m.base_color = subrace.torso_color();
+            }
+            if let Some(mut m) = materials.get_mut(&pa.arms_mat) {
+                m.base_color = subrace.arms_color();
+            }
+            if let Some(mut m) = materials.get_mut(&pa.legs_mat) {
+                m.base_color = subrace.legs_color();
+            }
+            let head_h = meshes.add(crate::player::model::build_head_mesh(rig_race));
+            let torso_h = meshes.add(crate::player::model::build_torso_mesh(rig_race));
+            for mut m3d in &mut preview_head_q {
+                m3d.0 = head_h.clone();
+            }
+            for mut m3d in &mut preview_torso_q {
+                m3d.0 = torso_h.clone();
+            }
+        }
+    }
+
+    let sub_name = format!(" - {}", subrace.display_name(loc.as_deref()));
+    for mut txt in &mut sub_q {
+        if txt.0 != sub_name {
+            txt.0 = sub_name.clone();
+        }
+    }
+
+    let (hp_cur, hp_max, st_cur, st_max) = vitals.as_ref().map_or(
+        (
+            attrs.max_health as f32,
+            attrs.max_health as f32,
+            attrs.max_stamina as f32,
+            attrs.max_stamina as f32,
+        ),
+        |v| (v.health, v.max_health, v.stamina, v.max_stamina),
+    );
+
+    let hp_str = format!("{}/{}", hp_cur.round() as i32, hp_max.round() as i32);
+    for mut txt in &mut hp_q {
+        if txt.0 != hp_str {
+            txt.0 = hp_str.clone();
+        }
+    }
+
+    let stam_str = format!("{}/{}", st_cur.round() as i32, st_max.round() as i32);
+    for mut txt in &mut stam_q {
+        if txt.0 != stam_str {
+            txt.0 = stam_str.clone();
+        }
+    }
+
+    let def_str = format!("{}", attrs.defense);
+    for mut txt in &mut def_q {
+        if txt.0 != def_str {
+            txt.0 = def_str.clone();
+        }
+    }
+
+    let spd_str = format!("{}%", (attrs.move_speed_multiplier * 100.0).round() as i32);
+    for mut txt in &mut spd_q {
+        if txt.0 != spd_str {
+            txt.0 = spd_str.clone();
+        }
     }
 }
 
@@ -625,6 +1307,7 @@ fn spawn_inventory_menu(
     player_inv: Res<PlayerInventory>,
     icons: Res<BlockIcons>,
     mut tab_state: ResMut<InventoryTab>,
+    mut last_was_creative: Local<Option<bool>>,
     game_mode: Option<Res<crate::player::GameMode>>,
     active_cat: Res<ActiveCreativeCategory>,
     scroll_state: Res<InventoryScrollState>,
@@ -634,11 +1317,15 @@ fn spawn_inventory_menu(
     game_settings: Option<Res<crate::menu::GameSettings>>,
 ) {
     let is_creative = game_mode.is_none_or(|m| *m == crate::player::GameMode::Creative);
-    if is_creative {
-        *tab_state = InventoryTab::Creative;
-    } else {
+    if !is_creative {
         *tab_state = InventoryTab::Player;
+        *last_was_creative = Some(false);
+    } else if *last_was_creative != Some(true) {
+        // First time opening Inventory in Creative mode (or just switched from Survival): open Creative catalog
+        *tab_state = InventoryTab::Creative;
+        *last_was_creative = Some(true);
     }
+    // Otherwise in Creative mode, preserve whichever tab (Creative or Player) the user last left open!
     let (gui_scale, dimming_alpha) = game_settings
         .as_ref()
         .map_or((4, 0.75), |s| (s.gui_scale, s.background_dimming.alpha()));
@@ -663,11 +1350,15 @@ fn spawn_inventory_menu(
 fn despawn_inventory_menu(
     mut commands: Commands,
     query: Query<Entity, With<InventoryMenuRoot>>,
+    mut preview_cam_q: Query<&mut Camera, With<InvCharPreviewCamera>>,
     mut held_item: ResMut<HeldInventoryItem>,
     mut player_inv: ResMut<PlayerInventory>,
     mut hotbar: ResMut<Hotbar>,
     selected_voxel: Option<ResMut<crate::gameplay::SelectedVoxel>>,
 ) {
+    for mut cam in &mut preview_cam_q {
+        cam.is_active = false;
+    }
     if let Some(held) = held_item.voxel.take() {
         let count = held_item.count.max(1);
         held_item.count = 0;
@@ -720,7 +1411,6 @@ fn build_inventory_ui(
 
     let title_font = make_font(4.0 * GUI_SCALE);
     let num_font = make_font(3.0 * GUI_SCALE);
-    let glyph_font = make_font(3.4 * GUI_SCALE);
 
     commands
         .spawn((
@@ -760,192 +1450,126 @@ fn build_inventory_ui(
                 .with_children(|card| {
                     match current_tab {
                         InventoryTab::Player => {
-                            // ==========================================
-                            // 1. INVENTORY COMPACT (480x270_inventory)
-                            // ==========================================
+                            // ============================================================
+                            // 1. HYTALE-INSPIRED PLAYER INVENTORY & POCKET CRAFTING
+                            //    Center (148..332): Top = Pocket Crafting | Bottom = 9x4 Bag + Hotbar
+                            //    Left   (24..142):  Live 3D Character Render, 4+4 Silhouette Slots,
+                            //                       2 Bottom Slots (Off-Hand + Utility), Upgraded Stats
+                            // ============================================================
+                            const RIGHT_SHIFT_X: f32 = 0.0;
+                            let player_name = std::env::var("USERNAME")
+                                .or_else(|_| std::env::var("USER"))
+                                .unwrap_or_else(|_| "ADVENTURER".to_string())
+                                .to_uppercase();
 
-                            // Upper Character & Equipment Panel
+                            // ---- LEFT PANEL: Character Sheet, Live 3D Render, 4+4+2 Equipment & Stats (24..142, 28..252) ----
                             card.spawn((
                                 InventoryMenuEntity,
                                 Node {
                                     position_type: PositionType::Absolute,
-                                    left: px(148.0 * GUI_SCALE),
+                                    left: px(24.0 * GUI_SCALE),
+                                    top: px(28.0 * GUI_SCALE),
+                                    width: px(118.0 * GUI_SCALE),
+                                    height: px(224.0 * GUI_SCALE),
+                                    border: UiRect::all(px(2.0)),
+                                    border_radius: BorderRadius::all(px(6.0)),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_BG),
+                                BorderColor::all(palette::PANEL_BORDER),
+                            ));
+
+                            // Character Header Bar (Player Name - Subrace on a single aligned row, matching Pocket Crafting header height)
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(26.0 * GUI_SCALE),
                                     top: px(30.0 * GUI_SCALE),
-                                    width: px(184.0 * GUI_SCALE),
-                                    height: px(94.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
-
-                            // Character Preview Recess
-                            card.spawn((
-                                InventoryMenuEntity,
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    left: px(156.0 * GUI_SCALE),
-                                    top: px(39.0 * GUI_SCALE),
-                                    width: px(50.0 * GUI_SCALE),
-                                    height: px(76.0 * GUI_SCALE),
-                                    border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_INNER_BG),
-                                BorderColor::all(palette::SLOT_BORDER),
-                            ));
-
-                            // Lower Inventory Storage & Hotbar Panel (4 rows x 9 + hotbar)
-                            card.spawn((
-                                InventoryMenuEntity,
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    left: px(148.0 * GUI_SCALE),
-                                    top: px(130.0 * GUI_SCALE),
-                                    width: px(184.0 * GUI_SCALE),
-                                    height: px(122.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
-
-                            // Creative Toggle Button (Creative mode only)
-                            if is_creative {
-                                card.spawn((
-                                    InventoryMenuEntity,
-                                    Button,
-                                    Hovered::default(),
-                                    InventoryToggleTabButton,
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        left: px(128.0 * GUI_SCALE),
-                                        top: px(134.0 * GUI_SCALE),
-                                        width: px(16.0 * GUI_SCALE),
-                                        height: px(16.0 * GUI_SCALE),
-                                        display: Display::Flex,
-                                        align_items: AlignItems::Center,
-                                        justify_content: JustifyContent::Center,
-                                        border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(4.0)),
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::TAB_IDLE_BG),
-                                    BorderColor::all(palette::TAB_IDLE_BORDER),
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        InventoryMenuEntity,
-                                        Text::new("+"),
-                                        title_font.clone(),
-                                        TextColor(palette::TEXT_ACCENT),
-                                        text_shadow_default(),
-                                    ));
-                                });
-                            }
-
-                            // Title Header Plate
-                            card.spawn((
-                                InventoryMenuEntity,
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    left: px(156.0 * GUI_SCALE),
-                                    top: px(136.0 * GUI_SCALE),
-                                    width: px(64.0 * GUI_SCALE),
-                                    height: px(8.0 * GUI_SCALE),
+                                    width: px(114.0 * GUI_SCALE),
+                                    height: px(12.0 * GUI_SCALE),
+                                    padding: UiRect::horizontal(px(4.0 * GUI_SCALE)),
+                                    border: UiRect::bottom(px(1.5)),
                                     display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
                                     align_items: AlignItems::Center,
-                                    justify_content: JustifyContent::FlexStart,
+                                    justify_content: JustifyContent::Center,
+                                    overflow: Overflow::clip(),
                                     ..default()
                                 },
+                                BackgroundColor(Color::srgba(0.03, 0.04, 0.06, 0.65)),
+                                BorderColor::all(palette::DRAWER_DIVIDER),
                             ))
-                            .with_children(|header| {
-                                header.spawn((
+                            .with_children(|hdr| {
+                                hdr.spawn((
                                     InventoryMenuEntity,
-                                    Text::new(loc.map_or("Inventory", |l| l.t("inventory.title"))),
-                                    title_font.clone(),
-                                    TextColor(palette::TEXT_PRIMARY),
+                                    Text::new(player_name),
+                                    make_font(3.0 * GUI_SCALE),
+                                    TextColor(palette::TEXT_ACCENT),
                                     text_shadow_default(),
+                                ));
+                                hdr.spawn((
+                                    InventoryMenuEntity,
+                                    InvCharSubraceLabel,
+                                    Text::new(" - Northern Human"),
+                                    make_font(2.5 * GUI_SCALE),
+                                    TextColor(palette::TEXT_MUTED),
                                 ));
                             });
 
-                            // Action Buttons (280..316, 136), 8x8 px
-                            let actions = [
-                                (280.0, 136.0, InventoryAction::Sort, "S"),
-                                (292.0, 136.0, InventoryAction::Trash, "X"),
-                                (304.0, 136.0, InventoryAction::Lock, "L"),
-                                (316.0, 136.0, InventoryAction::Options, "*"),
+                            // Taller Live 3D Character Render Showcase (50..116, 46..152) — comfortably fits tall Elves & short Dwarves!
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(50.0 * GUI_SCALE),
+                                    top: px(46.0 * GUI_SCALE),
+                                    width: px(66.0 * GUI_SCALE),
+                                    height: px(106.0 * GUI_SCALE),
+                                    border: UiRect::all(px(1.5)),
+                                    border_radius: BorderRadius::all(px(4.0)),
+                                    display: Display::Flex,
+                                    align_items: AlignItems::Center,
+                                    justify_content: JustifyContent::Center,
+                                    overflow: Overflow::clip(),
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgba(0.035, 0.042, 0.060, 0.92)),
+                                BorderColor::all(palette::SLOT_BORDER),
+                            ))
+                            .with_children(|showcase| {
+                                showcase.spawn((
+                                    InventoryMenuEntity,
+                                    Button,
+                                    Hovered::default(),
+                                    InvCharPreviewBox,
+                                    ImageNode::default(),
+                                    Node {
+                                        width: percent(100.0),
+                                        height: percent(100.0),
+                                        ..default()
+                                    },
+                                ));
+                            });
+
+                            // Left 4 Armor Slots (x = 30) + Right 4 Accessory Slots (x = 120) — symmetric 4+4!
+                            let side_equip_slots = [
+                                (30.0, 50.0, "textures/interfaces/slots/slot_helmet.png", "inventory.slot.helmet", "Helmet"),
+                                (30.0, 74.0, "textures/interfaces/slots/slot_chestplate.png", "inventory.slot.chestplate", "Chestplate"),
+                                (30.0, 98.0, "textures/interfaces/slots/slot_leggings.png", "inventory.slot.leggings", "Leggings"),
+                                (30.0, 122.0, "textures/interfaces/slots/slot_boots.png", "inventory.slot.boots", "Boots"),
+                                (120.0, 50.0, "textures/interfaces/slots/slot_cloak.png", "inventory.slot.cloak", "Cloak"),
+                                (120.0, 74.0, "textures/interfaces/slots/slot_necklace.png", "inventory.slot.necklace", "Necklace"),
+                                (120.0, 98.0, "textures/interfaces/slots/slot_ring.png", "inventory.slot.ring", "Ring"),
+                                (120.0, 122.0, "textures/interfaces/slots/slot_trinket.png", "inventory.slot.trinket", "Trinket"),
                             ];
 
-                            for (btn_x, btn_y, action, glyph) in actions {
+                            for (ax, ay, icon_path, loc_key, fallback) in side_equip_slots {
                                 card.spawn((
                                     InventoryMenuEntity,
                                     Button,
                                     Hovered::default(),
-                                    action,
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        left: px(btn_x * GUI_SCALE),
-                                        top: px(btn_y * GUI_SCALE),
-                                        width: px(8.0 * GUI_SCALE),
-                                        height: px(8.0 * GUI_SCALE),
-                                        display: Display::Flex,
-                                        align_items: AlignItems::Center,
-                                        justify_content: JustifyContent::Center,
-                                        border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(2.0)),
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::BTN_NORMAL_BG),
-                                    BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        InventoryMenuEntity,
-                                        Text::new(glyph),
-                                        make_font(2.6 * GUI_SCALE),
-                                        TextColor(palette::TEXT_MUTED),
-                                        ZIndex(2),
-                                    ));
-                                    btn.spawn((
-                                        InventoryMenuEntity,
-                                        ActionBtnHover,
-                                        Node {
-                                            position_type: PositionType::Absolute,
-                                            left: px(0.0),
-                                            top: px(0.0),
-                                            width: px(8.0 * GUI_SCALE),
-                                            height: px(8.0 * GUI_SCALE),
-                                            border: UiRect::all(px(1.5)),
-                                            border_radius: BorderRadius::all(px(2.0)),
-                                            ..default()
-                                        },
-                                        BackgroundColor(palette::SLOT_HOVER_BG),
-                                        BorderColor::all(palette::SLOT_HOVER_BORDER),
-                                        ZIndex(1),
-                                        Visibility::Hidden,
-                                    ));
-                                });
-                            }
-
-                            // Armor / Equipment slots (16x16 px)
-                            let armor_slots = [
-                                (214.0, 39.0, "HM"),
-                                (214.0, 57.0, "CH"),
-                                (214.0, 75.0, "LG"),
-                                (233.0, 39.0, "BT"),
-                                (233.0, 57.0, "GL"),
-                                (233.0, 75.0, "NK"),
-                            ];
-
-                            for (ax, ay, label) in armor_slots {
-                                card.spawn((
-                                    InventoryMenuEntity,
+                                    InventoryEquipSlotTooltip { loc_key, fallback },
                                     Node {
                                         position_type: PositionType::Absolute,
                                         left: px(ax * GUI_SCALE),
@@ -965,14 +1589,20 @@ fn build_inventory_ui(
                                 .with_children(|slot| {
                                     slot.spawn((
                                         InventoryMenuEntity,
-                                        Text::new(label),
-                                        glyph_font.clone(),
-                                        TextColor(Color::srgba(0.55, 0.58, 0.65, 0.45)),
+                                        ImageNode {
+                                            image: _asset_server.load(icon_path),
+                                            ..default()
+                                        },
+                                        Node {
+                                            width: px(12.0 * GUI_SCALE),
+                                            height: px(12.0 * GUI_SCALE),
+                                            ..default()
+                                        },
                                     ));
                                 });
                             }
 
-                            // Off-hand Equipment Slot at (214, 109), 16x16 px
+                            // Bottom 2 Equipment Slots centered under the taller 3D Hero: Off-Hand (64, 156) & Utility (86, 156)
                             let offhand_voxel = player_inv.offhand_slot;
                             let offhand_img = offhand_voxel
                                 .map(|v| icons.get(v))
@@ -982,6 +1612,11 @@ fn build_inventory_ui(
                             } else {
                                 Visibility::Hidden
                             };
+                            let offhand_placeholder_vis = if offhand_voxel.is_some() {
+                                Visibility::Hidden
+                            } else {
+                                Visibility::Visible
+                            };
 
                             card.spawn((
                                 InventoryMenuEntity,
@@ -990,8 +1625,8 @@ fn build_inventory_ui(
                                 InventoryOffhandSlot,
                                 Node {
                                     position_type: PositionType::Absolute,
-                                    left: px(214.0 * GUI_SCALE),
-                                    top: px(99.0 * GUI_SCALE),
+                                    left: px(64.0 * GUI_SCALE),
+                                    top: px(156.0 * GUI_SCALE),
                                     width: px(16.0 * GUI_SCALE),
                                     height: px(16.0 * GUI_SCALE),
                                     display: Display::Flex,
@@ -1007,12 +1642,29 @@ fn build_inventory_ui(
                             .with_children(|slot| {
                                 slot.spawn((
                                     InventoryMenuEntity,
+                                    InventoryOffhandPlaceholder,
+                                    ImageNode {
+                                        image: _asset_server
+                                            .load("textures/interfaces/slots/slot_offhand.png"),
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(12.0 * GUI_SCALE),
+                                        height: px(12.0 * GUI_SCALE),
+                                        ..default()
+                                    },
+                                    ZIndex(2),
+                                    offhand_placeholder_vis,
+                                ));
+                                slot.spawn((
+                                    InventoryMenuEntity,
                                     InventoryOffhandIcon,
                                     ImageNode {
                                         image: offhand_img,
                                         ..default()
                                     },
                                     Node {
+                                        position_type: PositionType::Absolute,
                                         width: px(16.0 * GUI_SCALE),
                                         height: px(16.0 * GUI_SCALE),
                                         ..default()
@@ -1066,7 +1718,6 @@ fn build_inventory_ui(
                                 ));
                             });
 
-                            // Quick Utility Equipment Slot at (233, 109), 16x16 px
                             let util_voxel = player_inv.utility_slot;
                             let util_img = util_voxel
                                 .map(|v| icons.get(v))
@@ -1076,6 +1727,11 @@ fn build_inventory_ui(
                             } else {
                                 Visibility::Hidden
                             };
+                            let util_placeholder_vis = if util_voxel.is_some() {
+                                Visibility::Hidden
+                            } else {
+                                Visibility::Visible
+                            };
 
                             card.spawn((
                                 InventoryMenuEntity,
@@ -1084,8 +1740,8 @@ fn build_inventory_ui(
                                 InventoryUtilitySlot,
                                 Node {
                                     position_type: PositionType::Absolute,
-                                    left: px(233.0 * GUI_SCALE),
-                                    top: px(99.0 * GUI_SCALE),
+                                    left: px(86.0 * GUI_SCALE),
+                                    top: px(156.0 * GUI_SCALE),
                                     width: px(16.0 * GUI_SCALE),
                                     height: px(16.0 * GUI_SCALE),
                                     display: Display::Flex,
@@ -1101,12 +1757,29 @@ fn build_inventory_ui(
                             .with_children(|slot| {
                                 slot.spawn((
                                     InventoryMenuEntity,
+                                    InventoryUtilityPlaceholder,
+                                    ImageNode {
+                                        image: _asset_server
+                                            .load("textures/interfaces/slots/slot_utility.png"),
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(12.0 * GUI_SCALE),
+                                        height: px(12.0 * GUI_SCALE),
+                                        ..default()
+                                    },
+                                    ZIndex(2),
+                                    util_placeholder_vis,
+                                ));
+                                slot.spawn((
+                                    InventoryMenuEntity,
                                     InventoryUtilityIcon,
                                     ImageNode {
                                         image: util_img,
                                         ..default()
                                     },
                                     Node {
+                                        position_type: PositionType::Absolute,
                                         width: px(16.0 * GUI_SCALE),
                                         height: px(16.0 * GUI_SCALE),
                                         ..default()
@@ -1135,17 +1808,613 @@ fn build_inventory_ui(
                                 ));
                             });
 
-                            // 36 Main Storage Slots (4 rows of 9; row 4 partially/fully locked until unlocked by race, skills, or backpack)
+                            // ---- Compact Localized STATS Card with Pixel-Art Icons (29..137, 176..246) ----
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(29.0 * GUI_SCALE),
+                                    top: px(176.0 * GUI_SCALE),
+                                    width: px(108.0 * GUI_SCALE),
+                                    height: px(70.0 * GUI_SCALE),
+                                    padding: UiRect::all(px(3.5 * GUI_SCALE)),
+                                    border: UiRect::all(px(1.5)),
+                                    border_radius: BorderRadius::all(px(4.0)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    row_gap: px(2.5 * GUI_SCALE),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_INNER_BG),
+                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                            ))
+                            .with_children(|stats| {
+                                stats.spawn((
+                                    InventoryMenuEntity,
+                                    Text::new(
+                                        loc.map_or("STATS", |l| l.t("inventory.stats.title"))
+                                            .to_uppercase(),
+                                    ),
+                                    make_font(2.7 * GUI_SCALE),
+                                    TextColor(palette::TEXT_ACCENT),
+                                    text_shadow_default(),
+                                ));
+
+                                // Helper closure for a crisp recessed stat pill with pixel-art icon
+                                let spawn_stat_pill =
+                                    |row: &mut ChildSpawnerCommands,
+                                     icon_path: &'static str,
+                                     label: &str,
+                                     label_color: Color,
+                                     initial_val: &'static str,
+                                     marker_kind: u8| {
+                                        row.spawn((
+                                            InventoryMenuEntity,
+                                            Node {
+                                                flex_grow: 1.0,
+                                                flex_basis: px(0.0),
+                                                padding: UiRect::axes(
+                                                    px(3.0 * GUI_SCALE),
+                                                    px(2.5 * GUI_SCALE),
+                                                ),
+                                                border: UiRect::all(px(1.0)),
+                                                border_radius: BorderRadius::all(px(3.0)),
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Row,
+                                                align_items: AlignItems::Center,
+                                                column_gap: px(3.0 * GUI_SCALE),
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::srgba(0.04, 0.05, 0.075, 0.85)),
+                                            BorderColor::all(palette::SLOT_BORDER),
+                                        ))
+                                        .with_children(|pill| {
+                                            pill.spawn((
+                                                InventoryMenuEntity,
+                                                ImageNode {
+                                                    image: _asset_server.load(icon_path),
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    width: px(9.0 * GUI_SCALE),
+                                                    height: px(9.0 * GUI_SCALE),
+                                                    flex_shrink: 0.0,
+                                                    ..default()
+                                                },
+                                            ));
+                                            pill.spawn(Node {
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Column,
+                                                row_gap: px(0.5 * GUI_SCALE),
+                                                ..default()
+                                            })
+                                            .with_children(|col| {
+                                                col.spawn((
+                                                    InventoryMenuEntity,
+                                                    Text::new(label),
+                                                    make_font(2.3 * GUI_SCALE),
+                                                    TextColor(label_color),
+                                                ));
+                                                let val_font = make_font(3.1 * GUI_SCALE);
+                                                match marker_kind {
+                                                    0 => {
+                                                        col.spawn((
+                                                            InventoryMenuEntity,
+                                                            InvStatHealthText,
+                                                            Text::new(initial_val),
+                                                            val_font,
+                                                            TextColor(palette::TEXT_PRIMARY),
+                                                            text_shadow_default(),
+                                                        ));
+                                                    }
+                                                    1 => {
+                                                        col.spawn((
+                                                            InventoryMenuEntity,
+                                                            InvStatStaminaText,
+                                                            Text::new(initial_val),
+                                                            val_font,
+                                                            TextColor(palette::TEXT_PRIMARY),
+                                                            text_shadow_default(),
+                                                        ));
+                                                    }
+                                                    2 => {
+                                                        col.spawn((
+                                                            InventoryMenuEntity,
+                                                            InvStatDefenseText,
+                                                            Text::new(initial_val),
+                                                            val_font,
+                                                            TextColor(palette::TEXT_PRIMARY),
+                                                            text_shadow_default(),
+                                                        ));
+                                                    }
+                                                    _ => {
+                                                        col.spawn((
+                                                            InventoryMenuEntity,
+                                                            InvStatSpeedText,
+                                                            Text::new(initial_val),
+                                                            val_font,
+                                                            TextColor(palette::TEXT_PRIMARY),
+                                                            text_shadow_default(),
+                                                        ));
+                                                    }
+                                                }
+                                            });
+                                        });
+                                    };
+
+                                // Row 1: Health & Stamina
+                                stats
+                                    .spawn(Node {
+                                        width: percent(100.0),
+                                        flex_grow: 1.0,
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        column_gap: px(3.5 * GUI_SCALE),
+                                        ..default()
+                                    })
+                                    .with_children(|r1| {
+                                        spawn_stat_pill(
+                                            r1,
+                                            "textures/interfaces/slots/stat_health.png",
+                                            loc.map_or("Health", |l| l.t("inventory.stats.health")),
+                                            Color::srgb(0.95, 0.42, 0.52),
+                                            "100/100",
+                                            0,
+                                        );
+                                        spawn_stat_pill(
+                                            r1,
+                                            "textures/interfaces/slots/stat_stamina.png",
+                                            loc.map_or("Stamina", |l| l.t("inventory.stats.stamina")),
+                                            Color::srgb(0.98, 0.80, 0.30),
+                                            "100/100",
+                                            1,
+                                        );
+                                    });
+
+                                // Row 2: Defense & Speed
+                                stats
+                                    .spawn(Node {
+                                        width: percent(100.0),
+                                        flex_grow: 1.0,
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        column_gap: px(3.0 * GUI_SCALE),
+                                        ..default()
+                                    })
+                                    .with_children(|r2| {
+                                        spawn_stat_pill(
+                                            r2,
+                                            "textures/interfaces/slots/stat_defense.png",
+                                            loc.map_or("Defense", |l| l.t("inventory.stats.defense")),
+                                            Color::srgb(0.55, 0.78, 0.98),
+                                            "5",
+                                            2,
+                                        );
+                                        spawn_stat_pill(
+                                            r2,
+                                            "textures/interfaces/slots/stat_speed.png",
+                                            loc.map_or("Speed", |l| l.t("inventory.stats.speed")),
+                                            Color::srgb(0.45, 0.92, 0.62),
+                                            "100%",
+                                            3,
+                                        );
+                                    });
+                            });
+
+                            // ---- TOP-RIGHT PANEL: POCKET CRAFTING (Hytale-style, 208..392, 28..124) ----
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px((148.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                    top: px(28.0 * GUI_SCALE),
+                                    width: px(184.0 * GUI_SCALE),
+                                    height: px(96.0 * GUI_SCALE),
+                                    border: UiRect::all(px(2.0)),
+                                    border_radius: BorderRadius::all(px(6.0)),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_BG),
+                                BorderColor::all(palette::PANEL_BORDER),
+                            ));
+
+                            // Pocket Crafting Header
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px((150.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                    top: px(30.0 * GUI_SCALE),
+                                    width: px(180.0 * GUI_SCALE),
+                                    height: px(12.0 * GUI_SCALE),
+                                    padding: UiRect::horizontal(px(6.0 * GUI_SCALE)),
+                                    border: UiRect::bottom(px(1.5)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Center,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgba(0.03, 0.04, 0.06, 0.65)),
+                                BorderColor::all(palette::DRAWER_DIVIDER),
+                            ))
+                            .with_children(|hdr| {
+                                hdr.spawn((
+                                    InventoryMenuEntity,
+                                    Text::new(
+                                        loc.map_or("POCKET CRAFTING", |l| {
+                                            l.t("inventory.pocket.title")
+                                        })
+                                        .to_uppercase(),
+                                    ),
+                                    make_font(3.2 * GUI_SCALE),
+                                    TextColor(palette::TEXT_PRIMARY),
+                                    text_shadow_default(),
+                                ));
+                                hdr.spawn((
+                                    InventoryMenuEntity,
+                                    Text::new(
+                                        loc.map_or("PREVIEW", |l| l.t("inventory.pocket.preview"))
+                                            .to_uppercase(),
+                                    ),
+                                    make_font(2.4 * GUI_SCALE),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+                            });
+
+                            // Left 3x3 Pocket Recipe Grid (x = 215..269, y = 48..102)
+                            for (idx, recipe) in POCKET_RECIPES.iter().enumerate() {
+                                let r = idx / 3;
+                                let c = idx % 3;
+                                let rx = (155.0 + RIGHT_SHIFT_X) + (c as f32) * 19.0;
+                                let ry = 48.0 + (r as f32) * 19.0;
+                                let is_sel = idx == 0;
+                                card.spawn((
+                                    InventoryMenuEntity,
+                                    Button,
+                                    Hovered::default(),
+                                    PocketRecipeButton(idx),
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(rx * GUI_SCALE),
+                                        top: px(ry * GUI_SCALE),
+                                        width: px(17.0 * GUI_SCALE),
+                                        height: px(17.0 * GUI_SCALE),
+                                        display: Display::Flex,
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        border: UiRect::all(px(1.5)),
+                                        border_radius: BorderRadius::all(px(3.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(if is_sel {
+                                        palette::BTN_HOVER_BG
+                                    } else {
+                                        palette::SLOT_BG
+                                    }),
+                                    BorderColor::all(if is_sel {
+                                        palette::ACCENT_LINE
+                                    } else {
+                                        palette::SLOT_BORDER
+                                    }),
+                                ))
+                                .with_children(|slot| {
+                                    slot.spawn((
+                                        InventoryMenuEntity,
+                                        ImageNode {
+                                            image: icons.get(recipe.voxel),
+                                            ..default()
+                                        },
+                                        Node {
+                                            width: px(14.0 * GUI_SCALE),
+                                            height: px(14.0 * GUI_SCALE),
+                                            ..default()
+                                        },
+                                    ));
+                                });
+                            }
+
+                            // Right Selected Recipe Preview Pane (x = 276..386, y = 46..118)
+                            let first_recipe = &POCKET_RECIPES[0];
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px((216.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                    top: px(46.0 * GUI_SCALE),
+                                    width: px(110.0 * GUI_SCALE),
+                                    height: px(72.0 * GUI_SCALE),
+                                    padding: UiRect::all(px(5.0 * GUI_SCALE)),
+                                    border: UiRect::all(px(1.5)),
+                                    border_radius: BorderRadius::all(px(4.0)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_INNER_BG),
+                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                            ))
+                            .with_children(|prev| {
+                                prev.spawn((
+                                    InventoryMenuEntity,
+                                    PocketPreviewNameText,
+                                    Text::new(first_recipe.localized_name(loc)),
+                                    make_font(3.0 * GUI_SCALE),
+                                    TextColor(palette::TEXT_ACCENT),
+                                    text_shadow_default(),
+                                ));
+
+                                prev.spawn((
+                                    InventoryMenuEntity,
+                                    PocketPreviewIcon,
+                                    ImageNode {
+                                        image: icons.get(first_recipe.voxel),
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(22.0 * GUI_SCALE),
+                                        height: px(22.0 * GUI_SCALE),
+                                        ..default()
+                                    },
+                                ));
+
+                                prev.spawn((
+                                    InventoryMenuEntity,
+                                    PocketPreviewIngredientsText,
+                                    Text::new(first_recipe.localized_ingredients(loc)),
+                                    make_font(2.1 * GUI_SCALE),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+
+                                // Craft / X10 / ALL Placeholder Buttons (Hytale layout)
+                                let craft_lbl = loc
+                                    .map_or("CRAFT", |l| l.t("inventory.pocket.craft"))
+                                    .to_uppercase();
+                                let all_lbl = loc
+                                    .map_or("ALL", |l| l.t("inventory.pocket.all"))
+                                    .to_uppercase();
+                                prev.spawn(Node {
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    column_gap: px(3.0 * GUI_SCALE),
+                                    ..default()
+                                })
+                                .with_children(|btns| {
+                                    for (label, grow) in [
+                                        (craft_lbl.as_str(), 2.2),
+                                        ("X10", 1.0),
+                                        (all_lbl.as_str(), 1.0),
+                                    ] {
+                                        btns.spawn((
+                                            InventoryMenuEntity,
+                                            Node {
+                                                flex_grow: grow,
+                                                height: px(11.0 * GUI_SCALE),
+                                                border: UiRect::all(px(1.0)),
+                                                border_radius: BorderRadius::all(px(3.0)),
+                                                display: Display::Flex,
+                                                justify_content: JustifyContent::Center,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::srgba(0.14, 0.16, 0.21, 0.72)),
+                                            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                        ))
+                                        .with_children(|b| {
+                                            b.spawn((
+                                                InventoryMenuEntity,
+                                                Text::new(label),
+                                                make_font(2.3 * GUI_SCALE),
+                                                TextColor(Color::srgba(0.68, 0.72, 0.80, 0.75)),
+                                            ));
+                                        });
+                                    }
+                                });
+                            });
+
+                            // ---- BOTTOM-RIGHT PANEL: INVENTORY STORAGE & HOTBAR (208..392, 130..252) ----
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px((148.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                    top: px(130.0 * GUI_SCALE),
+                                    width: px(184.0 * GUI_SCALE),
+                                    height: px(122.0 * GUI_SCALE),
+                                    border: UiRect::all(px(2.0)),
+                                    border_radius: BorderRadius::all(px(6.0)),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_BG),
+                                BorderColor::all(palette::PANEL_BORDER),
+                            ));
+
+                            // Creative Catalog Toggle Button (Creative mode only, docked on top-right edge)
+                            if is_creative {
+                                card.spawn((
+                                    InventoryMenuEntity,
+                                    Button,
+                                    Hovered::default(),
+                                    InventoryToggleTabButton,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px((336.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                        top: px(28.0 * GUI_SCALE),
+                                        width: px(16.0 * GUI_SCALE),
+                                        height: px(16.0 * GUI_SCALE),
+                                        display: Display::Flex,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        border: UiRect::all(px(2.0)),
+                                        border_radius: BorderRadius::all(px(4.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::TAB_IDLE_BG),
+                                    BorderColor::all(palette::TAB_IDLE_BORDER),
+                                ))
+                                .with_children(|btn| {
+                                    btn.spawn((
+                                        InventoryMenuEntity,
+                                        Text::new("+"),
+                                        title_font.clone(),
+                                        TextColor(palette::TEXT_ACCENT),
+                                        text_shadow_default(),
+                                    ));
+                                });
+                            }
+
+                            // Inventory Header Plate
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px((156.0 + RIGHT_SHIFT_X) * GUI_SCALE),
+                                    top: px(136.0 * GUI_SCALE),
+                                    width: px(64.0 * GUI_SCALE),
+                                    height: px(8.0 * GUI_SCALE),
+                                    display: Display::Flex,
+                                    align_items: AlignItems::Center,
+                                    justify_content: JustifyContent::FlexStart,
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|header| {
+                                header.spawn((
+                                    InventoryMenuEntity,
+                                    Text::new(
+                                        loc.map_or("INVENTORY", |l| l.t("inventory.title"))
+                                            .to_uppercase(),
+                                    ),
+                                    make_font(3.3 * GUI_SCALE),
+                                    TextColor(palette::TEXT_PRIMARY),
+                                    text_shadow_default(),
+                                ));
+                            });
+
+                            // Action Buttons (Sort A-Z, Lock Slots, Deposit to Container [dimmed], Take from Container [dimmed])
+                            let actions = [
+                                (
+                                    280.0 + RIGHT_SHIFT_X,
+                                    136.0,
+                                    InventoryAction::Sort,
+                                    "textures/interfaces/slots/btn_sort_az.png",
+                                    true,
+                                ),
+                                (
+                                    292.0 + RIGHT_SHIFT_X,
+                                    136.0,
+                                    InventoryAction::Lock,
+                                    "textures/interfaces/slots/btn_lock.png",
+                                    true,
+                                ),
+                                (
+                                    304.0 + RIGHT_SHIFT_X,
+                                    136.0,
+                                    InventoryAction::TransferUp,
+                                    "textures/interfaces/slots/btn_transfer_up.png",
+                                    false,
+                                ),
+                                (
+                                    316.0 + RIGHT_SHIFT_X,
+                                    136.0,
+                                    InventoryAction::TransferDown,
+                                    "textures/interfaces/slots/btn_transfer_down.png",
+                                    false,
+                                ),
+                            ];
+
+                            for (btn_x, btn_y, action, icon_path, enabled) in actions {
+                                let bg_color = if enabled {
+                                    palette::BTN_NORMAL_BG
+                                } else {
+                                    Color::srgba(0.06, 0.07, 0.095, 0.42)
+                                };
+                                let border_color = if enabled {
+                                    palette::BTN_NORMAL_BORDER
+                                } else {
+                                    Color::srgba(0.18, 0.20, 0.26, 0.35)
+                                };
+                                let icon_tint = if enabled {
+                                    Color::WHITE
+                                } else {
+                                    Color::srgba(0.65, 0.70, 0.78, 0.28)
+                                };
+
+                                card.spawn((
+                                    InventoryMenuEntity,
+                                    Button,
+                                    Hovered::default(),
+                                    action,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(btn_x * GUI_SCALE),
+                                        top: px(btn_y * GUI_SCALE),
+                                        width: px(9.0 * GUI_SCALE),
+                                        height: px(9.0 * GUI_SCALE),
+                                        display: Display::Flex,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        border: UiRect::all(px(1.5)),
+                                        border_radius: BorderRadius::all(px(2.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(bg_color),
+                                    BorderColor::all(border_color),
+                                ))
+                                .with_children(|btn| {
+                                    btn.spawn((
+                                        InventoryMenuEntity,
+                                        ImageNode {
+                                            image: _asset_server.load(icon_path),
+                                            color: icon_tint,
+                                            ..default()
+                                        },
+                                        Node {
+                                            width: px(6.5 * GUI_SCALE),
+                                            height: px(6.5 * GUI_SCALE),
+                                            ..default()
+                                        },
+                                        ZIndex(2),
+                                    ));
+                                    if enabled {
+                                        btn.spawn((
+                                            InventoryMenuEntity,
+                                            ActionBtnHover,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(0.0),
+                                                top: px(0.0),
+                                                width: px(9.0 * GUI_SCALE),
+                                                height: px(9.0 * GUI_SCALE),
+                                                border: UiRect::all(px(1.5)),
+                                                border_radius: BorderRadius::all(px(2.0)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(palette::SLOT_HOVER_BG),
+                                            BorderColor::all(palette::SLOT_HOVER_BORDER),
+                                            ZIndex(1),
+                                            Visibility::Hidden,
+                                        ));
+                                    }
+                                });
+                            }
+
+                            // 36 Main Storage Slots (4 rows of 9; shifted to Right Column)
                             for (row, &slot_y) in INVENTORY_ROW_Y_COORDS
                                 .iter()
                                 .enumerate()
                                 .take(PLAYER_INVENTORY_ROWS)
                             {
-                                for (col, &slot_x) in INVENTORY_SLOT_X_COORDS
+                                for (col, &base_slot_x) in INVENTORY_SLOT_X_COORDS
                                     .iter()
                                     .enumerate()
                                     .take(PLAYER_INVENTORY_COLS)
                                 {
+                                    let slot_x = base_slot_x + RIGHT_SHIFT_X;
                                     let slot_idx = row * PLAYER_INVENTORY_COLS + col;
                                     let is_unlocked = player_inv.is_slot_unlocked(slot_idx);
 
@@ -1291,12 +2560,13 @@ fn build_inventory_ui(
                                 }
                             }
 
-                            // Mirrored 9 Hotbar Slots at bottom row
-                            for (c, &slot_x) in INVENTORY_SLOT_X_COORDS
+                            // Mirrored 9 Hotbar Slots at bottom row (shifted to Right Column)
+                            for (c, &base_slot_x) in INVENTORY_SLOT_X_COORDS
                                 .iter()
                                 .enumerate()
                                 .take(HOTBAR_SLOT_COUNT)
                             {
+                                let slot_x = base_slot_x + RIGHT_SHIFT_X;
                                 let slot_voxel = hotbar.slots[c];
                                 let icon_handle = slot_voxel
                                     .map(|v| icons.get(v))
@@ -1411,14 +2681,14 @@ fn build_inventory_ui(
                             // 2. INVENTORY_CREATIVE_OPEN
                             // ==========================================
 
-                            // Main Creative Catalog Panel
+                            // Main Creative Catalog Panel (148..332, symmetric 8px padding around 9-col grid)
                             card.spawn((
                                 InventoryMenuEntity,
                                 Node {
                                     position_type: PositionType::Absolute,
                                     left: px(148.0 * GUI_SCALE),
                                     top: px(36.0 * GUI_SCALE),
-                                    width: px(208.0 * GUI_SCALE),
+                                    width: px(184.0 * GUI_SCALE),
                                     height: px(216.0 * GUI_SCALE),
                                     border: UiRect::all(px(2.0)),
                                     border_radius: BorderRadius::all(px(6.0)),
@@ -1711,7 +2981,24 @@ fn build_inventory_ui(
                                 }
                             }
 
-                            // Scrollbar Track & Thumb: (339, 67), 8x164 px
+                            // Detached Floating Scrollbar Panel on Right Edge (336..352, mirroring detached left category tabs!)
+                            card.spawn((
+                                InventoryMenuEntity,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(336.0 * GUI_SCALE),
+                                    top: px(61.0 * GUI_SCALE),
+                                    width: px(16.0 * GUI_SCALE),
+                                    height: px(176.0 * GUI_SCALE),
+                                    border: UiRect::all(px(2.0)),
+                                    border_radius: BorderRadius::all(px(5.0)),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::PANEL_BG),
+                                BorderColor::all(palette::PANEL_BORDER),
+                            ));
+
+                            // Scrollbar Track & Thumb centered inside the detached right panel: (340, 67), 8x164 px
                             let track_height = 164.0 * GUI_SCALE;
                             let thumb_height = 16.0 * GUI_SCALE;
                             let max_travel = track_height - thumb_height;
@@ -1729,7 +3016,7 @@ fn build_inventory_ui(
                                 InventoryScrollTrack,
                                 Node {
                                     position_type: PositionType::Absolute,
-                                    left: px(339.0 * GUI_SCALE),
+                                    left: px(340.0 * GUI_SCALE),
                                     top: px(67.0 * GUI_SCALE),
                                     width: px(8.0 * GUI_SCALE),
                                     height: px(track_height),
@@ -2029,7 +3316,7 @@ fn handle_category_tab_interaction(
 
 fn handle_inventory_action_buttons(
     mut player_inv: ResMut<PlayerInventory>,
-    mut held_item: ResMut<HeldInventoryItem>,
+    loc: Option<Res<crate::core::Localization>>,
     action_query: Query<(&Hovered, &InventoryAction, &Children)>,
     mut hover_query: Query<&mut Visibility, With<ActionBtnHover>>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -2038,9 +3325,10 @@ fn handle_inventory_action_buttons(
 
     for (hovered, action, children) in &action_query {
         let is_hovered = hovered.get();
+        let enabled = matches!(action, InventoryAction::Sort | InventoryAction::Lock);
         for child in children.iter() {
             if let Ok(mut vis) = hover_query.get_mut(child) {
-                let target = if is_hovered {
+                let target = if is_hovered && enabled {
                     Visibility::Visible
                 } else {
                     Visibility::Hidden
@@ -2051,7 +3339,7 @@ fn handle_inventory_action_buttons(
             }
         }
 
-        if is_hovered && left_click {
+        if is_hovered && left_click && enabled {
             match action {
                 InventoryAction::Sort => {
                     let limit = player_inv.unlocked_slots.min(PLAYER_INVENTORY_SLOTS);
@@ -2060,19 +3348,23 @@ fn handle_inventory_action_buttons(
                             player_inv.slots[i].map(|v| (v, player_inv.counts[i].max(1)))
                         })
                         .collect();
-                    items.sort_by_key(|(v, _)| v.id());
+                    items.sort_by(|(a, _), (b, _)| {
+                        let na = loc
+                            .as_ref()
+                            .map_or_else(|| a.label().to_lowercase(), |l| l.t_block(*a).to_lowercase());
+                        let nb = loc
+                            .as_ref()
+                            .map_or_else(|| b.label().to_lowercase(), |l| l.t_block(*b).to_lowercase());
+                        na.cmp(&nb)
+                    });
                     player_inv.slots = [None; PLAYER_INVENTORY_SLOTS];
                     player_inv.counts = [0; PLAYER_INVENTORY_SLOTS];
                     for (v, cnt) in items {
                         player_inv.add_item_stack(v, cnt);
                     }
                 }
-                InventoryAction::Trash => {
-                    held_item.voxel = None;
-                    held_item.count = 0;
-                }
-                InventoryAction::Options => {}
                 InventoryAction::Lock => {}
+                InventoryAction::TransferUp | InventoryAction::TransferDown => {}
             }
         }
     }
@@ -2928,8 +4220,34 @@ fn sync_inventory_hotbar_icons(
             Without<InventoryHotbarSlotIcon>,
             Without<PlayerStorageSlotIcon>,
             Without<InventoryOffhandIcon>,
+            Without<InventoryOffhandPlaceholder>,
+            Without<InventoryUtilityPlaceholder>,
         ),
     >,
+    (mut offhand_placeholders, mut utility_placeholders): (
+        Query<
+            &mut Visibility,
+            (
+                With<InventoryOffhandPlaceholder>,
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryUtilityPlaceholder>,
+            ),
+        >,
+        Query<
+            &mut Visibility,
+            (
+                With<InventoryUtilityPlaceholder>,
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+            ),
+        >,
+    ),
 ) {
     if hotbar.is_changed() {
         for (icon, mut img, mut vis) in &mut hotbar_icons {
@@ -2996,6 +4314,13 @@ fn sync_inventory_hotbar_icons(
                 *vis = Visibility::Hidden;
             }
         }
+        for mut ph_vis in &mut offhand_placeholders {
+            *ph_vis = if player_inv.offhand_slot.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
         for mut txt in &mut offhand_counts {
             let cnt = if player_inv.offhand_slot.is_some() {
                 player_inv.offhand_count
@@ -3020,6 +4345,13 @@ fn sync_inventory_hotbar_icons(
                 *vis = Visibility::Hidden;
             }
         }
+        for mut ph_vis in &mut utility_placeholders {
+            *ph_vis = if player_inv.utility_slot.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
     }
 }
 
@@ -3030,8 +4362,11 @@ fn update_inventory_tooltip(
     storage_query: Query<(&Hovered, &PlayerStorageSlot)>,
     hotbar_query: Query<(&Hovered, &InventoryHotbarSlot)>,
     catalog_query: Query<(&Hovered, &InventoryCatalogSlot)>,
-    offhand_query: Query<&Hovered, With<InventoryOffhandSlot>>,
-    utility_query: Query<&Hovered, With<InventoryUtilitySlot>>,
+    (offhand_query, utility_query, equip_slot_query): (
+        Query<&Hovered, With<InventoryOffhandSlot>>,
+        Query<&Hovered, With<InventoryUtilitySlot>>,
+        Query<(&Hovered, &InventoryEquipSlotTooltip)>,
+    ),
     action_btn_query: Query<(&Hovered, &InventoryAction)>,
     cat_tab_query: Query<(&Hovered, &CategoryTabButton)>,
     toggle_tab_query: Query<&Hovered, With<InventoryToggleTabButton>>,
@@ -3095,9 +4430,13 @@ fn update_inventory_tooltip(
     if hovered_text.is_none() {
         for hovered in &offhand_query {
             if hovered.get() {
-                if let Some(voxel) = player_inv.offhand_slot {
-                    hovered_text = Some(get_label(voxel));
-                }
+                hovered_text = Some(if let Some(voxel) = player_inv.offhand_slot {
+                    get_label(voxel)
+                } else {
+                    loc.as_ref()
+                        .map_or("Off-Hand", |l| l.t("inventory.slot.offhand"))
+                        .to_string()
+                });
                 break;
             }
         }
@@ -3106,9 +4445,26 @@ fn update_inventory_tooltip(
     if hovered_text.is_none() {
         for hovered in &utility_query {
             if hovered.get() {
-                if let Some(voxel) = player_inv.utility_slot {
-                    hovered_text = Some(get_label(voxel));
-                }
+                hovered_text = Some(if let Some(voxel) = player_inv.utility_slot {
+                    get_label(voxel)
+                } else {
+                    loc.as_ref()
+                        .map_or("Utility", |l| l.t("inventory.slot.utility"))
+                        .to_string()
+                });
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, slot_tip) in &equip_slot_query {
+            if hovered.get() {
+                hovered_text = Some(
+                    loc.as_ref()
+                        .map_or(slot_tip.fallback, |l| l.t(slot_tip.loc_key))
+                        .to_string(),
+                );
                 break;
             }
         }
@@ -3152,19 +4508,23 @@ fn update_inventory_tooltip(
                 hovered_text = Some(match action {
                     InventoryAction::Sort => loc
                         .as_ref()
-                        .map_or("Auto-Sort Inventory", |l| l.t("inventory.action.sort"))
-                        .to_string(),
-                    InventoryAction::Trash => loc
-                        .as_ref()
-                        .map_or("Quick Discard Held Item", |l| l.t("inventory.action.trash"))
-                        .to_string(),
-                    InventoryAction::Options => loc
-                        .as_ref()
-                        .map_or("Preferences", |l| l.t("inventory.action.options"))
+                        .map_or("Sort Alphabetically (A-Z)", |l| l.t("inventory.action.sort"))
                         .to_string(),
                     InventoryAction::Lock => loc
                         .as_ref()
                         .map_or("Lock Slots", |l| l.t("inventory.action.lock"))
+                        .to_string(),
+                    InventoryAction::TransferUp => loc
+                        .as_ref()
+                        .map_or("Deposit All to Container (Unavailable)", |l| {
+                            l.t("inventory.action.transfer_up")
+                        })
+                        .to_string(),
+                    InventoryAction::TransferDown => loc
+                        .as_ref()
+                        .map_or("Take All from Container (Unavailable)", |l| {
+                            l.t("inventory.action.transfer_down")
+                        })
                         .to_string(),
                 });
                 break;
