@@ -99,7 +99,7 @@ impl Plugin for LoadingScreenPlugin {
 
 fn spawn_loading_screen(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
+    _asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
     mut loading_state: ResMut<LoadingState>,
@@ -108,7 +108,6 @@ fn spawn_loading_screen(
     let initial_tip = loading_state.current_tip_idx;
 
     let font_handle = app_font.map(|f| f.source());
-    let bg_texture = asset_server.load("textures/interfaces/main_menu_bg.png");
 
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -161,13 +160,9 @@ fn spawn_loading_screen(
             ZIndex(350),
         ))
         .with_children(|root| {
-            // Fullscreen Background Image
+            // Clean Dark Iron background during world generation
             root.spawn((
-                ImageNode {
-                    image: bg_texture,
-                    image_mode: NodeImageMode::Stretch,
-                    ..default()
-                },
+                BackgroundColor(Color::srgb(0.05, 0.06, 0.09)),
                 Node {
                     position_type: PositionType::Absolute,
                     left: px(0.0),

@@ -405,6 +405,7 @@ pub fn setup_world_particles(
         MeshMaterial3d(material_handle),
         NotShadowCaster,
         NotShadowReceiver,
+        bevy::camera::visibility::NoFrustumCulling,
         Transform::default(),
         Visibility::Hidden,
     ));
@@ -518,8 +519,8 @@ pub fn update_world_particles(
     mut pool: Option<ResMut<WorldParticlePool>>,
     mut splash_3d_pool: Option<ResMut<WaterSplash3DPool>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
-    mut batch_query: Query<&mut Visibility, With<WorldParticleBatchMesh>>,
+    camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>, Without<WorldParticleBatchMesh>)>,
+    mut batch_query: Query<(&mut Transform, &mut Visibility), With<WorldParticleBatchMesh>>,
 ) {
     let Some(ref mut pool) = pool else {
         burst_queue.bursts.clear();
@@ -529,7 +530,7 @@ pub fn update_world_particles(
         burst_queue.bursts.clear();
         return;
     };
-    let Ok(mut batch_vis) = batch_query.single_mut() else {
+    let Ok((mut batch_tf, mut batch_vis)) = batch_query.single_mut() else {
         burst_queue.bursts.clear();
         return;
     };
@@ -540,6 +541,7 @@ pub fn update_world_particles(
     }
 
     let cam_pos = cam_transform.translation;
+    batch_tf.translation = cam_pos;
     if pool.has_last_cam && (cam_pos - pool.last_cam_pos).length_squared() > 4096.0 {
         pool.clear();
     }
@@ -1606,10 +1608,11 @@ pub fn update_world_particles(
         let rot_r = (cam_right * cos_r + cam_up * sin_r) * half;
         let rot_u = (-cam_right * sin_r + cam_up * cos_r) * half;
 
-        let c0 = p.position - rot_r - rot_u;
-        let c1 = p.position + rot_r - rot_u;
-        let c2 = p.position + rot_r + rot_u;
-        let c3 = p.position - rot_r + rot_u;
+        let rel_pos = p.position - cam_pos;
+        let c0 = rel_pos - rot_r - rot_u;
+        let c1 = rel_pos + rot_r - rot_u;
+        let c2 = rel_pos + rot_r + rot_u;
+        let c3 = rel_pos - rot_r + rot_u;
 
         let uv = uv_rects[sprite_idx];
         let col = [rgb[0], rgb[1], rgb[2], alpha];

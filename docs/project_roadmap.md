@@ -203,17 +203,20 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 6: Main Menu Redesign (In Progress)
+### Phase 6: Main Menu Redesign (Completed)
 
-- [x] **2-Side Main Menu & Character-Gated New Game Flow**:
-  - Redesigned `src/menu/main_menu.rs` Action Phase into a 2-side layout: Left side displays title, primary `New Game` button (locked via `CharacterReady(false)` with localized hint until a character is selected), `Settings`, `Controls`, and `Quit`; Right side displays the Dark Iron Character Panel with subrace portrait, player name, subrace title, stat summary pills, and `Create Character >` / `Change Character >` routing to `MenuState::RaceSelection`.
+- [x] **Live 3D Campfire Diorama Main Menu & In-Game Diorama Editor (`src/menu/diorama.rs`, `assets/scenes/menu_diorama.json`)**:
+  - Replaced the static placeholder menu background across **Main Menu**, **Create Character**, **Settings**, **Controls**, and **Screenshots** with a live, real-time 3D **Verdant Woods** moonlit campfire diorama (`03:40 AM`, Full Moon, animated procedural grass, rising campfire smoke & embers, fireflies, starry sky, Gradient Clouds, clear-sky weather lock, and 3-sided Basalt + PineLeaves depth perimeter).
+  - Added curated per-screen Depth-of-Field blur on the pre-game menu (`Medium` on Splash, `Low` on Action Menu / Settings / Controls / Screenshots, `Off` on Create Character zoom-in) while keeping in-game blur governed by the player's Accessibility setting, and kept `Time<Virtual>` unpaused across all pre-game menus so the scene never freezes.
+  - Added an interactive in-game Creative **Diorama Editor** accessible via **Settings → Edit Menu Diorama** (spawning at the exact menu camera pose with an empty hotbar; `F10` saves to `assets/scenes/menu_diorama.json`, `F11` updates the menu camera viewpoint, `F12` discards unsaved edits and returns to the menu).
+- [x] **2-Side Main Menu, Splash Quit Modal & Character-Gated New Game Flow (`src/menu/main_menu.rs`)**:
+  - Redesigned the Action Phase into a 2-side layout: Left side displays title, primary `New Game` button (locked via `CharacterReady(false)` with localized hint until a character is selected), `Settings`, `Controls`, `Screenshots`, and `Quit`; Right side displays the Dark Iron Character Panel with subrace portrait, player name, subrace title, stat summary pills, and `Create Character >` / `Change Character >` routing to `MenuState::RaceSelection` (with live seated 3D character by the campfire once created).
+  - Added a startup input grace guard and an `ESC` **Quit to Desktop?** confirmation modal on the Splash screen.
 - [x] **World Mode Selection Screen (`Laboratory`, `Sandbox`, `Adventure`)**:
   - Added `MainMenuPhase::NewGameModeSelect` and `SelectedWorldMode` in `src/menu/main_menu.rs` with three Dark Iron cards presenting **Laboratory** (compact radial 78-biome showcase atlas, Creative default), **Sandbox World** (infinite procedurally generated world with random seeds), and **Adventure Mode** (bounded handcrafted map), complete with EN/PT-BR localization and `ESC` / Back navigation.
-- [x] **Screenshot Capture (`F9`) & In-Game Screenshots Gallery (`src/core/screenshot.rs`, `src/menu/screenshots.rs`)**:
+- [x] **Screenshot Capture (`F9`) & Lag-Free In-Game Screenshots Gallery (`src/core/screenshot.rs`, `src/menu/screenshots.rs`)**:
   - Added rebindable `InputAction::Screenshot` (`F9`) saving timestamped PNGs to `Pictures/VoxelEngine` with `Clean (No HUD)` and `Full (With HUD)` modes in *Settings → Accessibility & UI*, shutter flash feedback, and a centered save toast.
-  - Built a Dark Iron Screenshots Gallery accessible from both the Main Menu (below *Controls*) and System Menu (below *World & Session*) featuring thumbnail grid, multi-select batch delete, quick individual delete, full-size preview lightbox, and *Open Folder*.
-- [ ] **Future Main Menu Expansions**:
-  - Live 3D voxel character preview render on the Main Menu, multi-character roster slots, and saved world / Continue list.
+  - Built a Dark Iron Screenshots Gallery accessible from both the Main Menu (below *Controls*) and System Menu (below *World & Session*) featuring cached async-decoded thumbnails, multi-select batch delete, quick individual delete, full-size preview lightbox, and *Open Folder*.
 
 ---
 

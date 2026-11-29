@@ -93,8 +93,13 @@ fn update_current_target(
 fn draw_current_target_highlight(
     world: Res<VoxelWorld>,
     current_target: Res<CurrentTarget>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut gizmos: Gizmos,
 ) {
+    if menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None) {
+        return;
+    }
+
     let Some(target) = current_target.hit else {
         return;
     };

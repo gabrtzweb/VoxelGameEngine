@@ -83,7 +83,6 @@ fn spawn_race_selection_menu(
     selected_subrace: Option<Res<SelectedSubrace>>,
 ) {
     let font_handle = app_font.as_ref().map(|f| f.source());
-    let bg_texture = asset_server.load("textures/interfaces/main_menu_bg.png");
     let current_subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
 
     let title_str = loc
@@ -120,24 +119,7 @@ fn spawn_race_selection_menu(
             ZIndex(300),
         ))
         .with_children(|backdrop| {
-            backdrop.spawn((
-                Pickable::IGNORE,
-                ImageNode {
-                    image: bg_texture,
-                    image_mode: NodeImageMode::Stretch,
-                    ..default()
-                },
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(0.0),
-                    width: percent(100.0),
-                    height: percent(100.0),
-                    ..default()
-                },
-                ZIndex(0),
-            ));
-
+            // Live 3D Campfire Diorama renders directly behind Create Character!
             backdrop.spawn((
                 Pickable::IGNORE,
                 Node {

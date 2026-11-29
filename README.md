@@ -60,6 +60,7 @@ F5                First / Third person (3-race / 9-subrace custom voxel characte
 F6                Day / Night cycle (Click: step phase / Hold: scrub time)
 F7                Weather cycle (Click: step weather / Shift+F7 or Hold: dynamic simulation)
 F8                Toggle Free Cam (detached noclip camera without moving player or streaming chunks)
+F9                Capture Screenshot (Clean No-HUD or Full HUD mode in Settings -> Accessibility; saved to Pictures/VoxelEngine)
 ```
 
 ## Current Project Structure

@@ -741,6 +741,79 @@ pub fn update_player_model(
     let has_left_item = hand_anim.displayed_left_voxel.is_some();
     let left_handed = game_settings.as_ref().is_some_and(|s| s.left_handed);
 
+    // Cozy seated campfire pose for the live 3D Main Menu & Character Creator diorama
+    if matches!(
+        current_menu,
+        Some(MenuState::MainMenu | MenuState::RaceSelection)
+    ) {
+        let breathe = (time.elapsed_secs() * 1.8).sin() * 0.028;
+        let head_sway = (time.elapsed_secs() * 0.7).sin() * 0.06;
+
+        // Place model root directly at the player's seated position & facing yaw
+        root_transform.translation = player_transform.translation;
+        root_transform.rotation = player_transform.rotation;
+
+        for (_, mut fp_vis) in &mut fp_rig_query {
+            *fp_vis = Visibility::Hidden;
+        }
+        for (_, mut arm_vis) in &mut fp_arm_query {
+            *arm_vis = Visibility::Hidden;
+        }
+        for (_, mut tp_vis) in &mut tp_item_query {
+            *tp_vis = Visibility::Hidden;
+        }
+        for (_, mut lt_vis) in &mut left_item_query {
+            *lt_vis = Visibility::Hidden;
+        }
+
+        let seat_hip_y = 6.0 * PIXEL_SCALE * props.leg_scale.y;
+        let hip_x = 2.0 * PIXEL_SCALE * props.torso_scale.x;
+
+        for (limb, mut transform, mut vis) in &mut limbs_query {
+            if let Some(ref mut vis) = vis
+                && **vis != Visibility::Inherited
+            {
+                **vis = Visibility::Inherited;
+            }
+            match limb {
+                PlayerLimb::Torso => {
+                    transform.scale = props.torso_scale;
+                    transform.translation = Vec3::new(0.0, seat_hip_y, 0.0);
+                    transform.rotation = Quat::from_rotation_x(0.08 + breathe * 0.5);
+                }
+                PlayerLimb::Head => {
+                    transform.scale = props.head_scale / props.torso_scale;
+                    transform.translation = Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0);
+                    transform.rotation = Quat::from_rotation_y(head_sway)
+                        * Quat::from_rotation_x(0.06 - breathe * 0.4);
+                }
+                PlayerLimb::LeftArm => {
+                    transform.scale = props.arm_scale / props.torso_scale;
+                    transform.rotation =
+                        Quat::from_rotation_x(-0.55 + breathe) * Quat::from_rotation_z(0.14);
+                }
+                PlayerLimb::RightArm => {
+                    transform.scale = props.arm_scale / props.torso_scale;
+                    transform.rotation =
+                        Quat::from_rotation_x(-0.55 - breathe) * Quat::from_rotation_z(-0.14);
+                }
+                PlayerLimb::LeftLeg => {
+                    transform.scale = props.leg_scale;
+                    transform.translation = Vec3::new(hip_x, seat_hip_y, 0.0);
+                    transform.rotation =
+                        Quat::from_rotation_x(-1.35) * Quat::from_rotation_y(0.10);
+                }
+                PlayerLimb::RightLeg => {
+                    transform.scale = props.leg_scale;
+                    transform.translation = Vec3::new(-hip_x, seat_hip_y, 0.0);
+                    transform.rotation =
+                        Quat::from_rotation_x(-1.35) * Quat::from_rotation_y(-0.10);
+                }
+            }
+        }
+        return;
+    }
+
     if is_free_cam {
         let breathe = (time.elapsed_secs() * 2.0).sin() * 0.025;
         let leg_height = 12.0 * PIXEL_SCALE * props.leg_scale.y;

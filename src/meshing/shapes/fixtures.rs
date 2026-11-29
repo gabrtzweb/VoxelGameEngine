@@ -2474,8 +2474,9 @@ pub fn mesh_campfire(
     let lit_log_uv = [0.0, 0.0, 16.0, 4.0];
 
     // 1. Central ash / glowing animated coal bed (1px high)
+    // Negative frame count triggers self-illuminated HDR emissive shading in voxel_opaque.wesl.
     let (bed_layer, bed_frames) = if is_lit {
-        (lit_layer, lit_frames)
+        (lit_layer, -lit_frames.max(1.0))
     } else {
         (log_layer, 1.0)
     };
@@ -2563,7 +2564,8 @@ pub fn mesh_campfire(
         let uvs = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
         let uvs_rev = [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]];
 
-        // Diagonal plane A (front + back)
+        // Diagonal plane A (front + back) — negative fire_frames activates HDR emissive glow
+        let emissive_fire_frames = -fire_frames.max(1.0);
         let diag_a = [[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]];
         let diag_a_rev = [[x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [x0, y0, z0]];
         push_quad_face_with_uvs(
@@ -2571,7 +2573,7 @@ pub fn mesh_campfire(
             diag_a,
             [0.0, 1.0, 0.0],
             fire_layer,
-            fire_frames,
+            emissive_fire_frames,
             fire_tint,
             uvs,
         );
@@ -2580,7 +2582,7 @@ pub fn mesh_campfire(
             diag_a_rev,
             [0.0, 1.0, 0.0],
             fire_layer,
-            fire_frames,
+            emissive_fire_frames,
             fire_tint,
             uvs_rev,
         );
@@ -2593,7 +2595,7 @@ pub fn mesh_campfire(
             diag_b,
             [0.0, 1.0, 0.0],
             fire_layer,
-            fire_frames,
+            emissive_fire_frames,
             fire_tint,
             uvs,
         );
@@ -2602,7 +2604,7 @@ pub fn mesh_campfire(
             diag_b_rev,
             [0.0, 1.0, 0.0],
             fire_layer,
-            fire_frames,
+            emissive_fire_frames,
             fire_tint,
             uvs_rev,
         );

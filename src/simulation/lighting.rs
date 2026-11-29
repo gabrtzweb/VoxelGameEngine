@@ -149,7 +149,13 @@ fn sync_block_light(
             commands.entity(existing.entity).despawn();
         }
 
-        let pos = block_coord.as_vec3() * VOXEL_SIZE + Vec3::splat(VOXEL_SIZE * 0.5);
+        let y_offset = if voxel == Voxel::Campfire {
+            VOXEL_SIZE * 0.90
+        } else {
+            VOXEL_SIZE * 0.5
+        };
+        let pos = block_coord.as_vec3() * VOXEL_SIZE
+            + Vec3::new(VOXEL_SIZE * 0.5, y_offset, VOXEL_SIZE * 0.5);
         let emission = (voxel.emission_level().max(1) as f32) / 15.0;
 
         let entity = commands

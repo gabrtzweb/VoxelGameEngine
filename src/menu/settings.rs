@@ -156,6 +156,7 @@ enum SettingsAction {
     ToggleAuroraBorealis,
     ToggleRainPuddles,
     Back,
+    EditDiorama,
 }
 
 #[derive(Component)]
@@ -558,7 +559,7 @@ fn spawn_settings_menu(
     loc: Res<Localization>,
     env_state: Option<Res<EnvironmentState>>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    _asset_server: Res<AssetServer>,
     menu_return_target: Res<MenuReturnTarget>,
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
 ) {
@@ -616,23 +617,7 @@ fn spawn_settings_menu(
         ))
         .with_children(|backdrop| {
             if is_from_main_menu {
-                let bg_texture = asset_server.load("textures/interfaces/main_menu_bg.png");
-                backdrop.spawn((
-                    ImageNode {
-                        image: bg_texture,
-                        image_mode: NodeImageMode::Stretch,
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        width: percent(100.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    ZIndex(0),
-                ));
+                // Live 3D Campfire Diorama shines through with a subtle dark scrim
                 backdrop.spawn((
                     Node {
                         position_type: PositionType::Absolute,
@@ -778,6 +763,58 @@ fn spawn_settings_menu(
                                 false,
                                 font_handle.as_ref(),
                             );
+
+                            // Subtle "Edit Menu Diorama" dev/customization button at the very bottom
+                            // (only visible when Settings is opened from the Main Menu)
+                            if is_from_main_menu {
+                                let mut diorama_font = TextFont {
+                                    font_size: FontSize::Px(13.0),
+                                    ..default()
+                                };
+                                if let Some(ref font) = font_handle {
+                                    diorama_font.font = font.clone();
+                                }
+                                let diorama_theme = crate::menu::ThemedButton {
+                                    normal_bg: Color::NONE,
+                                    normal_border: Color::NONE,
+                                    hover_bg: palette::NAV_ITEM_HOVER_BG,
+                                    hover_border: Color::NONE,
+                                    pressed_bg: palette::NAV_ITEM_ACTIVE_BG,
+                                };
+                                cat_col
+                                    .spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        SettingsAction::EditDiorama,
+                                        diorama_theme,
+                                        BackgroundColor(Color::NONE),
+                                        BorderColor::all(Color::NONE),
+                                        Node {
+                                            width: percent(100.0),
+                                            height: px(40.0),
+                                            margin: UiRect::top(Val::Auto),
+                                            padding: UiRect::new(
+                                                px(24.0),
+                                                px(20.0),
+                                                px(0.0),
+                                                px(0.0),
+                                            ),
+                                            border: UiRect::top(px(1.0)),
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Row,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|btn| {
+                                        btn.spawn((
+                                            Text::new("Edit Menu Diorama"),
+                                            diorama_font,
+                                            TextColor(palette::TEXT_MUTED),
+                                            text_shadow_default(),
+                                        ));
+                                    });
+                            }
                         });
 
                     // Column 3: Settings Detail Panel (opens when a category in Column 2 is selected)
@@ -2199,11 +2236,12 @@ fn handle_settings_buttons(
     mut debug_hud_settings: Option<ResMut<crate::core::DebugHudSettings>>,
     menu_return_target: Res<MenuReturnTarget>,
     mut next_state: ResMut<NextState<MenuState>>,
-    (mut chunk_material, mut texture_registry, mut streaming_queues, world): (
+    (mut chunk_material, mut texture_registry, mut streaming_queues, world, mut diorama): (
         Option<ResMut<ChunkMaterial>>,
         Option<ResMut<VoxelTextureRegistry>>,
         Option<ResMut<ChunkStreamingQueues>>,
         Option<Res<VoxelWorld>>,
+        Option<ResMut<crate::menu::diorama::MenuDioramaState>>,
     ),
     (mut window_query, monitor_query): (
         Query<&mut Window, With<bevy::window::PrimaryWindow>>,
@@ -2850,6 +2888,12 @@ fn handle_settings_buttons(
                 }
                 SettingsAction::Back => {
                     next_state.set(menu_return_target.0);
+                    sync_config = false;
+                }
+                SettingsAction::EditDiorama => {
+                    if let Some(ref mut d) = diorama {
+                        d.request_enter_edit = true;
+                    }
                     sync_config = false;
                 }
             }

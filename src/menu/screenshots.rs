@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use bevy::{
@@ -8,6 +8,7 @@ use bevy::{
     picking::hover::Hovered,
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    tasks::{AsyncComputeTaskPool, Task, futures::check_ready},
     text::FontSize,
     ui_widgets::Button,
 };
@@ -50,6 +51,8 @@ enum ScreenshotsAction {
 struct ScreenshotsGalleryState {
     files: Vec<PathBuf>,
     thumbnails: Vec<Handle<Image>>,
+    thumb_cache: HashMap<PathBuf, Handle<Image>>,
+    pending_thumbs: Vec<(PathBuf, Task<Option<Image>>)>,
     selected_indices: HashSet<usize>,
     preview_idx: Option<usize>,
     full_preview_handle: Option<Handle<Image>>,
@@ -66,6 +69,7 @@ impl Plugin for ScreenshotsMenuPlugin {
             .add_systems(
                 Update,
                 (
+                    poll_pending_thumbnails,
                     rebuild_screenshots_ui_if_needed,
                     handle_screenshots_actions,
                     handle_screenshots_scroll_and_keys,
@@ -75,11 +79,7 @@ impl Plugin for ScreenshotsMenuPlugin {
     }
 }
 
-fn load_image_as_bevy_handle(
-    path: &std::path::Path,
-    images: &mut Assets<Image>,
-    max_dims: Option<(u32, u32)>,
-) -> Option<Handle<Image>> {
+fn decode_image_bytes(path: &std::path::Path, max_dims: Option<(u32, u32)>) -> Option<Image> {
     let img = image::open(path).ok()?;
     let rgba = if let Some((mw, mh)) = max_dims {
         img.thumbnail(mw, mh).to_rgba8()
@@ -99,23 +99,55 @@ fn load_image_as_bevy_handle(
         RenderAssetUsages::RENDER_WORLD,
     );
     bevy_img.sampler = ImageSampler::linear();
-    Some(images.add(bevy_img))
+    Some(bevy_img)
+}
+
+fn load_image_as_bevy_handle(
+    path: &std::path::Path,
+    images: &mut Assets<Image>,
+    max_dims: Option<(u32, u32)>,
+) -> Option<Handle<Image>> {
+    decode_image_bytes(path, max_dims).map(|img| images.add(img))
 }
 
 fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Assets<Image>) {
-    for h in state.thumbnails.drain(..) {
-        images.remove(&h);
-    }
     if let Some(h) = state.full_preview_handle.take() {
         images.remove(&h);
     }
     state.selected_indices.clear();
+    state.pending_thumbs.clear();
     state.files = list_screenshots();
+
+    // Evict cached thumbnails for deleted files so cache stays tidy
+    let live_set: HashSet<&PathBuf> = state.files.iter().collect();
+    state.thumb_cache.retain(|path, handle| {
+        if live_set.contains(path) {
+            true
+        } else {
+            images.remove(handle);
+            false
+        }
+    });
+
+    // Reuse cached thumbnails instantly; decode missing ones asynchronously off the main thread!
+    let pool = AsyncComputeTaskPool::get();
     state.thumbnails = state
         .files
         .iter()
-        .map(|p| load_image_as_bevy_handle(p, images, Some((320, 180))).unwrap_or_default())
+        .map(|p| {
+            if let Some(cached) = state.thumb_cache.get(p) {
+                cached.clone()
+            } else {
+                let p_clone = p.clone();
+                let task = pool.spawn(async move {
+                    decode_image_bytes(&p_clone, Some((320, 180)))
+                });
+                state.pending_thumbs.push((p.clone(), task));
+                Handle::default()
+            }
+        })
         .collect();
+
     if let Some(sel) = state.preview_idx {
         if sel >= state.files.len() {
             state.preview_idx = None;
@@ -125,6 +157,39 @@ fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Asse
         }
     }
     state.needs_rebuild = true;
+}
+
+fn poll_pending_thumbnails(
+    mut state: ResMut<ScreenshotsGalleryState>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    if state.pending_thumbs.is_empty() {
+        return;
+    }
+    let mut completed = Vec::new();
+    let mut idx = 0;
+    while idx < state.pending_thumbs.len() {
+        if let Some(img_opt) = check_ready(&mut state.pending_thumbs[idx].1) {
+            let (path, _) = state.pending_thumbs.swap_remove(idx);
+            completed.push((path, img_opt));
+        } else {
+            idx += 1;
+        }
+    }
+    if !completed.is_empty() {
+        for (path, img_opt) in completed {
+            if let Some(img) = img_opt {
+                let handle = images.add(img);
+                state.thumb_cache.insert(path.clone(), handle.clone());
+                if let Some(pos) = state.files.iter().position(|f| f == &path) {
+                    if pos < state.thumbnails.len() {
+                        state.thumbnails[pos] = handle;
+                    }
+                }
+            }
+        }
+        state.needs_rebuild = true;
+    }
 }
 
 fn enter_screenshots_menu(
@@ -144,9 +209,9 @@ fn exit_screenshots_menu(
     for entity in &roots {
         commands.entity(entity).despawn();
     }
-    for h in state.thumbnails.drain(..) {
-        images.remove(&h);
-    }
+    // Keep `thumb_cache` warm across opens so re-opening Screenshots is instant!
+    state.thumbnails.clear();
+    state.pending_thumbs.clear();
     if let Some(h) = state.full_preview_handle.take() {
         images.remove(&h);
     }
@@ -161,7 +226,7 @@ fn rebuild_screenshots_ui_if_needed(
     mut state: ResMut<ScreenshotsGalleryState>,
     roots: Query<Entity, With<ScreenshotsMenuRoot>>,
     return_target: Res<MenuReturnTarget>,
-    asset_server: Res<AssetServer>,
+    _asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
 ) {
@@ -209,36 +274,13 @@ fn rebuild_screenshots_ui_if_needed(
                 ..default()
             },
             BackgroundColor(if from_main_menu {
-                Color::srgba(0.045, 0.052, 0.070, 1.0)
+                Color::srgba(0.02, 0.03, 0.06, 0.45)
             } else {
-                Color::srgba(0.045, 0.052, 0.070, 0.90)
+                Color::srgba(0.045, 0.052, 0.070, 0.85)
             }),
             ZIndex(40),
         ))
         .with_children(|outer| {
-            // When opened from Main Menu, show the subtle darkened main_menu_bg.png behind the gallery
-            // so the 3D scene / player hand never peeks through!
-            if from_main_menu {
-                let bg_handle: Handle<Image> =
-                    asset_server.load("textures/interfaces/main_menu_bg.png");
-                outer.spawn((
-                    ImageNode {
-                        image: bg_handle,
-                        color: Color::srgba(0.22, 0.24, 0.28, 1.0),
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        top: Val::Px(0.0),
-                        left: Val::Px(0.0),
-                        right: Val::Px(0.0),
-                        bottom: Val::Px(0.0),
-                        ..default()
-                    },
-                    bevy::picking::Pickable::IGNORE,
-                ));
-            }
-
             outer
                 .spawn(Node {
                     width: Val::Percent(100.0),

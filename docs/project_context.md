@@ -24,7 +24,7 @@ On top of the voxel foundation, the project implements a **Survival-first** game
 - **Elevation Landmarks**:
   - Indestructible Bedrock / Mantle floor: `Y = -254` (100% solid rock & ore strata below surface; subterranean caves & underground biomes removed until the Phase 11 Subterranean Refactor)
   - Sea level: `Y = 12` (baseline terrain elevation: `Y = 16`; Adventure Mode supports elevated highland lakes and stepped rivers above `Y = 12`)
-  - Cloud layers: 2 active layers at `Y = 168.0 m` (cumulus) and `Y = 215.0 m` (altocumulus), with a 3rd configurable cirrus layer at `Y = 275.0 m`
+  - Cloud layers: 2 active layers at `Y = 168.0 m` (cumulus) and `Y = 215.0 m` (altocumulus), with a 3rd configurable cirrus layer at `Y = 275.0 m`, rendered in `Fancy3D` with vertical **Gradient Clouds** top-fade transparency and camera-relative particle sorting so smoke & embers always render cleanly in front of clouds.
 - **Render Distance**: Default 12 chunks (LOD chunk radius also set to 12); chunks are generated, meshed, and unloaded dynamically as the player moves.
 
 ### Time, Calendar & Seasons
@@ -82,7 +82,7 @@ Player Model, 3-Race / 9-Subrace System & Held Items:
 Game Modes Currently Implemented (`F4` cycles `Survival → Creative → Spectator`):
 
 - **Survival** (default on world start — stamina, oxygen, fall damage, block durability, tool harvesting, item consumption, and respawn at `WorldSpawnPoint`)
-- **Creative** (flight, map teleport, unlimited catalog & conjuring pick-block)
+- **Creative** (flight, map teleport, unlimited catalog & conjuring pick-block, clean no-drop block breaking)
 - **Spectator** (noclip flight mode in 3rd-person offset while the character remains standing in place)
 
 The player uses a custom AABB collision system that directly queries voxel data. Individual physics colliders are not created for terrain voxels.

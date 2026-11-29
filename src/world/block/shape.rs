@@ -1,7 +1,9 @@
 use bevy::prelude::*;
 
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Reflect)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Reflect, serde::Serialize, serde::Deserialize,
+)]
 pub enum BlockShape {
     #[default]
     Full = 0,

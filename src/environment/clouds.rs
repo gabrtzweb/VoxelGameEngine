@@ -482,7 +482,13 @@ fn generate_cloud_mesh_internal(
         let start_idx = pos_out.len() as u32;
         let uv_coords = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
         for (i, pt) in p.iter().enumerate() {
-            let a = const_alpha.unwrap_or_else(|| calc_alpha(pt[0], pt[2]));
+            let mut a = const_alpha.unwrap_or_else(|| calc_alpha(pt[0], pt[2]));
+            // Gradient Clouds (Fancy3D): smoothly fade vertical cloud side walls from crisp
+            // solid underside (y0) to fully transparent at the top edge (y1) for a soft,
+            // volumetric horizon look instead of hard solid boxes.
+            if is_3d && pt[1] > y0 + 0.01 {
+                a = 0.0;
+            }
             pos_out.push(*pt);
             norm_out.push(norm);
             uv_out.push(uv_coords[i]);
@@ -574,18 +580,21 @@ fn generate_cloud_mesh_internal(
                 &mut colors,
                 &mut indices,
             );
-            // Top face (+Y)
-            add_quad(
-                [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
-                [0.0, 1.0, 0.0],
-                top_shade,
-                const_a,
-                &mut positions,
-                &mut normals,
-                &mut uvs,
-                &mut colors,
-                &mut indices,
-            );
+            // Top face (+Y) — only needed in Fast2D; in Fancy3D Gradient Clouds the top edge
+            // fades completely to alpha 0.0 so omitting the flat top cap avoids hard seams.
+            if !is_3d {
+                add_quad(
+                    [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+                    [0.0, 1.0, 0.0],
+                    top_shade,
+                    const_a,
+                    &mut positions,
+                    &mut normals,
+                    &mut uvs,
+                    &mut colors,
+                    &mut indices,
+                );
+            }
         }
     }
 

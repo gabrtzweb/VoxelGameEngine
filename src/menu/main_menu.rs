@@ -57,6 +57,9 @@ pub struct MainMenuAdventureSetupContainer;
 pub struct MainMenuPromptText;
 
 #[derive(Component)]
+pub struct MainMenuQuitModal;
+
+#[derive(Component)]
 struct AdventureSpawnOptionVisual(AdventureSpawnChoice);
 
 #[derive(Component)]
@@ -78,6 +81,8 @@ pub enum MainMenuButtonAction {
     Controls,
     Screenshots,
     Quit,
+    ConfirmQuit,
+    CancelQuit,
 }
 
 #[derive(Component)]
@@ -122,7 +127,6 @@ fn spawn_main_menu(
     character_ready: Option<Res<CharacterReady>>,
 ) {
     let font_handle = app_font.map(|f| f.source());
-    let bg_texture = asset_server.load("textures/interfaces/main_menu_bg.png");
 
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -277,26 +281,8 @@ fn spawn_main_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Fullscreen Background Image
-            root.spawn((
-                Pickable::IGNORE,
-                ImageNode {
-                    image: bg_texture,
-                    image_mode: NodeImageMode::Stretch,
-                    ..default()
-                },
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(0.0),
-                    width: percent(100.0),
-                    height: percent(100.0),
-                    ..default()
-                },
-                ZIndex(0),
-            ));
-
-            // Atmospheric Vignette & Contrast Overlay
+            // Live 3D Campfire Diorama renders directly behind the Main Menu UI!
+            // Keep only a subtle dark vignette so title & menu buttons remain crisp and readable.
             root.spawn((
                 Pickable::IGNORE,
                 Node {
@@ -307,7 +293,7 @@ fn spawn_main_menu(
                     height: percent(100.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.30)),
+                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.16)),
                 ZIndex(1),
             ));
 
@@ -838,6 +824,126 @@ fn spawn_main_menu(
                                     ));
                                 });
                         }
+                    });
+            });
+
+            // Splash ESC Quit Confirmation Modal (hidden by default; shown when pressing ESC on Splash)
+            root.spawn((
+                MainMenuQuitModal,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    display: Display::None,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.58)),
+                Visibility::Hidden,
+                ZIndex(50),
+            ))
+            .with_children(|overlay| {
+                overlay
+                    .spawn((
+                        Node {
+                            width: px(380.0),
+                            padding: UiRect::all(px(28.0)),
+                            border: UiRect::all(px(1.5)),
+                            border_radius: BorderRadius::all(px(6.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::Center,
+                            row_gap: px(16.0),
+                            ..default()
+                        },
+                        BackgroundColor(palette::PANEL_BG),
+                        BorderColor::all(palette::ACCENT_LINE),
+                    ))
+                    .with_children(|card| {
+                        card.spawn((
+                            Pickable::IGNORE,
+                            Text::new("Quit to Desktop?"),
+                            make_font(22.0),
+                            TextColor(palette::TEXT_ACCENT),
+                            text_shadow_default(),
+                        ));
+                        card.spawn((
+                            Pickable::IGNORE,
+                            Text::new("Are you sure you want to close Voxel Engine?"),
+                            make_font(14.0),
+                            TextColor(palette::TEXT_MUTED),
+                        ));
+                        card.spawn(Node {
+                            width: percent(100.0),
+                            margin: UiRect::top(px(8.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::SpaceBetween,
+                            column_gap: px(14.0),
+                            ..default()
+                        })
+                        .with_children(|row| {
+                            row.spawn((
+                                Button,
+                                Hovered::default(),
+                                MainMenuButtonAction::CancelQuit,
+                                ThemedButton::default(),
+                                Node {
+                                    flex_grow: 1.0,
+                                    height: px(44.0),
+                                    border: UiRect::all(px(1.5)),
+                                    border_radius: BorderRadius::all(px(4.0)),
+                                    display: Display::Flex,
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                BackgroundColor(palette::BTN_NORMAL_BG),
+                                BorderColor::all(palette::BTN_NORMAL_BORDER),
+                            ))
+                            .with_children(|b| {
+                                b.spawn((
+                                    Pickable::IGNORE,
+                                    MainMenuButtonLabel,
+                                    Text::new("Cancel"),
+                                    make_font(15.0),
+                                    TextColor(palette::TEXT_PRIMARY),
+                                    text_shadow_default(),
+                                ));
+                            });
+
+                            row.spawn((
+                                Button,
+                                Hovered::default(),
+                                MainMenuButtonAction::ConfirmQuit,
+                                ThemedButton::default(),
+                                Node {
+                                    flex_grow: 1.0,
+                                    height: px(44.0),
+                                    border: UiRect::all(px(1.5)),
+                                    border_radius: BorderRadius::all(px(4.0)),
+                                    display: Display::Flex,
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgba(0.45, 0.14, 0.14, 0.90)),
+                                BorderColor::all(Color::srgb(0.85, 0.32, 0.32)),
+                            ))
+                            .with_children(|b| {
+                                b.spawn((
+                                    Pickable::IGNORE,
+                                    MainMenuButtonLabel,
+                                    Text::new("Quit"),
+                                    make_font(15.0),
+                                    TextColor(palette::TEXT_PRIMARY),
+                                    text_shadow_default(),
+                                ));
+                            });
+                        });
                     });
             });
 
@@ -1416,16 +1522,77 @@ fn despawn_main_menu(mut commands: Commands, query: Query<Entity, With<MainMenuR
 }
 
 fn handle_main_menu_splash_inputs(
+    time: Res<Time>,
     mut phase: ResMut<MainMenuPhase>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
+    mut quit_modal_q: Query<(&mut Node, &mut Visibility), With<MainMenuQuitModal>>,
+    quit_btns_q: Query<(Entity, &Hovered, &MainMenuButtonAction), With<Button>>,
     mut commands: Commands,
 ) {
     if *phase != MainMenuPhase::Splash {
         return;
     }
 
-    let key_pressed = keyboard.get_just_pressed().next().is_some();
+    // Brief startup grace window so launch keys or initial window-focus clicks never skip Splash
+    if time.elapsed_secs() < 0.45 {
+        return;
+    }
+
+    let modal_open = quit_modal_q
+        .iter()
+        .any(|(_, vis)| *vis == Visibility::Visible);
+
+    // Pressing ESC on Splash toggles the "Quit to Desktop?" confirmation modal instead of entering ActionMenu!
+    if keyboard.just_pressed(KeyCode::Escape) {
+        let next_open = !modal_open;
+        for (mut node, mut vis) in &mut quit_modal_q {
+            node.display = if next_open {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            *vis = if next_open {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            };
+        }
+        commands.trigger(UiSound::Click);
+        return;
+    }
+
+    // While the Quit confirmation modal is open, handle only ConfirmQuit / CancelQuit clicks
+    if modal_open {
+        if mouse.just_pressed(MouseButton::Left) {
+            for (entity, hovered, action) in &quit_btns_q {
+                if !hovered.get() {
+                    continue;
+                }
+                commands.entity(entity).remove::<Pressed>();
+                match *action {
+                    MainMenuButtonAction::ConfirmQuit => {
+                        commands.write_message(bevy::app::AppExit::Success);
+                        return;
+                    }
+                    MainMenuButtonAction::CancelQuit => {
+                        for (mut node, mut vis) in &mut quit_modal_q {
+                            node.display = Display::None;
+                            *vis = Visibility::Hidden;
+                        }
+                        commands.trigger(UiSound::Click);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        return;
+    }
+
+    let key_pressed = keyboard
+        .get_just_pressed()
+        .any(|k| *k != KeyCode::Escape);
     let mouse_pressed = mouse.get_just_pressed().next().is_some();
 
     if key_pressed || mouse_pressed {
@@ -1709,12 +1876,13 @@ fn handle_main_menu_action_buttons(
                     menu_return_target.0 = MenuState::MainMenu;
                     next_state.set(MenuState::Screenshots);
                 }
-                MainMenuButtonAction::Quit => {
+                MainMenuButtonAction::Quit | MainMenuButtonAction::ConfirmQuit => {
                     if *phase != MainMenuPhase::ActionMenu {
                         return;
                     }
                     commands.write_message(bevy::app::AppExit::Success);
                 }
+                MainMenuButtonAction::CancelQuit => {}
             }
             return;
         }

@@ -569,9 +569,15 @@ fn handle_spawn_item_drop(
 fn handle_block_break_spawn_drop(
     event: On<BlockBreakEvent>,
     mut commands: Commands,
+    game_mode: Option<Res<GameMode>>,
     selected: Option<Res<super::SelectedVoxel>>,
     mut rng_seed: Local<u64>,
 ) {
+    // Only drop broken blocks in Survival mode — never clutter Creative mode with drops!
+    if game_mode.is_some_and(|gm| *gm != GameMode::Survival) {
+        return;
+    }
+
     if event.voxel.is_empty() || event.voxel.is_fluid() {
         return;
     }

@@ -111,7 +111,7 @@ fn spawn_controls_menu(
     rebind_state: Res<RebindState>,
     loc: Res<Localization>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    _asset_server: Res<AssetServer>,
     menu_return_target: Res<MenuReturnTarget>,
 ) {
     use crate::menu::menu_bar::MENU_BAR_HEIGHT;
@@ -159,23 +159,7 @@ fn spawn_controls_menu(
         ))
         .with_children(|backdrop| {
             if is_from_main_menu {
-                let bg_texture = asset_server.load("textures/interfaces/main_menu_bg.png");
-                backdrop.spawn((
-                    ImageNode {
-                        image: bg_texture,
-                        image_mode: NodeImageMode::Stretch,
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        width: percent(100.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    ZIndex(0),
-                ));
+                // Live 3D Campfire Diorama shines through with a subtle dark scrim
                 backdrop.spawn((
                     Node {
                         position_type: PositionType::Absolute,

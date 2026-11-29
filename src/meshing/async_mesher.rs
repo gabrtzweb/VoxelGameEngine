@@ -38,14 +38,20 @@ pub struct AsyncMesherPlugin;
 impl Plugin for AsyncMesherPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ChunkMeshRegistry>()
-            .add_systems(Startup, setup_chunk_material)
+            .add_systems(
+                Startup,
+                setup_chunk_material
+                    .after(crate::environment::foliage::setup_grass_materials),
+            )
             .add_systems(
                 Update,
                 (
                     sync_voxel_shader_settings,
                     collect_meshing_tasks.run_if(
-                        |session: Option<Res<crate::world::WorldSession>>| {
+                        |session: Option<Res<crate::world::WorldSession>>,
+                         diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>| {
                             session.is_none_or(|s| s.is_active)
+                                || diorama.is_some_and(|d| d.loaded)
                         },
                     ),
                 ),
@@ -53,8 +59,10 @@ impl Plugin for AsyncMesherPlugin {
             .add_systems(
                 PostUpdate,
                 (collect_meshing_tasks, start_meshing_tasks).chain().run_if(
-                    |session: Option<Res<crate::world::WorldSession>>| {
+                    |session: Option<Res<crate::world::WorldSession>>,
+                     diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>| {
                         session.is_none_or(|s| s.is_active)
+                            || diorama.is_some_and(|d| d.loaded)
                     },
                 ),
             );

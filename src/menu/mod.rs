@@ -1,5 +1,6 @@
 pub mod controls;
 pub mod creative_inventory;
+pub mod diorama;
 pub mod journal;
 pub mod loading;
 pub mod main_menu;
@@ -320,6 +321,7 @@ impl Plugin for MenuPlugin {
             .init_resource::<BusyCursorAnimation>()
             .add_plugins((
                 main_menu::MainMenuPlugin,
+                diorama::MenuDioramaPlugin,
                 race_selection::RaceSelectionMenuPlugin,
                 loading::LoadingScreenPlugin,
                 pause::PauseMenuPlugin,
@@ -776,19 +778,44 @@ fn update_custom_cursor(
 fn manage_menu_blur(
     mut commands: Commands,
     menu_state: Res<State<MenuState>>,
+    main_menu_phase: Option<Res<main_menu::MainMenuPhase>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     game_settings: Option<Res<GameSettings>>,
     camera_query: Query<Entity, (With<Camera3d>, With<PlayerCamera>)>,
 ) {
     let settings_changed = game_settings.as_ref().is_some_and(|s| s.is_changed());
-    if !menu_state.is_changed() && !settings_changed {
+    let phase_changed = main_menu_phase.as_ref().is_some_and(|p| p.is_changed());
+    let session_changed = world_session.as_ref().is_some_and(|s| s.is_changed());
+    if !menu_state.is_changed() && !settings_changed && !phase_changed && !session_changed {
         return;
     }
 
-    let is_menu_open =
-        *menu_state.get() != MenuState::None && *menu_state.get() != MenuState::Loading;
-    let blur_intensity = game_settings
-        .as_ref()
-        .map_or(MenuBlurIntensity::High, |s| s.menu_blur_intensity);
+    let state = *menu_state.get();
+    let is_menu_open = state != MenuState::None && state != MenuState::Loading;
+    let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+
+    // On the pre-game Main Menu diorama, use curated cinematic DoF blur per screen:
+    //   Splash ("Press any key") -> Medium
+    //   Create Character (RaceSelection zoom-in) -> Off (razor sharp)
+    //   Action Menu / Settings / Controls / Screenshots -> Low
+    // During active gameplay, always respect the player's Accessibility blur setting.
+    let blur_intensity = if !session_active {
+        let phase = main_menu_phase
+            .as_deref()
+            .copied()
+            .unwrap_or(main_menu::MainMenuPhase::Splash);
+        match state {
+            MenuState::MainMenu if phase == main_menu::MainMenuPhase::Splash => {
+                MenuBlurIntensity::Medium
+            }
+            MenuState::RaceSelection => MenuBlurIntensity::Off,
+            _ => MenuBlurIntensity::Low,
+        }
+    } else {
+        game_settings
+            .as_ref()
+            .map_or(MenuBlurIntensity::High, |s| s.menu_blur_intensity)
+    };
 
     for camera_entity in &camera_query {
         if is_menu_open && blur_intensity != MenuBlurIntensity::Off {
@@ -822,11 +849,24 @@ fn update_menu_backdrop_color(
 
 fn manage_menu_time_pause(
     menu_state: Res<State<MenuState>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     game_settings: Option<Res<GameSettings>>,
     mut virtual_time: ResMut<Time<Virtual>>,
 ) {
     let settings_changed = game_settings.as_ref().is_some_and(|s| s.is_changed());
-    if !menu_state.is_changed() && !settings_changed {
+    let session_changed = world_session.as_ref().is_some_and(|s| s.is_changed());
+    if !menu_state.is_changed() && !settings_changed && !session_changed {
+        return;
+    }
+
+    let state = *menu_state.get();
+    let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+
+    // On ANY pre-game menu over the live 3D Campfire Diorama (MainMenu, RaceSelection,
+    // Settings, Controls, Screenshots), keep virtual time running so the forest, smoke,
+    // fireflies, and waving grass NEVER freeze!
+    if !session_active && state != MenuState::Loading {
+        virtual_time.unpause();
         return;
     }
 
@@ -834,11 +874,11 @@ fn manage_menu_time_pause(
         .as_ref()
         .map_or(MenuPauseMode::SystemOnly, |s| s.menu_pause_mode);
 
-    match *menu_state.get() {
-        MenuState::MainMenu | MenuState::RaceSelection | MenuState::Loading => {
+    match state {
+        MenuState::Loading => {
             virtual_time.pause();
         }
-        MenuState::None => {
+        MenuState::MainMenu | MenuState::RaceSelection | MenuState::None => {
             virtual_time.unpause();
         }
         MenuState::Pause

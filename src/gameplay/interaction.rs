@@ -912,8 +912,8 @@ fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: v.canonical_item_voxel(),
             });
-            // Stacked Leaf Litter (1..=4 segments) drops 1 item per segment when broken
-            if v == Voxel::VegeLeafLitter {
+            // Stacked Leaf Litter (1..=4 segments) drops 1 item per segment when broken in Survival
+            if v == Voxel::VegeLeafLitter && *game_mode == GameMode::Survival {
                 let extra_drops = (broken_orientation >> 2) & 0x03;
                 for i in 0..extra_drops {
                     let angle = (i as f32 + 0.5) * 2.1;
