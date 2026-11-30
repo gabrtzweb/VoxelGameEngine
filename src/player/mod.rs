@@ -1,3 +1,4 @@
+pub mod appearance;
 pub mod camera;
 pub mod collision;
 pub mod controller;
@@ -22,6 +23,11 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions},
 };
 
+pub use appearance::{
+    BeardStyle, BodyBuild, CharacterAppearance, CharacterGender, CharacterRoster, HairStyle,
+    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp,
+    skin_ramps_for_origin,
+};
 pub use controller::{InspectorInteraction, PlayerCamera, PlayerMotion, PlayerStance};
 
 pub use game_mode::{FreeCamState, GameMode};
@@ -50,10 +56,30 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
+        let roster = CharacterRoster::load_from_disk();
+        let (init_race, init_subrace, init_appearance, init_ready) =
+            if let Some(active) = roster.active() {
+                (
+                    SelectedRace(active.origin.rig_race()),
+                    SelectedSubrace(active.origin),
+                    active.appearance.clone(),
+                    CharacterReady(true),
+                )
+            } else {
+                (
+                    SelectedRace::default(),
+                    SelectedSubrace::default(),
+                    CharacterAppearance::default(),
+                    CharacterReady(false),
+                )
+            };
+
         app.init_resource::<GameMode>()
-            .init_resource::<SelectedRace>()
-            .init_resource::<SelectedSubrace>()
-            .init_resource::<CharacterReady>()
+            .insert_resource(roster)
+            .insert_resource(init_race)
+            .insert_resource(init_subrace)
+            .insert_resource(init_appearance)
+            .insert_resource(init_ready)
             .init_resource::<InspectorInteraction>()
             .init_resource::<PlayerEnvironmentStatus>()
             .init_resource::<PlayerInventory>()

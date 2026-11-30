@@ -240,6 +240,7 @@ src/
 │   ├── pipeline.rs
 │   └── textures.rs
 ├── player/
+│   ├── appearance.rs
 │   ├── camera.rs
 │   ├── collision.rs
 │   ├── controller.rs

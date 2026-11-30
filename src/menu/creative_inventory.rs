@@ -647,15 +647,19 @@ enum InvCharPreviewLimbKind {
 #[derive(Resource)]
 struct InventoryCharPreviewAssets {
     image: Handle<Image>,
-    skin_mat: Handle<StandardMaterial>,
-    torso_mat: Handle<StandardMaterial>,
-    arms_mat: Handle<StandardMaterial>,
-    legs_mat: Handle<StandardMaterial>,
     last_subrace: Option<crate::player::CharacterSubrace>,
+    last_mesh_sig: Option<(
+        crate::player::HairStyle,
+        crate::player::BeardStyle,
+        crate::player::CharacterGender,
+    )>,
     yaw: f32,
     head_yaw: f32,
     head_pitch: f32,
 }
+
+#[derive(Component)]
+struct InvCharNameLabel;
 
 #[derive(Component)]
 struct InvCharSubraceLabel;
@@ -899,7 +903,10 @@ fn setup_inventory_character_preview(
         .spawn((
             InvCharPreviewTorso,
             InvCharPreviewLimbKind::Torso,
-            Mesh3d(meshes.add(crate::player::model::build_torso_mesh(rig_race))),
+            Mesh3d(meshes.add(crate::player::model::build_torso_mesh(
+                rig_race,
+                crate::player::CharacterGender::default(),
+            ))),
             MeshMaterial3d(torso_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
             preview_layer.clone(),
@@ -910,7 +917,11 @@ fn setup_inventory_character_preview(
         .spawn((
             InvCharPreviewHead,
             InvCharPreviewLimbKind::Head,
-            Mesh3d(meshes.add(crate::player::model::build_head_mesh(rig_race))),
+            Mesh3d(meshes.add(crate::player::model::build_head_mesh(
+                rig_race,
+                crate::player::HairStyle::default(),
+                crate::player::BeardStyle::default(),
+            ))),
             MeshMaterial3d(skin_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
             preview_layer.clone(),
@@ -968,11 +979,8 @@ fn setup_inventory_character_preview(
 
     commands.insert_resource(InventoryCharPreviewAssets {
         image: image_handle,
-        skin_mat,
-        torso_mat,
-        arms_mat,
-        legs_mat,
         last_subrace: None,
+        last_mesh_sig: None,
         yaw: 0.22,
         head_yaw: 0.0,
         head_pitch: 0.0,
@@ -1035,13 +1043,16 @@ fn sync_inventory_character_panel(
     time: Res<Time<Real>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut motion_evr: MessageReader<bevy::input::mouse::MouseMotion>,
-    selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
-    vitals: Option<Res<crate::player::PlayerVitals>>,
-    loc: Option<Res<crate::core::Localization>>,
-    ui_scale: Option<Res<UiScale>>,
+    (selected_subrace, appearance, char_mat, vitals, loc, ui_scale): (
+        Option<Res<crate::player::SelectedSubrace>>,
+        Option<Res<crate::player::CharacterAppearance>>,
+        Option<Res<crate::player::PlayerCharacterMaterial>>,
+        Option<Res<crate::player::PlayerVitals>>,
+        Option<Res<crate::core::Localization>>,
+        Option<Res<UiScale>>,
+    ),
     mut preview_assets: Option<ResMut<InventoryCharPreviewAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
     window_q: Query<&Window, With<PrimaryWindow>>,
     (
         mut preview_cam_q,
@@ -1053,16 +1064,35 @@ fn sync_inventory_character_panel(
     ): (
         Query<&mut Camera, With<InvCharPreviewCamera>>,
         Query<&mut Transform, (With<InvCharPreviewRoot>, Without<InvCharPreviewLimbKind>)>,
-        Query<(&InvCharPreviewLimbKind, &mut Transform), Without<InvCharPreviewRoot>>,
+        Query<
+            (
+                &InvCharPreviewLimbKind,
+                &mut Transform,
+                &mut MeshMaterial3d<StandardMaterial>,
+            ),
+            Without<InvCharPreviewRoot>,
+        >,
         Query<&mut Mesh3d, (With<InvCharPreviewHead>, Without<InvCharPreviewTorso>)>,
         Query<&mut Mesh3d, (With<InvCharPreviewTorso>, Without<InvCharPreviewHead>)>,
         Query<(&Hovered, &mut ImageNode, &UiGlobalTransform), With<InvCharPreviewBox>>,
     ),
-    (mut sub_q, mut hp_q, mut stam_q, mut def_q, mut spd_q): (
+    (mut name_q, mut sub_q, mut hp_q, mut stam_q, mut def_q, mut spd_q): (
+        Query<
+            &mut Text,
+            (
+                With<InvCharNameLabel>,
+                Without<InvCharSubraceLabel>,
+                Without<InvStatHealthText>,
+                Without<InvStatStaminaText>,
+                Without<InvStatDefenseText>,
+                Without<InvStatSpeedText>,
+            ),
+        >,
         Query<
             &mut Text,
             (
                 With<InvCharSubraceLabel>,
+                Without<InvCharNameLabel>,
                 Without<InvStatHealthText>,
                 Without<InvStatStaminaText>,
                 Without<InvStatDefenseText>,
@@ -1073,6 +1103,7 @@ fn sync_inventory_character_panel(
             &mut Text,
             (
                 With<InvStatHealthText>,
+                Without<InvCharNameLabel>,
                 Without<InvCharSubraceLabel>,
                 Without<InvStatStaminaText>,
                 Without<InvStatDefenseText>,
@@ -1083,6 +1114,7 @@ fn sync_inventory_character_panel(
             &mut Text,
             (
                 With<InvStatStaminaText>,
+                Without<InvCharNameLabel>,
                 Without<InvCharSubraceLabel>,
                 Without<InvStatHealthText>,
                 Without<InvStatDefenseText>,
@@ -1093,6 +1125,7 @@ fn sync_inventory_character_panel(
             &mut Text,
             (
                 With<InvStatDefenseText>,
+                Without<InvCharNameLabel>,
                 Without<InvCharSubraceLabel>,
                 Without<InvStatHealthText>,
                 Without<InvStatStaminaText>,
@@ -1103,6 +1136,7 @@ fn sync_inventory_character_panel(
             &mut Text,
             (
                 With<InvStatSpeedText>,
+                Without<InvCharNameLabel>,
                 Without<InvCharSubraceLabel>,
                 Without<InvStatHealthText>,
                 Without<InvStatStaminaText>,
@@ -1115,7 +1149,15 @@ fn sync_inventory_character_panel(
 
     let subrace = selected_subrace.map_or(crate::player::CharacterSubrace::default(), |s| s.0);
     let rig_race = subrace.rig_race();
-    let props = rig_race.proportions();
+    let mut props = rig_race.proportions();
+    if let Some(ref app) = appearance {
+        let (tx, ax, sh) = app.body_build.width_multipliers();
+        let gm = app.gender.shoulder_multiplier();
+        props.torso_scale.x *= tx * gm;
+        props.arm_scale.x *= ax * gm;
+        props.arm_scale.z *= ax;
+        props.shoulder_spread *= sh * gm;
+    }
     let attrs = subrace.attributes();
 
     // Activate isolated 3D preview camera while Inventory is open
@@ -1191,7 +1233,12 @@ fn sync_inventory_character_panel(
         let shoulder_x = 6.0 * PIXEL_SCALE * props.shoulder_spread;
         let hip_x = 2.0 * PIXEL_SCALE * props.hip_spread;
 
-        for (limb, mut tf) in &mut preview_limbs_q {
+        for (limb, mut tf, mut mat3d) in &mut preview_limbs_q {
+            if let Some(ref cm) = char_mat
+                && mat3d.0 != cm.material
+            {
+                mat3d.0 = cm.material.clone();
+            }
             match limb {
                 InvCharPreviewLimbKind::Torso => {
                     tf.scale = props.torso_scale;
@@ -1229,27 +1276,41 @@ fn sync_inventory_character_panel(
             }
         }
 
-        if pa.last_subrace != Some(subrace) {
+        let mesh_sig = appearance.as_ref().map_or(
+            (
+                crate::player::HairStyle::default(),
+                crate::player::BeardStyle::default(),
+                crate::player::CharacterGender::default(),
+            ),
+            |a| (a.hair_style, a.beard_style, a.gender),
+        );
+        if pa.last_subrace != Some(subrace) || pa.last_mesh_sig != Some(mesh_sig) {
             pa.last_subrace = Some(subrace);
-            if let Some(mut m) = materials.get_mut(&pa.skin_mat) {
-                m.base_color = subrace.skin_color();
-            }
-            if let Some(mut m) = materials.get_mut(&pa.torso_mat) {
-                m.base_color = subrace.torso_color();
-            }
-            if let Some(mut m) = materials.get_mut(&pa.arms_mat) {
-                m.base_color = subrace.arms_color();
-            }
-            if let Some(mut m) = materials.get_mut(&pa.legs_mat) {
-                m.base_color = subrace.legs_color();
-            }
-            let head_h = meshes.add(crate::player::model::build_head_mesh(rig_race));
-            let torso_h = meshes.add(crate::player::model::build_torso_mesh(rig_race));
+            pa.last_mesh_sig = Some(mesh_sig);
+            let head_h = meshes.add(crate::player::model::build_head_mesh(
+                rig_race,
+                mesh_sig.0,
+                mesh_sig.1,
+            ));
+            let torso_h = meshes.add(crate::player::model::build_torso_mesh(rig_race, mesh_sig.2));
             for mut m3d in &mut preview_head_q {
                 m3d.0 = head_h.clone();
             }
             for mut m3d in &mut preview_torso_q {
                 m3d.0 = torso_h.clone();
+            }
+        }
+    }
+
+    if let Some(ref app) = appearance {
+        let hero_name = if app.name.trim().is_empty() {
+            "ADVENTURER".to_string()
+        } else {
+            app.name.trim().to_uppercase()
+        };
+        for mut txt in &mut name_q {
+            if txt.0 != hero_name {
+                txt.0 = hero_name.clone();
             }
         }
     }
@@ -1503,6 +1564,7 @@ fn build_inventory_ui(
                             .with_children(|hdr| {
                                 hdr.spawn((
                                     InventoryMenuEntity,
+                                    InvCharNameLabel,
                                     Text::new(player_name),
                                     make_font(3.0 * GUI_SCALE),
                                     TextColor(palette::TEXT_ACCENT),

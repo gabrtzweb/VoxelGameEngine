@@ -83,6 +83,9 @@ pub enum MainMenuButtonAction {
     BackToNewGameSelect,
     BackToActionMenu,
     SelectCharacter,
+    SelectRosterSlot(usize),
+    EditActiveCharacter,
+    DeleteActiveCharacter,
     Settings,
     Controls,
     Screenshots,
@@ -112,11 +115,13 @@ impl Plugin for MainMenuPlugin {
                 (
                     handle_main_menu_splash_inputs,
                     handle_main_menu_action_buttons,
+                    refresh_main_menu_on_roster_change,
                     update_main_menu_button_hover,
                     sync_adventure_setup_selection,
                     animate_main_menu_splash,
                     sync_main_menu_phase,
                 )
+                    .chain()
                     .run_if(in_state(MenuState::MainMenu)),
             );
     }
@@ -130,6 +135,8 @@ fn spawn_main_menu(
     _game_settings: Option<Res<GameSettings>>,
     phase: Res<MainMenuPhase>,
     selected_subrace: Option<Res<SelectedSubrace>>,
+    appearance: Option<Res<crate::player::CharacterAppearance>>,
+    roster: Option<Res<crate::player::CharacterRoster>>,
     character_ready: Option<Res<CharacterReady>>,
 ) {
     let font_handle = app_font.map(|f| f.source());
@@ -254,15 +261,18 @@ fn spawn_main_menu(
     let create_char_btn_str = loc
         .as_ref()
         .map_or("Create Character  >", |l| l.t("menu.main.create_character"));
-    let change_char_btn_str = loc
-        .as_ref()
-        .map_or("Change Character  >", |l| l.t("menu.main.change_character"));
 
     let is_char_ready = character_ready.is_some_and(|r| r.0);
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
-    let player_name = std::env::var("USERNAME")
-        .or_else(|_| std::env::var("USER"))
-        .unwrap_or_else(|_| "Adventurer".to_string());
+    let player_name = appearance
+        .as_ref()
+        .map(|a| a.name.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| {
+            std::env::var("USERNAME")
+                .or_else(|_| std::env::var("USER"))
+                .unwrap_or_else(|_| "Adventurer".to_string())
+        });
 
     let current_phase = *phase;
 
@@ -590,74 +600,158 @@ fn spawn_main_menu(
                     ))
                     .with_children(|char_card| {
                         if is_char_ready {
-                            let sub_icon = asset_server.load(subrace.icon_asset_path());
-                            let sub_name = subrace.display_name(loc.as_deref());
+                            let chars_title = loc
+                                .as_ref()
+                                .map_or("CHARACTERS", |l| l.t("menu.main.characters_title"));
+                            let edit_str = loc
+                                .as_ref()
+                                .map_or("Edit", |l| l.t("menu.main.edit_character"));
+                            let new_char_str = loc
+                                .as_ref()
+                                .map_or("+ New Character", |l| l.t("menu.main.new_character"));
+                            let del_str = loc
+                                .as_ref()
+                                .map_or("Delete", |l| l.t("menu.main.delete_character"));
+
+                            let roster_ref = roster.as_deref();
+                            let saved_count = roster_ref.map_or(0, |r| r.characters.len());
+                            let active_idx = roster_ref.and_then(|r| r.active_index).unwrap_or(0);
                             let attrs = subrace.attributes();
 
-                            // Portrait Frame
-                            char_card
-                                .spawn((
-                                    Pickable::IGNORE,
-                                    Node {
-                                        width: px(84.0),
-                                        height: px(84.0),
-                                        padding: UiRect::all(px(4.0)),
-                                        border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(6.0)),
-                                        display: Display::Flex,
-                                        align_items: AlignItems::Center,
-                                        justify_content: JustifyContent::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::PANEL_INNER_BG),
-                                    BorderColor::all(palette::ACCENT_LINE),
-                                ))
-                                .with_children(|frame| {
-                                    frame.spawn((
-                                        Pickable::IGNORE,
-                                        ImageNode {
-                                            image: sub_icon,
-                                            image_mode: NodeImageMode::Stretch,
-                                            ..default()
-                                        },
-                                        Node {
-                                            width: px(72.0),
-                                            height: px(72.0),
-                                            ..default()
-                                        },
-                                    ));
-                                });
-
-                            // Character Identity
+                            // Header: CHARACTERS (X / 3)
                             char_card
                                 .spawn(Node {
+                                    width: percent(100.0),
                                     display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
                                     align_items: AlignItems::Center,
-                                    row_gap: px(3.0),
                                     ..default()
                                 })
-                                .with_children(|id| {
-                                    id.spawn((
+                                .with_children(|hdr| {
+                                    hdr.spawn((
                                         Pickable::IGNORE,
-                                        Text::new(player_name),
-                                        make_font(20.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                        text_shadow_default(),
-                                    ));
-                                    id.spawn((
-                                        Pickable::IGNORE,
-                                        Text::new(sub_name),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_ACCENT),
-                                    ));
-                                    id.spawn((
-                                        Pickable::IGNORE,
-                                        Text::new("Lv. 1"),
+                                        Text::new(chars_title.to_uppercase()),
                                         make_font(12.0),
                                         TextColor(palette::TEXT_MUTED),
                                     ));
+                                    hdr.spawn((
+                                        Pickable::IGNORE,
+                                        Text::new(format!(
+                                            "{} / {}",
+                                            saved_count.max(1),
+                                            crate::player::MAX_SAVED_CHARACTERS
+                                        )),
+                                        make_font(12.0),
+                                        TextColor(palette::TEXT_ACCENT),
+                                    ));
                                 });
+
+                            // Saved Character Roster List (up to 3 clickable slots!)
+                            if let Some(r) = roster_ref
+                                && !r.characters.is_empty()
+                            {
+                                char_card
+                                    .spawn(Node {
+                                        width: percent(100.0),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(8.0),
+                                        ..default()
+                                    })
+                                    .with_children(|list| {
+                                        for (idx, saved) in r.characters.iter().enumerate() {
+                                            let is_active = idx == active_idx;
+                                            let s_icon =
+                                                asset_server.load(saved.origin.icon_asset_path());
+                                            let s_origin =
+                                                saved.origin.display_name(loc.as_deref());
+                                            list.spawn((
+                                                Button,
+                                                Hovered::default(),
+                                                MainMenuButtonAction::SelectRosterSlot(idx),
+                                                Node {
+                                                    width: percent(100.0),
+                                                    padding: UiRect::axes(px(10.0), px(8.0)),
+                                                    border: UiRect::all(px(if is_active {
+                                                        2.0
+                                                    } else {
+                                                        1.2
+                                                    })),
+                                                    border_radius: BorderRadius::all(px(6.0)),
+                                                    display: Display::Flex,
+                                                    flex_direction: FlexDirection::Row,
+                                                    align_items: AlignItems::Center,
+                                                    column_gap: px(10.0),
+                                                    ..default()
+                                                },
+                                                BackgroundColor(if is_active {
+                                                    palette::BTN_HOVER_BG
+                                                } else {
+                                                    palette::PANEL_INNER_BG
+                                                }),
+                                                BorderColor::all(if is_active {
+                                                    palette::ACCENT_LINE
+                                                } else {
+                                                    palette::PANEL_BORDER_SUBTLE
+                                                }),
+                                            ))
+                                            .with_children(|slot| {
+                                                slot.spawn((
+                                                    Pickable::IGNORE,
+                                                    ImageNode {
+                                                        image: s_icon,
+                                                        image_mode: NodeImageMode::Stretch,
+                                                        ..default()
+                                                    },
+                                                    Node {
+                                                        width: px(38.0),
+                                                        height: px(38.0),
+                                                        flex_shrink: 0.0,
+                                                        ..default()
+                                                    },
+                                                ));
+                                                slot.spawn(Node {
+                                                    display: Display::Flex,
+                                                    flex_direction: FlexDirection::Column,
+                                                    row_gap: px(2.0),
+                                                    ..default()
+                                                })
+                                                .with_children(|info| {
+                                                    info.spawn((
+                                                        Pickable::IGNORE,
+                                                        Text::new(saved.appearance.name.clone()),
+                                                        make_font(15.0),
+                                                        TextColor(if is_active {
+                                                            palette::TEXT_ACCENT
+                                                        } else {
+                                                            palette::TEXT_PRIMARY
+                                                        }),
+                                                        text_shadow_default(),
+                                                    ));
+                                                    info.spawn((
+                                                        Pickable::IGNORE,
+                                                        Text::new(format!(
+                                                            "{}  •  Lv. 1",
+                                                            s_origin
+                                                        )),
+                                                        make_font(11.5),
+                                                        TextColor(palette::TEXT_MUTED),
+                                                    ));
+                                                });
+                                            });
+                                        }
+                                    });
+                            } else {
+                                // Fallback if CharacterReady was set without roster entry
+                                let sub_name = subrace.display_name(loc.as_deref());
+                                char_card.spawn((
+                                    Pickable::IGNORE,
+                                    Text::new(format!("{} — {}", player_name, sub_name)),
+                                    make_font(15.0),
+                                    TextColor(palette::TEXT_ACCENT),
+                                ));
+                            }
 
                             // Compact Attribute Summary Row
                             char_card
@@ -723,36 +817,107 @@ fn spawn_main_menu(
                                     }
                                 });
 
-                            // Change Character Button
+                            // Action Row: [ Edit ] + [ Delete ]
                             char_card
-                                .spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    MainMenuButtonAction::SelectCharacter,
-                                    ThemedButton::default(),
-                                    Node {
-                                        width: percent(100.0),
-                                        height: px(42.0),
-                                        border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(5.0)),
-                                        display: Display::Flex,
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::BTN_NORMAL_BG),
-                                    BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        Pickable::IGNORE,
-                                        MainMenuButtonLabel,
-                                        Text::new(change_char_btn_str),
-                                        make_font(15.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                        text_shadow_default(),
-                                    ));
+                                .spawn(Node {
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    column_gap: px(8.0),
+                                    ..default()
+                                })
+                                .with_children(|row| {
+                                    row.spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        MainMenuButtonAction::EditActiveCharacter,
+                                        ThemedButton::default(),
+                                        Node {
+                                            flex_grow: 1.6,
+                                            height: px(38.0),
+                                            border: UiRect::all(px(1.5)),
+                                            border_radius: BorderRadius::all(px(5.0)),
+                                            display: Display::Flex,
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                        BackgroundColor(palette::BTN_NORMAL_BG),
+                                        BorderColor::all(palette::BTN_NORMAL_BORDER),
+                                    ))
+                                    .with_children(|btn| {
+                                        btn.spawn((
+                                            Pickable::IGNORE,
+                                            MainMenuButtonLabel,
+                                            Text::new(edit_str),
+                                            make_font(14.0),
+                                            TextColor(palette::TEXT_PRIMARY),
+                                            text_shadow_default(),
+                                        ));
+                                    });
+
+                                    row.spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        MainMenuButtonAction::DeleteActiveCharacter,
+                                        ThemedButton::default(),
+                                        Node {
+                                            flex_grow: 1.0,
+                                            height: px(38.0),
+                                            border: UiRect::all(px(1.5)),
+                                            border_radius: BorderRadius::all(px(5.0)),
+                                            display: Display::Flex,
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                        BackgroundColor(Color::srgba(0.22, 0.08, 0.09, 0.78)),
+                                        BorderColor::all(Color::srgba(0.52, 0.22, 0.24, 0.75)),
+                                    ))
+                                    .with_children(|btn| {
+                                        btn.spawn((
+                                            Pickable::IGNORE,
+                                            MainMenuButtonLabel,
+                                            Text::new(del_str),
+                                            make_font(13.5),
+                                            TextColor(Color::srgb(0.96, 0.65, 0.65)),
+                                            text_shadow_default(),
+                                        ));
+                                    });
                                 });
+
+                            // + New Character button (visible when fewer than 3 saved characters!)
+                            if saved_count < crate::player::MAX_SAVED_CHARACTERS {
+                                char_card
+                                    .spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        MainMenuButtonAction::SelectCharacter,
+                                        ThemedButton::default(),
+                                        Node {
+                                            width: percent(100.0),
+                                            height: px(38.0),
+                                            border: UiRect::all(px(1.5)),
+                                            border_radius: BorderRadius::all(px(5.0)),
+                                            display: Display::Flex,
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                        BackgroundColor(palette::BTN_HOVER_BG),
+                                        BorderColor::all(palette::ACCENT_LINE),
+                                    ))
+                                    .with_children(|btn| {
+                                        btn.spawn((
+                                            Pickable::IGNORE,
+                                            MainMenuButtonLabel,
+                                            Text::new(new_char_str),
+                                            make_font(14.0),
+                                            TextColor(palette::TEXT_ACCENT),
+                                            text_shadow_default(),
+                                        ));
+                                    });
+                            }
                         } else {
                             // Empty Portrait Slot
                             char_card
@@ -1627,7 +1792,7 @@ struct WorldLaunchParams<'w, 's> {
     game_mode: Option<ResMut<'w, crate::player::GameMode>>,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn handle_main_menu_action_buttons(
     buttons_query: Query<(Entity, &Hovered, &MainMenuButtonAction), With<Button>>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -1636,9 +1801,14 @@ fn handle_main_menu_action_buttons(
     mut launch: WorldLaunchParams,
     mut next_state: ResMut<NextState<MenuState>>,
     mut menu_return_target: ResMut<MenuReturnTarget>,
-    selected_subrace: Option<Res<SelectedSubrace>>,
-    mut selected_race: Option<ResMut<SelectedRace>>,
-    character_ready: Option<Res<CharacterReady>>,
+    (mut roster, mut creator_mode, mut selected_subrace, mut selected_race, mut appearance, mut character_ready): (
+        ResMut<crate::player::CharacterRoster>,
+        ResMut<super::race_selection::CharacterCreatorMode>,
+        Option<ResMut<SelectedSubrace>>,
+        Option<ResMut<SelectedRace>>,
+        Option<ResMut<crate::player::CharacterAppearance>>,
+        Option<ResMut<CharacterReady>>,
+    ),
     mut commands: Commands,
 ) {
     if *phase == MainMenuPhase::Splash {
@@ -1865,8 +2035,92 @@ fn handle_main_menu_action_buttons(
                     if *phase != MainMenuPhase::ActionMenu {
                         return;
                     }
+                    commands.trigger(UiSound::Click);
+                    *creator_mode = super::race_selection::CharacterCreatorMode::CreateNew;
+                    let def_origin = CharacterSubrace::default();
+                    if let Some(ref mut sub) = selected_subrace {
+                        sub.0 = def_origin;
+                    }
+                    if let Some(ref mut race) = selected_race {
+                        race.0 = def_origin.rig_race();
+                    }
+                    if let Some(ref mut app) = appearance {
+                        let mut fresh = crate::player::CharacterAppearance::default();
+                        fresh.apply_origin_defaults(def_origin);
+                        *app.as_mut() = fresh;
+                    }
                     menu_return_target.0 = MenuState::MainMenu;
                     next_state.set(MenuState::RaceSelection);
+                }
+                MainMenuButtonAction::SelectRosterSlot(idx) => {
+                    if *phase != MainMenuPhase::ActionMenu {
+                        return;
+                    }
+                    if let Some(saved) = roster.characters.get(idx).cloned() {
+                        commands.trigger(UiSound::Click);
+                        roster.active_index = Some(idx);
+                        roster.save_to_disk();
+                        if let Some(ref mut sub) = selected_subrace {
+                            sub.0 = saved.origin;
+                        }
+                        if let Some(ref mut race) = selected_race {
+                            race.0 = saved.origin.rig_race();
+                        }
+                        if let Some(ref mut app) = appearance {
+                            *app.as_mut() = saved.appearance;
+                        }
+                        if let Some(ref mut ready) = character_ready {
+                            ready.0 = true;
+                        }
+                    }
+                }
+                MainMenuButtonAction::EditActiveCharacter => {
+                    if *phase != MainMenuPhase::ActionMenu {
+                        return;
+                    }
+                    if let Some(idx) = roster.active_index
+                        && let Some(saved) = roster.characters.get(idx).cloned()
+                    {
+                        commands.trigger(UiSound::Click);
+                        *creator_mode =
+                            super::race_selection::CharacterCreatorMode::EditExisting(idx);
+                        if let Some(ref mut sub) = selected_subrace {
+                            sub.0 = saved.origin;
+                        }
+                        if let Some(ref mut race) = selected_race {
+                            race.0 = saved.origin.rig_race();
+                        }
+                        if let Some(ref mut app) = appearance {
+                            *app.as_mut() = saved.appearance;
+                        }
+                        menu_return_target.0 = MenuState::MainMenu;
+                        next_state.set(MenuState::RaceSelection);
+                    }
+                }
+                MainMenuButtonAction::DeleteActiveCharacter => {
+                    if *phase != MainMenuPhase::ActionMenu {
+                        return;
+                    }
+                    if let Some(idx) = roster.active_index {
+                        commands.trigger(UiSound::Click);
+                        roster.delete_character(idx);
+                        if let Some(active) = roster.active().cloned() {
+                            if let Some(ref mut sub) = selected_subrace {
+                                sub.0 = active.origin;
+                            }
+                            if let Some(ref mut race) = selected_race {
+                                race.0 = active.origin.rig_race();
+                            }
+                            if let Some(ref mut app) = appearance {
+                                *app.as_mut() = active.appearance;
+                            }
+                            if let Some(ref mut ready) = character_ready {
+                                ready.0 = true;
+                            }
+                        } else if let Some(ref mut ready) = character_ready {
+                            ready.0 = false;
+                        }
+                    }
                 }
                 MainMenuButtonAction::Settings => {
                     if *phase != MainMenuPhase::ActionMenu {
@@ -1900,6 +2154,40 @@ fn handle_main_menu_action_buttons(
             return;
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refresh_main_menu_on_roster_change(
+    mut commands: Commands,
+    root_q: Query<Entity, With<MainMenuRoot>>,
+    asset_server: Res<AssetServer>,
+    app_font: Option<Res<AppFont>>,
+    loc: Option<Res<Localization>>,
+    game_settings: Option<Res<GameSettings>>,
+    phase: Res<MainMenuPhase>,
+    selected_subrace: Option<Res<SelectedSubrace>>,
+    appearance: Option<Res<crate::player::CharacterAppearance>>,
+    roster: Option<Res<crate::player::CharacterRoster>>,
+    character_ready: Option<Res<CharacterReady>>,
+) {
+    if !roster.as_ref().is_some_and(|r| r.is_changed()) || *phase != MainMenuPhase::ActionMenu {
+        return;
+    }
+    for e in &root_q {
+        commands.entity(e).despawn();
+    }
+    spawn_main_menu(
+        commands,
+        asset_server,
+        app_font,
+        loc,
+        game_settings,
+        phase,
+        selected_subrace,
+        appearance,
+        roster,
+        character_ready,
+    );
 }
 
 fn sync_adventure_setup_selection(

@@ -195,41 +195,36 @@ fn trigger_hand_swing_on_click(
 pub fn setup_player_model(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     selected_race: Option<Res<SelectedRace>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
+    appearance: Option<Res<super::CharacterAppearance>>,
 ) {
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
     let rig_race = selected_race.map_or_else(|| subrace.rig_race(), |r| r.0);
+    let app = appearance.map_or_else(super::CharacterAppearance::default, |a| a.clone());
+    let skin_ramp = app.active_skin_ramp(subrace);
 
-    let skin_mat = materials.add(StandardMaterial {
-        base_color: subrace.skin_color(),
-        perceptual_roughness: 0.85,
-        reflectance: 0.2,
+    let skin_image = images.add(super::appearance::compose_character_skin_image(&app, subrace));
+    let char_mat = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        base_color_texture: Some(skin_image.clone()),
+        perceptual_roughness: skin_ramp.perceptual_roughness,
+        reflectance: 0.22,
         cull_mode: None,
         ..default()
     });
-    let torso_mat = materials.add(StandardMaterial {
-        base_color: subrace.torso_color(),
-        perceptual_roughness: 0.85,
-        reflectance: 0.2,
-        cull_mode: None,
-        ..default()
+
+    commands.insert_resource(super::PlayerCharacterMaterial {
+        image: skin_image,
+        material: char_mat.clone(),
     });
-    let arms_mat = materials.add(StandardMaterial {
-        base_color: subrace.arms_color(),
-        perceptual_roughness: 0.85,
-        reflectance: 0.2,
-        cull_mode: None,
-        ..default()
-    });
-    let legs_mat = materials.add(StandardMaterial {
-        base_color: subrace.legs_color(),
-        perceptual_roughness: 0.85,
-        reflectance: 0.2,
-        cull_mode: None,
-        ..default()
-    });
+
+    let skin_mat = char_mat.clone();
+    let torso_mat = char_mat.clone();
+    let arms_mat = char_mat.clone();
+    let legs_mat = char_mat.clone();
 
     commands.insert_resource(PlayerRaceMaterials {
         skin: skin_mat.clone(),
@@ -238,8 +233,8 @@ pub fn setup_player_model(
         legs: legs_mat.clone(),
     });
 
-    let head_mesh = meshes.add(build_head_mesh(rig_race));
-    let torso_mesh = meshes.add(build_torso_mesh(rig_race));
+    let head_mesh = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
+    let torso_mesh = meshes.add(build_torso_mesh(rig_race, app.gender));
     let left_arm_mesh = meshes.add(build_left_arm_mesh());
     let right_arm_mesh = meshes.add(build_right_arm_mesh());
     let left_leg_mesh = meshes.add(build_left_leg_mesh());
@@ -419,10 +414,13 @@ pub fn setup_player_model(
         .add_children(&[torso, left_leg, right_leg]);
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn sync_player_race_materials(
     selected_race: Option<Res<SelectedRace>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
-    race_mats: Option<Res<PlayerRaceMaterials>>,
+    appearance: Option<Res<super::CharacterAppearance>>,
+    char_mat: Option<Res<super::PlayerCharacterMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut head_query: Query<&mut Mesh3d, (With<PlayerHead>, Without<PlayerTorso>)>,
@@ -430,57 +428,34 @@ pub fn sync_player_race_materials(
 ) {
     let race_changed = selected_race.as_ref().is_some_and(|r| r.is_changed());
     let subrace_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
-    if !race_changed && !subrace_changed {
+    let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
+    if !race_changed && !subrace_changed && !app_changed {
         return;
     }
-    let Some(mats) = race_mats else {
-        return;
-    };
 
-    let (rig_race, skin, torso, arms, legs) = if let Some(sub) = selected_subrace {
-        let s = sub.0;
-        let rig = selected_race.map_or_else(|| s.rig_race(), |r| r.0);
-        (
-            rig,
-            s.skin_color(),
-            s.torso_color(),
-            s.arms_color(),
-            s.legs_color(),
-        )
-    } else if let Some(race) = selected_race {
-        let r = race.0;
-        (
-            r,
-            r.skin_color(),
-            r.torso_color(),
-            r.arms_color(),
-            r.legs_color(),
-        )
-    } else {
-        return;
-    };
+    let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
+    let rig_race = selected_race.map_or_else(|| subrace.rig_race(), |r| r.0);
+    let app = appearance.map_or_else(super::CharacterAppearance::default, |a| a.clone());
 
-    if let Some(mut mat) = materials.get_mut(&mats.skin) {
-        mat.base_color = skin;
-    }
-    if let Some(mut mat) = materials.get_mut(&mats.torso) {
-        mat.base_color = torso;
-    }
-    if let Some(mut mat) = materials.get_mut(&mats.arms) {
-        mat.base_color = arms;
-    }
-    if let Some(mut mat) = materials.get_mut(&mats.legs) {
-        mat.base_color = legs;
+    if let Some(cm) = char_mat {
+        if let Some(mut img) = images.get_mut(&cm.image) {
+            img.data = Some(super::appearance::compose_character_skin_bytes(&app, subrace));
+        }
+        if let Some(mut mat) = materials.get_mut(&cm.material) {
+            mat.perceptual_roughness = app.active_skin_ramp(subrace).perceptual_roughness;
+        }
     }
 
-    let new_head = meshes.add(build_head_mesh(rig_race));
-    for mut mesh3d in &mut head_query {
-        mesh3d.0 = new_head.clone();
-    }
+    if race_changed || subrace_changed || app_changed {
+        let new_head = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
+        for mut mesh3d in &mut head_query {
+            mesh3d.0 = new_head.clone();
+        }
 
-    let new_torso = meshes.add(build_torso_mesh(rig_race));
-    for mut mesh3d in &mut torso_query {
-        mesh3d.0 = new_torso.clone();
+        let new_torso = meshes.add(build_torso_mesh(rig_race, app.gender));
+        for mut mesh3d in &mut torso_query {
+            mesh3d.0 = new_torso.clone();
+        }
     }
 }
 
@@ -635,8 +610,18 @@ pub fn update_player_model(
     time: Res<Time>,
     env_status: Res<PlayerEnvironmentStatus>,
     game_mode: Res<GameMode>,
-    (selected_race, game_settings, free_cam, world_session, mut diorama_stand_blend): (
+    (
+        selected_race,
+        appearance,
+        creator_cam,
+        game_settings,
+        free_cam,
+        world_session,
+        mut diorama_stand_blend,
+    ): (
         Option<Res<SelectedRace>>,
+        Option<Res<super::CharacterAppearance>>,
+        Option<Res<crate::menu::race_selection::CharacterCreatorCameraState>>,
         Option<Res<crate::menu::GameSettings>>,
         Option<Res<super::FreeCamState>>,
         Option<Res<crate::world::WorldSession>>,
@@ -742,7 +727,15 @@ pub fn update_player_model(
     let (mut root_transform, mut anim_state) = model_root.into_inner();
 
     let race = selected_race.map_or(CharacterRace::Human, |r| r.0);
-    let props = race.proportions();
+    let mut props = race.proportions();
+    if let Some(ref app) = appearance {
+        let (tx, ax, sh) = app.body_build.width_multipliers();
+        let gm = app.gender.shoulder_multiplier();
+        props.torso_scale.x *= tx * gm;
+        props.arm_scale.x *= ax * gm;
+        props.arm_scale.z *= ax;
+        props.shoulder_spread *= sh * gm;
+    }
 
     let current_menu = menu_state.as_ref().map(|s| *s.get());
     let is_paused = matches!(
@@ -825,11 +818,14 @@ pub fn update_player_model(
         let breathe = (time.elapsed_secs() * 1.8).sin() * 0.028;
         let head_sway = (time.elapsed_secs() * 0.7).sin() * 0.06;
 
-        // Step cleanly forward off the 1.0m oak slab bench onto the grass as the hero stands up
+        // Step comfortably forward off the 0.5m oak slab bench onto the grass as the hero stands up
+        // Seated (s=0): drop -0.30m so hips rest flush on the 0.5m oak slab; Standing (s=1): -0.48m onto grass!
         let forward_dir = player_transform.rotation * Vec3::Z;
-        let stand_offset = forward_dir * (0.85 * s) - Vec3::Y * (0.48 * s);
+        let stand_offset = forward_dir * (1.18 * s) + Vec3::Y * (-0.30 * (1.0 - s) - 0.48 * s);
+        let preview_yaw = creator_cam.as_ref().map_or(0.0, |c| c.preview_yaw_offset);
         root_transform.translation = player_transform.translation + stand_offset;
-        root_transform.rotation = player_transform.rotation;
+        root_transform.rotation =
+            player_transform.rotation * Quat::from_rotation_y(preview_yaw * s);
 
         for (_, mut fp_vis) in &mut fp_rig_query {
             *fp_vis = Visibility::Hidden;
@@ -1391,203 +1387,454 @@ pub fn update_player_model(
 // Procedural Voxel Humanoid & Race Silhouette Mesh Construction
 // ---------------------------------------------------------------------------
 
-pub(crate) fn build_head_mesh(race: CharacterRace) -> Mesh {
+pub(crate) fn build_head_mesh(
+    race: CharacterRace,
+    hair_style: super::HairStyle,
+    beard_style: super::BeardStyle,
+) -> Mesh {
+    use super::{BeardStyle, HairStyle};
+
     let mut builder = VoxelBoxBuilder::default();
     let s = PIXEL_SCALE;
+    let skin_uv = BoxUvFaces::uniform(0, 96, 16, 16);
+    let hair_uv = BoxUvFaces::uniform(16, 96, 16, 16);
 
-    // Base head: 8x8x8 px, pivot at neck base (y = 0.0 to 8*scale)
-    builder.add_box(
+    // Base head: 8x8x8 px (mapped to 16x16 texels per face in the 128x128 atlas!), pivot at neck base
+    builder.add_box_uv(
         Vec3::new(8.0 * s, 8.0 * s, 8.0 * s),
         Vec3::new(0.0, 4.0 * s, 0.0),
+        BoxUvFaces {
+            front: [16, 16, 16, 16],
+            back: [48, 16, 16, 16],
+            right: [0, 16, 16, 16],
+            left: [32, 16, 16, 16],
+            top: [16, 0, 16, 16],
+            bottom: [32, 0, 16, 16],
+        },
     );
 
+    // Racial head geometry (ears, horns, etc. — beard is now modular via BeardStyle!)
     match race {
-        CharacterRace::Human => {
-            // Subtle nose bridge & brow contour
-            builder.add_box(
-                Vec3::new(1.5 * s, 2.0 * s, 1.0 * s),
-                Vec3::new(0.0, 3.8 * s, 4.3 * s),
-            );
-        }
+        CharacterRace::Human => {}
         CharacterRace::Elf => {
             // Long swept-back pointed elven ears on left (+X) and right (-X)
             for sign in [-1.0, 1.0] {
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.2 * s, 1.8 * s, 2.2 * s),
                     Vec3::new(sign * 4.5 * s, 4.4 * s, -0.5 * s),
+                    skin_uv,
                 );
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.0 * s, 1.4 * s, 2.8 * s),
                     Vec3::new(sign * 5.2 * s, 5.1 * s, -2.2 * s),
+                    skin_uv,
                 );
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(0.8 * s, 1.0 * s, 1.8 * s),
                     Vec3::new(sign * 5.7 * s, 5.7 * s, -3.8 * s),
+                    skin_uv,
                 );
             }
         }
         CharacterRace::Dwarf => {
-            // Heavy brow ridge
-            builder.add_box(
-                Vec3::new(8.4 * s, 1.5 * s, 1.4 * s),
-                Vec3::new(0.0, 5.6 * s, 4.2 * s),
-            );
-            // Prominent nose
-            builder.add_box(
-                Vec3::new(2.2 * s, 2.2 * s, 1.5 * s),
-                Vec3::new(0.0, 4.0 * s, 4.5 * s),
-            );
-            // Thick volumetric mustache & tiered dwarf beard cascading down over chest
-            builder.add_box(
-                Vec3::new(7.6 * s, 2.0 * s, 2.0 * s),
-                Vec3::new(0.0, 2.4 * s, 4.4 * s),
-            );
-            builder.add_box(
-                Vec3::new(8.4 * s, 3.5 * s, 2.8 * s),
-                Vec3::new(0.0, 0.5 * s, 3.8 * s),
-            );
-            builder.add_box(
-                Vec3::new(6.8 * s, 3.5 * s, 2.4 * s),
-                Vec3::new(0.0, -2.2 * s, 3.8 * s),
-            );
-            builder.add_box(
-                Vec3::new(4.6 * s, 2.5 * s, 2.0 * s),
-                Vec3::new(0.0, -4.5 * s, 3.8 * s),
+            // Sturdy Dwarf nose (skin-textured)
+            builder.add_box_uv(
+                Vec3::new(1.8 * s, 1.6 * s, 1.0 * s),
+                Vec3::new(0.0, 3.6 * s, 4.2 * s),
+                skin_uv,
             );
         }
         CharacterRace::Orc => {
-            // Heavy jutting brow ridge
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(8.6 * s, 1.6 * s, 1.6 * s),
                 Vec3::new(0.0, 5.8 * s, 4.2 * s),
+                skin_uv,
             );
-            // Broad jutting lower jaw
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(8.6 * s, 2.8 * s, 2.2 * s),
                 Vec3::new(0.0, 1.4 * s, 4.2 * s),
+                skin_uv,
             );
-            // Two upward-protruding tusks
             for sign in [-1.0, 1.0] {
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.1 * s, 2.2 * s, 1.1 * s),
                     Vec3::new(sign * 2.5 * s, 2.9 * s, 5.1 * s),
+                    skin_uv,
                 );
-                // Pointed orc ears
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.4 * s, 1.6 * s, 2.0 * s),
                     Vec3::new(sign * 4.5 * s, 4.5 * s, -0.6 * s),
+                    skin_uv,
                 );
             }
         }
         CharacterRace::Dragonborn => {
-            // Elongated draconic snout / muzzle projecting forward (+Z)
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(6.2 * s, 4.2 * s, 3.6 * s),
                 Vec3::new(0.0, 3.2 * s, 5.4 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(5.0 * s, 3.2 * s, 2.2 * s),
                 Vec3::new(0.0, 2.9 * s, 7.6 * s),
+                skin_uv,
             );
-            // Swept-back draconic horns & frills (-Z)
             for sign in [-1.0, 1.0] {
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.6 * s, 1.8 * s, 3.5 * s),
                     Vec3::new(sign * 2.8 * s, 7.6 * s, -2.5 * s),
+                    hair_uv,
                 );
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.3 * s, 1.5 * s, 3.2 * s),
                     Vec3::new(sign * 3.2 * s, 8.8 * s, -5.0 * s),
+                    hair_uv,
                 );
             }
-            // Central skull crest
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.4 * s, 2.0 * s, 6.0 * s),
                 Vec3::new(0.0, 8.4 * s, -1.5 * s),
+                hair_uv,
             );
         }
         CharacterRace::Tiefling => {
-            // Pointed ears
             for sign in [-1.0, 1.0] {
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.1 * s, 1.5 * s, 2.2 * s),
                     Vec3::new(sign * 4.4 * s, 4.4 * s, -0.8 * s),
+                    skin_uv,
                 );
-                // Curved infernal horns rising from forehead and sweeping back/up
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.8 * s, 2.2 * s, 2.0 * s),
                     Vec3::new(sign * 2.6 * s, 7.8 * s, 2.2 * s),
+                    hair_uv,
                 );
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.5 * s, 2.4 * s, 2.6 * s),
                     Vec3::new(sign * 3.2 * s, 9.6 * s, 0.2 * s),
+                    hair_uv,
                 );
-                builder.add_box(
+                builder.add_box_uv(
                     Vec3::new(1.2 * s, 2.2 * s, 2.4 * s),
                     Vec3::new(sign * 3.5 * s, 11.2 * s, -1.8 * s),
+                    hair_uv,
                 );
             }
+        }
+    }
+
+    // ---- 3D Voxel Hair Geometry ----
+    match hair_style {
+        HairStyle::Bald => {}
+        HairStyle::ShortCropped => {
+            // Crisp layered crown cap + back volume
+            builder.add_box_uv(
+                Vec3::new(8.7 * s, 1.5 * s, 8.7 * s),
+                Vec3::new(0.0, 7.9 * s, -0.1 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(8.6 * s, 4.4 * s, 1.1 * s),
+                Vec3::new(0.0, 5.4 * s, -4.1 * s),
+                hair_uv,
+            );
+            for sign in [-1.0, 1.0] {
+                builder.add_box_uv(
+                    Vec3::new(0.8 * s, 2.4 * s, 5.4 * s),
+                    Vec3::new(sign * 4.15 * s, 6.4 * s, -1.2 * s),
+                    hair_uv,
+                );
+            }
+        }
+        HairStyle::Adventurer => {
+            // Full tousled crown + swept bangs + side locks
+            builder.add_box_uv(
+                Vec3::new(8.9 * s, 1.8 * s, 8.9 * s),
+                Vec3::new(0.0, 8.0 * s, -0.1 * s),
+                hair_uv,
+            );
+            // Swept bangs overhanging upper forehead
+            builder.add_box_uv(
+                Vec3::new(5.4 * s, 1.5 * s, 1.1 * s),
+                Vec3::new(-1.2 * s, 7.1 * s, 4.15 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(3.2 * s, 1.9 * s, 1.1 * s),
+                Vec3::new(2.5 * s, 6.8 * s, 4.15 * s),
+                hair_uv,
+            );
+            // Back volume & layered nape
+            builder.add_box_uv(
+                Vec3::new(8.8 * s, 6.4 * s, 1.4 * s),
+                Vec3::new(0.0, 4.4 * s, -4.2 * s),
+                hair_uv,
+            );
+            for sign in [-1.0, 1.0] {
+                builder.add_box_uv(
+                    Vec3::new(1.0 * s, 4.6 * s, 4.2 * s),
+                    Vec3::new(sign * 4.2 * s, 5.2 * s, -1.7 * s),
+                    hair_uv,
+                );
+            }
+        }
+        HairStyle::LongFlowing => {
+            // Crown + side-parted bangs + cascading back curtain & shoulder locks
+            builder.add_box_uv(
+                Vec3::new(8.9 * s, 1.7 * s, 8.9 * s),
+                Vec3::new(0.0, 7.95 * s, -0.1 * s),
+                hair_uv,
+            );
+            // Soft parted bangs
+            for sign in [-1.0, 1.0] {
+                builder.add_box_uv(
+                    Vec3::new(3.4 * s, 1.6 * s, 1.0 * s),
+                    Vec3::new(sign * 2.5 * s, 7.0 * s, 4.1 * s),
+                    hair_uv,
+                );
+                // Side locks framing face down to shoulders
+                builder.add_box_uv(
+                    Vec3::new(1.1 * s, 9.6 * s, 2.2 * s),
+                    Vec3::new(sign * 4.25 * s, 2.6 * s, 1.6 * s),
+                    hair_uv,
+                );
+                builder.add_box_uv(
+                    Vec3::new(1.0 * s, 8.8 * s, 4.2 * s),
+                    Vec3::new(sign * 4.25 * s, 3.0 * s, -1.8 * s),
+                    hair_uv,
+                );
+            }
+            // Flowing back curtain past shoulders
+            builder.add_box_uv(
+                Vec3::new(8.8 * s, 11.4 * s, 1.6 * s),
+                Vec3::new(0.0, 1.9 * s, -4.3 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(7.4 * s, 3.4 * s, 1.4 * s),
+                Vec3::new(0.0, -4.2 * s, -4.2 * s),
+                hair_uv,
+            );
+        }
+        HairStyle::HighPonytail => {
+            // Sleek crown + side framing wisps + cascading high ponytail behind head
+            builder.add_box_uv(
+                Vec3::new(8.7 * s, 1.6 * s, 8.7 * s),
+                Vec3::new(0.0, 7.9 * s, -0.1 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(8.6 * s, 5.2 * s, 1.1 * s),
+                Vec3::new(0.0, 5.0 * s, -4.1 * s),
+                hair_uv,
+            );
+            for sign in [-1.0, 1.0] {
+                builder.add_box_uv(
+                    Vec3::new(0.9 * s, 4.2 * s, 1.6 * s),
+                    Vec3::new(sign * 4.15 * s, 5.4 * s, 2.4 * s),
+                    hair_uv,
+                );
+            }
+            // Ponytail base knot + cascading tail
+            builder.add_box_uv(
+                Vec3::new(2.8 * s, 2.4 * s, 2.4 * s),
+                Vec3::new(0.0, 6.2 * s, -5.2 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(3.2 * s, 5.6 * s, 2.2 * s),
+                Vec3::new(0.0, 3.2 * s, -6.1 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(2.4 * s, 3.2 * s, 1.8 * s),
+                Vec3::new(0.0, -0.6 * s, -6.2 * s),
+                hair_uv,
+            );
+        }
+        HairStyle::WarriorBun => {
+            // Tight sleek crown + top/back samurai warrior bun
+            builder.add_box_uv(
+                Vec3::new(8.6 * s, 1.5 * s, 8.6 * s),
+                Vec3::new(0.0, 7.85 * s, -0.1 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(8.5 * s, 4.6 * s, 1.0 * s),
+                Vec3::new(0.0, 5.3 * s, -4.05 * s),
+                hair_uv,
+            );
+            // Top-back bun volume
+            builder.add_box_uv(
+                Vec3::new(3.6 * s, 2.8 * s, 3.4 * s),
+                Vec3::new(0.0, 8.4 * s, -3.4 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(2.4 * s, 1.4 * s, 2.2 * s),
+                Vec3::new(0.0, 9.9 * s, -3.6 * s),
+                hair_uv,
+            );
+        }
+    }
+
+    // ---- 3D Voxel Beard Geometry ----
+    match beard_style {
+        BeardStyle::None => {}
+        BeardStyle::ShortTrim => {
+            builder.add_box_uv(
+                Vec3::new(5.4 * s, 1.0 * s, 0.9 * s),
+                Vec3::new(0.0, 2.2 * s, 4.15 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(7.4 * s, 1.8 * s, 1.1 * s),
+                Vec3::new(0.0, 0.7 * s, 4.1 * s),
+                hair_uv,
+            );
+        }
+        BeardStyle::Goatee => {
+            builder.add_box_uv(
+                Vec3::new(5.0 * s, 0.9 * s, 0.9 * s),
+                Vec3::new(0.0, 2.2 * s, 4.15 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(3.4 * s, 2.4 * s, 1.3 * s),
+                Vec3::new(0.0, 0.3 * s, 4.1 * s),
+                hair_uv,
+            );
+        }
+        BeardStyle::FullBeard => {
+            builder.add_box_uv(
+                Vec3::new(7.4 * s, 1.6 * s, 1.5 * s),
+                Vec3::new(0.0, 2.2 * s, 4.2 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(8.0 * s, 2.8 * s, 2.0 * s),
+                Vec3::new(0.0, 0.4 * s, 3.8 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(6.0 * s, 2.0 * s, 1.7 * s),
+                Vec3::new(0.0, -1.6 * s, 3.8 * s),
+                hair_uv,
+            );
+        }
+        BeardStyle::BraidedDwarf => {
+            builder.add_box_uv(
+                Vec3::new(7.6 * s, 1.8 * s, 1.8 * s),
+                Vec3::new(0.0, 2.2 * s, 4.3 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(8.2 * s, 3.2 * s, 2.4 * s),
+                Vec3::new(0.0, 0.3 * s, 3.8 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(6.6 * s, 3.2 * s, 2.2 * s),
+                Vec3::new(0.0, -2.2 * s, 3.8 * s),
+                hair_uv,
+            );
+            builder.add_box_uv(
+                Vec3::new(4.4 * s, 2.2 * s, 1.8 * s),
+                Vec3::new(0.0, -4.3 * s, 3.8 * s),
+                hair_uv,
+            );
         }
     }
 
     builder.build()
 }
 
-pub(crate) fn build_torso_mesh(race: CharacterRace) -> Mesh {
+pub(crate) fn build_torso_mesh(race: CharacterRace, gender: super::CharacterGender) -> Mesh {
     let mut builder = VoxelBoxBuilder::default();
     let s = PIXEL_SCALE;
+    let torso_uv = BoxUvFaces {
+        front: [40, 40, 16, 24],
+        back: [64, 40, 16, 24],
+        right: [32, 40, 8, 24],
+        left: [56, 40, 8, 24],
+        top: [40, 32, 16, 8],
+        bottom: [56, 32, 16, 8],
+    };
+    let skin_uv = BoxUvFaces::uniform(0, 96, 16, 16);
 
     // Base torso: 8x12x4 px, pivot at waist (y = 0.0 to 12*scale)
-    builder.add_box(
+    builder.add_box_uv(
         Vec3::new(8.0 * s, 12.0 * s, 4.0 * s),
         Vec3::new(0.0, 6.0 * s, 0.0),
+        torso_uv,
     );
 
+    // Subtle, tasteful voxel feminine chest contour (matches tunic fabric seamlessly)
+    if gender == super::CharacterGender::Feminine {
+        let chest_uv = BoxUvFaces {
+            front: [40, 45, 16, 6],
+            back: [40, 45, 16, 6],
+            right: [36, 45, 4, 6],
+            left: [56, 45, 4, 6],
+            top: [40, 44, 16, 2],
+            bottom: [40, 50, 16, 2],
+        };
+        builder.add_box_uv(
+            Vec3::new(7.4 * s, 2.7 * s, 1.15 * s),
+            Vec3::new(0.0, 8.2 * s, 2.40 * s),
+            chest_uv,
+        );
+        // Soft upper bevel transition into upper chest
+        builder.add_box_uv(
+            Vec3::new(7.2 * s, 0.7 * s, 0.65 * s),
+            Vec3::new(0.0, 9.75 * s, 2.15 * s),
+            chest_uv,
+        );
+    }
+
     match race {
-        CharacterRace::Dwarf | CharacterRace::Orc => {
-            // Broad shoulder pauldrons & chest plate relief
-            builder.add_box(
-                Vec3::new(9.2 * s, 5.5 * s, 4.8 * s),
-                Vec3::new(0.0, 8.8 * s, 0.0),
-            );
-        }
         CharacterRace::Dragonborn => {
-            // Dorsal back spines & thick segmented draconic tail projecting backward (-Z)
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.2 * s, 8.0 * s, 1.4 * s),
                 Vec3::new(0.0, 6.5 * s, -2.5 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(3.2 * s, 3.0 * s, 4.5 * s),
                 Vec3::new(0.0, 1.8 * s, -3.8 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(2.4 * s, 2.2 * s, 4.8 * s),
                 Vec3::new(0.0, 0.4 * s, -7.2 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.6 * s, 1.6 * s, 4.2 * s),
                 Vec3::new(0.0, -0.8 * s, -10.6 * s),
+                skin_uv,
             );
         }
         CharacterRace::Tiefling => {
-            // Slender devilish tail with spade tip extending from lower back (-Z)
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.4 * s, 1.4 * s, 4.2 * s),
                 Vec3::new(0.0, 1.6 * s, -3.6 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.1 * s, 1.2 * s, 4.5 * s),
                 Vec3::new(0.0, 0.6 * s, -7.2 * s),
+                skin_uv,
             );
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(1.0 * s, 1.0 * s, 3.6 * s),
                 Vec3::new(0.0, 1.2 * s, -10.4 * s),
+                skin_uv,
             );
-            // Spade tail tip
-            builder.add_box(
+            builder.add_box_uv(
                 Vec3::new(2.2 * s, 0.8 * s, 2.2 * s),
                 Vec3::new(0.0, 1.6 * s, -12.4 * s),
+                skin_uv,
             );
         }
         _ => {}
@@ -1598,42 +1845,95 @@ pub(crate) fn build_torso_mesh(race: CharacterRace) -> Mesh {
 
 pub(crate) fn build_left_arm_mesh() -> Mesh {
     let mut builder = VoxelBoxBuilder::default();
-    // Base left arm: 4x12x4 px, pivot at shoulder joint (y = 0 down to -12*scale)
-    builder.add_box(
+    builder.add_box_uv(
         Vec3::new(4.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
         Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0),
+        BoxUvFaces {
+            front: [72, 104, 8, 24],
+            back: [88, 104, 8, 24],
+            right: [64, 104, 8, 24],
+            left: [80, 104, 8, 24],
+            top: [72, 96, 8, 8],
+            bottom: [80, 96, 8, 8],
+        },
     );
     builder.build()
 }
 
 pub(crate) fn build_right_arm_mesh() -> Mesh {
     let mut builder = VoxelBoxBuilder::default();
-    // Base right arm: 4x12x4 px, pivot at shoulder joint (y = 0 down to -12*scale)
-    builder.add_box(
+    builder.add_box_uv(
         Vec3::new(4.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
         Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0),
+        BoxUvFaces {
+            front: [88, 40, 8, 24],
+            back: [104, 40, 8, 24],
+            right: [80, 40, 8, 24],
+            left: [96, 40, 8, 24],
+            top: [88, 32, 8, 8],
+            bottom: [96, 32, 8, 8],
+        },
     );
     builder.build()
 }
 
 pub(crate) fn build_left_leg_mesh() -> Mesh {
     let mut builder = VoxelBoxBuilder::default();
-    // Base left leg: 4x12x4 px, pivot at hip joint (y = 0 down to -12*scale)
-    builder.add_box(
+    builder.add_box_uv(
         Vec3::new(4.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
         Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0),
+        BoxUvFaces {
+            front: [40, 104, 8, 24],
+            back: [56, 104, 8, 24],
+            right: [32, 104, 8, 24],
+            left: [48, 104, 8, 24],
+            top: [40, 96, 8, 8],
+            bottom: [48, 96, 8, 8],
+        },
     );
     builder.build()
 }
 
 pub(crate) fn build_right_leg_mesh() -> Mesh {
     let mut builder = VoxelBoxBuilder::default();
-    // Base right leg: 4x12x4 px, pivot at hip joint (y = 0 down to -12*scale)
-    builder.add_box(
+    builder.add_box_uv(
         Vec3::new(4.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
         Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0),
+        BoxUvFaces {
+            front: [8, 40, 8, 24],
+            back: [24, 40, 8, 24],
+            right: [0, 40, 8, 24],
+            left: [16, 40, 8, 24],
+            top: [8, 32, 8, 8],
+            bottom: [16, 32, 8, 8],
+        },
     );
     builder.build()
+}
+
+#[derive(Clone, Copy)]
+struct BoxUvFaces {
+    /// `[x, y, width, height]` in texels inside the `128x128` skin atlas.
+    front: [u32; 4],
+    back: [u32; 4],
+    right: [u32; 4],
+    left: [u32; 4],
+    top: [u32; 4],
+    bottom: [u32; 4],
+}
+
+impl BoxUvFaces {
+    const fn uniform(x: u32, y: u32, w: u32, h: u32) -> Self {
+        let r = [x, y, w, h];
+        Self {
+            front: r,
+            back: r,
+            right: r,
+            left: r,
+            top: r,
+            bottom: r,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -1645,7 +1945,7 @@ struct VoxelBoxBuilder {
 }
 
 impl VoxelBoxBuilder {
-    fn add_box(&mut self, size: Vec3, center: Vec3) {
+    fn add_box_uv(&mut self, size: Vec3, center: Vec3, faces: BoxUvFaces) {
         let hx = size.x * 0.5;
         let hy = size.y * 0.5;
         let hz = size.z * 0.5;
@@ -1662,54 +1962,66 @@ impl VoxelBoxBuilder {
         let z1 = cz + hz;
 
         // Front face (+Z)
-        self.push_quad(
+        self.push_quad_uv(
             [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
             [0.0, 0.0, 1.0],
+            faces.front,
         );
 
         // Back face (-Z)
-        self.push_quad(
+        self.push_quad_uv(
             [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
             [0.0, 0.0, -1.0],
+            faces.back,
         );
 
         // Right face (-X, wearer's right)
-        self.push_quad(
+        self.push_quad_uv(
             [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
             [-1.0, 0.0, 0.0],
+            faces.right,
         );
 
         // Left face (+X, wearer's left)
-        self.push_quad(
+        self.push_quad_uv(
             [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
             [1.0, 0.0, 0.0],
+            faces.left,
         );
 
         // Top face (+Y)
-        self.push_quad(
+        self.push_quad_uv(
             [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
             [0.0, 1.0, 0.0],
+            faces.top,
         );
 
         // Bottom face (-Y)
-        self.push_quad(
+        self.push_quad_uv(
             [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
             [0.0, -1.0, 0.0],
+            faces.bottom,
         );
     }
 
-    fn push_quad(&mut self, vertices: [[f32; 3]; 4], normal: [f32; 3]) {
+    fn push_quad_uv(&mut self, vertices: [[f32; 3]; 4], normal: [f32; 3], rect: [u32; 4]) {
         let base = self.positions.len() as u32;
+        let atlas = super::appearance::SKIN_ATLAS_SIZE as f32;
+        let u0 = rect[0] as f32 / atlas;
+        let v0 = rect[1] as f32 / atlas;
+        let u1 = (rect[0] + rect[2]) as f32 / atlas;
+        let v1 = (rect[1] + rect[3]) as f32 / atlas;
 
         for v in &vertices {
             self.positions.push(*v);
             self.normals.push(normal);
         }
 
-        self.uvs.push([0.0, 1.0]);
-        self.uvs.push([1.0, 1.0]);
-        self.uvs.push([1.0, 0.0]);
-        self.uvs.push([0.0, 0.0]);
+        // Vertices are ordered bottom-left, bottom-right, top-right, top-left
+        self.uvs.push([u0, v1]);
+        self.uvs.push([u1, v1]);
+        self.uvs.push([u1, v0]);
+        self.uvs.push([u0, v0]);
 
         self.indices
             .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);

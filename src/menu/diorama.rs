@@ -742,23 +742,40 @@ fn sync_diorama_lifecycle(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_diorama_camera_and_lights(
     time: Res<Time>,
     menu_state: Res<State<MenuState>>,
-    main_menu_phase: Option<Res<MainMenuPhase>>,
-    world_session: Option<Res<WorldSession>>,
-    character_ready: Option<Res<CharacterReady>>,
-    mut weather: Option<ResMut<WeatherManager>>,
+    (main_menu_phase, world_session, character_ready, creator_cam, selected_race): (
+        Option<Res<MainMenuPhase>>,
+        Option<Res<WorldSession>>,
+        Option<Res<CharacterReady>>,
+        Option<Res<super::race_selection::CharacterCreatorCameraState>>,
+        Option<Res<crate::player::SelectedRace>>,
+    ),
+    (mut weather, mut env_state, mut light_registry, mut world): (
+        Option<ResMut<WeatherManager>>,
+        Option<ResMut<EnvironmentState>>,
+        Option<ResMut<VoxelLightRegistry>>,
+        Option<ResMut<VoxelWorld>>,
+    ),
+    (mut commands, mut mesh_registry, mut meshes, chunk_material): (
+        Commands,
+        Option<ResMut<ChunkMeshRegistry>>,
+        ResMut<Assets<Mesh>>,
+        Option<Res<ChunkMaterial>>,
+    ),
+    (mut campfire_lit_state, mut fire_fade): (Local<Option<bool>>, Local<f32>),
     mut diorama: ResMut<MenuDioramaState>,
     mut camera_q: Query<&mut Transform, (With<PlayerCamera>, Without<Player>, Without<DioramaCampfireLight>)>,
     mut player_q: Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>, Without<DioramaCampfireLight>)>,
     mut model_vis_q: Query<&mut Visibility, (With<PlayerModelRoot>, Without<PlayerFirstPersonRig>)>,
     mut fp_vis_q: Query<&mut Visibility, (With<PlayerFirstPersonRig>, Without<PlayerModelRoot>)>,
-    mut fire_light_q: Query<&mut PointLight, With<DioramaCampfireLight>>,
+    mut fire_light_q: Query<(Entity, &mut PointLight), With<DioramaCampfireLight>>,
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
     if session_active || !diorama.loaded {
+        *campfire_lit_state = None;
         return;
     }
 
@@ -777,11 +794,101 @@ fn update_diorama_camera_and_lights(
 
     let t = time.elapsed_secs();
     let dt = time.delta_secs().min(0.05);
+    let state = *menu_state.get();
 
-    // Subtle living campfire flicker
-    for mut light in &mut fire_light_q {
+    // Dynamic Sunrise <-> Moonlight time-lapse & Campfire lit/unlit transition!
+    // In Character Creator (RaceSelection): fast-forward smoothly to 08:30 AM (0.1042) & extinguish campfire
+    // for crystal-clear daylight visibility. On return to Main Menu: advance through sunset back to 03:40 AM
+    // and re-ignite the campfire!
+    if !diorama.editing {
+        let in_creator = state == MenuState::RaceSelection;
+        let target_tod = if in_creator {
+            2.5 / 24.0 // 08:30 AM (0.0 = 06:00 AM)
+        } else {
+            diorama.data.time_of_day
+        };
+
+        if let Some(ref mut env) = env_state {
+            let fwd = (target_tod - env.time_of_day).rem_euclid(1.0);
+            let step = (if in_creator { 0.22 } else { 0.68 }) * dt;
+            if fwd > 0.002 && fwd < 0.998 {
+                if fwd <= step {
+                    env.time_of_day = target_tod;
+                } else {
+                    env.time_of_day = (env.time_of_day + step).rem_euclid(1.0);
+                }
+            } else {
+                env.time_of_day = target_tod;
+            }
+        }
+
+        let want_lit = !in_creator;
+        if *campfire_lit_state != Some(want_lit) {
+            *campfire_lit_state = Some(want_lit);
+            let cf = diorama.data.campfire_pos;
+            let cf_pos = IVec3::new(
+                cf[0].floor() as i32,
+                (cf[1] - 0.5).floor() as i32,
+                cf[2].floor() as i32,
+            );
+            let target_voxel = if want_lit {
+                Voxel::Campfire
+            } else {
+                Voxel::CampfireUnlit
+            };
+            let cf_light_entity = fire_light_q.iter().next().map(|(e, _)| e);
+            if let Some(ref mut w) = world {
+                let mut swapped_pos = None;
+                for dy in -1..=1 {
+                    let probe = cf_pos + IVec3::new(0, dy, 0);
+                    let cur = w.get_voxel(probe);
+                    if cur.is_some_and(|v| v.is_campfire()) {
+                        w.set_voxel(probe, target_voxel);
+                        swapped_pos = Some(probe);
+                        break;
+                    }
+                }
+                if let Some(pos) = swapped_pos {
+                    let cpos = IVec3::new(
+                        pos.x.div_euclid(CHUNK_SIZE as i32),
+                        pos.y.div_euclid(CHUNK_SIZE as i32),
+                        pos.z.div_euclid(CHUNK_SIZE as i32),
+                    );
+                    if let (Some(reg), Some(mat)) =
+                        (mesh_registry.as_mut(), chunk_material.as_deref())
+                    {
+                        sync_chunk_render(&mut commands, w, cpos, reg, &mut meshes, mat);
+                    }
+                    if let Some(ref mut lr) = light_registry {
+                        if want_lit {
+                            if let Some(entity) = cf_light_entity {
+                                lr.entries.insert(
+                                    pos,
+                                    LightState {
+                                        entity,
+                                        voxel: Voxel::Campfire,
+                                        count: 1,
+                                    },
+                                );
+                            }
+                        } else {
+                            lr.entries.remove(&pos);
+                        }
+                    }
+                }
+            }
+        }
+
+        let target_fade = if want_lit { 1.0f32 } else { 0.0f32 };
+        *fire_fade += (target_fade - *fire_fade) * (1.0 - (-6.0 * dt).exp());
+    } else {
+        *fire_fade = 1.0;
+    }
+
+    // Subtle living campfire flicker (fades cleanly to 0 during Character Creator daytime)
+    for (_, mut light) in &mut fire_light_q {
         let flicker = (t * 7.3).sin() * 0.08 + (t * 13.7).cos() * 0.05 + (t * 23.1).sin() * 0.03;
-        light.intensity = 145_000.0 * (1.0 + flicker);
+        light.intensity = 145_000.0 * (1.0 + flicker) * *fire_fade;
     }
 
     // When editing the diorama, let the player move & look freely!
@@ -789,7 +896,6 @@ fn update_diorama_camera_and_lights(
         return;
     }
 
-    let state = *menu_state.get();
     let phase = main_menu_phase
         .as_deref()
         .copied()
@@ -800,11 +906,24 @@ fn update_diorama_camera_and_lights(
     // Choose cinematic camera target based on current menu screen
     let (target_pos, target_look, show_character) = match state {
         MenuState::RaceSelection => {
-            // Smooth close-up framing the standing character (stepped out in front of the bench) head-to-toe!
             let seat = Vec3::from_array(diorama.data.seat_pos);
-            let look = seat + Vec3::new(0.20, 0.65, 0.80);
-            let pos = seat + Vec3::new(1.50, 0.98, 3.60);
-            (pos, look, true)
+            let zoom_t = creator_cam.as_ref().map_or(0.0, |c| c.zoom_t).clamp(0.0, 1.0);
+            let h_scale = selected_race
+                .as_ref()
+                .map_or(1.0, |r| r.0.proportions().root_scale.y);
+            let head_y = -0.48 + 1.56 * h_scale;
+
+            // Hero stepped slightly further forward off the wooden bench (1.18m along seat forward)
+            let full_look = seat + Vec3::new(0.28, 0.64, 1.12);
+            let full_pos = seat + Vec3::new(1.56, 0.98, 3.88);
+            let face_look = seat + Vec3::new(0.28, head_y, 1.14);
+            let face_pos = seat + Vec3::new(0.76, head_y + 0.08, 2.30);
+
+            (
+                full_pos.lerp(face_pos, zoom_t),
+                full_look.lerp(face_look, zoom_t),
+                true,
+            )
         }
         MenuState::MainMenu if phase == MainMenuPhase::Splash => (
             Vec3::from_array(diorama.data.camera_splash_pos),

@@ -529,12 +529,19 @@ fn handle_menu_bar_shortcuts(
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     control_settings: Option<Res<crate::core::ControlSettings>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     menu_state: Res<State<MenuState>>,
     mut next_state: ResMut<NextState<MenuState>>,
     search_query: Option<Res<CreativeSearchQuery>>,
     journal_search: Option<Res<crate::menu::journal::JournalSearchQuery>>,
 ) {
-    if *menu_state.get() == MenuState::None || *menu_state.get() == MenuState::MainMenu {
+    // Only allow in-game top-bar Q/E tab cycling when a world session is active (never in Main Menu / Character Creator!)
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || matches!(
+            *menu_state.get(),
+            MenuState::None | MenuState::MainMenu | MenuState::RaceSelection | MenuState::Loading
+        )
+    {
         return;
     }
 

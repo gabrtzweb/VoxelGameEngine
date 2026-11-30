@@ -566,6 +566,7 @@ fn spawn_skills_menu(
     asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
     game_settings: Option<Res<GameSettings>>,
+    appearance: Option<Res<crate::player::CharacterAppearance>>,
 ) {
     let font_handle = app_font.as_ref().map(|f| f.source());
     let make_font = |size: f32| {
@@ -584,9 +585,15 @@ fn spawn_skills_menu(
     let race_icon = asset_server.load(subrace.icon_asset_path());
     let attrs = subrace.attributes();
     let trait_keys = subrace.trait_keys();
-    let player_name = std::env::var("USERNAME")
-        .or_else(|_| std::env::var("USER"))
-        .unwrap_or_else(|_| "Adventurer".to_string());
+    let player_name = appearance
+        .as_ref()
+        .map(|a| a.name.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| {
+            std::env::var("USERNAME")
+                .or_else(|_| std::env::var("USER"))
+                .unwrap_or_else(|_| "Adventurer".to_string())
+        });
     let dimming_alpha = game_settings.map_or(0.65, |s| s.background_dimming.alpha());
     let points_lbl = loc
         .as_ref()

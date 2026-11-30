@@ -466,11 +466,10 @@ fn manage_cursor_mode(
         return;
     }
 
-    // Preserve external cursor mode requests (e.g. Busy, resize, not allowed)
+    // Preserve external cursor mode requests (e.g. resize, not allowed); Busy is owned by MenuState::Loading above
     if matches!(
         *cursor_mode,
-        CursorMode::Busy
-            | CursorMode::ResizeAll
+        CursorMode::ResizeAll
             | CursorMode::ResizeEw
             | CursorMode::ResizeNs
             | CursorMode::ResizeNesw

@@ -153,12 +153,12 @@ impl CharacterRace {
                 hip_spread: 0.92,
             },
             Self::Dwarf => RaceProportions {
-                // Short, stocky, broad-shouldered stout silhouette
-                root_scale: Vec3::new(1.16, 0.78, 1.16),
-                head_scale: Vec3::new(1.06, 1.08, 1.06),
-                torso_scale: Vec3::new(1.24, 0.96, 1.28),
-                arm_scale: Vec3::new(1.22, 0.94, 1.22),
-                leg_scale: Vec3::new(1.24, 0.88, 1.24),
+                // Short, stocky, broad-shouldered stout silhouette (~1.55m tall, comfortable 1.39m 1st-person eye height)
+                root_scale: Vec3::new(1.15, 0.86, 1.15),
+                head_scale: Vec3::new(1.05, 1.04, 1.05),
+                torso_scale: Vec3::new(1.24, 0.98, 1.26),
+                arm_scale: Vec3::new(1.20, 0.96, 1.20),
+                leg_scale: Vec3::new(1.22, 0.92, 1.22),
                 shoulder_spread: 1.18,
                 hip_spread: 1.15,
             },
@@ -271,7 +271,9 @@ impl RaceAttributes {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Reflect)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Reflect, serde::Serialize, serde::Deserialize,
+)]
 pub enum CharacterSubrace {
     #[default]
     Nordling,
