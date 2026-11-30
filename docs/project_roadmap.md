@@ -95,11 +95,15 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 | **09** | **[Mobs, Wildlife & Entity AI](#phase-9-mobs-wildlife--entity-ai-planned)** | **Planned** | First creatures and wildlife (passive fauna, hostile mobs, pathfinding, stealth/footstep awareness, combat, taming, and live Bestiary unlocking) |
 | **10** | **[Quests, Objectives & Progression Engine](#phase-10-quests-objectives--progression-engine-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, XP/leveling, skill point spending, and rewards |
 | **11** | **[Subterranean World, Caves & Underground Biomes Refactor](#phase-11-subterranean-world-caves--underground-biomes-refactor-planned)** | **Planned** | Ground-up redesign of subterranean caverns, underground biomes, surface cave entrances, crystal geodes, speleothems, subterranean fluids, and depth-based ore progression (legacy caves removed; world below surface is currently 100% solid rock & ores) |
-| **12** | **[Adventure Mode, 78-Biome Overhaul & Tri-Mode World Architecture](#phase-12-adventure-mode-78-biome-overhaul--tri-mode-world-architecture-in-progress)** | **In Progress** | 27 Macro-Biomes & 78 surface Micro-Biomes, pure-code `2,880×2,880` radial **Laboratory** 78-biome atlas, **Sandbox** with random seeds & safe dry-land spawn, 6-layer `3200×1800` **Adventure Mode** loader, elevated lakes & stepped rivers, World Map Atlas Overlays & async Full-World Preload |
+| **12** | **[Adventure Mode & Tri-Mode World Architecture](#phase-12-adventure-mode--tri-mode-world-architecture-in-progress)** | **In Progress** | Pure-code `2,880×2,880` radial **Laboratory** 78-biome atlas, **Sandbox** with random seeds & safe dry-land spawn, 6-layer `3200×1800` **Adventure Mode** loader, elevated lakes & stepped rivers, World Map Atlas Overlays, async Full-World Preload, and upcoming Region/Continent Discovery Banners & regional weather/ambience rules |
 | **13** | **[Lore, Worldbuilding & Regional Identity](#phase-13-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official world naming, continents/regions lore, named landmarks, ancient ruins, trade routes, and faction territories |
 | **14** | **[Cross-System Revisions, Bug Fixes & Content Polish](#phase-14-cross-system-revisions-bug-fixes--content-polish-completed)** | **Completed** | Display/Fullscreen/Mouse-Lock fixes, Audio Mute-on-Unfocus & UI volume tuning, Movement input lock in all menus, `Crawl` keybind, Creative Inventory localized search & family sorting, Journal Compendium search/cards/counters, Free Cam (`F8`) vs noclip Spectator (`F4`), `Chunk Border Fog` rename, and 19 new blocks (`736` active blocks) |
 | **15** | **[Visual Overhaul: Lighting, Skybox, Atmospheric Fog & Shaders](#phase-15-visual-overhaul--lighting-skybox-atmospheric-fog--shaders-completed)** | **Completed** | High-contrast lighting (warm sun vs cool ambient), `TonyMcMapface` tonemapping + `ColorGrading` vibrance & HDR Bloom tuning, 3-zone procedural Sky Dome, altitude-aware & per-biome `Atmospheric Fog` separate from `Chunk Border Fog`, sky-reflective Fresnel water with active organic foam/caustics/sun speculars, grass depth gradient + foliage SSS + procedural cloud shadows |
 | **16** | **[Water, Underwater & Multi-Liquid Visual Overhaul](#phase-16-water-underwater--multi-liquid-visual-overhaul-completed)** | **Completed** | Rain Puddles & pixel-art ripples on puddles and all liquids, 16×16 pixel-art projected underwater caustics, 3D world-anchored underwater god rays & depth-aware fog, universal 3D hollow-prism fluid splashes (`fluid_splash*.png`), animated surface fluid bubbles (`fluid_bubble*.png`), embers, underwater dust, night shooting stars, dedicated Sandstorm/Blizzard sprites, recolored violet-black Tar, fluid culling fixes, and bespoke physics & submersion visuals across all 9 engine liquids |
+| **17** | **[78-Biome Visual Overhaul & Environmental Refactor](#phase-17-78-biome-visual-overhaul--environmental-refactor-in-progress)** | **In Progress** | 27 Macro-Biomes & 78 surface Micro-Biomes (`docs/biomes_design.md`) with 78 pixel-art icons, bespoke marine/tundra/arctic blocks, and ongoing per-biome surface, flora, tree canopy, and palette visual refactoring across Laboratory, Sandbox, and Adventure worlds |
+| **18** | **[Crafting, Workbenches & Containers](#phase-18-crafting-workbenches--containers-planned)** | **Planned** | Functional Pocket Crafting (wiring the Hytale-style 3×3 recipe grid & preview pane), crafting stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil), and placeable Chests/Containers activating the inventory Quick-Deposit & Take-All transfer actions |
+| **19** | **[Equipment, Armor, Farming & Consumables](#phase-19-equipment-armor-farming--consumables-planned)** | **Planned** | Functional 8-slot Armor & Accessories system (Defense, thermal protection & 3D character rendering), crop farming with `ToolFlintHoe`, cooking recipes, food/drink consumables, and Survival buffs |
+| **20** | **[Multi-World Save Management, Polish & v0.3 Release Prep](#phase-20-multi-world-save-management-polish--v03-release-prep-planned)** | **Planned** | Dedicated Multi-World Save-Slot Manager (create, load, rename, delete worlds separated by Laboratory/Sandbox/Adventure mode), cross-system polish, performance pass, and Version 0.3 milestone release wrap-up |
 
 ---
 
@@ -282,11 +286,8 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 12: Adventure Mode, 78-Biome Overhaul & Tri-Mode World Architecture (In Progress)
+### Phase 12: Adventure Mode & Tri-Mode World Architecture (In Progress)
 
-- [x] **27 Macro-Biomes & 78 Surface Micro-Biomes Architecture (`src/generation/biome.rs`, `docs/biomes_design.md`)**:
-  - Replaced all legacy surface biomes with the official 27 `MacroBiome` and 78 surface `BiomeType` micro-biomes across 9 geographic categories, wired across terrain, trees, flora, strata, weather particles, ambience, 6D Sandbox Voronoi climate, EN/PT-BR localization, and 78 unique 16×16 pixel-art icons in `assets/textures/interfaces/icons/biomes/`.
-  - Added new biome-specific blocks and texture variants: `SeagrassSand`, `TallSeagrassBottom`/`Top` (15-frame animated 2-block underwater seagrass), `SiltTundraGrass`, `LoamTundraGrass`, `PeatTundraGrass`, `PermafrostTundraGrass` (with reddish GPU procedural grass blades), `VegeArcticMoss`, and `VegeArcticGrass`.
 - [x] **Pure-Code Radial Laboratory World (`src/generation/laboratory_map.rs`)**:
   - Built a 3rd world mode (`WorldMode::Laboratory`) generating a `2,880 × 2,880` circular atlas containing all 78 surface biomes (central spawn hub + moat, 6 terrestrial 60° slices × 9 biomes separated by meandering rivers, 9-biome coastal ring, 6 ocean sectors, and 6 outer islands), starting in Creative Mode with automatic `[M]` World Map preloading.
 - [x] **6-Layer `3200×1800` Handcrafted Adventure Mode Loader (`src/generation/adventure_map.rs`)**:
@@ -296,8 +297,8 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 - [x] **Tri-Mode World Routing (`Laboratory` / `Sandbox` / `Adventure`) & World Map Atlas Overlays (`src/map/world_map.rs`, `src/menu/pause.rs`)**:
   - Wired `SelectedWorldMode` so **Laboratory** loads the radial 78-biome testbed, **Sandbox** uses infinite 6D procedural generation with randomized seeds and `find_safe_land_spawn()` dry-land spawn safety, and **Adventure Mode** loads the bounded handcrafted world.
   - Added interactive **Atlas Overlay** filters on the `[M]` World Map (`Terrain`, `Continents`, `Regions`, `Macro-Biomes`, `Micro-Biomes`), fixed-height hover region/biome cursor info, and persisted `Show Undiscovered Compendium` + async `Preload Full World Map` toggles in System → World & Session (`local_config.json`).
-- [ ] **Adventure Biome Visual Tuning, Regional Gameplay & Save-Slot Separation**:
-  - Fine-tune individual micro-biome surface blocks/flora/palettes in Adventure Mode, add HUD Region/Continent Discovery Banners, region-specific ambience/weather rules, and separate save-slot metadata per world mode.
+- [ ] **Regional Gameplay, Discovery Banners & Adventure Polish**:
+  - Add HUD Region/Continent Discovery Banners, region-specific ambience/weather rules, and handcrafted Adventure world landmarks/spawn polish (biome visual refactoring is tracked separately in Phase 17; multi-world save-slot separation in Phase 20).
 
 ---
 
@@ -359,3 +360,40 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 - [x] **Step 5 — All-Liquids Physics, Opaque-Fluid Culling Fix & Submersion Visuals (`src/meshing/greedy.rs`, `src/player/water.rs`, `src/player/state.rs`, `src/player/movement.rs`, `src/environment/atmosphere.rs`)**:
   - Removed opaque-fluid solid face culling so all 7 opaque liquids no longer expose `0.10m` void slits on adjacent blocks, preserved fluid top faces under overhanging solid blocks, and routed all 9 liquids to the transparent pass so their top texture is visible from underneath.
   - Generalized player fluid detection (`submerged_fluid` / `camera_fluid`) across all 9 liquids with per-liquid swimming viscosity (`Water`/`SpringWater` 1.0×, `Acid`/`Blood` 0.85×, `Lava`/`CoreMagma`/`Molten` 0.48×, `Tar`/`Sludge`/`Ooze` 0.34×) and custom submersion fog distances, colors, ambient lighting, and screen overlays.
+
+---
+
+### Phase 17: 78-Biome Visual Overhaul & Environmental Refactor (In Progress)
+
+- [x] **27 Macro-Biomes & 78 Surface Micro-Biomes Architecture (`src/generation/biome.rs`, `docs/biomes_design.md`)**:
+  - Replaced all legacy surface biomes with the official 27 `MacroBiome` and 78 surface `BiomeType` micro-biomes across 9 geographic categories, wired across terrain, trees, flora, strata, weather particles, ambience, 6D Sandbox Voronoi climate, EN/PT-BR localization, and 78 unique 16×16 pixel-art icons in `assets/textures/interfaces/icons/biomes/`.
+  - Added biome-specific blocks and texture variants: `SeagrassSand`, `TallSeagrassBottom`/`Top` (15-frame animated 2-block underwater seagrass), `SiltTundraGrass`, `LoamTundraGrass`, `PeatTundraGrass`, `PermafrostTundraGrass` (with reddish GPU procedural grass blades), `VegeArcticMoss`, and `VegeArcticGrass`.
+- [ ] **Per-Biome Visual Refactor & Surface/Flora Tuning**:
+  - Systematically audit and refine every micro-biome's surface soil/rock blends, custom tree silhouettes & canopy densities, ground cover/flora variety, grass blade palettes, and environmental atmosphere across Laboratory, Sandbox, and Adventure worlds.
+
+---
+
+### Phase 18: Crafting, Workbenches & Containers (Planned)
+
+- [ ] **Functional Pocket Crafting & Recipe Engine**:
+  - Power the Hytale-inspired 3×3 **Pocket Crafting** panel already built in `src/menu/creative_inventory.rs` (`Craft`, `x10`, `All`) with live ingredient checks, stack consumption, output placement, and unlockable recipe tiers.
+- [ ] **Crafting Stations & Placeable Containers**:
+  - Introduce interactive stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil) and placeable **Chests / Storage Containers** with dual-pane container UI activating the inventory's **Deposit All** and **Take All** transfer buttons.
+
+---
+
+### Phase 19: Equipment, Armor, Farming & Consumables (Planned)
+
+- [ ] **Armor, Accessories & Visual 3D Gear**:
+  - Activate all 8 equipment slots on the Character Panel (`Helmet`, `Chestplate`, `Leggings`, `Boots`, `Cloak`, `Necklace`, `Ring`, `Trinket`) with real `Defense`, thermal insulation (cold/heat protection for Survival temperature), stat bonuses, and 3D armor/cloak rendering on the player model.
+- [ ] **Farming, Cooking & Consumable Buffs**:
+  - Expand `ToolFlintHoe` tilling into full crop growth & harvesting, add food/drink items with dedicated pixel-art textures, campfire cooking recipes, and Survival Hunger/Thirst/Vitals buff effects.
+
+---
+
+### Phase 20: Multi-World Save Management, Polish & v0.3 Release Prep (Planned)
+
+- [ ] **Multi-World Save-Slot Manager**:
+  - Add a dedicated World Selection & Save Management screen allowing players to create, load, rename, and delete multiple saved worlds cleanly separated by mode (`Laboratory`, `Sandbox`, `Adventure`) with world thumbnails, seeds, timestamps, and character links.
+- [ ] **Cross-System Polish & Version 0.3 Wrap-Up**:
+  - Final bug-fix sweep, cross-mechanic integration polish, performance verification, and full documentation sync closing the 20-phase Version 0.3 cycle.

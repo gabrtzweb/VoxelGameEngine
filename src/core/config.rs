@@ -786,7 +786,7 @@ fn default_waving_foliage() -> bool {
 }
 
 fn default_leaf_culling() -> bool {
-    false
+    true
 }
 
 fn default_connected_textures() -> bool {
@@ -806,7 +806,7 @@ fn default_third_person_distance() -> f32 {
 }
 
 fn default_ui_volume() -> f32 {
-    0.8
+    0.75
 }
 
 fn default_auto_save_minutes() -> u32 {
@@ -892,7 +892,7 @@ fn default_render_distance() -> i32 {
 }
 
 fn default_lod_render_distance() -> i32 {
-    8
+    52
 }
 
 fn default_simulation_distance() -> i32 {
@@ -956,7 +956,7 @@ fn default_screen_mode() -> String {
 }
 
 fn default_transmission_enabled() -> bool {
-    false
+    true
 }
 
 fn default_shadow_quality() -> ShadowQuality {
@@ -984,15 +984,15 @@ fn default_god_rays_enabled() -> bool {
 }
 
 fn default_render_scale() -> f32 {
-    1.0
+    0.75
 }
 
 fn default_target_fps() -> TargetFpsLimit {
-    TargetFpsLimit::Fps60
+    TargetFpsLimit::Unlocked
 }
 
 fn default_mesh_upload_budget() -> usize {
-    12
+    24
 }
 
 fn default_upscaling_filter() -> UpscalingFilter {
@@ -1004,7 +1004,7 @@ fn default_is_time_paused() -> bool {
 }
 
 fn default_master_volume() -> f32 {
-    0.85
+    0.75
 }
 
 fn default_weather_volume() -> f32 {
@@ -1012,15 +1012,15 @@ fn default_weather_volume() -> f32 {
 }
 
 fn default_sfx_volume() -> f32 {
-    0.85
+    0.75
 }
 
 fn default_music_volume() -> f32 {
-    0.50
+    0.25
 }
 
 fn default_ambient_volume() -> f32 {
-    0.65
+    0.75
 }
 
 fn default_language() -> String {
