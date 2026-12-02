@@ -274,7 +274,31 @@ struct FaceCacheKey {
     tint: Option<[u8; 4]>,
 }
 
+/// Auto-detects whether `assets/textures/blocks/` uses 16x16 or 32x32 block textures
+/// so 32x32 texture packs work automatically without extra configuration.
+fn detect_block_texture_resolution() -> u32 {
+    const PROBE_TEXTURES: [&str; 4] = [
+        "assets/textures/blocks/rock_granite.png",
+        "assets/textures/blocks/soil_loam.png",
+        "assets/textures/blocks/soil_grass_top.png",
+        "assets/textures/blocks/wood_oak_planks.png",
+    ];
+    for path in PROBE_TEXTURES {
+        if let Ok((w, _)) = image::image_dimensions(path) {
+            return if w >= 32 { 32 } else { 16 };
+        }
+    }
+    TEXTURE_RESOLUTION
+}
+
 pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
+    build_voxel_texture_array_with_resolution(detect_block_texture_resolution())
+}
+
+pub fn build_voxel_texture_array_with_resolution(
+    requested_resolution: u32,
+) -> (Image, VoxelTextureRegistry) {
+    let target_res = if requested_resolution >= 32 { 32 } else { 16 };
     let mut raw_layers = Vec::new();
 
     let mut registry = VoxelTextureRegistry::default();
@@ -316,10 +340,11 @@ pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
             return info;
         }
 
-        let mut variants = load_all_variants_for(tex_name, backup_name, fallback);
+        let mut variants = load_all_variants_for(tex_name, backup_name, fallback, target_res);
 
         if let Some(ov_name) = overlay_name
-            && let Some(overlay) = try_load_image(&format!("assets/textures/blocks/{ov_name}.png"))
+            && let Some(overlay) =
+                try_load_image(&format!("assets/textures/blocks/{ov_name}.png"), target_res)
         {
             if ov_name == "soil_grass_side_overlay" || ov_name == "rock_grass_side_overlay" {
                 if let Some(overlay_frame) = overlay.frames.first() {
@@ -327,7 +352,8 @@ pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
 
                     for variant in &mut variants {
                         for frame in &mut variant.frames {
-                            for i in 0..256 {
+                            let pixel_count = (frame.len() / 4).min(overlay_frame.len() / 4);
+                            for i in 0..pixel_count {
                                 let idx = i * 4;
 
                                 let ov_a = overlay_frame[idx + 3] as f32 / 255.0;
@@ -372,7 +398,7 @@ pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
                         .frames
                         .first()
                         .cloned()
-                        .unwrap_or_else(|| solid_color_texture(fallback).frames[0].clone());
+                        .unwrap_or_else(|| solid_color_texture(fallback, target_res).frames[0].clone());
 
                     variant.frames.clear();
 
@@ -385,7 +411,7 @@ pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
                     }
                 }
             } else if ov_name.ends_with("_side_overlay") {
-                let ov_variants = load_all_variants_for(ov_name, ov_name, [0, 0, 0, 0]);
+                let ov_variants = load_all_variants_for(ov_name, ov_name, [0, 0, 0, 0], target_res);
                 for (v_idx, variant) in variants.iter_mut().enumerate() {
                     if let Some(ov_var) = ov_variants.get(v_idx % ov_variants.len())
                         && let Some(ov_frame) = ov_var.frames.first()
@@ -804,9 +830,9 @@ pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
 
     let mut image = Image::new(
         Extent3d {
-            width: TEXTURE_RESOLUTION,
+            width: target_res,
 
-            height: TEXTURE_RESOLUTION,
+            height: target_res,
 
             depth_or_array_layers: total_layers,
         },
@@ -828,7 +854,8 @@ pub struct LoadedTexture {
 }
 
 fn blend_single_overlay_frame(frame: &mut [u8], overlay_frame: &[u8]) {
-    for i in 0..256 {
+    let pixel_count = (frame.len() / 4).min(overlay_frame.len() / 4);
+    for i in 0..pixel_count {
         let idx = i * 4;
 
         let ov_a = overlay_frame[idx + 3] as f32 / 255.0;
@@ -873,6 +900,7 @@ fn load_all_variants_for(
     base_name: &str,
     backup_name: &str,
     fallback_color: [u8; 4],
+    target_res: u32,
 ) -> Vec<LoadedTexture> {
     let mut variants = Vec::new();
 
@@ -899,7 +927,7 @@ fn load_all_variants_for(
     let mut found_primary = false;
 
     for path in &primary_paths {
-        if let Some(data) = try_load_image(path) {
+        if let Some(data) = try_load_image(path, target_res) {
             variants.push(data);
 
             found_primary = true;
@@ -915,7 +943,7 @@ fn load_all_variants_for(
         ];
 
         for path in &legacy_paths {
-            if let Some(data) = try_load_image(path) {
+            if let Some(data) = try_load_image(path, target_res) {
                 variants.push(data);
 
                 break;
@@ -946,7 +974,7 @@ fn load_all_variants_for(
         let mut found_variant = false;
 
         for path in &candidate_paths {
-            if let Some(data) = try_load_image(path) {
+            if let Some(data) = try_load_image(path, target_res) {
                 variants.push(data);
 
                 found_variant = true;
@@ -966,20 +994,20 @@ fn load_all_variants_for(
             "assets/textures/blocks/null_block.png".to_string(),
         ];
         for path in &backup_paths {
-            if let Some(data) = try_load_image(path) {
+            if let Some(data) = try_load_image(path, target_res) {
                 variants.push(data);
                 break;
             }
         }
         if variants.is_empty() {
-            variants.push(solid_color_texture(fallback_color));
+            variants.push(solid_color_texture(fallback_color, target_res));
         }
     }
 
     variants
 }
 
-fn try_load_image(path: &str) -> Option<LoadedTexture> {
+fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
     if !Path::new(path).exists() {
         return None;
     }
@@ -998,15 +1026,15 @@ fn try_load_image(path: &str) -> Option<LoadedTexture> {
         return None;
     }
 
-    if width != TEXTURE_RESOLUTION {
+    if width != target_res {
         if height % width == 0 {
             let frame_count = height / width;
 
-            let target_height = frame_count * TEXTURE_RESOLUTION;
+            let target_height = frame_count * target_res;
 
             rgba = image::imageops::resize(
                 &rgba,
-                TEXTURE_RESOLUTION,
+                target_res,
                 target_height,
                 image::imageops::FilterType::Nearest,
             );
@@ -1022,10 +1050,10 @@ fn try_load_image(path: &str) -> Option<LoadedTexture> {
 
     let final_height = rgba.height();
 
-    if final_height == 0 || final_height % TEXTURE_RESOLUTION != 0 {
+    if final_height == 0 || final_height % target_res != 0 {
         warn!(
             "Texture at {} was {}x{}, expected height multiple of {}, ignoring",
-            path, width, final_height, TEXTURE_RESOLUTION
+            path, width, final_height, target_res
         );
 
         return None;
@@ -1033,23 +1061,23 @@ fn try_load_image(path: &str) -> Option<LoadedTexture> {
 
     // Cap animation frames to max 8 to respect GPU texture array layer limits
 
-    let frame_count = ((final_height / TEXTURE_RESOLUTION) as usize).min(8);
+    let frame_count = ((final_height / target_res) as usize).min(8);
 
     let mut frames = Vec::with_capacity(frame_count);
 
-    let frame_pixel_count = (TEXTURE_RESOLUTION * TEXTURE_RESOLUTION) as usize;
+    let frame_pixel_count = (target_res * target_res) as usize;
 
     let raw = rgba.into_raw();
 
     for f in 0..frame_count {
         let mut frame_data = Vec::with_capacity(frame_pixel_count * 4);
 
-        let start_y = f * TEXTURE_RESOLUTION as usize;
+        let start_y = f * target_res as usize;
 
-        for y in 0..TEXTURE_RESOLUTION as usize {
-            let row_start = ((start_y + y) * TEXTURE_RESOLUTION as usize) * 4;
+        for y in 0..target_res as usize {
+            let row_start = ((start_y + y) * target_res as usize) * 4;
 
-            let row_end = row_start + (TEXTURE_RESOLUTION as usize * 4);
+            let row_end = row_start + (target_res as usize * 4);
 
             frame_data.extend_from_slice(&raw[row_start..row_end]);
         }
@@ -1060,8 +1088,8 @@ fn try_load_image(path: &str) -> Option<LoadedTexture> {
     Some(LoadedTexture { frames })
 }
 
-fn solid_color_texture(color: [u8; 4]) -> LoadedTexture {
-    let pixel_count = (TEXTURE_RESOLUTION * TEXTURE_RESOLUTION) as usize;
+fn solid_color_texture(color: [u8; 4], target_res: u32) -> LoadedTexture {
+    let pixel_count = (target_res * target_res) as usize;
 
     let mut data = Vec::with_capacity(pixel_count * 4);
 
@@ -1084,7 +1112,7 @@ pub fn build_mask_texture_array() -> Image {
     for cat in MASK_CATEGORIES {
         for i in 0..MASK_VARIANTS_PER_CATEGORY {
             let path = format!("assets/textures/masks/{}{}.png", cat, i);
-            if let Some(loaded) = try_load_image(&path)
+            if let Some(loaded) = try_load_image(&path, TEXTURE_RESOLUTION)
                 && let Some(frame) = loaded.frames.first() {
                     raw_data.extend_from_slice(frame);
                     continue;
