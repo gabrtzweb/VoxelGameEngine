@@ -290,6 +290,10 @@ pub fn setup_block_icons(
                 render_isometric_slab_icon_multi(
                     &raw_side, &raw_top, &raw_front, side_tint, top_tint,
                 )
+            } else if voxel.default_shape() == BlockShape::Nest {
+                render_isometric_nest_icon_multi(
+                    &raw_side, &raw_top, &raw_front, side_tint, top_tint,
+                )
             } else if voxel.default_shape() == BlockShape::Carpet {
                 render_isometric_carpet_icon_multi(
                     &raw_side, &raw_top, &raw_front, side_tint, top_tint,
@@ -482,6 +486,20 @@ pub fn render_isometric_slab_frame(
     apply_silhouette_outline(&mut canvas);
     canvas
 }
+/// Renders a quarter-height (half-slab, 4px tall) 2:1 pixel-art isometric nest.
+pub fn render_isometric_nest_icon_multi(
+    side_16x16: &[u8],
+    top_16x16: &[u8],
+    front_16x16: &[u8],
+    side_tint: [f32; 4],
+    top_tint: [f32; 4],
+) -> Image {
+    let canvas = render_isometric_thin_frame(
+        side_16x16, top_16x16, front_16x16, side_tint, top_tint, 11.5, 6.0, 4.0,
+    );
+    create_icon_image_from_canvas(&canvas)
+}
+
 /// Renders a thin 2:1 pixel-art isometric carpet (1px-thick flat carpet).
 pub fn render_isometric_carpet_icon_multi(
     side_16x16: &[u8],
@@ -502,11 +520,26 @@ pub fn render_isometric_carpet_frame(
     side_tint: [f32; 4],
     top_tint: [f32; 4],
 ) -> Vec<u8> {
+    render_isometric_thin_frame(
+        side_16x16, top_16x16, front_16x16, side_tint, top_tint, 13.0, 3.0, 2.0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_isometric_thin_frame(
+    side_16x16: &[u8],
+    top_16x16: &[u8],
+    front_16x16: &[u8],
+    side_tint: [f32; 4],
+    top_tint: [f32; 4],
+    peak_y: f32,
+    side_h: f32,
+    side_tex_rows: f32,
+) -> Vec<u8> {
     let mut canvas = vec![0u8; (ICON_SIZE * ICON_SIZE * 4) as usize];
     const SUB_OFFSETS: [(f32, f32); 4] =
         [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)];
-    const PEAK_Y: f32 = 13.0;
-    const SIDE_H: f32 = 3.0;
+    let ty_start = 16.0 - side_tex_rows;
     for y in 0..ICON_SIZE {
         for x in 0..ICON_SIZE {
             let mut acc_r = 0.0f32;
@@ -518,8 +551,8 @@ pub fn render_isometric_carpet_frame(
                 let xf = x as f32 + 0.5 + dx;
                 let yf = y as f32 + 0.5 + dy;
                 // 1. Top Face rhombus
-                let u_top = ((xf - 24.0) + 2.0 * (yf - PEAK_Y)) / 40.0;
-                let v_top = (-(xf - 24.0) + 2.0 * (yf - PEAK_Y)) / 40.0;
+                let u_top = ((xf - 24.0) + 2.0 * (yf - peak_y)) / 40.0;
+                let v_top = (-(xf - 24.0) + 2.0 * (yf - peak_y)) / 40.0;
                 if (0.0..1.0).contains(&u_top) && (0.0..1.0).contains(&v_top) {
                     let tx = (u_top * 16.0).floor().clamp(0.0, 15.0) as usize;
                     let ty = (v_top * 16.0).floor().clamp(0.0, 15.0) as usize;
@@ -539,11 +572,13 @@ pub fn render_isometric_carpet_frame(
                 // 2. Thin Left Rim
                 if (4.0..24.0).contains(&xf) {
                     let u_left = (xf - 4.0) / 20.0;
-                    let y_top = (PEAK_Y + 10.0) + (xf - 4.0) * 0.5;
-                    let v_rel = (yf - y_top) / SIDE_H;
+                    let y_top = (peak_y + 10.0) + (xf - 4.0) * 0.5;
+                    let v_rel = (yf - y_top) / side_h;
                     if (0.0..1.0).contains(&u_left) && (0.0..1.0).contains(&v_rel) {
                         let tx = (u_left * 16.0).floor().clamp(0.0, 15.0) as usize;
-                        let ty = (14.0 + v_rel * 2.0).floor().clamp(14.0, 15.0) as usize;
+                        let ty = (ty_start + v_rel * side_tex_rows)
+                            .floor()
+                            .clamp(ty_start, 15.0) as usize;
                         let src_idx = (ty * 16 + tx) * 4;
                         if src_idx + 3 < side_16x16.len() {
                             let a = (side_16x16[src_idx + 3] as f32 / 255.0) * side_tint[3];
@@ -563,11 +598,13 @@ pub fn render_isometric_carpet_frame(
                 // 3. Thin Right Rim
                 if (24.0..44.0).contains(&xf) {
                     let u_right = (xf - 24.0) / 20.0;
-                    let y_top = (PEAK_Y + 20.0) - (xf - 24.0) * 0.5;
-                    let v_rel = (yf - y_top) / SIDE_H;
+                    let y_top = (peak_y + 20.0) - (xf - 24.0) * 0.5;
+                    let v_rel = (yf - y_top) / side_h;
                     if (0.0..1.0).contains(&u_right) && (0.0..1.0).contains(&v_rel) {
                         let tx = (u_right * 16.0).floor().clamp(0.0, 15.0) as usize;
-                        let ty = (14.0 + v_rel * 2.0).floor().clamp(14.0, 15.0) as usize;
+                        let ty = (ty_start + v_rel * side_tex_rows)
+                            .floor()
+                            .clamp(ty_start, 15.0) as usize;
                         let src_idx = (ty * 16 + tx) * 4;
                         if src_idx + 3 < front_16x16.len() {
                             let a = (front_16x16[src_idx + 3] as f32 / 255.0) * side_tint[3];
@@ -825,37 +862,37 @@ fn apply_silhouette_outline(canvas: &mut [u8]) {
 }
 pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
     match voxel {
-        Voxel::EmitTorchBlue => Some("assets/textures/items/emit_blue_torch_item.png"),
-        Voxel::EmitTorchGreen => Some("assets/textures/items/emit_green_torch_item.png"),
-        Voxel::EmitTorchRed => Some("assets/textures/items/emit_red_torch_item.png"),
-        Voxel::EmitTorchWarm => Some("assets/textures/items/emit_warm_torch_item.png"),
-        Voxel::EmitTorchFire => Some("assets/textures/items/emit_torch_item.png"),
-        Voxel::BambooStalk => Some("assets/textures/items/tree_bamboo_stalk_item.png"),
-        Voxel::BambooLeaves => Some("assets/textures/items/tree_bamboo_leaves_item.png"),
-        Voxel::PebbleChert => Some("assets/textures/items/pebble_chert_item.png"),
-        Voxel::PebbleChertCluster => Some("assets/textures/items/pebble_chert_cluster_item.png"),
-        Voxel::PebbleFlint => Some("assets/textures/items/pebble_flint_item.png"),
-        Voxel::PebbleFlintCluster => Some("assets/textures/items/pebble_flint_cluster_item.png"),
-        Voxel::PebbleQuartz => Some("assets/textures/items/pebble_quartz_item.png"),
-        Voxel::PebbleQuartzCluster => Some("assets/textures/items/pebble_quartz_cluster_item.png"),
-        Voxel::AndesiteRubble => Some("assets/textures/items/andesite_rubble_item.png"),
-        Voxel::ArgilliteRubble => Some("assets/textures/items/argillite_rubble_item.png"),
-        Voxel::BasaltRubble => Some("assets/textures/items/basalt_rubble_item.png"),
-        Voxel::ChalkRubble => Some("assets/textures/items/chalk_rubble_item.png"),
-        Voxel::DolomiteRubble => Some("assets/textures/items/dolomite_rubble_item.png"),
-        Voxel::GabbroRubble => Some("assets/textures/items/gabbro_rubble_item.png"),
-        Voxel::GraniteRubble => Some("assets/textures/items/granite_rubble_item.png"),
-        Voxel::LimestoneRubble => Some("assets/textures/items/limestone_rubble_item.png"),
-        Voxel::MarbleRubble => Some("assets/textures/items/marble_rubble_item.png"),
-        Voxel::SandstoneRubble => Some("assets/textures/items/sandstone_rubble_item.png"),
-        Voxel::SandstoneDuneRubble => Some("assets/textures/items/sandstone_dune_rubble_item.png"),
-        Voxel::SandstoneRedRubble => Some("assets/textures/items/sandstone_red_rubble_item.png"),
-        Voxel::SandstonePinkRubble => Some("assets/textures/items/sandstone_pink_rubble_item.png"),
-        Voxel::SandstoneBlackRubble => Some("assets/textures/items/sandstone_black_rubble_item.png"),
+        Voxel::EmitTorchBlue => Some("assets/textures/items/item_emit_blue_torch.png"),
+        Voxel::EmitTorchGreen => Some("assets/textures/items/item_emit_green_torch.png"),
+        Voxel::EmitTorchRed => Some("assets/textures/items/item_emit_red_torch.png"),
+        Voxel::EmitTorchWarm => Some("assets/textures/items/item_emit_warm_torch.png"),
+        Voxel::EmitTorchFire => Some("assets/textures/items/item_emit_torch.png"),
+        Voxel::BambooStalk => Some("assets/textures/items/item_tree_bamboo_stalk.png"),
+        Voxel::BambooLeaves => Some("assets/textures/items/item_tree_bamboo_leaves.png"),
+        Voxel::PebbleChert => Some("assets/textures/items/item_pebble_chert.png"),
+        Voxel::PebbleChertCluster => Some("assets/textures/items/item_pebble_chert_cluster.png"),
+        Voxel::PebbleFlint => Some("assets/textures/items/item_pebble_flint.png"),
+        Voxel::PebbleFlintCluster => Some("assets/textures/items/item_pebble_flint_cluster.png"),
+        Voxel::PebbleQuartz => Some("assets/textures/items/item_pebble_quartz.png"),
+        Voxel::PebbleQuartzCluster => Some("assets/textures/items/item_pebble_quartz_cluster.png"),
+        Voxel::AndesiteRubble => Some("assets/textures/items/item_rubble_andesite.png"),
+        Voxel::ArgilliteRubble => Some("assets/textures/items/item_rubble_argillite.png"),
+        Voxel::BasaltRubble => Some("assets/textures/items/item_rubble_basalt.png"),
+        Voxel::ChalkRubble => Some("assets/textures/items/item_rubble_chalk.png"),
+        Voxel::DolomiteRubble => Some("assets/textures/items/item_rubble_dolomite.png"),
+        Voxel::GabbroRubble => Some("assets/textures/items/item_rubble_gabbro.png"),
+        Voxel::GraniteRubble => Some("assets/textures/items/item_rubble_granite.png"),
+        Voxel::LimestoneRubble => Some("assets/textures/items/item_rubble_limestone.png"),
+        Voxel::MarbleRubble => Some("assets/textures/items/item_rubble_marble.png"),
+        Voxel::SandstoneRubble => Some("assets/textures/items/item_rubble_sandstone.png"),
+        Voxel::SandstoneDuneRubble => Some("assets/textures/items/item_rubble_sandstone_dune.png"),
+        Voxel::SandstoneRedRubble => Some("assets/textures/items/item_rubble_sandstone_red.png"),
+        Voxel::SandstonePinkRubble => Some("assets/textures/items/item_rubble_sandstone_pink.png"),
+        Voxel::SandstoneBlackRubble => Some("assets/textures/items/item_rubble_sandstone_black.png"),
         Voxel::SandstoneWhiteRubble => {
-            Some("assets/textures/items/sandstone_white_rubble_item.png")
+            Some("assets/textures/items/item_rubble_sandstone_white.png")
         }
-        Voxel::SlateRubble => Some("assets/textures/items/slate_rubble_item.png"),
+        Voxel::SlateRubble => Some("assets/textures/items/item_rubble_slate.png"),
         Voxel::Kelp => Some("assets/textures/blocks/vege_kelp_plant.png"),
         Voxel::SpeleothemBlueIce => Some("assets/textures/blocks/speleothem_blue_ice_up_tip.png"),
         Voxel::SpeleothemCalcite => Some("assets/textures/blocks/speleothem_calcite_up_tip.png"),
@@ -865,58 +902,60 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         }
         Voxel::ObsidianSpike => Some("assets/textures/blocks/speleothem_obsidian_spike_up_top.png"),
         // Agricultural Seeds & Items (Phase 12)
-        Voxel::ItemWheatSeeds => Some("assets/textures/items/wheat_seeds_item.png"),
-        Voxel::ItemBarleySeeds => Some("assets/textures/items/barley_seeds_item.png"),
-        Voxel::ItemBeetrootSeeds => Some("assets/textures/items/beetroot_seeds_item.png"),
-        Voxel::ItemCabbageSeeds => Some("assets/textures/items/cabbage_seeds_item.png"),
-        Voxel::ItemPepperSeeds => Some("assets/textures/items/pepper_seeds_item.png"),
-        Voxel::ItemTomatoSeeds => Some("assets/textures/items/tomato_seeds_item.png"),
-        Voxel::ItemCoffeeSeeds => Some("assets/textures/items/coffee_seeds_item.png"),
-        Voxel::ItemMelonSeeds => Some("assets/textures/items/melon_seeds_item.png"),
-        Voxel::ItemPumpkinSeeds => Some("assets/textures/items/pumpkin_seeds_item.png"),
-        Voxel::ItemWheat => Some("assets/textures/items/wheat_item.png"),
-        Voxel::ItemBarley => Some("assets/textures/items/barley_item.png"),
-        Voxel::ItemRice => Some("assets/textures/items/rice_item.png"),
-        Voxel::ItemCorn => Some("assets/textures/items/corn_item.png"),
-        Voxel::ItemCarrot => Some("assets/textures/items/carrot_item.png"),
-        Voxel::ItemPotato => Some("assets/textures/items/potato_item.png"),
-        Voxel::ItemBeetroot => Some("assets/textures/items/beetroot_item.png"),
-        Voxel::ItemOnion => Some("assets/textures/items/onion_item.png"),
-        Voxel::ItemGarlicBulb => Some("assets/textures/items/garlic_bulb_item.png"),
-        Voxel::ItemCabbage => Some("assets/textures/items/cabbage_item.png"),
-        Voxel::ItemLettuce => Some("assets/textures/items/lettuce_item.png"),
-        Voxel::ItemPepper => Some("assets/textures/items/pepper_item.png"),
-        Voxel::ItemTomato => Some("assets/textures/items/tomato_item.png"),
-        Voxel::ItemCoffeeBerries => Some("assets/textures/items/coffee_berries_item.png"),
-        Voxel::ItemCoffeeBeans => Some("assets/textures/items/coffee_beans_item.png"),
-        Voxel::ItemMelonSlice => Some("assets/textures/items/melon_slice_item.png"),
-        Voxel::ItemPumpkinSlice => Some("assets/textures/items/pumpkin_slice_item.png"),
-        Voxel::ItemSugarCane => Some("assets/textures/items/sugar_cane_item.png"),
-        Voxel::ItemSugar => Some("assets/textures/items/sugar_item.png"),
-        Voxel::ItemBoneMeal => Some("assets/textures/items/bone_meal_item.png"),
-        Voxel::StickPile => Some("assets/textures/items/stick_pile_item.png"),
-        Voxel::ItemStick => Some("assets/textures/items/stick_item.png"),
+        Voxel::ItemWheatSeeds => Some("assets/textures/items/seed_wheat.png"),
+        Voxel::ItemBarleySeeds => Some("assets/textures/items/seed_barley.png"),
+        Voxel::ItemBeetrootSeeds => Some("assets/textures/items/seed_beetroot.png"),
+        Voxel::ItemCabbageSeeds => Some("assets/textures/items/seed_cabbage.png"),
+        Voxel::ItemPepperSeeds => Some("assets/textures/items/seed_pepper.png"),
+        Voxel::ItemTomatoSeeds => Some("assets/textures/items/seed_tomato.png"),
+        Voxel::ItemCoffeeSeeds => Some("assets/textures/items/seed_coffee.png"),
+        Voxel::ItemMelonSeeds => Some("assets/textures/items/seed_melon.png"),
+        Voxel::ItemPumpkinSeeds => Some("assets/textures/items/seed_pumpkin.png"),
+        Voxel::ItemWheat => Some("assets/textures/items/food_wheat.png"),
+        Voxel::ItemBarley => Some("assets/textures/items/food_barley.png"),
+        Voxel::ItemRice => Some("assets/textures/items/food_rice.png"),
+        Voxel::ItemCorn => Some("assets/textures/items/food_corn.png"),
+        Voxel::ItemCarrot => Some("assets/textures/items/food_carrot.png"),
+        Voxel::ItemPotato => Some("assets/textures/items/food_potato.png"),
+        Voxel::ItemBeetroot => Some("assets/textures/items/food_beetroot.png"),
+        Voxel::ItemOnion => Some("assets/textures/items/food_onion.png"),
+        Voxel::ItemGarlicBulb => Some("assets/textures/items/food_garlic_bulb.png"),
+        Voxel::ItemCabbage => Some("assets/textures/items/food_cabbage.png"),
+        Voxel::ItemLettuce => Some("assets/textures/items/food_lettuce.png"),
+        Voxel::ItemPepper => Some("assets/textures/items/food_pepper.png"),
+        Voxel::ItemTomato => Some("assets/textures/items/food_tomato.png"),
+        Voxel::ItemCoffeeBerries => Some("assets/textures/items/food_coffee_berries.png"),
+        Voxel::ItemCoffeeBeans => Some("assets/textures/items/food_coffee_beans.png"),
+        Voxel::ItemMelonSlice => Some("assets/textures/items/food_melon_slice.png"),
+        Voxel::ItemPumpkinSlice => Some("assets/textures/items/food_pumpkin_slice.png"),
+        Voxel::ItemSugarCane => Some("assets/textures/items/drop_sugar_cane.png"),
+        Voxel::ItemSugar => Some("assets/textures/items/food_sugar.png"),
+        Voxel::ItemBoneMeal => Some("assets/textures/items/craft_bone_meal.png"),
+        Voxel::StickPile => Some("assets/textures/items/item_stick_pile.png"),
+        Voxel::ItemStick => Some("assets/textures/items/drop_stick.png"),
         Voxel::ItemCocoaBeans
         | Voxel::CropCocoaStage0
         | Voxel::CropCocoaStage1
-        | Voxel::CropCocoaStage2 => Some("assets/textures/items/cocoa_beans_item.png"),
+        | Voxel::CropCocoaStage2 => Some("assets/textures/items/food_cocoa_beans.png"),
         Voxel::ItemCoconut
         | Voxel::CropCoconutStage0
         | Voxel::CropCoconutStage1
-        | Voxel::CropCoconutStage2 => Some("assets/textures/items/coconut_item.png"),
-        Voxel::VegeLeafLitter => Some("assets/textures/items/leaf_litter_item.png"),
-        Voxel::Campfire | Voxel::CampfireUnlit => Some("assets/textures/items/campfire_item.png"),
-        Voxel::ItemFlintShard => Some("assets/textures/items/flint_shard_item.png"),
-        Voxel::ItemPlantFiber => Some("assets/textures/items/plant_fiber_item.png"),
-        Voxel::ItemPlantString => Some("assets/textures/items/plant_string_item.png"),
-        Voxel::ToolFireStarter => Some("assets/textures/items/tool_fire_starter_item.png"),
-        Voxel::ToolFlintAxe => Some("assets/textures/items/tool_flint_axe_item.png"),
-        Voxel::ToolFlintHammer => Some("assets/textures/items/tool_flint_hammer_item.png"),
-        Voxel::ToolFlintHoe => Some("assets/textures/items/tool_flint_hoe_item.png"),
-        Voxel::ToolFlintKnife => Some("assets/textures/items/tool_flint_knife_item.png"),
-        Voxel::ToolFlintPickaxe => Some("assets/textures/items/tool_flint_pickaxe_item.png"),
-        Voxel::ToolFlintShears => Some("assets/textures/items/tool_flint_shears_item.png"),
-        Voxel::ToolFlintShovel => Some("assets/textures/items/tool_flint_shovel_item.png"),
+        | Voxel::CropCoconutStage2 => Some("assets/textures/items/food_coconut.png"),
+        Voxel::VegeLeafLitter => Some("assets/textures/items/item_leaf_litter.png"),
+        Voxel::Campfire | Voxel::CampfireUnlit => {
+            Some("assets/textures/items/item_deco_campfire.png")
+        }
+        Voxel::ItemFlintShard => Some("assets/textures/items/craft_flint_shard.png"),
+        Voxel::ItemPlantFiber => Some("assets/textures/items/drop_plant_fiber.png"),
+        Voxel::ItemPlantString => Some("assets/textures/items/craft_plant_string.png"),
+        Voxel::ToolFireStarter => Some("assets/textures/items/tool_fire_starter.png"),
+        Voxel::ToolFlintAxe => Some("assets/textures/items/tool_flint_axe.png"),
+        Voxel::ToolFlintHammer => Some("assets/textures/items/tool_flint_hammer.png"),
+        Voxel::ToolFlintHoe => Some("assets/textures/items/tool_flint_hoe.png"),
+        Voxel::ToolFlintKnife => Some("assets/textures/items/tool_flint_knife.png"),
+        Voxel::ToolFlintPickaxe => Some("assets/textures/items/tool_flint_pickaxe.png"),
+        Voxel::ToolFlintShears => Some("assets/textures/items/tool_flint_shears.png"),
+        Voxel::ToolFlintShovel => Some("assets/textures/items/tool_flint_shovel.png"),
         _ => None,
     }
 }

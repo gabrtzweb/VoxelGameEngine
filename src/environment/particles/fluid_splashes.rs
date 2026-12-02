@@ -93,6 +93,13 @@ pub(super) fn fluid_splash_palette(
             0.76,
             false,
         ),
+        Voxel::LiquidMilk => (
+            [0.94, 0.92, 0.86],
+            [1.00, 0.99, 0.96],
+            [0.90, 0.88, 0.82],
+            0.84,
+            false,
+        ),
         Voxel::LiquidSludge => (
             // Muddy dark brown matching liquid_sludge.png
             [0.24, 0.16, 0.10],

@@ -23,6 +23,12 @@ use crate::{
 // =============================================================================
 
 const MAX_UW_GODRAYS: usize = 28;
+const GODRAY_VARIANTS: usize = 3;
+const GODRAY_FILES: [&str; GODRAY_VARIANTS] = [
+    "assets/textures/particles/water_godray.png",
+    "assets/textures/particles/water_godray1.png",
+    "assets/textures/particles/water_godray2.png",
+];
 
 #[derive(Component)]
 pub struct WaterGodRay3DBatchMesh;
@@ -34,6 +40,7 @@ struct WaterGodRay3D {
     width: f32,
     height: f32,
     alpha: f32,
+    variant: usize,
     age: f32,
     max_age: f32,
     alive: bool,
@@ -69,22 +76,35 @@ pub fn setup_water_godrays_3d(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let (w, h, bytes) = if let Ok(img) = image::open("assets/textures/particles/water_godray.png") {
-        let rgba = img.to_rgba8();
-        let (iw, ih) = rgba.dimensions();
-        (iw, ih, rgba.into_raw())
-    } else {
-        (64, 64, vec![255u8; 64 * 64 * 4])
-    };
+    const CELL_W: usize = 64;
+    const CELL_H: usize = 64;
+    let atlas_w = CELL_W * GODRAY_VARIANTS;
+    let mut atlas_bytes = vec![0u8; atlas_w * CELL_H * 4];
+    for (v_idx, path) in GODRAY_FILES.iter().enumerate() {
+        if let Ok(img) = image::open(path) {
+            let rgba = img.to_rgba8();
+            let (iw, ih) = rgba.dimensions();
+            let cw = (iw as usize).min(CELL_W);
+            let ch = (ih as usize).min(CELL_H);
+            let ox = v_idx * CELL_W;
+            for py in 0..ch {
+                for px in 0..cw {
+                    let src = rgba.get_pixel(px as u32, py as u32).0;
+                    let dst = (py * atlas_w + (ox + px)) * 4;
+                    atlas_bytes[dst..dst + 4].copy_from_slice(&src);
+                }
+            }
+        }
+    }
 
     let mut image = Image::new(
         Extent3d {
-            width: w,
-            height: h,
+            width: atlas_w as u32,
+            height: CELL_H as u32,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
-        bytes,
+        atlas_bytes,
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     );
@@ -185,6 +205,7 @@ pub fn update_water_godrays_3d(
                     let height = 9.5 + pool.next_f32() * 7.0;
                     let alpha = 0.20 + pool.next_f32() * 0.14;
                     let max_age = 4.5 + pool.next_f32() * 3.5;
+                    let variant = pool.next_u32() as usize % GODRAY_VARIANTS;
                     let slot = pool.cursor;
                     pool.cursor = (pool.cursor + 1) % MAX_UW_GODRAYS;
                     pool.rays[slot] = WaterGodRay3D {
@@ -192,6 +213,7 @@ pub fn update_water_godrays_3d(
                         width,
                         height,
                         alpha,
+                        variant,
                         age: 0.0,
                         max_age,
                         alive: true,
@@ -251,9 +273,11 @@ pub fn update_water_godrays_3d(
         }
         let col = [0.65 * a, 0.94 * a, 1.0 * a, a];
 
+        let u0 = r.variant as f32 / GODRAY_VARIANTS as f32;
+        let u1 = (r.variant + 1) as f32 / GODRAY_VARIANTS as f32;
         positions.extend_from_slice(&[p0.to_array(), p1.to_array(), p2.to_array(), p3.to_array()]);
         normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 4]);
-        uvs.extend_from_slice(&[[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]);
+        uvs.extend_from_slice(&[[u0, 1.0], [u1, 1.0], [u1, 0.0], [u0, 0.0]]);
         colors.extend_from_slice(&[col; 4]);
         indices.extend_from_slice(&[
             v_cursor,

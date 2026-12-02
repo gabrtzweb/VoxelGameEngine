@@ -98,6 +98,11 @@ pub fn mesh_shaped_voxels(
                     tint[2] = tint[2] * (1.0 - t) + earthy_green[2] * t;
                 }
             }
+            // Subtle botanical contrast so 1-block tinted vegetation (ferns, tufts, tall grass)
+            // stands out cleanly against the matching grass turf and 3D procedural grass carpet.
+            tint[0] *= 0.80;
+            tint[1] *= 0.87;
+            tint[2] *= 0.85;
         }
         tint[3] = if voxel.is_water() {
             1.0
@@ -524,7 +529,11 @@ pub fn mesh_shaped_voxels(
             | BlockShape::CocoaPod
             | BlockShape::HangingFruit
             | BlockShape::Campfire => unreachable!(),
-            BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
+            BlockShape::Full
+            | BlockShape::Column
+            | BlockShape::Cocoon
+            | BlockShape::Carpet
+            | BlockShape::Nest => {
                 mesh_column_cocoon(
                     world,
                     world_voxel,

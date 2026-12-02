@@ -27,6 +27,7 @@ pub enum BlockShape {
     HangingFruit = 18,
     Campfire = 19,
     Carpet = 20,
+    Nest = 21,
 }
 
 #[repr(u8)]
@@ -61,8 +62,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 21 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 21] {
+    /// All 22 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 22] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -85,6 +86,7 @@ impl BlockShape {
             BlockShape::HangingFruit,
             BlockShape::Campfire,
             BlockShape::Carpet,
+            BlockShape::Nest,
         ]
     }
 
@@ -121,6 +123,7 @@ impl BlockShape {
             Self::HangingFruit => "Hanging Fruit",
             Self::Campfire => "Campfire",
             Self::Carpet => "Carpet",
+            Self::Nest => "Nest",
         }
     }
 
@@ -147,6 +150,7 @@ impl BlockShape {
             Self::HangingFruit => "HANGING_FRUIT",
             Self::Campfire => "CAMPFIRE",
             Self::Carpet => "CARPET",
+            Self::Nest => "NEST",
         }
     }
 
@@ -161,7 +165,8 @@ impl BlockShape {
             | Self::Speleothem
             | Self::HangingFruit
             | Self::Campfire
-            | Self::Carpet => 1,
+            | Self::Carpet
+            | Self::Nest => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
@@ -247,7 +252,7 @@ impl BlockShape {
                 3 => "West (270°)",
                 _ => "Unknown",
             },
-            Self::Carpet => "Floor",
+            Self::Carpet | Self::Nest => "Floor",
         }
     }
 
@@ -406,6 +411,10 @@ impl BlockShape {
             ),
             Self::Carpet => (
                 [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0 / 16.0, 1.0)],
+                None,
+            ),
+            Self::Nest => (
+                [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.25, 1.0)],
                 None,
             ),
             Self::Speleothem => (

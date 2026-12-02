@@ -340,6 +340,7 @@ pub fn create_voxel_item_mesh(
 
     let (scale_x, scale_y, scale_z) = match shape {
         BlockShape::Slab => (1.0, 0.5, 1.0),
+        BlockShape::Nest => (1.0, 0.25, 1.0),
         BlockShape::Torch | BlockShape::Speleothem => (0.28, 0.85, 0.28),
         BlockShape::Column | BlockShape::Bamboo => (0.45, 1.0, 0.45),
         BlockShape::FlatPad | BlockShape::WallDecal | BlockShape::Carpet => (1.0, 0.20, 1.0),

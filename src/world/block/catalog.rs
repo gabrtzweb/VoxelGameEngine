@@ -44,6 +44,7 @@ impl Voxel {
             Self::LiquidBlood => Some("liquid_blood_flow"),
             Self::LiquidCoreMagma => Some("liquid_core_magma_flow"),
             Self::LiquidLava => Some("liquid_lava_flow"),
+            Self::LiquidMilk => Some("liquid_milk_flow"),
             Self::LiquidMolten => Some("liquid_molten_flow"),
             Self::LiquidOoze => Some("liquid_ooze_flow"),
             Self::LiquidSludge => Some("liquid_sludge_flow"),
@@ -108,6 +109,7 @@ impl Voxel {
             Self::Crate => Some("util_crate_side"),
             Self::JellyBlock => Some("organic_jelly_side"),
             Self::SlimeBlock => Some("organic_slime_side"),
+            Self::HoneyBlock => Some("organic_honey_side"),
             Self::EmitLampWarm => Some("emit_lamp_warm_side_on"),
             Self::EmitLampBlue => Some("emit_lamp_blue_side_on"),
             Self::EmitLampGreen => Some("emit_lamp_green_side_on"),
@@ -189,6 +191,7 @@ impl Voxel {
             Self::BloodyBone | Self::BoneBlock => Some("bio_bone_top"),
             Self::HayNest => Some("nest_hay_nest_top"),
             Self::JellyBlock => Some("organic_jelly_top"),
+            Self::HoneyBlock => Some("organic_honey_top"),
             Self::SilkCocoon => Some("nest_silk_cocoon_top"),
             Self::SlimeBlock => Some("organic_slime_top"),
             Self::SpiderEgg => Some("nest_spider_egg_top"),
@@ -244,6 +247,7 @@ impl Voxel {
             Self::BloodyBone | Self::BoneBlock => Some("bio_bone_top"),
             Self::HayNest => Some("nest_hay_nest_bot"),
             Self::JellyBlock => Some("organic_jelly_bot"),
+            Self::HoneyBlock => Some("organic_honey_bot"),
             Self::SilkCocoon => Some("nest_silk_cocoon_bot"),
             Self::SlimeBlock => Some("organic_slime_bot"),
             Self::SpiderEgg => Some("nest_spider_egg_bot"),
@@ -388,7 +392,7 @@ impl Voxel {
         } else if self.is_speleothem_const() {
             BlockShape::Speleothem
         } else if matches!(self, Self::BirdNest | Self::HayNest) {
-            BlockShape::Slab
+            BlockShape::Nest
         } else if matches!(self, Self::BambooStalk | Self::BambooLeaves) {
             BlockShape::Bamboo
         } else if matches!(self, Self::SpiderEgg | Self::SilkCocoon) {
@@ -612,7 +616,7 @@ impl Voxel {
         {
             return 0;
         }
-        // Priority 9: Snow Turf & Snow Block (Snow spills over Grass, Dirt, Sand, Stone, Wood)
+        // Priority 10: Snow Turf & Snow Block (Snow spills over Grass, Paths, Dirt, Sand, Stone, Wood)
         if matches!(
             self,
             Self::SnowBlock
@@ -627,10 +631,17 @@ impl Voxel {
                 | Self::GraniteSnow
                 | Self::LimestoneSnow
         ) {
+            return 10;
+        }
+        // Priority 9: Grass Turf & Mulch (Grass spills over Paths, Dirt, Sand, Stone, Wood)
+        if self.has_surface_turf() {
             return 9;
         }
-        // Priority 8: Grass Turf & Mulch (Grass spills over Dirt, Sand, Stone, Wood)
-        if self.has_surface_turf() {
+        // Priority 8: Decorative Paths (spills over all Soils, Gravels, Sands, Clay, Rocks, Wood)
+        if matches!(
+            self,
+            Self::PathDirty | Self::PathSandy | Self::PathSnowy | Self::PathStony
+        ) {
             return 8;
         }
         // Priority 7: Dirts / Soils / Mud / Moss (spills over Gravel, Sand, Clay, Rocks, Wood)
@@ -883,8 +894,6 @@ impl Voxel {
     }
 
     pub const fn paint_color(self) -> Option<[f32; 4]> {
-        const BRICK_START: u16 = Voxel::BrickBlack as u16;
-        const BRICK_END: u16 = Voxel::BrickYellow as u16;
         const FABRIC_START: u16 = Voxel::FabricBlack as u16;
         const FABRIC_END: u16 = Voxel::FabricYellow as u16;
         const PLASTER_START: u16 = Voxel::PlasterBlack as u16;
@@ -896,7 +905,6 @@ impl Voxel {
 
         let id = self as u16;
         let color_idx = match id {
-            BRICK_START..=BRICK_END => id - BRICK_START,
             FABRIC_START..=FABRIC_END => id - FABRIC_START,
             PLASTER_START..=PLASTER_END => id - PLASTER_START,
             SHINGLES_START..=SHINGLES_END => id - SHINGLES_START,
@@ -969,6 +977,7 @@ impl Voxel {
             }
             Self::LiquidAcid => [120, 230, 40, 255],
             Self::LiquidBlood => [180, 20, 20, 255],
+            Self::LiquidMilk => [246, 242, 232, 255],
             Self::LiquidOoze => [130, 50, 160, 255],
             Self::LiquidSludge => [70, 80, 50, 255],
             Self::LiquidTar => [25, 25, 30, 255],
@@ -1325,7 +1334,10 @@ impl Voxel {
             Self::BoneBlock | Self::BloodyBone => [215, 210, 195, 255],
             Self::BrainBlock | Self::BloodyBrain => [200, 120, 140, 255],
             Self::FleshBlock | Self::BloodyFlesh => [165, 55, 55, 255],
-            Self::HoneycombBlock | Self::BeeNest | Self::WaspNest => [225, 160, 45, 255],
+            Self::HoneycombBlock | Self::HoneyBlock | Self::BeeNest | Self::WaspNest => {
+                [225, 160, 45, 255]
+            }
+            Self::Ceramic => [212, 200, 186, 255],
             Self::SlimeBlock | Self::JellyBlock => [115, 195, 75, 255],
             Self::AntHill | Self::AntHillOpen | Self::TermiteMound | Self::TermiteMoundOpen => {
                 [155, 105, 70, 255]
@@ -1339,24 +1351,12 @@ impl Voxel {
             Self::PoopBlock => [85, 55, 30, 255],
             Self::DustBlock => [160, 155, 145, 255],
 
-            // Bricks (Colored & Standard)
+            // Clay Bricks (4 Clay-Derived Variants)
             Self::CobbledMagma => [140, 50, 25, 255],
-            Self::Bricks | Self::BrickRed => [165, 65, 50, 255],
-            Self::BrickBlack => [35, 35, 38, 255],
-            Self::BrickBlue => [45, 95, 185, 255],
-            Self::BrickBrown => [100, 65, 45, 255],
-            Self::BrickDarkBlue => [25, 45, 115, 255],
-            Self::BrickDarkGrey => [75, 75, 80, 255],
-            Self::BrickGreen => [45, 115, 50, 255],
-            Self::BrickLightGrey => [170, 175, 180, 255],
-            Self::BrickLightPink => [235, 175, 190, 255],
-            Self::BrickLime => [115, 190, 45, 255],
-            Self::BrickOrange => [220, 115, 35, 255],
-            Self::BrickPink => [215, 115, 155, 255],
-            Self::BrickPurple => [135, 65, 175, 255],
-            Self::BrickTurquoise => [45, 165, 170, 255],
-            Self::BrickWhite => [235, 238, 240, 255],
-            Self::BrickYellow => [230, 195, 45, 255],
+            Self::BrickRed => [162, 82, 62, 255],
+            Self::BrickBlue => [118, 134, 152, 255],
+            Self::BrickWhite => [216, 212, 204, 255],
+            Self::BrickYellow => [198, 162, 82, 255],
 
             // Plaster
             Self::Plaster | Self::PlasterWhite => [235, 235, 230, 255],

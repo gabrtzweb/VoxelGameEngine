@@ -37,7 +37,7 @@ pub const CREATIVE_TAB_X: f32 = 128.0;
 pub const CREATIVE_TAB_Y_COORDS: [f32; 9] =
     [65.0, 84.0, 103.0, 122.0, 141.0, 160.0, 179.0, 198.0, 217.0];
 
-pub const AVAILABLE_BLOCKS: [Voxel; 736] = Voxel::ALL;
+pub const AVAILABLE_BLOCKS: [Voxel; Voxel::ALL.len()] = Voxel::ALL;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CreativeCategory {
@@ -103,7 +103,7 @@ impl CreativeCategory {
             Self::Ores => Voxel::CrystalAmethystCluster,
             Self::Vegetation => Voxel::FungiAmanita,
             Self::Organics => Voxel::FleshBlock,
-            Self::Decorations => Voxel::Bricks,
+            Self::Decorations => Voxel::BrickRed,
             Self::Lighting => Voxel::EmitTorchFire,
         }
     }

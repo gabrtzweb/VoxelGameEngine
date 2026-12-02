@@ -997,7 +997,7 @@ pub fn remove_voxel(
         return false;
     };
 
-    if current_voxel.is_empty() || current_voxel.is_unbreakable() {
+    if current_voxel.is_empty() || current_voxel.is_fluid() || current_voxel.is_unbreakable() {
         return false;
     }
 

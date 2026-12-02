@@ -46,6 +46,7 @@ pub(super) fn update_underwater_effect(
             Voxel::LiquidAcid => Color::srgba(0.18, 0.68, 0.08, 0.28),
             Voxel::LiquidTar => Color::srgba(0.05, 0.01, 0.09, 0.58),
             Voxel::LiquidBlood => Color::srgba(0.42, 0.03, 0.04, 0.38),
+            Voxel::LiquidMilk => Color::srgba(0.95, 0.93, 0.88, 0.48),
             Voxel::LiquidSludge => Color::srgba(0.20, 0.14, 0.08, 0.42),
             Voxel::LiquidOoze => Color::srgba(0.24, 0.29, 0.06, 0.38),
             _ => Color::srgba(0.02, 0.20, 0.34, 0.08),

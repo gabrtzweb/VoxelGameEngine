@@ -48,6 +48,7 @@ fn update_current_target(
     camera: Single<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
     world: Res<VoxelWorld>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
+    hotbar: Option<Res<crate::player::hotbar::Hotbar>>,
     mut current_target: ResMut<CurrentTarget>,
 ) {
     let ray_origin = camera.translation();
@@ -67,13 +68,21 @@ fn update_current_target(
         return;
     }
 
-    let is_submerged = world.get_voxel(camera_voxel).is_some_and(Voxel::is_water);
+    // Minecraft-style fluid raycast: always pass through all fluids (water, milk, lava, etc.)
+    // unless the player is specifically holding a Lily Pad above water to place on the surface.
+    let holding_lily_pad = hotbar
+        .as_ref()
+        .and_then(|h| h.slots.get(h.active_slot).copied().flatten())
+        .is_some_and(|v| v == Voxel::VegeLilyPad);
+    let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);
+    let ignore_fluids = camera_in_fluid || !holding_lily_pad;
+
     let max_reach = MAX_TARGET_DISTANCE
         + selected_subrace
             .as_ref()
             .map_or(0.0, |s| s.0.attributes().reach_bonus_blocks * VOXEL_SIZE);
 
-    current_target.hit = raycast_world(&world, ray_origin, ray_direction, max_reach, is_submerged)
+    current_target.hit = raycast_world(&world, ray_origin, ray_direction, max_reach, ignore_fluids)
         .map(|hit| {
             let place_voxel = if hit.face_normal == IVec3::ZERO {
                 None
@@ -180,7 +189,7 @@ fn raycast_world(
     origin: Vec3,
     direction: Vec3,
     max_distance: f32,
-    ignore_water: bool,
+    ignore_fluids: bool,
 ) -> Option<RaycastHit> {
     let direction = direction.normalize();
     let grid_origin = origin / VOXEL_SIZE;
@@ -231,14 +240,14 @@ fn raycast_world(
                 // Chunk is 100% air; skip individual voxel lookups entirely
             }
             ChunkHomogeneity::Solid(solid_mat) => {
-                if !ignore_water || !solid_mat.is_water() {
+                if !ignore_fluids || !solid_mat.is_fluid() {
                     return Some(RaycastHit { voxel, face_normal });
                 }
             }
             ChunkHomogeneity::Mixed => {
                 if let Some(current_voxel) = world.get_voxel(voxel)
                     && current_voxel != Voxel::Air
-                    && (!ignore_water || !current_voxel.is_water())
+                    && (!ignore_fluids || !current_voxel.is_fluid())
                 {
                     let (shape, orientation) = world.get_shape(voxel);
                     if shape == BlockShape::Full {

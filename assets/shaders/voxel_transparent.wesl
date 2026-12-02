@@ -427,7 +427,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // Surface wave: applied only to vertices that are not on a block floor line (fract(y) > 0.06).
     // Because fluid quads are meshed 1x1 every corner samples the same field, so waves are seamless
     // across blocks and chunk borders.
-    if (surface_type > 0.5 && surface_type < 2.5) {
+    if (surface_type > 0.5) {
         if (fract(out.world_position.y + 0.005) > 0.06) {
             var wave_scale = 1.0;
             if (surface_type > 1.5) {
@@ -710,8 +710,39 @@ fn fragment(
     // 5. Final Lighting Evaluation
     var out: FragmentOutput;
     if (is_emissive) {
-        // Emissive light-emitting fluids (Lava, Molten) boosted into HDR bloom range (> 1.0)
-        out.color = vec4<f32>(final_color * 2.2, final_alpha);
+        // Emissive light-emitting fluids (Lava, Core Magma, Molten) boosted into HDR bloom range (> 1.0)
+        var lava_col = final_color * 2.2;
+
+        // Procedural 16x16 pixelated hardened crusts floating slowly and rarely on LiquidLava only
+        if (surface_type > 3.5 && is_front && orig_normal.y > 0.95) {
+            let px_pos = floor(vertex_output.world_position.xz * 16.0) / 16.0;
+            let drift = vec2<f32>(time * 0.028, time * 0.016);
+            let p_macro = ROT_FOAM_1 * (px_pos * 0.22) + drift;
+            let n_island = simplex_noise2(p_macro) * 0.68
+                + simplex_noise2(ROT_FOAM_2 * (px_pos * 0.52) + drift * 1.15) * 0.32;
+            // Very slow emerge/sink lifecycle so crusts drift gently and occasionally melt back down
+            let lifecycle = sin(time * 0.065 + simplex_noise2(px_pos * 0.08 + drift * 0.20) * 6.28) * 0.14;
+            let crust_val = n_island + lifecycle;
+
+            if (crust_val > 0.66) {
+                // Fine pixelated magma-rock fissures inside the hardened crust (rock_magma palette)
+                let crack_n = simplex_noise2(ROT_FOAM_2 * (px_pos * 1.55) + drift * 0.95);
+                let grain_n = water_hash(floor(vertex_output.world_position.xz * 16.0));
+                if (crust_val < 0.73) {
+                    // Glowing crimson-red cooling rim around each crust island
+                    lava_col = vec3<f32>(0.88, 0.10, 0.025) * (0.85 + grain_n * 0.30);
+                } else if (crack_n > 0.42) {
+                    // Hot magma fissures peeking through the cooled crust
+                    lava_col = vec3<f32>(0.95, 0.22, 0.04) * (0.90 + grain_n * 0.25);
+                } else {
+                    // Dark volcanic basalt/magma crust (non-blooming dark charcoal)
+                    let rock_shade = 0.022 + grain_n * 0.026;
+                    lava_col = vec3<f32>(rock_shade * 1.35, rock_shade * 0.62, rock_shade * 0.58);
+                }
+            }
+        }
+
+        out.color = vec4<f32>(lava_col, final_alpha);
     } else {
         out.color = apply_pbr_lighting(pbr_input);
         if (water_fresnel_refl > 0.001) {

@@ -57,10 +57,6 @@ fn test_natural_rotation_modes() {
         NaturalRotationMode::None
     );
     assert_eq!(
-        Voxel::Bricks.natural_rotation_mode(),
-        NaturalRotationMode::None
-    );
-    assert_eq!(
         Voxel::BrickRed.natural_rotation_mode(),
         NaturalRotationMode::None
     );
@@ -109,7 +105,7 @@ fn test_axis_aligned_pillar_properties() {
 
 #[test]
 fn test_voxel_discriminants_continuity() {
-    for id in 0..=710u16 {
+    for id in 0..=728u16 {
         let maybe_voxel = Voxel::from_u16(id);
         assert!(
             maybe_voxel.is_some(),
@@ -117,33 +113,52 @@ fn test_voxel_discriminants_continuity() {
         );
         assert_eq!(maybe_voxel.unwrap() as u16, id);
     }
-    assert_eq!(Voxel::from_u16(711), None);
+    assert_eq!(Voxel::from_u16(729), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 708);
+    assert_eq!(Voxel::ALL.len(), 726);
+    for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
+        assert_eq!(voxel as u16, (idx + 3) as u16);
+    }
     assert_eq!(Voxel::ALL[0], Voxel::FrostBlueIce);
-    assert_eq!(Voxel::ALL[443], Voxel::FungiVerdigrisCap);
-    assert_eq!(Voxel::ALL[444], Voxel::VegeWildgrass);
-    assert_eq!(Voxel::ALL[513], Voxel::ElementFire);
-    assert_eq!(Voxel::ALL[527], Voxel::SlateRubble);
-    assert_eq!(Voxel::ALL[528], Voxel::ObsidianSpike);
-    assert_eq!(Voxel::ALL[529], Voxel::FracturedCaveObsidian);
-    assert_eq!(Voxel::ALL[530], Voxel::BoulderChert);
-    assert_eq!(Voxel::ALL[531], Voxel::BoulderFlint);
-    assert_eq!(Voxel::ALL[532], Voxel::BoulderQuartz);
-    assert_eq!(Voxel::ALL[533], Voxel::BagRice);
-    assert_eq!(Voxel::ALL[534], Voxel::BagSugar);
-    assert_eq!(Voxel::ALL[689], Voxel::VegeLeafLitter);
-    assert_eq!(Voxel::ALL[694], Voxel::Campfire);
-    assert_eq!(Voxel::ALL[695], Voxel::CampfireUnlit);
-    assert_eq!(Voxel::ALL[696], Voxel::MossCarpet);
-    assert_eq!(Voxel::ALL[697], Voxel::ItemFlintShard);
-    assert_eq!(Voxel::ALL[707], Voxel::ToolFlintShovel);
+    assert_eq!(Voxel::ALL[723], Voxel::HoneyBlock);
+    assert_eq!(Voxel::ALL[724], Voxel::Ceramic);
+    assert_eq!(Voxel::ALL[725], Voxel::LiquidMilk);
+
+    // Deco path connected texture priority sits strictly above soils and below grass/snow
+    for path in [
+        Voxel::PathDirty,
+        Voxel::PathSandy,
+        Voxel::PathSnowy,
+        Voxel::PathStony,
+    ] {
+        assert!(path.transition_priority() > Voxel::LoamDirt.transition_priority());
+        assert!(path.transition_priority() < Voxel::LoamGrass.transition_priority());
+        assert!(path.transition_priority() < Voxel::LoamSnow.transition_priority());
+    }
+
+    // Regression: soils, terracottas, sand, and wild melon/pumpkin must stay full placeable blocks
+    for solid in [
+        Voxel::LoamTundraGrass,
+        Voxel::PeatTundraGrass,
+        Voxel::PermafrostTundraGrass,
+        Voxel::Terracotta,
+        Voxel::WhiteTerracotta,
+        Voxel::YellowTerracotta,
+        Voxel::SandPink,
+        Voxel::WildMelon,
+        Voxel::WildPumpkin,
+    ] {
+        assert!(!solid.is_cross_billboard(), "{solid:?} must not be cross billboard");
+        assert!(!solid.is_inventory_only_item(), "{solid:?} must be placeable");
+    }
 }
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 21);
+    assert_eq!(BlockShape::all().len(), 22);
+    assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
+    assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::Campfire.default_shape(), BlockShape::Campfire);
     assert!(Voxel::Campfire.is_shape_locked());
     assert_eq!(Voxel::MossCarpet.default_shape(), BlockShape::Carpet);
@@ -229,7 +244,6 @@ fn test_flora_support_and_collision() {
 #[test]
 fn test_painted_blocks_and_solid_light_tint_colors() {
     let families = [
-        (Voxel::BrickBlack as u16, Voxel::BrickYellow as u16),
         (Voxel::FabricBlack as u16, Voxel::FabricYellow as u16),
         (Voxel::PlasterBlack as u16, Voxel::PlasterYellow as u16),
         (Voxel::ShinglesBlack as u16, Voxel::ShinglesYellow as u16),
@@ -250,9 +264,12 @@ fn test_painted_blocks_and_solid_light_tint_colors() {
         }
     }
 
-    // Unpainted base blocks and lamp blocks must never be painted
+    // Unpainted base blocks, clay bricks, and lamp blocks must never be painted
     let unpainted = [
-        Voxel::Bricks,
+        Voxel::BrickRed,
+        Voxel::BrickBlue,
+        Voxel::BrickWhite,
+        Voxel::BrickYellow,
         Voxel::Fabric,
         Voxel::Plaster,
         Voxel::Shingles,

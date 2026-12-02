@@ -745,6 +745,54 @@ pub fn update_world_particles(
                     };
                     pool.spawn(particle);
                 }
+
+                // Underwater air bubbles bursting beneath the water surface on plunge (clear water only)
+                if fluid.is_water() {
+                    let bubble_count =
+                        ((10.0 + clamped_speed * 10.0).round() as usize).clamp(8, 24);
+                    for _ in 0..bubble_count {
+                        let angle = pool.next_f32() * TAU;
+                        let rad = clamped_width * (0.10 + pool.next_f32() * 0.55);
+                        let plunge_depth = 0.25 + pool.next_f32() * (0.65 + clamped_speed * 0.55);
+                        let spawn_pos = Vec3::new(
+                            position.x + angle.cos() * rad,
+                            position.y - plunge_depth,
+                            position.z + angle.sin() * rad,
+                        );
+                        if voxel_world
+                            .get_voxel(spawn_pos.floor().as_ivec3())
+                            .is_some_and(Voxel::is_water)
+                        {
+                            let b_variant = SPRITE_BUBBLE_START + (pool.next_u32() as usize % 3);
+                            let b_size = 0.08 + pool.next_f32() * 0.07;
+                            let b_max_age = 1.4 + pool.next_f32() * 1.4;
+                            let b_phase = pool.next_f32() * TAU;
+                            let b_freq = 2.6 + pool.next_f32() * 2.4;
+                            let bubble = WorldParticle {
+                                kind: WorldParticleKind::Bubble,
+                                position: spawn_pos,
+                                velocity: Vec3::new(
+                                    angle.cos() * (0.25 + pool.next_f32() * 0.35),
+                                    0.75 + pool.next_f32() * 0.85,
+                                    angle.sin() * (0.25 + pool.next_f32() * 0.35),
+                                ),
+                                size: b_size,
+                                grow_rate: 0.015,
+                                rotation: 0.0,
+                                spin: 0.0,
+                                color: [0.85, 0.96, 1.0],
+                                base_alpha: 0.90,
+                                phase: b_phase,
+                                freq: b_freq,
+                                base_sprite_idx: b_variant,
+                                age: 0.0,
+                                max_age: b_max_age,
+                                alive: true,
+                            };
+                            pool.spawn(bubble);
+                        }
+                    }
+                }
             }
         }
     }
@@ -1202,7 +1250,7 @@ pub fn update_world_particles(
     // 7. Underwater Plankton / Dust Motes (when submerged in water)
     // -------------------------------------------------------------
     if status.is_camera_in_water {
-        let uw_attempts = ((26.0 * dt).round() as usize).clamp(1, 5);
+        let uw_attempts = ((65.0 * dt).round() as usize).clamp(2, 10);
         for _ in 0..uw_attempts {
             let offset = Vec3::new(
                 (pool.next_f32() - 0.5) * 16.0,
@@ -1215,8 +1263,8 @@ pub fn update_world_particles(
                 .is_some_and(Voxel::is_water)
             {
                 let variant = SPRITE_UW_DUST_START + (pool.next_u32() as usize % 3);
-                let size = 0.055 + pool.next_f32() * 0.045;
-                let max_age = 3.2 + pool.next_f32() * 2.8;
+                let size = 0.060 + pool.next_f32() * 0.055;
+                let max_age = 3.5 + pool.next_f32() * 3.0;
                 let phase = pool.next_f32() * TAU;
                 let freq = 0.7 + pool.next_f32() * 0.8;
                 let particle = WorldParticle {
@@ -1231,8 +1279,8 @@ pub fn update_world_particles(
                     grow_rate: 0.0,
                     rotation: 0.0,
                     spin: 0.0,
-                    color: [0.68, 0.92, 1.0],
-                    base_alpha: 0.52,
+                    color: [0.70, 0.94, 1.0],
+                    base_alpha: 0.60,
                     phase,
                     freq,
                     base_sprite_idx: variant,
@@ -1250,7 +1298,7 @@ pub fn update_world_particles(
     // -------------------------------------------------------------
     if !status.is_camera_in_water {
         let base_y = cam_pos.y.floor() as i32;
-        for _ in 0..10 {
+        for _ in 0..26 {
             let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 28.0).floor() as i32;
             let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 28.0).floor() as i32;
             let wy = base_y + (pool.next_u32() % 15) as i32 - 7;
@@ -1261,8 +1309,8 @@ pub fn update_world_particles(
             ) && voxel_world.get_voxel(check + IVec3::Y) == Some(Voxel::Air)
             {
                 let variant = SPRITE_EMBER_START + (pool.next_u32() as usize % 3);
-                let size = 0.08 + pool.next_f32() * 0.06;
-                let max_age = 1.5 + pool.next_f32() * 1.6;
+                let size = 0.09 + pool.next_f32() * 0.07;
+                let max_age = 1.6 + pool.next_f32() * 1.8;
                 let phase = pool.next_f32() * TAU;
                 let freq = 1.8 + pool.next_f32() * 2.0;
                 let ox = 0.15 + pool.next_f32() * 0.70;
@@ -1272,14 +1320,14 @@ pub fn update_world_particles(
                     position: Vec3::new(wx as f32 + ox, wy as f32 + 0.95, wz as f32 + oz),
                     velocity: Vec3::new(
                         (pool.next_f32() - 0.5) * 0.35,
-                        0.75 + pool.next_f32() * 0.85,
+                        0.80 + pool.next_f32() * 0.90,
                         (pool.next_f32() - 0.5) * 0.35,
                     ),
                     size,
                     grow_rate: -0.02,
                     rotation: 0.0,
                     spin: 0.0,
-                    color: [1.65, 0.88, 0.25],
+                    color: [2.0, 1.05, 0.30],
                     base_alpha: 1.0,
                     phase,
                     freq,

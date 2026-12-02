@@ -41,6 +41,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             | Voxel::LiquidBlood
             | Voxel::LiquidCoreMagma
             | Voxel::LiquidLava
+            | Voxel::LiquidMilk
             | Voxel::LiquidMolten
             | Voxel::LiquidOoze
             | Voxel::LiquidSludge
@@ -137,6 +138,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
     let max_fluid_spread = match v {
         Voxel::WaterOccupied | Voxel::LiquidWater | Voxel::LiquidSpringWater => 8,
         Voxel::LiquidAcid => 5,
+        Voxel::LiquidMilk => 6,
         Voxel::LiquidBlood => 4,
         Voxel::LiquidCoreMagma
         | Voxel::LiquidLava
@@ -419,6 +421,7 @@ impl Voxel {
                 | Self::LiquidTar
                 | Self::LiquidSludge
                 | Self::LiquidBlood
+                | Self::LiquidMilk
                 | Self::LiquidOoze
         )
     }
@@ -452,15 +455,19 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_crop_billboard(self) -> bool {
+        const DOMESTIC_START: u16 = Voxel::CropCarrotsStage0 as u16;
+        const DOMESTIC_END: u16 = Voxel::CropPumpkinStemAttached as u16;
+        const WILD_START: u16 = Voxel::WildCarrots as u16;
+        const WILD_END: u16 = Voxel::WildSugarCaneTop as u16;
+        const AGRI_ITEM_START: u16 = Voxel::ItemWheatSeeds as u16;
+        const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
+        const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
+        const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
         let id = self as u16;
-        // 538..=628: Domestic crop stages and stems
-        // 631..=650: Wild crops (except melon/pumpkin solid blocks 651, 652)
-        // 653..=681: Agricultural items and seeds
-        // 700..=710: Crafting materials & tools
-        (id >= 538 && id <= 628)
-            || (id >= 631 && id <= 650)
-            || (id >= 653 && id <= 681)
-            || (id >= 700 && id <= 710)
+        (id >= DOMESTIC_START && id <= DOMESTIC_END)
+            || (id >= WILD_START && id <= WILD_END)
+            || (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
+            || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
             || id == Voxel::ItemStick as u16
             || id == Voxel::ItemCocoaBeans as u16
             || id == Voxel::ItemCoconut as u16
@@ -468,17 +475,26 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_crop_stage(self) -> bool {
+        const DOMESTIC_START: u16 = Voxel::CropCarrotsStage0 as u16;
+        const DOMESTIC_END: u16 = Voxel::CropPumpkinStemAttached as u16;
+        const TREE_CROP_START: u16 = Voxel::CropCocoaStage0 as u16;
+        const TREE_CROP_END: u16 = Voxel::CropCoconutStage2 as u16;
         let id = self as u16;
-        (id >= 538 && id <= 628) || (id >= 684 && id <= 689)
+        (id >= DOMESTIC_START && id <= DOMESTIC_END)
+            || (id >= TREE_CROP_START && id <= TREE_CROP_END)
     }
 
     /// Returns true for inventory-only items (drops, seeds, food slices, sticks, crafting materials, tools)
     /// that must never be placed directly as world blocks.
     #[inline(always)]
     pub const fn is_inventory_only_item(self) -> bool {
+        const AGRI_ITEM_START: u16 = Voxel::ItemWheatSeeds as u16;
+        const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
+        const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
+        const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
         let id = self as u16;
-        (id >= 653 && id <= 681)
-            || (id >= 700 && id <= 710)
+        (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
+            || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
             || id == Voxel::ItemStick as u16
             || id == Voxel::ItemCocoaBeans as u16
             || id == Voxel::ItemCoconut as u16
@@ -716,6 +732,7 @@ impl Voxel {
                 | Self::FrostIceFragile
                 | Self::JellyBlock
                 | Self::SlimeBlock
+                | Self::HoneyBlock
         )
     }
 

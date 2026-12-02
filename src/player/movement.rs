@@ -449,6 +449,7 @@ pub fn creative_movement(
                 | crate::world::Voxel::LiquidMolten,
             ) => 0.48,
             Some(crate::world::Voxel::LiquidAcid | crate::world::Voxel::LiquidBlood) => 0.85,
+            Some(crate::world::Voxel::LiquidMilk) => 0.90,
             _ => 1.0,
         };
         grounded_or_water_movement(

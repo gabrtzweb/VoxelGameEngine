@@ -392,6 +392,8 @@ impl MeshBuffers {
         let mut color = key.tint_color;
         color[3] = if key.voxel.is_water() {
             1.0
+        } else if key.voxel == Voxel::LiquidLava {
+            4.0
         } else if key.voxel.is_fluid() {
             2.0
         } else if key.voxel.is_leaves() {
@@ -996,6 +998,8 @@ impl ChunkMesher {
 
                         tint_color[3] = if voxel.is_water() {
                             1.0
+                        } else if voxel == Voxel::LiquidLava {
+                            4.0
                         } else if voxel.is_fluid() {
                             2.0
                         } else if voxel.is_transparent() {
@@ -1594,6 +1598,7 @@ impl TransitionCategory {
                 | Voxel::LoamSnow
                 | Voxel::PeatSnow
                 | Voxel::SiltSnow
+                | Voxel::PathSnowy
                 | Voxel::AndesiteSnow
                 | Voxel::ArgilliteSnow
                 | Voxel::BasaltSnow
@@ -1613,6 +1618,7 @@ impl TransitionCategory {
             Voxel::SandCommon
                 | Voxel::SandDune
                 | Voxel::SandRed
+                | Voxel::PathSandy
                 | Voxel::SandWhite
                 | Voxel::GravelAshy
                 | Voxel::GravelDirty
