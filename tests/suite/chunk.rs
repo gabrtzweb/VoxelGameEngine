@@ -98,7 +98,7 @@ fn test_smooth_flow_fluid_corner_heights() {
 }
 
 #[test]
-fn test_organic_river_hydrology_and_flow() {
+fn test_organic_river_hydrology() {
     use voxel_game_engine::generation::TerrainGenerator;
 
     let generator = TerrainGenerator::default();
@@ -111,13 +111,6 @@ fn test_organic_river_hydrology_and_flow() {
             assert!(factor >= 0.0 && factor <= 1.0);
             if is_river {
                 river_detected = true;
-                let vel = generator.river_flow_velocity(x as f32, z as f32);
-                if factor > 0.10 {
-                    assert!(
-                        vel.length() > 0.0,
-                        "Active river channel must have non-zero downhill flow velocity"
-                    );
-                }
 
                 // Verify that any submerged river column always has water higher than its bed
                 let col = generator.sample_column(x, z);

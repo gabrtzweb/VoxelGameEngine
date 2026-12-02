@@ -7,7 +7,6 @@ use bevy::{
 
 use crate::{
     audio::SoundMaterial,
-    generation::TerrainGenerator,
     menu::MenuState,
     meshing::{ChunkMaterial, greedy::FaceDirection},
     player::{GameMode, Player, PlayerInventory, hotbar::Hotbar},
@@ -634,7 +633,6 @@ fn update_item_drops(
     menu_state: Option<Res<State<MenuState>>>,
     game_mode: Option<Res<GameMode>>,
     world: Option<Res<VoxelWorld>>,
-    terrain_generator: Option<Res<TerrainGenerator>>,
     player_query: Query<&Transform, (With<Player>, Without<ItemDrop>)>,
     mut hotbar: Option<ResMut<Hotbar>>,
     mut player_inv: Option<ResMut<PlayerInventory>>,
@@ -778,21 +776,9 @@ fn update_item_drops(
                 drop.velocity.y = (drop.velocity.y - 5.5 * dt).max(-1.75);
             }
 
-            // Apply downstream river flow current
-            if let Some(ref terrain_gen) = terrain_generator {
-                let flow = terrain_gen.river_flow_velocity(sample_pos.x, sample_pos.z);
-                if flow.length_squared() > 0.001 {
-                    let target_xz = Vec2::new(flow.x, flow.z) * 0.65;
-                    drop.velocity.x += (target_xz.x - drop.velocity.x) * (3.0 * dt).min(1.0);
-                    drop.velocity.z += (target_xz.y - drop.velocity.z) * (3.0 * dt).min(1.0);
-                } else {
-                    drop.velocity.x *= (1.0 - 3.5 * dt).max(0.0);
-                    drop.velocity.z *= (1.0 - 3.5 * dt).max(0.0);
-                }
-            } else {
-                drop.velocity.x *= (1.0 - 3.5 * dt).max(0.0);
-                drop.velocity.z *= (1.0 - 3.5 * dt).max(0.0);
-            }
+            // Horizontal water drag
+            drop.velocity.x *= (1.0 - 3.5 * dt).max(0.0);
+            drop.velocity.z *= (1.0 - 3.5 * dt).max(0.0);
         } else if !drop.grounded {
             // Air gravity & drag
             drop.velocity.y = (drop.velocity.y - 18.0 * dt).max(-28.0);

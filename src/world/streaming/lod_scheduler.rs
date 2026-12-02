@@ -78,14 +78,26 @@ pub fn collect_lod_meshing_tasks(
     mut lod_registry: ResMut<LodMeshRegistry>,
     mut map_cache: Option<ResMut<crate::map::MapCache>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
 ) {
     let Some(material) = material else {
         return;
     };
 
+    let is_loading = menu_state.is_some_and(|s| *s.get() == crate::menu::MenuState::Loading);
+    let max_uploads = if is_loading {
+        8
+    } else {
+        MAX_LOD_MESH_UPLOADS_PER_FRAME
+    };
+    let start_time = std::time::Instant::now();
+    let max_frame_budget = std::time::Duration::from_micros(2000);
+
     let mut uploaded = 0;
     for (entity, mut lod_task) in &mut tasks {
-        if uploaded >= MAX_LOD_MESH_UPLOADS_PER_FRAME {
+        if uploaded >= max_uploads
+            || (!is_loading && uploaded > 0 && start_time.elapsed() >= max_frame_budget)
+        {
             break;
         }
 
@@ -93,13 +105,14 @@ pub fn collect_lod_meshing_tasks(
             continue;
         };
 
-        uploaded += 1;
         commands.entity(entity).despawn();
 
         // Ensure this LOD column is still desired at this tier
         if state.desired_lod_columns.get(&completed.coordinate) != Some(&completed.lod) {
             continue;
         }
+
+        uploaded += 1;
 
         apply_lod_mesh(
             &mut commands,

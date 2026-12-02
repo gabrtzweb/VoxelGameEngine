@@ -123,10 +123,6 @@ pub fn terrain_inspector_ui(
                         .add(egui::Slider::new(&mut generator.reach_flatness, 1.0..=12.0).text("Reach Flatness (Pool Step)"))
                         .on_hover_text("Elevation step height for calm pools and waterfall cascades (higher = flatter pools)")
                         .changed();
-                    world_changed |= ui
-                        .add(egui::Slider::new(&mut generator.stream_flow_speed, 0.5..=5.0).text("Stream Current Speed"))
-                        .on_hover_text("Downhill fluid current push velocity in rivers (m/s)")
-                        .changed();
 
                     ui.separator();
                     ui.label(egui::RichText::new("Organic Lakes & Ponds").strong());

@@ -26,6 +26,7 @@ pub fn plan_chunk_streaming(
     world: Res<VoxelWorld>,
     mesh_registry: Res<ChunkMeshRegistry>,
     generation_tasks: Query<&ChunkGenerationTask>,
+    meshing_tasks: Query<&crate::meshing::ChunkMeshingTask>,
     lod_tasks: Query<&LodMeshingTask>,
     lod_registry: Res<LodMeshRegistry>,
     mut queues: ResMut<ChunkStreamingQueues>,
@@ -48,15 +49,54 @@ pub fn plan_chunk_streaming(
     // Only replan when settings change, the player crosses a chunk boundary, or the camera turns
     // while queues still have work. Do NOT trigger on `mesh_registry.is_changed()` — `collect_meshing_tasks`
     // already removes covered LOD1 columns immediately when surface chunks finish meshing.
-    if !settings.is_changed()
-        && !moved_chunk
+    let needs_full_replan = settings.is_changed() || moved_chunk;
+    if !needs_full_replan
         && (!camera_turned || (queues.load.is_empty() && queues.lod_load.is_empty()))
     {
         return;
     }
 
-    state.last_player_chunk = Some(player_chunk);
     state.last_camera_fwd = Some(current_fwd);
+    let center_2d = IVec2::new(player_chunk.x, player_chunk.z);
+
+    // Fast path: when only the camera turned (no chunk crossing or settings change),
+    // re-prioritize the existing load queues in-place without rebuilding desired_chunks / LOD maps.
+    if !needs_full_replan {
+        if !queues.load.is_empty() {
+            queues.load.make_contiguous().sort_by_key(|coordinate| {
+                let delta = *coordinate - player_chunk;
+                let dist_sq = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z) as f32;
+                let weight = if dist_sq <= 2.25 || current_fwd == Vec2::ZERO {
+                    1.0
+                } else {
+                    let dir = Vec2::new(delta.x as f32, delta.z as f32).normalize_or_zero();
+                    let dot = dir.dot(current_fwd);
+                    (1.0 - 0.6 * dot).max(0.2)
+                };
+                (dist_sq * weight * 1000.0) as i64
+            });
+        }
+        if !queues.lod_load.is_empty() {
+            queues.lod_load.make_contiguous().sort_by_key(|(coord, lod)| {
+                let half_ext = (lod.chunk_extent() as f32 - 1.0) * 0.5;
+                let col_f = Vec2::new(coord.x as f32 + half_ext, coord.y as f32 + half_ext);
+                let center_f = Vec2::new(center_2d.x as f32, center_2d.y as f32);
+                let delta = col_f - center_f;
+                let dist = delta.length();
+                let weight = if dist <= 1.5 || current_fwd == Vec2::ZERO {
+                    1.0
+                } else {
+                    let dir = delta.normalize_or_zero();
+                    let dot = dir.dot(current_fwd);
+                    (1.0 - 0.6 * dot).max(0.2)
+                };
+                (dist * weight * 1000.0) as i64
+            });
+        }
+        return;
+    }
+
+    state.last_player_chunk = Some(player_chunk);
 
     if state.column_height_cache.len() > 8192 {
         state.column_height_cache.clear();
@@ -69,29 +109,27 @@ pub fn plan_chunk_streaming(
         &mut state.column_height_cache,
     );
 
-    // Upgrade/downgrade 3-tier procedural grass LOD on loaded surface grass chunks as the player moves
-    // so chunks generated at far distance automatically upgrade to full 2-quad hero grass before arrival.
+    // Upgrade procedural grass LOD ONLY when a surface grass chunk newly enters the close hero ring
+    // (d <= 2 from d > 2), avoiding full-chunk opaque/transparent/shadow remesh thrashing on every step.
     if moved_chunk && let Some(prev) = prev_player_chunk {
-        let grass_lod_tier = |coord: IVec3, center: IVec3| -> u8 {
-            let d = (coord.x - center.x).abs().max((coord.z - center.z).abs());
-            if d <= 2 {
-                0
-            } else if d == 3 {
-                1
-            } else {
-                2
-            }
-        };
         for (&coord, chunk) in world.iter_chunks() {
+            let d_now = (coord.x - player_chunk.x)
+                .abs()
+                .max((coord.z - player_chunk.z).abs());
+            if d_now > 2 {
+                continue;
+            }
+            let d_prev = (coord.x - prev.x).abs().max((coord.z - prev.z).abs());
+            if d_prev <= 2 {
+                continue;
+            }
             if chunk.is_subterranean() || !chunk.has_any_grass_turf() {
                 continue;
             }
             if !state.desired_chunks.contains(&coord) {
                 continue;
             }
-            if grass_lod_tier(coord, prev) != grass_lod_tier(coord, player_chunk) {
-                queues.enqueue_remesh(coord);
-            }
+            queues.enqueue_remesh(coord);
         }
     }
 
@@ -143,8 +181,13 @@ pub fn plan_chunk_streaming(
     // - Lod1: 1x1m crisp blocks (1x1 chunk) covering near horizon + unmeshed real columns
     // - Lod2: 2x2m blocks (2x2 super-chunks) covering mid horizon
     // - Lod3: 4x4m blocks (4x4 super-chunks) covering far horizon
-    let mut desired_lod: HashMap<IVec2, ChunkLod> = HashMap::default();
-    let center_2d = IVec2::new(player_chunk.x, player_chunk.z);
+    let mut desired_lod: HashMap<IVec2, ChunkLod> =
+        HashMap::with_capacity(state.desired_lod_columns.len().max(256));
+
+    let active_meshing_cols: HashSet<IVec2> = meshing_tasks
+        .iter()
+        .map(|t| IVec2::new(t.coordinate.x, t.coordinate.z))
+        .collect();
 
     if settings.lod_render_distance > 0 {
         let lod_dist_f = settings.lod_render_distance as f32;
@@ -230,6 +273,8 @@ pub fn plan_chunk_streaming(
                                     let delta = col - center_2d;
                                     let dist_sq = (delta.x * delta.x + delta.y * delta.y) as f32;
                                     if dist_sq <= r_real_sq {
+                                        // NEVER spawn a new Lod1 on top of a column that already has a real surface mesh!
+                                        // Only keep/request Lod1 inside render_distance while the column has no real mesh yet.
                                         if !mesh_registry.has_column_surface_mesh(col) {
                                             desired_lod.insert(col, ChunkLod::Lod1);
                                         }
@@ -248,12 +293,51 @@ pub fn plan_chunk_streaming(
         }
     }
 
-    // LOD columns to unload
+    // LOD columns to unload:
+    // - Always unload LODs that are outside the total horizon radius (no longer desired anywhere).
+    // - For LODs inside the horizon whose tier changed (e.g. Lod2 -> Lod1 or Lod1 -> real chunks),
+    //   only unload once ALL sub-columns are already covered by real surface meshes or replacement LODs,
+    //   preventing transient blue sky holes while flying fast.
+    let total_r = settings.render_distance + settings.lod_render_distance;
+    let total_r_sq = (total_r * total_r) as f32;
     let mut lod_to_unload: Vec<IVec2> = Vec::new();
     for coord in lod_registry.iter_coordinates() {
-        let current_lod = lod_registry.get_lod(coord);
+        let Some(current_lod) = lod_registry.get_lod(coord) else {
+            continue;
+        };
         let desired = desired_lod.get(coord).copied();
-        if desired != current_lod {
+        if desired == Some(current_lod) {
+            continue;
+        }
+
+        let ext = current_lod.chunk_extent();
+        let mut any_in_radius = false;
+        let mut all_covered = true;
+        for oz in 0..ext {
+            for ox in 0..ext {
+                let sub = *coord + IVec2::new(ox, oz);
+                let delta = sub - center_2d;
+                if (delta.x * delta.x + delta.y * delta.y) as f32 <= total_r_sq {
+                    any_in_radius = true;
+                }
+                let covered_by_real = crate::meshing::async_mesher::is_column_fully_meshed(
+                    sub,
+                    Some(&state),
+                    &world,
+                    &mesh_registry,
+                    Some(&queues),
+                    Some(&active_meshing_cols),
+                );
+                let covered_by_new_lod = desired_lod
+                    .get(&sub)
+                    .is_some_and(|&d_lod| d_lod != current_lod && lod_registry.get_lod(&sub) == Some(d_lod));
+                if !covered_by_real && !covered_by_new_lod {
+                    all_covered = false;
+                }
+            }
+        }
+
+        if !any_in_radius || all_covered {
             lod_to_unload.push(*coord);
         }
     }

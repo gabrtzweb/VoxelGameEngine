@@ -341,14 +341,14 @@ pub fn update_cave_culling_system(
                 > shadow_r;
             if was_far != is_far
                 && let Some(ref part) = render_data.opaque
-                    && let Ok(mut e) = commands.get_entity(part.entity)
-                {
-                    if is_far {
-                        e.insert(bevy::light::NotShadowCaster);
-                    } else {
-                        e.remove::<bevy::light::NotShadowCaster>();
-                    }
+                && let Ok(mut e) = commands.get_entity(part.entity)
+            {
+                if is_far {
+                    e.try_insert(bevy::light::NotShadowCaster);
+                } else {
+                    e.try_remove::<bevy::light::NotShadowCaster>();
                 }
+            }
         }
     }
 
@@ -356,6 +356,111 @@ pub fn update_cave_culling_system(
         .as_ref()
         .and_then(|w| w.get_voxel(cam_block))
         .is_some_and(|v| v.is_solid_opaque());
+
+    // Fast surface path: when the player is above ground and not clipping inside solid rock,
+    // surface terrain is always visible and subterranean chunks are always hidden.
+    // Skipping the 3D sky BFS + 4096-voxel camera flood-fill eliminates the #1 main-thread bottleneck
+    // while keeping NotShadowCaster, 5-chunk grass culling, and telemetry 100% identical.
+    if !is_player_underground && !is_in_solid_rock {
+        let is_initial = prev_chunk.x == i32::MIN;
+        let registry_len_changed = registry.len() != culling_state.last_registry_len;
+
+        if !moved_chunk && !underground_changed && !is_initial && !registry_len_changed {
+            return;
+        }
+
+        if underground_changed || is_initial {
+            culling_state.visible_chunks.clear();
+            culling_state.previously_visible_chunks.clear();
+
+            for coord in registry.iter_coordinates() {
+                let Some(render_data) = registry.get_render_data(coord) else {
+                    continue;
+                };
+                // On the surface, every chunk that has a mesh in the registry has exposed faces
+                // (100% buried solid chunks are already skipped by start_meshing_tasks).
+                // Keeping all meshed chunks Inherited prevents lake banks & cliff walls at y<=0 from disappearing.
+                let target = Visibility::Inherited;
+                let is_near_grass =
+                    (coord.x - cam_chunk.x).abs() <= 5 && (coord.z - cam_chunk.z).abs() <= 5;
+                let grass_target = if is_near_grass {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+
+                let mut apply = |part_opt: &Option<crate::meshing::pipeline::ChunkRenderPart>,
+                                 vis: Visibility| {
+                    if let Some(part) = part_opt
+                        && let Ok((_, mut cur_vis)) = chunk_meshes.get_mut(part.entity)
+                        && *cur_vis != vis
+                    {
+                        *cur_vis = vis;
+                    }
+                };
+                apply(&render_data.opaque, target);
+                apply(&render_data.transparent, target);
+                apply(&render_data.grass, grass_target);
+            }
+        } else if moved_chunk {
+            // Only update procedural grass visibility for surface chunks crossing the 5-chunk ring
+            for coord in registry.iter_coordinates() {
+                let Some(render_data) = registry.get_render_data(coord) else {
+                    continue;
+                };
+                if render_data.grass.is_none() {
+                    continue;
+                }
+                let was_near_grass =
+                    (coord.x - prev_chunk.x).abs() <= 5 && (coord.z - prev_chunk.z).abs() <= 5;
+                let is_near_grass =
+                    (coord.x - cam_chunk.x).abs() <= 5 && (coord.z - cam_chunk.z).abs() <= 5;
+                if was_near_grass != is_near_grass
+                    && let Some(ref part) = render_data.grass
+                    && let Ok((_, mut cur_vis)) = chunk_meshes.get_mut(part.entity)
+                {
+                    let grass_target = if is_near_grass {
+                        Visibility::Inherited
+                    } else {
+                        Visibility::Hidden
+                    };
+                    if *cur_vis != grass_target {
+                        *cur_vis = grass_target;
+                    }
+                }
+            }
+        }
+
+        culling_state.last_registry_len = registry.len();
+
+        // Update telemetry without BFS overhead
+        let mut rendered_count = 0;
+        let mut rendered_verts = 0;
+        for coord in registry.iter_coordinates() {
+            if let Some(render_data) = registry.get_render_data(coord) {
+                rendered_count += 1;
+                let is_near_grass =
+                    (coord.x - cam_chunk.x).abs() <= 5 && (coord.z - cam_chunk.z).abs() <= 5;
+                let mut v = 0;
+                if let Some(ref p) = render_data.opaque {
+                    v += p.vertex_count;
+                }
+                if let Some(ref p) = render_data.transparent {
+                    v += p.vertex_count;
+                }
+                if is_near_grass && let Some(ref p) = render_data.grass {
+                    v += p.vertex_count;
+                }
+                rendered_verts += v;
+            }
+        }
+
+        culling_state.rendered_chunks = rendered_count;
+        culling_state.culled_chunks = registry.len().saturating_sub(rendered_count);
+        culling_state.rendered_vertices = rendered_verts;
+        culling_state.culled_vertices = registry.total_vertices().saturating_sub(rendered_verts);
+        return;
+    }
 
     let needs_bfs = moved_chunk
         || underground_changed

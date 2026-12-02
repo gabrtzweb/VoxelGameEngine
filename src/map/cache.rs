@@ -102,7 +102,7 @@ impl MapCache {
             return;
         }
 
-        const MAX_DIRTY_COLUMNS_PER_FRAME: usize = 2;
+        const MAX_DIRTY_COLUMNS_PER_FRAME: usize = 1;
         let dirty_list: Vec<IVec2> = self
             .dirty_columns
             .iter()
@@ -342,6 +342,11 @@ fn extract_column_surface(world: &VoxelWorld, col: IVec2) -> Option<MapChunk> {
 
             let world_x = col.x * chunk_size + lx as i32;
             let world_z = col.y * chunk_size + lz as i32;
+            // Snap biome tint lookup to 8x8 block quadrants (4 samples per 16x16 chunk instead of 64)
+            // so cold main-thread BLENDED_TINT_CACHE misses never spike frame time, while keeping
+            // surface block types, water depth, and elevation 100% 1x1 pixel-exact.
+            let tint_x = (world_x & !7) + 4;
+            let tint_z = (world_z & !7) + 4;
 
             if water_surface_y != i32::MIN {
                 let depth = if ground_y != i32::MIN {
@@ -350,7 +355,7 @@ fn extract_column_surface(world: &VoxelWorld, col: IVec2) -> Option<MapChunk> {
                     1
                 };
                 let color =
-                    super::color::voxel_map_color_at(Voxel::LiquidWater, depth, world_x, world_z);
+                    super::color::voxel_map_color_at(Voxel::LiquidWater, depth, tint_x, tint_z);
                 map_chunk.set(
                     lx,
                     lz,
@@ -363,7 +368,7 @@ fn extract_column_surface(world: &VoxelWorld, col: IVec2) -> Option<MapChunk> {
                 );
                 has_any_terrain = true;
             } else if ground_y != i32::MIN {
-                let color = super::color::voxel_map_color_at(surface_voxel, 0, world_x, world_z);
+                let color = super::color::voxel_map_color_at(surface_voxel, 0, tint_x, tint_z);
                 map_chunk.set(
                     lx,
                     lz,

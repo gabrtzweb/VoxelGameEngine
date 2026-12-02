@@ -95,6 +95,17 @@ pub fn emit_weather_particles(
         return;
     };
 
+    // Early-return during clear, calm weather to avoid per-frame terrain/biome noise sampling
+    if w.rain_intensity <= 0.01
+        && w.snow_intensity <= 0.01
+        && w.dust_intensity <= 0.01
+        && w.thunder_intensity <= 0.01
+        && w.after_weather_timer <= 0.01
+        && current_wind.length_squared() <= 16.0
+    {
+        return;
+    }
+
     let Ok(cam_transform) = camera_query.single() else {
         return;
     };

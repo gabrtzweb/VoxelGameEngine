@@ -86,7 +86,6 @@ pub struct TerrainGenerator {
     pub river_depth: f32,
     pub tributary_abundance: f32,
     pub reach_flatness: f32,
-    pub stream_flow_speed: f32,
 
     // Organic lakes & ponds
     pub lake_abundance: f32,
@@ -146,7 +145,6 @@ impl Default for TerrainGenerator {
             river_depth: 3.5,
             tributary_abundance: 0.35,
             reach_flatness: 1.0,
-            stream_flow_speed: 2.5,
 
             lake_abundance: 0.25,
             lake_size: 38.0,
@@ -1776,59 +1774,6 @@ impl TerrainGenerator {
             center_dzs[i] = cdz;
         }
         (depth_factors, is_river, center_dxs, center_dzs)
-    }
-
-    /// Returns the downhill river flow velocity vector (in world units/sec) at a given (x, z) coordinate.
-    /// If not in a river channel, returns Vec3::ZERO.
-    pub fn river_flow_velocity(&self, world_x: f32, world_z: f32) -> Vec3 {
-        let (depth_factor, is_river) = self.organic_river_sample(world_x, world_z);
-        if !is_river || depth_factor <= 0.02 {
-            return Vec3::ZERO;
-        }
-
-        let eps = 2.0;
-        let (f_px, _) = self.organic_river_sample(world_x + eps, world_z);
-        let (f_mx, _) = self.organic_river_sample(world_x - eps, world_z);
-        let (f_pz, _) = self.organic_river_sample(world_x, world_z + eps);
-        let (f_mz, _) = self.organic_river_sample(world_x, world_z - eps);
-
-        let df_dx = (f_px - f_mx) / (2.0 * eps);
-        let df_dz = (f_pz - f_mz) / (2.0 * eps);
-        let grad_len = (df_dx * df_dx + df_dz * df_dz).sqrt();
-
-        let (tangent_x, tangent_z) = if grad_len > 1e-5 {
-            // Perpendicular to channel cross-section gradient is along the river flow
-            (-df_dz / grad_len, df_dx / grad_len)
-        } else {
-            (1.0, 0.0)
-        };
-
-        // Downhill direction towards the ocean (decreasing continentalness)
-        let c_plus = self
-            .climate
-            .sample_dithered(
-                world_x + tangent_x * 16.0,
-                world_z + tangent_z * 16.0,
-                self.seed,
-            )
-            .continentalness;
-        let c_minus = self
-            .climate
-            .sample_dithered(
-                world_x - tangent_x * 16.0,
-                world_z - tangent_z * 16.0,
-                self.seed,
-            )
-            .continentalness;
-
-        let (flow_x, flow_z) = if c_plus < c_minus {
-            (tangent_x, tangent_z)
-        } else {
-            (-tangent_x, -tangent_z)
-        };
-
-        let speed = self.stream_flow_speed + depth_factor * 1.2;
-        Vec3::new(flow_x * speed, 0.0, flow_z * speed)
     }
 
     #[inline]

@@ -308,6 +308,9 @@ impl LodMeshRegistry {
 #[derive(Resource)]
 pub struct ChunkMaterial {
     pub opaque: Handle<OpaqueChunkMaterial>,
+    /// Dedicated opaque material for distant LOD meshes so per-walk `player_push_pos` updates
+    /// never trigger Bevy material re-specialization on thousands of far LOD entities.
+    pub lod_opaque: Handle<OpaqueChunkMaterial>,
     pub transparent: Handle<TransparentChunkMaterial>,
     pub grass: Option<Handle<GrassChunkMaterial>>,
     pub texture_registry: VoxelTextureRegistry,
@@ -353,7 +356,7 @@ pub fn setup_chunk_material(
     );
     let anim_params = Vec4::new(0.0, 1.0, 0.44, 0.0);
 
-    let opaque = opaque_materials.add(ExtendedMaterial {
+    let opaque_mat = ExtendedMaterial {
         base: StandardMaterial {
             base_color: Color::WHITE,
             alpha_mode: AlphaMode::Mask(0.5),
@@ -372,7 +375,9 @@ pub fn setup_chunk_material(
             border_fog_color: Vec4::ZERO,
             border_fog_range: Vec4::new(256.0, 384.0, 0.0, 0.0),
         },
-    });
+    };
+    let opaque = opaque_materials.add(opaque_mat.clone());
+    let lod_opaque = opaque_materials.add(opaque_mat);
 
     let transparent = transparent_materials.add(ExtendedMaterial {
         base: StandardMaterial {
@@ -400,6 +405,7 @@ pub fn setup_chunk_material(
     commands.insert_resource(texture_registry.clone());
     commands.insert_resource(ChunkMaterial {
         opaque,
+        lod_opaque,
         transparent,
         grass,
         texture_registry,
@@ -450,9 +456,9 @@ pub fn apply_chunk_mesh(
     let was_empty;
 
     let initial_visibility = if is_subterranean {
-        if culling_state.is_none()
-            || culling_state.is_some_and(|cs| cs.visible_chunks.contains(&coordinate))
-        {
+        if culling_state.is_none_or(|cs| {
+            !cs.is_player_underground || cs.visible_chunks.contains(&coordinate)
+        }) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -606,14 +612,14 @@ fn sync_render_part<M: Material>(
         existing.vertex_count = vertex_count;
         existing.triangle_count = triangle_count;
         if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
-            entity_cmds.insert((Mesh3d(new_handle), tight_aabb));
+            entity_cmds.try_insert((Mesh3d(new_handle), tight_aabb));
             if no_shadows {
-                entity_cmds.insert(NotShadowCaster);
+                entity_cmds.try_insert(NotShadowCaster);
             } else {
-                entity_cmds.remove::<NotShadowCaster>();
+                entity_cmds.try_remove::<NotShadowCaster>();
             }
             if !is_subterranean || initial_visibility == Visibility::Inherited {
-                entity_cmds.insert(Visibility::Inherited);
+                entity_cmds.try_insert(Visibility::Inherited);
             }
         }
         meshes.remove(old_id);
@@ -745,7 +751,7 @@ pub fn apply_lod_mesh(
             meshes,
             &mut entry.opaque,
             rebuilt.opaque,
-            &material.opaque,
+            &material.lod_opaque,
             translation,
             lod_aabb,
             None,
@@ -951,19 +957,39 @@ pub fn sync_voxel_shader_settings(
     let border_end = render_radius * 0.98;
     let border_fog_range = Vec4::new(border_start, border_end, border_start * border_start, 0.0);
 
-    let opaque_dirty = needs_static_update
+    let env_dirty = needs_static_update
         || opaque_materials.get(&chunk_material.opaque).is_some_and(|m| {
             let e = &m.extension;
-            (e.params.w - *smoothed_wetness).abs() > 0.001
-                || (e.anim_params.w - active_rain).abs() > 0.001
-                || (e.sun_dir_and_factor - opaque_sun_dir_and_factor).abs().max_element() > 0.001
-                || (e.sun_color_and_cloud - sun_color_and_cloud).abs().max_element() > 0.001
-                || (e.player_push_pos - player_push_pos).abs().max_element() > 0.005
-                || (e.border_fog_color - border_fog_color).abs().max_element() > 0.001
-                || (e.border_fog_range - border_fog_range).abs().max_element() > 0.1
+            (e.params.w - *smoothed_wetness).abs() > 0.004
+                || (e.anim_params.w - active_rain).abs() > 0.004
+                || (e.sun_dir_and_factor - opaque_sun_dir_and_factor)
+                    .abs()
+                    .max_element()
+                    > 0.004
+                || (e.sun_color_and_cloud - sun_color_and_cloud)
+                    .abs()
+                    .max_element()
+                    > 0.004
+                || (e.border_fog_color - border_fog_color)
+                    .abs()
+                    .max_element()
+                    > 0.004
+                || (e.border_fog_range - border_fog_range)
+                    .abs()
+                    .max_element()
+                    > 0.5
         });
 
-    if opaque_dirty && let Some(mut mat) = opaque_materials.get_mut(&chunk_material.opaque) {
+    let push_dirty = opaque_materials.get(&chunk_material.opaque).is_some_and(|m| {
+        (m.extension.player_push_pos - player_push_pos)
+            .abs()
+            .max_element()
+            > 0.12
+    });
+
+    if (env_dirty || push_dirty)
+        && let Some(mut mat) = opaque_materials.get_mut(&chunk_material.opaque)
+    {
         if needs_static_update {
             mat.extension.params = target_params;
             mat.extension.anim_params = Vec4::new(0.0, wind_intensity, wind_angle, active_rain);
@@ -976,6 +1002,20 @@ pub fn sync_voxel_shader_settings(
         mat.extension.player_push_pos = player_push_pos;
         mat.extension.border_fog_color = border_fog_color;
         mat.extension.border_fog_range = border_fog_range;
+    }
+
+    // Update distant LOD opaque material ONLY on environmental/settings changes (never on player_push_pos)
+    if env_dirty && let Some(mut lod_mat) = opaque_materials.get_mut(&chunk_material.lod_opaque) {
+        if needs_static_update {
+            lod_mat.extension.params = target_params;
+            lod_mat.extension.anim_params = Vec4::new(0.0, wind_intensity, wind_angle, active_rain);
+        }
+        lod_mat.extension.params.w = *smoothed_wetness;
+        lod_mat.extension.anim_params.w = active_rain;
+        lod_mat.extension.sun_dir_and_factor = opaque_sun_dir_and_factor;
+        lod_mat.extension.sun_color_and_cloud = sun_color_and_cloud;
+        lod_mat.extension.border_fog_color = border_fog_color;
+        lod_mat.extension.border_fog_range = border_fog_range;
     }
 
     let sky_up_v = Vec4::new(
@@ -1000,12 +1040,21 @@ pub fn sync_voxel_shader_settings(
         .get(&chunk_material.transparent)
         .is_some_and(|m| {
             let e = &m.extension;
-            (e.sky_up_color - sky_up_v).abs().max_element() > 0.001
-                || (e.sky_middle_color - sky_mid_v).abs().max_element() > 0.001
-                || (e.sky_sunset_color - sky_sun_v).abs().max_element() > 0.001
-                || (e.sun_dir_and_factor - water_sun_dir_and_factor).abs().max_element() > 0.001
-                || (e.border_fog_color - border_fog_color).abs().max_element() > 0.001
-                || (e.border_fog_range - border_fog_range).abs().max_element() > 0.1
+            (e.sky_up_color - sky_up_v).abs().max_element() > 0.004
+                || (e.sky_middle_color - sky_mid_v).abs().max_element() > 0.004
+                || (e.sky_sunset_color - sky_sun_v).abs().max_element() > 0.004
+                || (e.sun_dir_and_factor - water_sun_dir_and_factor)
+                    .abs()
+                    .max_element()
+                    > 0.004
+                || (e.border_fog_color - border_fog_color)
+                    .abs()
+                    .max_element()
+                    > 0.004
+                || (e.border_fog_range - border_fog_range)
+                    .abs()
+                    .max_element()
+                    > 0.5
         });
 
     if transparent_dirty && let Some(mut tmat) = transparent_materials.get_mut(&chunk_material.transparent) {
