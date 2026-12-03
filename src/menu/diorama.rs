@@ -1135,6 +1135,10 @@ pub fn enter_diorama_edit_mode(
         inv.offhand_count = 0;
         inv.utility_slot = None;
         inv.utility_count = 0;
+        inv.ring_slot = None;
+        inv.ring_count = 0;
+        inv.necklace_slot = None;
+        inv.necklace_count = 0;
     }
 
     // Spawn at the EXACT current menu camera position & look direction (hovering in flight)

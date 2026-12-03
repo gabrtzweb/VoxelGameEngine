@@ -119,7 +119,13 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             && !v.is_wall_decal_const()
             && !matches!(
                 v,
-                Voxel::BambooStalk | Voxel::BambooLeaves | Voxel::VegeCactus
+                Voxel::BambooStalk
+                    | Voxel::BambooLeaves
+                    | Voxel::VegeCactus
+                    | Voxel::FlowerPot
+                    | Voxel::Globe
+                    | Voxel::Candle
+                    | Voxel::CandleLit
             )
             && !is_occupied);
 
@@ -262,6 +268,7 @@ impl Voxel {
                 | Self::EmitTorchRed
                 | Self::EmitTorchWarm
                 | Self::Campfire
+                | Self::CandleLit
         )
     }
 
@@ -463,11 +470,17 @@ impl Voxel {
         const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
         const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
         const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
+        const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
+        const NEW_ITEMS_END: u16 = Voxel::EquipNecklaceTopaz as u16;
+        const BERRY_FOOD_START: u16 = Voxel::WildSweetBerries as u16;
+        const BERRY_FOOD_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
         (id >= DOMESTIC_START && id <= DOMESTIC_END)
             || (id >= WILD_START && id <= WILD_END)
             || (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
             || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
+            || (id >= NEW_ITEMS_START && id <= NEW_ITEMS_END)
+            || (id >= BERRY_FOOD_START && id <= BERRY_FOOD_END)
             || id == Voxel::ItemStick as u16
             || id == Voxel::ItemCocoaBeans as u16
             || id == Voxel::ItemCoconut as u16
@@ -492,9 +505,15 @@ impl Voxel {
         const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
         const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
         const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
+        const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
+        const NEW_ITEMS_END: u16 = Voxel::EquipNecklaceTopaz as u16;
+        const FOOD_DRINK_START: u16 = Voxel::CraftBowl as u16;
+        const FOOD_DRINK_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
         (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
             || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
+            || (id >= NEW_ITEMS_START && id <= NEW_ITEMS_END)
+            || (id >= FOOD_DRINK_START && id <= FOOD_DRINK_END)
             || id == Voxel::ItemStick as u16
             || id == Voxel::ItemCocoaBeans as u16
             || id == Voxel::ItemCoconut as u16
@@ -503,12 +522,21 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_tool(self) -> bool {
         let id = self as u16;
-        id >= Voxel::ToolFireStarter as u16 && id <= Voxel::ToolFlintShovel as u16
+        (id >= Voxel::ToolFireStarter as u16 && id <= Voxel::ToolFlintShovel as u16)
+            || (id >= Voxel::ToolFlintSpear as u16 && id <= Voxel::ToolIronBucketTar as u16)
     }
 
     #[inline(always)]
     pub const fn max_stack_size(self) -> u16 {
-        if self.is_tool() { 1 } else { 64 }
+        if self.is_tool()
+            || matches!(self, Self::EquipQuiver)
+            || self.is_ring()
+            || self.is_necklace()
+        {
+            1
+        } else {
+            64
+        }
     }
 
     /// Returns true for ground vegetation (wildgrass, ferns, bushes, etc.) that drops Plant Fiber
@@ -765,6 +793,7 @@ impl Voxel {
                 | Self::EmitTorchRed
                 | Self::EmitTorchWarm
                 | Self::Campfire
+                | Self::CandleLit
         )
     }
 }
@@ -861,6 +890,10 @@ impl Voxel {
             || self.is_cocoa_pod()
             || self.is_hanging_coconut()
             || self.is_campfire()
+            || matches!(
+                self,
+                Self::FlowerPot | Self::Globe | Self::Candle | Self::CandleLit
+            )
     }
 
     #[inline(always)]

@@ -159,8 +159,20 @@ impl CreativeCategory {
                         || id.starts_with("fossil_"))
             }
             Self::Trees => tex.starts_with("tree_") || id == "stick_pile" || id == "item_stick",
-            Self::Soils => (tex.starts_with("soil_") && !is_burrow) || is_path || is_rock_outcrop,
-            Self::Ores => is_ore,
+            Self::Soils => {
+                (tex.starts_with("soil_") && !is_burrow)
+                    || is_path
+                    || is_rock_outcrop
+                    || id.starts_with("drop_clay_")
+                    || id.starts_with("drop_sand_")
+                    || id.starts_with("drop_mud_clump_")
+            }
+            Self::Ores => {
+                is_ore
+                    || id.starts_with("drop_raw_")
+                    || id.starts_with("drop_gem_")
+                    || id.starts_with("drop_crystal_")
+            }
             Self::Vegetation => {
                 tex.starts_with("fungi_")
                     || is_moss
@@ -173,12 +185,27 @@ impl CreativeCategory {
                     || id.contains("melon")
                     || id.contains("pumpkin")
                     || id == "stick_pile"
+                    || id == "drop_kelp"
+                    || id == "drop_bull_kelp"
+                    || id == "drop_rice_panicle"
+                    || id == "drop_moss_clump"
+                    || id.starts_with("food_")
+                    || id.starts_with("drink_")
             }
             Self::Organics => {
                 tex.starts_with("bio_")
                     || tex.starts_with("organic_")
                     || tex.starts_with("nest_")
                     || is_burrow
+                    || id.starts_with("drop_slime")
+                    || id.starts_with("drop_jelly")
+                    || id.starts_with("drop_honey")
+                    || id == "drop_bone"
+                    || id == "drop_feather"
+                    || id == "drop_leather"
+                    || id == "drop_nautilus_shell"
+                    || id == "drop_tallow"
+                    || id.starts_with("drop_rabbit_")
             }
             Self::Decorations => tex.starts_with("deco_") && !is_path,
             Self::Lighting => {
@@ -187,6 +214,9 @@ impl CreativeCategory {
                     || tex.starts_with("liquid_")
                     || tex.starts_with("frost_")
                     || id.starts_with("tool_")
+                    || id.starts_with("craft_")
+                    || id.starts_with("equip_")
+                    || id == "deco_candle_lit"
             }
         }
     }
@@ -560,6 +590,30 @@ struct InventoryEquipSlotTooltip {
     loc_key: &'static str,
     fallback: &'static str,
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AccessorySlotKind {
+    Necklace,
+    Ring,
+}
+
+impl AccessorySlotKind {
+    fn accepts(self, v: Voxel) -> bool {
+        match self {
+            Self::Necklace => v.is_necklace(),
+            Self::Ring => v.is_ring(),
+        }
+    }
+}
+
+#[derive(Component)]
+struct InventoryAccessorySlot(AccessorySlotKind);
+
+#[derive(Component)]
+struct InventoryAccessoryIcon(AccessorySlotKind);
+
+#[derive(Component)]
+struct InventoryAccessoryPlaceholder(AccessorySlotKind);
 
 #[derive(Component)]
 pub struct InventoryHotbarSlot {
@@ -1627,7 +1681,17 @@ fn build_inventory_ui(
                             ];
 
                             for (ax, ay, icon_path, loc_key, fallback) in side_equip_slots {
-                                card.spawn((
+                                let acc_kind = match loc_key {
+                                    "inventory.slot.necklace" => Some(AccessorySlotKind::Necklace),
+                                    "inventory.slot.ring" => Some(AccessorySlotKind::Ring),
+                                    _ => None,
+                                };
+                                let equipped_voxel = match acc_kind {
+                                    Some(AccessorySlotKind::Necklace) => player_inv.necklace_slot,
+                                    Some(AccessorySlotKind::Ring) => player_inv.ring_slot,
+                                    None => None,
+                                };
+                                let mut slot_cmd = card.spawn((
                                     InventoryMenuEntity,
                                     Button,
                                     Hovered::default(),
@@ -1647,9 +1711,12 @@ fn build_inventory_ui(
                                     },
                                     BackgroundColor(palette::SLOT_EMPTY_BG),
                                     BorderColor::all(palette::SLOT_BORDER),
-                                ))
-                                .with_children(|slot| {
-                                    slot.spawn((
+                                ));
+                                if let Some(kind) = acc_kind {
+                                    slot_cmd.insert(InventoryAccessorySlot(kind));
+                                }
+                                slot_cmd.with_children(|slot| {
+                                    let mut ph = slot.spawn((
                                         InventoryMenuEntity,
                                         ImageNode {
                                             image: _asset_server.load(icon_path),
@@ -1660,7 +1727,56 @@ fn build_inventory_ui(
                                             height: px(12.0 * GUI_SCALE),
                                             ..default()
                                         },
+                                        if equipped_voxel.is_some() {
+                                            Visibility::Hidden
+                                        } else {
+                                            Visibility::Visible
+                                        },
                                     ));
+                                    if let Some(kind) = acc_kind {
+                                        ph.insert(InventoryAccessoryPlaceholder(kind));
+                                        let acc_img = equipped_voxel
+                                            .map(|v| icons.get(v))
+                                            .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                        let acc_vis = if equipped_voxel.is_some() {
+                                            Visibility::Visible
+                                        } else {
+                                            Visibility::Hidden
+                                        };
+                                        slot.spawn((
+                                            InventoryMenuEntity,
+                                            InventoryAccessoryIcon(kind),
+                                            ImageNode {
+                                                image: acc_img,
+                                                ..default()
+                                            },
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                width: px(14.0 * GUI_SCALE),
+                                                height: px(14.0 * GUI_SCALE),
+                                                ..default()
+                                            },
+                                            acc_vis,
+                                        ));
+                                        slot.spawn((
+                                            InventoryMenuEntity,
+                                            SlotHoverHighlight,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(0.0),
+                                                top: px(0.0),
+                                                width: px(16.0 * GUI_SCALE),
+                                                height: px(16.0 * GUI_SCALE),
+                                                border: UiRect::all(px(2.0)),
+                                                border_radius: BorderRadius::all(px(3.0)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(palette::SLOT_HOVER_BG),
+                                            BorderColor::all(palette::SLOT_HOVER_BORDER),
+                                            ZIndex(1),
+                                            Visibility::Hidden,
+                                        ));
+                                    }
                                 });
                             }
 
@@ -3793,7 +3909,17 @@ struct SlotInteractionQueries<'w, 's> {
         'w,
         's,
         (&'static Hovered, &'static Children),
-        (With<InventoryUtilitySlot>, Without<InventoryOffhandSlot>),
+        (
+            With<InventoryUtilitySlot>,
+            Without<InventoryOffhandSlot>,
+            Without<InventoryAccessorySlot>,
+        ),
+    >,
+    accessory_query: Query<
+        'w,
+        's,
+        (&'static Hovered, &'static InventoryAccessorySlot, &'static Children),
+        (Without<InventoryOffhandSlot>, Without<InventoryUtilitySlot>),
     >,
     hover_overlay_query: Query<'w, 's, &'static mut Visibility, With<SlotHoverHighlight>>,
 }
@@ -3916,6 +4042,7 @@ fn handle_inventory_slot_interaction(
         mut catalog_slot_query,
         mut offhand_query,
         mut utility_query,
+        mut accessory_query,
         mut hover_overlay_query,
     } = slots;
 
@@ -4118,8 +4245,8 @@ fn handle_inventory_slot_interaction(
 
         if is_hovered
             && left_click
-            && held_item.voxel.is_none()
-            && player_inv.utility_slot.is_some()
+            && ((held_item.voxel.is_none() && player_inv.utility_slot.is_some())
+                || held_item.voxel == Some(Voxel::EquipQuiver))
         {
             any_interacted = true;
             let inv = &mut *player_inv;
@@ -4129,6 +4256,50 @@ fn handle_inventory_slot_interaction(
                 &mut inv.utility_count,
                 false,
             );
+        }
+    }
+
+    // 4b. Accessory Slots (Ring & Necklace)
+    for (hovered, acc_slot, children) in &mut accessory_query {
+        let is_hovered = hovered.get();
+        for child in children.iter() {
+            if let Ok(mut vis) = hover_overlay_query.get_mut(child) {
+                let target = if is_hovered {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+                if *vis != target {
+                    *vis = target;
+                }
+            }
+        }
+        let kind = acc_slot.0;
+        let current = match kind {
+            AccessorySlotKind::Necklace => player_inv.necklace_slot,
+            AccessorySlotKind::Ring => player_inv.ring_slot,
+        };
+        if is_hovered
+            && left_click
+            && ((held_item.voxel.is_none() && current.is_some())
+                || held_item.voxel.is_some_and(|v| kind.accepts(v)))
+        {
+            any_interacted = true;
+            let inv = &mut *player_inv;
+            match kind {
+                AccessorySlotKind::Necklace => interact_stack_slot(
+                    &mut held_item,
+                    &mut inv.necklace_slot,
+                    &mut inv.necklace_count,
+                    false,
+                ),
+                AccessorySlotKind::Ring => interact_stack_slot(
+                    &mut held_item,
+                    &mut inv.ring_slot,
+                    &mut inv.ring_count,
+                    false,
+                ),
+            }
         }
     }
 
@@ -4286,7 +4457,7 @@ fn sync_inventory_hotbar_icons(
             Without<InventoryUtilityPlaceholder>,
         ),
     >,
-    (mut offhand_placeholders, mut utility_placeholders): (
+    (mut offhand_placeholders, mut utility_placeholders, mut accessory_icons, mut accessory_placeholders): (
         Query<
             &mut Visibility,
             (
@@ -4296,6 +4467,8 @@ fn sync_inventory_hotbar_icons(
                 Without<InventoryOffhandIcon>,
                 Without<InventoryUtilityIcon>,
                 Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryIcon>,
+                Without<InventoryAccessoryPlaceholder>,
             ),
         >,
         Query<
@@ -4307,6 +4480,32 @@ fn sync_inventory_hotbar_icons(
                 Without<InventoryOffhandIcon>,
                 Without<InventoryUtilityIcon>,
                 Without<InventoryOffhandPlaceholder>,
+                Without<InventoryAccessoryIcon>,
+                Without<InventoryAccessoryPlaceholder>,
+            ),
+        >,
+        Query<
+            (&InventoryAccessoryIcon, &mut ImageNode, &mut Visibility),
+            (
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+                Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryPlaceholder>,
+            ),
+        >,
+        Query<
+            (&InventoryAccessoryPlaceholder, &mut Visibility),
+            (
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+                Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryIcon>,
             ),
         >,
     ),
@@ -4409,6 +4608,29 @@ fn sync_inventory_hotbar_icons(
         }
         for mut ph_vis in &mut utility_placeholders {
             *ph_vis = if player_inv.utility_slot.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
+        for (acc_icon, mut img, mut vis) in &mut accessory_icons {
+            let slot_voxel = match acc_icon.0 {
+                AccessorySlotKind::Necklace => player_inv.necklace_slot,
+                AccessorySlotKind::Ring => player_inv.ring_slot,
+            };
+            if let Some(voxel) = slot_voxel {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for (acc_ph, mut vis) in &mut accessory_placeholders {
+            let occupied = match acc_ph.0 {
+                AccessorySlotKind::Necklace => player_inv.necklace_slot.is_some(),
+                AccessorySlotKind::Ring => player_inv.ring_slot.is_some(),
+            };
+            *vis = if occupied {
                 Visibility::Hidden
             } else {
                 Visibility::Visible
@@ -4522,11 +4744,18 @@ fn update_inventory_tooltip(
     if hovered_text.is_none() {
         for (hovered, slot_tip) in &equip_slot_query {
             if hovered.get() {
-                hovered_text = Some(
+                let equipped = match slot_tip.loc_key {
+                    "inventory.slot.necklace" => player_inv.necklace_slot,
+                    "inventory.slot.ring" => player_inv.ring_slot,
+                    _ => None,
+                };
+                hovered_text = Some(if let Some(voxel) = equipped {
+                    get_label(voxel)
+                } else {
                     loc.as_ref()
                         .map_or(slot_tip.fallback, |l| l.t(slot_tip.loc_key))
-                        .to_string(),
-                );
+                        .to_string()
+                });
                 break;
             }
         }

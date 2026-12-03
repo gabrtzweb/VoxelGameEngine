@@ -315,6 +315,7 @@ fn edit_voxels(
             || v == Voxel::ItemBoneMeal
             || v == Voxel::ToolFireStarter
             || v == Voxel::ToolFlintHoe
+            || v.is_bucket()
             || crate::gameplay::crops::seed_to_crop(v).is_some()
     };
     let (active_place_voxel, using_offhand) = match selected.0 {
@@ -341,13 +342,28 @@ fn edit_voxels(
         };
         (edited, broken, prev_orient)
     } else if place_action
+        && place_just_pressed
+        && world.get_voxel(target.hit_voxel) == Some(Voxel::Globe)
+    {
+        // Right-clicking a placed Globe spins the planet 90 degrees
+        let (_, cur_orient) = world.get_shape(target.hit_voxel);
+        let next_orient = (cur_orient + 1) % 4;
+        world.set_shape(target.hit_voxel, BlockShape::Globe, next_orient);
+        modifications.record_shape(target.hit_voxel, BlockShape::Globe, next_orient);
+        commands.trigger(BlockPlaceEvent {
+            position: target.hit_voxel,
+            voxel: Voxel::Globe,
+        });
+        (vec![target.hit_voxel], None, 0)
+    } else if place_action
         && selected.0.is_none()
         && place_just_pressed
         && let Some(hit_voxel) = world.get_voxel(target.hit_voxel)
-        && !(*game_mode == GameMode::Survival && hit_voxel == Voxel::CampfireUnlit)
+        && !(*game_mode == GameMode::Survival
+            && matches!(hit_voxel, Voxel::CampfireUnlit | Voxel::Candle))
         && let Some(toggled) = hit_voxel.toggle_light_state()
     {
-        // Empty-hand right-click: toggle lamps; extinguish campfires; in Creative also light campfires
+        // Empty-hand right-click: toggle lamps; extinguish campfires/candles; in Creative also light them
         world.set_voxel(target.hit_voxel, toggled);
         modifications.record(target.hit_voxel, toggled);
         commands.trigger(BlockPlaceEvent {
@@ -367,6 +383,14 @@ fn edit_voxels(
                 voxel: Voxel::Campfire,
             });
             (vec![target.hit_voxel], None, 0)
+        } else if world.get_voxel(target.hit_voxel) == Some(Voxel::Candle) {
+            world.set_voxel(target.hit_voxel, Voxel::CandleLit);
+            modifications.record(target.hit_voxel, Voxel::CandleLit);
+            commands.trigger(BlockPlaceEvent {
+                position: target.hit_voxel,
+                voxel: Voxel::CandleLit,
+            });
+            (vec![target.hit_voxel], None, 0)
         } else if let Some(place_pos) = target.place_voxel
             && world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
             && world
@@ -382,6 +406,74 @@ fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_pos, BlockShape::CrossBillboard, 0);
                 modifications.record_shape(place_pos, BlockShape::CrossBillboard, 0);
+            }
+            (placed, None, 0)
+        } else {
+            return;
+        }
+    } else if place_action
+        && active_place_voxel.is_some_and(Voxel::is_bucket)
+    {
+        if !place_just_pressed {
+            return;
+        }
+        let bucket = active_place_voxel.unwrap();
+        if bucket.is_empty_bucket() {
+            // Scoop fluid source block (fluid_level == 0) into the empty bucket
+            if let Some(hit_fluid) = world.get_voxel(target.hit_voxel)
+                && hit_fluid.is_fluid()
+                && world.get_fluid_level(target.hit_voxel) == 0
+                && let Some(filled_bucket) = bucket.bucket_filled_with(hit_fluid)
+            {
+                world.set_voxel(target.hit_voxel, Voxel::Air);
+                world.set_fluid_level(target.hit_voxel, 0);
+                modifications.record(target.hit_voxel, Voxel::Air);
+                modifications.record_fluid_level(target.hit_voxel, 0);
+                if using_offhand {
+                    if let Some(ref mut inv) = player_inv {
+                        inv.offhand_slot = Some(filled_bucket);
+                        inv.offhand_count = 1;
+                    }
+                } else if let Some(ref mut hb) = hotbar {
+                    let slot = hb.active_slot;
+                    hb.slots[slot] = Some(filled_bucket);
+                    hb.counts[slot] = 1;
+                    selected.0 = Some(filled_bucket);
+                }
+                (vec![target.hit_voxel], None, 0)
+            } else {
+                return;
+            }
+        } else if let Some((fluid_voxel, empty_bucket)) = bucket.bucket_fluid() {
+            // Pour fluid source block at place_pos (replaces air or partial fluid flows)
+            let Some(place_pos) = target.place_voxel else {
+                return;
+            };
+            let existing = world.get_voxel(place_pos).unwrap_or(Voxel::Air);
+            if !existing.is_empty() && !existing.is_fluid() {
+                return;
+            }
+            let placed = place_block(&mut world, &mut modifications, place_pos, fluid_voxel);
+            if !placed.is_empty() {
+                world.set_fluid_level(place_pos, 0);
+                modifications.record_fluid_level(place_pos, 0);
+                commands.trigger(BlockPlaceEvent {
+                    position: place_pos,
+                    voxel: fluid_voxel,
+                });
+                if *game_mode == GameMode::Survival {
+                    if using_offhand {
+                        if let Some(ref mut inv) = player_inv {
+                            inv.offhand_slot = Some(empty_bucket);
+                            inv.offhand_count = 1;
+                        }
+                    } else if let Some(ref mut hb) = hotbar {
+                        let slot = hb.active_slot;
+                        hb.slots[slot] = Some(empty_bucket);
+                        hb.counts[slot] = 1;
+                        selected.0 = Some(empty_bucket);
+                    }
+                }
             }
             (placed, None, 0)
         } else {

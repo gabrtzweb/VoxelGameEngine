@@ -377,6 +377,9 @@ impl Chunk {
                         | BlockShape::Campfire
                         | BlockShape::Carpet
                         | BlockShape::Nest
+                        | BlockShape::FlowerPot
+                        | BlockShape::Globe
+                        | BlockShape::Candle
                 )
             }) {
                 self.shapes.remove(&index);

@@ -58,17 +58,21 @@ pub enum JournalTab {
     Biomes,
     Bestiary,
     Flora,
+    Agriculture,
     Blocks,
+    Decorations,
     Items,
     Statistics,
 }
 
 impl JournalTab {
-    const COMPENDIUM_TABS: [Self; 5] = [
+    const COMPENDIUM_TABS: [Self; 7] = [
         Self::Biomes,
         Self::Bestiary,
         Self::Flora,
+        Self::Agriculture,
         Self::Blocks,
+        Self::Decorations,
         Self::Items,
     ];
 
@@ -77,7 +81,9 @@ impl JournalTab {
             Self::Biomes => "journal.tab.biomes",
             Self::Bestiary => "journal.tab.bestiary",
             Self::Flora => "journal.tab.flora",
+            Self::Agriculture => "journal.tab.agriculture",
             Self::Blocks => "journal.tab.blocks",
+            Self::Decorations => "journal.tab.decorations",
             Self::Items => "journal.tab.items",
             Self::Statistics => "journal.tab.statistics",
         }
@@ -87,8 +93,10 @@ impl JournalTab {
         match self {
             Self::Biomes => "Biomes & Regions",
             Self::Bestiary => "Bestiary & Races",
-            Self::Flora => "Flora & Agriculture",
+            Self::Flora => "Flora & Nature",
+            Self::Agriculture => "Food & Agriculture",
             Self::Blocks => "Blocks & Minerals",
+            Self::Decorations => "Decorations & Utility",
             Self::Items => "Items & Equipment",
             Self::Statistics => "Statistics",
         }
@@ -394,73 +402,179 @@ fn voxel_matches_journal_tab(tab: JournalTab, voxel: Voxel) -> bool {
     voxel_journal_subcategory(tab, voxel).is_some()
 }
 
-fn voxel_journal_subcategory(tab: JournalTab, voxel: Voxel) -> Option<&'static str> {
+fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
     let id = voxel.id();
     let tex = voxel.texture_name().unwrap_or("");
-    match tab {
-        JournalTab::Flora => {
-            if CreativeCategory::Organics.matches(voxel) {
-                Some("journal.flora_cat.organics")
-            } else if CreativeCategory::Vegetation.matches(voxel) {
-                if tex.starts_with("fungi_") || id.contains("fungi") || id.contains("mushroom") {
-                    Some("journal.flora_cat.mushrooms")
-                } else if tex.starts_with("aqua_")
-                    || id.contains("coral")
-                    || id.contains("kelp")
-                    || id.contains("seagrass")
-                    || id.contains("algae")
-                {
-                    Some("journal.flora_cat.aquatic")
-                } else {
-                    Some("journal.flora_cat.plants")
-                }
-            } else {
-                None
-            }
-        }
-        JournalTab::Blocks => {
-            if CreativeCategory::Ores.matches(voxel) {
-                Some("journal.blocks_cat.ores")
-            } else if CreativeCategory::Trees.matches(voxel) {
-                Some("journal.blocks_cat.timber")
-            } else if CreativeCategory::Soils.matches(voxel) {
-                Some("journal.blocks_cat.soils")
-            } else if CreativeCategory::Rocks.matches(voxel) {
-                Some("journal.blocks_cat.rocks")
-            } else {
-                None
-            }
-        }
-        JournalTab::Items => {
-            if CreativeCategory::Lighting.matches(voxel) {
-                Some("journal.items_cat.lighting")
-            } else if CreativeCategory::Decorations.matches(voxel) {
-                Some("journal.items_cat.decorations")
-            } else {
-                None
-            }
-        }
-        _ => None,
+
+    // 1. Food & Agriculture (seeds, drinks, foods/ingredients, wild crops)
+    if id.ends_with("_seeds") {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.seeds"));
     }
+    if id.starts_with("drink_") {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.drinks"));
+    }
+    if id.starts_with("food_")
+        || matches!(
+            voxel,
+            Voxel::ItemWheat
+                | Voxel::ItemBarley
+                | Voxel::ItemRice
+                | Voxel::ItemCorn
+                | Voxel::ItemCarrot
+                | Voxel::ItemPotato
+                | Voxel::ItemBeetroot
+                | Voxel::ItemOnion
+                | Voxel::ItemGarlicBulb
+                | Voxel::ItemCabbage
+                | Voxel::ItemLettuce
+                | Voxel::ItemPepper
+                | Voxel::ItemTomato
+                | Voxel::ItemCoffeeBerries
+                | Voxel::ItemCoffeeBeans
+                | Voxel::ItemMelonSlice
+                | Voxel::ItemPumpkinSlice
+                | Voxel::ItemSugar
+                | Voxel::ItemCocoaBeans
+                | Voxel::ItemCoconut
+        )
+    {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.foods"));
+    }
+    if id.starts_with("wild_")
+        || matches!(
+            voxel,
+            Voxel::MelonBlock
+                | Voxel::PumpkinBlock
+                | Voxel::ItemSugarCane
+                | Voxel::DropRicePanicle
+        )
+    {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.crops"));
+    }
+
+    // 2. Items & Equipment (pure items: tools, buckets, jewelry, gear, craft materials, world drops)
+    if id.starts_with("tool_") {
+        return Some((JournalTab::Items, "journal.items_cat.tools"));
+    }
+    if voxel.is_ring() || voxel.is_necklace() {
+        return Some((JournalTab::Items, "journal.items_cat.jewelry"));
+    }
+    if id.starts_with("equip_") {
+        return Some((JournalTab::Items, "journal.items_cat.accessories"));
+    }
+    if id.starts_with("craft_")
+        || matches!(
+            voxel,
+            Voxel::ItemFlintShard | Voxel::ItemPlantString | Voxel::ItemBoneMeal
+        )
+    {
+        return Some((JournalTab::Items, "journal.items_cat.crafting"));
+    }
+    if id.starts_with("drop_") || matches!(voxel, Voxel::ItemPlantFiber | Voxel::ItemStick) {
+        return Some((JournalTab::Items, "journal.items_cat.drops"));
+    }
+
+    // 3. Decorations & Utility (lighting, fire, containers, crafted building blocks)
+    if tex.starts_with("emit_")
+        || matches!(
+            voxel,
+            Voxel::Campfire | Voxel::CampfireUnlit | Voxel::Candle | Voxel::CandleLit | Voxel::ElementFire
+        )
+    {
+        return Some((JournalTab::Decorations, "journal.deco_cat.lighting"));
+    }
+    if tex.starts_with("util_") {
+        return Some((JournalTab::Decorations, "journal.deco_cat.storage"));
+    }
+    if tex.starts_with("deco_") && !id.starts_with("path_") {
+        return Some((JournalTab::Decorations, "journal.deco_cat.building"));
+    }
+
+    // 4. Blocks & Minerals (ice & liquids, ores/gems/crystals, timber, soils, rocks)
+    if tex.starts_with("frost_") || tex.starts_with("liquid_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.liquids"));
+    }
+    if id.starts_with("ore_") || id.starts_with("gem_") || id.starts_with("crystal_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.ores"));
+    }
+    if tex.starts_with("tree_") || id == "stick_pile" {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.timber"));
+    }
+    if (tex.starts_with("soil_") && !id.ends_with("_burrow")) || id.starts_with("path_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.soils"));
+    }
+    if tex.starts_with("rock_")
+        || tex.starts_with("cave_")
+        || id.starts_with("pebble_")
+        || id.starts_with("dripstone_")
+        || id.starts_with("speleothem_")
+        || id.starts_with("fossil_")
+    {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.rocks"));
+    }
+
+    // 5. Flora & Nature (organics, mushrooms, aquatic flora, wild vegetation & flowers)
+    if tex.starts_with("bio_")
+        || tex.starts_with("organic_")
+        || tex.starts_with("nest_")
+        || id.ends_with("_burrow")
+    {
+        return Some((JournalTab::Flora, "journal.flora_cat.organics"));
+    }
+    if tex.starts_with("fungi_") || id.contains("fungi") || id.contains("mushroom") {
+        return Some((JournalTab::Flora, "journal.flora_cat.mushrooms"));
+    }
+    if tex.starts_with("aqua_")
+        || id.contains("coral")
+        || id.contains("kelp")
+        || id.contains("seagrass")
+        || id.contains("algae")
+    {
+        return Some((JournalTab::Flora, "journal.flora_cat.aquatic"));
+    }
+    if tex.starts_with("vege_") || tex.starts_with("flower_") || id.starts_with("moss_") {
+        return Some((JournalTab::Flora, "journal.flora_cat.plants"));
+    }
+
+    None
+}
+
+fn voxel_journal_subcategory(tab: JournalTab, voxel: Voxel) -> Option<&'static str> {
+    classify_journal_voxel(voxel).and_then(|(t, sub)| (t == tab).then_some(sub))
 }
 
 fn journal_subcategories_for(tab: JournalTab) -> &'static [(&'static str, &'static str)] {
     match tab {
         JournalTab::Flora => &[
-            ("journal.flora_cat.plants", "Plants & Crops"),
+            ("journal.flora_cat.plants", "Wild Flora & Flowers"),
             ("journal.flora_cat.mushrooms", "Fungi & Mushrooms"),
             ("journal.flora_cat.aquatic", "Aquatic Flora & Corals"),
             ("journal.flora_cat.organics", "Organics & Nests"),
+        ],
+        JournalTab::Agriculture => &[
+            ("journal.agri_cat.crops", "Crops & Wild Plants"),
+            ("journal.agri_cat.seeds", "Seeds"),
+            ("journal.agri_cat.foods", "Food & Ingredients"),
+            ("journal.agri_cat.drinks", "Drinks"),
         ],
         JournalTab::Blocks => &[
             ("journal.blocks_cat.rocks", "Rocks & Stone"),
             ("journal.blocks_cat.soils", "Soils & Sands"),
             ("journal.blocks_cat.ores", "Ores, Gems & Crystals"),
             ("journal.blocks_cat.timber", "Logs & Timber"),
+            ("journal.blocks_cat.liquids", "Ice & Liquids"),
+        ],
+        JournalTab::Decorations => &[
+            ("journal.deco_cat.lighting", "Lighting & Fire"),
+            ("journal.deco_cat.storage", "Storage & Utility"),
+            ("journal.deco_cat.building", "Building & Decorations"),
         ],
         JournalTab::Items => &[
-            ("journal.items_cat.lighting", "Lighting & Fire"),
-            ("journal.items_cat.decorations", "Decorations & Containers"),
+            ("journal.items_cat.tools", "Tools & Buckets"),
+            ("journal.items_cat.jewelry", "Rings & Necklaces"),
+            ("journal.items_cat.accessories", "Accessories & Gear"),
+            ("journal.items_cat.crafting", "Crafting Materials"),
+            ("journal.items_cat.drops", "World & Creature Drops"),
         ],
         _ => &[],
     }
@@ -1438,22 +1552,32 @@ fn spawn_journal_menu(
                             });
                         });
 
-                        // 3. Live Discovered Catalogs: Flora, Blocks & Minerals, Items & Equipment
+                        // 3. Live Discovered Catalogs: Flora, Agriculture, Blocks, Decorations, Items
                         let catalog_tabs = [
                             (
                                 JournalTab::Flora,
                                 "journal.flora.subtitle",
-                                "Plants, crops, mushrooms, and wild flora collected or placed in your inventory.",
+                                "Wild flora, flowers, mushrooms, aquatic plants, and organic nests discovered so far.",
+                            ),
+                            (
+                                JournalTab::Agriculture,
+                                "journal.agriculture.subtitle",
+                                "Crops, seeds, ingredients, foods, and drinks discovered so far.",
                             ),
                             (
                                 JournalTab::Blocks,
                                 "journal.blocks.subtitle",
-                                "Rocks, soils, ores, gems, and timber collected or placed in your inventory.",
+                                "Rocks, soils, ores, gems, timber, ice, and liquids discovered so far.",
+                            ),
+                            (
+                                JournalTab::Decorations,
+                                "journal.decorations.subtitle",
+                                "Lighting, containers, furniture, and crafted building blocks discovered so far.",
                             ),
                             (
                                 JournalTab::Items,
                                 "journal.items.subtitle",
-                                "Torches, lanterns, campfires, tools, and crafted decorations discovered so far.",
+                                "Tools, buckets, rings, necklaces, crafting materials, and world drops discovered so far.",
                             ),
                         ];
 

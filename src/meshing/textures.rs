@@ -465,6 +465,12 @@ pub fn build_voxel_texture_array_with_resolution(
     );
 
     for &voxel in &Voxel::ALL {
+        // Inventory-only items (drops, crafts, tools, equipment, foods, seeds) are never
+        // meshed as world blocks and use 2D sprites from assets/textures/items/ instead.
+        if voxel.is_inventory_only_item() {
+            continue;
+        }
+
         let backup_tex = voxel.backup_texture_name();
 
         let Some(base_name) = voxel.texture_name() else {

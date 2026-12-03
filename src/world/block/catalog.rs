@@ -213,6 +213,8 @@ impl Voxel {
             Self::EmitLampRedOff => Some("emit_lamp_red_top"),
             Self::Campfire => Some("deco_campfire_lit"),
             Self::CampfireUnlit => Some("deco_campfire"),
+            Self::FlowerPot => Some("soil_loam_dirt"),
+            Self::Globe => Some("deco_globe_ball_a"),
             Self::VegeCactus => Some("vege_cactus_top"),
             _ => None,
         }
@@ -267,6 +269,8 @@ impl Voxel {
             Self::EmitLampRedOff => Some("emit_lamp_red_bot"),
             Self::Campfire => Some("deco_campfire_fire"),
             Self::CampfireUnlit => Some("deco_campfire"),
+            Self::Globe => Some("deco_globe_ball_b"),
+            Self::Candle | Self::CandleLit => Some("element_fire"),
 
             Self::CalicheGrass => Some("soil_caliche_dirt"),
             Self::LateriteGrass => Some("soil_laterite_dirt"),
@@ -387,6 +391,12 @@ impl Voxel {
             BlockShape::HangingFruit
         } else if self.is_campfire() {
             BlockShape::Campfire
+        } else if self == Self::FlowerPot {
+            BlockShape::FlowerPot
+        } else if self == Self::Globe {
+            BlockShape::Globe
+        } else if matches!(self, Self::Candle | Self::CandleLit) {
+            BlockShape::Candle
         } else if self.is_carpet() {
             BlockShape::Carpet
         } else if self.is_speleothem_const() {
@@ -417,6 +427,10 @@ impl Voxel {
                     | Self::WaspNest
                     | Self::SpiderEgg
                     | Self::SilkCocoon
+                    | Self::FlowerPot
+                    | Self::Globe
+                    | Self::Candle
+                    | Self::CandleLit
             )
     }
 

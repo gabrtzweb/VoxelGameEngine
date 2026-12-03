@@ -748,16 +748,215 @@ pub enum Voxel {
     HoneyBlock = 726,
     Ceramic = 727,
     LiquidMilk = 728,
+    // Decorative 3D Blocks
+    FlowerPot = 729,
+    Globe = 730,
+    Candle = 731,
+    CandleLit = 732,
+    // Tools & Buckets
+    ToolFlintSpear = 733,
+    ToolCeramicBucketEmpty = 734,
+    ToolCeramicBucketWater = 735,
+    ToolCeramicBucketSpringWater = 736,
+    ToolCeramicBucketMilk = 737,
+    ToolCeramicBucketBlood = 738,
+    ToolIronBucketEmpty = 739,
+    ToolIronBucketWater = 740,
+    ToolIronBucketSpringWater = 741,
+    ToolIronBucketMilk = 742,
+    ToolIronBucketLava = 743,
+    ToolIronBucketCoreMagma = 744,
+    ToolIronBucketMolten = 745,
+    ToolIronBucketAcid = 746,
+    ToolIronBucketBlood = 747,
+    ToolIronBucketOoze = 748,
+    ToolIronBucketSludge = 749,
+    ToolIronBucketTar = 750,
+    // Crafting Materials
+    CraftBook = 751,
+    CraftString = 752,
+    CraftStraw = 753,
+    CraftRope = 754,
+    CraftPaper = 755,
+    CraftCeramic = 756,
+    CraftClayBrickBlue = 757,
+    CraftClayBrickRed = 758,
+    CraftClayBrickWhite = 759,
+    CraftClayBrickYellow = 760,
+    // World & Creature Drops
+    DropClayClumpBlue = 761,
+    DropClayClumpRed = 762,
+    DropClayClumpWhite = 763,
+    DropClayClumpYellow = 764,
+    DropSandCommon = 765,
+    DropSandDune = 766,
+    DropSandRed = 767,
+    DropSandWhite = 768,
+    DropSandPink = 769,
+    DropSandBlack = 770,
+    DropKelp = 771,
+    DropBullKelp = 772,
+    DropSlimeClump = 773,
+    DropJellyClump = 774,
+    DropHoneyClump = 775,
+    DropBone = 776,
+    DropFeather = 777,
+    DropLeather = 778,
+    DropRabbitHide = 779,
+    DropRabbitFoot = 780,
+    DropRicePanicle = 781,
+    DropNautilusShell = 782,
+    DropMossClump = 783,
+    DropTallow = 784,
+    DropHoneycomb = 785,
+    EquipQuiver = 786,
+    // Mineral & Ore Crafts
+    CraftCharcoal = 787,
+    CraftCopperIngot = 788,
+    CraftIronIngot = 789,
+    CraftSilverIngot = 790,
+    CraftGoldIngot = 791,
+    CraftSulfurPowder = 792,
+    CraftUraniumRod = 793,
+    // Raw Ore, Gem, Crystal Shard & Mud Drops
+    DropRawCoal = 794,
+    DropRawCopper = 795,
+    DropRawIron = 796,
+    DropRawSilver = 797,
+    DropRawGold = 798,
+    DropRawSulfur = 799,
+    DropRawUranium = 800,
+    DropGemDiamond = 801,
+    DropGemEmerald = 802,
+    DropGemJade = 803,
+    DropGemRuby = 804,
+    DropGemSapphire = 805,
+    DropGemTopaz = 806,
+    DropCrystalAmethystShard = 807,
+    DropCrystalAquamarineShard = 808,
+    DropCrystalCitrineShard = 809,
+    DropCrystalFluoriteShard = 810,
+    DropCrystalPinkSaltShard = 811,
+    DropCrystalSeleniteShard = 812,
+    DropMudClumpLoam = 813,
+    DropMudClumpPeat = 814,
+    DropMudClumpSilt = 815,
+    // Rings (4 base metals + 12 gem/crystal)
+    EquipRingCopper = 816,
+    EquipRingIron = 817,
+    EquipRingSilver = 818,
+    EquipRingGold = 819,
+    EquipRingSapphire = 820,
+    EquipRingCitrine = 821,
+    EquipRingJade = 822,
+    EquipRingDiamond = 823,
+    EquipRingAmethyst = 824,
+    EquipRingFluorite = 825,
+    EquipRingAquamarine = 826,
+    EquipRingSelenite = 827,
+    EquipRingPinkSalt = 828,
+    EquipRingEmerald = 829,
+    EquipRingRuby = 830,
+    EquipRingTopaz = 831,
+    // Necklaces (4 base metals + 12 gem/crystal)
+    EquipNecklaceCopper = 832,
+    EquipNecklaceIron = 833,
+    EquipNecklaceSilver = 834,
+    EquipNecklaceGold = 835,
+    EquipNecklaceSapphire = 836,
+    EquipNecklaceCitrine = 837,
+    EquipNecklaceJade = 838,
+    EquipNecklaceDiamond = 839,
+    EquipNecklaceAmethyst = 840,
+    EquipNecklaceFluorite = 841,
+    EquipNecklaceAquamarine = 842,
+    EquipNecklaceSelenite = 843,
+    EquipNecklacePinkSalt = 844,
+    EquipNecklaceEmerald = 845,
+    EquipNecklaceRuby = 846,
+    EquipNecklaceTopaz = 847,
+    // Wild Berry Bushes (placeable cross-billboard blocks)
+    WildSweetBerries = 848,
+    WildBlueBerries = 849,
+    // Kitchen Containers
+    CraftBowl = 850,
+    CraftGlassBottle = 851,
+    // Drinks
+    DrinkAppleCider = 852,
+    DrinkBerryJuice = 853,
+    DrinkCoconutWater = 854,
+    DrinkCoffee = 855,
+    DrinkHerbalTea = 856,
+    DrinkHoneyBottle = 857,
+    DrinkHotCocoa = 858,
+    DrinkMelonJuice = 859,
+    DrinkMilkBottle = 860,
+    DrinkWaterBottle = 861,
+    // Foods & Dishes
+    FoodApple = 862,
+    FoodApplePie = 863,
+    FoodApplePieSlice = 864,
+    FoodBacon = 865,
+    FoodBaconAndEggs = 866,
+    FoodBaconCooked = 867,
+    FoodBakedPotato = 868,
+    FoodBeef = 869,
+    FoodBeefCooked = 870,
+    FoodBeetrootSoup = 871,
+    FoodBlueBerries = 872,
+    FoodBread = 873,
+    FoodCake = 874,
+    FoodCakeSlice = 875,
+    FoodChicken = 876,
+    FoodChickenCooked = 877,
+    FoodChickenCuts = 878,
+    FoodChickenCutsCooked = 879,
+    FoodCod = 880,
+    FoodCodCooked = 881,
+    FoodCookedRice = 882,
+    FoodCookie = 883,
+    FoodEgg = 884,
+    FoodFriedEgg = 885,
+    FoodFriedRice = 886,
+    FoodFruitSalad = 887,
+    FoodGarlicBread = 888,
+    FoodHam = 889,
+    FoodHamSmoked = 890,
+    FoodMixedSalad = 891,
+    FoodMushroomStew = 892,
+    FoodMutton = 893,
+    FoodMuttonChops = 894,
+    FoodMuttonChopsCooked = 895,
+    FoodMuttonCooked = 896,
+    FoodPancake = 897,
+    FoodPorkchop = 898,
+    FoodPorkchopCooked = 899,
+    FoodPufferfish = 900,
+    FoodRabbit = 901,
+    FoodRabbitCooked = 902,
+    FoodRoastedCorn = 903,
+    FoodRottenFlesh = 904,
+    FoodSalmon = 905,
+    FoodSalmonCooked = 906,
+    FoodSalmonRoll = 907,
+    FoodSalmonSlice = 908,
+    FoodStuffedPumpkin = 909,
+    FoodSweetBerries = 910,
+    FoodSweetBerryCheesecake = 911,
+    FoodSweetBerryCheesecakeSlice = 912,
+    FoodTropicalFish = 913,
+    FoodVegetableSoup = 914,
+    FoodWheatDough = 915,
 }
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=728).
-    pub const ALL: [Voxel; 726] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=915).
+    pub const ALL: [Voxel; 913] = generate_all_voxels();
 
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 728 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 728.
+        if val <= 915 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 915.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -783,6 +982,7 @@ impl Voxel {
                 | Self::EmitLampRedOff
                 | Self::EmitLampWarmOff
                 | Self::CampfireUnlit
+                | Self::CandleLit
                 | Self::TreeCharredLogLit
                 | Self::TreeCharredBarkLit
                 | Self::TreeCharredPlanksLit
@@ -803,6 +1003,8 @@ impl Voxel {
             Self::EmitLampWarmOff => Some(Self::EmitLampWarm),
             Self::Campfire => Some(Self::CampfireUnlit),
             Self::CampfireUnlit => Some(Self::Campfire),
+            Self::Candle => Some(Self::CandleLit),
+            Self::CandleLit => Some(Self::Candle),
             Self::TreeCharredLog => Some(Self::TreeCharredLogLit),
             Self::TreeCharredLogLit => Some(Self::TreeCharredLog),
             Self::TreeCharredBark => Some(Self::TreeCharredBarkLit),
@@ -822,11 +1024,103 @@ impl Voxel {
             Self::EmitLampRedOff => Self::EmitLampRed,
             Self::EmitLampWarmOff => Self::EmitLampWarm,
             Self::CampfireUnlit => Self::Campfire,
+            Self::CandleLit => Self::Candle,
             Self::TreeCharredLogLit => Self::TreeCharredLog,
             Self::TreeCharredBarkLit => Self::TreeCharredBark,
             Self::TreeCharredPlanksLit => Self::TreeCharredPlanks,
             _ => self,
         }
+    }
+
+    #[inline(always)]
+    pub const fn is_empty_bucket(self) -> bool {
+        matches!(
+            self,
+            Self::ToolCeramicBucketEmpty | Self::ToolIronBucketEmpty
+        )
+    }
+
+    /// Maps an empty ceramic or iron bucket + a target fluid voxel to the corresponding filled bucket.
+    #[inline(always)]
+    pub const fn bucket_filled_with(self, fluid: Self) -> Option<Self> {
+        match (self, fluid) {
+            // Ceramic bucket: cold / safe / organic liquids only
+            (Self::ToolCeramicBucketEmpty, Self::LiquidWater | Self::WaterOccupied) => {
+                Some(Self::ToolCeramicBucketWater)
+            }
+            (Self::ToolCeramicBucketEmpty, Self::LiquidSpringWater) => {
+                Some(Self::ToolCeramicBucketSpringWater)
+            }
+            (Self::ToolCeramicBucketEmpty, Self::LiquidMilk) => Some(Self::ToolCeramicBucketMilk),
+            (Self::ToolCeramicBucketEmpty, Self::LiquidBlood) => {
+                Some(Self::ToolCeramicBucketBlood)
+            }
+            // Iron bucket: all 11 liquids
+            (Self::ToolIronBucketEmpty, Self::LiquidWater | Self::WaterOccupied) => {
+                Some(Self::ToolIronBucketWater)
+            }
+            (Self::ToolIronBucketEmpty, Self::LiquidSpringWater) => {
+                Some(Self::ToolIronBucketSpringWater)
+            }
+            (Self::ToolIronBucketEmpty, Self::LiquidMilk) => Some(Self::ToolIronBucketMilk),
+            (Self::ToolIronBucketEmpty, Self::LiquidLava) => Some(Self::ToolIronBucketLava),
+            (Self::ToolIronBucketEmpty, Self::LiquidCoreMagma) => {
+                Some(Self::ToolIronBucketCoreMagma)
+            }
+            (Self::ToolIronBucketEmpty, Self::LiquidMolten) => Some(Self::ToolIronBucketMolten),
+            (Self::ToolIronBucketEmpty, Self::LiquidAcid) => Some(Self::ToolIronBucketAcid),
+            (Self::ToolIronBucketEmpty, Self::LiquidBlood) => Some(Self::ToolIronBucketBlood),
+            (Self::ToolIronBucketEmpty, Self::LiquidOoze) => Some(Self::ToolIronBucketOoze),
+            (Self::ToolIronBucketEmpty, Self::LiquidSludge) => Some(Self::ToolIronBucketSludge),
+            (Self::ToolIronBucketEmpty, Self::LiquidTar) => Some(Self::ToolIronBucketTar),
+            _ => None,
+        }
+    }
+
+    /// For a filled bucket, returns `(fluid_to_place, empty_bucket_to_return)`.
+    #[inline(always)]
+    pub const fn bucket_fluid(self) -> Option<(Self, Self)> {
+        match self {
+            Self::ToolCeramicBucketWater => Some((Self::LiquidWater, Self::ToolCeramicBucketEmpty)),
+            Self::ToolCeramicBucketSpringWater => {
+                Some((Self::LiquidSpringWater, Self::ToolCeramicBucketEmpty))
+            }
+            Self::ToolCeramicBucketMilk => Some((Self::LiquidMilk, Self::ToolCeramicBucketEmpty)),
+            Self::ToolCeramicBucketBlood => Some((Self::LiquidBlood, Self::ToolCeramicBucketEmpty)),
+            Self::ToolIronBucketWater => Some((Self::LiquidWater, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketSpringWater => {
+                Some((Self::LiquidSpringWater, Self::ToolIronBucketEmpty))
+            }
+            Self::ToolIronBucketMilk => Some((Self::LiquidMilk, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketLava => Some((Self::LiquidLava, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketCoreMagma => {
+                Some((Self::LiquidCoreMagma, Self::ToolIronBucketEmpty))
+            }
+            Self::ToolIronBucketMolten => Some((Self::LiquidMolten, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketAcid => Some((Self::LiquidAcid, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketBlood => Some((Self::LiquidBlood, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketOoze => Some((Self::LiquidOoze, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketSludge => Some((Self::LiquidSludge, Self::ToolIronBucketEmpty)),
+            Self::ToolIronBucketTar => Some((Self::LiquidTar, Self::ToolIronBucketEmpty)),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn is_bucket(self) -> bool {
+        self.is_empty_bucket() || self.bucket_fluid().is_some()
+    }
+
+    #[inline(always)]
+    pub const fn is_ring(self) -> bool {
+        let id = self as u16;
+        id >= Self::EquipRingCopper as u16 && id <= Self::EquipRingTopaz as u16
+    }
+
+    #[inline(always)]
+    pub const fn is_necklace(self) -> bool {
+        let id = self as u16;
+        id >= Self::EquipNecklaceCopper as u16 && id <= Self::EquipNecklaceTopaz as u16
     }
 
     #[inline(always)]
@@ -1014,11 +1308,11 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 726] {
-    let mut arr = [Voxel::Air; 726];
+const fn generate_all_voxels() -> [Voxel; 913] {
+    let mut arr = [Voxel::Air; 913];
     let mut i = 0;
     while i < arr.len() {
-        // Active gameplay blocks start at discriminant 3 (indices 3..=728)
+        // Active gameplay blocks start at discriminant 3 (indices 3..=915)
         let id = (i + 3) as u16;
         arr[i] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
         i += 1;
@@ -1027,5 +1321,5 @@ const fn generate_all_voxels() -> [Voxel; 726] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 728);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 915);
 };

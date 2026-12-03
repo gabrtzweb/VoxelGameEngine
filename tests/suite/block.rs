@@ -105,7 +105,7 @@ fn test_axis_aligned_pillar_properties() {
 
 #[test]
 fn test_voxel_discriminants_continuity() {
-    for id in 0..=728u16 {
+    for id in 0..=915u16 {
         let maybe_voxel = Voxel::from_u16(id);
         assert!(
             maybe_voxel.is_some(),
@@ -113,10 +113,10 @@ fn test_voxel_discriminants_continuity() {
         );
         assert_eq!(maybe_voxel.unwrap() as u16, id);
     }
-    assert_eq!(Voxel::from_u16(729), None);
+    assert_eq!(Voxel::from_u16(916), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 726);
+    assert_eq!(Voxel::ALL.len(), 913);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
@@ -124,6 +124,17 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::ALL[723], Voxel::HoneyBlock);
     assert_eq!(Voxel::ALL[724], Voxel::Ceramic);
     assert_eq!(Voxel::ALL[725], Voxel::LiquidMilk);
+    assert_eq!(Voxel::ALL[726], Voxel::FlowerPot);
+    assert_eq!(Voxel::ALL[778], Voxel::DropRicePanicle);
+    assert_eq!(Voxel::ALL[783], Voxel::EquipQuiver);
+    assert_eq!(Voxel::ALL[844], Voxel::EquipNecklaceTopaz);
+    assert_eq!(Voxel::ALL[912], Voxel::FoodWheatDough);
+
+    assert!(Voxel::WildSweetBerries.is_cross_billboard());
+    assert!(!Voxel::WildSweetBerries.is_inventory_only_item());
+    assert!(Voxel::WildBlueBerries.is_cross_billboard());
+    assert!(!Voxel::WildBlueBerries.is_inventory_only_item());
+    assert!(Voxel::FoodApple.is_inventory_only_item());
 
     // Deco path connected texture priority sits strictly above soils and below grass/snow
     for path in [
@@ -156,9 +167,13 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 22);
+    assert_eq!(BlockShape::all().len(), 25);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
+    assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);
+    assert_eq!(Voxel::Globe.default_shape(), BlockShape::Globe);
+    assert_eq!(Voxel::Candle.default_shape(), BlockShape::Candle);
+    assert_eq!(Voxel::CandleLit.default_shape(), BlockShape::Candle);
     assert_eq!(Voxel::Campfire.default_shape(), BlockShape::Campfire);
     assert!(Voxel::Campfire.is_shape_locked());
     assert_eq!(Voxel::MossCarpet.default_shape(), BlockShape::Carpet);

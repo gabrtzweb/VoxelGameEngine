@@ -316,6 +316,44 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
+        if shape == BlockShape::FlowerPot {
+            let (dirt_layer, _) =
+                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
+            fixtures::mesh_flower_pot(buffers, fx, fy, fz, side_layer, dirt_layer);
+            continue;
+        }
+        if shape == BlockShape::Globe {
+            let (ball_a_layer, _) =
+                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
+            let (ball_b_layer, _) =
+                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::NegativeY);
+            fixtures::mesh_globe(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                ball_a_layer,
+                ball_b_layer,
+            );
+            continue;
+        }
+        if shape == BlockShape::Candle {
+            let (fire_layer, fire_frames) =
+                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::NegativeY);
+            fixtures::mesh_candle(
+                buffers,
+                fx,
+                fy,
+                fz,
+                voxel == Voxel::CandleLit,
+                side_layer,
+                fire_layer,
+                fire_frames,
+            );
+            continue;
+        }
         if voxel.is_speleothem() || shape == BlockShape::Speleothem {
             let (dir, piece) = determine_speleothem_part(world, world_voxel, voxel);
             let layer = if let Some(layers) = textures.get_speleothem_layers(voxel) {
@@ -528,7 +566,10 @@ pub fn mesh_shaped_voxels(
             | BlockShape::StickPile
             | BlockShape::CocoaPod
             | BlockShape::HangingFruit
-            | BlockShape::Campfire => unreachable!(),
+            | BlockShape::Campfire
+            | BlockShape::FlowerPot
+            | BlockShape::Globe
+            | BlockShape::Candle => unreachable!(),
             BlockShape::Full
             | BlockShape::Column
             | BlockShape::Cocoon

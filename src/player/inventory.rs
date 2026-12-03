@@ -16,6 +16,10 @@ pub struct PlayerInventory {
     pub offhand_count: u16,
     pub utility_slot: Option<Voxel>,
     pub utility_count: u16,
+    pub ring_slot: Option<Voxel>,
+    pub ring_count: u16,
+    pub necklace_slot: Option<Voxel>,
+    pub necklace_count: u16,
     #[allow(dead_code)]
     pub armor_slots: [Option<Voxel>; 6],
 }
@@ -30,6 +34,10 @@ impl Default for PlayerInventory {
             offhand_count: 0,
             utility_slot: None,
             utility_count: 0,
+            ring_slot: None,
+            ring_count: 0,
+            necklace_slot: None,
+            necklace_count: 0,
             armor_slots: [None; 6],
         }
     }

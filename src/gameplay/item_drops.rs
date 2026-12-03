@@ -341,6 +341,9 @@ pub fn create_voxel_item_mesh(
     let (scale_x, scale_y, scale_z) = match shape {
         BlockShape::Slab => (1.0, 0.5, 1.0),
         BlockShape::Nest => (1.0, 0.25, 1.0),
+        BlockShape::FlowerPot => (0.55, 0.55, 0.55),
+        BlockShape::Globe => (0.75, 0.85, 0.75),
+        BlockShape::Candle => (0.35, 0.55, 0.35),
         BlockShape::Torch | BlockShape::Speleothem => (0.28, 0.85, 0.28),
         BlockShape::Column | BlockShape::Bamboo => (0.45, 1.0, 0.45),
         BlockShape::FlatPad | BlockShape::WallDecal | BlockShape::Carpet => (1.0, 0.20, 1.0),
@@ -597,13 +600,18 @@ fn handle_block_break_spawn_drop(
             event.voxel
         };
 
-    // Vegetation blocks drop Plant Fiber unless harvested directly with Shears
+    // Vegetation blocks drop Plant Fiber unless harvested directly with Shears;
+    // Tree leaves drop sticks/apples (or nothing) unless harvested directly with Shears.
     let using_shears = selected.as_ref().and_then(|s| s.0) == Some(Voxel::ToolFlintShears);
     if drop_source_voxel.is_shearable_vegetation() && !using_shears {
         drop_source_voxel = Voxel::ItemPlantFiber;
     }
 
-    let drops = crate::gameplay::crops::evaluate_crop_break_drops(drop_source_voxel, &mut rng_seed);
+    let drops = if drop_source_voxel.is_leaves() && using_shears {
+        vec![(drop_source_voxel, 1)]
+    } else {
+        crate::gameplay::crops::evaluate_crop_break_drops(drop_source_voxel, &mut rng_seed)
+    };
     for (drop_voxel, count) in drops {
         for _ in 0..count {
             *rng_seed = rng_seed
@@ -742,6 +750,7 @@ fn update_item_drops(
         if !was_in_fluid
             && let Some(fv) = fluid_voxel
             && drop.age > 0.04
+            && !world.get_voxel(iv + IVec3::Y).is_some_and(Voxel::is_fluid)
             && let Some(ref mut bursts) = particle_bursts
         {
             let fall_speed = ((-drop.velocity.y) / 5.5).clamp(0.30, 1.35);

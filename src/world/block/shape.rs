@@ -28,6 +28,9 @@ pub enum BlockShape {
     Campfire = 19,
     Carpet = 20,
     Nest = 21,
+    FlowerPot = 22,
+    Globe = 23,
+    Candle = 24,
 }
 
 #[repr(u8)]
@@ -62,8 +65,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 22 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 22] {
+    /// All 25 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 25] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -87,6 +90,9 @@ impl BlockShape {
             BlockShape::Campfire,
             BlockShape::Carpet,
             BlockShape::Nest,
+            BlockShape::FlowerPot,
+            BlockShape::Globe,
+            BlockShape::Candle,
         ]
     }
 
@@ -124,6 +130,9 @@ impl BlockShape {
             Self::Campfire => "Campfire",
             Self::Carpet => "Carpet",
             Self::Nest => "Nest",
+            Self::FlowerPot => "Flower Pot",
+            Self::Globe => "Globe",
+            Self::Candle => "Candle",
         }
     }
 
@@ -151,6 +160,9 @@ impl BlockShape {
             Self::Campfire => "CAMPFIRE",
             Self::Carpet => "CARPET",
             Self::Nest => "NEST",
+            Self::FlowerPot => "FLOWER_POT",
+            Self::Globe => "GLOBE",
+            Self::Candle => "CANDLE",
         }
     }
 
@@ -166,7 +178,9 @@ impl BlockShape {
             | Self::HangingFruit
             | Self::Campfire
             | Self::Carpet
-            | Self::Nest => 1,
+            | Self::Nest
+            | Self::FlowerPot
+            | Self::Candle => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
@@ -175,7 +189,8 @@ impl BlockShape {
             | Self::PebbleCluster
             | Self::Rubble
             | Self::StickPile
-            | Self::CocoaPod => 4,
+            | Self::CocoaPod
+            | Self::Globe => 4,
         }
     }
 
@@ -245,14 +260,15 @@ impl BlockShape {
             | Self::PebbleCluster
             | Self::Rubble
             | Self::StickPile
-            | Self::CocoaPod => match orientation % 4 {
+            | Self::CocoaPod
+            | Self::Globe => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
                 3 => "West (270°)",
                 _ => "Unknown",
             },
-            Self::Carpet | Self::Nest => "Floor",
+            Self::Carpet | Self::Nest | Self::FlowerPot | Self::Candle => "Floor",
         }
     }
 
@@ -415,6 +431,27 @@ impl BlockShape {
             ),
             Self::Nest => (
                 [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.25, 1.0)],
+                None,
+            ),
+            Self::FlowerPot => (
+                [
+                    Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
+                    Vec3::new(11.0 / 16.0, 6.0 / 16.0, 11.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::Globe => (
+                [
+                    Vec3::new(3.0 / 16.0, 0.0, 3.0 / 16.0),
+                    Vec3::new(13.0 / 16.0, 14.0 / 16.0, 13.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::Candle => (
+                [
+                    Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
+                    Vec3::new(10.0 / 16.0, 7.0 / 16.0, 10.0 / 16.0),
+                ],
                 None,
             ),
             Self::Speleothem => (

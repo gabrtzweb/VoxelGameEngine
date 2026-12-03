@@ -70,12 +70,12 @@ fn update_current_target(
 
     // Minecraft-style fluid raycast: always pass through all fluids (water, milk, lava, etc.)
     // unless the player is specifically holding a Lily Pad above water to place on the surface.
-    let holding_lily_pad = hotbar
+    let hits_fluid = hotbar
         .as_ref()
         .and_then(|h| h.slots.get(h.active_slot).copied().flatten())
-        .is_some_and(|v| v == Voxel::VegeLilyPad);
+        .is_some_and(|v| v == Voxel::VegeLilyPad || v.is_empty_bucket());
     let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);
-    let ignore_fluids = camera_in_fluid || !holding_lily_pad;
+    let ignore_fluids = camera_in_fluid || !hits_fluid;
 
     let max_reach = MAX_TARGET_DISTANCE
         + selected_subrace
