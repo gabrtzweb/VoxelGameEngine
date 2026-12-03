@@ -205,7 +205,10 @@ fn edit_voxels(
     (mut world, mut modifications, mut light_registry, mut queues): WorldEditResources,
     (fluid_queue, menu_state, inspector, mut map_cache, free_cam): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
-    selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
+    (selected_subrace, food_buffs): (
+        Option<Res<crate::player::SelectedSubrace>>,
+        Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+    ),
     camera_query: Query<&Transform, With<PlayerCamera>>,
     mut interaction_state: Local<InteractionState>,
 ) {
@@ -262,8 +265,13 @@ fn edit_voxels(
                     let racial_mining = selected_subrace
                         .as_ref()
                         .map_or(1.0, |s| s.0.attributes().mining_speed_multiplier);
-                    let speed =
-                        (hit_voxel.tool_speed_multiplier(selected.0) * racial_mining).max(0.1);
+                    let food_mining = food_buffs
+                        .as_ref()
+                        .map_or(1.0, |b| b.mining_speed_multiplier());
+                    let speed = (hit_voxel.tool_speed_multiplier(selected.0)
+                        * racial_mining
+                        * food_mining)
+                        .max(0.1);
                     let duration = (base_time / speed).max(0.08);
                     if breaking_state.target != Some(target.hit_voxel) {
                         breaking_state.target = Some(target.hit_voxel);

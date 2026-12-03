@@ -1,3 +1,4 @@
+pub mod consumables;
 pub mod crops;
 pub mod debug;
 pub mod feedback;
@@ -9,6 +10,10 @@ pub mod shaping;
 pub mod target_hud;
 pub mod targeting;
 
+pub use consumables::{
+    ActiveConsumableBuffs, ActiveFoodBuff, ConsumableBuff, ConsumableCategory, ConsumableSpec,
+    ConsumingState, consumable_spec, format_consumable_journal_details,
+};
 pub use icon::{AnimatedBlockIcons, BlockIcons, setup_block_icons, voxel_item_texture_path};
 pub use interaction::{BlockBreakingState, SelectedVoxel};
 pub use item_drops::{
@@ -19,6 +24,7 @@ pub use radial_menu::RadialMenuState;
 pub use targeting::{CurrentTarget, TargetingSet, VoxelTarget};
 
 use bevy::prelude::*;
+use consumables::ConsumablesPlugin;
 use crops::CropPlugin;
 use debug::VoxelDebugPlugin;
 use feedback::InteractionFeedbackPlugin;
@@ -42,6 +48,7 @@ impl Plugin for GameplayPlugin {
             VoxelDebugPlugin,
             TargetHudPlugin,
             CropPlugin,
+            ConsumablesPlugin,
         ));
     }
 }

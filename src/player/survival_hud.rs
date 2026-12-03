@@ -47,6 +47,8 @@ pub struct PlayerVitals {
     pub temperature: f32,
     pub oxygen: f32,
     pub max_oxygen: f32,
+    pub rested_timer: f32,
+    pub near_campfire: bool,
     drown_tick_timer: f32,
     fall_peak_y: Option<f32>,
     was_grounded: bool,
@@ -69,6 +71,8 @@ impl Default for PlayerVitals {
             temperature: 50.0,
             oxygen: 100.0,
             max_oxygen: 100.0,
+            rested_timer: 0.0,
+            near_campfire: false,
             drown_tick_timer: 0.0,
             fall_peak_y: None,
             was_grounded: true,
@@ -155,6 +159,21 @@ struct HudClimateBadge(ClimateBadgeKind);
 struct HudClimateIcon(ClimateBadgeKind);
 
 #[derive(Component)]
+struct HudRestedBadge;
+
+#[derive(Component)]
+struct HudRestedText;
+
+#[derive(Component)]
+struct HudFoodBuffSlot(usize);
+
+#[derive(Component)]
+struct HudFoodBuffIcon(usize);
+
+#[derive(Component)]
+struct HudFoodBuffTimer(usize);
+
+#[derive(Component)]
 struct GameModeToastRoot;
 
 #[derive(Component)]
@@ -183,6 +202,7 @@ impl Plugin for SurvivalHudPlugin {
                     update_player_temperature,
                     sync_survival_hud_scale,
                     update_survival_hud_ui,
+                    sync_survival_buffs_hud,
                     update_mining_progress_bar,
                     update_game_mode_toast,
                 ),
@@ -554,6 +574,73 @@ fn spawn_survival_hud_and_toast(
                         ));
                     });
                 }
+
+                // Warmth / Rested comfort badge (shown when warmed by a lit Campfire)
+                row.spawn((
+                    HudRestedBadge,
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::None,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        padding: UiRect::axes(px(8.0), px(4.0)),
+                        border: UiRect::all(px(1.5)),
+                        border_radius: BorderRadius::all(px(4.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.08, 0.22, 0.14, 0.88)),
+                    BorderColor::all(Color::srgba(0.38, 0.84, 0.52, 0.90)),
+                ))
+                .with_children(|pill| {
+                    pill.spawn((
+                        HudRestedText,
+                        Pickable::IGNORE,
+                        Text::new("Rested 3:00"),
+                        make_font(11.5),
+                        TextColor(Color::srgb(0.68, 0.98, 0.76)),
+                        text_shadow_default(),
+                    ));
+                });
+
+                // 3 Enshrouded-style Active Food/Drink Buff Pills
+                for idx in 0..crate::gameplay::consumables::MAX_ACTIVE_FOOD_BUFFS {
+                    row.spawn((
+                        HudFoodBuffSlot(idx),
+                        Pickable::IGNORE,
+                        Node {
+                            display: Display::None,
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: px(5.0),
+                            padding: UiRect::axes(px(6.0), px(3.0)),
+                            border: UiRect::all(px(1.5)),
+                            border_radius: BorderRadius::all(px(4.0)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(0.08, 0.09, 0.13, 0.88)),
+                        BorderColor::all(Color::srgba(0.76, 0.62, 0.28, 0.90)),
+                    ))
+                    .with_children(|pill| {
+                        pill.spawn((
+                            HudFoodBuffIcon(idx),
+                            Pickable::IGNORE,
+                            ImageNode::default(),
+                            Node {
+                                width: px(18.0),
+                                height: px(18.0),
+                                ..default()
+                            },
+                        ));
+                        pill.spawn((
+                            HudFoodBuffTimer(idx),
+                            Pickable::IGNORE,
+                            Text::new("0:00"),
+                            make_font(11.0),
+                            TextColor(palette::TEXT_PRIMARY),
+                            text_shadow_default(),
+                        ));
+                    });
+                }
             });
         });
 
@@ -661,11 +748,15 @@ fn sync_vitals_with_subrace_and_movement(
     mut toast_state: ResMut<GameModeToastState>,
     mut player_inv: Option<ResMut<PlayerInventory>>,
     mut journal: Option<ResMut<crate::menu::journal::JournalProgress>>,
+    mut food_buffs: Option<ResMut<crate::gameplay::ActiveConsumableBuffs>>,
 ) {
     let subrace = selected_subrace.map_or(super::CharacterSubrace::default(), |s| s.0);
     let attrs = subrace.attributes();
-    let target_max_hp = attrs.max_health as f32;
-    let target_max_stam = attrs.max_stamina as f32;
+    let bonus_hp = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_health());
+    let bonus_stam = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_stamina())
+        + if vitals.rested_timer > 0.0 { 15.0 } else { 0.0 };
+    let target_max_hp = attrs.max_health as f32 + bonus_hp;
+    let target_max_stam = attrs.max_stamina as f32 + bonus_stam;
     let target_max_oxy = if subrace == super::CharacterSubrace::CoastalHuman {
         150.0
     } else {
@@ -682,17 +773,36 @@ fn sync_vitals_with_subrace_and_movement(
         }
     }
 
-    if !vitals.initialized || (vitals.max_health - target_max_hp).abs() > 0.1 {
+    if !vitals.initialized {
         vitals.max_health = target_max_hp;
         vitals.health = target_max_hp;
-    }
-    if !vitals.initialized || (vitals.max_stamina - target_max_stam).abs() > 0.1 {
         vitals.max_stamina = target_max_stam;
         vitals.stamina = target_max_stam;
-    }
-    if !vitals.initialized || (vitals.max_oxygen - target_max_oxy).abs() > 0.1 {
         vitals.max_oxygen = target_max_oxy;
         vitals.oxygen = target_max_oxy;
+    } else {
+        if (vitals.max_health - target_max_hp).abs() > 0.1 {
+            let delta = target_max_hp - vitals.max_health;
+            vitals.max_health = target_max_hp;
+            if delta > 0.0 {
+                vitals.health = (vitals.health + delta).min(vitals.max_health);
+            } else {
+                vitals.health = vitals.health.min(vitals.max_health);
+            }
+        }
+        if (vitals.max_stamina - target_max_stam).abs() > 0.1 {
+            let delta = target_max_stam - vitals.max_stamina;
+            vitals.max_stamina = target_max_stam;
+            if delta > 0.0 {
+                vitals.stamina = (vitals.stamina + delta).min(vitals.max_stamina);
+            } else {
+                vitals.stamina = vitals.stamina.min(vitals.max_stamina);
+            }
+        }
+        if (vitals.max_oxygen - target_max_oxy).abs() > 0.1 {
+            vitals.max_oxygen = target_max_oxy;
+            vitals.oxygen = vitals.oxygen.min(target_max_oxy);
+        }
     }
     vitals.initialized = true;
 
@@ -724,7 +834,18 @@ fn sync_vitals_with_subrace_and_movement(
 
     let mut damage_this_frame = 0.0f32;
 
-    // 1. Stamina drain (sprinting on ground or mid-air) & regeneration
+    // 0. Non-lethal Hunger, Thirst & Rested Comfort simulation
+    if !vitals.near_campfire && vitals.rested_timer > 0.0 {
+        vitals.rested_timer = (vitals.rested_timer - dt).max(0.0);
+    }
+    let sprint_hunger_mul = if vitals.is_sprinting { 2.2 } else { 1.0 };
+    let sprint_thirst_mul = if vitals.is_sprinting { 2.5 } else { 1.0 };
+    let cold_hunger_mul = if vitals.temperature < 28.0 { 1.5 } else { 1.0 };
+    let heat_thirst_mul = if vitals.temperature > 72.0 { 1.8 } else { 1.0 };
+    vitals.hunger = (vitals.hunger - 0.13 * sprint_hunger_mul * cold_hunger_mul * dt).max(0.0);
+    vitals.thirst = (vitals.thirst - 0.19 * sprint_thirst_mul * heat_thirst_mul * dt).max(0.0);
+
+    // 1. Stamina drain (sprinting on ground or mid-air) & regeneration (scaled by food, rested, hunger/thirst, climate)
     if vitals.stamina_regen_delay > 0.0 {
         vitals.stamina_regen_delay = (vitals.stamina_regen_delay - dt).max(0.0);
     }
@@ -735,7 +856,22 @@ fn sync_vitals_with_subrace_and_movement(
             vitals.stamina_exhausted = true;
         }
     } else if vitals.stamina_regen_delay <= 0.0 {
-        vitals.stamina = (vitals.stamina + 22.0 * dt).min(vitals.max_stamina);
+        let mut regen_mul = food_buffs
+            .as_ref()
+            .map_or(1.0, |b| b.stamina_regen_multiplier());
+        if vitals.rested_timer > 0.0 {
+            regen_mul *= 1.25;
+        }
+        if vitals.hunger < 25.0 {
+            regen_mul *= 0.70;
+        }
+        if vitals.thirst < 25.0 {
+            regen_mul *= 0.60;
+        }
+        if vitals.temperature < 20.0 || vitals.temperature > 80.0 {
+            regen_mul *= 0.75;
+        }
+        vitals.stamina = (vitals.stamina + 22.0 * regen_mul * dt).min(vitals.max_stamina);
         if vitals.stamina_exhausted && vitals.stamina >= 15.0 {
             vitals.stamina_exhausted = false;
         }
@@ -787,6 +923,14 @@ fn sync_vitals_with_subrace_and_movement(
             if let Some(ref mut j) = journal {
                 j.damage_taken += damage_this_frame;
             }
+        } else if vitals.hunger >= 70.0
+            && vitals.thirst >= 45.0
+            && !food_buffs.as_ref().is_some_and(|b| b.is_poisoned())
+            && vitals.health < vitals.max_health
+        {
+            // Passive health regeneration when well-fed & hydrated (boosted by Rested comfort)
+            let hp_regen = if vitals.rested_timer > 0.0 { 1.8 } else { 0.8 };
+            vitals.health = (vitals.health + hp_regen * dt).min(vitals.max_health);
         }
 
         // 4. Death & Respawn at world spawn
@@ -802,6 +946,16 @@ fn sync_vitals_with_subrace_and_movement(
             if let Ok(mut cam_tf) = camera_q.single_mut() {
                 cam_tf.translation = spawn_pos + Vec3::Y * PLAYER_EYE_HEIGHT;
             }
+            if let Some(ref mut fb) = food_buffs {
+                fb.clear();
+            }
+            vitals.rested_timer = 0.0;
+            vitals.near_campfire = false;
+            vitals.hunger = 100.0;
+            vitals.thirst = 100.0;
+            vitals.temperature = 50.0;
+            vitals.max_health = attrs.max_health as f32;
+            vitals.max_stamina = attrs.max_stamina as f32;
             vitals.health = vitals.max_health;
             vitals.stamina = vitals.max_stamina;
             vitals.oxygen = vitals.max_oxygen;
@@ -827,7 +981,10 @@ fn update_player_temperature(
     game_mode: Res<GameMode>,
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
-    selected_subrace: Option<Res<SelectedSubrace>>,
+    (selected_subrace, food_buffs): (
+        Option<Res<SelectedSubrace>>,
+        Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+    ),
     env_state: Option<Res<crate::environment::EnvironmentState>>,
     weather: Option<Res<crate::environment::WeatherManager>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
@@ -907,23 +1064,30 @@ fn update_player_temperature(
             target -= 14.0;
         }
 
-        // 5. Nearby heat sources (lit campfires, fire, lava, magma within 4 blocks)
+        // 5. Nearby heat sources (lit campfires, candles, fire, lava, magma within 4 blocks)
+        let mut found_campfire = false;
         if let Some(ref w) = world {
             let mut near_heat = 0.0f32;
             'heat_scan: for dy in -1..=2 {
                 for dz in -4..=4 {
                     for dx in -4..=4 {
                         if let Some(v) = w.get_voxel(IVec3::new(ix + dx, iy + dy, iz + dz)) {
+                            if v == crate::world::Voxel::Campfire {
+                                found_campfire = true;
+                            }
                             let heat = match v {
+                                crate::world::Voxel::CandleLit => 8.0,
                                 crate::world::Voxel::Campfire
                                 | crate::world::Voxel::ElementFire => 26.0,
-                                crate::world::Voxel::Magma => 34.0,
+                                crate::world::Voxel::Magma
+                                | crate::world::Voxel::LiquidCoreMagma
+                                | crate::world::Voxel::LiquidMolten => 34.0,
                                 _ if v.id().contains("lava") => 34.0,
                                 _ => 0.0,
                             };
                             if heat > near_heat {
                                 near_heat = heat;
-                                if near_heat >= 34.0 {
+                                if near_heat >= 34.0 && found_campfire {
                                     break 'heat_scan;
                                 }
                             }
@@ -933,17 +1097,27 @@ fn update_player_temperature(
             }
             target += near_heat;
         }
+        vitals.near_campfire = found_campfire;
+        if found_campfire {
+            vitals.rested_timer = vitals.rested_timer.max(180.0);
+        }
 
-        // 6. Apply racial Cold / Heat Resistance toward comfortable 50.0
+        // 6. Apply racial + food buff Cold / Heat Resistance toward comfortable 50.0
         let attrs = selected_subrace
             .map_or(super::CharacterSubrace::default(), |s| s.0)
             .attributes();
+        let cold_resist = (attrs.cold_resistance
+            + food_buffs.as_ref().map_or(0.0, |b| b.cold_resist_bonus()))
+            .clamp(0.0, 0.90);
+        let heat_resist = (attrs.heat_resistance
+            + food_buffs.as_ref().map_or(0.0, |b| b.heat_resist_bonus()))
+            .clamp(0.0, 0.90);
         if target < 50.0 {
             let cold_delta = 50.0 - target;
-            target = 50.0 - cold_delta * (1.0 - attrs.cold_resistance.clamp(0.0, 0.9));
+            target = 50.0 - cold_delta * (1.0 - cold_resist);
         } else if target > 50.0 {
             let heat_delta = target - 50.0;
-            target = 50.0 + heat_delta * (1.0 - attrs.heat_resistance.clamp(0.0, 0.9));
+            target = 50.0 + heat_delta * (1.0 - heat_resist);
         }
 
         *cached_target_temp = Some(target.clamp(0.0, 100.0));
@@ -1166,6 +1340,90 @@ fn update_survival_hud_ui(
     for mut t in &mut stam_text_q {
         if t.0 != stam_str {
             t.0 = stam_str.clone();
+        }
+    }
+}
+
+fn format_buff_timer(secs: f32) -> String {
+    let total = secs.max(0.0).ceil() as u32;
+    let mins = total / 60;
+    let rem = total % 60;
+    format!("{mins}:{rem:02}")
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn sync_survival_buffs_hud(
+    vitals: Res<PlayerVitals>,
+    food_buffs: Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+    icons: Option<Res<crate::gameplay::BlockIcons>>,
+    loc: Option<Res<Localization>>,
+    mut rested_badge_q: Query<&mut Node, With<HudRestedBadge>>,
+    mut rested_text_q: Query<&mut Text, (With<HudRestedText>, Without<HudFoodBuffTimer>)>,
+    mut slot_q: Query<
+        (&HudFoodBuffSlot, &mut Node, &mut BorderColor),
+        Without<HudRestedBadge>,
+    >,
+    mut icon_q: Query<(&HudFoodBuffIcon, &mut ImageNode)>,
+    mut timer_q: Query<(&HudFoodBuffTimer, &mut Text), Without<HudRestedText>>,
+) {
+    let rested_active = vitals.rested_timer > 0.5;
+    for mut node in &mut rested_badge_q {
+        let next = if rested_active {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        if node.display != next {
+            node.display = next;
+        }
+    }
+    if rested_active {
+        let is_pt = loc.is_some_and(|l| l.active_locale.code().starts_with("pt"));
+        let label = if is_pt { "Descansado" } else { "Rested" };
+        let rested_str = format!("{label} {}", format_buff_timer(vitals.rested_timer));
+        for mut text in &mut rested_text_q {
+            if text.0 != rested_str {
+                text.0 = rested_str.clone();
+            }
+        }
+    }
+
+    let active_slots = food_buffs.as_ref().map(|b| b.slots.as_slice()).unwrap_or(&[]);
+
+    for (slot_tag, mut node, mut border) in &mut slot_q {
+        if let Some(active) = active_slots.get(slot_tag.0) {
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
+            let border_color = match active.buff {
+                crate::gameplay::ConsumableBuff::Poisoned => {
+                    Color::srgba(0.90, 0.30, 0.28, 0.85)
+                }
+                _ => Color::srgba(0.90, 0.74, 0.36, 0.72),
+            };
+            *border = BorderColor::all(border_color);
+        } else if node.display != Display::None {
+            node.display = Display::None;
+        }
+    }
+
+    if let Some(ref icons) = icons {
+        for (icon_tag, mut img) in &mut icon_q {
+            if let Some(active) = active_slots.get(icon_tag.0) {
+                let handle = icons.get(active.voxel);
+                if img.image != handle {
+                    img.image = handle;
+                }
+            }
+        }
+    }
+
+    for (timer_tag, mut text) in &mut timer_q {
+        if let Some(active) = active_slots.get(timer_tag.0) {
+            let s = format_buff_timer(active.remaining_secs);
+            if text.0 != s {
+                text.0 = s;
+            }
         }
     }
 }

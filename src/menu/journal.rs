@@ -1783,6 +1783,7 @@ fn spawn_journal_menu(
                                                     display: Display::Flex,
                                                     flex_direction: FlexDirection::Row,
                                                     flex_wrap: FlexWrap::Wrap,
+                                                    align_items: AlignItems::FlexStart,
                                                     column_gap: px(12.0),
                                                     row_gap: px(12.0),
                                                     ..default()
@@ -1799,6 +1800,11 @@ fn spawn_journal_menu(
                                                         let icon_img = block_icons
                                                             .as_ref()
                                                             .map(|b| b.get(voxel));
+                                                        let consumable_details =
+                                                            crate::gameplay::format_consumable_journal_details(
+                                                                voxel,
+                                                                loc.as_deref(),
+                                                            );
                                                         let card_bg = if is_discovered {
                                                             palette::PANEL_INNER_BG
                                                         } else {
@@ -1822,73 +1828,227 @@ fn spawn_journal_menu(
 
                                                         let norm_name =
                                                             normalize_journal_search(&name);
-                                                        grid.spawn((
-                                                            JournalSearchableCard {
-                                                                tab,
-                                                                norm_name,
-                                                                cat_entity: vox_cat_entity,
-                                                            },
-                                                            Node {
-                                                                width: px(235.0),
-                                                                padding: UiRect::axes(
-                                                                    px(12.0),
-                                                                    px(10.0),
-                                                                ),
-                                                                border: UiRect::all(px(1.5)),
-                                                                border_radius: BorderRadius::all(
-                                                                    px(6.0),
-                                                                ),
-                                                                display: Display::Flex,
-                                                                flex_direction: FlexDirection::Row,
-                                                                align_items: AlignItems::Center,
-                                                                justify_content:
-                                                                    JustifyContent::SpaceBetween,
-                                                                column_gap: px(8.0),
-                                                                ..default()
-                                                            },
-                                                            BackgroundColor(card_bg),
-                                                            BorderColor::all(card_border),
-                                                        ))
-                                                        .with_children(|card| {
-                                                            card.spawn(Node {
-                                                                display: Display::Flex,
-                                                                flex_direction: FlexDirection::Row,
-                                                                align_items: AlignItems::Center,
-                                                                column_gap: px(12.0),
-                                                                ..default()
-                                                            })
-                                                            .with_children(|left| {
-                                                                if let Some(handle) = icon_img {
+
+                                                        if let Some(details_str) = consumable_details {
+                                                            let mut indicator_entity =
+                                                                Entity::PLACEHOLDER;
+                                                            let mut desc_entity =
+                                                                Entity::PLACEHOLDER;
+
+                                                            let card_entity = grid
+                                                                .spawn((
+                                                                    Button,
+                                                                    Hovered::default(),
+                                                                    JournalSearchableCard {
+                                                                        tab,
+                                                                        norm_name,
+                                                                        cat_entity: vox_cat_entity,
+                                                                    },
+                                                                    Node {
+                                                                        width: px(235.0),
+                                                                        padding: UiRect::axes(
+                                                                            px(12.0),
+                                                                            px(10.0),
+                                                                        ),
+                                                                        border: UiRect::all(px(1.5)),
+                                                                        border_radius:
+                                                                            BorderRadius::all(px(
+                                                                                6.0,
+                                                                            )),
+                                                                        display: Display::Flex,
+                                                                        flex_direction:
+                                                                            FlexDirection::Column,
+                                                                        row_gap: px(8.0),
+                                                                        ..default()
+                                                                    },
+                                                                    BackgroundColor(card_bg),
+                                                                    BorderColor::all(card_border),
+                                                                ))
+                                                                .with_children(|card| {
+                                                                    card.spawn(Node {
+                                                                        width: percent(100.0),
+                                                                        display: Display::Flex,
+                                                                        flex_direction:
+                                                                            FlexDirection::Row,
+                                                                        align_items:
+                                                                            AlignItems::Center,
+                                                                        justify_content:
+                                                                            JustifyContent::SpaceBetween,
+                                                                        column_gap: px(8.0),
+                                                                        ..default()
+                                                                    })
+                                                                    .with_children(|row| {
+                                                                        row.spawn(Node {
+                                                                            display: Display::Flex,
+                                                                            flex_direction:
+                                                                                FlexDirection::Row,
+                                                                            align_items:
+                                                                                AlignItems::Center,
+                                                                            column_gap: px(12.0),
+                                                                            ..default()
+                                                                        })
+                                                                        .with_children(|left| {
+                                                                            if let Some(handle) =
+                                                                                icon_img
+                                                                            {
+                                                                                left.spawn((
+                                                                                    ImageNode {
+                                                                                        image: handle,
+                                                                                        color: icon_tint,
+                                                                                        image_mode:
+                                                                                            NodeImageMode::Stretch,
+                                                                                        ..default()
+                                                                                    },
+                                                                                    Node {
+                                                                                        width: px(36.0),
+                                                                                        height: px(36.0),
+                                                                                        flex_shrink: 0.0,
+                                                                                        ..default()
+                                                                                    },
+                                                                                ));
+                                                                            }
+                                                                            left.spawn((
+                                                                                Text::new(name),
+                                                                                make_font(13.0),
+                                                                                TextColor(text_col),
+                                                                                text_shadow_default(),
+                                                                            ));
+                                                                        });
+
+                                                                        indicator_entity = row
+                                                                            .spawn((
+                                                                                CompendiumExpandIndicator,
+                                                                                Text::new("+"),
+                                                                                make_font(11.0),
+                                                                                TextColor(
+                                                                                    SUBTLE_EXPAND_COLOR,
+                                                                                ),
+                                                                            ))
+                                                                            .id();
+                                                                    });
+
+                                                                    desc_entity = card
+                                                                        .spawn((
+                                                                            CompendiumExpandDesc,
+                                                                            Node {
+                                                                                width: percent(100.0),
+                                                                                display:
+                                                                                    Display::None,
+                                                                                flex_direction:
+                                                                                    FlexDirection::Column,
+                                                                                row_gap: px(4.0),
+                                                                                padding:
+                                                                                    UiRect::top(px(
+                                                                                        6.0,
+                                                                                    )),
+                                                                                border: UiRect::top(
+                                                                                    px(1.0),
+                                                                                ),
+                                                                                ..default()
+                                                                            },
+                                                                            BorderColor::all(
+                                                                                palette::PANEL_BORDER_SUBTLE,
+                                                                            ),
+                                                                        ))
+                                                                        .with_children(|d| {
+                                                                            d.spawn((
+                                                                                Text::new(
+                                                                                    details_str,
+                                                                                ),
+                                                                                make_font(11.2),
+                                                                                TextColor(Color::srgba(
+                                                                                    0.82,
+                                                                                    0.88,
+                                                                                    0.94,
+                                                                                    if is_discovered
+                                                                                    {
+                                                                                        0.95
+                                                                                    } else {
+                                                                                        0.68
+                                                                                    },
+                                                                                )),
+                                                                            ));
+                                                                        })
+                                                                        .id();
+                                                                })
+                                                                .id();
+
+                                                            grid.commands()
+                                                                .entity(card_entity)
+                                                                .insert(CompendiumExpandCard {
+                                                                    desc_entity,
+                                                                    indicator_entity,
+                                                                });
+                                                        } else {
+                                                            grid.spawn((
+                                                                JournalSearchableCard {
+                                                                    tab,
+                                                                    norm_name,
+                                                                    cat_entity: vox_cat_entity,
+                                                                },
+                                                                Node {
+                                                                    width: px(235.0),
+                                                                    padding: UiRect::axes(
+                                                                        px(12.0),
+                                                                        px(10.0),
+                                                                    ),
+                                                                    border: UiRect::all(px(1.5)),
+                                                                    border_radius:
+                                                                        BorderRadius::all(px(6.0)),
+                                                                    display: Display::Flex,
+                                                                    flex_direction:
+                                                                        FlexDirection::Row,
+                                                                    align_items: AlignItems::Center,
+                                                                    justify_content:
+                                                                        JustifyContent::SpaceBetween,
+                                                                    column_gap: px(8.0),
+                                                                    ..default()
+                                                                },
+                                                                BackgroundColor(card_bg),
+                                                                BorderColor::all(card_border),
+                                                            ))
+                                                            .with_children(|card| {
+                                                                card.spawn(Node {
+                                                                    display: Display::Flex,
+                                                                    flex_direction:
+                                                                        FlexDirection::Row,
+                                                                    align_items: AlignItems::Center,
+                                                                    column_gap: px(12.0),
+                                                                    ..default()
+                                                                })
+                                                                .with_children(|left| {
+                                                                    if let Some(handle) = icon_img {
+                                                                        left.spawn((
+                                                                            ImageNode {
+                                                                                image: handle,
+                                                                                color: icon_tint,
+                                                                                image_mode:
+                                                                                    NodeImageMode::Stretch,
+                                                                                ..default()
+                                                                            },
+                                                                            Node {
+                                                                                width: px(36.0),
+                                                                                height: px(36.0),
+                                                                                flex_shrink: 0.0,
+                                                                                ..default()
+                                                                            },
+                                                                        ));
+                                                                    }
                                                                     left.spawn((
-                                                                        ImageNode {
-                                                                            image: handle,
-                                                                            color: icon_tint,
-                                                                            image_mode:
-                                                                                NodeImageMode::Stretch,
-                                                                            ..default()
-                                                                        },
-                                                                        Node {
-                                                                            width: px(36.0),
-                                                                            height: px(36.0),
-                                                                            flex_shrink: 0.0,
-                                                                            ..default()
-                                                                        },
+                                                                        Text::new(name),
+                                                                        make_font(13.0),
+                                                                        TextColor(text_col),
+                                                                        text_shadow_default(),
                                                                     ));
-                                                                }
-                                                                left.spawn((
-                                                                    Text::new(name),
-                                                                    make_font(13.0),
-                                                                    TextColor(text_col),
-                                                                    text_shadow_default(),
+                                                                });
+
+                                                                card.spawn((
+                                                                    Text::new("+"),
+                                                                    make_font(11.0),
+                                                                    TextColor(SUBTLE_EXPAND_COLOR),
                                                                 ));
                                                             });
-
-                                                            card.spawn((
-                                                                Text::new("+"),
-                                                                make_font(11.0),
-                                                                TextColor(SUBTLE_EXPAND_COLOR),
-                                                            ));
-                                                        });
+                                                        }
                                                     }
                                                 });
                                         });

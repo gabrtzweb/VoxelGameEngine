@@ -143,11 +143,12 @@ pub fn creative_movement(
     mouse_scroll: Res<AccumulatedMouseScroll>,
     time: Res<Time>,
     game_mode: Res<GameMode>,
-    (selected_race, selected_subrace, fast_flight, free_cam): (
+    (selected_race, selected_subrace, fast_flight, free_cam, food_buffs): (
         Option<Res<SelectedRace>>,
         Option<Res<SelectedSubrace>>,
         Option<Res<super::FastFlightState>>,
         Option<Res<super::FreeCamState>>,
+        Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
     ),
     inspector_interaction: Res<InspectorInteraction>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
@@ -410,11 +411,20 @@ pub fn creative_movement(
     };
 
     let stance_h = motion.stance_height_for_scale(race_height_scale);
-    let (move_speed_multiplier, swim_speed_multiplier) =
+    let (base_move_mult, swim_speed_multiplier) =
         selected_subrace.as_ref().map_or((1.0, 1.0), |s| {
             let a = s.0.attributes();
             (a.move_speed_multiplier, a.swim_speed_multiplier)
         });
+    let food_move_mult = food_buffs
+        .as_ref()
+        .map_or(1.0, |b| b.move_speed_multiplier());
+    let thirst_slow = if vitals.as_ref().is_some_and(|v| v.thirst < 20.0) {
+        0.90
+    } else {
+        1.0
+    };
+    let move_speed_multiplier = base_move_mult * food_move_mult * thirst_slow;
     if motion.flying {
         let boost_mult = if (*game_mode == GameMode::Creative || *game_mode == GameMode::Spectator)
             && fast_flight.as_ref().is_some_and(|f| f.0)
