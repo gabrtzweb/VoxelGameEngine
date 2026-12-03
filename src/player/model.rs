@@ -1444,83 +1444,6 @@ pub(crate) fn build_head_mesh(
                 skin_uv,
             );
         }
-        CharacterRace::Orc => {
-            builder.add_box_uv(
-                Vec3::new(8.6 * s, 1.6 * s, 1.6 * s),
-                Vec3::new(0.0, 5.8 * s, 4.2 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(8.6 * s, 2.8 * s, 2.2 * s),
-                Vec3::new(0.0, 1.4 * s, 4.2 * s),
-                skin_uv,
-            );
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(1.1 * s, 2.2 * s, 1.1 * s),
-                    Vec3::new(sign * 2.5 * s, 2.9 * s, 5.1 * s),
-                    skin_uv,
-                );
-                builder.add_box_uv(
-                    Vec3::new(1.4 * s, 1.6 * s, 2.0 * s),
-                    Vec3::new(sign * 4.5 * s, 4.5 * s, -0.6 * s),
-                    skin_uv,
-                );
-            }
-        }
-        CharacterRace::Dragonborn => {
-            builder.add_box_uv(
-                Vec3::new(6.2 * s, 4.2 * s, 3.6 * s),
-                Vec3::new(0.0, 3.2 * s, 5.4 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(5.0 * s, 3.2 * s, 2.2 * s),
-                Vec3::new(0.0, 2.9 * s, 7.6 * s),
-                skin_uv,
-            );
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(1.6 * s, 1.8 * s, 3.5 * s),
-                    Vec3::new(sign * 2.8 * s, 7.6 * s, -2.5 * s),
-                    hair_uv,
-                );
-                builder.add_box_uv(
-                    Vec3::new(1.3 * s, 1.5 * s, 3.2 * s),
-                    Vec3::new(sign * 3.2 * s, 8.8 * s, -5.0 * s),
-                    hair_uv,
-                );
-            }
-            builder.add_box_uv(
-                Vec3::new(1.4 * s, 2.0 * s, 6.0 * s),
-                Vec3::new(0.0, 8.4 * s, -1.5 * s),
-                hair_uv,
-            );
-        }
-        CharacterRace::Tiefling => {
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(1.1 * s, 1.5 * s, 2.2 * s),
-                    Vec3::new(sign * 4.4 * s, 4.4 * s, -0.8 * s),
-                    skin_uv,
-                );
-                builder.add_box_uv(
-                    Vec3::new(1.8 * s, 2.2 * s, 2.0 * s),
-                    Vec3::new(sign * 2.6 * s, 7.8 * s, 2.2 * s),
-                    hair_uv,
-                );
-                builder.add_box_uv(
-                    Vec3::new(1.5 * s, 2.4 * s, 2.6 * s),
-                    Vec3::new(sign * 3.2 * s, 9.6 * s, 0.2 * s),
-                    hair_uv,
-                );
-                builder.add_box_uv(
-                    Vec3::new(1.2 * s, 2.2 * s, 2.4 * s),
-                    Vec3::new(sign * 3.5 * s, 11.2 * s, -1.8 * s),
-                    hair_uv,
-                );
-            }
-        }
     }
 
     // ---- 3D Voxel Hair Geometry ----
@@ -1760,7 +1683,7 @@ pub(crate) fn build_torso_mesh(race: CharacterRace, gender: super::CharacterGend
         top: [40, 32, 16, 8],
         bottom: [56, 32, 16, 8],
     };
-    let skin_uv = BoxUvFaces::uniform(0, 96, 16, 16);
+    let _skin_uv = BoxUvFaces::uniform(0, 96, 16, 16);
 
     // Base torso: 8x12x4 px, pivot at waist (y = 0.0 to 12*scale)
     builder.add_box_uv(
@@ -1792,54 +1715,7 @@ pub(crate) fn build_torso_mesh(race: CharacterRace, gender: super::CharacterGend
         );
     }
 
-    match race {
-        CharacterRace::Dragonborn => {
-            builder.add_box_uv(
-                Vec3::new(1.2 * s, 8.0 * s, 1.4 * s),
-                Vec3::new(0.0, 6.5 * s, -2.5 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(3.2 * s, 3.0 * s, 4.5 * s),
-                Vec3::new(0.0, 1.8 * s, -3.8 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(2.4 * s, 2.2 * s, 4.8 * s),
-                Vec3::new(0.0, 0.4 * s, -7.2 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(1.6 * s, 1.6 * s, 4.2 * s),
-                Vec3::new(0.0, -0.8 * s, -10.6 * s),
-                skin_uv,
-            );
-        }
-        CharacterRace::Tiefling => {
-            builder.add_box_uv(
-                Vec3::new(1.4 * s, 1.4 * s, 4.2 * s),
-                Vec3::new(0.0, 1.6 * s, -3.6 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(1.1 * s, 1.2 * s, 4.5 * s),
-                Vec3::new(0.0, 0.6 * s, -7.2 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(1.0 * s, 1.0 * s, 3.6 * s),
-                Vec3::new(0.0, 1.2 * s, -10.4 * s),
-                skin_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(2.2 * s, 0.8 * s, 2.2 * s),
-                Vec3::new(0.0, 1.6 * s, -12.4 * s),
-                skin_uv,
-            );
-        }
-        _ => {}
-    }
-
+    let _ = race;
     builder.build()
 }
 

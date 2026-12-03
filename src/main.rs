@@ -14,6 +14,7 @@ use voxel_game_engine::{
         InputPromptsPlugin, LocalConfig, LocalizationPlugin, RenderScalePlugin, WindowAspectPlugin,
         WindowClipPlugin,
     },
+    entities::EntitiesPlugin,
     environment::EnvironmentPlugin,
     gameplay::GameplayPlugin,
     generation::TerrainInspectorPlugin,
@@ -256,6 +257,7 @@ fn main() {
         .add_plugins(MeshingPlugin)
         .add_plugins(SimulationPlugin)
         .add_plugins(GameplayPlugin)
+        .add_plugins(EntitiesPlugin)
         .add_plugins(DevStatsPlugin)
         .add_plugins(DynamicFpsPlugin)
         .add_plugins(voxel_game_engine::core::ScreenshotPlugin)

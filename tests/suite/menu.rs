@@ -213,7 +213,7 @@ fn test_race_selection_and_palettes() {
             > CharacterRace::Human.proportions().root_scale.y
     );
     assert!(
-        CharacterRace::Orc.proportions().shoulder_spread
+        CharacterRace::Dwarf.proportions().shoulder_spread
             > CharacterRace::Human.proportions().shoulder_spread
     );
 }

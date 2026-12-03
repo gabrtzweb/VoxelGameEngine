@@ -1,0 +1,42 @@
+pub mod ai;
+pub mod combat;
+pub mod physics;
+pub mod rig;
+pub mod skin;
+pub mod spawner;
+pub mod species;
+
+use bevy::prelude::*;
+
+pub use ai::MobDebugSettings;
+pub use combat::{TargetedMob, TargetedMobInfo};
+pub use physics::{Mob, MobPhysics};
+pub use rig::spawn_mob_entity;
+pub use skin::MobMaterialCache;
+pub use species::{AnimalKind, EnemyFamily, EnemySubrace, MobDisposition, MobKind};
+
+pub struct EntitiesPlugin;
+
+impl Plugin for EntitiesPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<MobDebugSettings>()
+            .init_resource::<MobMaterialCache>()
+            .init_resource::<TargetedMob>()
+            .init_resource::<spawner::MobSpawnerState>()
+            .add_systems(
+                Update,
+                (
+                    spawner::update_natural_mob_spawner,
+                    ai::update_mob_ai,
+                    physics::step_mob_physics,
+                    rig::animate_mob_rigs,
+                    combat::update_targeted_mob,
+                    combat::handle_player_mob_interaction,
+                    combat::update_mob_hit_particles,
+                    combat::discover_nearby_mobs_in_journal,
+                )
+                    .chain(),
+            );
+        spawner::register_entities_inspector(app);
+    }
+}

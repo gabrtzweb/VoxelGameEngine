@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod core;
+pub mod entities;
 pub mod environment;
 pub mod gameplay;
 pub mod generation;

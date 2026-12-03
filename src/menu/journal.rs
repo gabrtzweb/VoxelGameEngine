@@ -42,12 +42,19 @@ pub struct JournalProgress {
     last_player_pos: Option<Vec3>,
     pub discovered_biomes: HashSet<BiomeType>,
     pub discovered_voxels: HashSet<Voxel>,
+    pub discovered_mobs: HashSet<String>,
 }
 
 impl JournalProgress {
     fn record_voxel(&mut self, voxel: Voxel) {
         if voxel != Voxel::Air {
             self.discovered_voxels.insert(voxel);
+        }
+    }
+
+    pub fn record_mob(&mut self, mob_id: &str) {
+        if !self.discovered_mobs.contains(mob_id) {
+            self.discovered_mobs.insert(mob_id.to_string());
         }
     }
 }
@@ -1380,13 +1387,11 @@ fn spawn_journal_menu(
                                                     crate::player::CharacterRace::Dwarf => {
                                                         "menu.race.dwarf"
                                                     }
-                                                    _ => "menu.race.human",
                                                 },
                                                 match parent_race {
                                                     crate::player::CharacterRace::Human => "Human",
                                                     crate::player::CharacterRace::Elf => "Elf",
                                                     crate::player::CharacterRace::Dwarf => "Dwarf",
-                                                    _ => "Unknown",
                                                 },
                                             );
                                             let name_str =
@@ -1550,6 +1555,286 @@ fn spawn_journal_menu(
                                         }
                                     });
                             });
+
+                            // Wildlife & Hostile Creatures Bestiary groups
+                            let is_pt = loc
+                                .as_deref()
+                                .is_some_and(|l| l.active_locale.code().starts_with("pt"));
+                            let mob_groups: [(&str, Vec<crate::entities::MobKind>); 2] = [
+                                (
+                                    if is_pt { "FAUNA & ANIMAIS" } else { "WILDLIFE & ANIMALS" },
+                                    crate::entities::AnimalKind::ALL
+                                        .iter()
+                                        .copied()
+                                        .map(crate::entities::MobKind::Animal)
+                                        .collect(),
+                                ),
+                                (
+                                    if is_pt { "INIMIGOS & CRIATURAS" } else { "HOSTILE CREATURES" },
+                                    crate::entities::EnemySubrace::ALL
+                                        .iter()
+                                        .copied()
+                                        .map(crate::entities::MobKind::Enemy)
+                                        .collect(),
+                                ),
+                            ];
+
+                            for (group_title, kinds) in mob_groups {
+                                let discovered_in_group = kinds
+                                    .iter()
+                                    .filter(|k| progress.discovered_mobs.contains(k.id()))
+                                    .count();
+                                let visible_kinds: Vec<crate::entities::MobKind> = if show_undiscovered
+                                {
+                                    kinds.clone()
+                                } else {
+                                    kinds
+                                        .iter()
+                                        .copied()
+                                        .filter(|k| progress.discovered_mobs.contains(k.id()))
+                                        .collect()
+                                };
+                                if visible_kinds.is_empty() {
+                                    continue;
+                                }
+
+                                let mut mob_cat_entity = Entity::PLACEHOLDER;
+                                sec.spawn((
+                                    JournalCategoryContainer(JournalTab::Bestiary),
+                                    Node {
+                                        width: percent(100.0),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(10.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|cat_box| {
+                                    mob_cat_entity = cat_box.target_entity();
+                                    cat_box
+                                        .spawn(Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Row,
+                                            align_items: AlignItems::Center,
+                                            column_gap: px(8.0),
+                                            ..default()
+                                        })
+                                        .with_children(|chdr| {
+                                            chdr.spawn((
+                                                Text::new(group_title),
+                                                make_font(12.0),
+                                                TextColor(palette::TEXT_MUTED),
+                                            ));
+                                            chdr.spawn((
+                                                Text::new(format!(
+                                                    "({discovered_in_group} / {})",
+                                                    kinds.len()
+                                                )),
+                                                make_font(11.5),
+                                                TextColor(Color::srgba(0.62, 0.66, 0.74, 0.55)),
+                                            ));
+                                        });
+
+                                    cat_box
+                                        .spawn(Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Row,
+                                            flex_wrap: FlexWrap::Wrap,
+                                            align_items: AlignItems::FlexStart,
+                                            column_gap: px(12.0),
+                                            row_gap: px(12.0),
+                                            ..default()
+                                        })
+                                        .with_children(|grid| {
+                                            for kind in visible_kinds {
+                                                let is_disc =
+                                                    progress.discovered_mobs.contains(kind.id());
+                                                let m_name =
+                                                    kind.display_name(loc.as_deref()).to_string();
+                                                let norm_name = normalize_journal_search(&m_name);
+                                                let spec = kind.spec();
+                                                let disp_lbl = match spec.disposition {
+                                                    crate::entities::MobDisposition::Passive => {
+                                                        if is_pt { "Passivo" } else { "Passive" }
+                                                    }
+                                                    crate::entities::MobDisposition::Skittish => {
+                                                        if is_pt { "Arisco" } else { "Skittish" }
+                                                    }
+                                                    crate::entities::MobDisposition::Neutral => {
+                                                        if is_pt { "Neutro" } else { "Neutral" }
+                                                    }
+                                                    crate::entities::MobDisposition::Hostile => {
+                                                        if is_pt { "Hostil" } else { "Hostile" }
+                                                    }
+                                                };
+                                                let stats_text = if spec.attack_damage > 0.0 {
+                                                    format!(
+                                                        "{disp_lbl}  •  HP {:.0}  •  ATK {:.0}",
+                                                        spec.max_health, spec.attack_damage
+                                                    )
+                                                } else {
+                                                    format!(
+                                                        "{disp_lbl}  •  HP {:.0}",
+                                                        spec.max_health
+                                                    )
+                                                };
+
+                                                let card_bg = if is_disc {
+                                                    palette::PANEL_INNER_BG
+                                                } else {
+                                                    Color::srgba(0.08, 0.09, 0.12, 0.52)
+                                                };
+                                                let card_border = if is_disc {
+                                                    palette::PANEL_BORDER_SUBTLE
+                                                } else {
+                                                    Color::srgba(0.32, 0.35, 0.42, 0.32)
+                                                };
+                                                let text_col = if is_disc {
+                                                    palette::TEXT_PRIMARY
+                                                } else {
+                                                    Color::srgba(0.62, 0.66, 0.74, 0.58)
+                                                };
+                                                let swatch_col = match kind {
+                                                    crate::entities::MobKind::Enemy(sr) => {
+                                                        let r = crate::entities::skin::enemy_skin_ramp(
+                                                            sr, 0,
+                                                        );
+                                                        Color::srgb_u8(
+                                                            r.mid[0], r.mid[1], r.mid[2],
+                                                        )
+                                                    }
+                                                    crate::entities::MobKind::Animal(_) => {
+                                                        Color::srgb(0.46, 0.68, 0.48)
+                                                    }
+                                                    crate::entities::MobKind::Npc(_) => {
+                                                        Color::srgb(0.46, 0.72, 0.94)
+                                                    }
+                                                };
+
+                                                let mut indicator_entity = Entity::PLACEHOLDER;
+                                                let mut desc_entity = Entity::PLACEHOLDER;
+
+                                                let card_entity = grid
+                                                    .spawn((
+                                                        Button,
+                                                        Hovered::default(),
+                                                        JournalSearchableCard {
+                                                            tab: JournalTab::Bestiary,
+                                                            norm_name,
+                                                            cat_entity: mob_cat_entity,
+                                                        },
+                                                        Node {
+                                                            width: px(235.0),
+                                                            padding: UiRect::axes(
+                                                                px(12.0),
+                                                                px(10.0),
+                                                            ),
+                                                            border: UiRect::all(px(1.5)),
+                                                            border_radius: BorderRadius::all(px(
+                                                                6.0,
+                                                            )),
+                                                            display: Display::Flex,
+                                                            flex_direction: FlexDirection::Column,
+                                                            row_gap: px(8.0),
+                                                            ..default()
+                                                        },
+                                                        BackgroundColor(card_bg),
+                                                        BorderColor::all(card_border),
+                                                    ))
+                                                    .with_children(|card| {
+                                                        card.spawn(Node {
+                                                            width: percent(100.0),
+                                                            display: Display::Flex,
+                                                            flex_direction: FlexDirection::Row,
+                                                            align_items: AlignItems::Center,
+                                                            justify_content:
+                                                                JustifyContent::SpaceBetween,
+                                                            column_gap: px(8.0),
+                                                            ..default()
+                                                        })
+                                                        .with_children(|row| {
+                                                            row.spawn(Node {
+                                                                display: Display::Flex,
+                                                                flex_direction: FlexDirection::Row,
+                                                                align_items: AlignItems::Center,
+                                                                column_gap: px(10.0),
+                                                                ..default()
+                                                            })
+                                                            .with_children(|left| {
+                                                                left.spawn((
+                                                                    Node {
+                                                                        width: px(24.0),
+                                                                        height: px(24.0),
+                                                                        border: UiRect::all(px(
+                                                                            1.0,
+                                                                        )),
+                                                                        border_radius:
+                                                                            BorderRadius::all(px(
+                                                                                4.0,
+                                                                            )),
+                                                                        ..default()
+                                                                    },
+                                                                    BackgroundColor(swatch_col),
+                                                                    BorderColor::all(
+                                                                        palette::PANEL_BORDER_SUBTLE,
+                                                                    ),
+                                                                ));
+                                                                left.spawn((
+                                                                    Text::new(m_name),
+                                                                    make_font(13.0),
+                                                                    TextColor(text_col),
+                                                                    text_shadow_default(),
+                                                                ));
+                                                            });
+
+                                                            indicator_entity = row
+                                                                .spawn((
+                                                                    CompendiumExpandIndicator,
+                                                                    Text::new("+"),
+                                                                    make_font(11.0),
+                                                                    TextColor(SUBTLE_EXPAND_COLOR),
+                                                                ))
+                                                                .id();
+                                                        });
+
+                                                        desc_entity = card
+                                                            .spawn((
+                                                                CompendiumExpandDesc,
+                                                                Node {
+                                                                    width: percent(100.0),
+                                                                    display: Display::None,
+                                                                    flex_direction:
+                                                                        FlexDirection::Column,
+                                                                    row_gap: px(4.0),
+                                                                    padding: UiRect::top(px(6.0)),
+                                                                    border: UiRect::top(px(1.0)),
+                                                                    ..default()
+                                                                },
+                                                                BorderColor::all(
+                                                                    palette::PANEL_BORDER_SUBTLE,
+                                                                ),
+                                                            ))
+                                                            .with_children(|d| {
+                                                                d.spawn((
+                                                                    Text::new(stats_text),
+                                                                    make_font(11.5),
+                                                                    TextColor(palette::TEXT_ACCENT),
+                                                                ));
+                                                            })
+                                                            .id();
+                                                    })
+                                                    .id();
+
+                                                grid.commands().entity(card_entity).insert(
+                                                    CompendiumExpandCard {
+                                                        desc_entity,
+                                                        indicator_entity,
+                                                    },
+                                                );
+                                            }
+                                        });
+                                });
+                            }
                         });
 
                         // 3. Live Discovered Catalogs: Flora, Agriculture, Blocks, Decorations, Items

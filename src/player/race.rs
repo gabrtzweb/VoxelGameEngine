@@ -26,19 +26,13 @@ pub enum CharacterRace {
     Human,
     Elf,
     Dwarf,
-    Orc,
-    Dragonborn,
-    Tiefling,
 }
 
 impl CharacterRace {
-    pub const ALL: [CharacterRace; 6] = [
+    pub const ALL: [CharacterRace; 3] = [
         CharacterRace::Human,
         CharacterRace::Elf,
         CharacterRace::Dwarf,
-        CharacterRace::Orc,
-        CharacterRace::Dragonborn,
-        CharacterRace::Tiefling,
     ];
 
     /// The 3 classic playable core races (each with 3 playable subraces).
@@ -65,11 +59,6 @@ impl CharacterRace {
                 CharacterSubrace::DeepDwarf,
                 CharacterSubrace::HillDwarf,
             ],
-            _ => [
-                CharacterSubrace::Nordling,
-                CharacterSubrace::Sunlander,
-                CharacterSubrace::CoastalHuman,
-            ],
         }
     }
 
@@ -82,7 +71,6 @@ impl CharacterRace {
             Self::Human => "menu.race.human.desc",
             Self::Elf => "menu.race.elf.desc",
             Self::Dwarf => "menu.race.dwarf.desc",
-            _ => "menu.race.human.desc",
         }
     }
 
@@ -91,9 +79,6 @@ impl CharacterRace {
             Self::Human => "human",
             Self::Elf => "elf",
             Self::Dwarf => "dwarf",
-            Self::Orc => "orc",
-            Self::Dragonborn => "dragonborn",
-            Self::Tiefling => "tiefling",
         }
     }
 
@@ -102,9 +87,6 @@ impl CharacterRace {
             Self::Human => "menu.race.human",
             Self::Elf => "menu.race.elf",
             Self::Dwarf => "menu.race.dwarf",
-            Self::Orc => "menu.race.orc",
-            Self::Dragonborn => "menu.race.dragonborn",
-            Self::Tiefling => "menu.race.tiefling",
         }
     }
 
@@ -113,9 +95,6 @@ impl CharacterRace {
             Self::Human => "Humano",
             Self::Elf => "Elfo",
             Self::Dwarf => "Anão",
-            Self::Orc => "Orc",
-            Self::Dragonborn => "Draconato",
-            Self::Tiefling => "Tiefling",
         }
     }
 
@@ -162,36 +141,6 @@ impl CharacterRace {
                 shoulder_spread: 1.18,
                 hip_spread: 1.15,
             },
-            Self::Orc => RaceProportions {
-                // Massive, hulking, broad-shouldered muscular brute
-                root_scale: Vec3::new(1.18, 1.08, 1.18),
-                head_scale: Vec3::new(1.06, 1.04, 1.08),
-                torso_scale: Vec3::new(1.28, 1.06, 1.26),
-                arm_scale: Vec3::new(1.30, 1.06, 1.30),
-                leg_scale: Vec3::new(1.18, 1.02, 1.18),
-                shoulder_spread: 1.22,
-                hip_spread: 1.12,
-            },
-            Self::Dragonborn => RaceProportions {
-                // Tall, powerful draconic build
-                root_scale: Vec3::new(1.10, 1.08, 1.10),
-                head_scale: Vec3::new(1.04, 1.04, 1.08),
-                torso_scale: Vec3::new(1.14, 1.04, 1.16),
-                arm_scale: Vec3::new(1.12, 1.04, 1.12),
-                leg_scale: Vec3::new(1.12, 1.04, 1.12),
-                shoulder_spread: 1.10,
-                hip_spread: 1.06,
-            },
-            Self::Tiefling => RaceProportions {
-                // Lithe arcane humanoid build
-                root_scale: Vec3::new(0.98, 1.03, 0.98),
-                head_scale: Vec3::new(1.00, 1.00, 1.00),
-                torso_scale: Vec3::new(0.96, 1.02, 0.96),
-                arm_scale: Vec3::new(0.94, 1.02, 0.94),
-                leg_scale: Vec3::new(0.96, 1.02, 0.96),
-                shoulder_spread: 0.96,
-                hip_spread: 0.96,
-            },
         }
     }
 
@@ -201,9 +150,6 @@ impl CharacterRace {
             Self::Human => Color::srgb(0.92, 0.76, 0.65),
             Self::Elf => Color::srgb(0.96, 0.90, 0.82),
             Self::Dwarf => Color::srgb(0.86, 0.68, 0.52),
-            Self::Orc => Color::srgb(0.36, 0.58, 0.28),
-            Self::Dragonborn => Color::srgb(0.85, 0.20, 0.15),
-            Self::Tiefling => Color::srgb(0.70, 0.22, 0.34),
         }
     }
 
@@ -213,9 +159,6 @@ impl CharacterRace {
             Self::Human => Color::srgb(0.22, 0.45, 0.78),
             Self::Elf => Color::srgb(0.18, 0.55, 0.32),
             Self::Dwarf => Color::srgb(0.48, 0.45, 0.42),
-            Self::Orc => Color::srgb(0.34, 0.24, 0.18),
-            Self::Dragonborn => Color::srgb(0.70, 0.14, 0.12),
-            Self::Tiefling => Color::srgb(0.20, 0.16, 0.25),
         }
     }
 
@@ -225,9 +168,6 @@ impl CharacterRace {
             Self::Human => Color::srgb(0.92, 0.76, 0.65),
             Self::Elf => Color::srgb(0.96, 0.90, 0.82),
             Self::Dwarf => Color::srgb(0.86, 0.68, 0.52),
-            Self::Orc => Color::srgb(0.36, 0.58, 0.28),
-            Self::Dragonborn => Color::srgb(0.85, 0.20, 0.15),
-            Self::Tiefling => Color::srgb(0.70, 0.22, 0.34),
         }
     }
 
@@ -237,9 +177,6 @@ impl CharacterRace {
             Self::Human => Color::srgb(0.24, 0.24, 0.30),
             Self::Elf => Color::srgb(0.40, 0.32, 0.22),
             Self::Dwarf => Color::srgb(0.32, 0.26, 0.22),
-            Self::Orc => Color::srgb(0.22, 0.20, 0.20),
-            Self::Dragonborn => Color::srgb(0.48, 0.12, 0.12),
-            Self::Tiefling => Color::srgb(0.16, 0.14, 0.20),
         }
     }
 }

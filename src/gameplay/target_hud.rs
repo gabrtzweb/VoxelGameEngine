@@ -201,15 +201,22 @@ fn setup_target_hud(
         });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_target_hud(
     current_target: Res<CurrentTarget>,
+    targeted_mob: Option<Res<crate::entities::TargetedMob>>,
+    mob_cache: Option<Res<crate::entities::MobMaterialCache>>,
     world: Res<VoxelWorld>,
     icons: Res<BlockIcons>,
     loc: Option<Res<crate::core::Localization>>,
     menu_state: Option<Res<State<MenuState>>>,
     mut root_query: Query<&mut Visibility, With<TargetHudRoot>>,
     mut icon_query: Query<&mut ImageNode, With<TargetHudIcon>>,
-    mut title_query: Query<&mut Text, With<TargetHudTitle>>,
+    mut title_query: Query<&mut Text, (With<TargetHudTitle>, Without<TargetHudSubtitle>)>,
+    mut subtitle_query: Query<
+        (&mut Text, &mut TextColor),
+        (With<TargetHudSubtitle>, Without<TargetHudTitle>),
+    >,
 ) {
     // Hide HUD if a menu is open
     if menu_state.is_some_and(|s| *s.get() != MenuState::None) {
@@ -217,6 +224,65 @@ fn update_target_hud(
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;
             }
+        }
+        return;
+    }
+
+    // Priority 1: Targeted Mob (closer than or without a targeted block)
+    let mob_hit = targeted_mob.as_ref().and_then(|m| m.hit);
+    if let Some(m) = mob_hit {
+        for mut vis in &mut root_query {
+            if *vis != Visibility::Visible {
+                *vis = Visibility::Visible;
+            }
+        }
+        if let Some(portrait) = mob_cache
+            .as_ref()
+            .and_then(|c| c.get_portrait(m.kind, m.skin_variant))
+        {
+            for mut icon in &mut icon_query {
+                if icon.image != portrait {
+                    icon.image = portrait.clone();
+                }
+            }
+        }
+        let title = m.kind.display_name(loc.as_deref());
+        for mut text in &mut title_query {
+            if text.0 != title {
+                text.0 = title.clone();
+            }
+        }
+        let is_pt = loc
+            .as_deref()
+            .is_some_and(|l| l.active_locale.code().starts_with("pt"));
+        let (cat_lbl, sub_color) = if m.kind.is_npc() {
+            ("NPC", Color::srgb(0.46, 0.78, 0.98))
+        } else {
+            match m.kind.spec().disposition {
+                crate::entities::MobDisposition::Hostile => (
+                    if is_pt { "Inimigo" } else { "Hostile" },
+                    Color::srgb(0.94, 0.42, 0.38),
+                ),
+                crate::entities::MobDisposition::Neutral => (
+                    if is_pt { "Neutro" } else { "Neutral" },
+                    Color::srgb(0.95, 0.78, 0.36),
+                ),
+                _ => (
+                    if is_pt { "Fauna" } else { "Wildlife" },
+                    Color::srgb(0.48, 0.86, 0.56),
+                ),
+            }
+        };
+        let subtitle = format!(
+            "{cat_lbl}  •  {:.0} / {:.0} HP",
+            m.health.ceil().max(0.0),
+            m.max_health
+        );
+        for (mut text, mut col) in &mut subtitle_query {
+            if text.0 != subtitle {
+                text.0 = subtitle.clone();
+            }
+            col.0 = sub_color;
         }
         return;
     }
@@ -259,6 +325,15 @@ fn update_target_hud(
         if icon.image != handle {
             icon.image = handle;
         }
+    }
+
+    // Restore block subtitle ("Voxel Engine")
+    let block_sub = loc.as_ref().map_or("Voxel Engine", |l| l.t("hud.subtitle"));
+    for (mut text, mut col) in &mut subtitle_query {
+        if text.0 != block_sub {
+            text.0 = block_sub.to_string();
+        }
+        col.0 = Color::srgb(0.42, 0.65, 0.96);
     }
 
     // Update title text

@@ -33,8 +33,8 @@ Ctrl              Crouch (with ledge-fall prevention) / Swim down / Fly down
 C                 Crawl (0.45m prone posture through low openings)
 Z                 Camera Zoom (Hold Z + Mouse Wheel to adjust magnification)
 
-Left Mouse        Break block
-Right Mouse       Place block (3-axis directional placement for logs, bark, and pillars; 6-face for crystals & coral fans)
+Left Mouse        Break block / Melee attack mobs
+Right Mouse       Place block / Hold to eat or drink / Scoop or pour buckets / Milk cows & goats / Toggle lamps & globes
 Middle Mouse      Pick block (Creative: clone any block / Survival: pull from hotbar or inventory)
 
 1 - 9             Hotbar slot selection (9 primary slots)
@@ -47,11 +47,11 @@ ESC               System Menu & 6-Tab Top Bar (Inventory, Skills, Journal, Quest
 Q / E (in menu)   Cycle between top bar menu tabs
 Tab               Personal Inventory / Creative Catalog
 H                 Skills & Character Sheet (60 skills across 4 general trees + dynamic Racial tree)
-J                 Journal (Live Almanac, Searchable Compendium: 78 Biomes, Bestiary, Flora, Blocks, Items, Statistics)
+J                 Journal (Live Almanac, Searchable 7-Tab Compendium: 78 Biomes, Bestiary & Races, Flora, Agriculture & Foods, Blocks, Decorations, Items, Statistics)
 K                 Quests & Objectives
 M                 World Map (Full-screen interactive map with right sidebar & Adventure Atlas Overlay filters)
 
-F1                Toggle Inspector (bevy_egui)
+F1                Toggle Inspector (bevy_egui: Terrain & World Generation + Entities & Mobs spawner)
 F2                Chunk debug borders
 F3                Toggle HUD (FPS Only / Compact / Full debug)
 Shift + F3        Toggle HUD visibility (Show / Hide)
@@ -101,6 +101,7 @@ assets/
 │   └── weather/
 ├── textures/
 │   ├── blocks/
+│   ├── entities/
 │   ├── environments/
 │   ├── interfaces/
 │   ├── items/
@@ -145,6 +146,15 @@ src/
 │   ├── ui_scale.rs
 │   ├── window_aspect.rs
 │   └── window_clip.rs
+├── entities/
+│   ├── ai.rs
+│   ├── combat.rs
+│   ├── mod.rs
+│   ├── physics.rs
+│   ├── rig.rs
+│   ├── skin.rs
+│   ├── spawner.rs
+│   └── species.rs
 ├── environment/
 │   ├── foliage/
 │   │   ├── config.rs
@@ -183,6 +193,7 @@ src/
 │   ├── stars.rs
 │   └── time.rs
 ├── gameplay/
+│   ├── consumables.rs
 │   ├── crops.rs
 │   ├── debug.rs
 │   ├── feedback.rs

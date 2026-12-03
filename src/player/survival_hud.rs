@@ -923,7 +923,8 @@ fn sync_vitals_with_subrace_and_movement(
             if let Some(ref mut j) = journal {
                 j.damage_taken += damage_this_frame;
             }
-        } else if vitals.hunger >= 70.0
+        } else if vitals.health > 0.0
+            && vitals.hunger >= 70.0
             && vitals.thirst >= 45.0
             && !food_buffs.as_ref().is_some_and(|b| b.is_poisoned())
             && vitals.health < vitals.max_health
