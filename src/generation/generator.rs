@@ -1954,32 +1954,14 @@ impl TerrainGenerator {
         noise_a > 0.30 && noise_b < -0.15
     }
 
-    /// Converts a mother rock into its corresponding surface outcrop turf block.
+    /// Returns the clean mother rock for surface outcrops (grass/snow rock outcrops removed).
     pub fn rock_to_outcrop_grass(stone: Voxel) -> Voxel {
-        match stone {
-            Voxel::Andesite => Voxel::AndesiteGrass,
-            Voxel::Argillite => Voxel::ArgilliteGrass,
-            Voxel::Basalt => Voxel::BasaltGrass,
-            Voxel::Chalk => Voxel::ChalkGrass,
-            Voxel::Dolomite => Voxel::DolomiteGrass,
-            Voxel::Granite => Voxel::GraniteGrass,
-            Voxel::Limestone => Voxel::LimestoneGrass,
-            _ => Voxel::GraniteGrass,
-        }
+        stone
     }
 
-    /// Converts a mother rock into its corresponding snow outcrop block for alpine transitions.
-    pub fn rock_to_outcrop_snow(stone: Voxel) -> Voxel {
-        match stone {
-            Voxel::Andesite => Voxel::AndesiteSnow,
-            Voxel::Argillite => Voxel::ArgilliteSnow,
-            Voxel::Basalt => Voxel::BasaltSnow,
-            Voxel::Chalk => Voxel::ChalkSnow,
-            Voxel::Dolomite => Voxel::DolomiteSnow,
-            Voxel::Granite => Voxel::GraniteSnow,
-            Voxel::Limestone => Voxel::LimestoneSnow,
-            _ => Voxel::GraniteSnow,
-        }
+    /// Returns clean snow block for alpine rock snow transitions (snow rock outcrops removed).
+    pub fn rock_to_outcrop_snow(_stone: Voxel) -> Voxel {
+        Voxel::SnowBlock
     }
 
     pub fn surface_material_at(
@@ -2011,7 +1993,7 @@ impl TerrainGenerator {
                     }
                 } else if column.climate.humidity > 0.35 {
                     if dither_noise > 0.10 {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     } else {
                         Voxel::ClayBlue
                     }
@@ -2046,9 +2028,9 @@ impl TerrainGenerator {
                     if dither_noise > 0.15 {
                         Voxel::ClayBlue
                     } else if dither_noise > -0.15 {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     } else {
-                        Voxel::PeatMud
+                        Voxel::Mud
                     }
                 } else if lake_depth >= 1 {
                     if dither_noise > 0.20 {
@@ -2064,7 +2046,7 @@ impl TerrainGenerator {
                     } else if dither_noise > -0.20 {
                         Voxel::GravelSandy
                     } else {
-                        Voxel::LoamMud
+                        Voxel::Mud
                     }
                 };
             }
@@ -2108,7 +2090,7 @@ impl TerrainGenerator {
                         if seabed_pocket > 0.28 {
                             Voxel::GravelSandy
                         } else if seabed_pocket < -0.22 {
-                            Voxel::ClayYellow
+                            Voxel::ClayRed
                         } else {
                             Voxel::SandCommon
                         }
@@ -2118,7 +2100,7 @@ impl TerrainGenerator {
                         } else if seabed_pocket < -0.20 {
                             Voxel::GravelDirty
                         } else if ocean_depth >= 7 {
-                            Voxel::SiltMud
+                            Voxel::Mud
                         } else {
                             Voxel::SandDune
                         }
@@ -2141,7 +2123,7 @@ impl TerrainGenerator {
                         if seabed_pocket > 0.25 {
                             Voxel::ClayBlue
                         } else if seabed_pocket < -0.25 {
-                            Voxel::SiltMud
+                            Voxel::Mud
                         } else {
                             Voxel::GravelDirty
                         }
@@ -2150,7 +2132,7 @@ impl TerrainGenerator {
                     } else if seabed_pocket < -0.20 && ocean_depth >= 8 {
                         Voxel::CobbledAndesite
                     } else {
-                        Voxel::PeatMud
+                        Voxel::Mud
                     }
                 }
                 BiomeType::CoralReefs | BiomeType::CoralIsland => {
@@ -2158,7 +2140,7 @@ impl TerrainGenerator {
                         if seabed_pocket > 0.10 {
                             Voxel::SandWhite
                         } else {
-                            Voxel::ClayWhite
+                            Voxel::ClayRed
                         }
                     } else if seabed_macro > -0.15 {
                         if seabed_pocket > 0.22 {
@@ -2190,7 +2172,7 @@ impl TerrainGenerator {
                     } else if seabed_pocket > 0.0 {
                         Voxel::ClayBlue
                     } else {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     }
                 }
                 BiomeType::Caldera => Voxel::Basalt,
@@ -2198,7 +2180,7 @@ impl TerrainGenerator {
                 | BiomeType::MangroveSwamp
                 | BiomeType::OrchidSwamp
                 | BiomeType::ObsidianMire
-                | BiomeType::Estuary => Voxel::PeatMud,
+                | BiomeType::Estuary => Voxel::Mud,
                 BiomeType::GlacialChasm
                 | BiomeType::IceSheet
                 | BiomeType::FrozenCliffs
@@ -2225,7 +2207,7 @@ impl TerrainGenerator {
                     } else if seabed_pocket > 0.15 {
                         Voxel::LoamDirt
                     } else {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     }
                 }
             };
@@ -2235,14 +2217,14 @@ impl TerrainGenerator {
         if column.is_river && column.river_factor > 0.18 {
             return match column.biome.config().subsoil_material {
                 Voxel::LateriteDirt => Voxel::LateriteDirt,
-                Voxel::PeatDirt => Voxel::PeatMud,
+                Voxel::PeatDirt => Voxel::Mud,
                 _ => {
                     if dither_noise > 0.25 {
                         Voxel::GravelDirty
                     } else if dither_noise > -0.15 {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     } else {
-                        Voxel::LoamMud
+                        Voxel::Mud
                     }
                 }
             };
@@ -2252,16 +2234,16 @@ impl TerrainGenerator {
         if column.is_lake {
             return match column.biome.config().subsoil_material {
                 Voxel::LateriteDirt => Voxel::LateriteDirt,
-                Voxel::PeatDirt => Voxel::PeatMud,
+                Voxel::PeatDirt => Voxel::Mud,
                 _ => {
                     if dither_noise > 0.35 {
                         Voxel::GravelDirty
                     } else if dither_noise > 0.05 {
                         Voxel::LoamCoarse
                     } else if dither_noise > -0.25 {
-                        Voxel::SiltMud
+                        Voxel::Mud
                     } else {
-                        Voxel::LoamRooted
+                        Voxel::LoamDirt
                     }
                 }
             };
@@ -2427,7 +2409,7 @@ impl TerrainGenerator {
                     self.seed.wrapping_add(0x1C3F_1111),
                 ) + dither_noise * 0.22;
                 if icy_patch > 0.54 {
-                    return Voxel::PermafrostIcy;
+                    return Voxel::PermafrostDirt;
                 }
 
                 let moss_patch = crate::core::noise::gradient_noise_2d(
@@ -2436,17 +2418,9 @@ impl TerrainGenerator {
                     self.seed.wrapping_add(0x709D_7A01),
                 ) + dither_noise * 0.18;
                 if moss_patch > 0.12 && column.biome != BiomeType::SnowyPlains {
-                    return if moss_patch > 0.52 {
-                        Voxel::LoamTundraGrass
-                    } else if moss_patch > 0.36 {
-                        Voxel::PeatTundraGrass
-                    } else if moss_patch > 0.22 {
-                        Voxel::PermafrostTundraGrass
-                    } else {
-                        Voxel::SiltTundraGrass
-                    };
+                    return Voxel::TundraGrass;
                 } else if moss_patch > 0.42 && column.biome == BiomeType::SnowyPlains {
-                    return Voxel::PermafrostTundraGrass;
+                    return Voxel::TundraGrass;
                 }
 
                 let coarse_patch = crate::core::noise::gradient_noise_2d(
@@ -2483,12 +2457,12 @@ impl TerrainGenerator {
                     BiomeType::ShieldForest
                     | BiomeType::WintryForest
                     | BiomeType::FrostPinewoods => {
-                        (Voxel::PeatDirt, Voxel::PeatCoarse, Voxel::PeatMulch)
+                        (Voxel::PeatDirt, Voxel::PeatCoarse, Voxel::Mulch)
                     }
                     BiomeType::PineHighlands | BiomeType::LavenderValley => {
-                        (Voxel::SiltDirt, Voxel::SiltCoarse, Voxel::SiltMulch)
+                        (Voxel::SiltDirt, Voxel::SiltCoarse, Voxel::Mulch)
                     }
-                    _ => (Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::LoamMulch),
+                    _ => (Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::Mulch),
                 };
 
                 let mulch_patch = crate::core::noise::gradient_noise_2d(
@@ -2648,15 +2622,11 @@ impl TerrainGenerator {
                     | Voxel::SandWhite
                     | Voxel::GravelSandy
                     | Voxel::GravelDirty
-                    | Voxel::GravelAshy
                     | Voxel::GravelSnowy
-                    | Voxel::LoamMud
-                    | Voxel::PeatMud
-                    | Voxel::SiltMud
+                    | Voxel::Mud
                     | Voxel::SnowBlock
                     | Voxel::FrostIce
                     | Voxel::FrostIcePacked
-                    | Voxel::FrostIceBlack
             ) {
                 return surface;
             }

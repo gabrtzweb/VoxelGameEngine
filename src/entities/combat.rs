@@ -26,50 +26,24 @@ pub struct MobHitParticle {
 
 fn spawn_mob_hit_particles(
     commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    shared: &super::skin::MobSharedAssets,
     hit_pos: Vec3,
     hit_dir: Vec3,
     kind: MobKind,
     seed: u32,
 ) {
-    let (blood_primary, blood_dark) = match kind {
-        MobKind::Enemy(super::species::EnemySubrace::IceTroll) => (
-            Color::srgb(0.45, 0.86, 0.98),
-            Color::srgb(0.24, 0.56, 0.78),
-        ),
-        MobKind::Enemy(super::species::EnemySubrace::DeepTroll) => (
-            Color::srgb(0.68, 0.24, 0.78),
-            Color::srgb(0.36, 0.12, 0.46),
-        ),
-        MobKind::Enemy(super::species::EnemySubrace::RockTroll) => (
-            Color::srgb(0.58, 0.56, 0.54),
-            Color::srgb(0.36, 0.34, 0.32),
-        ),
-        _ => (
-            Color::srgb(0.84, 0.12, 0.12),
-            Color::srgb(0.48, 0.06, 0.06),
-        ),
+    let (blood_mat_a, blood_mat_b) = match kind {
+        MobKind::Enemy(super::species::EnemySubrace::IceTroll) => {
+            (shared.blood_ice_mat.clone(), shared.blood_ice_mat.clone())
+        }
+        MobKind::Enemy(super::species::EnemySubrace::DeepTroll) => {
+            (shared.blood_deep_mat.clone(), shared.blood_dark_mat.clone())
+        }
+        MobKind::Enemy(super::species::EnemySubrace::RockTroll) => {
+            (shared.blood_rock_mat.clone(), shared.blood_rock_mat.clone())
+        }
+        _ => (shared.blood_red_mat.clone(), shared.blood_dark_mat.clone()),
     };
-
-    let blood_mesh = meshes.add(Cuboid::new(0.075, 0.075, 0.075));
-    let spark_mesh = meshes.add(Cuboid::new(0.06, 0.06, 0.06));
-    let blood_mat_a = materials.add(StandardMaterial {
-        base_color: blood_primary,
-        perceptual_roughness: 0.75,
-        ..default()
-    });
-    let blood_mat_b = materials.add(StandardMaterial {
-        base_color: blood_dark,
-        perceptual_roughness: 0.80,
-        ..default()
-    });
-    let spark_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(1.0, 0.94, 0.76),
-        emissive: LinearRgba::new(0.9, 0.8, 0.5, 1.0),
-        unlit: true,
-        ..default()
-    });
 
     let mut r = seed | 1;
     let mut next_f = || {
@@ -77,7 +51,7 @@ fn spawn_mob_hit_particles(
         ((r >> 8) as f32) / ((1u32 << 24) as f32)
     };
 
-    // 7 pixel-art blood droplets + 3 crisp impact sparks
+    // 7 pixel-art blood droplets + 3 crisp impact sparks (zero runtime GPU asset allocations)
     for i in 0..10 {
         let is_spark = i >= 7;
         let rx = (next_f() - 0.5) * 3.8;
@@ -86,7 +60,7 @@ fn spawn_mob_hit_particles(
         let vel = Vec3::new(rx, ry, rz) + hit_dir * (1.2 + next_f() * 1.4);
         let life = if is_spark { 0.24 } else { 0.45 + next_f() * 0.30 };
         let mat = if is_spark {
-            spark_mat.clone()
+            shared.spark_mat.clone()
         } else if i % 2 == 0 {
             blood_mat_a.clone()
         } else {
@@ -94,9 +68,9 @@ fn spawn_mob_hit_particles(
         };
         commands.spawn((
             Mesh3d(if is_spark {
-                spark_mesh.clone()
+                shared.spark_mesh.clone()
             } else {
-                blood_mesh.clone()
+                shared.blood_mesh.clone()
             }),
             MeshMaterial3d(mat),
             Transform::from_translation(hit_pos),
@@ -254,8 +228,11 @@ pub fn handle_player_mob_interaction(
     mut hotbar: Option<ResMut<Hotbar>>,
     mut player_inv: Option<ResMut<PlayerInventory>>,
     mut journal: Option<ResMut<JournalProgress>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    (mut mat_cache, mut meshes, mut materials): (
+        ResMut<super::skin::MobMaterialCache>,
+        ResMut<Assets<Mesh>>,
+        ResMut<Assets<StandardMaterial>>,
+    ),
     camera_q: Query<&GlobalTransform, With<PlayerCamera>>,
     mut mob_q: Query<(Entity, &Transform, &mut Mob, &mut MobPhysics, &mut MobAi)>,
 ) {
@@ -348,15 +325,8 @@ pub fn handle_player_mob_interaction(
         mob.hurt_flash_timer = 0.18;
 
         let hit_pos = tf.translation + Vec3::Y * (phys.height * 0.62);
-        spawn_mob_hit_particles(
-            &mut commands,
-            &mut meshes,
-            &mut materials,
-            hit_pos,
-            dir,
-            mob.kind,
-            ai.rng_state,
-        );
+        let shared = mat_cache.ensure_shared(&mut meshes, &mut materials);
+        spawn_mob_hit_particles(&mut commands, &shared, hit_pos, dir, mob.kind, ai.rng_state);
 
         // Knockback impulse away from camera
         let kb_xz = Vec2::new(dir.x, dir.z).normalize_or_zero();

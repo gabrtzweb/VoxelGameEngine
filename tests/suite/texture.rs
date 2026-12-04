@@ -143,11 +143,6 @@ fn test_pillar_and_leaves_textures_and_tinting() {
     assert_eq!(Voxel::BoneBlock.side_texture_name(), Some("bio_bone_side"));
     assert_eq!(Voxel::BoneBlock.top_texture_name(), Some("bio_bone_top"));
     assert_eq!(
-        Voxel::FleshBlock.side_texture_name(),
-        Some("bio_flesh_side")
-    );
-    assert_eq!(Voxel::FleshBlock.top_texture_name(), Some("bio_flesh_top"));
-    assert_eq!(
         Voxel::BambooStalk.side_texture_name(),
         Some("tree_bamboo_stalk")
     );
@@ -165,29 +160,13 @@ fn test_pillar_and_leaves_textures_and_tinting() {
     assert!(!Voxel::MapleLeavesYellow.is_tinted());
     assert!(!Voxel::MapleLeavesDead.is_tinted());
     assert!(!Voxel::CherryLeaves.is_tinted());
-    assert!(!Voxel::RedwoodLeaves.is_tinted());
+    assert!(!Voxel::CherryLeaves.is_tinted());
 
     // 3. Living grayscale canopy species MUST be tinted
     assert!(Voxel::OakLeaves.is_tinted());
     assert!(Voxel::BirchLeaves.is_tinted());
     assert!(Voxel::PalmLeaves.is_tinted());
     assert!(Voxel::AcaciaLeaves.is_tinted());
-
-    // 4. Bloody blocks must have the bloody overlay
-    assert_eq!(
-        Voxel::BloodyBone.overlay_texture_name(),
-        Some("bloody_overlay")
-    );
-    assert_eq!(Voxel::BloodyBone.side_texture_name(), Some("bio_bone_side"));
-    assert_eq!(Voxel::BloodyBone.top_texture_name(), Some("bio_bone_top"));
-    assert_eq!(
-        Voxel::BloodyBrain.overlay_texture_name(),
-        Some("bloody_overlay")
-    );
-    assert_eq!(
-        Voxel::BloodyFlesh.overlay_texture_name(),
-        Some("bloody_overlay")
-    );
 }
 
 #[test]
@@ -211,10 +190,9 @@ fn test_connected_textures_priority_and_transition() {
     };
 
     // 1. Verify priority levels:
-    // Snow(9) > Grass(8) > Dirt(7) > Gravel(6) > SandCommon(5) > OtherSands(4) > Clay(3) > Rock(2) > Wood(1) > None(0)
-    assert_eq!(Voxel::LoamSnow.transition_priority(), 9);
-    assert_eq!(Voxel::SnowBlock.transition_priority(), 9);
-    assert_eq!(Voxel::LoamGrass.transition_priority(), 8);
+    // Snow(10) > Grass(9) > Path(8) > Dirt(7) > Gravel(6) > SandCommon(5) > OtherSands(4) > Clay(3) > Rock(2) > Wood(1) > None(0)
+    assert_eq!(Voxel::SnowBlock.transition_priority(), 10);
+    assert_eq!(Voxel::Grass.transition_priority(), 9);
     assert_eq!(Voxel::LoamDirt.transition_priority(), 7);
     assert_eq!(Voxel::GravelSandy.transition_priority(), 6);
     assert_eq!(Voxel::SandCommon.transition_priority(), 5);
@@ -232,8 +210,8 @@ fn test_connected_textures_priority_and_transition() {
     // Center sand block at (5, 5, 5)
     chunk.set(5, 5, 5, Voxel::SandCommon);
 
-    // North neighbor at (5, 5, 4) is LoamGrass (priority 5 > sand 3)
-    chunk.set(5, 5, 4, Voxel::LoamGrass);
+    // North neighbor at (5, 5, 4) is Grass (priority 5 > sand 3)
+    chunk.set(5, 5, 4, Voxel::Grass);
 
     world.insert_chunk(IVec3::ZERO, chunk);
     world.insert_chunk(IVec3::new(1, 0, 0), Chunk::new());
@@ -261,11 +239,11 @@ fn test_connected_textures_priority_and_transition() {
     );
 
     // 3. Snow next to Grass: Snow (9) must spill onto Grass (8)
-    world.set_voxel(IVec3::new(6, 5, 4), Voxel::LoamSnow);
+    world.set_voxel(IVec3::new(6, 5, 4), Voxel::SnowBlock);
     let (snow_ov, grass_snow_mask, snow_tint) = compute_block_transition(
         &world,
         IVec3::new(5, 5, 4),
-        Voxel::LoamGrass,
+        Voxel::Grass,
         FaceDirection::PositiveY,
         &reg,
     );
@@ -321,7 +299,7 @@ fn test_connected_textures_priority_and_transition() {
     );
 
     // 5. Mossy rocks use Rocks mask category (35..=51), NOT Moss mask (which is only for MossForest)
-    world.set_voxel(IVec3::new(5, 5, 10), Voxel::MossyGranite);
+    world.set_voxel(IVec3::new(5, 5, 10), Voxel::MossyCobbledGranite);
     world.set_voxel(IVec3::new(5, 5, 11), Voxel::OakPlanks);
     let (rock_ov, wood_rock_mask, _) = compute_block_transition(
         &world,
@@ -339,7 +317,7 @@ fn test_connected_textures_priority_and_transition() {
     // 6. Lateral wall transitions (e.g. PositiveX face on a vertical cave wall)
     // Granite next to MossyGranite on wall: MossyGranite has higher rock rank and spills over Granite
     world.set_voxel(IVec3::new(10, 5, 5), Voxel::Granite);
-    world.set_voxel(IVec3::new(10, 6, 5), Voxel::MossyGranite); // Block above (+Y) on the wall
+    world.set_voxel(IVec3::new(10, 6, 5), Voxel::MossyCobbledGranite); // Block above (+Y) on the wall
     let (lat_ov, lat_mask, _) = compute_block_transition(
         &world,
         IVec3::new(10, 5, 5),
@@ -370,40 +348,11 @@ fn test_connected_textures_priority_and_transition() {
 
     // 7. Cave blocks participate in connected textures with rock mask category
     assert_eq!(Voxel::CaveCalcite.transition_priority(), 2);
-    assert_eq!(Voxel::FracturedCaveCalcite.transition_priority(), 2);
-    world.set_voxel(IVec3::new(20, 5, 5), Voxel::CaveCalcite);
-    world.set_voxel(IVec3::new(20, 6, 5), Voxel::FracturedCaveCalcite); // Cobbled cave rock has higher sub-tier
-    let (cave_ov, cave_mask, _) = compute_block_transition(
-        &world,
-        IVec3::new(20, 5, 5),
-        Voxel::CaveCalcite,
-        FaceDirection::PositiveX,
-        &reg,
-    );
-    println!("CAVE TEST: cave_mask = {cave_mask}, cave_ov = {cave_ov}");
-    assert!(
-        cave_mask >= 35 && cave_mask <= 51,
-        "FracturedCaveCalcite must spill onto CaveCalcite"
-    );
-    assert!(cave_ov > 0);
+    assert_eq!(Voxel::Flintstone.transition_priority(), 2);
 
-    // 8. Outcrop turf blocks on lateral walls act as their underlying block (no snow/grass band on vertical rock/dirt wall)
-    world.set_voxel(IVec3::new(25, 5, 5), Voxel::Granite);
-    world.set_voxel(IVec3::new(25, 6, 5), Voxel::GraniteSnow); // Snow rock above raw granite
-    let (_, snow_wall_mask, _) = compute_block_transition(
-        &world,
-        IVec3::new(25, 5, 5),
-        Voxel::Granite,
-        FaceDirection::PositiveX,
-        &reg,
-    );
-    assert_eq!(
-        snow_wall_mask, 0,
-        "GraniteSnow above Granite on vertical wall must not spill snow (treated as Granite on Granite)"
-    );
-
+    // 8. Full 6-sided Grass block above raw dirt spills onto the vertical dirt face below it
     world.set_voxel(IVec3::new(26, 5, 5), Voxel::LoamDirt);
-    world.set_voxel(IVec3::new(26, 6, 5), Voxel::LoamGrass); // Grass turf above raw dirt
+    world.set_voxel(IVec3::new(26, 6, 5), Voxel::Grass);
     let (_, grass_wall_mask, _) = compute_block_transition(
         &world,
         IVec3::new(26, 5, 5),
@@ -411,9 +360,9 @@ fn test_connected_textures_priority_and_transition() {
         FaceDirection::PositiveX,
         &reg,
     );
-    assert_eq!(
-        grass_wall_mask, 0,
-        "LoamGrass above LoamDirt on vertical wall must not spill grass (treated as LoamDirt on LoamDirt)"
+    assert!(
+        (1..=17).contains(&grass_wall_mask),
+        "Full 6-sided Grass above LoamDirt on vertical wall must spill grass onto LoamDirt"
     );
 
     // 9. Floor corner transition on vertical walls:
@@ -450,13 +399,13 @@ fn test_slab_and_stair_connected_textures() {
     chunk.set(5, 5, 5, Voxel::SandCommon);
     chunk.set_shape(5, 5, 5, BlockShape::Slab, 0);
 
-    // Place a LoamGrass block to the North at (5, 5, 4)
-    chunk.set(5, 5, 4, Voxel::LoamGrass);
+    // Place a Grass block to the North at (5, 5, 4)
+    chunk.set(5, 5, 4, Voxel::Grass);
 
-    // Place a Granite stair at (8, 5, 5) with a LoamGrass block to North
+    // Place a Granite stair at (8, 5, 5) with a Grass block to North
     chunk.set(8, 5, 5, Voxel::Granite);
     chunk.set_shape(8, 5, 5, BlockShape::Stair, 0);
-    chunk.set(8, 5, 4, Voxel::LoamGrass);
+    chunk.set(8, 5, 4, Voxel::Grass);
 
     world.insert_chunk(IVec3::ZERO, chunk);
     world.insert_chunk(IVec3::new(1, 0, 0), Chunk::new());

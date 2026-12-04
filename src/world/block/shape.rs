@@ -31,6 +31,7 @@ pub enum BlockShape {
     FlowerPot = 22,
     Globe = 23,
     Candle = 24,
+    Mushroom = 25,
 }
 
 #[repr(u8)]
@@ -65,8 +66,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 25 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 25] {
+    /// All 26 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 26] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -93,6 +94,7 @@ impl BlockShape {
             BlockShape::FlowerPot,
             BlockShape::Globe,
             BlockShape::Candle,
+            BlockShape::Mushroom,
         ]
     }
 
@@ -133,6 +135,7 @@ impl BlockShape {
             Self::FlowerPot => "Flower Pot",
             Self::Globe => "Globe",
             Self::Candle => "Candle",
+            Self::Mushroom => "Mushroom",
         }
     }
 
@@ -163,6 +166,7 @@ impl BlockShape {
             Self::FlowerPot => "FLOWER_POT",
             Self::Globe => "GLOBE",
             Self::Candle => "CANDLE",
+            Self::Mushroom => "MUSHROOM",
         }
     }
 
@@ -180,7 +184,8 @@ impl BlockShape {
             | Self::Carpet
             | Self::Nest
             | Self::FlowerPot
-            | Self::Candle => 1,
+            | Self::Candle
+            | Self::Mushroom => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
@@ -268,7 +273,11 @@ impl BlockShape {
                 3 => "West (270°)",
                 _ => "Unknown",
             },
-            Self::Carpet | Self::Nest | Self::FlowerPot | Self::Candle => "Floor",
+            Self::Carpet
+            | Self::Nest
+            | Self::FlowerPot
+            | Self::Candle
+            | Self::Mushroom => "Floor",
         }
     }
 
@@ -356,11 +365,19 @@ impl BlockShape {
                 (bbox, None)
             }
             Self::Pebble => {
-                let b = rotate_aabb_y(
-                    Vec3::new(7.0 / 16.0, 0.0, 5.0 / 16.0),
-                    Vec3::new(11.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0),
-                    orientation,
-                );
+                let count_idx = (orientation >> 2) & 0x03;
+                let b = if count_idx == 0 {
+                    rotate_aabb_y(
+                        Vec3::new(7.0 / 16.0, 0.0, 5.0 / 16.0),
+                        Vec3::new(11.0 / 16.0, 2.0 / 16.0, 10.0 / 16.0),
+                        orientation & 0x03,
+                    )
+                } else {
+                    [
+                        Vec3::new(2.0 / 16.0, 0.0, 2.0 / 16.0),
+                        Vec3::new(14.0 / 16.0, 2.5 / 16.0, 14.0 / 16.0),
+                    ]
+                };
                 (b, None)
             }
             Self::PebbleCluster => {
@@ -451,6 +468,13 @@ impl BlockShape {
                 [
                     Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
                     Vec3::new(10.0 / 16.0, 7.0 / 16.0, 10.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::Mushroom => (
+                [
+                    Vec3::new(2.0 / 16.0, 0.0, 2.0 / 16.0),
+                    Vec3::new(14.0 / 16.0, 8.0 / 16.0, 14.0 / 16.0),
                 ],
                 None,
             ),

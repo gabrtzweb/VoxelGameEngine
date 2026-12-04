@@ -293,6 +293,7 @@ fn handle_block_place_feedback(
 
     if event.voxel.is_empty()
         || event.voxel.is_water()
+        || event.voxel.is_grass_soil()
         || event.voxel.has_custom_mesh()
         || event.voxel.default_shape() != BlockShape::Full
     {

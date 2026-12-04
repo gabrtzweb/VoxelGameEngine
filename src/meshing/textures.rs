@@ -61,8 +61,6 @@ pub struct VoxelTextureRegistry {
     pub flower_carpet_stem: Option<FaceTextureInfo>,
     pub grass_overlay_layer: u16,
 
-    pub full_grass: bool,
-
     pub leaf_culling: bool,
 
     pub connected_textures: bool,
@@ -80,8 +78,6 @@ impl Default for VoxelTextureRegistry {
 
             flower_carpet_stem: None,
             grass_overlay_layer: 0,
-
-            full_grass: false,
 
             leaf_culling: false,
 
@@ -220,13 +216,7 @@ impl VoxelTextureRegistry {
 
                 d if d == front_dir && voxel.front_texture_name().is_some() => m.front,
 
-                _ => {
-                    if voxel.is_grass_soil() && self.full_grass {
-                        m.top
-                    } else {
-                        m.side
-                    }
-                }
+                _ => m.side,
             }
         };
 
@@ -738,10 +728,7 @@ pub fn build_voxel_texture_array_with_resolution(
         );
     }
 
-    for (voxel, prefix) in [
-        (Voxel::SpeleothemSaltStraw, "speleothem_pink_salt_straw"),
-        (Voxel::ObsidianSpike, "speleothem_obsidian_spike"),
-    ] {
+    for (voxel, prefix) in [(Voxel::ObsidianSpike, "speleothem_obsidian_spike")] {
         let down_bottom = get_or_load_face(
             &format!("{}_down_bottom", prefix),
             None,
@@ -822,7 +809,7 @@ pub fn build_voxel_texture_array_with_resolution(
     }
 
     let grass_ov = get_or_load_face(
-        "colored_grass",
+        "soil_grass_colored",
         None,
         None,
         "soil_grass",

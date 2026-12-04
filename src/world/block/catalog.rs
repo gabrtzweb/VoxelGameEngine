@@ -52,36 +52,10 @@ impl Voxel {
             Self::LiquidTar => Some("liquid_tar_flow"),
             Self::LiquidWater => Some("liquid_water_flow"),
 
-            Self::CalicheGrass => Some("soil_caliche_grass_side"),
-            Self::LateriteGrass => Some("soil_laterite_grass_side"),
-            Self::LoamGrass => Some("soil_loam_grass_side"),
-            Self::LoamMulch => Some("soil_loam_mulch_side"),
-            Self::LoamSnow => Some("soil_loam_snow_side"),
             Self::LoamTilled => Some("soil_loam_tilled_side"),
-            Self::PeatGrass => Some("soil_peat_grass_side"),
-            Self::PeatMulch => Some("soil_peat_mulch_side"),
-            Self::PeatSnow => Some("soil_peat_snow_side"),
             Self::PeatTilled => Some("soil_peat_tilled_side"),
-            Self::PermafrostGrass => Some("soil_permafrost_grass_side"),
-            Self::SiltGrass => Some("soil_silt_grass_side"),
-            Self::SiltMulch => Some("soil_silt_mulch_side"),
-            Self::SiltSnow => Some("soil_silt_snow_side"),
             Self::SiltTilled => Some("soil_silt_tilled_side"),
 
-            Self::AndesiteGrass => Some("rock_andesite_grass_side"),
-            Self::AndesiteSnow => Some("rock_andesite_snow_side"),
-            Self::ArgilliteGrass => Some("rock_argillite_grass_side"),
-            Self::ArgilliteSnow => Some("rock_argillite_snow_side"),
-            Self::BasaltGrass => Some("rock_basalt_grass_side"),
-            Self::BasaltSnow => Some("rock_basalt_snow_side"),
-            Self::ChalkGrass => Some("rock_chalk_grass_side"),
-            Self::ChalkSnow => Some("rock_chalk_snow_side"),
-            Self::DolomiteGrass => Some("rock_dolomite_grass_side"),
-            Self::DolomiteSnow => Some("rock_dolomite_snow_side"),
-            Self::GraniteGrass => Some("rock_granite_grass_side"),
-            Self::GraniteSnow => Some("rock_granite_snow_side"),
-            Self::LimestoneGrass => Some("rock_limestone_grass_side"),
-            Self::LimestoneSnow => Some("rock_limestone_snow_side"),
 
             Self::AcaciaLog => Some("tree_acacia_bark"),
             Self::BirchLog => Some("tree_birch_bark"),
@@ -92,24 +66,16 @@ impl Voxel {
             Self::OakLog => Some("tree_oak_bark"),
             Self::PalmLog => Some("tree_palm_bark"),
             Self::PineLog => Some("tree_pine_bark"),
-            Self::RedwoodLog => Some("tree_redwood_bark"),
             Self::WillowLog => Some("tree_willow_bark"),
-            Self::YewLog => Some("tree_yew_bark"),
             Self::BambooStalk => Some("tree_bamboo_stalk"),
-            Self::BloodyBone | Self::BoneBlock => Some("bio_bone_side"),
             Self::MelonBlock | Self::WildMelon => Some("crops_melon_side"),
             Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_side"),
-            Self::BloodyFlesh | Self::FleshBlock => Some("bio_flesh_side"),
             Self::TreeCharredLog => Some("tree_charred_bark"),
             Self::TreeCharredLogLit => Some("tree_charred_bark_lit"),
             Self::GeothermalVent => Some("aqua_geothermal_vent_side"),
             Self::Barrel => Some("util_barrel_side"),
             Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_side"),
-            Self::Bag | Self::BagRice | Self::BagSugar => Some("util_bag_side"),
             Self::Crate => Some("util_crate_side"),
-            Self::JellyBlock => Some("organic_jelly_side"),
-            Self::SlimeBlock => Some("organic_slime_side"),
-            Self::HoneyBlock => Some("organic_honey_side"),
             Self::EmitLampWarm => Some("emit_lamp_warm_side_on"),
             Self::EmitLampBlue => Some("emit_lamp_blue_side_on"),
             Self::EmitLampGreen => Some("emit_lamp_green_side_on"),
@@ -118,51 +84,19 @@ impl Voxel {
             Self::EmitLampBlueOff => Some("emit_lamp_blue_side"),
             Self::EmitLampGreenOff => Some("emit_lamp_green_side"),
             Self::EmitLampRedOff => Some("emit_lamp_red_side"),
-            Self::Basket => Some("util_basket_side"),
             Self::SpiderEgg => Some("nest_spider_egg_side"),
             Self::SilkCocoon => Some("nest_silk_cocoon_side"),
+            Self::BoneBlock => Some("bio_bone_side"),
             _ => None,
         }
     }
 
     pub fn top_texture_name(self) -> Option<&'static str> {
         match self {
-            Self::CalicheGrass
-            | Self::LateriteGrass
-            | Self::LoamGrass
-            | Self::PeatGrass
-            | Self::PermafrostGrass
-            | Self::SiltGrass
-            | Self::AndesiteGrass
-            | Self::ArgilliteGrass
-            | Self::BasaltGrass
-            | Self::ChalkGrass
-            | Self::DolomiteGrass
-            | Self::GraniteGrass
-            | Self::LimestoneGrass => Some("soil_grass"),
-
-            Self::LoamSnow
-            | Self::PeatSnow
-            | Self::SiltSnow
-            | Self::AndesiteSnow
-            | Self::ArgilliteSnow
-            | Self::BasaltSnow
-            | Self::ChalkSnow
-            | Self::DolomiteSnow
-            | Self::GraniteSnow
-            | Self::LimestoneSnow => Some("soil_snow"),
-
             Self::SeagrassSand => Some("soil_seagrass_sand"),
-            Self::SiltTundraGrass
-            | Self::LoamTundraGrass
-            | Self::PeatTundraGrass
-            | Self::PermafrostTundraGrass => Some("soil_tundra_grass_top"),
 
-            Self::LoamMulch => Some("soil_loam_mulch"),
             Self::MelonBlock | Self::WildMelon => Some("crops_melon_top"),
             Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_top"),
-            Self::PeatMulch => Some("soil_peat_mulch"),
-            Self::SiltMulch => Some("soil_silt_mulch"),
             Self::LoamTilled => Some("soil_loam_tilled_top"),
             Self::PeatTilled => Some("soil_peat_tilled_top"),
             Self::SiltTilled => Some("soil_silt_tilled_top"),
@@ -178,29 +112,16 @@ impl Voxel {
             Self::OakLog => Some("tree_oak_log"),
             Self::PalmLog => Some("tree_palm_log"),
             Self::PineLog => Some("tree_pine_log"),
-            Self::RedwoodLog => Some("tree_redwood_log"),
             Self::WillowLog => Some("tree_willow_log"),
-            Self::YewLog => Some("tree_yew_log"),
 
             Self::GeothermalVent => Some("aqua_geothermal_vent_top"),
             Self::TreeCharredLog => Some("tree_charred_log"),
             Self::TreeCharredLogLit => Some("tree_charred_log_lit"),
             Self::BeeNest => Some("nest_bee_nest_top"),
             Self::BirdNest => Some("nest_bird_nest_top"),
-            Self::BloodyFlesh | Self::FleshBlock => Some("bio_flesh_top"),
-            Self::BloodyBone | Self::BoneBlock => Some("bio_bone_top"),
             Self::HayNest => Some("nest_hay_nest_top"),
-            Self::JellyBlock => Some("organic_jelly_top"),
-            Self::HoneyBlock => Some("organic_honey_top"),
             Self::SilkCocoon => Some("nest_silk_cocoon_top"),
-            Self::SlimeBlock => Some("organic_slime_top"),
             Self::SpiderEgg => Some("nest_spider_egg_top"),
-            Self::WaspNest => Some("nest_wasp_nest_top"),
-            Self::Bag => Some("util_bag_top"),
-            Self::BagRice => Some("util_bag_top_rice"),
-            Self::BagSugar => Some("util_bag_top_suggar"),
-            Self::Barrel => Some("util_barrel_top"),
-            Self::Basket => Some("util_basket_top"),
             Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_top"),
             Self::Crate => Some("util_crate_top"),
             Self::EmitLampWarm => Some("emit_lamp_warm_top_on"),
@@ -216,6 +137,7 @@ impl Voxel {
             Self::FlowerPot => Some("soil_loam_dirt"),
             Self::Globe => Some("deco_globe_ball_a"),
             Self::VegeCactus => Some("vege_cactus_top"),
+            Self::BoneBlock => Some("bio_bone_top"),
             _ => None,
         }
     }
@@ -233,9 +155,7 @@ impl Voxel {
             Self::OakLog => Some("tree_oak_log"),
             Self::PalmLog => Some("tree_palm_log"),
             Self::PineLog => Some("tree_pine_log"),
-            Self::RedwoodLog => Some("tree_redwood_log"),
             Self::WillowLog => Some("tree_willow_log"),
-            Self::YewLog => Some("tree_yew_log"),
 
             Self::GeothermalVent => Some("aqua_geothermal_vent_bot"),
             Self::VegeCactus => Some("vege_cactus_bottom"),
@@ -245,18 +165,10 @@ impl Voxel {
             Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_bottom"),
             Self::BeeNest => Some("nest_bee_nest_top"),
             Self::BirdNest => Some("nest_bird_nest_bot"),
-            Self::BloodyFlesh | Self::FleshBlock => Some("bio_flesh_top"),
-            Self::BloodyBone | Self::BoneBlock => Some("bio_bone_top"),
             Self::HayNest => Some("nest_hay_nest_bot"),
-            Self::JellyBlock => Some("organic_jelly_bot"),
-            Self::HoneyBlock => Some("organic_honey_bot"),
             Self::SilkCocoon => Some("nest_silk_cocoon_bot"),
-            Self::SlimeBlock => Some("organic_slime_bot"),
             Self::SpiderEgg => Some("nest_spider_egg_bot"),
-            Self::WaspNest => Some("nest_wasp_nest_top"),
-            Self::Bag | Self::BagRice | Self::BagSugar => Some("util_bag_bot"),
             Self::Barrel => Some("util_barrel_bot"),
-            Self::Basket => Some("util_basket_bot"),
             Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_top"),
             Self::Crate => Some("util_crate_bot"),
             Self::EmitLampWarm => Some("emit_lamp_warm_bot_on"),
@@ -271,34 +183,13 @@ impl Voxel {
             Self::CampfireUnlit => Some("deco_campfire"),
             Self::Globe => Some("deco_globe_ball_b"),
             Self::Candle | Self::CandleLit => Some("element_fire"),
+            Self::BoneBlock => Some("bio_bone_top"),
 
-            Self::CalicheGrass => Some("soil_caliche_dirt"),
-            Self::LateriteGrass => Some("soil_laterite_dirt"),
             Self::SeagrassSand => Some("soil_sand_common"),
-            Self::LoamGrass
-            | Self::LoamSnow
-            | Self::LoamMulch
-            | Self::LoamTilled
-            | Self::LoamTundraGrass => Some("soil_loam_dirt"),
-            Self::PeatGrass
-            | Self::PeatSnow
-            | Self::PeatMulch
-            | Self::PeatTilled
-            | Self::PeatTundraGrass => Some("soil_peat_dirt"),
-            Self::PermafrostGrass | Self::PermafrostTundraGrass => Some("soil_permafrost_dirt"),
-            Self::SiltGrass
-            | Self::SiltSnow
-            | Self::SiltMulch
-            | Self::SiltTilled
-            | Self::SiltTundraGrass => Some("soil_silt_dirt"),
+            Self::LoamTilled => Some("soil_loam_dirt"),
+            Self::PeatTilled => Some("soil_peat_dirt"),
+            Self::SiltTilled => Some("soil_silt_dirt"),
 
-            Self::AndesiteGrass | Self::AndesiteSnow => Some("rock_andesite"),
-            Self::ArgilliteGrass | Self::ArgilliteSnow => Some("rock_argillite"),
-            Self::BasaltGrass | Self::BasaltSnow => Some("rock_basalt"),
-            Self::ChalkGrass | Self::ChalkSnow => Some("rock_chalk"),
-            Self::DolomiteGrass | Self::DolomiteSnow => Some("rock_dolomite"),
-            Self::GraniteGrass | Self::GraniteSnow => Some("rock_granite"),
-            Self::LimestoneGrass | Self::LimestoneSnow => Some("rock_limestone"),
             _ => None,
         }
     }
@@ -306,54 +197,26 @@ impl Voxel {
     pub fn front_texture_name(self) -> Option<&'static str> {
         match self {
             Self::BeeNest => Some("nest_bee_nest_front"),
-            Self::WaspNest => Some("nest_wasp_nest_front"),
             Self::Bookshelf => Some("util_bookshelf_front"),
             Self::BookshelfEmpty => Some("util_bookshelf_front_empty"),
-            Self::Bag | Self::BagRice | Self::BagSugar => Some("util_bag_side_front"),
             _ => None,
         }
     }
 
     pub fn overlay_texture_name(&self) -> Option<&'static str> {
         match *self {
-            Self::CalicheGrass
-            | Self::LateriteGrass
-            | Self::LoamGrass
-            | Self::PeatGrass
-            | Self::PermafrostGrass
-            | Self::SiltGrass => Some("soil_grass_side_overlay"),
-
             Self::SeagrassSand => Some("soil_seagrass_side_overlay"),
-            Self::SiltTundraGrass
-            | Self::LoamTundraGrass
-            | Self::PeatTundraGrass
-            | Self::PermafrostTundraGrass => Some("soil_tundra_grass_side_overlay"),
-
-            Self::AndesiteGrass
-            | Self::ArgilliteGrass
-            | Self::BasaltGrass
-            | Self::ChalkGrass
-            | Self::DolomiteGrass
-            | Self::GraniteGrass
-            | Self::LimestoneGrass => Some("rock_grass_side_overlay"),
-
-            Self::MossyAndesite
-            | Self::MossyArgillite
-            | Self::MossyBasalt
-            | Self::MossyChalk
-            | Self::MossyDolomite
-            | Self::MossyGranite
-            | Self::MossyLimestone => Some("mossy_rock_overlay"),
 
             Self::MossyCobbledAndesite
             | Self::MossyCobbledArgillite
             | Self::MossyCobbledBasalt
-            | Self::MossyCobbledChalk
-            | Self::MossyCobbledDolomite
+            | Self::MossyCobbledFlintstone
+            | Self::MossyCobbledGabbro
             | Self::MossyCobbledGranite
-            | Self::MossyCobbledLimestone => Some("mossy_cobbled_overlay"),
+            | Self::MossyCobbledLimestone
+            | Self::MossyCobbledMarble
+            | Self::MossyCobbledSlate => Some("mossy_cobbled_overlay"),
 
-            Self::BloodyBone | Self::BloodyBrain | Self::BloodyFlesh => Some("bloody_overlay"),
             _ => None,
         }
     }
@@ -369,18 +232,8 @@ impl Voxel {
             BlockShape::Cactus
         } else if self.is_torch_const() {
             BlockShape::Torch
-        } else if self.is_basket_const() {
-            BlockShape::Basket
-        } else if matches!(
-            self,
-            Self::PebbleChert | Self::PebbleFlint | Self::PebbleQuartz
-        ) {
+        } else if self.is_pebble_const() {
             BlockShape::Pebble
-        } else if matches!(
-            self,
-            Self::PebbleChertCluster | Self::PebbleFlintCluster | Self::PebbleQuartzCluster
-        ) {
-            BlockShape::PebbleCluster
         } else if self.is_rubble_const() {
             BlockShape::Rubble
         } else if self == Self::StickPile {
@@ -397,6 +250,8 @@ impl Voxel {
             BlockShape::Globe
         } else if matches!(self, Self::Candle | Self::CandleLit) {
             BlockShape::Candle
+        } else if self.is_mushroom_const() {
+            BlockShape::Mushroom
         } else if self.is_carpet() {
             BlockShape::Carpet
         } else if self.is_speleothem_const() {
@@ -424,7 +279,6 @@ impl Voxel {
                 Self::BirdNest
                     | Self::HayNest
                     | Self::BeeNest
-                    | Self::WaspNest
                     | Self::SpiderEgg
                     | Self::SilkCocoon
                     | Self::FlowerPot
@@ -436,77 +290,22 @@ impl Voxel {
 
     #[inline]
     pub const fn is_grass_soil(self) -> bool {
-        matches!(
-            self,
-            Self::CalicheGrass
-                | Self::LateriteGrass
-                | Self::LoamGrass
-                | Self::PeatGrass
-                | Self::PermafrostGrass
-                | Self::SiltGrass
-                | Self::AndesiteGrass
-                | Self::ArgilliteGrass
-                | Self::BasaltGrass
-                | Self::ChalkGrass
-                | Self::DolomiteGrass
-                | Self::GraniteGrass
-                | Self::LimestoneGrass
-        )
+        matches!(self, Self::Grass | Self::TundraGrass)
     }
 
     #[inline]
     pub const fn has_surface_turf(self) -> bool {
-        self.is_grass_soil()
-            || matches!(
-                self,
-                Self::LoamSnow
-                    | Self::PeatSnow
-                    | Self::SiltSnow
-                    | Self::SeagrassSand
-                    | Self::SiltTundraGrass
-                    | Self::LoamTundraGrass
-                    | Self::PeatTundraGrass
-                    | Self::PermafrostTundraGrass
-                    | Self::AndesiteSnow
-                    | Self::ArgilliteSnow
-                    | Self::BasaltSnow
-                    | Self::ChalkSnow
-                    | Self::DolomiteSnow
-                    | Self::GraniteSnow
-                    | Self::LimestoneSnow
-            )
+        self.is_grass_soil() || matches!(self, Self::SeagrassSand)
     }
 
     /// Returns the underlying internal base material (dirt or rock) for surface turf outcrop blocks.
     #[inline]
     pub const fn underlying_block(self) -> Self {
         match self {
-            Self::CalicheGrass => Self::CalicheDirt,
-            Self::LateriteGrass => Self::LateriteDirt,
             Self::SeagrassSand => Self::SandCommon,
-            Self::LoamGrass
-            | Self::LoamSnow
-            | Self::LoamMulch
-            | Self::LoamTilled
-            | Self::LoamTundraGrass => Self::LoamDirt,
-            Self::PeatGrass
-            | Self::PeatSnow
-            | Self::PeatMulch
-            | Self::PeatTilled
-            | Self::PeatTundraGrass => Self::PeatDirt,
-            Self::PermafrostGrass | Self::PermafrostTundraGrass => Self::PermafrostDirt,
-            Self::SiltGrass
-            | Self::SiltSnow
-            | Self::SiltMulch
-            | Self::SiltTilled
-            | Self::SiltTundraGrass => Self::SiltDirt,
-            Self::AndesiteGrass | Self::AndesiteSnow => Self::Andesite,
-            Self::ArgilliteGrass | Self::ArgilliteSnow => Self::Argillite,
-            Self::BasaltGrass | Self::BasaltSnow => Self::Basalt,
-            Self::ChalkGrass | Self::ChalkSnow => Self::Chalk,
-            Self::DolomiteGrass | Self::DolomiteSnow => Self::Dolomite,
-            Self::GraniteGrass | Self::GraniteSnow => Self::Granite,
-            Self::LimestoneGrass | Self::LimestoneSnow => Self::Limestone,
+            Self::LoamTilled => Self::LoamDirt,
+            Self::PeatTilled => Self::PeatDirt,
+            Self::SiltTilled => Self::SiltDirt,
             _ => self,
         }
     }
@@ -540,24 +339,12 @@ impl Voxel {
                     | Self::AcaciaLeaves
                     | Self::MahoganyLeaves
                     | Self::MangroveLeaves
+                    | Self::PalmLeaves
                     | Self::WillowLeaves
                     | Self::PineLeaves
-                    | Self::YewLeaves
                     | Self::WaterOccupied
                     | Self::LiquidWater
-                    | Self::CalicheGrass
-                    | Self::LateriteGrass
-                    | Self::LoamGrass
-                    | Self::PeatGrass
-                    | Self::PermafrostGrass
-                    | Self::SiltGrass
-                    | Self::AndesiteGrass
-                    | Self::ArgilliteGrass
-                    | Self::BasaltGrass
-                    | Self::ChalkGrass
-                    | Self::DolomiteGrass
-                    | Self::GraniteGrass
-                    | Self::LimestoneGrass
+                    | Self::Grass
             )
     }
 
@@ -574,9 +361,7 @@ impl Voxel {
                 | Self::OakLog
                 | Self::PalmLog
                 | Self::PineLog
-                | Self::RedwoodLog
                 | Self::WillowLog
-                | Self::YewLog
                 | Self::AcaciaWood
                 | Self::BirchWood
                 | Self::CherryWood
@@ -586,13 +371,8 @@ impl Voxel {
                 | Self::OakWood
                 | Self::PalmWood
                 | Self::PineWood
-                | Self::RedwoodWood
                 | Self::WillowWood
-                | Self::YewWood
-                | Self::BloodyBone
                 | Self::BoneBlock
-                | Self::BloodyFlesh
-                | Self::FleshBlock
                 | Self::TreeCharredLog
                 | Self::TreeCharredBark
                 | Self::TreeCharredLogLit
@@ -603,8 +383,10 @@ impl Voxel {
 
     #[inline]
     pub const fn is_wood_block(self) -> bool {
+        const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
+        const TREES_END: u16 = Voxel::WillowWood as u16;
         let id = self as u16;
-        matches!(id, 139..=202)
+        (matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const())
             || matches!(
                 self,
                 Self::TreeCharredLog
@@ -631,20 +413,7 @@ impl Voxel {
             return 0;
         }
         // Priority 10: Snow Turf & Snow Block (Snow spills over Grass, Paths, Dirt, Sand, Stone, Wood)
-        if matches!(
-            self,
-            Self::SnowBlock
-                | Self::LoamSnow
-                | Self::PeatSnow
-                | Self::SiltSnow
-                | Self::AndesiteSnow
-                | Self::ArgilliteSnow
-                | Self::BasaltSnow
-                | Self::ChalkSnow
-                | Self::DolomiteSnow
-                | Self::GraniteSnow
-                | Self::LimestoneSnow
-        ) {
+        if self == Self::SnowBlock {
             return 10;
         }
         // Priority 9: Grass Turf & Mulch (Grass spills over Paths, Dirt, Sand, Stone, Wood)
@@ -662,32 +431,22 @@ impl Voxel {
         if matches!(
             self,
             Self::CalicheCoarse
-                | Self::CalicheCracked
                 | Self::CalicheDirt
                 | Self::LateriteCoarse
                 | Self::LateriteDirt
-                | Self::LateriteHardpan
                 | Self::LoamCoarse
                 | Self::LoamDirt
-                | Self::LoamMud
-                | Self::LoamMulch
-                | Self::LoamRooted
+                | Self::Mud
+                | Self::Mulch
                 | Self::LoamTilled
                 | Self::MossForest
                 | Self::PeatCoarse
                 | Self::PeatDirt
-                | Self::PeatMud
-                | Self::PeatMulch
-                | Self::PeatRooted
                 | Self::PeatTilled
                 | Self::PermafrostCoarse
                 | Self::PermafrostDirt
-                | Self::PermafrostIcy
                 | Self::SiltCoarse
                 | Self::SiltDirt
-                | Self::SiltMud
-                | Self::SiltMulch
-                | Self::SiltRooted
                 | Self::SiltTilled
         ) {
             return 7;
@@ -695,7 +454,7 @@ impl Voxel {
         // Priority 6: Gravels (Gravel spills over all Sands, Clay, Rocks, Wood)
         if matches!(
             self,
-            Self::GravelAshy | Self::GravelDirty | Self::GravelSandy | Self::GravelSnowy
+            Self::GravelDirty | Self::GravelSandy | Self::GravelSnowy
         ) {
             return 6;
         }
@@ -706,20 +465,14 @@ impl Voxel {
         // Priority 4: Other sands (spills over Clay, Rocks, Wood)
         if matches!(
             self,
-            Self::SandDune | Self::SandRed | Self::SandWhite | Self::SandPink | Self::SandBlack
+            Self::SandDune | Self::SandRed | Self::SandWhite
         ) {
             return 4;
         }
         // Priority 3: Clays & Terracottas (spills over Rocks, Wood)
         if matches!(
             self,
-            Self::ClayBlue
-                | Self::ClayRed
-                | Self::ClayWhite
-                | Self::ClayYellow
-                | Self::Terracotta
-                | Self::WhiteTerracotta
-                | Self::YellowTerracotta
+            Self::ClayBlue | Self::ClayRed | Self::Terracotta
         ) {
             return 3;
         }
@@ -732,62 +485,37 @@ impl Voxel {
                 | Self::WhiteGeyserite
                 | Self::Argillite
                 | Self::Basalt
-                | Self::Chalk
                 | Self::CobbledAndesite
                 | Self::CobbledArgillite
                 | Self::CobbledBasalt
-                | Self::CobbledChalk
-                | Self::CobbledDolomite
+                | Self::CobbledFlintstone
                 | Self::CobbledGabbro
                 | Self::CobbledGranite
                 | Self::CobbledLimestone
                 | Self::CobbledMagma
                 | Self::CobbledMantle
                 | Self::CobbledMarble
-                | Self::CobbledSandstoneCommon
-                | Self::CobbledSandstoneDune
-                | Self::CobbledSandstoneRed
-                | Self::CobbledSandstoneWhite
-                | Self::CobbledSandstonePink
-                | Self::CobbledSandstoneBlack
-                | Self::SandstonePink
-                | Self::SandstoneBlack
                 | Self::CobbledSlate
-                | Self::Dolomite
                 | Self::Gabbro
                 | Self::Granite
                 | Self::Limestone
                 | Self::Magma
                 | Self::Mantle
                 | Self::Marble
-                | Self::MossyAndesite
-                | Self::MossyArgillite
-                | Self::MossyBasalt
-                | Self::MossyChalk
                 | Self::MossyCobbledAndesite
                 | Self::MossyCobbledArgillite
                 | Self::MossyCobbledBasalt
-                | Self::MossyCobbledChalk
-                | Self::MossyCobbledDolomite
+                | Self::MossyCobbledFlintstone
+                | Self::MossyCobbledGabbro
                 | Self::MossyCobbledGranite
                 | Self::MossyCobbledLimestone
-                | Self::MossyDolomite
-                | Self::MossyGranite
-                | Self::MossyLimestone
-                | Self::SandstoneCommon
-                | Self::SandstoneDune
-                | Self::SandstoneRed
-                | Self::SandstoneWhite
+                | Self::MossyCobbledMarble
+                | Self::MossyCobbledSlate
                 | Self::Slate
                 | Self::Obsidian
                 | Self::CaveCalcite
                 | Self::CaveKarst
-                | Self::FracturedCaveCalcite
-                | Self::FracturedCaveKarst
-                | Self::FracturedCaveObsidian
-                | Self::BoulderChert
-                | Self::BoulderFlint
-                | Self::BoulderQuartz
+                | Self::Flintstone
         ) {
             return 2;
         }
@@ -819,44 +547,29 @@ impl Voxel {
         let id = self as u16;
 
         const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
-        const TREES_END: u16 = Voxel::YewWood as u16;
+        const TREES_END: u16 = Voxel::WillowWood as u16;
         if matches!(id, TREES_START..=TREES_END) {
             return NaturalRotationMode::None;
         }
 
         const ARCH_START: u16 = Voxel::AndesiteBricks as u16;
-        const ARCH_END: u16 = Voxel::WoolYellow as u16;
+        const ARCH_END: u16 = Voxel::Wool as u16;
         if matches!(id, ARCH_START..=ARCH_END) {
             return NaturalRotationMode::None;
         }
 
-        // Soils with grass/snow/mulch/tilled overlays on side (keep vertical side upright, mirror U only)
-        if self.is_grass_soil()
-            || matches!(
-                self,
-                Self::LoamSnow
-                    | Self::PeatSnow
-                    | Self::SiltSnow
-                    | Self::SeagrassSand
-                    | Self::SiltTundraGrass
-                    | Self::LoamTundraGrass
-                    | Self::PeatTundraGrass
-                    | Self::PermafrostTundraGrass
-                    | Self::AndesiteSnow
-                    | Self::ArgilliteSnow
-                    | Self::BasaltSnow
-                    | Self::ChalkSnow
-                    | Self::DolomiteSnow
-                    | Self::GraniteSnow
-                    | Self::LimestoneSnow
-                    | Self::LoamMulch
-                    | Self::PeatMulch
-                    | Self::SiltMulch
-                    | Self::LoamTilled
-                    | Self::PeatTilled
-                    | Self::SiltTilled
-            )
-        {
+        if self.is_grass_soil() {
+            return NaturalRotationMode::Isotropic;
+        }
+
+        // Soils with mulch/tilled/seagrass overlays on side (keep vertical side upright, mirror U only)
+        if matches!(
+            self,
+            Self::SeagrassSand
+                | Self::LoamTilled
+                | Self::PeatTilled
+                | Self::SiltTilled
+        ) {
             return NaturalRotationMode::SoilSide;
         }
 
@@ -867,7 +580,7 @@ impl Voxel {
         const ORES_START: u16 = Voxel::GemDiamondRough as u16;
         const ORES_END: u16 = Voxel::OreUraniumRaw as u16;
         const CAVERNS_START: u16 = Voxel::CaveCalcite as u16;
-        const CAVERNS_END: u16 = Voxel::SpeleothemSaltStraw as u16;
+        const CAVERNS_END: u16 = Voxel::SpeleothemKarst as u16;
 
         if matches!(
             id,
@@ -908,24 +621,7 @@ impl Voxel {
     }
 
     pub const fn paint_color(self) -> Option<[f32; 4]> {
-        const FABRIC_START: u16 = Voxel::FabricBlack as u16;
-        const FABRIC_END: u16 = Voxel::FabricYellow as u16;
-        const PLASTER_START: u16 = Voxel::PlasterBlack as u16;
-        const PLASTER_END: u16 = Voxel::PlasterYellow as u16;
-        const SHINGLES_START: u16 = Voxel::ShinglesBlack as u16;
-        const SHINGLES_END: u16 = Voxel::ShinglesYellow as u16;
-        const WOOL_START: u16 = Voxel::WoolBlack as u16;
-        const WOOL_END: u16 = Voxel::WoolYellow as u16;
-
-        let id = self as u16;
-        let color_idx = match id {
-            FABRIC_START..=FABRIC_END => id - FABRIC_START,
-            PLASTER_START..=PLASTER_END => id - PLASTER_START,
-            SHINGLES_START..=SHINGLES_END => id - SHINGLES_START,
-            WOOL_START..=WOOL_END => id - WOOL_START,
-            _ => return None,
-        };
-        Some(Self::PAINT_PALETTE[color_idx as usize])
+        None
     }
     pub fn tint_color(self) -> [f32; 4] {
         if let Some(paint) = self.paint_color() {
@@ -940,19 +636,7 @@ impl Voxel {
             Self::MahoganyLeaves => [0.45, 1.00, 0.40, 1.0],
             Self::MangroveLeaves => [0.40, 0.95, 0.42, 1.0],
             Self::WillowLeaves => [0.52, 0.88, 0.48, 1.0],
-            Self::YewLeaves => [0.28, 0.70, 0.38, 1.0],
-            Self::CalicheGrass | Self::LateriteGrass => [0.72, 0.85, 0.30, 1.0],
-            Self::LoamGrass
-            | Self::PeatGrass
-            | Self::PermafrostGrass
-            | Self::SiltGrass
-            | Self::AndesiteGrass
-            | Self::ArgilliteGrass
-            | Self::BasaltGrass
-            | Self::ChalkGrass
-            | Self::DolomiteGrass
-            | Self::GraniteGrass
-            | Self::LimestoneGrass => [0.55, 0.94, 0.42, 1.0],
+            Self::Grass => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
             s if s.is_tinted_flora() => [0.55, 0.94, 0.42, 1.0],
             _ => [1.0, 1.0, 1.0, 1.0],
@@ -996,25 +680,9 @@ impl Voxel {
             Self::LiquidSludge => [70, 80, 50, 255],
             Self::LiquidTar => [25, 25, 30, 255],
             // Snow & Cryology variants
-            Self::SnowBlock
-            | Self::LoamSnow
-            | Self::PeatSnow
-            | Self::SiltSnow
-            | Self::PathSnowy
-            | Self::GravelSnowy
-            | Self::AndesiteSnow
-            | Self::ArgilliteSnow
-            | Self::BasaltSnow
-            | Self::ChalkSnow
-            | Self::DolomiteSnow
-            | Self::GraniteSnow
-            | Self::LimestoneSnow => [245, 248, 252, 255],
-            Self::PermafrostIcy => [210, 225, 240, 255],
-            Self::FrostBlueIce | Self::FrostBlueIceCracked => [120, 180, 240, 255],
-            Self::FrostIce | Self::FrostIceFragile | Self::FrostIcePacked => [180, 215, 245, 255],
-            Self::FrostIceBlack | Self::FrostIceBlackFragile | Self::FrostIceBlackPacked => {
-                [60, 70, 85, 255]
-            }
+            Self::SnowBlock | Self::PathSnowy | Self::GravelSnowy => [245, 248, 252, 255],
+            Self::FrostBlueIce => [120, 180, 240, 255],
+            Self::FrostIce | Self::FrostIcePacked => [180, 215, 245, 255],
 
             // Sand variants
             Self::SandCommon => [222, 202, 148, 255],
@@ -1022,146 +690,112 @@ impl Voxel {
             Self::SandDune => [228, 188, 120, 255],
             Self::SandRed => [194, 102, 62, 255],
             Self::SandWhite => [242, 238, 222, 255],
-            Self::SandPink => [232, 178, 176, 255],
-            Self::SandBlack => [46, 48, 52, 255],
             Self::GravelSandy | Self::PathSandy => [204, 184, 138, 255],
 
-            // Sandstones
-            Self::SandstoneCommon | Self::CobbledSandstoneCommon => [212, 190, 138, 255],
-            Self::SandstoneDune | Self::CobbledSandstoneDune => [218, 178, 112, 255],
-            Self::SandstoneRed | Self::CobbledSandstoneRed => [184, 92, 54, 255],
-            Self::SandstoneWhite | Self::CobbledSandstoneWhite => [232, 228, 212, 255],
-            Self::SandstonePink
-            | Self::CobbledSandstonePink
-            | Self::SandstonePinkRubble
-            | Self::SandstonePinkBricks => [222, 166, 164, 255],
-            Self::SandstoneBlack
-            | Self::CobbledSandstoneBlack
-            | Self::SandstoneBlackRubble
-            | Self::SandstoneBlackBricks => [44, 46, 52, 255],
-
             // Clay & Terracotta variants
-            Self::ClayBlue => [120, 140, 155, 255],
-            Self::ClayRed => [170, 85, 65, 255],
-            Self::ClayWhite => [220, 220, 215, 255],
-            Self::ClayYellow => [195, 160, 90, 255],
+            Self::ClayBlue => [90, 114, 114, 255],
+            Self::ClayRed => [102, 58, 48, 255],
             Self::Terracotta => [162, 92, 68, 255],
-            Self::WhiteTerracotta => [216, 206, 194, 255],
-            Self::YellowTerracotta => [198, 154, 72, 255],
             // Geothermal Geyserite sinters
             Self::Geyserite => [202, 182, 116, 255],
             Self::RedGeyserite => [136, 62, 56, 255],
             Self::WhiteGeyserite => [232, 228, 216, 255],
 
-            // Mulch variants
-            Self::LoamMulch => [65, 45, 30, 255],
-            Self::PeatMulch => [45, 35, 28, 255],
-            Self::SiltMulch => [80, 65, 50, 255],
-
-            // Mud variants
-            Self::LoamMud => [75, 55, 40, 255],
-            Self::PeatMud => [50, 38, 30, 255],
-            Self::SiltMud => [90, 75, 60, 255],
+            // Mulch & Mud
+            Self::Mulch => [72, 54, 38, 255],
+            Self::Mud => [74, 58, 44, 255],
 
             // Dirt and soil variants
-            Self::LoamDirt | Self::LoamCoarse | Self::LoamRooted => [110, 80, 55, 255],
+            Self::LoamDirt | Self::LoamCoarse => [110, 80, 55, 255],
             Self::LoamTilled => [95, 68, 45, 255],
-            Self::PeatDirt | Self::PeatCoarse | Self::PeatRooted => [70, 52, 40, 255],
+            Self::PeatDirt | Self::PeatCoarse => [70, 52, 40, 255],
             Self::PeatTilled => [60, 45, 35, 255],
-            Self::SiltDirt | Self::SiltCoarse | Self::SiltRooted => [135, 110, 80, 255],
+            Self::SiltDirt | Self::SiltCoarse => [135, 110, 80, 255],
             Self::SiltTilled => [115, 95, 70, 255],
-            Self::CalicheDirt | Self::CalicheCoarse | Self::CalicheCracked => [200, 185, 160, 255],
-            Self::LateriteDirt | Self::LateriteCoarse | Self::LateriteHardpan => [150, 60, 45, 255],
             Self::PermafrostDirt | Self::PermafrostCoarse => [150, 152, 151, 255],
 
             // Gravels
             Self::GravelDirty | Self::PathDirty => [120, 100, 80, 255],
-            Self::GravelAshy => [105, 105, 105, 255],
             Self::PathStony => [145, 140, 135, 255],
 
             // Moss & Tundra Grass
             Self::MossForest | Self::MossCarpet => [60, 120, 45, 255],
-            Self::SiltTundraGrass
-            | Self::LoamTundraGrass
-            | Self::PeatTundraGrass
-            | Self::PermafrostTundraGrass => [135, 73, 32, 255],
+            Self::TundraGrass => [135, 73, 32, 255],
             Self::VegeArcticMoss | Self::VegeArcticGrass => [118, 128, 68, 255],
 
-            // Rock families (Raw, Cobbled, Bricks, Rubble, and Mossy)
+            // Rock families (Raw, Cobbled, Bricks, Rubble, Pebbles, and Mossy)
             Self::Andesite
             | Self::CobbledAndesite
             | Self::AndesiteBricks
-            | Self::AndesiteRubble => [135, 138, 142, 255],
-            Self::MossyAndesite | Self::MossyCobbledAndesite => [118, 135, 110, 255],
+            | Self::AndesiteRubble
+            | Self::AndesitePebble => [135, 138, 142, 255],
+            Self::MossyCobbledAndesite => [118, 135, 110, 255],
             Self::Argillite
             | Self::CobbledArgillite
             | Self::ArgilliteBricks
-            | Self::ArgilliteRubble => [125, 78, 68, 255],
-            Self::MossyArgillite | Self::MossyCobbledArgillite => [110, 85, 70, 255],
-            Self::Basalt | Self::CobbledBasalt | Self::BasaltBricks | Self::BasaltRubble => {
-                [50, 48, 52, 255]
-            }
-            Self::MossyBasalt | Self::MossyCobbledBasalt => [48, 58, 48, 255],
-            Self::Chalk | Self::CobbledChalk | Self::ChalkBricks | Self::ChalkRubble => {
-                [230, 230, 224, 255]
-            }
-            Self::MossyChalk | Self::MossyCobbledChalk => [195, 205, 180, 255],
-            Self::Dolomite
-            | Self::CobbledDolomite
-            | Self::DolomiteBricks
-            | Self::DolomiteRubble => [195, 182, 172, 255],
-            Self::MossyDolomite | Self::MossyCobbledDolomite => [165, 170, 145, 255],
-            Self::Gabbro | Self::CobbledGabbro | Self::GabbroBricks | Self::GabbroRubble => {
-                [45, 52, 50, 255]
-            }
-            Self::Granite | Self::CobbledGranite | Self::GraniteBricks | Self::GraniteRubble => {
-                [175, 138, 130, 255]
-            }
-            Self::MossyGranite | Self::MossyCobbledGranite => [145, 135, 110, 255],
+            | Self::ArgilliteRubble
+            | Self::ArgillitePebble => [125, 78, 68, 255],
+            Self::MossyCobbledArgillite => [110, 85, 70, 255],
+            Self::Basalt
+            | Self::CobbledBasalt
+            | Self::BasaltBricks
+            | Self::BasaltRubble
+            | Self::BasaltPebble => [
+                50, 48, 52, 255,
+            ],
+            Self::MossyCobbledBasalt => [48, 58, 48, 255],
+            Self::Gabbro
+            | Self::CobbledGabbro
+            | Self::GabbroBricks
+            | Self::GabbroRubble
+            | Self::GabbroPebble => [
+                45, 52, 50, 255,
+            ],
+            Self::MossyCobbledGabbro => [55, 68, 52, 255],
+            Self::Granite
+            | Self::CobbledGranite
+            | Self::GraniteBricks
+            | Self::GraniteRubble
+            | Self::GranitePebble => [
+                175, 138, 130, 255,
+            ],
+            Self::MossyCobbledGranite => [145, 135, 110, 255],
             Self::Limestone
             | Self::CobbledLimestone
             | Self::LimestoneBricks
-            | Self::LimestoneRubble => [205, 195, 165, 255],
-            Self::MossyLimestone | Self::MossyCobbledLimestone => [170, 175, 135, 255],
-            Self::Marble | Self::CobbledMarble | Self::MarbleBricks | Self::MarbleRubble => {
-                [225, 228, 232, 255]
-            }
-            Self::Slate | Self::CobbledSlate | Self::SlateBricks | Self::SlateRubble => {
-                [75, 82, 92, 255]
-            }
+            | Self::LimestoneRubble
+            | Self::LimestonePebble => [205, 195, 165, 255],
+            Self::MossyCobbledLimestone => [170, 175, 135, 255],
+            Self::Marble
+            | Self::CobbledMarble
+            | Self::MarbleBricks
+            | Self::MarbleRubble
+            | Self::MarblePebble => [
+                225, 228, 232, 255,
+            ],
+            Self::MossyCobbledMarble => [165, 182, 158, 255],
+            Self::Slate
+            | Self::CobbledSlate
+            | Self::SlateBricks
+            | Self::SlateRubble
+            | Self::SlatePebble => [
+                75, 82, 92, 255,
+            ],
+            Self::MossyCobbledSlate => [72, 92, 74, 255],
             Self::Mantle | Self::CobbledMantle => [22, 18, 28, 255],
-            Self::Obsidian | Self::ObsidianSpike | Self::FracturedCaveObsidian => [28, 22, 36, 255],
+            Self::Obsidian | Self::ObsidianSpike => [28, 22, 36, 255],
 
             // Cave speleothems & karst
-            Self::CaveCalcite | Self::FracturedCaveCalcite | Self::SpeleothemCalcite => {
+            Self::CaveCalcite | Self::SpeleothemCalcite => {
                 [210, 215, 220, 255]
             }
-            Self::CaveKarst | Self::FracturedCaveKarst | Self::SpeleothemKarst => {
+            Self::CaveKarst | Self::SpeleothemKarst => {
                 [130, 125, 120, 255]
             }
-            Self::SpeleothemSaltStraw => [235, 230, 225, 255],
             Self::SpeleothemBlueIce => [140, 190, 245, 255],
 
-            // Sandstone Rubble & Bricks
-            Self::SandstoneRubble | Self::SandstoneCommonBricks => [212, 190, 138, 255],
-            Self::SandstoneDuneRubble | Self::SandstoneDuneBricks => [218, 178, 112, 255],
-            Self::SandstoneRedRubble | Self::SandstoneRedBricks => [184, 92, 54, 255],
-            Self::SandstoneWhiteRubble | Self::SandstoneWhiteBricks => [232, 228, 212, 255],
-
-            // Outcrop grasses & soils fallback
-            Self::AndesiteGrass
-            | Self::ArgilliteGrass
-            | Self::BasaltGrass
-            | Self::ChalkGrass
-            | Self::DolomiteGrass
-            | Self::GraniteGrass
-            | Self::LimestoneGrass
-            | Self::CalicheGrass
-            | Self::LateriteGrass
-            | Self::LoamGrass
-            | Self::PeatGrass
-            | Self::PermafrostGrass
-            | Self::SiltGrass => [110, 160, 65, 255],
+            // Grass fallback
+            Self::Grass => [110, 160, 65, 255],
 
             // Wood logs and planks
             Self::AcaciaLog | Self::AcaciaWood => [105, 95, 90, 255],
@@ -1184,12 +818,8 @@ impl Voxel {
             Self::PalmPlanks => [175, 140, 95, 255],
             Self::PineLog | Self::PineWood => [65, 45, 30, 255],
             Self::PinePlanks => [115, 85, 55, 255],
-            Self::RedwoodLog | Self::RedwoodWood => [90, 40, 30, 255],
-            Self::RedwoodPlanks => [145, 65, 50, 255],
             Self::WillowLog | Self::WillowWood => [75, 70, 55, 255],
             Self::WillowPlanks => [120, 110, 75, 255],
-            Self::YewLog | Self::YewWood => [85, 50, 40, 255],
-            Self::YewPlanks => [150, 90, 60, 255],
             Self::TreeCharredLog
             | Self::TreeCharredBark
             | Self::TreeCharredLogLit
@@ -1221,29 +851,18 @@ impl Voxel {
             Self::CrystalCitrineBlock
             | Self::CrystalCitrineCluster
             | Self::CrystalCitrineGlinted => [225, 175, 35, 255],
-            Self::CrystalFluoriteBlock
-            | Self::CrystalFluoriteCluster
-            | Self::CrystalFluoriteGlinted => [170, 90, 220, 255],
-            Self::CrystalPinkSaltBlock
-            | Self::CrystalPinkSaltCluster
-            | Self::CrystalPinkSaltGlinted => [225, 140, 160, 255],
-            Self::CrystalSeleniteBlock
-            | Self::CrystalSeleniteCluster
-            | Self::CrystalSeleniteGlinted => [210, 225, 235, 255],
 
             // Fossils
             Self::FossilAmber => [215, 145, 30, 255],
             Self::FossilBitumen => [40, 38, 42, 255],
             Self::FossilBones | Self::FossilMatrix => [215, 205, 185, 255],
 
-            // Pebbles & Boulders
-            Self::PebbleChert | Self::PebbleChertCluster | Self::BoulderChert => {
-                [160, 145, 130, 255]
-            }
-            Self::PebbleFlint | Self::PebbleFlintCluster | Self::BoulderFlint => [65, 70, 75, 255],
-            Self::PebbleQuartz | Self::PebbleQuartzCluster | Self::BoulderQuartz => {
-                [220, 225, 230, 255]
-            }
+            // Pebbles & Flintstone
+            Self::FlintstonePebble
+            | Self::Flintstone
+            | Self::CobbledFlintstone
+            | Self::FlintstoneRubble => [120, 118, 115, 255],
+            Self::MossyCobbledFlintstone => [95, 120, 88, 255],
             Self::StickPile | Self::ItemStick => [88, 68, 52, 255],
             Self::ItemFlintShard => [78, 82, 88, 255],
             Self::ItemPlantFiber => [102, 148, 66, 255],
@@ -1266,10 +885,9 @@ impl Voxel {
             | Self::ItemCoconut => [102, 72, 46, 255],
 
             // Containers & Storage
-            Self::Barrel | Self::Crate | Self::Basket | Self::Bookshelf | Self::BookshelfEmpty => {
+            Self::Barrel | Self::Crate | Self::Bookshelf | Self::BookshelfEmpty => {
                 [135, 95, 55, 255]
             }
-            Self::Bag | Self::BagRice | Self::BagSugar => [195, 175, 140, 255],
 
             // Leaves
             Self::AcaciaLeavesDead
@@ -1281,9 +899,7 @@ impl Voxel {
             | Self::OakLeavesDead
             | Self::PalmLeavesDead
             | Self::PineLeavesDead
-            | Self::RedwoodLeavesDead
-            | Self::WillowLeavesDead
-            | Self::YewLeavesDead => [125, 95, 65, 255],
+            | Self::WillowLeavesDead => [125, 95, 65, 255],
             Self::MapleLeavesOrange => [215, 105, 30, 255],
             Self::MapleLeavesRed => [195, 45, 35, 255],
             Self::MapleLeavesYellow => [220, 185, 40, 255],
@@ -1296,18 +912,11 @@ impl Voxel {
             | Self::OakLeaves
             | Self::PalmLeaves
             | Self::PineLeaves
-            | Self::RedwoodLeaves
-            | Self::WillowLeaves
-            | Self::YewLeaves => [75, 140, 45, 255],
+            | Self::WillowLeaves => [75, 140, 45, 255],
 
             // Corals & Marine Flora
             Self::Coralstone | Self::Reefstone => [165, 130, 120, 255],
-            Self::DeadCoral | Self::DeadCoralFan | Self::DyingCoral | Self::DyingCoralFan => {
-                [135, 130, 125, 255]
-            }
-            Self::BrainCoral
-            | Self::BrainCoralFan
-            | Self::HornCoral
+            Self::HornCoral
             | Self::HornCoralFan
             | Self::StaghornCoral
             | Self::StaghornCoralFan => [215, 130, 160, 255],
@@ -1317,22 +926,10 @@ impl Voxel {
             Self::FireCoral | Self::FireCoralFan | Self::RedAlgae | Self::Delesseria => {
                 [185, 45, 55, 255]
             }
-            Self::HeartCoral
-            | Self::HeartCoralFan
-            | Self::LeafCoral
-            | Self::LeafCoralFan
-            | Self::ReedCoral
-            | Self::ReedCoralFan
-            | Self::SpikeCoral
+            Self::SpikeCoral
             | Self::SpikeCoralFan
-            | Self::ThornCoral
-            | Self::ThornCoralFan
             | Self::TubeCoral
-            | Self::TubeCoralFan
-            | Self::WaxCoral
-            | Self::WaxCoralFan
-            | Self::ZigzagCoral
-            | Self::ZigzagCoralFan => [195, 115, 155, 255],
+            | Self::TubeCoralFan => [195, 115, 155, 255],
             Self::BullKelp
             | Self::BullKelpPlant
             | Self::Kelp
@@ -1345,86 +942,28 @@ impl Voxel {
             | Self::BoneWorms => [76, 126, 44, 255],
 
             // Organic, Biological & Nests
-            Self::BoneBlock | Self::BloodyBone => [215, 210, 195, 255],
-            Self::BrainBlock | Self::BloodyBrain => [200, 120, 140, 255],
-            Self::FleshBlock | Self::BloodyFlesh => [165, 55, 55, 255],
-            Self::HoneycombBlock | Self::HoneyBlock | Self::BeeNest | Self::WaspNest => {
-                [225, 160, 45, 255]
-            }
+            Self::BeeNest => [225, 160, 45, 255],
             Self::Ceramic => [212, 200, 186, 255],
-            Self::SlimeBlock | Self::JellyBlock => [115, 195, 75, 255],
-            Self::AntHill | Self::AntHillOpen | Self::TermiteMound | Self::TermiteMoundOpen => {
-                [155, 105, 70, 255]
-            }
+            Self::SlimeGreen => [115, 175, 85, 255],
+            Self::SlimeRed => [205, 110, 115, 255],
+            Self::SlimeBlue => [110, 165, 215, 255],
+            Self::AntHill | Self::AntHillOpen => [155, 105, 70, 255],
             Self::BirdNest | Self::HayNest => [180, 150, 85, 255],
             Self::SpiderEgg => [210, 205, 190, 255],
             Self::SilkCocoon => [230, 225, 215, 255],
-            Self::Cobweb | Self::CobwebArch | Self::CobwebHanging | Self::CobwebStretched => {
-                [225, 230, 235, 200]
-            }
+            Self::Cobweb => [225, 230, 235, 200],
             Self::PoopBlock => [85, 55, 30, 255],
-            Self::DustBlock => [160, 155, 145, 255],
 
-            // Clay Bricks (4 Clay-Derived Variants)
+            // Clay Bricks (2 Clay-Derived Variants)
             Self::CobbledMagma => [140, 50, 25, 255],
-            Self::BrickRed => [162, 82, 62, 255],
-            Self::BrickBlue => [118, 134, 152, 255],
-            Self::BrickWhite => [216, 212, 204, 255],
-            Self::BrickYellow => [198, 162, 82, 255],
+            Self::BrickRed => [108, 60, 48, 255],
+            Self::BrickBlue => [86, 108, 108, 255],
 
             // Plaster
-            Self::Plaster | Self::PlasterWhite => [235, 235, 230, 255],
-            Self::PlasterBlack => [30, 30, 32, 255],
-            Self::PlasterBlue => [55, 105, 195, 255],
-            Self::PlasterBrown => [105, 70, 50, 255],
-            Self::PlasterDarkBlue => [30, 50, 125, 255],
-            Self::PlasterDarkGrey => [80, 80, 85, 255],
-            Self::PlasterGreen => [55, 125, 60, 255],
-            Self::PlasterLightGrey => [175, 180, 185, 255],
-            Self::PlasterLightPink => [240, 185, 200, 255],
-            Self::PlasterLime => [125, 200, 55, 255],
-            Self::PlasterOrange => [230, 125, 45, 255],
-            Self::PlasterPink => [225, 125, 165, 255],
-            Self::PlasterPurple => [145, 75, 185, 255],
-            Self::PlasterRed => [185, 55, 45, 255],
-            Self::PlasterTurquoise => [55, 175, 180, 255],
-            Self::PlasterYellow => [240, 205, 55, 255],
 
             // Fabric & Wool
-            Self::Fabric | Self::Wool | Self::FabricWhite | Self::WoolWhite => [230, 230, 230, 255],
-            Self::FabricBlack | Self::WoolBlack => [28, 28, 30, 255],
-            Self::FabricBlue | Self::WoolBlue => [50, 90, 180, 255],
-            Self::FabricBrown | Self::WoolBrown => [95, 60, 40, 255],
-            Self::FabricDarkBlue | Self::WoolDarkBlue => [25, 40, 110, 255],
-            Self::FabricDarkGrey | Self::WoolDarkGrey => [70, 70, 75, 255],
-            Self::FabricGreen | Self::WoolGreen => [50, 110, 50, 255],
-            Self::FabricLightGrey | Self::WoolLightGrey => [165, 170, 175, 255],
-            Self::FabricLightPink | Self::WoolLightPink => [235, 170, 185, 255],
-            Self::FabricLime | Self::WoolLime => [110, 185, 40, 255],
-            Self::FabricOrange | Self::WoolOrange => [215, 110, 30, 255],
-            Self::FabricPink | Self::WoolPink => [210, 110, 150, 255],
-            Self::FabricPurple | Self::WoolPurple => [130, 60, 170, 255],
-            Self::FabricRed | Self::WoolRed => [175, 45, 40, 255],
-            Self::FabricTurquoise | Self::WoolTurquoise => [45, 160, 165, 255],
-            Self::FabricYellow | Self::WoolYellow => [225, 190, 40, 255],
 
             // Shingles
-            Self::Shingles | Self::ShinglesBlack => [40, 40, 45, 255],
-            Self::ShinglesBlue => [50, 85, 160, 255],
-            Self::ShinglesBrown => [110, 75, 55, 255],
-            Self::ShinglesDarkBlue => [30, 45, 95, 255],
-            Self::ShinglesDarkGrey => [65, 65, 70, 255],
-            Self::ShinglesGreen => [55, 100, 60, 255],
-            Self::ShinglesLightGrey => [150, 155, 160, 255],
-            Self::ShinglesLightPink => [215, 165, 175, 255],
-            Self::ShinglesLime => [115, 165, 55, 255],
-            Self::ShinglesOrange => [195, 100, 40, 255],
-            Self::ShinglesPink => [190, 105, 140, 255],
-            Self::ShinglesPurple => [120, 65, 145, 255],
-            Self::ShinglesRed => [160, 55, 45, 255],
-            Self::ShinglesTurquoise => [50, 145, 150, 255],
-            Self::ShinglesWhite => [220, 220, 220, 255],
-            Self::ShinglesYellow => [210, 175, 50, 255],
 
             // Lighting & Fire
             Self::ElementFire => [245, 125, 25, 255],
@@ -1444,9 +983,6 @@ impl Voxel {
             // Fungi & Mushrooms
             Self::FungiAmanita | Self::FungiAmanitaCap => [200, 40, 40, 255],
             Self::FungiPorcini | Self::FungiPorciniCap => [140, 95, 60, 255],
-            Self::FungiRussula | Self::FungiRussulaCap => [185, 65, 80, 255],
-            Self::FungiShiitake | Self::FungiShiitakeCap => [120, 80, 55, 255],
-            Self::FungiVerdigris | Self::FungiVerdigrisCap => [65, 160, 150, 255],
             Self::FungiStem | Self::FungiInside => [225, 220, 205, 255],
 
             // Wild Vegetation & Grasses
@@ -1491,7 +1027,7 @@ impl Voxel {
             | Self::FlowerBlueOrchid
             | Self::FlowerCornflower
             | Self::FlowerIris => [65, 125, 225, 255],
-            Self::FlowerDandelion | Self::FlowerWildflowers => [235, 205, 50, 255],
+            Self::FlowerDandelion => [235, 205, 50, 255],
             Self::FlowerFoxgloveBottom
             | Self::FlowerFoxgloveTop
             | Self::FlowerLilacBottom
@@ -1501,8 +1037,7 @@ impl Voxel {
             Self::FlowerGardeniaBottom
             | Self::FlowerGardeniaTop
             | Self::FlowerLilyOfTheValley
-            | Self::FlowerOxeyeDaisy
-            | Self::FlowerWhitePetals => [240, 245, 250, 255],
+            | Self::FlowerOxeyeDaisy => [240, 245, 250, 255],
             Self::FlowerGlobeMallow | Self::FlowerMarigold | Self::FlowerOrangeTulip => {
                 [230, 125, 40, 255]
             }
@@ -1510,9 +1045,7 @@ impl Voxel {
             | Self::FlowerPoppy
             | Self::FlowerRoseBushBottom
             | Self::FlowerRoseBushTop => [220, 45, 50, 255],
-            Self::FlowerOrchid | Self::FlowerPinkPetals | Self::FlowerPinkTulip => {
-                [235, 135, 175, 255]
-            }
+            Self::FlowerOrchid | Self::FlowerPinkTulip => [235, 135, 175, 255],
             Self::FlowerSnapdragonBottom | Self::FlowerSnapdragonTop => [225, 165, 60, 255],
             Self::MelonBlock | Self::WildMelon => [100, 145, 45, 255],
             Self::PumpkinBlock | Self::WildPumpkin => [215, 115, 25, 255],
@@ -1534,9 +1067,6 @@ impl Voxel {
             }
             Self::GeothermalVent => Color::srgb(1.0, 0.55, 0.20),
             Self::CrystalCitrineGlinted => Color::srgb(1.0, 0.85, 0.30),
-            Self::CrystalFluoriteGlinted => Color::srgb(0.70, 0.40, 0.95),
-            Self::CrystalPinkSaltGlinted => Color::srgb(1.0, 0.60, 0.75),
-            Self::CrystalSeleniteGlinted => Color::srgb(0.85, 0.92, 1.0),
             _ => Color::WHITE,
         }
     }

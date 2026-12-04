@@ -218,17 +218,10 @@ fn push_lod_wall(
     let is_soil = surface_voxel.is_grass_soil()
         || matches!(
             surface_voxel,
-            Voxel::LoamSnow
-                | Voxel::PeatSnow
-                | Voxel::SiltSnow
-                | Voxel::SeagrassSand
-                | Voxel::SiltTundraGrass
-                | Voxel::LoamTundraGrass
-                | Voxel::PeatTundraGrass
-                | Voxel::PermafrostTundraGrass
+            Voxel::SnowBlock | Voxel::SeagrassSand
         );
 
-    let top_side_color = if surface_voxel.is_grass_soil() && textures.full_grass {
+    let top_side_color = if surface_voxel == Voxel::Grass {
         let mut c = surface_voxel.tint_color_at(world_pos);
         c[3] = 1.35;
         c
@@ -273,7 +266,7 @@ fn push_lod_wall(
         // Subsurface remaining drop: stone strata
         // Samples realistic geological stone strata based on depth
         let sub_voxel = if world_pos.y > 60 {
-            Voxel::Dolomite
+            Voxel::Limestone
         } else if world_pos.y > 20 {
             Voxel::Andesite
         } else if world_pos.y > -20 {

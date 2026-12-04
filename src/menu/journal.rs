@@ -426,7 +426,6 @@ fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
             Voxel::ItemWheat
                 | Voxel::ItemBarley
                 | Voxel::ItemRice
-                | Voxel::ItemCorn
                 | Voxel::ItemCarrot
                 | Voxel::ItemPotato
                 | Voxel::ItemBeetroot
@@ -434,10 +433,7 @@ fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
                 | Voxel::ItemGarlicBulb
                 | Voxel::ItemCabbage
                 | Voxel::ItemLettuce
-                | Voxel::ItemPepper
                 | Voxel::ItemTomato
-                | Voxel::ItemCoffeeBerries
-                | Voxel::ItemCoffeeBeans
                 | Voxel::ItemMelonSlice
                 | Voxel::ItemPumpkinSlice
                 | Voxel::ItemSugar

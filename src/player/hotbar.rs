@@ -374,7 +374,7 @@ fn setup_hotbar_ui(mut commands: Commands, icons: Res<BlockIcons>, app_font: Opt
 
                         let icon_handle = initial_voxel
                             .map(|v| icons.get(v))
-                            .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                            .unwrap_or_else(|| icons.get(Voxel::Limestone));
 
                         let icon_visibility = if initial_voxel.is_some() {
                             Visibility::Inherited
@@ -486,7 +486,7 @@ fn handle_hotbar_input(
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     inspector: Option<Res<InspectorInteraction>>,
     player_query: Query<&Transform, With<crate::player::Player>>,
-    camera_query: Query<&Transform, (With<Camera3d>, Without<crate::player::Player>)>,
+    camera_query: Query<&Transform, With<crate::player::PlayerCamera>>,
     mut hotbar: ResMut<Hotbar>,
     mut player_inv: Option<ResMut<PlayerInventory>>,
     mut selected: ResMut<SelectedVoxel>,

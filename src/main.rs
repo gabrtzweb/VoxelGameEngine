@@ -127,8 +127,6 @@ fn main() {
 
         view_bobbing: local_config.view_bobbing,
 
-        full_grass: local_config.full_grass,
-
         leaf_culling: local_config.leaf_culling,
 
         connected_textures: local_config.connected_textures,

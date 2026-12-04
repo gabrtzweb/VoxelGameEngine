@@ -363,7 +363,7 @@ fn fragment(
         let ambient_factor = 0.92 + ambient_environment_noise(vertex_output.world_position.xz) * 0.16;
         // Regular path: tinted (foliage) colors get vc * vc * ambient with vc = tint * ao;
         // untinted colors get ao * ao * ambient only when AO darkens the vertex, else 1.0.
-        let tinted_mul = ct_tint * ct_tint * ao * ao * ambient_factor;
+        let tinted_mul = ambient_environment_variation(vertex_output.world_position.xz, ct_tint * ct_tint * ao * ao);
         var white_mul = vec3<f32>(1.0);
         if (ao < 0.99) {
             white_mul = vec3<f32>(ao * ao * ambient_factor);

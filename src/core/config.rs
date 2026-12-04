@@ -506,8 +506,6 @@ pub struct LocalConfig {
     pub view_bobbing: bool,
 
     /// Render side texture on grass as full grass instead of dual-layer outcrop.
-    #[serde(default = "default_full_grass")]
-    pub full_grass: bool,
 
     /// VSync presentation mode.
     #[serde(default = "default_vsync_enabled")]
@@ -939,9 +937,6 @@ fn default_view_bobbing() -> bool {
     true
 }
 
-fn default_full_grass() -> bool {
-    false
-}
 
 fn default_vsync_enabled() -> bool {
     false
@@ -1059,7 +1054,6 @@ impl Default for LocalConfig {
             aurora_borealis: default_aurora_borealis(),
             rain_puddles: default_rain_puddles(),
             view_bobbing: default_view_bobbing(),
-            full_grass: default_full_grass(),
             vsync_enabled: default_vsync_enabled(),
             dynamic_fps_enabled: default_dynamic_fps_enabled(),
             target_fps: default_target_fps(),
@@ -1194,7 +1188,6 @@ impl LocalConfig {
                 self.simulation_distance = 2;
                 self.fog_enabled = false;
                 self.view_bobbing = true;
-                self.full_grass = true;
                 self.vsync_enabled = false;
                 self.dynamic_fps_enabled = true;
                 self.target_fps = TargetFpsLimit::Fps30;
@@ -1219,7 +1212,6 @@ impl LocalConfig {
                 self.simulation_distance = 4;
                 self.fog_enabled = false;
                 self.view_bobbing = true;
-                self.full_grass = true;
                 self.vsync_enabled = false;
                 self.dynamic_fps_enabled = true;
                 self.target_fps = TargetFpsLimit::Fps60;
@@ -1244,7 +1236,6 @@ impl LocalConfig {
                 self.simulation_distance = 8;
                 self.fog_enabled = true;
                 self.view_bobbing = true;
-                self.full_grass = false;
                 self.vsync_enabled = false;
                 self.dynamic_fps_enabled = true;
                 self.target_fps = TargetFpsLimit::Fps60;
@@ -1269,7 +1260,6 @@ impl LocalConfig {
                 self.simulation_distance = 8;
                 self.fog_enabled = true;
                 self.view_bobbing = true;
-                self.full_grass = false;
                 self.vsync_enabled = false;
                 self.dynamic_fps_enabled = true;
                 self.target_fps = TargetFpsLimit::Fps144;
@@ -1294,7 +1284,6 @@ impl LocalConfig {
                 self.simulation_distance = 16;
                 self.fog_enabled = true;
                 self.view_bobbing = true;
-                self.full_grass = false;
                 self.vsync_enabled = false;
                 self.dynamic_fps_enabled = true;
                 self.target_fps = TargetFpsLimit::Unlocked;

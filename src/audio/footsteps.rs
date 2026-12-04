@@ -124,7 +124,7 @@ fn detect_floor_voxel(world: &VoxelWorld, player_pos: Vec3) -> Voxel {
             return v;
         }
 
-    Voxel::LoamGrass
+    Voxel::Grass
 }
 
 #[inline]

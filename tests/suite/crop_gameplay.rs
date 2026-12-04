@@ -14,7 +14,7 @@ fn test_tilled_soil_recognition() {
     assert!(is_tilled_soil(Voxel::SiltTilled));
 
     assert!(!is_tilled_soil(Voxel::LoamDirt));
-    assert!(!is_tilled_soil(Voxel::PeatGrass));
+    assert!(!is_tilled_soil(Voxel::Grass));
     assert!(!is_tilled_soil(Voxel::Air));
 }
 
@@ -45,10 +45,6 @@ fn test_seed_mapping() {
         Some(Voxel::CropOnionsStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemPepperSeeds),
-        Some(Voxel::CropPepperStage0)
-    );
-    assert_eq!(
         seed_to_crop(Voxel::ItemLettuce),
         Some(Voxel::CropLettuceStage0)
     );
@@ -61,18 +57,10 @@ fn test_seed_mapping() {
         Some(Voxel::CropWheatStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemCorn),
-        Some(Voxel::CropCornBuddingStage0)
-    );
-    assert_eq!(
         seed_to_crop(Voxel::ItemBarleySeeds),
         Some(Voxel::CropBarleyStage0)
     );
     assert_eq!(seed_to_crop(Voxel::ItemRice), Some(Voxel::CropRiceStage0));
-    assert_eq!(
-        seed_to_crop(Voxel::ItemCoffeeSeeds),
-        Some(Voxel::CropCoffeeBuddingStage0)
-    );
     assert_eq!(
         seed_to_crop(Voxel::ItemMelonSeeds),
         Some(Voxel::CropMelonStemStage0)
@@ -354,7 +342,7 @@ fn test_inventory_only_items_cannot_be_placed() {
 #[test]
 fn test_flora_substrate_placement_rules() {
     // Woodland / shade-loving flora requires fertile soil (dirt, grass, dirty gravel, clay, moss)
-    assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::LoamGrass));
+    assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::Grass));
     assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::LoamDirt));
     assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::GravelDirty));
     assert!(!Voxel::VegeFern.can_be_placed_on_ground(Voxel::SandCommon));
@@ -363,7 +351,7 @@ fn test_flora_substrate_placement_rules() {
     // Hardy grasses, rustic flowers, and adaptable wild crops allowed on both sand and fertile soil
     assert!(Voxel::VegeWildgrass.can_be_placed_on_ground(Voxel::SandCommon));
     assert!(Voxel::WildWheatBottom.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(Voxel::WildWheatBottom.can_be_placed_on_ground(Voxel::LoamGrass));
+    assert!(Voxel::WildWheatBottom.can_be_placed_on_ground(Voxel::Grass));
     assert!(Voxel::VegeSeaOatsBottom.can_be_placed_on_ground(Voxel::SandCommon));
     assert!(Voxel::VegeCactus.can_be_placed_on_ground(Voxel::SandDune));
     assert!(Voxel::VegeDeadBush.can_be_placed_on_ground(Voxel::SandCommon));

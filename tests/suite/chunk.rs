@@ -16,8 +16,8 @@ fn test_chunk_storage_uniform_and_set() {
     assert_eq!(chunk.get(0, 0, 0), Voxel::Air);
     assert_eq!(chunk.homogeneity(), ChunkHomogeneity::Empty);
 
-    chunk.set(0, 0, 0, Voxel::LoamGrass);
-    assert_eq!(chunk.get(0, 0, 0), Voxel::LoamGrass);
+    chunk.set(0, 0, 0, Voxel::Grass);
+    assert_eq!(chunk.get(0, 0, 0), Voxel::Grass);
     assert!(!chunk.is_empty());
     assert_eq!(chunk.homogeneity(), ChunkHomogeneity::Mixed);
 

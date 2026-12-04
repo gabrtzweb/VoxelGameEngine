@@ -35,22 +35,13 @@ impl SoundMaterial {
                     | Voxel::Sargassum
                     | Voxel::Seaweed
                     | Voxel::Seagrass
-                    | Voxel::BrainCoralFan
                     | Voxel::BubbleCoralFan
-                    | Voxel::DeadCoralFan
-                    | Voxel::DyingCoralFan
                     | Voxel::FireCoralFan
-                    | Voxel::HeartCoralFan
                     | Voxel::HornCoralFan
-                    | Voxel::LeafCoralFan
-                    | Voxel::ReedCoralFan
                     | Voxel::SpikeCoralFan
                     | Voxel::StaghornCoralFan
                     | Voxel::SunCoralFan
-                    | Voxel::ThornCoralFan
                     | Voxel::TubeCoralFan
-                    | Voxel::WaxCoralFan
-                    | Voxel::ZigzagCoralFan
             )
         {
             return Self::Leaves;
@@ -68,13 +59,7 @@ impl SoundMaterial {
                     | Voxel::FungiInside
                     | Voxel::FungiPorcini
                     | Voxel::FungiPorciniCap
-                    | Voxel::FungiRussula
-                    | Voxel::FungiRussulaCap
-                    | Voxel::FungiShiitake
-                    | Voxel::FungiShiitakeCap
                     | Voxel::FungiStem
-                    | Voxel::FungiVerdigris
-                    | Voxel::FungiVerdigrisCap
             )
         {
             return Self::Grass;

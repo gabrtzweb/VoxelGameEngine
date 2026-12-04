@@ -498,10 +498,10 @@ fn edit_voxels(
             return;
         }
         let tilled = match world.get_voxel(target.hit_voxel) {
-            Some(Voxel::PeatGrass | Voxel::PeatDirt) => Some(Voxel::PeatTilled),
-            Some(Voxel::SiltGrass | Voxel::SiltDirt) => Some(Voxel::SiltTilled),
+            Some(Voxel::PeatDirt) => Some(Voxel::PeatTilled),
+            Some(Voxel::SiltDirt) => Some(Voxel::SiltTilled),
             Some(v)
-                if matches!(v, Voxel::LoamGrass | Voxel::LoamDirt)
+                if matches!(v, Voxel::Grass | Voxel::TundraGrass | Voxel::LoamDirt)
                     || (v.texture_name().is_some_and(|t| t.starts_with("soil_"))
                         && !crate::gameplay::crops::is_tilled_soil(v)
                         && !v.id().contains("sand")
@@ -538,6 +538,8 @@ fn edit_voxels(
 
         let is_stacking_leaf_litter = place_voxel_type == Voxel::VegeLeafLitter
             && existing_voxel == Some(Voxel::VegeLeafLitter);
+        let is_stacking_pebble =
+            place_voxel_type.is_pebble() && existing_voxel == Some(place_voxel_type);
 
         if place_voxel_type == Voxel::VegeLilyPad {
             // Lily pads can ONLY be placed on water surface (+Y face of a water voxel)
@@ -549,6 +551,7 @@ fn edit_voxels(
         }
 
         if !is_stacking_leaf_litter
+            && !is_stacking_pebble
             && !place_voxel_type.is_hanging_flora()
             && !place_voxel_type.is_inventory_only_item()
         {
@@ -560,13 +563,18 @@ fn edit_voxels(
             }
         }
 
-        let edited = if is_stacking_leaf_litter {
+        let edited = if is_stacking_leaf_litter || is_stacking_pebble {
             let facing = hit_orientation & 0x03;
             let seg_idx = (hit_orientation >> 2) & 0x03;
             if seg_idx < 3 {
                 let new_orient = facing | ((seg_idx + 1) << 2);
-                world.set_shape(target.hit_voxel, BlockShape::FlatPad, new_orient);
-                modifications.record_shape(target.hit_voxel, BlockShape::FlatPad, new_orient);
+                let stack_shape = if is_stacking_pebble {
+                    BlockShape::Pebble
+                } else {
+                    BlockShape::FlatPad
+                };
+                world.set_shape(target.hit_voxel, stack_shape, new_orient);
+                modifications.record_shape(target.hit_voxel, stack_shape, new_orient);
                 vec![target.hit_voxel]
             } else {
                 Vec::new()
@@ -851,18 +859,6 @@ fn edit_voxels(
                 modifications.record_shape(place_position, BlockShape::WallDecal, orient);
             }
             placed
-        } else if place_voxel_type.is_basket() {
-            let placed = place_block(
-                &mut world,
-                &mut modifications,
-                place_position,
-                place_voxel_type,
-            );
-            if !placed.is_empty() {
-                world.set_shape(place_position, BlockShape::Basket, 0);
-                modifications.record_shape(place_position, BlockShape::Basket, 0);
-            }
-            placed
         } else if place_voxel_type.is_pebble()
             || place_voxel_type.is_rubble()
             || place_voxel_type.is_stick_pile()
@@ -1012,15 +1008,17 @@ fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: v.canonical_item_voxel(),
             });
-            // Stacked Leaf Litter (1..=4 segments) drops 1 item per segment when broken in Survival
-            if v == Voxel::VegeLeafLitter && *game_mode == GameMode::Survival {
+            // Stacked Leaf Litter or Pebbles (1..=4 segments) drop 1 item per segment when broken in Survival
+            if (v == Voxel::VegeLeafLitter || v.is_pebble())
+                && *game_mode == GameMode::Survival
+            {
                 let extra_drops = (broken_orientation >> 2) & 0x03;
                 for i in 0..extra_drops {
                     let angle = (i as f32 + 0.5) * 2.1;
                     commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
                         position: target.hit_voxel.as_vec3() + Vec3::new(0.5, 0.35, 0.5),
                         velocity: Vec3::new(angle.cos() * 0.9, 2.4, angle.sin() * 0.9),
-                        voxel: Voxel::VegeLeafLitter,
+                        voxel: v,
                         pickup_delay: 0.38,
                     });
                 }

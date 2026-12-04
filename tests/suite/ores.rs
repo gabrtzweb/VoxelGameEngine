@@ -25,8 +25,7 @@ fn test_subterranean_strata_depths() {
     assert!(
         matches!(
             mid_block,
-            Voxel::Dolomite
-                | Voxel::Andesite
+            Voxel::Andesite
                 | Voxel::Limestone
                 | Voxel::Argillite
                 | Voxel::Granite
@@ -71,13 +70,13 @@ fn test_surface_crust_mother_rocks() {
         savanna_crust
     );
 
-    // 4. Desert (Sand subsoil -> SandstoneCommon mother rock below subsoil depth)
+    // 4. Desert (Sand subsoil -> Argillite mother rock below subsoil depth)
     let desert = BiomeType::AncientSands.config();
     let desert_crust = strata.solid_voxel_at(0, 50, 0, desert.subsoil_depth + 1, &desert, 12345);
     assert_eq!(
         desert_crust,
-        Voxel::SandstoneCommon,
-        "Desert sand surface crust must yield SandstoneCommon, got {:?}",
+        Voxel::Argillite,
+        "Desert sand surface crust must yield Argillite, got {:?}",
         desert_crust
     );
 }
@@ -87,20 +86,6 @@ fn test_crossmesh_marine_flora() {
     assert!(Voxel::RedAlgae.is_cross_billboard());
     assert!(Voxel::Seaweed.is_cross_billboard());
     assert!(Voxel::Sargassum.is_cross_billboard());
-}
-
-#[test]
-fn test_rock_outcrops_appear_in_both_categories() {
-    use voxel_game_engine::menu::creative_inventory::CreativeCategory;
-
-    assert!(CreativeCategory::Rocks.matches(Voxel::AndesiteGrass));
-    assert!(CreativeCategory::Soils.matches(Voxel::AndesiteGrass));
-
-    assert!(CreativeCategory::Rocks.matches(Voxel::GraniteGrass));
-    assert!(CreativeCategory::Soils.matches(Voxel::GraniteGrass));
-
-    assert!(CreativeCategory::Rocks.matches(Voxel::DolomiteSnow));
-    assert!(CreativeCategory::Soils.matches(Voxel::DolomiteSnow));
 }
 
 #[test]
@@ -128,7 +113,7 @@ fn test_lava_basin_generation_and_opaque_fluid_properties() {
     ));
     assert!(!should_render_face(
         Voxel::LiquidWater,
-        Voxel::PebbleFlintCluster
+        Voxel::FlintstonePebble
     ));
     assert!(Voxel::BasaltRubble.is_rubble());
     assert!(Voxel::BasaltRubble.has_custom_mesh());

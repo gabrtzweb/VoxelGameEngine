@@ -29,22 +29,24 @@ fn test_natural_rotation_modes() {
         NaturalRotationMode::Isotropic
     );
 
+    // Full 6-sided grass blocks rotate isotropically
+    assert_eq!(
+        Voxel::Grass.natural_rotation_mode(),
+        NaturalRotationMode::Isotropic
+    );
+    assert_eq!(
+        Voxel::TundraGrass.natural_rotation_mode(),
+        NaturalRotationMode::Isotropic
+    );
+
     // Natural soils with side overlays: top rotated 4-way, side flipped horizontally only
     assert_eq!(
-        Voxel::LoamGrass.natural_rotation_mode(),
+        Voxel::LoamTilled.natural_rotation_mode(),
         NaturalRotationMode::SoilSide
     );
     assert_eq!(
-        Voxel::PeatGrass.natural_rotation_mode(),
-        NaturalRotationMode::SoilSide
-    );
-    assert_eq!(
-        Voxel::BasaltSnow.natural_rotation_mode(),
-        NaturalRotationMode::SoilSide
-    );
-    assert_eq!(
-        Voxel::LoamSnow.natural_rotation_mode(),
-        NaturalRotationMode::SoilSide
+        Voxel::Mulch.natural_rotation_mode(),
+        NaturalRotationMode::Isotropic
     );
 
     // Directional / architectural blocks: must NOT rotate
@@ -83,9 +85,7 @@ fn test_axis_aligned_pillar_properties() {
     // Axis-aligned pillar detection
     assert!(Voxel::OakLog.is_axis_aligned());
     assert!(Voxel::OakWood.is_axis_aligned());
-    assert!(Voxel::BloodyBone.is_axis_aligned());
     assert!(Voxel::BoneBlock.is_axis_aligned());
-    assert!(Voxel::FleshBlock.is_axis_aligned());
     assert!(Voxel::GeothermalVent.is_axis_aligned());
     assert!(!Voxel::BambooStalk.is_axis_aligned());
     assert_eq!(Voxel::BambooStalk.default_shape(), BlockShape::Bamboo);
@@ -105,7 +105,8 @@ fn test_axis_aligned_pillar_properties() {
 
 #[test]
 fn test_voxel_discriminants_continuity() {
-    for id in 0..=915u16 {
+    let max_id = (Voxel::ALL.len() + 2) as u16;
+    for id in 0..=max_id {
         let maybe_voxel = Voxel::from_u16(id);
         assert!(
             maybe_voxel.is_some(),
@@ -113,22 +114,15 @@ fn test_voxel_discriminants_continuity() {
         );
         assert_eq!(maybe_voxel.unwrap() as u16, id);
     }
-    assert_eq!(Voxel::from_u16(916), None);
+    assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 913);
+    assert_eq!(Voxel::ALL.len(), 621);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::FrostBlueIce);
-    assert_eq!(Voxel::ALL[723], Voxel::HoneyBlock);
-    assert_eq!(Voxel::ALL[724], Voxel::Ceramic);
-    assert_eq!(Voxel::ALL[725], Voxel::LiquidMilk);
-    assert_eq!(Voxel::ALL[726], Voxel::FlowerPot);
-    assert_eq!(Voxel::ALL[778], Voxel::DropRicePanicle);
-    assert_eq!(Voxel::ALL[783], Voxel::EquipQuiver);
-    assert_eq!(Voxel::ALL[844], Voxel::EquipNecklaceTopaz);
-    assert_eq!(Voxel::ALL[912], Voxel::FoodWheatDough);
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::FoodWheatDough));
 
     assert!(Voxel::WildSweetBerries.is_cross_billboard());
     assert!(!Voxel::WildSweetBerries.is_inventory_only_item());
@@ -144,19 +138,16 @@ fn test_voxel_discriminants_continuity() {
         Voxel::PathStony,
     ] {
         assert!(path.transition_priority() > Voxel::LoamDirt.transition_priority());
-        assert!(path.transition_priority() < Voxel::LoamGrass.transition_priority());
-        assert!(path.transition_priority() < Voxel::LoamSnow.transition_priority());
+        assert!(path.transition_priority() < Voxel::Grass.transition_priority());
+        assert!(path.transition_priority() < Voxel::SnowBlock.transition_priority());
     }
 
     // Regression: soils, terracottas, sand, and wild melon/pumpkin must stay full placeable blocks
     for solid in [
-        Voxel::LoamTundraGrass,
-        Voxel::PeatTundraGrass,
-        Voxel::PermafrostTundraGrass,
+        Voxel::TundraGrass,
+        Voxel::TundraGrass,
+        Voxel::TundraGrass,
         Voxel::Terracotta,
-        Voxel::WhiteTerracotta,
-        Voxel::YellowTerracotta,
-        Voxel::SandPink,
         Voxel::WildMelon,
         Voxel::WildPumpkin,
     ] {
@@ -167,13 +158,19 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 25);
+    assert_eq!(BlockShape::all().len(), 26);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);
     assert_eq!(Voxel::Globe.default_shape(), BlockShape::Globe);
     assert_eq!(Voxel::Candle.default_shape(), BlockShape::Candle);
     assert_eq!(Voxel::CandleLit.default_shape(), BlockShape::Candle);
+    assert_eq!(Voxel::FungiAmanita.default_shape(), BlockShape::Mushroom);
+    assert_eq!(Voxel::FungiPorcini.default_shape(), BlockShape::Mushroom);
+    assert!(!Voxel::FungiAmanita.is_cross_billboard());
+    assert!(!Voxel::FungiPorcini.is_cross_billboard());
+    assert!(Voxel::FungiAmanita.is_shape_locked());
+    assert!(Voxel::FungiPorcini.is_shape_locked());
     assert_eq!(Voxel::Campfire.default_shape(), BlockShape::Campfire);
     assert!(Voxel::Campfire.is_shape_locked());
     assert_eq!(Voxel::MossCarpet.default_shape(), BlockShape::Carpet);
@@ -198,30 +195,22 @@ fn test_block_shapes_all() {
     assert!(Voxel::HayNest.is_shape_locked());
     assert_eq!(Voxel::Crate.default_shape(), BlockShape::Full);
     assert!(Voxel::Crate.is_solid_opaque());
-    assert_eq!(Voxel::Basket.default_shape(), BlockShape::Basket);
 }
 
 #[test]
 fn test_flora_support_and_collision() {
-    assert!(Voxel::PebbleFlint.requires_floor_support());
-    assert!(Voxel::PebbleFlintCluster.requires_floor_support());
-    assert!(Voxel::PebbleQuartz.requires_floor_support());
-    assert!(Voxel::PebbleQuartzCluster.requires_floor_support());
-    assert!(Voxel::PebbleChert.requires_floor_support());
-    assert!(Voxel::PebbleChertCluster.requires_floor_support());
-    assert_eq!(Voxel::PebbleChert.default_shape(), BlockShape::Pebble);
-    assert_eq!(
-        Voxel::PebbleChertCluster.default_shape(),
-        BlockShape::PebbleCluster
-    );
+    assert!(Voxel::FlintstonePebble.requires_floor_support());
+    assert_eq!(Voxel::FlintstonePebble.default_shape(), BlockShape::Pebble);
+    assert!(Voxel::FlintstoneRubble.is_rubble());
+    assert_eq!(Voxel::FlintstoneRubble.default_shape(), BlockShape::Rubble);
     assert!(Voxel::FungiAmanita.requires_floor_support());
     assert!(Voxel::FungiPorcini.requires_floor_support());
     assert!(Voxel::Seagrass.requires_floor_support());
-    assert!(!Voxel::BrainCoralFan.requires_floor_support());
+    assert!(!Voxel::FireCoralFan.requires_floor_support());
     assert!(!Voxel::BubbleCoralFan.requires_floor_support());
     assert!(Voxel::VegeLeafLitter.requires_floor_support());
     assert!(Voxel::Kelp.requires_floor_support());
-    assert!(!Voxel::LoamGrass.requires_floor_support());
+    assert!(!Voxel::Grass.requires_floor_support());
 
     // Mushrooms have no solid player collision
     assert!(!Voxel::FungiAmanita.is_collidable());
@@ -247,44 +236,18 @@ fn test_flora_support_and_collision() {
     );
     assert_eq!(Voxel::VegeCactus.default_shape(), BlockShape::Cactus);
     assert_eq!(Voxel::VegeLilyPad.default_shape(), BlockShape::FlatPad);
-    assert_eq!(
-        Voxel::FlowerWhitePetals.default_shape(),
-        BlockShape::FlatPad
-    );
+    assert_eq!(Voxel::FlowerClover.default_shape(), BlockShape::FlatPad);
     assert_eq!(Voxel::VegeVines.default_shape(), BlockShape::WallDecal);
     assert!(Voxel::CrystalAmethystCluster.is_collidable());
-    assert!(!Voxel::BrainCoralFan.is_collidable());
+    assert!(!Voxel::FireCoralFan.is_collidable());
 }
 
 #[test]
 fn test_painted_blocks_and_solid_light_tint_colors() {
-    let families = [
-        (Voxel::FabricBlack as u16, Voxel::FabricYellow as u16),
-        (Voxel::PlasterBlack as u16, Voxel::PlasterYellow as u16),
-        (Voxel::ShinglesBlack as u16, Voxel::ShinglesYellow as u16),
-        (Voxel::WoolBlack as u16, Voxel::WoolYellow as u16),
-    ];
-
-    for (start, end) in families {
-        assert_eq!(end - start, 15, "Each painted family must have 16 colors");
-        for idx in 0..16u16 {
-            let v = Voxel::from_u16(start + idx).unwrap();
-            assert!(v.is_painted(), "{v:?} must be marked as painted");
-            assert_eq!(
-                v.paint_color(),
-                Some(Voxel::PAINT_PALETTE[idx as usize]),
-                "{v:?} must match palette index {idx}"
-            );
-            assert_eq!(v.tint_color(), Voxel::PAINT_PALETTE[idx as usize]);
-        }
-    }
-
     // Unpainted base blocks, clay bricks, and lamp blocks must never be painted
     let unpainted = [
         Voxel::BrickRed,
         Voxel::BrickBlue,
-        Voxel::BrickWhite,
-        Voxel::BrickYellow,
         Voxel::Fabric,
         Voxel::Plaster,
         Voxel::Shingles,
@@ -312,12 +275,11 @@ fn test_speleothem_properties_and_part_determination() {
         world::{Chunk, VoxelWorld},
     };
 
-    // 1. Check all 5 speleothems properties
+    // 1. Check all 4 speleothems properties
     let speleos = [
         Voxel::SpeleothemKarst,
         Voxel::SpeleothemCalcite,
         Voxel::SpeleothemBlueIce,
-        Voxel::SpeleothemSaltStraw,
         Voxel::ObsidianSpike,
     ];
     for s in speleos {

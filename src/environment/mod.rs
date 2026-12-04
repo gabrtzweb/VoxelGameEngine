@@ -13,7 +13,7 @@ use bevy::prelude::*;
 
 use atmosphere::{
     DAY_SUN_ILLUMINANCE, NIGHT_MOON_ILLUMINANCE, sample_ambient_brightness, sample_ambient_color,
-    sample_sky_color, sync_fog_distance, update_atmosphere,
+    sync_fog_distance, update_atmosphere,
 };
 use time::{advance_environment_clock, handle_environment_input};
 
@@ -36,7 +36,6 @@ impl Plugin for EnvironmentPlugin {
             is_time_paused: is_paused,
             ..Default::default()
         };
-        let initial_clear = sample_sky_color(default_state.time_of_day);
         let initial_ambient = sample_ambient_color(default_state.time_of_day);
         let initial_brightness = sample_ambient_brightness(default_state.time_of_day);
 
@@ -51,7 +50,7 @@ impl Plugin for EnvironmentPlugin {
                 brightness: initial_brightness,
                 ..default()
             })
-            .insert_resource(ClearColor(initial_clear))
+            .insert_resource(ClearColor(Color::BLACK))
             .add_systems(
                 Startup,
                 (

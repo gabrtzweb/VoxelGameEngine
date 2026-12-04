@@ -81,6 +81,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !is_fluid
         && !is_torch
         && (flags & FLAG_CROSS_BILLBOARD) == 0
+        && !v.is_mushroom_const()
         && !v.is_flat_pad_const()
         && !v.is_carpet()
         && !v.is_wall_decal_const()
@@ -117,6 +118,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             && !v.is_carpet()
             && !v.is_flat_pad_const()
             && !v.is_wall_decal_const()
+            && !v.is_mushroom_const()
             && !matches!(
                 v,
                 Voxel::BambooStalk
@@ -198,19 +200,22 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_basket_const(self) -> bool {
-        matches!(self, Self::Basket)
+        false
     }
 
     #[inline(always)]
     pub const fn is_pebble_const(self) -> bool {
         matches!(
             self,
-            Self::PebbleChert
-                | Self::PebbleChertCluster
-                | Self::PebbleFlint
-                | Self::PebbleFlintCluster
-                | Self::PebbleQuartz
-                | Self::PebbleQuartzCluster
+            Self::AndesitePebble
+                | Self::ArgillitePebble
+                | Self::BasaltPebble
+                | Self::FlintstonePebble
+                | Self::GabbroPebble
+                | Self::GranitePebble
+                | Self::LimestonePebble
+                | Self::MarblePebble
+                | Self::SlatePebble
         )
     }
 
@@ -221,7 +226,6 @@ impl Voxel {
             Self::SpeleothemBlueIce
                 | Self::SpeleothemCalcite
                 | Self::SpeleothemKarst
-                | Self::SpeleothemSaltStraw
                 | Self::ObsidianSpike
         )
     }
@@ -232,18 +236,11 @@ impl Voxel {
             Self::AndesiteRubble
                 | Self::ArgilliteRubble
                 | Self::BasaltRubble
-                | Self::ChalkRubble
-                | Self::DolomiteRubble
+                | Self::FlintstoneRubble
                 | Self::GabbroRubble
                 | Self::GraniteRubble
                 | Self::LimestoneRubble
                 | Self::MarbleRubble
-                | Self::SandstoneRubble
-                | Self::SandstoneDuneRubble
-                | Self::SandstoneRedRubble
-                | Self::SandstoneWhiteRubble
-                | Self::SandstonePinkRubble
-                | Self::SandstoneBlackRubble
                 | Self::SlateRubble
         )
     }
@@ -254,9 +251,6 @@ impl Voxel {
             self,
             Self::Magma
                 | Self::CrystalCitrineGlinted
-                | Self::CrystalFluoriteGlinted
-                | Self::CrystalPinkSaltGlinted
-                | Self::CrystalSeleniteGlinted
                 | Self::GeothermalVent
                 | Self::EmitLampWarm
                 | Self::EmitLampBlue
@@ -297,9 +291,6 @@ impl Voxel {
             Self::GeothermalVent => 12,
 
             Self::CrystalCitrineGlinted
-            | Self::CrystalFluoriteGlinted
-            | Self::CrystalPinkSaltGlinted
-            | Self::CrystalSeleniteGlinted
             | Self::CrystalAmethystGlinted
             | Self::CrystalAquamarineGlinted => 8,
 
@@ -332,57 +323,26 @@ impl Voxel {
                 | Self::PalmLeavesDead
                 | Self::PineLeaves
                 | Self::PineLeavesDead
-                | Self::RedwoodLeaves
-                | Self::RedwoodLeavesDead
                 | Self::WillowLeaves
                 | Self::WillowLeavesDead
-                | Self::YewLeaves
-                | Self::YewLeavesDead
         )
     }
 
     #[inline(always)]
     pub const fn is_tundra_grass(self) -> bool {
-        matches!(
-            self,
-            Self::SiltTundraGrass
-                | Self::LoamTundraGrass
-                | Self::PeatTundraGrass
-                | Self::PermafrostTundraGrass
-        )
+        matches!(self, Self::TundraGrass)
     }
 
     #[inline(always)]
     pub const fn has_grass_turf(self) -> bool {
-        self.is_tundra_grass()
-            || matches!(
-                self,
-                Self::CalicheGrass
-                    | Self::LateriteGrass
-                    | Self::LoamGrass
-                    | Self::PeatGrass
-                    | Self::PermafrostGrass
-                    | Self::SiltGrass
-                    | Self::AndesiteGrass
-                    | Self::ArgilliteGrass
-                    | Self::BasaltGrass
-                    | Self::ChalkGrass
-                    | Self::DolomiteGrass
-                    | Self::GraniteGrass
-                    | Self::LimestoneGrass
-            )
+        matches!(self, Self::Grass | Self::TundraGrass)
     }
 
     #[inline(always)]
     pub const fn is_flat_pad_const(self) -> bool {
         matches!(
             self,
-            Self::VegeLilyPad
-                | Self::FlowerClover
-                | Self::FlowerPinkPetals
-                | Self::FlowerWhitePetals
-                | Self::FlowerWildflowers
-                | Self::VegeLeafLitter
+            Self::VegeLilyPad | Self::FlowerClover | Self::VegeLeafLitter
         )
     }
 
@@ -396,25 +356,14 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_petal_carpet(self) -> bool {
-        matches!(
-            self,
-            Self::FlowerPinkPetals
-                | Self::FlowerWhitePetals
-                | Self::FlowerWildflowers
-                | Self::FlowerClover
-        )
+        matches!(self, Self::FlowerClover)
     }
 
     #[inline(always)]
     pub const fn is_crystal_solid_block_const(self) -> bool {
         matches!(
             self,
-            Self::CrystalAmethystBlock
-                | Self::CrystalAquamarineBlock
-                | Self::CrystalCitrineBlock
-                | Self::CrystalFluoriteBlock
-                | Self::CrystalPinkSaltBlock
-                | Self::CrystalSeleniteBlock
+            Self::CrystalAmethystBlock | Self::CrystalAquamarineBlock | Self::CrystalCitrineBlock
         )
     }
 
@@ -451,12 +400,6 @@ impl Voxel {
                 | Self::CrystalAquamarineGlinted
                 | Self::CrystalCitrineCluster
                 | Self::CrystalCitrineGlinted
-                | Self::CrystalFluoriteCluster
-                | Self::CrystalFluoriteGlinted
-                | Self::CrystalPinkSaltCluster
-                | Self::CrystalPinkSaltGlinted
-                | Self::CrystalSeleniteCluster
-                | Self::CrystalSeleniteGlinted
         )
     }
 
@@ -471,7 +414,7 @@ impl Voxel {
         const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
         const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
         const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
-        const NEW_ITEMS_END: u16 = Voxel::EquipNecklaceTopaz as u16;
+        const NEW_ITEMS_END: u16 = Voxel::EquipRingTopaz as u16;
         const BERRY_FOOD_START: u16 = Voxel::WildSweetBerries as u16;
         const BERRY_FOOD_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
@@ -506,7 +449,7 @@ impl Voxel {
         const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
         const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
         const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
-        const NEW_ITEMS_END: u16 = Voxel::EquipNecklaceTopaz as u16;
+        const NEW_ITEMS_END: u16 = Voxel::EquipRingTopaz as u16;
         const FOOD_DRINK_START: u16 = Voxel::CraftBowl as u16;
         const FOOD_DRINK_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
@@ -586,7 +529,6 @@ impl Voxel {
                 self,
                 Voxel::Barrel
                     | Voxel::Crate
-                    | Voxel::Basket
                     | Voxel::Bookshelf
                     | Voxel::BookshelfEmpty
             )
@@ -636,7 +578,6 @@ impl Voxel {
                 self,
                 Voxel::Barrel
                     | Voxel::Crate
-                    | Voxel::Basket
                     | Voxel::Bookshelf
                     | Voxel::BookshelfEmpty
             );
@@ -677,13 +618,18 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_flora_billboard(self) -> bool {
         const FLORA_START: u16 = Voxel::VegeWildgrass as u16;
-        const FLORA_END: u16 = Voxel::FlowerWildflowers as u16;
+        const FLORA_END: u16 = Voxel::FlowerSnapdragonTop as u16;
         let id = self as u16;
         ((id >= FLORA_START && id <= FLORA_END)
             && id != (Self::VegeCactus as u16)
             && !self.is_flat_pad_const()
             && !self.is_wall_decal_const())
             || matches!(self, Self::VegeArcticMoss | Self::VegeArcticGrass)
+    }
+
+    #[inline(always)]
+    pub const fn is_mushroom_const(self) -> bool {
+        matches!(self, Self::FungiAmanita | Self::FungiPorcini)
     }
 
     #[inline(always)]
@@ -699,22 +645,10 @@ impl Voxel {
                     | Self::CrystalAquamarineGlinted
                     | Self::CrystalCitrineCluster
                     | Self::CrystalCitrineGlinted
-                    | Self::CrystalFluoriteCluster
-                    | Self::CrystalFluoriteGlinted
-                    | Self::CrystalPinkSaltCluster
-                    | Self::CrystalPinkSaltGlinted
-                    | Self::CrystalSeleniteCluster
-                    | Self::CrystalSeleniteGlinted
                     | Self::BoneWorms
-                    | Self::BrainCoralFan
                     | Self::BubbleCoralFan
-                    | Self::DeadCoralFan
-                    | Self::DyingCoralFan
                     | Self::FireCoralFan
-                    | Self::HeartCoralFan
                     | Self::HornCoralFan
-                    | Self::LeafCoralFan
-                    | Self::ReedCoralFan
                     | Self::Seagrass
                     | Self::TallSeagrassBottom
                     | Self::TallSeagrassTop
@@ -729,38 +663,21 @@ impl Voxel {
                     | Self::SpikeCoralFan
                     | Self::StaghornCoralFan
                     | Self::SunCoralFan
-                    | Self::ThornCoralFan
                     | Self::TubeCoralFan
-                    | Self::WaxCoralFan
-                    | Self::ZigzagCoralFan
                     | Self::Cobweb
-                    | Self::CobwebArch
-                    | Self::CobwebHanging
-                    | Self::CobwebStretched
-                    | Self::FungiAmanita
-                    | Self::FungiPorcini
-                    | Self::FungiRussula
-                    | Self::FungiShiitake
-                    | Self::FungiVerdigris
             )
+    }
+
+    #[inline(always)]
+    pub const fn is_slime_const(self) -> bool {
+        matches!(self, Self::SlimeGreen | Self::SlimeRed | Self::SlimeBlue)
     }
 
     #[inline(always)]
     pub const fn is_transparent_const(self) -> bool {
         matches!(
             self,
-            Self::WaterOccupied
-                | Self::LiquidSpringWater
-                | Self::LiquidWater
-                | Self::FrostBlueIce
-                | Self::FrostBlueIceCracked
-                | Self::FrostIce
-                | Self::FrostIceBlack
-                | Self::FrostIceBlackFragile
-                | Self::FrostIceFragile
-                | Self::JellyBlock
-                | Self::SlimeBlock
-                | Self::HoneyBlock
+            Self::WaterOccupied | Self::LiquidSpringWater | Self::LiquidWater | Self::FrostIce
         )
     }
 
@@ -779,9 +696,6 @@ impl Voxel {
                 | Self::CrystalAmethystGlinted
                 | Self::CrystalAquamarineGlinted
                 | Self::CrystalCitrineGlinted
-                | Self::CrystalFluoriteGlinted
-                | Self::CrystalPinkSaltGlinted
-                | Self::CrystalSeleniteGlinted
                 | Self::GeothermalVent
                 | Self::EmitLampWarm
                 | Self::EmitLampBlue
@@ -890,6 +804,7 @@ impl Voxel {
             || self.is_cocoa_pod()
             || self.is_hanging_coconut()
             || self.is_campfire()
+            || self.is_mushroom_const()
             || matches!(
                 self,
                 Self::FlowerPot | Self::Globe | Self::Candle | Self::CandleLit
@@ -898,36 +813,20 @@ impl Voxel {
 
     #[inline(always)]
     pub fn is_mushroom(self) -> bool {
-        matches!(
-            self,
-            Self::FungiAmanita
-                | Self::FungiPorcini
-                | Self::FungiRussula
-                | Self::FungiShiitake
-                | Self::FungiVerdigris
-        )
+        self.is_mushroom_const()
     }
 
     #[inline(always)]
     pub fn is_coral_fan(self) -> bool {
         matches!(
             self,
-            Self::BrainCoralFan
-                | Self::BubbleCoralFan
-                | Self::DeadCoralFan
-                | Self::DyingCoralFan
+                Self::BubbleCoralFan
                 | Self::FireCoralFan
-                | Self::HeartCoralFan
                 | Self::HornCoralFan
-                | Self::LeafCoralFan
-                | Self::ReedCoralFan
                 | Self::SpikeCoralFan
                 | Self::StaghornCoralFan
                 | Self::SunCoralFan
-                | Self::ThornCoralFan
                 | Self::TubeCoralFan
-                | Self::WaxCoralFan
-                | Self::ZigzagCoralFan
         )
     }
 
@@ -986,14 +885,10 @@ impl Voxel {
                 | Self::SandDune
                 | Self::SandRed
                 | Self::SandWhite
-                | Self::SandPink
-                | Self::SandBlack
                 | Self::GravelSandy
                 | Self::PathSandy
-                | Self::CalicheCracked
                 | Self::CalicheCoarse
                 | Self::CalicheDirt
-                | Self::LateriteHardpan
         )
     }
 
@@ -1006,47 +901,35 @@ impl Voxel {
                 self,
                 Self::LoamDirt
                     | Self::LoamCoarse
-                    | Self::LoamMud
-                    | Self::LoamMulch
-                    | Self::LoamRooted
+                    | Self::Mud
+                    | Self::Mulch
                     | Self::LoamTilled
-                    | Self::LoamTundraGrass
                     | Self::PeatDirt
                     | Self::PeatCoarse
-                    | Self::PeatMud
-                    | Self::PeatMulch
-                    | Self::PeatRooted
                     | Self::PeatTilled
-                    | Self::PeatTundraGrass
                     | Self::SiltDirt
                     | Self::SiltCoarse
-                    | Self::SiltMud
-                    | Self::SiltMulch
-                    | Self::SiltRooted
                     | Self::SiltTilled
-                    | Self::SiltTundraGrass
                     | Self::LateriteDirt
                     | Self::LateriteCoarse
                     | Self::CalicheDirt
                     | Self::CalicheCoarse
                     | Self::PermafrostDirt
                     | Self::PermafrostCoarse
-                    | Self::PermafrostTundraGrass
                     | Self::PathDirty
                     | Self::GravelDirty
-                    | Self::GravelAshy
                     | Self::ClayBlue
                     | Self::ClayRed
-                    | Self::ClayWhite
-                    | Self::ClayYellow
                     | Self::MossForest
-                    | Self::MossyAndesite
-                    | Self::MossyArgillite
-                    | Self::MossyBasalt
-                    | Self::MossyChalk
-                    | Self::MossyDolomite
-                    | Self::MossyGranite
-                    | Self::MossyLimestone
+                    | Self::MossyCobbledAndesite
+                    | Self::MossyCobbledArgillite
+                    | Self::MossyCobbledBasalt
+                    | Self::MossyCobbledFlintstone
+                    | Self::MossyCobbledGabbro
+                    | Self::MossyCobbledGranite
+                    | Self::MossyCobbledLimestone
+                    | Self::MossyCobbledMarble
+                    | Self::MossyCobbledSlate
             )
     }
 
@@ -1095,7 +978,6 @@ impl Voxel {
                 | Self::FlowerDandelion
                 | Self::FlowerPoppy
                 | Self::FlowerMarigold
-                | Self::FlowerWildflowers
                 | Self::FlowerLavender
                 | Self::FlowerOxeyeDaisy
                 | Self::FlowerAllium
@@ -1105,7 +987,6 @@ impl Voxel {
                 | Self::WildCarrots
                 | Self::WildOnions
                 | Self::WildGarlic
-                | Self::WildPepper
                 | Self::WildRiceBottom
         ) {
             return ground.is_sandy_soil() || ground.is_fertile_soil();
@@ -1116,15 +997,11 @@ impl Voxel {
         let is_ground_flora = (self.is_flora_billboard() && !self.is_hanging_flora())
             || matches!(
                 self,
-                Self::FlowerPinkPetals
-                    | Self::FlowerWhitePetals
-                    | Self::WildPotatoes
+                Self::WildPotatoes
                     | Self::WildBeetroots
                     | Self::WildCabbages
                     | Self::WildLettuce
                     | Self::WildTomatoes
-                    | Self::WildCoffee
-                    | Self::WildCornBottom
                     | Self::WildMelon
                     | Self::WildPumpkin
             );

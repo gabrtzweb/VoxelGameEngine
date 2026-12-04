@@ -23,6 +23,7 @@ impl Plugin for EntitiesPlugin {
             .init_resource::<MobMaterialCache>()
             .init_resource::<TargetedMob>()
             .init_resource::<spawner::MobSpawnerState>()
+            .add_systems(Startup, skin::preload_mob_assets_startup)
             .add_systems(
                 Update,
                 (

@@ -344,6 +344,7 @@ pub fn create_voxel_item_mesh(
         BlockShape::FlowerPot => (0.55, 0.55, 0.55),
         BlockShape::Globe => (0.75, 0.85, 0.75),
         BlockShape::Candle => (0.35, 0.55, 0.35),
+        BlockShape::Mushroom => (0.55, 0.50, 0.55),
         BlockShape::Torch | BlockShape::Speleothem => (0.28, 0.85, 0.28),
         BlockShape::Column | BlockShape::Bamboo => (0.45, 1.0, 0.45),
         BlockShape::FlatPad | BlockShape::WallDecal | BlockShape::Carpet => (1.0, 0.20, 1.0),
@@ -367,17 +368,22 @@ pub fn create_voxel_item_mesh(
     for (face_dir, quad_positions, normal, face_uvs) in &ITEM_CUBE_FACES {
         let base_index = positions.len() as u32;
 
-        let (layer, frames) =
+        let (layer, frames) = if voxel == Voxel::Grass {
+            (chunk_material.texture_registry.grass_overlay_layer, 1)
+        } else {
             chunk_material
                 .texture_registry
-                .get_face_texture_info(voxel, IVec3::ZERO, *face_dir);
+                .get_face_texture_info(voxel, IVec3::ZERO, *face_dir)
+        };
         let frame_count = if voxel.is_light() {
             -(frames.max(1) as f32)
         } else {
             frames as f32
         };
 
-        let mut color = if voxel.is_grass_soil() {
+        let mut color = if voxel == Voxel::Grass {
+            [1.0, 1.0, 1.0, 1.0]
+        } else if voxel.is_grass_soil() {
             if *face_dir == FaceDirection::PositiveY {
                 voxel.tint_color()
             } else {

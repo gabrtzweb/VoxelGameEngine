@@ -480,11 +480,20 @@ fn fragment(
     var wave_normal: vec3<f32>;
 
     if (surface_type < 0.5) {
-        // --- 0. Solid Transparent (Glass, Ice, Fragile Ice, Black Ice) ---
+        // --- 0. Solid Transparent (Glass, Ice) ---
         // Rigid, unperturbed surface normal - completely static, no waves or waterfalls!
         wave_normal = orig_normal;
         pbr_input.material.perceptual_roughness = 0.08;
         pbr_input.material.reflectance = vec3<f32>(0.50);
+    } else if (surface_type > 4.5) {
+        // --- 5. Viscous Translucent Gel (Slimes) ---
+        // Thick, matte-gelatinous surface without glass reflections or hollow backfaces
+        if (!is_front) {
+            discard;
+        }
+        wave_normal = orig_normal;
+        pbr_input.material.perceptual_roughness = 0.78;
+        pbr_input.material.reflectance = vec3<f32>(0.04);
     } else if (surface_type > 1.5) {
         // --- 2. Generic Fluid (Acid, Lava, Molten, Tar, Blood, Sludge, Ooze, Null) ---
         // Toned-down, gentle fluid undulation without aggressive ocean chop
@@ -674,6 +683,11 @@ fn fragment(
         final_alpha = clamp(water_alpha, 0.0, 0.98);
         pbr_input.material.perceptual_roughness = mix(0.05, 0.36, foam);
         pbr_input.material.reflectance = vec3<f32>(0.85);
+    } else if (surface_type > 4.5) {
+        // --- 5. Viscous Translucent Gel (Slimes) ---
+        // High viscous opacity (93%) so it looks like dense slime rather than glass
+        final_color = base_pixel_color * 1.10;
+        final_alpha = 0.93;
     } else if (surface_type > 1.5) {
         // --- 2. Generic Fluid (Lava, CoreMagma, Molten, Acid, Tar, Blood, Sludge, Ooze) ---
         let fluid_rain_glint = select(
@@ -714,7 +728,7 @@ fn fragment(
         var lava_col = final_color * 2.2;
 
         // Procedural 16x16 pixelated hardened crusts floating slowly and rarely on LiquidLava only
-        if (surface_type > 3.5 && is_front && orig_normal.y > 0.95) {
+        if (surface_type > 3.5 && surface_type < 4.5 && is_front && orig_normal.y > 0.95) {
             let px_pos = floor(vertex_output.world_position.xz * 16.0) / 16.0;
             let drift = vec2<f32>(time * 0.028, time * 0.016);
             let p_macro = ROT_FOAM_1 * (px_pos * 0.22) + drift;
@@ -750,9 +764,9 @@ fn fragment(
         }
         // Ensure fluid undersides remain visibly textured when looking up (including water at dusk/night)
         if (!is_front) {
-            if (surface_type > 1.5) {
+            if (surface_type > 1.5 && surface_type < 4.5) {
                 out.color = vec4<f32>(max(out.color.rgb, final_color * 0.65), out.color.a);
-            } else if (surface_type > 0.5) {
+            } else if (surface_type > 0.5 && surface_type < 1.5) {
                 out.color = vec4<f32>(max(out.color.rgb, final_color * 0.30), out.color.a);
             }
         }
@@ -761,7 +775,7 @@ fn fragment(
     out.color.a = final_alpha;
 
     // Raised Specular Highlight Ceiling for fluids / water (allows vibrant sun glints & HDR Bloom)
-    if (surface_type > 0.5) {
+    if (surface_type > 0.5 && surface_type < 4.5) {
         let fluid_luma = dot(out.color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
         let max_fluid_luma: f32 = 3.20;
         if (fluid_luma > max_fluid_luma) {

@@ -33,12 +33,35 @@ const DIORAMA_MIN_CY: i32 = 0;
 const DIORAMA_MAX_CY: i32 = 3;
 const DIORAMA_MIN_CZ: i32 = -3;
 const DIORAMA_MAX_CZ: i32 = 2;
+/// Skip deep solid underground stone below Y=14 when saving so the diorama stays slim and fast.
+const DIORAMA_MIN_Y: i32 = 14;
+
+/// Deserializes a `Voxel` resiliently with minimal allocations so removing obsolete block variants
+/// from the enum never invalidates the user's hand-edited diorama scene.
+fn deserialize_voxel_resilient<'de, D>(deserializer: D) -> Result<Voxel, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let name = String::deserialize(deserializer)?;
+    let quoted = format!("\"{name}\"");
+    if let Ok(v) = serde_json::from_str::<Voxel>(&quoted) {
+        return Ok(v);
+    }
+    if name.ends_with("Grass") {
+        return Ok(Voxel::Grass);
+    }
+    if name.ends_with("Snow") {
+        return Ok(Voxel::SnowBlock);
+    }
+    Ok(Voxel::Air)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DioramaBlockEntry {
     pub x: i16,
     pub y: i16,
     pub z: i16,
+    #[serde(deserialize_with = "deserialize_voxel_resilient")]
     pub v: Voxel,
     #[serde(default)]
     pub s: BlockShape,
@@ -272,6 +295,9 @@ fn save_diorama_from_world(world: &VoxelWorld, data: &mut MenuDioramaData) -> Re
                             let (s, o) = chunk.get_shape(lx, ly, lz);
                             let wx = (ox + lx as i32) as i16;
                             let wy = (oy + ly as i32) as i16;
+                            if (wy as i32) < DIORAMA_MIN_Y {
+                                continue;
+                            }
                             let wz = (oz + lz as i32) as i16;
                             if v == Voxel::Campfire {
                                 let d_sq = (wx as f32).powi(2) + (wz as f32).powi(2);
@@ -380,7 +406,7 @@ fn build_default_campfire_diorama() -> MenuDioramaData {
                 for y in (center_h - 3)..center_h {
                     temp_world.set_voxel(IVec3::new(dx, y, dz), Voxel::LoamDirt);
                 }
-                temp_world.set_voxel(IVec3::new(dx, center_h, dz), Voxel::LoamGrass);
+                temp_world.set_voxel(IVec3::new(dx, center_h, dz), Voxel::Grass);
             }
         }
     }

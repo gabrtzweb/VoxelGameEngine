@@ -404,9 +404,7 @@ fn leaf_particle_spec(voxel: Voxel) -> (usize, usize, bool) {
         Voxel::MahoganyLeaves => (30, 3, true),
         Voxel::MangroveLeaves => (33, 3, true),
         Voxel::PalmLeaves => (36, 3, false),
-        Voxel::RedwoodLeaves => (39, 3, false),
         Voxel::WillowLeaves => (42, 3, true),
-        Voxel::YewLeaves => (45, 3, true),
         _ => (3, 6, true),
     }
 }

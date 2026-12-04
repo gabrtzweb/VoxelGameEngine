@@ -107,7 +107,6 @@ enum SettingsAction {
     ToggleFog,
     ToggleAtmosphericFog,
     ToggleViewBobbing,
-    ToggleFullGrass,
     ToggleProceduralGrass,
     CycleGrassStyle,
     DecGrassDensity,
@@ -327,8 +326,6 @@ struct AtmosphericFogLabel;
 #[derive(Component)]
 struct ViewBobbingLabel;
 
-#[derive(Component)]
-struct FullGrassLabel;
 
 #[derive(Component)]
 struct VsyncLabel;
@@ -1202,23 +1199,6 @@ fn spawn_settings_menu(
                                             SettingsAction::DecCloudDistance,
                                             SettingsAction::IncCloudDistance,
                                             CloudDistanceLabel,
-                                            font_handle.as_ref(),
-                                        );
-
-                                        // Full Surface Sides Toggle Button
-                                        spawn_toggle_button(
-                                            col_left,
-                                            SettingsAction::ToggleFullGrass,
-                                            format!(
-                                                "{}: {}",
-                                                loc.t("menu.settings.full_grass"),
-                                                if game_settings.full_grass {
-                                                    loc.t("common.enabled")
-                                                } else {
-                                                    loc.t("common.disabled")
-                                                }
-                                            ),
-                                            FullGrassLabel,
                                             font_handle.as_ref(),
                                         );
                                     });
@@ -2347,7 +2327,6 @@ fn handle_settings_buttons(
                     chunk_settings.mesh_upload_budget = local_config.mesh_upload_budget;
                     game_settings.fog_enabled = local_config.fog_enabled;
                     game_settings.view_bobbing = local_config.view_bobbing;
-                    game_settings.full_grass = local_config.full_grass;
                     game_settings.leaf_culling = local_config.leaf_culling;
                     game_settings.vsync_enabled = local_config.vsync_enabled;
                     game_settings.dynamic_fps_enabled = local_config.dynamic_fps_enabled;
@@ -2365,11 +2344,9 @@ fn handle_settings_buttons(
                         dyn_fps.active_target_fps = local_config.target_fps.to_fps();
                     }
                     if let Some(ref mut reg) = texture_registry {
-                        reg.full_grass = game_settings.full_grass;
                         reg.leaf_culling = game_settings.leaf_culling;
                     }
                     if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.full_grass = game_settings.full_grass;
                         mat.texture_registry.leaf_culling = game_settings.leaf_culling;
                     }
                     if let Some(ref world) = world
@@ -2392,7 +2369,6 @@ fn handle_settings_buttons(
                     chunk_settings.mesh_upload_budget = local_config.mesh_upload_budget;
                     game_settings.fog_enabled = local_config.fog_enabled;
                     game_settings.view_bobbing = local_config.view_bobbing;
-                    game_settings.full_grass = local_config.full_grass;
                     game_settings.leaf_culling = local_config.leaf_culling;
                     game_settings.vsync_enabled = local_config.vsync_enabled;
                     game_settings.dynamic_fps_enabled = local_config.dynamic_fps_enabled;
@@ -2410,11 +2386,9 @@ fn handle_settings_buttons(
                         dyn_fps.active_target_fps = local_config.target_fps.to_fps();
                     }
                     if let Some(ref mut reg) = texture_registry {
-                        reg.full_grass = game_settings.full_grass;
                         reg.leaf_culling = game_settings.leaf_culling;
                     }
                     if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.full_grass = game_settings.full_grass;
                         mat.texture_registry.leaf_culling = game_settings.leaf_culling;
                     }
                     if let Some(ref world) = world
@@ -2622,22 +2596,6 @@ fn handle_settings_buttons(
                 }
                 SettingsAction::ToggleViewBobbing => {
                     game_settings.view_bobbing = !game_settings.view_bobbing;
-                }
-                SettingsAction::ToggleFullGrass => {
-                    game_settings.full_grass = !game_settings.full_grass;
-                    if let Some(ref mut reg) = texture_registry {
-                        reg.full_grass = game_settings.full_grass;
-                    }
-                    if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.full_grass = game_settings.full_grass;
-                    }
-                    if let Some(ref world) = world
-                        && let Some(ref mut queues) = streaming_queues
-                    {
-                        for (&coord, _) in world.iter_chunks() {
-                            queues.enqueue_remesh(coord);
-                        }
-                    }
                 }
                 SettingsAction::ToggleProceduralGrass => {
                     local_config.grass_enabled = !local_config.grass_enabled;
@@ -2908,7 +2866,6 @@ fn handle_settings_buttons(
                 local_config.fog_enabled = game_settings.fog_enabled;
                 local_config.atmospheric_fog_enabled = game_settings.atmospheric_fog_enabled;
                 local_config.view_bobbing = game_settings.view_bobbing;
-                local_config.full_grass = game_settings.full_grass;
                 local_config.leaf_culling = game_settings.leaf_culling;
                 local_config.vsync_enabled = game_settings.vsync_enabled;
                 local_config.dynamic_fps_enabled = game_settings.dynamic_fps_enabled;
@@ -2995,7 +2952,6 @@ fn update_settings_labels(
             Option<&FogLabel>,
             Option<&AtmosphericFogLabel>,
             Option<&TransmissionLabel>,
-            Option<&FullGrassLabel>,
             Option<&TimePauseLabel>,
         ),
         (
@@ -3059,8 +3015,7 @@ fn update_settings_labels(
             fog,
             atmospheric_fog,
             transmission,
-            grass,
-            time_pause,
+                        time_pause,
         ),
         (gui_scale, menu_blur, background_dimming, proc_grass, grass_style, grass_density),
         (
@@ -3305,16 +3260,6 @@ fn update_settings_labels(
                     "{}: {}",
                     loc.t("menu.settings.view_bobbing"),
                     if game_settings.view_bobbing {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            } else if grass.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.full_grass"),
-                    if game_settings.full_grass {
                         loc.t("common.enabled")
                     } else {
                         loc.t("common.disabled")

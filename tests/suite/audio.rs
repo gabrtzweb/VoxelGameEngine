@@ -7,11 +7,11 @@ use voxel_game_engine::{
 #[test]
 fn test_sound_material_mapping() {
     assert_eq!(
-        SoundMaterial::from_voxel(Voxel::LoamGrass),
+        SoundMaterial::from_voxel(Voxel::Grass),
         SoundMaterial::Grass
     );
     assert_eq!(
-        SoundMaterial::from_voxel(Voxel::CalicheGrass),
+        SoundMaterial::from_voxel(Voxel::Grass),
         SoundMaterial::Grass
     );
     assert_eq!(
@@ -55,7 +55,7 @@ fn test_sound_material_mapping() {
     );
 
     assert_eq!(
-        SoundMaterial::from_voxel(Voxel::GravelAshy),
+        SoundMaterial::from_voxel(Voxel::GravelSandy),
         SoundMaterial::Gravel
     );
     assert_eq!(
@@ -86,7 +86,7 @@ fn test_sound_material_mapping() {
         SoundMaterial::Glass
     );
     assert_eq!(
-        SoundMaterial::from_voxel(Voxel::CrystalSeleniteBlock),
+        SoundMaterial::from_voxel(Voxel::CrystalCitrineBlock),
         SoundMaterial::Glass
     );
 

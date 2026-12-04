@@ -979,16 +979,8 @@ impl ChunkMesher {
                             direction,
                             orientation,
                         );
-                        let is_grass = voxel.is_grass_soil();
-                        let mut tint_color = if is_grass {
-                            match direction {
-                                FaceDirection::PositiveY => voxel.tint_color_at(world_voxel),
-                                FaceDirection::NegativeY => [1.0, 1.0, 1.0, 1.0],
-                                _ => voxel.tint_color_at(world_voxel),
-                            }
-                        } else {
-                            voxel.tint_color_at(world_voxel)
-                        };
+                        let is_grass = voxel == Voxel::Grass;
+                        let mut tint_color = voxel.tint_color_at(world_voxel);
 
                         // Quantize smoothly blended RGB biome tints to 1/32 steps so adjacent grass/leaf
                         // blocks merge cleanly into wide greedy quads.
@@ -1006,11 +998,7 @@ impl ChunkMesher {
                             0.0
                         } else if voxel.is_painted() {
                             0.6
-                        } else if is_grass
-                            && textures.full_grass
-                            && direction != FaceDirection::PositiveY
-                            && direction != FaceDirection::NegativeY
-                        {
+                        } else if is_grass && direction != FaceDirection::PositiveY {
                             1.35
                         } else {
                             1.0
@@ -1595,17 +1583,7 @@ impl TransitionCategory {
         if matches!(
             voxel,
             Voxel::SnowBlock
-                | Voxel::LoamSnow
-                | Voxel::PeatSnow
-                | Voxel::SiltSnow
                 | Voxel::PathSnowy
-                | Voxel::AndesiteSnow
-                | Voxel::ArgilliteSnow
-                | Voxel::BasaltSnow
-                | Voxel::ChalkSnow
-                | Voxel::DolomiteSnow
-                | Voxel::GraniteSnow
-                | Voxel::LimestoneSnow
         ) {
             Self::Snow
         } else if voxel == Voxel::MossForest {
@@ -1620,17 +1598,12 @@ impl TransitionCategory {
                 | Voxel::SandRed
                 | Voxel::PathSandy
                 | Voxel::SandWhite
-                | Voxel::GravelAshy
                 | Voxel::GravelDirty
                 | Voxel::GravelSandy
                 | Voxel::GravelSnowy
                 | Voxel::ClayBlue
                 | Voxel::ClayRed
-                | Voxel::ClayWhite
-                | Voxel::ClayYellow
-                | Voxel::LoamMud
-                | Voxel::PeatMud
-                | Voxel::SiltMud
+                | Voxel::Mud
                 | Voxel::CalicheDirt
                 | Voxel::LateriteDirt
                 | Voxel::LoamDirt
@@ -1741,20 +1714,15 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
     let sub_tier: u32 = if p == 2 {
         if matches!(
             voxel,
-            Voxel::MossyAndesite
-                | Voxel::MossyArgillite
-                | Voxel::MossyBasalt
-                | Voxel::MossyChalk
-                | Voxel::MossyCobbledAndesite
+            Voxel::MossyCobbledAndesite
                 | Voxel::MossyCobbledArgillite
                 | Voxel::MossyCobbledBasalt
-                | Voxel::MossyCobbledChalk
-                | Voxel::MossyCobbledDolomite
+                | Voxel::MossyCobbledFlintstone
+                | Voxel::MossyCobbledGabbro
                 | Voxel::MossyCobbledGranite
                 | Voxel::MossyCobbledLimestone
-                | Voxel::MossyDolomite
-                | Voxel::MossyGranite
-                | Voxel::MossyLimestone
+                | Voxel::MossyCobbledMarble
+                | Voxel::MossyCobbledSlate
         ) {
             4
         } else if matches!(
@@ -1762,32 +1730,16 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
             Voxel::CobbledAndesite
                 | Voxel::CobbledArgillite
                 | Voxel::CobbledBasalt
-                | Voxel::CobbledChalk
-                | Voxel::CobbledDolomite
+                | Voxel::CobbledFlintstone
                 | Voxel::CobbledGabbro
                 | Voxel::CobbledGranite
                 | Voxel::CobbledLimestone
                 | Voxel::CobbledMagma
                 | Voxel::CobbledMantle
                 | Voxel::CobbledMarble
-                | Voxel::CobbledSandstoneCommon
-                | Voxel::CobbledSandstoneDune
-                | Voxel::CobbledSandstoneRed
-                | Voxel::CobbledSandstoneWhite
                 | Voxel::CobbledSlate
-                | Voxel::FracturedCaveCalcite
-                | Voxel::FracturedCaveKarst
-                | Voxel::FracturedCaveObsidian
         ) {
             3
-        } else if matches!(
-            voxel,
-            Voxel::SandstoneCommon
-                | Voxel::SandstoneDune
-                | Voxel::SandstoneRed
-                | Voxel::SandstoneWhite
-        ) {
-            1
         } else {
             2
         }
@@ -1826,7 +1778,7 @@ pub fn compute_block_transition(
     };
 
     let my_rank = transition_priority_rank(voxel);
-    if my_rank == 0 || voxel.transition_priority() >= 9 {
+    if my_rank == 0 || voxel.transition_priority() >= 10 {
         return (0, 0, 0);
     }
 
@@ -1952,7 +1904,7 @@ pub fn compute_block_transition(
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,
-                if direction == FaceDirection::PositiveY || textures.full_grass {
+                if highest_neighbor == Voxel::Grass {
                     pack_tint7(highest_neighbor.tint_color_at(highest_pos))
                 } else {
                     0
@@ -2044,7 +1996,7 @@ pub fn compute_block_transition(
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,
-                if direction == FaceDirection::PositiveY || textures.full_grass {
+                if highest_neighbor == Voxel::Grass {
                     pack_tint7(highest_neighbor.tint_color_at(highest_pos))
                 } else {
                     0

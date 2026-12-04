@@ -110,11 +110,126 @@ pub fn enemy_skin_ramp(subrace: EnemySubrace, variant: u8) -> MobSkinRamp {
     }
 }
 
+/// Shared GPU meshes and materials reused by all mobs and hit particles (zero per-spawn/per-hit GPU stalls).
+#[derive(Clone)]
+pub struct MobSharedAssets {
+    pub hp_bg_mesh: Handle<Mesh>,
+    pub hp_fill_mesh: Handle<Mesh>,
+    pub hp_bg_mat: Handle<StandardMaterial>,
+    pub hp_enemy_fill_mat: Handle<StandardMaterial>,
+    pub hp_animal_fill_mat: Handle<StandardMaterial>,
+    pub hit_flash_mat: Handle<StandardMaterial>,
+    pub blood_mesh: Handle<Mesh>,
+    pub spark_mesh: Handle<Mesh>,
+    pub blood_red_mat: Handle<StandardMaterial>,
+    pub blood_dark_mat: Handle<StandardMaterial>,
+    pub blood_ice_mat: Handle<StandardMaterial>,
+    pub blood_deep_mat: Handle<StandardMaterial>,
+    pub blood_rock_mat: Handle<StandardMaterial>,
+    pub spark_mat: Handle<StandardMaterial>,
+}
+
 /// Caches generated `StandardMaterial`s and `16x16` face portraits per `(MobKind, skin_variant)`.
 #[derive(Resource, Default)]
 pub struct MobMaterialCache {
     materials: HashMap<(MobKind, u8), Handle<StandardMaterial>>,
     portraits: HashMap<(MobKind, u8), Handle<Image>>,
+    pub shared: Option<MobSharedAssets>,
+}
+
+impl MobMaterialCache {
+    pub fn ensure_shared(
+        &mut self,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+    ) -> MobSharedAssets {
+        if let Some(ref s) = self.shared {
+            return s.clone();
+        }
+        let bar_w = 0.62;
+        let bar_h = 0.055;
+        let s = MobSharedAssets {
+            hp_bg_mesh: meshes.add(Cuboid::new(bar_w, bar_h, 0.012)),
+            hp_fill_mesh: meshes.add(Cuboid::new(bar_w - 0.04, bar_h - 0.018, 0.016)),
+            hp_bg_mat: materials.add(StandardMaterial {
+                base_color: Color::srgba(0.06, 0.07, 0.09, 0.80),
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                ..default()
+            }),
+            hp_enemy_fill_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.86, 0.26, 0.24),
+                unlit: true,
+                ..default()
+            }),
+            hp_animal_fill_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.42, 0.78, 0.44),
+                unlit: true,
+                ..default()
+            }),
+            hit_flash_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.95, 0.24, 0.22),
+                emissive: LinearRgba::new(0.85, 0.12, 0.10, 1.0),
+                perceptual_roughness: 0.7,
+                ..default()
+            }),
+            blood_mesh: meshes.add(Cuboid::new(0.075, 0.075, 0.075)),
+            spark_mesh: meshes.add(Cuboid::new(0.06, 0.06, 0.06)),
+            blood_red_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.84, 0.12, 0.12),
+                perceptual_roughness: 0.75,
+                ..default()
+            }),
+            blood_dark_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.48, 0.06, 0.06),
+                perceptual_roughness: 0.80,
+                ..default()
+            }),
+            blood_ice_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.45, 0.86, 0.98),
+                perceptual_roughness: 0.65,
+                ..default()
+            }),
+            blood_deep_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.68, 0.24, 0.78),
+                perceptual_roughness: 0.75,
+                ..default()
+            }),
+            blood_rock_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.56, 0.54, 0.52),
+                perceptual_roughness: 0.90,
+                ..default()
+            }),
+            spark_mat: materials.add(StandardMaterial {
+                base_color: Color::srgb(1.0, 0.94, 0.76),
+                emissive: LinearRgba::new(0.9, 0.8, 0.5, 1.0),
+                unlit: true,
+                ..default()
+            }),
+        };
+        self.shared = Some(s.clone());
+        s
+    }
+}
+
+/// Preloads all mob PNG atlases and shared GPU assets once at Startup so runtime spawning
+/// never hits the disk or compiles new GPU materials mid-frame (zero gameplay stutter).
+pub fn preload_mob_assets_startup(
+    mut mat_cache: ResMut<MobMaterialCache>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+) {
+    mat_cache.ensure_shared(&mut meshes, &mut materials);
+    for &kind in &MobKind::ALL {
+        if kind.is_npc() {
+            continue;
+        }
+        for variant in 0..3u8 {
+            mat_cache.get_or_create(kind, variant, &mut images, &mut materials, &asset_server);
+        }
+    }
 }
 
 impl MobMaterialCache {

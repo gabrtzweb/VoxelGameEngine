@@ -54,8 +54,6 @@ enum TreeArchetype {
     Maple(Voxel),
     Cherry,
     Pine,
-    Yew,
-    Redwood,
     Acacia,
     Palm,
     Mahogany,
@@ -74,7 +72,7 @@ fn select_tree_for_column(
     // Gravel Beach & Craggy Beach: sparse coastal palms only (no pines on beaches!)
     if matches!(col.biome, BiomeType::GravelBeach | BiomeType::CraggyBeach) {
         if col.climate.temperature > -0.25 {
-            let on_dirty_gravel = matches!(ground, Voxel::GravelDirty | Voxel::GravelAshy);
+            let on_dirty_gravel = matches!(ground, Voxel::GravelDirty);
             let chance = if on_dirty_gravel { 0.16 } else { 0.08 };
             return Some((chance, TreeArchetype::Palm));
         }
@@ -105,8 +103,8 @@ fn select_tree_for_column(
                 let cap = match (h >> 12) % 4 {
                     0 => Voxel::FungiAmanitaCap,
                     1 => Voxel::FungiPorciniCap,
-                    2 => Voxel::FungiRussulaCap,
-                    _ => Voxel::FungiShiitakeCap,
+                    2 => Voxel::FungiAmanitaCap,
+                    _ => Voxel::FungiPorciniCap,
                 };
                 return Some((0.64, TreeArchetype::GiantMushroom(cap)));
             }
@@ -127,7 +125,7 @@ fn select_tree_for_column(
                 let cap = match (h >> 12) % 3 {
                     0 => Voxel::FungiAmanitaCap,
                     1 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiRussulaCap,
+                    _ => Voxel::FungiAmanitaCap,
                 };
                 return Some((0.68, TreeArchetype::GiantMushroom(cap)));
             }
@@ -147,13 +145,13 @@ fn select_tree_for_column(
                 let cap = match (h >> 12) % 4 {
                     0 => Voxel::FungiAmanitaCap,
                     1 => Voxel::FungiPorciniCap,
-                    2 => Voxel::FungiShiitakeCap,
-                    _ => Voxel::FungiVerdigrisCap,
+                    2 => Voxel::FungiPorciniCap,
+                    _ => Voxel::FungiPorciniCap,
                 };
                 return Some((0.76, TreeArchetype::GiantMushroom(cap)));
             }
             let arch = match (h >> 8) % 5 {
-                0 => TreeArchetype::Redwood,
+                0 => TreeArchetype::Pine,
                 1 | 2 => TreeArchetype::Oak,
                 3 => TreeArchetype::Maple(Voxel::MapleLeavesOrange),
                 _ => TreeArchetype::Birch,
@@ -203,15 +201,11 @@ fn select_tree_for_column(
                 let cap = match (h >> 12) % 3 {
                     0 => Voxel::FungiAmanitaCap,
                     1 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiRussulaCap,
+                    _ => Voxel::FungiAmanitaCap,
                 };
                 return Some((0.72, TreeArchetype::GiantMushroom(cap)));
             }
-            let arch = match (h >> 8) % 6 {
-                0 => TreeArchetype::Redwood,
-                1 => TreeArchetype::Yew,
-                _ => TreeArchetype::Pine,
-            };
+            let arch = TreeArchetype::Pine;
             let chance = if col.biome == BiomeType::IceboundRidge {
                 0.42
             } else {
@@ -237,9 +231,9 @@ fn select_tree_for_column(
         | BiomeType::VolcanicJungle => {
             if (h >> 18).is_multiple_of(16) {
                 let cap = match (h >> 12) % 3 {
-                    0 => Voxel::FungiVerdigrisCap,
-                    1 => Voxel::FungiShiitakeCap,
-                    _ => Voxel::FungiRussulaCap,
+                    0 => Voxel::FungiPorciniCap,
+                    1 => Voxel::FungiPorciniCap,
+                    _ => Voxel::FungiAmanitaCap,
                 };
                 return Some((0.82, TreeArchetype::GiantMushroom(cap)));
             }
@@ -261,8 +255,8 @@ fn select_tree_for_column(
         | BiomeType::SwampyShore => {
             if (h >> 18).is_multiple_of(10) {
                 let cap = match (h >> 12) % 4 {
-                    0 => Voxel::FungiVerdigrisCap,
-                    1 => Voxel::FungiShiitakeCap,
+                    0 => Voxel::FungiPorciniCap,
+                    1 => Voxel::FungiPorciniCap,
                     2 => Voxel::FungiAmanitaCap,
                     _ => Voxel::FungiPorciniCap,
                 };
@@ -465,28 +459,29 @@ impl<'a> ChunkWriter<'a> {
 /// Returns `None` on pure beach sands or bare stone so beaches stay clean.
 fn soil_collar_variants_for(ground: Voxel) -> Option<(Voxel, Voxel, Voxel)> {
     match ground {
-        Voxel::PeatGrass
-        | Voxel::PeatDirt
-        | Voxel::PeatCoarse
-        | Voxel::PeatMud
-        | Voxel::PeatMulch
-        | Voxel::PeatSnow
-        | Voxel::PeatRooted => Some((Voxel::PeatRooted, Voxel::PeatCoarse, Voxel::PeatMulch)),
-        Voxel::SiltGrass
-        | Voxel::SiltDirt
-        | Voxel::SiltCoarse
-        | Voxel::SiltMud
-        | Voxel::SiltMulch
-        | Voxel::SiltSnow
-        | Voxel::SiltRooted => Some((Voxel::SiltRooted, Voxel::SiltCoarse, Voxel::SiltMulch)),
+        Voxel::PeatDirt | Voxel::PeatCoarse => {
+            Some((Voxel::PeatDirt, Voxel::PeatCoarse, Voxel::Mulch))
+        }
+        Voxel::SiltDirt | Voxel::SiltCoarse => {
+            Some((Voxel::SiltDirt, Voxel::SiltCoarse, Voxel::Mulch))
+        }
+        Voxel::CalicheDirt | Voxel::CalicheCoarse => {
+            Some((Voxel::CalicheDirt, Voxel::CalicheCoarse, Voxel::Mulch))
+        }
+        Voxel::LateriteDirt | Voxel::LateriteCoarse => {
+            Some((Voxel::LateriteDirt, Voxel::LateriteCoarse, Voxel::Mulch))
+        }
+        Voxel::PermafrostDirt | Voxel::PermafrostCoarse => {
+            Some((Voxel::PermafrostDirt, Voxel::PermafrostCoarse, Voxel::Mulch))
+        }
         _ if ground.is_fertile_soil() => {
-            Some((Voxel::LoamRooted, Voxel::LoamCoarse, Voxel::LoamMulch))
+            Some((Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::Mulch))
         }
         _ => None,
     }
 }
 
-/// Anchors the tree trunk 1-2 blocks deep into the ground, places regional Rooted Dirt
+/// Anchors the tree trunk 1-2 blocks deep into the ground, places regional Dirt
 /// underneath the trunk in the subsoil, and blends subtle Coarse/Mulch patches around the base.
 fn stamp_anchored_root_collar(
     w: &mut ChunkWriter,
@@ -503,11 +498,11 @@ fn stamp_anchored_root_collar(
         w.replace_ground(rx, ground_y - d, rz, bark);
     }
 
-    // Keep Rooted Dirt mainly underground beneath the trunk, and lightly blend Coarse & Mulch on the surface
-    if let Some((rooted, coarse, mulch)) = soil_collar_variants_for(ground) {
-        w.replace_ground(rx, ground_y - depth, rz, rooted);
+    // Keep subsoil Dirt beneath the trunk, and lightly blend Coarse & Mulch patches on the surface
+    if let Some((dirt, coarse, mulch)) = soil_collar_variants_for(ground) {
+        w.replace_ground(rx, ground_y - depth, rz, dirt);
         for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-            w.replace_ground(rx + dx, ground_y - 1, rz + dz, rooted);
+            w.replace_ground(rx + dx, ground_y - 1, rz + dz, dirt);
         }
         for dz in -1..=1 {
             for dx in -1..=1 {
@@ -521,7 +516,7 @@ fn stamp_anchored_root_collar(
                     let surface_soil = match (rh >> 8) % 10 {
                         0..=4 => coarse,
                         5..=8 => mulch,
-                        _ => rooted,
+                        _ => dirt,
                     };
                     w.replace_ground(rx + dx, ground_y, rz + dz, surface_soil);
                 }
@@ -819,13 +814,11 @@ fn rock_to_cobble_pair(primary_stone: Voxel) -> (Voxel, Voxel) {
         Voxel::Andesite => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
         Voxel::Argillite => (Voxel::CobbledArgillite, Voxel::MossyCobbledArgillite),
         Voxel::Basalt => (Voxel::CobbledBasalt, Voxel::MossyCobbledBasalt),
-        Voxel::Chalk => (Voxel::CobbledChalk, Voxel::MossyCobbledChalk),
-        Voxel::Dolomite => (Voxel::CobbledDolomite, Voxel::MossyCobbledDolomite),
         Voxel::Granite => (Voxel::CobbledGranite, Voxel::MossyCobbledGranite),
         Voxel::Limestone => (Voxel::CobbledLimestone, Voxel::MossyCobbledLimestone),
-        Voxel::Gabbro => (Voxel::CobbledGabbro, Voxel::MossyCobbledBasalt),
-        Voxel::Slate => (Voxel::CobbledSlate, Voxel::MossyCobbledArgillite),
-        Voxel::Marble => (Voxel::CobbledMarble, Voxel::MossyCobbledLimestone),
+        Voxel::Gabbro => (Voxel::CobbledGabbro, Voxel::MossyCobbledGabbro),
+        Voxel::Slate => (Voxel::CobbledSlate, Voxel::MossyCobbledSlate),
+        Voxel::Marble => (Voxel::CobbledMarble, Voxel::MossyCobbledMarble),
         _ => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
     }
 }
@@ -1023,47 +1016,16 @@ where
                 let Some(ground) = ground_at(rx, ry, rz, col) else {
                     continue;
                 };
-                // ~24% of surface boulders are mineral Quartz / Flint / Chert boulders
+                // ~24% of surface boulders are mineral Flint stone boulders
                 let is_mineral_boulder = ((h >> 18) % 25) < 6;
                 if !is_mineral_boulder && !ground.is_fertile_soil() && !ground.is_grass_soil() {
                     continue;
                 }
 
-                let mineral_triple: Option<(Voxel, Voxel, Voxel)> = if is_mineral_boulder {
-                    let kind = if (h >> 22).is_multiple_of(3) {
-                        (h >> 24) % 3
-                    } else {
-                        match col.biome.config().primary_stone {
-                            Voxel::Granite | Voxel::Marble | Voxel::Chalk | Voxel::Limestone => 0, // Quartz
-                            Voxel::Basalt | Voxel::Gabbro | Voxel::Slate | Voxel::Argillite => 1, // Flint
-                            _ => 2, // Chert
-                        }
-                    };
-                    Some(match kind {
-                        0 => (
-                            Voxel::BoulderQuartz,
-                            Voxel::PebbleQuartz,
-                            Voxel::PebbleQuartzCluster,
-                        ),
-                        1 => (
-                            Voxel::BoulderFlint,
-                            Voxel::PebbleFlint,
-                            Voxel::PebbleFlintCluster,
-                        ),
-                        _ => (
-                            Voxel::BoulderChert,
-                            Voxel::PebbleChert,
-                            Voxel::PebbleChertCluster,
-                        ),
-                    })
-                } else {
-                    None
-                };
-
                 let (cobble, mossy) = rock_to_cobble_pair(col.biome.config().primary_stone);
                 let pick_mat = |dx: i32, dy: i32, dz: i32| -> Voxel {
-                    if let Some((boulder_vox, _, _)) = mineral_triple {
-                        return boulder_vox;
+                    if is_mineral_boulder {
+                        return Voxel::Flintstone;
                     }
                     let mh = hash_tree_cell(rx + dx * 7 + dy * 13, rz + dz * 11, h ^ 0x44A1);
                     if hash_f32(mh) < moss_prob {
@@ -1080,15 +1042,23 @@ where
                 let top_h = hash_f32(hash_tree_cell(rx, rz, h ^ 0x7102));
                 if top_h < 0.55 {
                     writer.set_leaf(rx, ry + 2, rz, pick_mat(0, 2, 0));
-                    if let Some((_, peb_single, peb_cluster)) = mineral_triple {
+                    if is_mineral_boulder {
                         let ph = hash_tree_cell(rx, rz, h ^ 0x9EB1);
                         if hash_f32(ph) < 0.65 {
-                            let (pvox, pshape) = if (ph >> 8).is_multiple_of(3) {
-                                (peb_cluster, BlockShape::PebbleCluster)
+                            let stack_idx = if (ph >> 8).is_multiple_of(3) {
+                                (((ph >> 10) % 3) + 1) as u8
                             } else {
-                                (peb_single, BlockShape::Pebble)
+                                0
                             };
-                            writer.set_shaped(rx, ry + 3, rz, pvox, pshape, ((ph >> 12) & 3) as u8);
+                            let orient = (((ph >> 12) & 3) as u8) | (stack_idx << 2);
+                            writer.set_shaped(
+                                rx,
+                                ry + 3,
+                                rz,
+                                Voxel::FlintstonePebble,
+                                BlockShape::Pebble,
+                                orient,
+                            );
                         }
                     } else if moss_prob >= 0.35
                         && hash_f32(hash_tree_cell(rx, rz, h ^ 0x4055)) < 0.42
@@ -1127,22 +1097,22 @@ where
                     let shape_roll = hash_f32(sh.rotate_right(9));
                     if shape_roll < 0.50 {
                         writer.set_leaf(rx + dx, ry + 1, rz + dz, mat);
-                        if let Some((_, peb_single, peb_cluster)) = mineral_triple
-                            && hash_f32(sh.rotate_right(17)) < 0.38 {
-                                let (pvox, pshape) = if (sh >> 12).is_multiple_of(3) {
-                                    (peb_cluster, BlockShape::PebbleCluster)
-                                } else {
-                                    (peb_single, BlockShape::Pebble)
-                                };
-                                writer.set_shaped(
-                                    rx + dx,
-                                    ry + 2,
-                                    rz + dz,
-                                    pvox,
-                                    pshape,
-                                    ((sh >> 14) & 3) as u8,
-                                );
-                            }
+                        if is_mineral_boulder && hash_f32(sh.rotate_right(17)) < 0.38 {
+                            let stack_idx = if (sh >> 12).is_multiple_of(3) {
+                                (((sh >> 16) % 3) + 1) as u8
+                            } else {
+                                0
+                            };
+                            let orient = (((sh >> 14) & 3) as u8) | (stack_idx << 2);
+                            writer.set_shaped(
+                                rx + dx,
+                                ry + 2,
+                                rz + dz,
+                                Voxel::FlintstonePebble,
+                                BlockShape::Pebble,
+                                orient,
+                            );
+                        }
                     } else if shape_roll < 0.80 {
                         writer.set_leaf_shaped(rx + dx, ry + 1, rz + dz, mat, BlockShape::Slab, 0);
                     } else {
@@ -1179,8 +1149,8 @@ where
                     }
                 }
 
-                // Scatter matching mineral pebbles around Quartz / Flint / Chert boulders
-                if let Some((_, peb_single, peb_cluster)) = mineral_triple {
+                // Scatter matching Flint pebbles around Flint stone boulders
+                if is_mineral_boulder {
                     for pdz in -3..=3 {
                         for pdx in -3..=3 {
                             let d2 = pdx * pdx + pdz * pdz;
@@ -1193,18 +1163,19 @@ where
                                 if pcol.surface_shape == BlockShape::Full
                                     && pcol.water_level.is_none_or(|wl| pcol.terrain_height >= wl)
                                 {
-                                    let (pvox, pshape) = if (ph >> 8).is_multiple_of(3) {
-                                        (peb_cluster, BlockShape::PebbleCluster)
+                                    let stack_idx = if (ph >> 8).is_multiple_of(3) {
+                                        (((ph >> 12) % 3) + 1) as u8
                                     } else {
-                                        (peb_single, BlockShape::Pebble)
+                                        0
                                     };
+                                    let orient = (((ph >> 10) & 3) as u8) | (stack_idx << 2);
                                     writer.set_shaped(
                                         rx + pdx,
                                         pcol.terrain_height + 1,
                                         rz + pdz,
-                                        pvox,
-                                        pshape,
-                                        ((ph >> 10) & 3) as u8,
+                                        Voxel::FlintstonePebble,
+                                        BlockShape::Pebble,
+                                        orient,
                                     );
                                 }
                             }
@@ -1867,10 +1838,10 @@ where
                         let mushroom = match (mh >> 8) % 4 {
                             0 => Voxel::FungiAmanita,
                             1 => Voxel::FungiPorcini,
-                            2 => Voxel::FungiRussula,
-                            _ => Voxel::FungiShiitake,
+                            2 => Voxel::FungiAmanita,
+                            _ => Voxel::FungiPorcini,
                         };
-                        writer.set_shaped(sx, ry + 2, sz, mushroom, BlockShape::CrossBillboard, 0);
+                        writer.set_shaped(sx, ry + 2, sz, mushroom, BlockShape::Mushroom, 0);
                     } else if mroll < 0.54 {
                         writer.set_shaped(sx, ry + 2, sz, Voxel::MossCarpet, BlockShape::Carpet, 0);
                     }
@@ -1908,14 +1879,7 @@ fn select_fallen_log_for_biome(biome: BiomeType, h: u32) -> Option<(f32, Voxel)>
             };
             (0.30, l)
         }
-        BiomeType::MistyWoods | BiomeType::PineHighlands => {
-            let l = if ((h >> 14) & 1) == 0 {
-                Voxel::PineLog
-            } else {
-                Voxel::RedwoodLog
-            };
-            (0.34, l)
-        }
+        BiomeType::MistyWoods | BiomeType::PineHighlands => (0.34, Voxel::PineLog),
         BiomeType::BleakTaiga | BiomeType::WintryForest | BiomeType::FrostPinewoods => {
             (0.28, Voxel::PineLog)
         }
@@ -2186,8 +2150,6 @@ fn archetype_bark(archetype: TreeArchetype) -> Voxel {
         TreeArchetype::Maple(_) => Voxel::MapleWood,
         TreeArchetype::Cherry => Voxel::CherryWood,
         TreeArchetype::Pine => Voxel::PineWood,
-        TreeArchetype::Yew => Voxel::YewWood,
-        TreeArchetype::Redwood => Voxel::RedwoodWood,
         TreeArchetype::Acacia => Voxel::AcaciaWood,
         TreeArchetype::Palm => Voxel::PalmWood,
         TreeArchetype::Mahogany => Voxel::MahoganyWood,
@@ -2415,42 +2377,6 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                 trunk_shape,
                 Voxel::PineLog,
                 Voxel::PineLeaves,
-                h,
-            );
-        }
-        TreeArchetype::Yew => {
-            let height = 8 + ((h >> 16) % 4) as i32;
-            let trunk_shape = if is_slender {
-                BlockShape::Column
-            } else {
-                BlockShape::Full
-            };
-            stamp_conifer(
-                w,
-                rx,
-                ry,
-                rz,
-                height,
-                3,
-                trunk_shape,
-                Voxel::YewLog,
-                Voxel::YewLeaves,
-                h,
-            );
-        }
-        TreeArchetype::Redwood => {
-            let height = 15 + ((h >> 16) % 5) as i32;
-            stamp_buttress_roots(w, rx, ry, rz, Voxel::RedwoodWood, h);
-            stamp_conifer(
-                w,
-                rx,
-                ry,
-                rz,
-                height,
-                5,
-                BlockShape::Full,
-                Voxel::RedwoodLog,
-                Voxel::RedwoodLeaves,
                 h,
             );
         }
@@ -2844,8 +2770,7 @@ fn stamp_giant_mushroom(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, cap: Vox
 
     // Rare Giant Mushroom (5..=8 blocks tall) with recessed hollow underside & `FungiInside` ceiling
     let height = 5 + ((h >> 16) % 4) as i32;
-    let is_wide_umbrella = matches!(cap, Voxel::FungiPorciniCap | Voxel::FungiShiitakeCap)
-        || (cap == Voxel::FungiVerdigrisCap && ((h >> 20) & 1) == 0);
+    let is_wide_umbrella = cap == Voxel::FungiPorciniCap;
 
     let mut tx = rx;
     let mut tz = rz;
@@ -3012,10 +2937,7 @@ fn stamp_under_giant_mushroom<F, G>(
 {
     let small_shroom = match cap_voxel {
         Voxel::FungiAmanitaCap => Voxel::FungiAmanita,
-        Voxel::FungiPorciniCap => Voxel::FungiPorcini,
-        Voxel::FungiRussulaCap => Voxel::FungiRussula,
-        Voxel::FungiShiitakeCap => Voxel::FungiShiitake,
-        _ => Voxel::FungiVerdigris,
+        _ => Voxel::FungiPorcini,
     };
 
     for dz in -2..=2 {
@@ -3315,15 +3237,6 @@ where
                     8.0,
                     Voxel::PineWood,
                     Some(Voxel::PineLeaves),
-                    true,
-                ),
-                TreeArchetype::Yew => (9.0, 2.6, 6.0, Voxel::YewWood, Some(Voxel::YewLeaves), true),
-                TreeArchetype::Redwood => (
-                    16.0,
-                    3.6,
-                    11.5,
-                    Voxel::RedwoodWood,
-                    Some(Voxel::RedwoodLeaves),
                     true,
                 ),
                 TreeArchetype::Acacia => (

@@ -25,7 +25,6 @@ pub fn seed_to_crop(seed: Voxel) -> Option<Voxel> {
         Voxel::ItemWheatSeeds | Voxel::ItemWheat => Some(Voxel::CropWheatStage0),
         Voxel::ItemBarleySeeds | Voxel::ItemBarley => Some(Voxel::CropBarleyStage0),
         Voxel::ItemRice => Some(Voxel::CropRiceStage0),
-        Voxel::ItemCorn => Some(Voxel::CropCornBuddingStage0),
         Voxel::ItemCarrot => Some(Voxel::CropCarrotsStage0),
         Voxel::ItemPotato => Some(Voxel::CropPotatoesStage0),
         Voxel::ItemBeetrootSeeds | Voxel::ItemBeetroot => Some(Voxel::CropBeetrootsStage0),
@@ -33,9 +32,7 @@ pub fn seed_to_crop(seed: Voxel) -> Option<Voxel> {
         Voxel::ItemGarlicBulb => Some(Voxel::CropGarlicStage0),
         Voxel::ItemCabbageSeeds | Voxel::ItemCabbage => Some(Voxel::CropCabbagesStage0),
         Voxel::ItemLettuce => Some(Voxel::CropLettuceStage0),
-        Voxel::ItemPepperSeeds | Voxel::ItemPepper => Some(Voxel::CropPepperStage0),
         Voxel::ItemTomatoSeeds | Voxel::ItemTomato => Some(Voxel::CropTomatoesBuddingStage0),
-        Voxel::ItemCoffeeSeeds | Voxel::ItemCoffeeBerries => Some(Voxel::CropCoffeeBuddingStage0),
         Voxel::ItemMelonSeeds => Some(Voxel::CropMelonStemStage0),
         Voxel::ItemPumpkinSeeds => Some(Voxel::CropPumpkinStemStage0),
         _ => None,
@@ -107,10 +104,6 @@ pub fn advance_crop(
         Voxel::CropLettuceStage1 => set_block(world, modifications, pos, Voxel::CropLettuceStage2),
         Voxel::CropLettuceStage2 => set_block(world, modifications, pos, Voxel::CropLettuceStage3),
 
-        Voxel::CropPepperStage0 => set_block(world, modifications, pos, Voxel::CropPepperStage1),
-        Voxel::CropPepperStage1 => set_block(world, modifications, pos, Voxel::CropPepperStage2),
-        Voxel::CropPepperStage2 => set_block(world, modifications, pos, Voxel::CropPepperStage3),
-
         Voxel::CropWheatStage0 => set_block(world, modifications, pos, Voxel::CropWheatStage1),
         Voxel::CropWheatStage1 => set_block(world, modifications, pos, Voxel::CropWheatStage2),
         Voxel::CropWheatStage2 => set_block(world, modifications, pos, Voxel::CropWheatStage3),
@@ -143,106 +136,6 @@ pub fn advance_crop(
                 Voxel::CropBarleyTopStage3,
             )
         }
-
-        // Corn: budding 0..3 -> tall bottom/top 0..3
-        Voxel::CropCornBuddingStage0 => {
-            set_block(world, modifications, pos, Voxel::CropCornBuddingStage1)
-        }
-        Voxel::CropCornBuddingStage1 => {
-            set_block(world, modifications, pos, Voxel::CropCornBuddingStage2)
-        }
-        Voxel::CropCornBuddingStage2 => {
-            set_block(world, modifications, pos, Voxel::CropCornBuddingStage3)
-        }
-        Voxel::CropCornBuddingStage3 => {
-            let top_pos = pos + IVec3::Y;
-            if is_empty_for_plant(world, top_pos) {
-                set_double_tall(
-                    world,
-                    modifications,
-                    pos,
-                    Voxel::CropCornBottomStage0,
-                    top_pos,
-                    Voxel::CropCornTopStage0,
-                )
-            } else {
-                false
-            }
-        }
-        Voxel::CropCornBottomStage0 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCornBottomStage1,
-            pos + IVec3::Y,
-            Voxel::CropCornTopStage1,
-        ),
-        Voxel::CropCornBottomStage1 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCornBottomStage2,
-            pos + IVec3::Y,
-            Voxel::CropCornTopStage2,
-        ),
-        Voxel::CropCornBottomStage2 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCornBottomStage3,
-            pos + IVec3::Y,
-            Voxel::CropCornTopStage3,
-        ),
-
-        // Coffee: budding 0..3 -> shrub bottom/top 0..3
-        Voxel::CropCoffeeBuddingStage0 => {
-            set_block(world, modifications, pos, Voxel::CropCoffeeBuddingStage1)
-        }
-        Voxel::CropCoffeeBuddingStage1 => {
-            set_block(world, modifications, pos, Voxel::CropCoffeeBuddingStage2)
-        }
-        Voxel::CropCoffeeBuddingStage2 => {
-            set_block(world, modifications, pos, Voxel::CropCoffeeBuddingStage3)
-        }
-        Voxel::CropCoffeeBuddingStage3 => {
-            let top_pos = pos + IVec3::Y;
-            if is_empty_for_plant(world, top_pos) {
-                set_double_tall(
-                    world,
-                    modifications,
-                    pos,
-                    Voxel::CropCoffeeBottomStage0,
-                    top_pos,
-                    Voxel::CropCoffeeTopStage0,
-                )
-            } else {
-                false
-            }
-        }
-        Voxel::CropCoffeeBottomStage0 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCoffeeBottomStage1,
-            pos + IVec3::Y,
-            Voxel::CropCoffeeTopStage1,
-        ),
-        Voxel::CropCoffeeBottomStage1 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCoffeeBottomStage2,
-            pos + IVec3::Y,
-            Voxel::CropCoffeeTopStage2,
-        ),
-        Voxel::CropCoffeeBottomStage2 => set_double_tall(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCoffeeBottomStage3,
-            pos + IVec3::Y,
-            Voxel::CropCoffeeTopStage3,
-        ),
 
         // Tomatoes: trellis budding 0..3 -> climbing vine top 0..3
         Voxel::CropTomatoesBuddingStage0 => {
@@ -431,10 +324,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
             let bonus = (next_rand() % 2) + 1;
             vec![(Voxel::ItemLettuce, 1 + bonus)]
         }
-        Voxel::CropPepperStage3 => {
-            let seeds = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemPepper, 1), (Voxel::ItemPepperSeeds, seeds)]
-        }
         Voxel::CropWheatStage3 => {
             let seeds = (next_rand() % 3) + 1;
             vec![(Voxel::ItemWheat, 1), (Voxel::ItemWheatSeeds, seeds)]
@@ -444,18 +333,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CropBarleyBottomStage3 | Voxel::CropBarleyTopStage3 => {
             let seeds = (next_rand() % 3) + 1;
             vec![(Voxel::ItemBarley, 1), (Voxel::ItemBarleySeeds, seeds)]
-        }
-        Voxel::CropCornBottomStage3 | Voxel::CropCornTopStage3 => {
-            let ears = (next_rand() % 2) + 1;
-            vec![(Voxel::ItemCorn, ears + 1)]
-        }
-        Voxel::CropCoffeeBottomStage3 | Voxel::CropCoffeeTopStage3 => {
-            let berries = (next_rand() % 3) + 1;
-            let seeds = (next_rand() % 2) + 1;
-            vec![
-                (Voxel::ItemCoffeeBerries, berries),
-                (Voxel::ItemCoffeeSeeds, seeds),
-            ]
         }
         Voxel::CropTomatoesVineStage3 | Voxel::CropTomatoesBuddingStage3 => {
             let tomatoes = (next_rand() % 3) + 1;
@@ -492,9 +369,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CropLettuceStage0 | Voxel::CropLettuceStage1 | Voxel::CropLettuceStage2 => {
             vec![(Voxel::ItemLettuce, 1)]
         }
-        Voxel::CropPepperStage0 | Voxel::CropPepperStage1 | Voxel::CropPepperStage2 => {
-            vec![(Voxel::ItemPepperSeeds, 1)]
-        }
         Voxel::CropWheatStage0 | Voxel::CropWheatStage1 | Voxel::CropWheatStage2 => {
             vec![(Voxel::ItemWheatSeeds, 1)]
         }
@@ -502,26 +376,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         | Voxel::CropBarleyStage1
         | Voxel::CropBarleyBottomStage2
         | Voxel::CropBarleyTopStage2 => vec![(Voxel::ItemBarleySeeds, 1)],
-        Voxel::CropCornBuddingStage0
-        | Voxel::CropCornBuddingStage1
-        | Voxel::CropCornBuddingStage2
-        | Voxel::CropCornBuddingStage3
-        | Voxel::CropCornBottomStage0
-        | Voxel::CropCornBottomStage1
-        | Voxel::CropCornBottomStage2
-        | Voxel::CropCornTopStage0
-        | Voxel::CropCornTopStage1
-        | Voxel::CropCornTopStage2 => vec![(Voxel::ItemCorn, 1)],
-        Voxel::CropCoffeeBuddingStage0
-        | Voxel::CropCoffeeBuddingStage1
-        | Voxel::CropCoffeeBuddingStage2
-        | Voxel::CropCoffeeBuddingStage3
-        | Voxel::CropCoffeeBottomStage0
-        | Voxel::CropCoffeeBottomStage1
-        | Voxel::CropCoffeeBottomStage2
-        | Voxel::CropCoffeeTopStage0
-        | Voxel::CropCoffeeTopStage1
-        | Voxel::CropCoffeeTopStage2 => vec![(Voxel::ItemCoffeeSeeds, 1)],
         Voxel::CropTomatoesBuddingStage0
         | Voxel::CropTomatoesBuddingStage1
         | Voxel::CropTomatoesBuddingStage2
@@ -569,9 +423,7 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::WildGarlic => vec![(Voxel::ItemGarlicBulb, 2)],
         Voxel::WildCabbages => vec![(Voxel::ItemCabbage, 1), (Voxel::ItemCabbageSeeds, 1)],
         Voxel::WildLettuce => vec![(Voxel::ItemLettuce, 2)],
-        Voxel::WildPepper => vec![(Voxel::ItemPepper, 1), (Voxel::ItemPepperSeeds, 1)],
         Voxel::WildTomatoes => vec![(Voxel::ItemTomato, 2), (Voxel::ItemTomatoSeeds, 1)],
-        Voxel::WildCoffee => vec![(Voxel::ItemCoffeeBerries, 2), (Voxel::ItemCoffeeSeeds, 1)],
         Voxel::WildWheatBottom | Voxel::WildWheatTop => {
             vec![(Voxel::ItemWheat, 1), (Voxel::ItemWheatSeeds, 1)]
         }
@@ -579,7 +431,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
             vec![(Voxel::ItemBarley, 1), (Voxel::ItemBarleySeeds, 1)]
         }
         Voxel::WildRiceBottom | Voxel::WildRiceTop => vec![(Voxel::DropRicePanicle, 2)],
-        Voxel::WildCornBottom | Voxel::WildCornTop => vec![(Voxel::ItemCorn, 2)],
         Voxel::WildSugarCaneBottom | Voxel::WildSugarCaneTop => vec![(Voxel::ItemSugarCane, 2)],
 
         // Forest Floor Ground Loot
@@ -603,21 +454,11 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         // Clay Blocks -> Clay Clumps
         Voxel::ClayBlue => vec![(Voxel::DropClayClumpBlue, (next_rand() % 3) + 2)],
         Voxel::ClayRed => vec![(Voxel::DropClayClumpRed, (next_rand() % 3) + 2)],
-        Voxel::ClayWhite => vec![(Voxel::DropClayClumpWhite, (next_rand() % 3) + 2)],
-        Voxel::ClayYellow => vec![(Voxel::DropClayClumpYellow, (next_rand() % 3) + 2)],
 
-        // Sand Blocks -> Sand Piles
-        Voxel::SandCommon => vec![(Voxel::DropSandCommon, 1)],
-        Voxel::SandDune => vec![(Voxel::DropSandDune, 1)],
-        Voxel::SandRed => vec![(Voxel::DropSandRed, 1)],
-        Voxel::SandWhite => vec![(Voxel::DropSandWhite, 1)],
-        Voxel::SandPink => vec![(Voxel::DropSandPink, 1)],
-        Voxel::SandBlack => vec![(Voxel::DropSandBlack, 1)],
-
-        // Organic Slime / Jelly / Honey Blocks -> Clumps
-        Voxel::SlimeBlock => vec![(Voxel::DropSlimeClump, (next_rand() % 3) + 2)],
-        Voxel::JellyBlock => vec![(Voxel::DropJellyClump, (next_rand() % 3) + 2)],
-        Voxel::HoneyBlock => vec![(Voxel::DropHoneyClump, (next_rand() % 3) + 2)],
+        // Organic Slime Blocks -> Slime Balls
+        Voxel::SlimeGreen => vec![(Voxel::SlimeBallGreen, (next_rand() % 3) + 2)],
+        Voxel::SlimeRed => vec![(Voxel::SlimeBallRed, (next_rand() % 3) + 2)],
+        Voxel::SlimeBlue => vec![(Voxel::SlimeBallBlue, (next_rand() % 3) + 2)],
 
         // Marine Kelp -> Kelp / Bull Kelp drops
         Voxel::Kelp | Voxel::KelpPlant => vec![(Voxel::DropKelp, 1)],
@@ -626,16 +467,16 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         // Moss Block -> Moss Clumps (MossCarpet still drops itself)
         Voxel::MossForest => vec![(Voxel::DropMossClump, (next_rand() % 3) + 2)],
 
-        // Honeycomb Block -> Honeycomb drops
-        Voxel::HoneycombBlock => vec![(Voxel::DropHoneycomb, (next_rand() % 2) + 2)],
-
         // Flesh Blocks -> Tallow drops (rendered animal fat)
-        Voxel::FleshBlock | Voxel::BloodyFlesh => vec![(Voxel::DropTallow, (next_rand() % 2) + 1)],
 
-        // Mud Blocks -> Mud Clumps
-        Voxel::LoamMud => vec![(Voxel::DropMudClumpLoam, (next_rand() % 3) + 2)],
-        Voxel::PeatMud => vec![(Voxel::DropMudClumpPeat, (next_rand() % 3) + 2)],
-        Voxel::SiltMud => vec![(Voxel::DropMudClumpSilt, (next_rand() % 3) + 2)],
+        // Mud Block -> Mud Clumps
+        Voxel::Mud => vec![(Voxel::DropMudClump, (next_rand() % 3) + 2)],
+
+        // Snow, Poop, BeeNest & BoneBlock -> Drops
+        Voxel::SnowBlock => vec![(Voxel::DropSnowPile, (next_rand() % 3) + 2)],
+        Voxel::PoopBlock => vec![(Voxel::DropPoop, (next_rand() % 3) + 2)],
+        Voxel::BeeNest => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 1)],
+        Voxel::BoneBlock => vec![(Voxel::DropBone, (next_rand() % 3) + 2)],
 
         // Raw Ore Blocks -> Raw Ore Drops
         Voxel::OreCoalRaw => vec![(Voxel::DropRawCoal, (next_rand() % 2) + 1)],
@@ -668,24 +509,6 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CrystalCitrineCluster => vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 1)],
         Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineBlock => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 2)]
-        }
-        Voxel::CrystalFluoriteCluster => {
-            vec![(Voxel::DropCrystalFluoriteShard, (next_rand() % 2) + 1)]
-        }
-        Voxel::CrystalFluoriteGlinted | Voxel::CrystalFluoriteBlock => {
-            vec![(Voxel::DropCrystalFluoriteShard, (next_rand() % 2) + 2)]
-        }
-        Voxel::CrystalPinkSaltCluster => {
-            vec![(Voxel::DropCrystalPinkSaltShard, (next_rand() % 2) + 1)]
-        }
-        Voxel::CrystalPinkSaltGlinted | Voxel::CrystalPinkSaltBlock => {
-            vec![(Voxel::DropCrystalPinkSaltShard, (next_rand() % 2) + 2)]
-        }
-        Voxel::CrystalSeleniteCluster => {
-            vec![(Voxel::DropCrystalSeleniteShard, (next_rand() % 2) + 1)]
-        }
-        Voxel::CrystalSeleniteGlinted | Voxel::CrystalSeleniteBlock => {
-            vec![(Voxel::DropCrystalSeleniteShard, (next_rand() % 2) + 2)]
         }
 
         // Wild Berry Bushes -> Sweet Berries / Blueberries

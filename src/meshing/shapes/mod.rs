@@ -7,10 +7,12 @@ use super::{
 use crate::world::{BlockShape, CHUNK_SIZE, Chunk, VOXEL_SIZE, Voxel, VoxelAccess};
 
 pub mod fixtures;
+pub mod mushroom;
 pub mod pillars_walls;
 pub mod slabs_stairs;
 
 pub use fixtures::*;
+pub use mushroom::*;
 pub use pillars_walls::*;
 pub use slabs_stairs::*;
 
@@ -131,15 +133,15 @@ pub fn mesh_shaped_voxels(
             1.0
         };
         let top_tint = tint;
-        let is_grass = voxel.is_grass_soil();
+        let is_grass = voxel == Voxel::Grass;
         let is_turf = voxel.has_surface_turf();
         let bottom_tint = if is_grass {
-            [1.0, 1.0, 1.0, tint[3]]
+            [tint[0], tint[1], tint[2], 1.35]
         } else {
             tint
         };
         let mut side_tint = tint;
-        if is_grass && textures.full_grass {
+        if is_grass {
             side_tint[3] = 1.35;
         }
         let is_neighbor_solid = |offset: IVec3| -> bool {
@@ -352,6 +354,10 @@ pub fn mesh_shaped_voxels(
                 fire_layer,
                 fire_frames,
             );
+            continue;
+        }
+        if voxel.is_mushroom() || shape == BlockShape::Mushroom {
+            mushroom::mesh_mushroom(buffers, world_voxel, fx, fy, fz, voxel, side_layer);
             continue;
         }
         if voxel.is_speleothem() || shape == BlockShape::Speleothem {
@@ -569,7 +575,8 @@ pub fn mesh_shaped_voxels(
             | BlockShape::Campfire
             | BlockShape::FlowerPot
             | BlockShape::Globe
-            | BlockShape::Candle => unreachable!(),
+            | BlockShape::Candle
+            | BlockShape::Mushroom => unreachable!(),
             BlockShape::Full
             | BlockShape::Column
             | BlockShape::Cocoon

@@ -581,87 +581,51 @@ pub fn mesh_pebble(
     frame_count: f32,
     tint_color: [f32; 4],
 ) {
-    match shape {
-        BlockShape::Pebble => {
-            push_pebble_element(
-                buffers,
-                fx,
-                fy,
-                fz,
-                orientation,
-                [7.0, 0.0, 5.0],
-                [11.0, 2.0, 10.0],
-                [0.0, 7.0, 4.0, 9.0],  // north
-                [0.0, 5.0, 5.0, 7.0],  // east
-                [4.0, 7.0, 8.0, 9.0],  // south
-                [5.0, 5.0, 10.0, 7.0], // west
-                [4.0, 5.0, 0.0, 0.0],  // up
-                [8.0, 0.0, 4.0, 5.0],  // down
-                texture_layer,
-                frame_count,
-                tint_color,
-            );
-        }
-        BlockShape::PebbleCluster => {
-            // Main pebble (size 5 x 2 x 5)
-            push_pebble_element(
-                buffers,
-                fx,
-                fy,
-                fz,
-                orientation,
-                [7.0, 0.0, 8.0],
-                [12.0, 2.0, 13.0],
-                [8.0, 0.0, 13.0, 2.0],  // north
-                [8.0, 2.0, 13.0, 4.0],  // east
-                [8.0, 4.0, 13.0, 6.0],  // south
-                [5.0, 8.0, 10.0, 10.0], // west
-                [5.0, 5.0, 0.0, 0.0],   // up
-                [5.0, 5.0, 0.0, 10.0],  // down
-                texture_layer,
-                frame_count,
-                tint_color,
-            );
-            // Secondary pebble (size 3 x 1 x 4)
-            push_pebble_element(
-                buffers,
-                fx,
-                fy,
-                fz,
-                orientation,
-                [4.0, 0.0, 5.0],
-                [7.0, 1.0, 9.0],
-                [0.0, 10.0, 3.0, 11.0], // north
-                [8.0, 6.0, 12.0, 7.0],  // east
-                [3.0, 10.0, 6.0, 11.0], // south
-                [8.0, 7.0, 12.0, 8.0],  // west
-                [8.0, 4.0, 5.0, 0.0],   // up
-                [8.0, 4.0, 5.0, 8.0],   // down
-                texture_layer,
-                frame_count,
-                tint_color,
-            );
-            // Third pebble (size 3 x 1 x 3)
-            push_pebble_element(
-                buffers,
-                fx,
-                fy,
-                fz,
-                orientation,
-                [9.0, 0.0, 3.0],
-                [12.0, 1.0, 6.0],
-                [0.0, 10.0, 3.0, 11.0], // north
-                [8.0, 6.0, 11.0, 7.0],  // east
-                [3.0, 10.0, 6.0, 11.0], // south
-                [8.0, 7.0, 11.0, 8.0],  // west
-                [8.0, 3.0, 5.0, 0.0],   // up
-                [8.0, 3.0, 5.0, 6.0],   // down
-                texture_layer,
-                frame_count,
-                tint_color,
-            );
-        }
-        _ => {}
+    let facing = orientation & 0x03;
+    let count = if shape == BlockShape::PebbleCluster {
+        3
+    } else {
+        ((orientation >> 2) & 0x03) + 1
+    };
+
+    // Single pebble uses the classic centered 4x2x5 layout; 2..=4 pebbles arrange organically,
+    // sampling pixel-sized patches directly from the mother rock's 16x16 texture.
+    let layouts: &[([f32; 3], [f32; 3])] = if count == 1 {
+        &[([7.0, 0.0, 5.0], [11.0, 2.0, 10.0])]
+    } else {
+        &[
+            ([7.5, 0.0, 8.0], [12.0, 2.0, 13.0]),
+            ([3.0, 0.0, 4.0], [7.0, 1.5, 8.5]),
+            ([9.0, 0.0, 2.5], [12.5, 1.2, 6.0]),
+            ([3.0, 0.0, 10.0], [6.5, 1.2, 13.5]),
+        ]
+    };
+    const UV_OFFSETS: [(f32, f32); 4] = [(2.0, 2.0), (6.0, 5.0), (1.0, 8.0), (8.0, 1.0)];
+
+    for (idx, &(from, to)) in layouts.iter().take(count as usize).enumerate() {
+        let w = (to[0] - from[0]).max(1.0);
+        let h = (to[1] - from[1]).max(1.0);
+        let d = (to[2] - from[2]).max(1.0);
+        let (uo, vo) = UV_OFFSETS[idx % UV_OFFSETS.len()];
+        let rect = |rw: f32, rh: f32| [uo, vo, uo + rw, vo + rh];
+        push_pebble_element(
+            buffers,
+            fx,
+            fy,
+            fz,
+            facing,
+            from,
+            to,
+            rect(w, h), // north
+            rect(d, h), // east
+            rect(w, h), // south
+            rect(d, h), // west
+            rect(w, d), // up
+            rect(w, d), // down
+            texture_layer,
+            frame_count,
+            tint_color,
+        );
     }
 }
 #[allow(clippy::too_many_arguments)]
@@ -2805,13 +2769,23 @@ pub fn mesh_globe(
         [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
     };
 
+    let shift = (orientation % 4) as usize;
+    let rotate_uv = |uv: [[f32; 2]; 4], rot: usize| -> [[f32; 2]; 4] {
+        [
+            uv[rot & 3],
+            uv[(rot + 1) & 3],
+            uv[(rot + 2) & 3],
+            uv[(rot + 3) & 3],
+        ]
+    };
+
     // North Pole (+Y) -> ball_a [8..16, 0..8]
     push_quad_face_with_uvs(
         buffers,
         [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
         [0.0, 1.0, 0.0],
         ball_a_layer, 1.0, tint,
-        rect([8.0, 0.0, 16.0, 8.0]),
+        rotate_uv(rect([8.0, 0.0, 16.0, 8.0]), (4 - shift) & 3),
     );
     // South Pole (-Y) -> ball_b [0..8, 0..8]
     push_quad_face_with_uvs(
@@ -2819,7 +2793,7 @@ pub fn mesh_globe(
         [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
         [0.0, -1.0, 0.0],
         ball_b_layer, 1.0, tint,
-        rect([0.0, 0.0, 8.0, 8.0]),
+        rotate_uv(rect([0.0, 0.0, 8.0, 8.0]), shift),
     );
     // 4 Equatorial faces (rotated with orientation)
     let faces = [
@@ -2828,7 +2802,6 @@ pub fn mesh_globe(
         (ball_b_layer, rect([0.0, 8.0, 8.0, 16.0])),
         (ball_b_layer, rect([8.0, 8.0, 16.0, 16.0])),
     ];
-    let shift = (orientation % 4) as usize;
     let side_quads: [([[f32; 3]; 4], [f32; 3]); 4] = [
         ([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0.0, 0.0, 1.0]),
         ([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1.0, 0.0, 0.0]),

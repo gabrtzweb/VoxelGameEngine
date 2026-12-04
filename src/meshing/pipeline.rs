@@ -327,7 +327,6 @@ pub fn setup_chunk_material(
 ) {
     let (texture_array_image, mut texture_registry) = build_voxel_texture_array();
     if let Some(cfg) = &local_config {
-        texture_registry.full_grass = cfg.full_grass;
         texture_registry.leaf_culling = cfg.leaf_culling;
         texture_registry.connected_textures = cfg.connected_textures;
         texture_registry.grass_enabled = cfg.grass_enabled;

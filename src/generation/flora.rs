@@ -116,27 +116,22 @@ fn set_air_only_in_chunk(
 /// Maps a host rock or soil block to its matching surface rubble variant.
 fn matching_rubble_for(ground: Voxel) -> Voxel {
     match ground {
-        Voxel::Andesite | Voxel::AndesiteGrass | Voxel::AndesiteSnow | Voxel::CobbledAndesite => {
+        Voxel::Andesite | Voxel::CobbledAndesite => {
             Voxel::AndesiteRubble
         }
-        Voxel::Argillite | Voxel::ArgilliteGrass | Voxel::ArgilliteSnow => Voxel::ArgilliteRubble,
-        Voxel::Basalt | Voxel::BasaltGrass | Voxel::BasaltSnow | Voxel::CobbledBasalt => {
+        Voxel::Argillite => Voxel::ArgilliteRubble,
+        Voxel::Basalt | Voxel::CobbledBasalt => {
             Voxel::BasaltRubble
         }
-        Voxel::Chalk | Voxel::ChalkGrass | Voxel::ChalkSnow => Voxel::ChalkRubble,
-        Voxel::Dolomite | Voxel::DolomiteGrass | Voxel::DolomiteSnow => Voxel::DolomiteRubble,
         Voxel::Gabbro | Voxel::CobbledGabbro => Voxel::GabbroRubble,
-        Voxel::Granite | Voxel::GraniteGrass | Voxel::GraniteSnow | Voxel::CobbledGranite => {
+        Voxel::Granite | Voxel::CobbledGranite => {
             Voxel::GraniteRubble
         }
-        Voxel::Limestone | Voxel::LimestoneGrass | Voxel::LimestoneSnow => Voxel::LimestoneRubble,
+        Voxel::Limestone => Voxel::LimestoneRubble,
         Voxel::Marble | Voxel::CobbledMarble => Voxel::MarbleRubble,
-        Voxel::SandstoneCommon | Voxel::SandCommon => Voxel::SandstoneRubble,
-        Voxel::SandstoneDune | Voxel::SandDune => Voxel::SandstoneDuneRubble,
-        Voxel::SandstoneRed | Voxel::SandRed => Voxel::SandstoneRedRubble,
-        Voxel::SandstonePink | Voxel::SandPink => Voxel::SandstonePinkRubble,
-        Voxel::SandstoneBlack | Voxel::SandBlack => Voxel::SandstoneBlackRubble,
-        Voxel::SandstoneWhite | Voxel::SandWhite => Voxel::SandstoneWhiteRubble,
+        Voxel::SandCommon | Voxel::SandDune | Voxel::SandRed | Voxel::SandWhite => {
+            Voxel::ArgilliteRubble
+        }
         Voxel::Slate | Voxel::CobbledSlate => Voxel::SlateRubble,
         _ => Voxel::AndesiteRubble,
     }
@@ -185,11 +180,8 @@ fn select_wild_crop(biome: BiomeType, is_wet_bank: bool, patch_id: u32) -> (Voxe
         | BiomeType::SavannaBadlands
         | BiomeType::DesertOasis
         | BiomeType::TropicalIsland
-        | BiomeType::CoralIsland => match patch_id % 5 {
-            0 => (Voxel::WildCornBottom, Some(Voxel::WildCornTop)),
-            1 => (Voxel::WildTomatoes, None),
-            2 => (Voxel::WildPepper, None),
-            3 => (Voxel::WildCoffee, None),
+        | BiomeType::CoralIsland => match patch_id % 2 {
+            0 => (Voxel::WildTomatoes, None),
             _ => (Voxel::WildMelon, None),
         },
         // Temperate Meadows / Forests / Valleys
@@ -424,34 +416,16 @@ pub fn populate_chunk_flora<F>(
                 continue;
             }
 
-            // Loose Pebbles & Clusters on beaches, gravel beaches, riverbanks, and sparse plains
+            // Loose Flint Pebbles (1..=4 stacked) on beaches, gravel beaches, riverbanks, and sparse plains
             let pebble_chance = surface_pebble_chance(col);
             let h_peb = hash2d(wx, wz, seed ^ 0x1337_BEEF);
             if hash_f32(h_peb) < pebble_chance {
-                let is_cluster = (h_peb >> 8).is_multiple_of(4);
-                let pebble = match (h_peb >> 12) % 3 {
-                    0 => {
-                        if is_cluster {
-                            Voxel::PebbleChertCluster
-                        } else {
-                            Voxel::PebbleChert
-                        }
-                    }
-                    1 => {
-                        if is_cluster {
-                            Voxel::PebbleFlintCluster
-                        } else {
-                            Voxel::PebbleFlint
-                        }
-                    }
-                    _ => {
-                        if is_cluster {
-                            Voxel::PebbleQuartzCluster
-                        } else {
-                            Voxel::PebbleQuartz
-                        }
-                    }
+                let stack_idx = if (h_peb >> 8).is_multiple_of(4) {
+                    (((h_peb >> 10) % 3) + 1) as u8 // 2..=4 pebbles
+                } else {
+                    0 // 1 pebble
                 };
+                let pebble_orient = (orient & 0x03) | (stack_idx << 2);
                 set_air_only_in_chunk(
                     voxels,
                     chunk_shapes,
@@ -459,9 +433,9 @@ pub fn populate_chunk_flora<F>(
                     lx,
                     place_y,
                     lz,
-                    pebble,
-                    pebble.default_shape(),
-                    orient,
+                    Voxel::FlintstonePebble,
+                    BlockShape::Pebble,
+                    pebble_orient,
                 );
                 continue;
             }
@@ -565,20 +539,15 @@ pub fn populate_chunk_flora<F>(
                 }
             } else if matches!(
                 ground,
-                Voxel::MossyAndesite
-                    | Voxel::MossyArgillite
-                    | Voxel::MossyBasalt
-                    | Voxel::MossyChalk
-                    | Voxel::MossyDolomite
-                    | Voxel::MossyGranite
-                    | Voxel::MossyLimestone
-                    | Voxel::MossyCobbledAndesite
+                Voxel::MossyCobbledAndesite
                     | Voxel::MossyCobbledArgillite
                     | Voxel::MossyCobbledBasalt
-                    | Voxel::MossyCobbledChalk
-                    | Voxel::MossyCobbledDolomite
+                    | Voxel::MossyCobbledFlintstone
+                    | Voxel::MossyCobbledGabbro
                     | Voxel::MossyCobbledGranite
                     | Voxel::MossyCobbledLimestone
+                    | Voxel::MossyCobbledMarble
+                    | Voxel::MossyCobbledSlate
             ) {
                 let h_mc = hash2d(wx, wz, seed ^ 0x4055_CA49);
                 if hash_f32(h_mc) < 0.18 {
@@ -865,13 +834,13 @@ fn populate_marine_column(
                 (colony_h >> 4) % 10
             };
             let (coral_block, coral_fan) = match variant {
-                0 => (Voxel::BrainCoral, Voxel::BrainCoralFan),
+                0 => (Voxel::SunCoral, Voxel::SunCoralFan),
                 1 => (Voxel::BubbleCoral, Voxel::BubbleCoralFan),
                 2 => (Voxel::FireCoral, Voxel::FireCoralFan),
-                3 => (Voxel::HeartCoral, Voxel::HeartCoralFan),
+                3 => (Voxel::SpikeCoral, Voxel::SpikeCoralFan),
                 4 => (Voxel::HornCoral, Voxel::HornCoralFan),
-                5 => (Voxel::LeafCoral, Voxel::LeafCoralFan),
-                6 => (Voxel::ReedCoral, Voxel::ReedCoralFan),
+                5 => (Voxel::StaghornCoral, Voxel::StaghornCoralFan),
+                6 => (Voxel::BubbleCoral, Voxel::BubbleCoralFan),
                 7 => (Voxel::StaghornCoral, Voxel::StaghornCoralFan),
                 8 => (Voxel::SunCoral, Voxel::SunCoralFan),
                 _ => (Voxel::TubeCoral, Voxel::TubeCoralFan),
@@ -1358,15 +1327,9 @@ fn select_surface_flora_column(
     let flower_patch = patch_noise(wx, wz, 16.0, seed ^ 0xF10E_5555);
     let grass_patch = patch_noise(wx, wz, 18.0, seed ^ 0x67A5_5111);
 
-    // Tundra Grass Ground (`SiltTundraGrass`, `LoamTundraGrass`, `PeatTundraGrass`, `PermafrostTundraGrass`):
-    // Always prioritize spawning the new pre-colored `VegeArcticMoss` and `VegeArcticGrass`!
-    if matches!(
-        ground,
-        Voxel::SiltTundraGrass
-            | Voxel::LoamTundraGrass
-            | Voxel::PeatTundraGrass
-            | Voxel::PermafrostTundraGrass
-    ) {
+    // Tundra Grass Ground (`TundraGrass`):
+    // Always prioritize spawning the pre-colored `VegeArcticMoss` and `VegeArcticGrass`!
+    if ground == Voxel::TundraGrass {
         if grass_patch > 0.26 && roll < 0.12 {
             let vox = match (h >> 8) % 6 {
                 0..=2 => Voxel::VegeArcticGrass,
@@ -1397,7 +1360,7 @@ fn select_surface_flora_column(
                 | BiomeType::CoralIsland
         )
     {
-        if matches!(ground, Voxel::GravelDirty | Voxel::GravelAshy)
+        if matches!(ground, Voxel::GravelDirty)
             && grass_patch > 0.36
             && roll < 0.095
         {
@@ -1552,7 +1515,7 @@ fn select_surface_flora_column(
                 }
             } else if roll < 0.085 && grass_patch > 0.34 && ground.is_fertile_soil() {
                 let vox = if (h >> 12).is_multiple_of(4) {
-                    Voxel::FlowerWildflowers
+                    Voxel::FlowerDandelion
                 } else {
                     Voxel::VegeWildgrass
                 };
@@ -1598,11 +1561,11 @@ fn select_surface_flora_column(
         BiomeType::SakuraGrove => {
             if flower_patch > 0.50 && roll < 0.060 && ground.is_fertile_soil() {
                 let vox = if (h >> 8).is_multiple_of(4) {
-                    Voxel::FlowerWhitePetals
+                    Voxel::FlowerOxeyeDaisy
                 } else {
-                    Voxel::FlowerPinkPetals
+                    Voxel::FlowerPinkTulip
                 };
-                return Some((SurfaceFloraDecision::FlatPad(vox), h));
+                return Some((SurfaceFloraDecision::Cross { bot: vox, top: None }, h));
             } else if roll < 0.070 && grass_patch > 0.34 && ground.is_fertile_soil() {
                 if (h >> 12).is_multiple_of(3) {
                     return Some((SurfaceFloraDecision::FlatPad(Voxel::FlowerClover), h));
@@ -1689,7 +1652,7 @@ fn select_surface_flora_column(
                     0 | 1 => Voxel::FlowerBlueOrchid,
                     2 => Voxel::VegeFern,
                     3 => Voxel::VegeMossgrass,
-                    _ => Voxel::FungiVerdigris,
+                    _ => Voxel::FungiPorcini,
                 };
                 return Some((
                     SurfaceFloraDecision::Cross {

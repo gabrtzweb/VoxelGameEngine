@@ -38,21 +38,6 @@ pub fn populate_chunk_crystal_clusters(
             } else {
                 Voxel::CrystalCitrineCluster
             }),
-            Voxel::CrystalFluoriteBlock => Some(if glinted {
-                Voxel::CrystalFluoriteGlinted
-            } else {
-                Voxel::CrystalFluoriteCluster
-            }),
-            Voxel::CrystalPinkSaltBlock => Some(if glinted {
-                Voxel::CrystalPinkSaltGlinted
-            } else {
-                Voxel::CrystalPinkSaltCluster
-            }),
-            Voxel::CrystalSeleniteBlock => Some(if glinted {
-                Voxel::CrystalSeleniteGlinted
-            } else {
-                Voxel::CrystalSeleniteCluster
-            }),
             _ => None,
         }
     };
@@ -129,21 +114,19 @@ pub fn populate_chunk_crystal_clusters(
 }
 
 /// Maps a supporting cave ceiling or floor block strictly to its matching speleothem type:
-/// - `CaveCalcite` / `FracturedCaveCalcite` -> `SpeleothemCalcite`
-/// - `CaveKarst` / `FracturedCaveKarst` -> `SpeleothemKarst`
+/// - `CaveCalcite` -> `SpeleothemCalcite`
+/// - `CaveKarst` -> `SpeleothemKarst`
 /// - `FrostBlueIce` / `FrostIcePacked` / `FrostIce` -> `SpeleothemBlueIce`
-/// - `CrystalPinkSaltBlock` -> `SpeleothemSaltStraw`
-/// - `Obsidian` / `FracturedCaveObsidian` -> `ObsidianSpike`
+/// - `Obsidian` -> `ObsidianSpike`
 #[inline]
 pub fn speleothem_for_host_rock(host: Voxel) -> Option<Voxel> {
     match host {
-        Voxel::CaveCalcite | Voxel::FracturedCaveCalcite => Some(Voxel::SpeleothemCalcite),
-        Voxel::CaveKarst | Voxel::FracturedCaveKarst => Some(Voxel::SpeleothemKarst),
+        Voxel::CaveCalcite => Some(Voxel::SpeleothemCalcite),
+        Voxel::CaveKarst => Some(Voxel::SpeleothemKarst),
         Voxel::FrostBlueIce | Voxel::FrostIcePacked | Voxel::FrostIce => {
             Some(Voxel::SpeleothemBlueIce)
         }
-        Voxel::CrystalPinkSaltBlock => Some(Voxel::SpeleothemSaltStraw),
-        Voxel::Obsidian | Voxel::FracturedCaveObsidian => Some(Voxel::ObsidianSpike),
+        Voxel::Obsidian => Some(Voxel::ObsidianSpike),
         _ => None,
     }
 }

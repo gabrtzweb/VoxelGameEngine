@@ -12,19 +12,12 @@ use voxel_game_engine::{
 #[test]
 fn test_grass_turf_voxels() {
     let grass_voxels = [
-        Voxel::CalicheGrass,
-        Voxel::LateriteGrass,
-        Voxel::LoamGrass,
-        Voxel::PeatGrass,
-        Voxel::PermafrostGrass,
-        Voxel::SiltGrass,
-        Voxel::AndesiteGrass,
-        Voxel::ArgilliteGrass,
-        Voxel::BasaltGrass,
-        Voxel::ChalkGrass,
-        Voxel::DolomiteGrass,
-        Voxel::GraniteGrass,
-        Voxel::LimestoneGrass,
+        Voxel::Grass,
+        Voxel::Grass,
+        Voxel::Grass,
+        Voxel::Grass,
+        Voxel::Grass,
+        Voxel::Grass,
     ];
 
     for voxel in grass_voxels {

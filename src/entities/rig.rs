@@ -210,32 +210,19 @@ pub fn spawn_mob_entity(
         MobKind::Npc(subrace) => build_npc_rig(commands, meshes, root, mat, subrace, skin_variant),
     };
 
-    // Subtle floating overhead health bar (hidden until damaged)
-    let bar_w = 0.62;
-    let bar_h = 0.055;
+    // Subtle floating overhead health bar (hidden until damaged) — reuses shared GPU meshes & materials!
+    let shared = mat_cache.ensure_shared(meshes, materials);
     let bar_y = kind.spec().height + 0.28;
-    let bg_mesh = meshes.add(Cuboid::new(bar_w, bar_h, 0.012));
-    let fill_mesh = meshes.add(Cuboid::new(bar_w - 0.04, bar_h - 0.018, 0.016));
-    let bg_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.06, 0.07, 0.09, 0.80),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        ..default()
-    });
-    let fill_mat = materials.add(StandardMaterial {
-        base_color: if kind.is_enemy() {
-            Color::srgb(0.86, 0.26, 0.24)
-        } else {
-            Color::srgb(0.42, 0.78, 0.44)
-        },
-        unlit: true,
-        ..default()
-    });
+    let fill_mat = if kind.is_enemy() {
+        shared.hp_enemy_fill_mat.clone()
+    } else {
+        shared.hp_animal_fill_mat.clone()
+    };
 
     let hp_bar_root = commands
         .spawn((
-            Mesh3d(bg_mesh),
-            MeshMaterial3d(bg_mat),
+            Mesh3d(shared.hp_bg_mesh),
+            MeshMaterial3d(shared.hp_bg_mat),
             Transform::from_xyz(0.0, bar_y, 0.0),
             Visibility::Hidden,
             ChildOf(root),
@@ -243,19 +230,13 @@ pub fn spawn_mob_entity(
         .id();
     let hp_bar_fill = commands
         .spawn((
-            Mesh3d(fill_mesh),
+            Mesh3d(shared.hp_fill_mesh),
             MeshMaterial3d(fill_mat),
             Transform::from_xyz(0.0, 0.0, 0.004),
             ChildOf(hp_bar_root),
         ))
         .id();
-    let hit_mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.95, 0.24, 0.22),
-        emissive: LinearRgba::new(0.85, 0.12, 0.10, 1.0),
-        perceptual_roughness: 0.7,
-        ..default()
-    });
-    rig_refs.hit_material = hit_mat;
+    rig_refs.hit_material = shared.hit_flash_mat;
     rig_refs.hp_bar_root = hp_bar_root;
     rig_refs.hp_bar_fill = hp_bar_fill;
 

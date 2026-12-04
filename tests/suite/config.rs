@@ -11,7 +11,6 @@ fn test_default_config() {
     assert_eq!(config.lod_render_distance, 8);
     assert_eq!(config.simulation_distance, 8);
     assert!(config.fog_enabled);
-    assert!(!config.full_grass);
     assert!(!config.transmission_enabled);
     assert!(config.shadows_enabled);
     assert_eq!(config.shadow_quality, ShadowQuality::Medium);
@@ -36,7 +35,6 @@ fn test_presets() {
     assert_eq!(config.lod_render_distance, 2);
     assert_eq!(config.simulation_distance, 2);
     assert!(!config.fog_enabled);
-    assert!(config.full_grass);
     assert!(!config.transmission_enabled);
     assert!(!config.shadows_enabled);
     assert_eq!(config.shadow_quality, ShadowQuality::Off);
@@ -53,7 +51,6 @@ fn test_presets() {
     assert_eq!(config.lod_render_distance, 4);
     assert_eq!(config.simulation_distance, 4);
     assert!(!config.fog_enabled);
-    assert!(config.full_grass);
     assert_eq!(config.shadow_quality, ShadowQuality::Off);
     assert!(!config.shadows_enabled);
     assert_eq!(config.cloud_quality, CloudQuality::Fast2D);
@@ -68,7 +65,6 @@ fn test_presets() {
     assert_eq!(config.lod_render_distance, 8);
     assert_eq!(config.simulation_distance, 8);
     assert!(config.fog_enabled);
-    assert!(!config.full_grass);
     assert_eq!(config.shadow_quality, ShadowQuality::Medium);
     assert!(config.shadows_enabled);
     assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
@@ -83,7 +79,6 @@ fn test_presets() {
     assert_eq!(config.lod_render_distance, 16);
     assert_eq!(config.simulation_distance, 8);
     assert!(config.fog_enabled);
-    assert!(!config.full_grass);
     assert_eq!(config.shadow_quality, ShadowQuality::High);
     assert!(config.shadows_enabled);
     assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
@@ -98,7 +93,6 @@ fn test_presets() {
     assert_eq!(config.lod_render_distance, 32);
     assert_eq!(config.simulation_distance, 16);
     assert!(config.fog_enabled);
-    assert!(!config.full_grass);
     assert!(!config.vsync_enabled);
     assert!(config.dynamic_fps_enabled);
     assert!(config.transmission_enabled);

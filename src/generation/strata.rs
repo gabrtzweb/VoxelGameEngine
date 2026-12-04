@@ -111,60 +111,40 @@ impl StrataGenerator {
 
         if logical_depth <= crust_depth {
             let mother_rock = match biome.subsoil_material {
-                Voxel::PermafrostDirt | Voxel::PermafrostCoarse | Voxel::PermafrostIcy => {
+                Voxel::PermafrostDirt | Voxel::PermafrostCoarse => {
                     Voxel::Andesite
                 }
-                Voxel::LoamDirt | Voxel::LoamCoarse | Voxel::LoamRooted | Voxel::LoamMud => {
+                Voxel::LoamDirt | Voxel::LoamCoarse | Voxel::Mud => {
                     Voxel::Granite
                 }
-                Voxel::PeatDirt | Voxel::PeatCoarse | Voxel::PeatRooted | Voxel::PeatMud => {
+                Voxel::PeatDirt | Voxel::PeatCoarse => {
                     Voxel::Argillite
                 }
-                Voxel::SiltDirt | Voxel::SiltCoarse | Voxel::SiltRooted | Voxel::SiltMud => {
-                    Voxel::Chalk
+                Voxel::SiltDirt | Voxel::SiltCoarse => {
+                    Voxel::Limestone
                 }
                 Voxel::CalicheDirt | Voxel::CalicheCoarse => Voxel::Limestone,
                 Voxel::LateriteDirt | Voxel::LateriteCoarse => Voxel::Basalt,
-                Voxel::SandRed => Voxel::SandstoneRed,
-                Voxel::SandDune => Voxel::SandstoneDune,
-                Voxel::SandWhite => Voxel::SandstoneWhite,
-                Voxel::SandCommon => Voxel::SandstoneCommon,
+                Voxel::SandRed => Voxel::Argillite,
+                Voxel::SandDune => Voxel::Argillite,
+                Voxel::SandWhite => Voxel::Argillite,
+                Voxel::SandCommon => Voxel::Argillite,
                 _ => match biome.surface_material {
-                    Voxel::PermafrostGrass
-                    | Voxel::PermafrostTundraGrass
-                    | Voxel::PermafrostDirt
-                    | Voxel::PermafrostCoarse
-                    | Voxel::PermafrostIcy => Voxel::Andesite,
-                    Voxel::LoamGrass
-                    | Voxel::LoamTundraGrass
-                    | Voxel::LoamMulch
+                    Voxel::PermafrostDirt | Voxel::PermafrostCoarse => Voxel::Andesite,
+                    Voxel::Grass
+                    | Voxel::TundraGrass
+                    | Voxel::Mulch
                     | Voxel::LoamDirt
                     | Voxel::LoamCoarse
-                    | Voxel::LoamRooted
-                    | Voxel::LoamMud => Voxel::Granite,
-                    Voxel::PeatGrass
-                    | Voxel::PeatTundraGrass
-                    | Voxel::PeatDirt
-                    | Voxel::PeatCoarse
-                    | Voxel::PeatRooted
-                    | Voxel::PeatMud => Voxel::Argillite,
-                    Voxel::SiltGrass
-                    | Voxel::SiltTundraGrass
-                    | Voxel::SiltSnow
-                    | Voxel::SiltDirt
-                    | Voxel::SiltCoarse
-                    | Voxel::SiltRooted
-                    | Voxel::SiltMud => Voxel::Chalk,
-                    Voxel::CalicheGrass | Voxel::CalicheDirt | Voxel::CalicheCoarse => {
-                        Voxel::Limestone
-                    }
-                    Voxel::LateriteGrass | Voxel::LateriteDirt | Voxel::LateriteCoarse => {
-                        Voxel::Basalt
-                    }
-                    Voxel::SandRed => Voxel::SandstoneRed,
-                    Voxel::SandDune => Voxel::SandstoneDune,
-                    Voxel::SandWhite => Voxel::SandstoneWhite,
-                    Voxel::SandCommon | Voxel::SeagrassSand => Voxel::SandstoneCommon,
+                    | Voxel::Mud => Voxel::Granite,
+                    Voxel::PeatDirt | Voxel::PeatCoarse => Voxel::Argillite,
+                    Voxel::SnowBlock | Voxel::SiltDirt | Voxel::SiltCoarse => Voxel::Limestone,
+                    Voxel::CalicheDirt | Voxel::CalicheCoarse => Voxel::Limestone,
+                    Voxel::LateriteDirt | Voxel::LateriteCoarse => Voxel::Basalt,
+                    Voxel::SandRed => Voxel::Argillite,
+                    Voxel::SandDune => Voxel::Argillite,
+                    Voxel::SandWhite => Voxel::Argillite,
+                    Voxel::SandCommon | Voxel::SeagrassSand => Voxel::Argillite,
                     _ => biome.primary_stone,
                 },
             };
@@ -236,17 +216,7 @@ impl StrataGenerator {
                     seed.wrapping_add(654_321),
                 );
                 if karst_noise > 0.65 {
-                    let dither = gradient_noise_3d(
-                        bx * 0.15,
-                        by * 0.15,
-                        bz * 0.15,
-                        seed.wrapping_add(654_322),
-                    );
-                    return if dither > 0.35 {
-                        Voxel::FracturedCaveKarst
-                    } else {
-                        Voxel::CaveKarst
-                    };
+                    return Voxel::CaveKarst;
                 }
             }
 
@@ -259,30 +229,7 @@ impl StrataGenerator {
                     seed.wrapping_add(883_211),
                 );
                 if calcite_noise > 0.68 {
-                    let dither = gradient_noise_3d(
-                        bx * 0.18,
-                        by * 0.18,
-                        bz * 0.18,
-                        seed.wrapping_add(883_212),
-                    );
-                    return if dither > 0.35 {
-                        Voxel::FracturedCaveCalcite
-                    } else {
-                        Voxel::CaveCalcite
-                    };
-                }
-            }
-
-            // G. Pink Salt Caverns (Ancient Halite & evaporite deposits: depth -35 to -180)
-            if (-180..=-35).contains(&block_y) {
-                let salt_noise = gradient_noise_3d(
-                    bx * 0.042,
-                    by * 0.042,
-                    bz * 0.042,
-                    seed.wrapping_add(441_992),
-                );
-                if salt_noise > 0.70 {
-                    return Voxel::CrystalPinkSaltBlock;
+                    return Voxel::CaveCalcite;
                 }
             }
 
@@ -301,16 +248,12 @@ impl StrataGenerator {
                         bz * 0.022,
                         seed.wrapping_add(772_139),
                     );
-                    return if type_noise > 0.45 {
+                    return if type_noise > 0.30 {
                         Voxel::CrystalAmethystBlock
-                    } else if type_noise > 0.15 {
+                    } else if type_noise > -0.25 {
                         Voxel::CrystalAquamarineBlock
-                    } else if type_noise > -0.15 {
-                        Voxel::CrystalCitrineBlock
-                    } else if type_noise > -0.45 {
-                        Voxel::CrystalFluoriteBlock
                     } else {
-                        Voxel::CrystalSeleniteBlock
+                        Voxel::CrystalCitrineBlock
                     };
                 }
             }
@@ -340,7 +283,7 @@ impl StrataGenerator {
             } else if band_noise < -0.38 {
                 Voxel::Limestone
             } else {
-                Voxel::Dolomite
+                Voxel::Limestone
             }
         }
         // Macro-Estrato 2: Deep Crust (~-110 to ~-190)
@@ -396,14 +339,14 @@ pub fn canyon_strata_voxel(world_y: i32, world_x: i32, world_z: i32, seed: u32) 
     let layer_coord = ((world_y as f32 + warp_noise) * 0.35).floor() as i32;
     match layer_coord.rem_euclid(14) {
         0 | 1 => Voxel::ClayRed,
-        2 => Voxel::ClayYellow,
-        3 | 4 => Voxel::CobbledSandstoneRed,
-        5 => Voxel::ClayWhite,
+        2 => Voxel::ClayRed,
+        3 | 4 => Voxel::CobbledArgillite,
+        5 => Voxel::ClayRed,
         6 | 7 => Voxel::ClayRed,
         8 => Voxel::SandCommon,
-        9 => Voxel::ClayYellow,
-        10 => Voxel::ClayWhite,
+        9 => Voxel::ClayRed,
+        10 => Voxel::ClayRed,
         11 | 12 => Voxel::ClayRed,
-        _ => Voxel::ClayYellow,
+        _ => Voxel::ClayRed,
     }
 }

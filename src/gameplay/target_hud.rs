@@ -160,7 +160,7 @@ fn setup_target_hud(
                     card.spawn((
                         TargetHudIcon,
                         ImageNode {
-                            image: icons.get(Voxel::Dolomite),
+                            image: icons.get(Voxel::Limestone),
                             ..default()
                         },
                         Node {

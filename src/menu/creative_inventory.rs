@@ -96,13 +96,13 @@ impl CreativeCategory {
 
     pub fn icon_voxel(self) -> Voxel {
         match self {
-            Self::All => Voxel::LoamGrass,
-            Self::Rocks => Voxel::Dolomite,
+            Self::All => Voxel::Grass,
+            Self::Rocks => Voxel::Limestone,
             Self::Trees => Voxel::OakLog,
             Self::Soils => Voxel::LoamDirt,
             Self::Ores => Voxel::CrystalAmethystCluster,
             Self::Vegetation => Voxel::FungiAmanita,
-            Self::Organics => Voxel::FleshBlock,
+            Self::Organics => Voxel::BoneBlock,
             Self::Decorations => Voxel::BrickRed,
             Self::Lighting => Voxel::EmitTorchFire,
         }
@@ -127,24 +127,7 @@ impl CreativeCategory {
         let is_marine_flora =
             tex.starts_with("vege_") && !id.contains("coral") && id != "bone_worms";
 
-        // Rock outcrop variants (grass/snow on rock matrices) belong in both Soils and Rocks.
-        let is_rock_outcrop = matches!(
-            voxel,
-            Voxel::AndesiteGrass
-                | Voxel::AndesiteSnow
-                | Voxel::ArgilliteGrass
-                | Voxel::ArgilliteSnow
-                | Voxel::BasaltGrass
-                | Voxel::BasaltSnow
-                | Voxel::ChalkGrass
-                | Voxel::ChalkSnow
-                | Voxel::DolomiteGrass
-                | Voxel::DolomiteSnow
-                | Voxel::GraniteGrass
-                | Voxel::GraniteSnow
-                | Voxel::LimestoneGrass
-                | Voxel::LimestoneSnow
-        );
+        let is_rock_outcrop = false;
 
         match self {
             Self::All => true,
@@ -1737,7 +1720,7 @@ fn build_inventory_ui(
                                         ph.insert(InventoryAccessoryPlaceholder(kind));
                                         let acc_img = equipped_voxel
                                             .map(|v| icons.get(v))
-                                            .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                            .unwrap_or_else(|| icons.get(Voxel::Limestone));
                                         let acc_vis = if equipped_voxel.is_some() {
                                             Visibility::Visible
                                         } else {
@@ -1784,7 +1767,7 @@ fn build_inventory_ui(
                             let offhand_voxel = player_inv.offhand_slot;
                             let offhand_img = offhand_voxel
                                 .map(|v| icons.get(v))
-                                .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                .unwrap_or_else(|| icons.get(Voxel::Limestone));
                             let offhand_vis = if offhand_voxel.is_some() {
                                 Visibility::Visible
                             } else {
@@ -1899,7 +1882,7 @@ fn build_inventory_ui(
                             let util_voxel = player_inv.utility_slot;
                             let util_img = util_voxel
                                 .map(|v| icons.get(v))
-                                .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                .unwrap_or_else(|| icons.get(Voxel::Limestone));
                             let util_vis = if util_voxel.is_some() {
                                 Visibility::Visible
                             } else {
@@ -2603,7 +2586,7 @@ fn build_inventory_ui(
                                     };
                                     let icon_handle = voxel
                                         .map(|v| icons.get(v))
-                                        .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                        .unwrap_or_else(|| icons.get(Voxel::Limestone));
                                     let icon_vis = if voxel.is_some() {
                                         Visibility::Visible
                                     } else {
@@ -2748,7 +2731,7 @@ fn build_inventory_ui(
                                 let slot_voxel = hotbar.slots[c];
                                 let icon_handle = slot_voxel
                                     .map(|v| icons.get(v))
-                                    .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                    .unwrap_or_else(|| icons.get(Voxel::Limestone));
                                 let icon_vis = if slot_voxel.is_some() {
                                     Visibility::Visible
                                 } else {
@@ -3087,7 +3070,7 @@ fn build_inventory_ui(
 
                                     let icon_handle = voxel
                                         .map(|v| icons.get(v))
-                                        .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                        .unwrap_or_else(|| icons.get(Voxel::Limestone));
                                     let icon_vis = if voxel.is_some() {
                                         Visibility::Visible
                                     } else {
@@ -3236,7 +3219,7 @@ fn build_inventory_ui(
                                 let slot_voxel = hotbar.slots[c];
                                 let icon_handle = slot_voxel
                                     .map(|v| icons.get(v))
-                                    .unwrap_or_else(|| icons.get(Voxel::Dolomite));
+                                    .unwrap_or_else(|| icons.get(Voxel::Limestone));
                                 let icon_vis = if slot_voxel.is_some() {
                                     Visibility::Visible
                                 } else {
