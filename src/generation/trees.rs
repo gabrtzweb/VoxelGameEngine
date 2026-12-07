@@ -59,6 +59,7 @@ enum TreeArchetype {
     Mahogany,
     Willow,
     Mangrove,
+    Yew,
     Charred,
     GiantMushroom(Voxel),
 }
@@ -69,25 +70,33 @@ fn select_tree_for_column(
     ground: Voxel,
     h: u32,
 ) -> Option<(f32, TreeArchetype)> {
-    // Gravel Beach & Craggy Beach: sparse coastal palms only (no pines on beaches!)
-    if matches!(col.biome, BiomeType::GravelBeach | BiomeType::CraggyBeach) {
+    // Gravel Beach: sparse coastal palms only in temperate/warm zones
+    if col.biome == BiomeType::GravelBeach {
         if col.climate.temperature > -0.25 {
             let on_dirty_gravel = matches!(ground, Voxel::GravelDirty);
-            let chance = if on_dirty_gravel { 0.16 } else { 0.08 };
+            let chance = if on_dirty_gravel { 0.14 } else { 0.06 };
             return Some((chance, TreeArchetype::Palm));
         }
         return None;
     }
 
-    // Coastal beaches & Tropical/Coral Islands: evenly distributed Palms across warm & temperate coastlines
-    if col.is_beach
-        || matches!(
+    // Mudflats: sparse swamp trees (Mangrove in warm zones + Willow), matching beach palms density
+    if col.biome == BiomeType::Mudflats {
+        let arch = if col.climate.temperature > 0.05 && ((h >> 8) & 1) == 0 {
+            TreeArchetype::Mangrove
+        } else {
+            TreeArchetype::Willow
+        };
+        return Some((0.18, arch));
+    }
+
+    // Coastal sandy beaches & coral islands: distributed Palms
+    if (col.is_beach
+        && !matches!(
             col.biome,
-            BiomeType::SandyShores
-                | BiomeType::DuneBeach
-                | BiomeType::TropicalIsland
-                | BiomeType::CoralIsland
-        )
+            BiomeType::Desert | BiomeType::Badlands | BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+        ))
+        || matches!(col.biome, BiomeType::SandyBeach | BiomeType::CoralReefs)
     {
         if col.climate.temperature > -0.25 {
             return Some((0.18, TreeArchetype::Palm));
@@ -96,15 +105,12 @@ fn select_tree_for_column(
     }
 
     match col.biome {
-        BiomeType::VerdantWoods
-        | BiomeType::TemperateIsland
-        | BiomeType::ShieldForest => {
+        BiomeType::VerdantWoods => {
             if (h >> 18).is_multiple_of(20) {
-                let cap = match (h >> 12) % 4 {
-                    0 => Voxel::FungiAmanitaCap,
-                    1 => Voxel::FungiPorciniCap,
-                    2 => Voxel::FungiAmanitaCap,
-                    _ => Voxel::FungiPorciniCap,
+                let cap = if (h >> 12).is_multiple_of(2) {
+                    Voxel::FungiAmanitaCap
+                } else {
+                    Voxel::FungiPorciniCap
                 };
                 return Some((0.64, TreeArchetype::GiantMushroom(cap)));
             }
@@ -123,9 +129,8 @@ fn select_tree_for_column(
         BiomeType::AutumnForest => {
             if (h >> 18).is_multiple_of(18) {
                 let cap = match (h >> 12) % 3 {
-                    0 => Voxel::FungiAmanitaCap,
-                    1 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiAmanitaCap,
+                    0 | 2 => Voxel::FungiAmanitaCap,
+                    _ => Voxel::FungiPorciniCap,
                 };
                 return Some((0.68, TreeArchetype::GiantMushroom(cap)));
             }
@@ -140,25 +145,19 @@ fn select_tree_for_column(
             };
             Some((0.68, arch))
         }
+        // Misty Woods: Dense, dark Mirkwood-style Yew forest (no dead/charred trees)
         BiomeType::MistyWoods => {
-            if (h >> 18).is_multiple_of(11) {
-                let cap = match (h >> 12) % 4 {
-                    0 => Voxel::FungiAmanitaCap,
-                    1 => Voxel::FungiPorciniCap,
-                    2 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiPorciniCap,
+            if (h >> 18).is_multiple_of(22) {
+                let cap = if (h >> 12).is_multiple_of(3) {
+                    Voxel::FungiAmanitaCap
+                } else {
+                    Voxel::FungiPorciniCap
                 };
-                return Some((0.76, TreeArchetype::GiantMushroom(cap)));
+                return Some((0.86, TreeArchetype::GiantMushroom(cap)));
             }
-            let arch = match (h >> 8) % 5 {
-                0 => TreeArchetype::Pine,
-                1 | 2 => TreeArchetype::Oak,
-                3 => TreeArchetype::Maple(Voxel::MapleLeavesOrange),
-                _ => TreeArchetype::Birch,
-            };
-            Some((0.76, arch))
+            Some((0.86, TreeArchetype::Yew))
         }
-        BiomeType::FertileValley | BiomeType::FlowerMeadow => {
+        BiomeType::Grasslands | BiomeType::FlowerMeadow => {
             let arch = match (h >> 8) % 4 {
                 0 | 1 => TreeArchetype::Birch,
                 2 => TreeArchetype::Oak,
@@ -167,73 +166,44 @@ fn select_tree_for_column(
             let chance = if col.biome == BiomeType::FlowerMeadow {
                 0.24
             } else {
-                0.44
+                0.36
             };
             Some((chance, arch))
         }
-        BiomeType::Grasslands | BiomeType::RollingSteppe => {
-            let arch = if ((h >> 8) & 1) == 0 {
-                TreeArchetype::Oak
-            } else {
-                TreeArchetype::Birch
-            };
-            Some((0.12, arch))
-        }
-        BiomeType::LavenderValley => {
-            let arch = if ((h >> 8) & 1) == 0 {
-                TreeArchetype::Birch
-            } else {
-                TreeArchetype::Oak
-            };
-            Some((0.36, arch))
-        }
         BiomeType::SakuraGrove => Some((0.68, TreeArchetype::Cherry)),
-        BiomeType::PineHighlands
-        | BiomeType::BleakTaiga
-        | BiomeType::WintryForest
-        | BiomeType::FrostPinewoods
-        | BiomeType::IceboundRidge => {
-            if !matches!(
-                col.biome,
-                BiomeType::WintryForest | BiomeType::FrostPinewoods | BiomeType::IceboundRidge
-            ) && (h >> 18).is_multiple_of(20)
-            {
+        BiomeType::Taiga | BiomeType::Glacier => {
+            if col.biome == BiomeType::Taiga && (h >> 18).is_multiple_of(20) {
                 let cap = match (h >> 12) % 3 {
-                    0 => Voxel::FungiAmanitaCap,
-                    1 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiAmanitaCap,
+                    0 | 2 => Voxel::FungiAmanitaCap,
+                    _ => Voxel::FungiPorciniCap,
                 };
                 return Some((0.72, TreeArchetype::GiantMushroom(cap)));
             }
-            let arch = TreeArchetype::Pine;
-            let chance = if col.biome == BiomeType::IceboundRidge {
-                0.42
+            let chance = if col.biome == BiomeType::Glacier {
+                0.38
             } else {
                 0.72
             };
-            Some((chance, arch))
+            Some((chance, TreeArchetype::Pine))
         }
-        BiomeType::ColdShrubland
-        | BiomeType::PermafrostSteppe
-        | BiomeType::TundraIsland
-        | BiomeType::AlpinePeaks
-        | BiomeType::JaggedPeaks
-        | BiomeType::EmeraldFoothills
-        | BiomeType::GranitePlateau
-        | BiomeType::WindyPass => Some((0.28, TreeArchetype::Pine)),
-        BiomeType::AcaciaPlains
-        | BiomeType::FracturedSavanna
-        | BiomeType::SavannaBadlands => Some((0.36, TreeArchetype::Acacia)),
-        BiomeType::DesertOasis => Some((0.62, TreeArchetype::Palm)),
-        BiomeType::DenseRainforest
-        | BiomeType::BambooGrove
-        | BiomeType::JungleWetlands
-        | BiomeType::VolcanicJungle => {
+        BiomeType::Tundra | BiomeType::AlpinePeaks | BiomeType::HighlandPlateau => {
+            Some((0.28, TreeArchetype::Pine))
+        }
+        BiomeType::Savanna => Some((0.34, TreeArchetype::Acacia)),
+        // Desert: very rare lone palms in dunes; clustered palms strictly around oasis shorelines
+        BiomeType::Desert => {
+            if col.is_lake {
+                Some((0.36, TreeArchetype::Palm))
+            } else {
+                Some((0.008, TreeArchetype::Palm))
+            }
+        }
+        BiomeType::Rainforest | BiomeType::BambooGrove => {
             if (h >> 18).is_multiple_of(16) {
-                let cap = match (h >> 12) % 3 {
-                    0 => Voxel::FungiPorciniCap,
-                    1 => Voxel::FungiPorciniCap,
-                    _ => Voxel::FungiAmanitaCap,
+                let cap = if (h >> 12).is_multiple_of(3) {
+                    Voxel::FungiAmanitaCap
+                } else {
+                    Voxel::FungiPorciniCap
                 };
                 return Some((0.82, TreeArchetype::GiantMushroom(cap)));
             }
@@ -249,44 +219,34 @@ fn select_tree_for_column(
             };
             Some((chance, arch))
         }
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::SwampyShore => {
-            if (h >> 18).is_multiple_of(10) {
-                let cap = match (h >> 12) % 4 {
-                    0 => Voxel::FungiPorciniCap,
-                    1 => Voxel::FungiPorciniCap,
-                    2 => Voxel::FungiAmanitaCap,
-                    _ => Voxel::FungiPorciniCap,
+        BiomeType::MangroveSwamp => {
+            if (h >> 18).is_multiple_of(14) && col.water_level.is_none() {
+                let cap = if (h >> 12).is_multiple_of(2) {
+                    Voxel::FungiPorciniCap
+                } else {
+                    Voxel::FungiAmanitaCap
                 };
-                return Some((0.62, TreeArchetype::GiantMushroom(cap)));
+                return Some((0.66, TreeArchetype::GiantMushroom(cap)));
             }
-            let arch = match col.biome {
-                BiomeType::WillowMarsh => TreeArchetype::Willow,
-                BiomeType::MangroveSwamp => TreeArchetype::Mangrove,
-                _ => {
-                    if ((h >> 8) & 1) == 0 {
-                        TreeArchetype::Willow
-                    } else {
-                        TreeArchetype::Mangrove
-                    }
-                }
-            };
-            Some((0.62, arch))
+            Some((0.68, TreeArchetype::Mangrove))
         }
-        BiomeType::WitheredWoods
-        | BiomeType::AshenWastes
-        | BiomeType::ObsidianMire
-        | BiomeType::VolcanicPeaks
-        | BiomeType::ScorchedFlats => {
-            let chance = if col.biome == BiomeType::WitheredWoods {
-                0.46
+        BiomeType::WillowMarsh | BiomeType::Mudflats => {
+            if (h >> 18).is_multiple_of(12) && col.water_level.is_none() {
+                let cap = if (h >> 12).is_multiple_of(3) {
+                    Voxel::FungiAmanitaCap
+                } else {
+                    Voxel::FungiPorciniCap
+                };
+                return Some((0.60, TreeArchetype::GiantMushroom(cap)));
+            }
+            let arch = if col.biome == BiomeType::WillowMarsh || ((h >> 8) & 1) == 0 {
+                TreeArchetype::Willow
             } else {
-                0.22
+                TreeArchetype::Mangrove
             };
-            Some((chance, TreeArchetype::Charred))
+            Some((0.58, arch))
         }
+        BiomeType::VolcanicWastes => Some((0.18, TreeArchetype::Charred)),
         _ => None,
     }
 }
@@ -320,7 +280,11 @@ impl<'a> ChunkWriter<'a> {
         }
         let idx = chunk_idx(lx as usize, ly as usize, lz as usize);
         let cur = self.voxels[idx];
-        if cur.is_empty() || cur.is_leaves() || cur.is_flora_billboard() || cur.is_crop_billboard()
+        if cur.is_empty()
+            || cur.is_fluid()
+            || cur.is_leaves()
+            || cur.is_flora_billboard()
+            || cur.is_crop_billboard()
         {
             self.voxels[idx] = log;
             if shape != BlockShape::Full || orient != 0 {
@@ -725,6 +689,7 @@ where
         wrote_any: false,
     };
 
+    // Vertical culling with generous clearance for tall 2x2 Yews & Pines (and 2-block root depth)
     for cell_z in min_cell_z..=max_cell_z {
         for cell_x in min_cell_x..=max_cell_x {
             let h = hash_tree_cell(cell_x, cell_z, seed ^ 0x77EE_1234);
@@ -736,15 +701,25 @@ where
             let col = column_at(root_x, root_z);
             let root_y = col.terrain_height;
 
-            // Vertical culling with generous clearance for tall Redwoods & Pines (and 2-block root depth)
-            if chunk_min_y > root_y + 24 || chunk_max_y < root_y - 3 {
+            if chunk_min_y > root_y + 28 || chunk_max_y < root_y - 3 {
                 continue;
             }
+
+            let in_swamp_water = matches!(
+                col.biome,
+                BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
+            );
+            let max_water_depth = if col.biome == BiomeType::Mudflats { 1 } else { 3 };
+            let water_depth = col.water_level.map(|wl| (wl - root_y).max(0)).unwrap_or(0);
+            let blocked_by_water = match col.water_level {
+                Some(wl) if root_y <= wl => !(in_swamp_water && water_depth <= max_water_depth),
+                _ => false,
+            };
 
             if col.is_cliff
                 || col.is_river
                 || col.surface_shape != BlockShape::Full
-                || col.water_level.is_some_and(|wl| root_y <= wl)
+                || blocked_by_water
             {
                 continue;
             }
@@ -764,7 +739,15 @@ where
 
             let root_bark = archetype_bark(archetype);
             stamp_anchored_root_collar(&mut writer, root_x, root_y, root_z, root_bark, ground, h);
-            stamp_tree(&mut writer, root_x, root_y + 1, root_z, archetype, h);
+            stamp_tree(
+                &mut writer,
+                root_x,
+                root_y + 1,
+                root_z,
+                archetype,
+                water_depth,
+                h,
+            );
 
             if matches!(
                 archetype,
@@ -773,6 +756,7 @@ where
                     | TreeArchetype::Maple(_)
                     | TreeArchetype::Willow
                     | TreeArchetype::Mahogany
+                    | TreeArchetype::Yew
             ) {
                 stamp_under_canopy_leaf_litter(
                     &mut writer,
@@ -814,10 +798,10 @@ fn rock_to_cobble_pair(primary_stone: Voxel) -> (Voxel, Voxel) {
         Voxel::Andesite => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
         Voxel::Argillite => (Voxel::CobbledArgillite, Voxel::MossyCobbledArgillite),
         Voxel::Basalt => (Voxel::CobbledBasalt, Voxel::MossyCobbledBasalt),
+        Voxel::Flintstone => (Voxel::CobbledFlintstone, Voxel::MossyCobbledFlintstone),
         Voxel::Granite => (Voxel::CobbledGranite, Voxel::MossyCobbledGranite),
         Voxel::Limestone => (Voxel::CobbledLimestone, Voxel::MossyCobbledLimestone),
         Voxel::Gabbro => (Voxel::CobbledGabbro, Voxel::MossyCobbledGabbro),
-        Voxel::Slate => (Voxel::CobbledSlate, Voxel::MossyCobbledSlate),
         Voxel::Marble => (Voxel::CobbledMarble, Voxel::MossyCobbledMarble),
         _ => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
     }
@@ -830,10 +814,7 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
     }
 
     let (chance, log, leaves) = match col.biome {
-        BiomeType::VerdantWoods
-        | BiomeType::TemperateIsland
-        | BiomeType::ShieldForest
-        | BiomeType::Grasslands => {
+        BiomeType::VerdantWoods => {
             let (l, lf) = match (h >> 8) % 4 {
                 0 | 1 => (Voxel::OakLog, Voxel::OakLeaves),
                 2 => (Voxel::BirchLog, Voxel::BirchLeaves),
@@ -841,7 +822,7 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
             };
             (0.22, l, lf)
         }
-        BiomeType::MistyWoods | BiomeType::AutumnForest => {
+        BiomeType::AutumnForest => {
             let (l, lf) = match (h >> 8) % 3 {
                 0 => (Voxel::OakLog, Voxel::OakLeaves),
                 1 => (Voxel::BirchLog, Voxel::BirchLeaves),
@@ -849,10 +830,8 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
             };
             (0.24, l, lf)
         }
-        BiomeType::FertileValley
-        | BiomeType::FlowerMeadow
-        | BiomeType::LavenderValley
-        | BiomeType::SakuraGrove => {
+        BiomeType::MistyWoods => (0.44, Voxel::YewLog, Voxel::YewLeaves),
+        BiomeType::Grasslands | BiomeType::FlowerMeadow | BiomeType::SakuraGrove => {
             let (l, lf) = match (h >> 8) % 3 {
                 0 => (Voxel::BirchLog, Voxel::BirchLeaves),
                 1 => (Voxel::OakLog, Voxel::OakLeaves),
@@ -860,11 +839,15 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
             };
             (0.18, l, lf)
         }
-        BiomeType::DenseRainforest
-        | BiomeType::BambooGrove
-        | BiomeType::JungleWetlands
-        | BiomeType::VolcanicJungle
-        | BiomeType::TropicalIsland => {
+        BiomeType::Rainforest => {
+            let (l, lf) = if ((h >> 8) & 1) == 0 {
+                (Voxel::MahoganyLog, Voxel::MahoganyLeaves)
+            } else {
+                (Voxel::OakLog, Voxel::OakLeaves)
+            };
+            (0.50, l, lf)
+        }
+        BiomeType::BambooGrove => {
             let (l, lf) = if ((h >> 8) & 1) == 0 {
                 (Voxel::MahoganyLog, Voxel::MahoganyLeaves)
             } else {
@@ -872,12 +855,8 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
             };
             (0.26, l, lf)
         }
-        BiomeType::BleakTaiga
-        | BiomeType::WintryForest
-        | BiomeType::FrostPinewoods
-        | BiomeType::ColdShrubland
-        | BiomeType::PermafrostSteppe
-        | BiomeType::TundraIsland => {
+        BiomeType::MangroveSwamp => (0.22, Voxel::MangroveLog, Voxel::MangroveLeaves),
+        BiomeType::Taiga | BiomeType::Tundra => {
             let (l, lf) = if (h >> 8).is_multiple_of(3) {
                 (Voxel::BirchLog, Voxel::BirchLeaves)
             } else {
@@ -885,19 +864,11 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
             };
             (0.20, l, lf)
         }
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::SwampyShore => (0.20, Voxel::WillowLog, Voxel::WillowLeaves),
-        BiomeType::AcaciaPlains
-        | BiomeType::FracturedSavanna
-        | BiomeType::SavannaBadlands
-        | BiomeType::DesertOasis => (0.12, Voxel::AcaciaLog, Voxel::AcaciaLeaves),
-        BiomeType::AlpinePeaks
-        | BiomeType::JaggedPeaks
-        | BiomeType::EmeraldFoothills
-        | BiomeType::GranitePlateau
-        | BiomeType::MistyCrags => (0.12, Voxel::PineLog, Voxel::PineLeaves),
+        BiomeType::WillowMarsh | BiomeType::Mudflats => (0.20, Voxel::WillowLog, Voxel::WillowLeaves),
+        BiomeType::Savanna => (0.12, Voxel::AcaciaLog, Voxel::AcaciaLeaves),
+        BiomeType::AlpinePeaks | BiomeType::HighlandPlateau => {
+            (0.12, Voxel::PineLog, Voxel::PineLeaves)
+        }
         _ => return None,
     };
 
@@ -912,42 +883,22 @@ fn boulder_chance_for_biome(col: TerrainColumn) -> Option<(f32, f32)> {
     match col.biome {
         BiomeType::VerdantWoods
         | BiomeType::AutumnForest
-        | BiomeType::ShieldForest
-        | BiomeType::BleakTaiga
-        | BiomeType::WintryForest
-        | BiomeType::FrostPinewoods
+        | BiomeType::Taiga
         | BiomeType::MistyWoods => Some((0.18, 0.52)),
-        BiomeType::FertileValley
+        BiomeType::Grasslands
         | BiomeType::FlowerMeadow
-        | BiomeType::Grasslands
-        | BiomeType::RollingSteppe
-        | BiomeType::LavenderValley
         | BiomeType::SakuraGrove
-        | BiomeType::ColdShrubland
-        | BiomeType::PermafrostSteppe
-        | BiomeType::TundraIsland => Some((0.14, 0.42)),
-        BiomeType::DenseRainforest
+        | BiomeType::Tundra
+        | BiomeType::GravelBeach => Some((0.14, 0.42)),
+        BiomeType::Rainforest
         | BiomeType::BambooGrove
-        | BiomeType::JungleWetlands
-        | BiomeType::VolcanicJungle
-        | BiomeType::WillowMarsh
         | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp => Some((0.16, 0.65)),
-        BiomeType::AcaciaPlains
-        | BiomeType::FracturedSavanna
-        | BiomeType::SavannaBadlands
-        | BiomeType::WitheredWoods
-        | BiomeType::AshenWastes
-        | BiomeType::ScorchedFlats
-        | BiomeType::JaggedPeaks
+        | BiomeType::WillowMarsh => Some((0.16, 0.65)),
+        BiomeType::Savanna
+        | BiomeType::VolcanicWastes
         | BiomeType::AlpinePeaks
-        | BiomeType::EmeraldFoothills
-        | BiomeType::GranitePlateau
-        | BiomeType::MistyCrags
-        | BiomeType::MonolithCliffs
-        | BiomeType::DeepGorge
-        | BiomeType::WindyPass
-        | BiomeType::RockyIsland => Some((0.14, 0.25)),
+        | BiomeType::HighlandPlateau
+        | BiomeType::ColdOcean => Some((0.14, 0.25)),
         _ => None,
     }
 }
@@ -1293,7 +1244,17 @@ where
                 let Some(wl) = col.water_level else {
                     continue;
                 };
-                if col.is_river || col.is_lake {
+                if col.is_river
+                    || col.is_lake
+                    || !matches!(
+                        col.biome,
+                        BiomeType::CoralReefs
+                            | BiomeType::WarmOcean
+                            | BiomeType::ColdOcean
+                            | BiomeType::SandyBeach
+                            | BiomeType::GravelBeach
+                    )
+                {
                     continue;
                 }
                 let depth = wl - ry;
@@ -1302,14 +1263,13 @@ where
                 }
                 let is_coral_zone = matches!(
                     col.biome,
-                    BiomeType::CoralReefs | BiomeType::CoralIsland | BiomeType::WarmOcean
+                    BiomeType::CoralReefs | BiomeType::WarmOcean
                 ) || col.climate.temperature > -0.15;
                 if !is_coral_zone {
                     continue;
                 }
 
-                let chance = if matches!(col.biome, BiomeType::CoralReefs | BiomeType::CoralIsland)
-                {
+                let chance = if col.biome == BiomeType::CoralReefs {
                     0.46
                 } else if col.biome == BiomeType::WarmOcean {
                     0.26
@@ -1451,20 +1411,24 @@ where
                 if chunk_min_y > ry + 4 || chunk_max_y < ry - 2 {
                     continue;
                 }
-                if col.is_river || col.is_lake {
+                if col.is_river
+                    || col.is_lake
+                    || !matches!(
+                        col.biome,
+                        BiomeType::CoralReefs
+                            | BiomeType::WarmOcean
+                            | BiomeType::ColdOcean
+                            | BiomeType::SandyBeach
+                            | BiomeType::GravelBeach
+                    )
+                {
                     continue;
                 }
 
                 let is_dry_beach = (col.is_beach
                     || matches!(
                         col.biome,
-                        BiomeType::SandyShores
-                            | BiomeType::GravelBeach
-                            | BiomeType::DuneBeach
-                            | BiomeType::CraggyBeach
-                            | BiomeType::TidePools
-                            | BiomeType::TropicalIsland
-                            | BiomeType::CoralIsland
+                        BiomeType::SandyBeach | BiomeType::GravelBeach | BiomeType::CoralReefs
                     ))
                     && col.water_level.is_none_or(|wl| ry >= wl)
                     && col.surface_shape == BlockShape::Full;
@@ -1589,7 +1553,7 @@ where
                                     let rubble = match (rh >> 8) % 3 {
                                         0 => Voxel::BasaltRubble,
                                         1 => Voxel::GabbroRubble,
-                                        _ => Voxel::SlateRubble,
+                                        _ => Voxel::GabbroRubble,
                                     };
                                     writer.set_shaped(
                                         rx + rdx,
@@ -1634,7 +1598,17 @@ where
                 if chunk_min_y > ry + 16 || chunk_max_y < ry - 3 {
                     continue;
                 }
-                if col.is_river || col.is_lake {
+                if col.is_river
+                    || col.is_lake
+                    || !matches!(
+                        col.biome,
+                        BiomeType::CoralReefs
+                            | BiomeType::WarmOcean
+                            | BiomeType::ColdOcean
+                            | BiomeType::SandyBeach
+                            | BiomeType::GravelBeach
+                    )
+                {
                     continue;
                 }
 
@@ -1741,10 +1715,232 @@ where
         }
     }
 
-    // --- 6. Fallen Forest Logs, Stumps & Top Mushrooms ---
+    // --- 5b. Termite / Ant Hill Mounds (Rainforest, Savanna, BambooGrove) ---
+    {
+        const ANTHILL_CELL: i32 = 24;
+        const ANTHILL_RADIUS: i32 = 3;
+
+        let min_cx = (chunk_origin.x - ANTHILL_RADIUS).div_euclid(ANTHILL_CELL);
+        let max_cx =
+            (chunk_origin.x + CHUNK_SIZE as i32 - 1 + ANTHILL_RADIUS).div_euclid(ANTHILL_CELL);
+        let min_cz = (chunk_origin.z - ANTHILL_RADIUS).div_euclid(ANTHILL_CELL);
+        let max_cz =
+            (chunk_origin.z + CHUNK_SIZE as i32 - 1 + ANTHILL_RADIUS).div_euclid(ANTHILL_CELL);
+
+        for cz in min_cz..=max_cz {
+            for cx in min_cx..=max_cx {
+                let h = hash_tree_cell(cx, cz, seed ^ 0xA971_1105);
+                let chance = match column_at(cx * ANTHILL_CELL + ANTHILL_CELL / 2, cz * ANTHILL_CELL + ANTHILL_CELL / 2).biome {
+                    BiomeType::Savanna => 0.50,
+                    BiomeType::Rainforest | BiomeType::BambooGrove => 0.24,
+                    _ => 0.0,
+                };
+                if chance <= 0.0 || hash_f32(h) >= chance {
+                    continue;
+                }
+                let jx = 4 + ((h & 31) as i32 % (ANTHILL_CELL - 8));
+                let jz = 4 + (((h >> 5) & 31) as i32 % (ANTHILL_CELL - 8));
+                let rx = cx * ANTHILL_CELL + jx;
+                let rz = cz * ANTHILL_CELL + jz;
+                let col = column_at(rx, rz);
+                let ry = col.terrain_height;
+
+                if chunk_min_y > ry + 4 || chunk_max_y < ry - 2 {
+                    continue;
+                }
+                if !matches!(
+                    col.biome,
+                    BiomeType::Savanna | BiomeType::Rainforest | BiomeType::BambooGrove
+                ) || col.is_beach
+                    || col.is_cliff
+                    || col.is_river
+                    || col.surface_shape != BlockShape::Full
+                    || col.water_level.is_some_and(|wl| ry <= wl)
+                {
+                    continue;
+                }
+                let Some(ground) = ground_at(rx, ry, rz, col) else {
+                    continue;
+                };
+                if !ground.is_grass_soil() && !ground.is_fertile_soil() && !ground.is_sandy_soil() {
+                    continue;
+                }
+
+                // Organic boulder-style stepped AntHill mound topped with AntHillOpen vents
+                let mound_r = 1.6 + hash_f32(h.rotate_right(9)) * 0.85;
+                let mound_h = 2 + ((h >> 12) % 2) as i32;
+                let ir = mound_r.ceil() as i32;
+                for dz in -ir..=ir {
+                    for dx in -ir..=ir {
+                        let d = ((dx * dx + dz * dz) as f32).sqrt();
+                        if d > mound_r + 0.25 {
+                            continue;
+                        }
+                        let wx = rx + dx;
+                        let wz = rz + dz;
+                        let scol = column_at(wx, wz);
+                        if (scol.terrain_height - ry).abs() > 2
+                            || scol.water_level.is_some_and(|wl| scol.terrain_height <= wl)
+                        {
+                            continue;
+                        }
+                        let jitter = hash_f32(hash_tree_cell(wx, wz, h ^ 0x17A9)) * 0.35;
+                        let frac = ((mound_r - d + jitter) / mound_r).clamp(0.0, 1.0);
+                        let col_top = ry + (frac * mound_h as f32).round() as i32;
+                        writer.replace_ground(wx, scol.terrain_height, wz, Voxel::AntHill);
+                        for y in (scol.terrain_height + 1)..=col_top {
+                            let is_top = y == col_top;
+                            let vox = if is_top && ((dx == 0 && dz == 0) || (h >> 18).is_multiple_of(5)) {
+                                Voxel::AntHillOpen
+                            } else {
+                                Voxel::AntHill
+                            };
+                            writer.set_rock_shaped(wx, y, wz, vox, BlockShape::Full, 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- 5c. Misty Woods Gabbro Monolith Pillars & Obsidian Spike Outcrops ---
+    {
+        const MONO_CELL: i32 = 24;
+        const MONO_RADIUS: i32 = 3;
+
+        let min_cx = (chunk_origin.x - MONO_RADIUS).div_euclid(MONO_CELL);
+        let max_cx =
+            (chunk_origin.x + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
+        let min_cz = (chunk_origin.z - MONO_RADIUS).div_euclid(MONO_CELL);
+        let max_cz =
+            (chunk_origin.z + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
+
+        for cz in min_cz..=max_cz {
+            for cx in min_cx..=max_cx {
+                let h = hash_tree_cell(cx, cz, seed ^ 0x0B51_D1A9);
+                if hash_f32(h) >= 0.34 {
+                    continue;
+                }
+                let jx = 4 + ((h & 31) as i32 % (MONO_CELL - 8));
+                let jz = 4 + (((h >> 5) & 31) as i32 % (MONO_CELL - 8));
+                let rx = cx * MONO_CELL + jx;
+                let rz = cz * MONO_CELL + jz;
+                let col = column_at(rx, rz);
+                let ry = col.terrain_height;
+
+                if chunk_min_y > ry + 6 || chunk_max_y < ry - 2 {
+                    continue;
+                }
+                if col.biome != BiomeType::MistyWoods
+                    || col.is_beach
+                    || col.is_cliff
+                    || col.is_river
+                    || col.surface_shape != BlockShape::Full
+                    || col.water_level.is_some_and(|wl| ry <= wl)
+                {
+                    continue;
+                }
+
+                // Alternate between ruined Gabbro/MossyCobbledGabbro pillar clusters & Obsidian spike vents
+                if ((h >> 12) % 5) < 2 {
+                    let main_h = 3 + ((h >> 14) % 3) as i32;
+                    for dy in 1..=main_h {
+                        let stone = if dy <= 2 && (h >> (16 + dy)).is_multiple_of(2) {
+                            Voxel::MossyCobbledGabbro
+                        } else if (h >> (18 + dy)).is_multiple_of(3) {
+                            Voxel::CobbledGabbro
+                        } else {
+                            Voxel::Gabbro
+                        };
+                        writer.set_rock_shaped(rx, ry + dy, rz, stone, BlockShape::Full, 0);
+                    }
+                    // Neighboring broken basalt/gabbro buttresses + MossCarpet top
+                    for (i, &(dx, dz, orient)) in [(-1, 0, 0u8), (1, 0, 1), (0, -1, 2), (0, 1, 3)]
+                        .iter()
+                        .enumerate()
+                    {
+                        if (h >> (21 + i)).is_multiple_of(2) {
+                            let sx = rx + dx;
+                            let sz = rz + dz;
+                            let scol = column_at(sx, sz);
+                            if (scol.terrain_height - ry).abs() <= 1
+                                && scol.water_level.is_none_or(|wl| scol.terrain_height > wl)
+                            {
+                                let sy = scol.terrain_height + 1;
+                                let rock = if (h >> (25 + i)).is_multiple_of(2) {
+                                    Voxel::MossyCobbledGabbro
+                                } else {
+                                    Voxel::CobbledGabbro
+                                };
+                                writer.set_rock_shaped(sx, sy, sz, rock, BlockShape::Stair, orient);
+                            }
+                        }
+                    }
+                } else {
+                    // Obsidian bedrock nodule + protruding jagged ObsidianSpike crystal cluster
+                    for dz in -1i32..=1 {
+                        for dx in -1i32..=1 {
+                            if dx.abs() + dz.abs() > 1 && !(dx == 1 && dz == 1) {
+                                continue;
+                            }
+                            let wx = rx + dx;
+                            let wz = rz + dz;
+                            let scol = column_at(wx, wz);
+                            if (scol.terrain_height - ry).abs() > 1
+                                || scol.water_level.is_some_and(|wl| scol.terrain_height <= wl)
+                            {
+                                continue;
+                            }
+                            let base_y = scol.terrain_height;
+                            writer.replace_ground(wx, base_y, wz, Voxel::Obsidian);
+                            let is_center = dx == 0 && dz == 0;
+                            let col_roll = hash_tree_cell(wx * 3, wz * 7, h ^ 0x0B5D);
+                            let (ped_h, spike_h) = if is_center {
+                                (
+                                    1 + ((h >> 14) % 2) as i32,
+                                    3 + ((h >> 16) % 2) as i32,
+                                )
+                            } else if (col_roll % 10) < 6 {
+                                (
+                                    ((col_roll >> 4) & 1) as i32,
+                                    1 + ((col_roll >> 6) % 3) as i32,
+                                )
+                            } else {
+                                (0, 0)
+                            };
+                            if spike_h > 0 {
+                                for y in 1..=ped_h {
+                                    writer.set_rock_shaped(
+                                        wx,
+                                        base_y + y,
+                                        wz,
+                                        Voxel::Obsidian,
+                                        BlockShape::Full,
+                                        0,
+                                    );
+                                }
+                                for s in 1..=spike_h {
+                                    writer.set_shaped(
+                                        wx,
+                                        base_y + ped_h + s,
+                                        wz,
+                                        Voxel::ObsidianSpike,
+                                        BlockShape::Speleothem,
+                                        0,
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- 6. Fallen Forest Logs (1x1, Medium Slab-Flanked & Rare Giant 2x2), Stumps & Top Mushrooms ---
     {
         const FALLEN_CELL: i32 = 16;
-        const FALLEN_RADIUS: i32 = 5;
+        const FALLEN_RADIUS: i32 = 6;
 
         let min_cx = (chunk_origin.x - FALLEN_RADIUS).div_euclid(FALLEN_CELL);
         let max_cx =
@@ -1764,7 +1960,7 @@ where
                 let col = column_at(rx, rz);
                 let ry = col.terrain_height;
 
-                if chunk_min_y > ry + 3 || chunk_max_y < ry - 1 {
+                if chunk_min_y > ry + 4 || chunk_max_y < ry - 1 {
                     continue;
                 }
                 if col.is_beach
@@ -1789,22 +1985,48 @@ where
                     continue;
                 }
 
+                let bark = bark_for_log(log);
                 let along_x = ((h >> 8) & 1) == 0;
-                let (dx, dz, axis_orient): (i32, i32, u8) =
-                    if along_x { (1, 0, 1) } else { (0, 1, 2) };
-                let log_len = 3 + ((h >> 9) % 3) as i32; // 3..=5 blocks
+                let (dx, dz, px, pz, axis_orient): (i32, i32, i32, i32, u8) = if along_x {
+                    (1, 0, 0, 1, 1)
+                } else {
+                    (0, 1, 1, 0, 2)
+                };
+                let size_roll = (h >> 19) % 10;
+                let allow_giant = matches!(
+                    col.biome,
+                    BiomeType::Rainforest | BiomeType::MistyWoods | BiomeType::VerdantWoods | BiomeType::Taiga
+                );
+                let log_size = if allow_giant && size_roll == 9 {
+                    2 // Rare 2x2 Giant Fallen Log
+                } else if size_roll >= 7 {
+                    1 // Medium Slab-Flanked Fallen Log
+                } else {
+                    0 // Classic 1x1 Fallen Log
+                };
+                let log_len = if log_size == 2 {
+                    4 + ((h >> 9) % 2) as i32
+                } else {
+                    3 + ((h >> 9) % 3) as i32
+                };
 
-                // Verify flat, dry, full-block ground under every segment so the log never floats
+                // Verify flat, dry, full-block ground under every segment so the fallen log never floats
                 let mut valid_span = true;
                 for i in 0..log_len {
-                    let sx = rx + dx * i;
-                    let sz = rz + dz * i;
-                    let scol = column_at(sx, sz);
-                    if scol.terrain_height != ry
-                        || scol.surface_shape != BlockShape::Full
-                        || scol.water_level.is_some_and(|wl| scol.terrain_height <= wl)
-                    {
-                        valid_span = false;
+                    let check_w = if log_size == 2 { 1 } else { 0 };
+                    for s in 0..=check_w {
+                        let sx = rx + dx * i + px * s;
+                        let sz = rz + dz * i + pz * s;
+                        let scol = column_at(sx, sz);
+                        if scol.terrain_height != ry
+                            || scol.surface_shape != BlockShape::Full
+                            || scol.water_level.is_some_and(|wl| scol.terrain_height <= wl)
+                        {
+                            valid_span = false;
+                            break;
+                        }
+                    }
+                    if !valid_span {
                         break;
                     }
                 }
@@ -1822,38 +2044,112 @@ where
                         && stcol.water_level.is_none_or(|wl| stcol.terrain_height > wl)
                     {
                         writer.set_leaf(stx, ry + 1, stz, log);
+                        if log_size == 2 {
+                            writer.set_leaf(stx + px, ry + 1, stz + pz, log);
+                        }
                     }
                 }
 
-                // Place horizontal fallen trunk + optional mushrooms on top + mossy floor accents
-                for i in 0..log_len {
-                    let sx = rx + dx * i;
-                    let sz = rz + dz * i;
-                    writer.set_leaf_shaped(sx, ry + 1, sz, log, BlockShape::Full, axis_orient);
+                if log_size == 2 {
+                    // Giant 2x2 Fallen Log (2 blocks wide x 2 blocks tall)
+                    for i in 0..log_len {
+                        let bx = rx + dx * i;
+                        let bz = rz + dz * i;
+                        writer.set_leaf_shaped(bx, ry + 1, bz, bark, BlockShape::Full, axis_orient);
+                        writer.set_leaf_shaped(bx + px, ry + 1, bz + pz, bark, BlockShape::Full, axis_orient);
+                        writer.set_leaf_shaped(bx, ry + 2, bz, log, BlockShape::Full, axis_orient);
+                        writer.set_leaf_shaped(bx + px, ry + 2, bz + pz, log, BlockShape::Full, axis_orient);
 
-                    // Mushrooms or Moss Carpet sprouting on top of the decaying log
-                    let mh = hash_tree_cell(sx * 7, sz * 11, h ^ 0x3058);
-                    let mroll = hash_f32(mh);
-                    if mroll < 0.24 {
-                        let mushroom = match (mh >> 8) % 4 {
-                            0 => Voxel::FungiAmanita,
-                            1 => Voxel::FungiPorcini,
-                            2 => Voxel::FungiAmanita,
-                            _ => Voxel::FungiPorcini,
-                        };
-                        writer.set_shaped(sx, ry + 2, sz, mushroom, BlockShape::Mushroom, 0);
-                    } else if mroll < 0.54 {
-                        writer.set_shaped(sx, ry + 2, sz, Voxel::MossCarpet, BlockShape::Carpet, 0);
+                        let mh = hash_tree_cell(bx * 7, bz * 11, h ^ 0x3058);
+                        let mroll = hash_f32(mh);
+                        let top_off = ((mh >> 5) & 1) as i32;
+                        if mroll < 0.28 {
+                            let mushroom = if (mh >> 8).is_multiple_of(2) {
+                                Voxel::FungiAmanita
+                            } else {
+                                Voxel::FungiPorcini
+                            };
+                            writer.set_shaped(
+                                bx + px * top_off,
+                                ry + 3,
+                                bz + pz * top_off,
+                                mushroom,
+                                BlockShape::Mushroom,
+                                0,
+                            );
+                        } else if mroll < 0.65 {
+                            writer.set_shaped(
+                                bx + px * top_off,
+                                ry + 3,
+                                bz + pz * top_off,
+                                Voxel::MossCarpet,
+                                BlockShape::Carpet,
+                                0,
+                            );
+                        }
                     }
+                } else {
+                    // 1x1 or Medium Slab-Flanked Fallen Log
+                    for i in 0..log_len {
+                        let sx = rx + dx * i;
+                        let sz = rz + dz * i;
+                        writer.set_leaf_shaped(sx, ry + 1, sz, log, BlockShape::Full, axis_orient);
 
-                    // Occasional Forest Moss patch right next to the fallen log
-                    if (mh >> 12).is_multiple_of(3) {
-                        let side_sign = if ((mh >> 14) & 1) == 0 { 1 } else { -1 };
-                        let mx = sx + dz * side_sign;
-                        let mz = sz + dx * side_sign;
-                        let mcol = column_at(mx, mz);
-                        if (mcol.terrain_height - ry).abs() <= 1 {
-                            writer.replace_ground(mx, mcol.terrain_height, mz, Voxel::MossForest);
+                        let top_slab = log_size == 1
+                            && (hash_tree_cell(sx * 5, sz * 13, h ^ 0x51AB) % 100) < 62;
+                        if log_size == 1 {
+                            // Top lower slab shelf (only on some segments) + side vertical slab bark cheeks
+                            if top_slab {
+                                writer.set_leaf_shaped(sx, ry + 2, sz, bark, BlockShape::Slab, 0);
+                            }
+                            let side_orients = if along_x {
+                                [(0, 1, 2u8), (0, -1, 3)]
+                            } else {
+                                [(1, 0, 4u8), (-1, 0, 5)]
+                            };
+                            for &(ox, oz, s_orient) in &side_orients {
+                                let sc = column_at(sx + ox, sz + oz);
+                                if (sc.terrain_height - ry).abs() <= 1
+                                    && sc.water_level.is_none_or(|wl| sc.terrain_height > wl)
+                                {
+                                    writer.set_leaf_shaped(
+                                        sx + ox,
+                                        ry + 1,
+                                        sz + oz,
+                                        bark,
+                                        BlockShape::Slab,
+                                        s_orient,
+                                    );
+                                }
+                            }
+                        }
+
+                        // Mushrooms or Moss Carpet sprouting only on open (slab-free) log tops
+                        let top_y = ry + 2;
+                        let mh = hash_tree_cell(sx * 7, sz * 11, h ^ 0x3058);
+                        let mroll = hash_f32(mh);
+                        if top_slab {
+                            // Slab-capped segment: keep it clean (no carpet/mushroom on slabs)
+                        } else if mroll < 0.24 {
+                            let mushroom = if (mh >> 8).is_multiple_of(2) {
+                                Voxel::FungiAmanita
+                            } else {
+                                Voxel::FungiPorcini
+                            };
+                            writer.set_shaped(sx, top_y, sz, mushroom, BlockShape::Mushroom, 0);
+                        } else if mroll < 0.54 {
+                            writer.set_shaped(sx, top_y, sz, Voxel::MossCarpet, BlockShape::Carpet, 0);
+                        }
+
+                        // Occasional Forest Moss patch right next to the fallen log
+                        if (mh >> 12).is_multiple_of(3) {
+                            let side_sign = if ((mh >> 14) & 1) == 0 { 1 } else { -1 };
+                            let mx = sx + px * side_sign * if log_size == 1 { 2 } else { 1 };
+                            let mz = sz + pz * side_sign * if log_size == 1 { 2 } else { 1 };
+                            let mcol = column_at(mx, mz);
+                            if (mcol.terrain_height - ry).abs() <= 1 {
+                                writer.replace_ground(mx, mcol.terrain_height, mz, Voxel::MossForest);
+                            }
                         }
                     }
                 }
@@ -1864,13 +2160,24 @@ where
     writer.wrote_any
 }
 
+fn bark_for_log(log: Voxel) -> Voxel {
+    match log {
+        Voxel::BirchLog => Voxel::BirchWood,
+        Voxel::PineLog => Voxel::PineWood,
+        Voxel::MapleLog => Voxel::MapleWood,
+        Voxel::CherryLog => Voxel::CherryWood,
+        Voxel::MahoganyLog => Voxel::MahoganyWood,
+        Voxel::MangroveLog => Voxel::MangroveWood,
+        Voxel::WillowLog => Voxel::WillowWood,
+        Voxel::YewLog => Voxel::YewWood,
+        _ => Voxel::OakWood,
+    }
+}
+
 /// Selects fallen log chance and biome-appropriate log species for forested biomes.
 fn select_fallen_log_for_biome(biome: BiomeType, h: u32) -> Option<(f32, Voxel)> {
     let (chance, log) = match biome {
-        BiomeType::VerdantWoods
-        | BiomeType::AutumnForest
-        | BiomeType::TemperateIsland
-        | BiomeType::ShieldForest => {
+        BiomeType::VerdantWoods | BiomeType::AutumnForest => {
             let l = match (h >> 14) % 4 {
                 0 => Voxel::OakLog,
                 1 => Voxel::BirchLog,
@@ -1879,11 +2186,9 @@ fn select_fallen_log_for_biome(biome: BiomeType, h: u32) -> Option<(f32, Voxel)>
             };
             (0.30, l)
         }
-        BiomeType::MistyWoods | BiomeType::PineHighlands => (0.34, Voxel::PineLog),
-        BiomeType::BleakTaiga | BiomeType::WintryForest | BiomeType::FrostPinewoods => {
-            (0.28, Voxel::PineLog)
-        }
-        BiomeType::FertileValley | BiomeType::FlowerMeadow | BiomeType::LavenderValley => {
+        BiomeType::MistyWoods => (0.36, Voxel::YewLog),
+        BiomeType::Taiga => (0.28, Voxel::PineLog),
+        BiomeType::Grasslands | BiomeType::FlowerMeadow => {
             let l = if ((h >> 14) & 1) == 0 {
                 Voxel::OakLog
             } else {
@@ -1892,14 +2197,9 @@ fn select_fallen_log_for_biome(biome: BiomeType, h: u32) -> Option<(f32, Voxel)>
             (0.22, l)
         }
         BiomeType::SakuraGrove => (0.24, Voxel::CherryLog),
-        BiomeType::DenseRainforest
-        | BiomeType::BambooGrove
-        | BiomeType::JungleWetlands
-        | BiomeType::VolcanicJungle => (0.32, Voxel::MahoganyLog),
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::SwampyShore => (0.34, Voxel::WillowLog),
+        BiomeType::Rainforest | BiomeType::BambooGrove => (0.32, Voxel::MahoganyLog),
+        BiomeType::MangroveSwamp => (0.30, Voxel::MangroveLog),
+        BiomeType::WillowMarsh | BiomeType::Mudflats => (0.34, Voxel::WillowLog),
         _ => return None,
     };
     Some((chance, log))
@@ -2155,18 +2455,300 @@ fn archetype_bark(archetype: TreeArchetype) -> Voxel {
         TreeArchetype::Mahogany => Voxel::MahoganyWood,
         TreeArchetype::Willow => Voxel::WillowWood,
         TreeArchetype::Mangrove => Voxel::MangroveWood,
+        TreeArchetype::Yew => Voxel::YewWood,
         TreeArchetype::Charred => Voxel::TreeCharredBark,
         TreeArchetype::GiantMushroom(_) => Voxel::FungiStem,
     }
 }
 
-fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArchetype, h: u32) {
-    // ~35% of eligible trees spawn as slender young variants using Centered Vertical Column log trunks
-    let is_slender = (h >> 28).is_multiple_of(3);
+/// Stamps a medium-thickness trunk with a flared cross (`+` / X) root base:
+/// cardinal full-bark root blocks (1..=2 tall) + outer stair/slab root toes transitioning
+/// through inward-facing stairs into the 4 hugging vertical slabs around the trunk core.
+#[allow(clippy::too_many_arguments)]
+fn stamp_medium_slab_trunk(
+    w: &mut ChunkWriter,
+    rx: i32,
+    ry: i32,
+    rz: i32,
+    height: i32,
+    log: Voxel,
+    bark: Voxel,
+    h: u32,
+) {
+    // Anchor cardinal and outer root toe foundations so slopes never leave floating pieces
+    for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        w.replace_ground(rx + dx, ry - 1, rz + dz, bark);
+        w.replace_ground(rx + dx * 2, ry - 1, rz + dz * 2, bark);
+    }
+    for dy in 0..height {
+        w.set_log(rx, ry + dy, rz, log);
+    }
+
+    // Orientations hugging center trunk:
+    // (+1, 0) -> Slab 4 (west half x: 0.0..0.5), inward Stair 1
+    // (-1, 0) -> Slab 5 (east half x: 0.5..1.0), inward Stair 0
+    // (0, +1) -> Slab 2 (north half z: 0.0..0.5), inward Stair 3
+    // (0, -1) -> Slab 3 (south half z: 0.5..1.0), inward Stair 2
+    let slab_base_h = (height - 2).max(4);
+    for (i, &(dx, dz, slab_orient, stair_orient)) in [
+        (1, 0, 4u8, 1u8),
+        (-1, 0, 5u8, 0u8),
+        (0, 1, 2u8, 3u8),
+        (0, -1, 3u8, 2u8),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let side_h = (slab_base_h + ((h >> (20 + i)) & 1) as i32).min(height);
+        // Full bark root collar (1 or 2 blocks tall per cardinal arm) + stair taper
+        let collar_h = if ((h >> (10 + i)) & 1) == 0 && height >= 8 {
+            2
+        } else {
+            1
+        };
+        for dy in 0..collar_h.min(side_h) {
+            w.set_log(rx + dx, ry + dy, rz + dz, bark);
+        }
+        let stair_y = collar_h;
+        if stair_y < side_h {
+            w.set_log_shaped(
+                rx + dx,
+                ry + stair_y,
+                rz + dz,
+                bark,
+                BlockShape::Stair,
+                stair_orient,
+            );
+        }
+        for dy in (stair_y + 1)..side_h {
+            w.set_log_shaped(rx + dx, ry + dy, rz + dz, bark, BlockShape::Slab, slab_orient);
+        }
+
+        // Flared outer root toe at distance 2 (low bottom slab or inward-facing stair)
+        let toe_roll = (h >> (14 + i * 2)) & 3;
+        if toe_roll < 3 {
+            let (toe_shape, toe_orient) = if toe_roll == 0 {
+                (BlockShape::Stair, stair_orient)
+            } else {
+                (BlockShape::Slab, 0)
+            };
+            w.set_log_shaped(rx + dx * 2, ry, rz + dz * 2, bark, toe_shape, toe_orient);
+        }
+    }
+}
+
+/// Stamps mid-trunk horizontal boughs + secondary foliage layers partway up tall trees.
+fn stamp_mid_trunk_boughs(
+    w: &mut ChunkWriter,
+    rx: i32,
+    mid_y: i32,
+    rz: i32,
+    log: Voxel,
+    leaves: Voxel,
+    bx: i32,
+    bz: i32,
+    h: u32,
+) {
+    stamp_horizontal_branch(w, rx, mid_y, rz, bx, 0, 2, log);
+    stamp_leaf_cloud(w, rx + bx * 2, mid_y + 1, rz, 2.5, 1.6, 2.5, leaves, h ^ 0x3A3);
+    if ((h >> 17) & 1) == 0 {
+        stamp_horizontal_branch(w, rx, mid_y - 1, rz, 0, -bz, 2, log);
+        stamp_leaf_cloud(w, rx, mid_y, rz - bz * 2, 2.4, 1.5, 2.4, leaves, h ^ 0x7B7);
+    }
+}
+
+/// Places rare Bird Nests resting atop outer canopy branches and Bee Nests hanging below foliage.
+fn maybe_stamp_tree_nests(
+    w: &mut ChunkWriter,
+    rx: i32,
+    canopy_y: i32,
+    rz: i32,
+    allow_bee: bool,
+    h: u32,
+) {
+    // ~11% chance for a BirdNest resting on top of an exposed leaf/log surface
+    if (h ^ 0xB18D).is_multiple_of(9) {
+        for attempt in 0..4 {
+            let ah = hash_tree_cell(rx + attempt * 5, rz - attempt * 3, h ^ 0xB18D);
+            let dx = if (ah & 1) == 0 { 2 } else { -2 };
+            let dz = if ((ah >> 1) & 1) == 0 { 1 } else { -1 };
+            let nx = rx + dx;
+            let nz = rz + dz;
+            let lx = nx - w.origin.x;
+            let lz = nz - w.origin.z;
+            if !(0..CHUNK_SIZE as i32).contains(&lx) || !(0..CHUNK_SIZE as i32).contains(&lz) {
+                continue;
+            }
+            for dy in (0..=3).rev() {
+                let ny = canopy_y + dy;
+                let ly = ny - w.origin.y;
+                if !(1..CHUNK_SIZE as i32).contains(&ly) {
+                    continue;
+                }
+                let idx = chunk_idx(lx as usize, ly as usize, lz as usize);
+                let below = chunk_idx(lx as usize, (ly - 1) as usize, lz as usize);
+                if w.voxels[idx].is_empty() && !w.voxels[below].is_empty() {
+                    w.set_shaped(nx, ny, nz, Voxel::BirdNest, BlockShape::Nest, 0);
+                    return;
+                }
+            }
+        }
+    }
+
+    // ~16% chance for a BeeNest hanging underneath foliage next to the trunk (any tree species)
+    if allow_bee && (hash_tree_cell(rx, rz, h ^ 0xBEE5) % 100) < 16 {
+        const COLS: [(i32, i32); 8] = [
+            (1, 1),
+            (-1, 1),
+            (1, -1),
+            (-1, -1),
+            (2, 0),
+            (-2, 0),
+            (0, 2),
+            (0, -2),
+        ];
+        let start = (h.rotate_right(9) % 8) as usize;
+        for attempt in 0..4usize {
+            let (dx, dz) = COLS[(start + attempt * 3) % 8];
+            let nx = rx + dx;
+            let nz = rz + dz;
+            let lx = nx - w.origin.x;
+            let lz = nz - w.origin.z;
+            if !(0..CHUNK_SIZE as i32).contains(&lx) || !(0..CHUNK_SIZE as i32).contains(&lz) {
+                continue;
+            }
+            // Scan upward for the lowest empty cell directly beneath a leaf/log voxel
+            for dy in -6..=3 {
+                let ny = canopy_y + dy;
+                let ly = ny - w.origin.y;
+                if !(1..(CHUNK_SIZE as i32 - 1)).contains(&ly) {
+                    continue;
+                }
+                let idx = chunk_idx(lx as usize, ly as usize, lz as usize);
+                let above = chunk_idx(lx as usize, (ly + 1) as usize, lz as usize);
+                let below = chunk_idx(lx as usize, (ly - 1) as usize, lz as usize);
+                if w.voxels[idx].is_empty()
+                    && !w.voxels[above].is_empty()
+                    && w.voxels[below].is_empty()
+                {
+                    w.set_leaf(nx, ny, nz, Voxel::BeeNest);
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// Stamps a massive Minecraft-style 2x2 solid trunk anchored into the subsoil with flared buttress roots.
+#[allow(clippy::too_many_arguments)]
+fn stamp_giant_2x2_trunk(
+    w: &mut ChunkWriter,
+    rx: i32,
+    ry: i32,
+    rz: i32,
+    height: i32,
+    log: Voxel,
+    bark: Voxel,
+    h: u32,
+) {
+    for &(ox, oz) in &[(0, 0), (1, 0), (0, 1), (1, 1)] {
+        for d in 1..=2 {
+            w.replace_ground(rx + ox, ry - d, rz + oz, bark);
+        }
+        for dy in 0..height {
+            w.set_log(rx + ox, ry + dy, rz + oz, log);
+        }
+    }
+
+    // Perimeter buttress roots & basal knee slabs around the 2x2 trunk
+    const PERIMETER: [(i32, i32, u8); 8] = [
+        (-1, 0, 0),
+        (-1, 1, 0),
+        (2, 0, 1),
+        (2, 1, 1),
+        (0, -1, 2),
+        (1, -1, 2),
+        (0, 2, 3),
+        (1, 2, 3),
+    ];
+    for (i, &(dx, dz, stair_orient)) in PERIMETER.iter().enumerate() {
+        let r = (h >> ((i * 3) % 28)) & 3;
+        if r == 0 || r == 1 {
+            w.replace_ground(rx + dx, ry - 1, rz + dz, bark);
+            w.set_log_shaped(rx + dx, ry, rz + dz, bark, BlockShape::Stair, stair_orient);
+        } else if r == 2 {
+            w.replace_ground(rx + dx, ry - 1, rz + dz, bark);
+            w.set_log_shaped(rx + dx, ry, rz + dz, bark, BlockShape::Slab, 0);
+        }
+    }
+}
+
+/// Hangs vertical vine/moss curtains (`CrossBillboard` ceiling-anchored) under forest & swamp canopies.
+#[allow(clippy::too_many_arguments)]
+fn stamp_hanging_vines(
+    w: &mut ChunkWriter,
+    cx: i32,
+    top_y: i32,
+    cz: i32,
+    radius: i32,
+    vine: Voxel,
+    density_mod: u32,
+    max_drop: i32,
+    h: u32,
+) {
+    let r2_max = radius * radius;
+    let r2_min = (radius - 2).max(1) * (radius - 2).max(1);
+    for dz in -radius..=radius {
+        for dx in -radius..=radius {
+            let d2 = dx * dx + dz * dz;
+            if d2 < r2_min || d2 > r2_max {
+                continue;
+            }
+            let vh = hash_tree_cell(cx + dx * 7, cz + dz * 11, h ^ 0x51A3);
+            if !(vh % density_mod).is_zero() {
+                continue;
+            }
+            let drop = 2 + ((vh >> 6) % max_drop.max(1) as u32) as i32;
+            for dd in 0..drop {
+                w.set_leaf_shaped(
+                    cx + dx,
+                    top_y - dd,
+                    cz + dz,
+                    vine,
+                    BlockShape::CrossBillboard,
+                    1,
+                );
+            }
+        }
+    }
+}
+
+trait IsZeroExt {
+    fn is_zero(self) -> bool;
+}
+impl IsZeroExt for u32 {
+    #[inline(always)]
+    fn is_zero(self) -> bool {
+        self == 0
+    }
+}
+
+fn stamp_tree(
+    w: &mut ChunkWriter,
+    rx: i32,
+    ry: i32,
+    rz: i32,
+    archetype: TreeArchetype,
+    water_depth: i32,
+    h: u32,
+) {
+    // 0..=9 size selector so forests mix slender columns, 1x1, medium vertical-slab, and 2x2 giants
+    let size_roll = (h >> 26) % 10;
 
     match archetype {
         TreeArchetype::Oak => {
-            if is_slender {
+            if size_roll < 2 {
+                // Slender young Oak (Column trunk)
                 let height = 6 + ((h >> 16) % 2) as i32;
                 for dy in 0..height {
                     w.set_log_shaped(rx, ry + dy, rz, Voxel::OakLog, BlockShape::Column, 0);
@@ -2185,28 +2767,18 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                     Voxel::OakLeaves,
                     h ^ 0x123,
                 );
-            } else {
+            } else if size_roll < 6 {
+                // Standard 1x1 Oak
                 let height = 7 + ((h >> 16) % 3) as i32;
                 stamp_buttress_roots(w, rx, ry, rz, Voxel::OakWood, h);
                 for dy in 0..height {
                     w.set_log(rx, ry + dy, rz, Voxel::OakLog);
                 }
-                // Horizontal centered-column branches (both X and Z axes) using OakLog
                 let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
                 let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
                 stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 2, Voxel::OakLog);
                 stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, bz, 2, Voxel::OakLog);
-                stamp_leaf_cloud(
-                    w,
-                    rx,
-                    ry + height + 1,
-                    rz,
-                    3.2,
-                    2.3,
-                    3.2,
-                    Voxel::OakLeaves,
-                    h,
-                );
+                stamp_leaf_cloud(w, rx, ry + height + 1, rz, 3.2, 2.3, 3.2, Voxel::OakLeaves, h);
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 2,
@@ -2229,61 +2801,171 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                     Voxel::OakLeaves,
                     h ^ 0x779,
                 );
+            } else if size_roll < 8 {
+                // Medium Vertical-Slab Oak
+                let height = 9 + ((h >> 16) % 3) as i32;
+                stamp_medium_slab_trunk(w, rx, ry, rz, height, Voxel::OakLog, Voxel::OakWood, h);
+                let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
+                let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
+                stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 3, Voxel::OakLog);
+                stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, bz, 3, Voxel::OakLog);
+                stamp_leaf_cloud(w, rx, ry + height + 1, rz, 3.9, 2.6, 3.9, Voxel::OakLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx + bx * 2,
+                    ry + height - 1,
+                    rz + bz,
+                    3.0,
+                    2.0,
+                    3.0,
+                    Voxel::OakLeaves,
+                    h ^ 0x441,
+                );
+                stamp_leaf_cloud(
+                    w,
+                    rx - bx,
+                    ry + height - 2,
+                    rz + bz * 2,
+                    2.8,
+                    2.0,
+                    2.8,
+                    Voxel::OakLeaves,
+                    h ^ 0x883,
+                );
+            } else {
+                // Ancient Giant 2x2 Oak
+                let height = 11 + ((h >> 16) % 4) as i32;
+                stamp_giant_2x2_trunk(w, rx, ry, rz, height, Voxel::OakLog, Voxel::OakWood, h);
+                let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
+                let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
+                stamp_horizontal_branch(w, rx + 1, ry + height - 2, rz, 1, 0, 3, Voxel::OakLog);
+                stamp_horizontal_branch(w, rx, ry + height - 3, rz + 1, -1, 0, 3, Voxel::OakLog);
+                stamp_horizontal_branch(w, rx, ry + height - 2, rz + 1, 0, 1, 3, Voxel::OakLog);
+                stamp_horizontal_branch(w, rx + 1, ry + height - 3, rz, 0, -1, 3, Voxel::OakLog);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + height + 1,
+                    rz,
+                    4.8,
+                    3.0,
+                    4.8,
+                    Voxel::OakLeaves,
+                    h,
+                );
+                stamp_leaf_cloud(
+                    w,
+                    rx + bx * 3,
+                    ry + height - 1,
+                    rz + bz,
+                    3.3,
+                    2.2,
+                    3.3,
+                    Voxel::OakLeaves,
+                    h ^ 0x51A,
+                );
+                stamp_leaf_cloud(
+                    w,
+                    rx - bx,
+                    ry + height - 1,
+                    rz - bz * 3,
+                    3.2,
+                    2.2,
+                    3.2,
+                    Voxel::OakLeaves,
+                    h ^ 0x92B,
+                );
+                stamp_mid_trunk_boughs(
+                    w,
+                    rx,
+                    ry + height / 2 + 1,
+                    rz,
+                    Voxel::OakLog,
+                    Voxel::OakLeaves,
+                    bx,
+                    bz,
+                    h,
+                );
+                maybe_stamp_tree_nests(w, rx, ry + height - 1, rz, true, h);
             }
+            maybe_stamp_tree_nests(w, rx, ry + 8, rz, true, h);
         }
         TreeArchetype::Birch => {
-            let height = 7 + ((h >> 16) % 4) as i32;
-            let trunk_shape = if is_slender {
-                BlockShape::Column
+            let height = if size_roll >= 8 {
+                10 + ((h >> 16) % 3) as i32
             } else {
-                BlockShape::Full
+                7 + ((h >> 16) % 4) as i32
             };
-            for dy in 0..height {
-                w.set_log_shaped(rx, ry + dy, rz, Voxel::BirchLog, trunk_shape, 0);
+            if size_roll < 3 {
+                for dy in 0..height {
+                    w.set_log_shaped(rx, ry + dy, rz, Voxel::BirchLog, BlockShape::Column, 0);
+                }
+            } else if size_roll < 8 {
+                for dy in 0..height {
+                    w.set_log(rx, ry + dy, rz, Voxel::BirchLog);
+                }
+            } else {
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    Voxel::BirchLog,
+                    Voxel::BirchWood,
+                    h,
+                );
             }
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, 0, bz, 1, Voxel::BirchLog);
-            stamp_leaf_cloud(
-                w,
-                rx,
-                ry + height - 1,
-                rz,
-                2.6,
-                2.4,
-                2.6,
-                Voxel::BirchLeaves,
-                h,
-            );
+            let cr = if size_roll >= 8 { 3.2 } else { 2.6 };
+            stamp_leaf_cloud(w, rx, ry + height - 1, rz, cr, 2.4, cr, Voxel::BirchLeaves, h);
             stamp_leaf_cloud(
                 w,
                 rx,
                 ry + height + 1,
                 rz,
-                1.8,
-                1.8,
-                1.8,
+                cr * 0.72,
+                1.9,
+                cr * 0.72,
                 Voxel::BirchLeaves,
                 h ^ 0x412,
             );
+            maybe_stamp_tree_nests(w, rx, ry + height - 1, rz, true, h);
         }
         TreeArchetype::Maple(leaves) => {
-            let height = 7 + ((h >> 16) % 3) as i32;
-            if !is_slender {
-                stamp_buttress_roots(w, rx, ry, rz, Voxel::MapleWood, h);
-            }
-            let trunk_shape = if is_slender {
-                BlockShape::Column
+            let height = if size_roll >= 8 {
+                9 + ((h >> 16) % 3) as i32
             } else {
-                BlockShape::Full
+                7 + ((h >> 16) % 3) as i32
             };
-            for dy in 0..height {
-                w.set_log_shaped(rx, ry + dy, rz, Voxel::MapleLog, trunk_shape, 0);
+            if size_roll < 3 {
+                for dy in 0..height {
+                    w.set_log_shaped(rx, ry + dy, rz, Voxel::MapleLog, BlockShape::Column, 0);
+                }
+            } else if size_roll < 8 {
+                stamp_buttress_roots(w, rx, ry, rz, Voxel::MapleWood, h);
+                for dy in 0..height {
+                    w.set_log(rx, ry + dy, rz, Voxel::MapleLog);
+                }
+            } else {
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    Voxel::MapleLog,
+                    Voxel::MapleWood,
+                    h,
+                );
             }
             let dx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
             let dz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, dx, 0, 2, Voxel::MapleLog);
             stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, -dz, 2, Voxel::MapleLog);
-            stamp_leaf_cloud(w, rx, ry + height + 1, rz, 3.0, 2.2, 3.0, leaves, h);
+            let cr = if size_roll >= 8 { 3.6 } else { 3.0 };
+            stamp_leaf_cloud(w, rx, ry + height + 1, rz, cr, 2.3, cr, leaves, h);
             stamp_leaf_cloud(
                 w,
                 rx + dx * 2,
@@ -2306,12 +2988,13 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                 leaves,
                 h ^ 0x555,
             );
+            maybe_stamp_tree_nests(w, rx, ry + height - 1, rz, true, h);
         }
         TreeArchetype::Cherry => {
             let height = 6 + ((h >> 16) % 3) as i32;
             let lean_x = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
             let lean_z = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
-            if !is_slender {
+            if size_roll >= 3 {
                 stamp_buttress_roots(w, rx, ry, rz, Voxel::CherryWood, h);
             }
             let (up_st, inv_st) = curve_stair_orientations(lean_x, 0);
@@ -2358,27 +3041,106 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                 Voxel::CherryLeaves,
                 h ^ 0x919,
             );
+            maybe_stamp_tree_nests(w, tx, ry + height - 1, rz, true, h);
         }
         TreeArchetype::Pine => {
-            let height = 10 + ((h >> 16) % 5) as i32;
-            let trunk_shape = if is_slender {
-                BlockShape::Column
-            } else {
+            if size_roll < 2 {
+                // Slender alpine conifer (Column)
+                let height = 9 + ((h >> 16) % 4) as i32;
+                stamp_conifer(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    3,
+                    BlockShape::Column,
+                    Voxel::PineLog,
+                    Voxel::PineLeaves,
+                    h,
+                );
+            } else if size_roll < 6 {
+                // Standard 1x1 Pine
+                let height = 11 + ((h >> 16) % 4) as i32;
                 stamp_buttress_roots(w, rx, ry, rz, Voxel::PineWood, h);
-                BlockShape::Full
-            };
-            stamp_conifer(
-                w,
-                rx,
-                ry,
-                rz,
-                height,
-                3,
-                trunk_shape,
-                Voxel::PineLog,
-                Voxel::PineLeaves,
-                h,
-            );
+                stamp_conifer(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    3,
+                    BlockShape::Full,
+                    Voxel::PineLog,
+                    Voxel::PineLeaves,
+                    h,
+                );
+            } else if size_roll < 8 {
+                // Medium Vertical-Slab Pine (tall conifer)
+                let height = 14 + ((h >> 16) % 4) as i32;
+                stamp_conifer(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    4,
+                    BlockShape::Full,
+                    Voxel::PineLog,
+                    Voxel::PineLeaves,
+                    h,
+                );
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height - 2,
+                    Voxel::PineLog,
+                    Voxel::PineWood,
+                    h,
+                );
+            } else {
+                // Giant 2x2 Towering Pine
+                let height = 17 + ((h >> 16) % 5) as i32;
+                stamp_giant_2x2_trunk(w, rx, ry, rz, height, Voxel::PineLog, Voxel::PineWood, h);
+                let canopy_start = 5;
+                let canopy_h = (height - canopy_start).max(1);
+                let max_r = 5.2f32;
+                for dy in canopy_start..=height + 2 {
+                    let progress = (dy - canopy_start) as f32 / canopy_h as f32;
+                    let wave = match (dy - canopy_start) % 3 {
+                        0 => 1.0,
+                        1 => 0.78,
+                        _ => 0.56,
+                    };
+                    let r = ((1.08 - progress * 0.85) * max_r * wave).max(1.1);
+                    let r_i = r.ceil() as i32;
+                    let r2 = r * r;
+                    for dz in -r_i..=r_i {
+                        for dx in -r_i..=r_i {
+                            let d2 = ((dx as f32 - 0.5).powi(2)) + ((dz as f32 - 0.5).powi(2));
+                            if d2 > r2 + 0.35 {
+                                continue;
+                            }
+                            if d2 > r2 * 0.65 {
+                                w.set_leaf_shaped(
+                                    rx + dx,
+                                    ry + dy,
+                                    rz + dz,
+                                    Voxel::PineLeaves,
+                                    BlockShape::Slab,
+                                    if (dy - canopy_start) % 3 == 0 { 1 } else { 0 },
+                                );
+                            } else {
+                                w.set_leaf(rx + dx, ry + dy, rz + dz, Voxel::PineLeaves);
+                            }
+                        }
+                    }
+                }
+                w.set_leaf(rx, ry + height + 3, rz, Voxel::PineLeaves);
+                w.set_leaf(rx + 1, ry + height + 3, rz + 1, Voxel::PineLeaves);
+            }
         }
         TreeArchetype::Acacia => {
             let height = 6 + ((h >> 16) % 3) as i32;
@@ -2568,48 +3330,136 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
             }
         }
         TreeArchetype::Mahogany => {
-            let height = 9 + ((h >> 16) % 5) as i32;
-            stamp_buttress_roots(w, rx, ry, rz, Voxel::MahoganyWood, h);
-            for dy in 0..height {
-                w.set_log(rx, ry + dy, rz, Voxel::MahoganyLog);
-            }
             let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
-            stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 2, Voxel::MahoganyLog);
-            stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, bz, 2, Voxel::MahoganyLog);
-            stamp_leaf_cloud(
-                w,
-                rx,
-                ry + height + 1,
-                rz,
-                3.8,
-                2.2,
-                3.8,
-                Voxel::MahoganyLeaves,
-                h,
-            );
-            stamp_leaf_cloud(
-                w,
-                rx + bx * 2,
-                ry + height - 1,
-                rz,
-                2.8,
-                1.8,
-                2.8,
-                Voxel::MahoganyLeaves,
-                h ^ 0x101,
-            );
-            stamp_leaf_cloud(
-                w,
-                rx,
-                ry + height - 1,
-                rz + bz * 2,
-                2.8,
-                1.8,
-                2.8,
-                Voxel::MahoganyLeaves,
-                h ^ 0x202,
-            );
+            let height = if size_roll >= 7 {
+                // Giant 2x2 emergent rainforest Mahogany
+                let th = 14 + ((h >> 16) % 5) as i32;
+                stamp_giant_2x2_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    th,
+                    Voxel::MahoganyLog,
+                    Voxel::MahoganyWood,
+                    h,
+                );
+                stamp_horizontal_branch(w, rx + 1, ry + th - 2, rz, 1, 0, 3, Voxel::MahoganyLog);
+                stamp_horizontal_branch(w, rx, ry + th - 3, rz + 1, -1, 0, 3, Voxel::MahoganyLog);
+                stamp_horizontal_branch(w, rx, ry + th - 2, rz + 1, 0, 1, 3, Voxel::MahoganyLog);
+                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 5.0, 2.8, 5.0, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx + bx * 3,
+                    ry + th - 1,
+                    rz + bz,
+                    3.4,
+                    2.1,
+                    3.4,
+                    Voxel::MahoganyLeaves,
+                    h ^ 0x101,
+                );
+                stamp_leaf_cloud(
+                    w,
+                    rx - bx,
+                    ry + th - 1,
+                    rz - bz * 3,
+                    3.3,
+                    2.0,
+                    3.3,
+                    Voxel::MahoganyLeaves,
+                    h ^ 0x202,
+                );
+                stamp_mid_trunk_boughs(
+                    w,
+                    rx,
+                    ry + th / 2 + 1,
+                    rz,
+                    Voxel::MahoganyLog,
+                    Voxel::MahoganyLeaves,
+                    bx,
+                    bz,
+                    h,
+                );
+                stamp_hanging_vines(w, rx, ry + th - 1, rz, 4, Voxel::VegeVines, 7, 4, h);
+                maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
+                th
+            } else if size_roll >= 3 {
+                // Medium Vertical-Slab Mahogany
+                let th = 11 + ((h >> 16) % 4) as i32;
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    th,
+                    Voxel::MahoganyLog,
+                    Voxel::MahoganyWood,
+                    h,
+                );
+                stamp_horizontal_branch(w, rx, ry + th - 2, rz, bx, 0, 2, Voxel::MahoganyLog);
+                stamp_horizontal_branch(w, rx, ry + th - 3, rz, 0, bz, 2, Voxel::MahoganyLog);
+                stamp_mid_trunk_boughs(
+                    w,
+                    rx,
+                    ry + th / 2,
+                    rz,
+                    Voxel::MahoganyLog,
+                    Voxel::MahoganyLeaves,
+                    bx,
+                    bz,
+                    h,
+                );
+                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 4.2, 2.4, 4.2, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx + bx * 2,
+                    ry + th - 1,
+                    rz,
+                    3.0,
+                    1.9,
+                    3.0,
+                    Voxel::MahoganyLeaves,
+                    h ^ 0x101,
+                );
+                stamp_hanging_vines(w, rx, ry + th - 1, rz, 3, Voxel::VegeVines, 8, 3, h);
+                maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
+                th
+            } else {
+                // Standard 1x1 Mahogany
+                let th = 9 + ((h >> 16) % 4) as i32;
+                stamp_buttress_roots(w, rx, ry, rz, Voxel::MahoganyWood, h);
+                for dy in 0..th {
+                    w.set_log(rx, ry + dy, rz, Voxel::MahoganyLog);
+                }
+                stamp_horizontal_branch(w, rx, ry + th - 2, rz, bx, 0, 2, Voxel::MahoganyLog);
+                stamp_horizontal_branch(w, rx, ry + th - 3, rz, 0, bz, 2, Voxel::MahoganyLog);
+                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 3.8, 2.2, 3.8, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx + bx * 2,
+                    ry + th - 1,
+                    rz,
+                    2.8,
+                    1.8,
+                    2.8,
+                    Voxel::MahoganyLeaves,
+                    h ^ 0x101,
+                );
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + th - 1,
+                    rz + bz * 2,
+                    2.8,
+                    1.8,
+                    2.8,
+                    Voxel::MahoganyLeaves,
+                    h ^ 0x202,
+                );
+                th
+            };
 
             // Lateral Cocoa Pods attached directly to the Mahogany trunk
             const SIDES: [(i32, i32, u8); 4] = [(0, 1, 0), (-1, 0, 1), (0, -1, 2), (1, 0, 3)];
@@ -2632,21 +3482,34 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
             }
         }
         TreeArchetype::Willow => {
-            let height = 7 + ((h >> 16) % 3) as i32;
-            stamp_buttress_roots(w, rx, ry, rz, Voxel::WillowWood, h);
-            for dy in 0..height {
-                w.set_log(rx, ry + dy, rz, Voxel::WillowLog);
+            let height = 7 + water_depth + ((h >> 16) % 3) as i32;
+            if size_roll >= 6 {
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    ry,
+                    rz,
+                    height,
+                    Voxel::WillowLog,
+                    Voxel::WillowWood,
+                    h,
+                );
+            } else {
+                stamp_buttress_roots(w, rx, ry, rz, Voxel::WillowWood, h);
+                for dy in 0..height {
+                    w.set_log(rx, ry + dy, rz, Voxel::WillowLog);
+                }
             }
             let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 2, Voxel::WillowLog);
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, 0, bz, 2, Voxel::WillowLog);
             let cy = ry + height;
-            stamp_leaf_cloud(w, rx, cy + 1, rz, 3.6, 2.2, 3.6, Voxel::WillowLeaves, h);
+            stamp_leaf_cloud(w, rx, cy + 1, rz, 3.8, 2.3, 3.8, Voxel::WillowLeaves, h);
             for dz in -4..=4 {
                 for dx in -4..=4 {
                     let d2 = dx * dx + dz * dz;
-                    if (9..=15).contains(&d2) && ((dx * 7 + dz * 13 + h as i32) & 1) == 0 {
+                    if (9..=16).contains(&d2) && ((dx * 7 + dz * 13 + h as i32) & 1) == 0 {
                         let drop = 2 + ((dx.abs() + dz.abs() + h as i32) % 3);
                         for dd in 0..drop {
                             w.set_leaf(rx + dx, cy - dd, rz + dz, Voxel::WillowLeaves);
@@ -2654,53 +3517,167 @@ fn stamp_tree(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, archetype: TreeArc
                     }
                 }
             }
+            stamp_hanging_vines(w, rx, cy - 1, rz, 3, Voxel::VegeVines, 9, 3, h);
+            maybe_stamp_tree_nests(w, rx, cy - 1, rz, false, h);
         }
         TreeArchetype::Mangrove => {
-            let height = 7 + ((h >> 16) % 3) as i32;
-            for &(dx, dz, orient) in &[(-1, 0, 0u8), (1, 0, 1), (0, -1, 2), (0, 1, 3)] {
+            // Authentic sprawling Mangrove stilt-root cage descending through water into swamp mud
+            let cage_h = 2 + water_depth + ((h >> 15) & 1) as i32;
+            let trunk_h = 6 + ((h >> 16) % 4) as i32;
+            let top_y = ry + cage_h + trunk_h;
+
+            // Cardinal arched prop roots (`MangroveRoots`) + outer vertical legs plunging into floor
+            for &(dx, dz, orient) in &[(-1i32, 0i32, 0u8), (1, 0, 1), (0, -1, 2), (0, 1, 3)] {
+                let outer_r = if ((h >> (8 + dx.abs() + dz.abs() * 2)) & 1) == 0 {
+                    2
+                } else {
+                    1
+                };
+                // Plunge root leg 2 blocks below ry so it anchors deep in underwater mud
+                for root_y in (ry - 2)..(ry + cage_h) {
+                    w.set_log(rx + dx * outer_r, root_y, rz + dz * outer_r, Voxel::MangroveRoots);
+                }
+                if outer_r == 2 {
+                    w.set_log(
+                        rx + dx,
+                        ry + cage_h - 1,
+                        rz + dz,
+                        Voxel::MangroveRoots,
+                    );
+                }
                 w.set_log_shaped(
                     rx + dx,
-                    ry,
-                    rz + dz,
-                    Voxel::MangroveLog,
-                    BlockShape::Column,
-                    0,
-                );
-                w.set_log_shaped(
-                    rx + dx,
-                    ry + 1,
-                    rz + dz,
-                    Voxel::MangroveLog,
-                    BlockShape::Column,
-                    0,
-                );
-                w.set_log_shaped(
-                    rx + dx,
-                    ry + 2,
+                    ry + cage_h,
                     rz + dz,
                     Voxel::MangroveWood,
                     BlockShape::Stair,
                     orient,
                 );
             }
-            for dy in 2..height {
-                w.set_log(rx, ry + dy, rz, Voxel::MangroveLog);
+            // Diagonal tangled stilt roots for extra swamp fullness
+            for (i, &(dx, dz)) in [(1, 1), (-1, 1), (1, -1), (-1, -1)].iter().enumerate() {
+                if (h >> (12 + i * 2)).is_multiple_of(2) {
+                    let leg_top = ry + (cage_h - 1).max(1);
+                    for root_y in (ry - 1)..=leg_top {
+                        w.set_log(rx + dx, root_y, rz + dz, Voxel::MangroveRoots);
+                    }
+                }
             }
+
+            let trunk_start = ry + cage_h;
+            if size_roll >= 6 {
+                stamp_medium_slab_trunk(
+                    w,
+                    rx,
+                    trunk_start,
+                    rz,
+                    trunk_h,
+                    Voxel::MangroveLog,
+                    Voxel::MangroveWood,
+                    h,
+                );
+            } else {
+                for y in trunk_start..top_y {
+                    w.set_log(rx, y, rz, Voxel::MangroveLog);
+                }
+            }
+
+            let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
+            let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
+            stamp_horizontal_branch(w, rx, top_y - 2, rz, bx, 0, 2, Voxel::MangroveLog);
+            stamp_horizontal_branch(w, rx, top_y - 3, rz, 0, bz, 2, Voxel::MangroveLog);
+            stamp_leaf_cloud(w, rx, top_y + 1, rz, 4.0, 2.3, 4.0, Voxel::MangroveLeaves, h);
+            stamp_leaf_cloud(
+                w,
+                rx + bx * 2,
+                top_y,
+                rz + bz,
+                2.8,
+                1.8,
+                2.8,
+                Voxel::MangroveLeaves,
+                h ^ 0x3A1,
+            );
+            stamp_hanging_vines(w, rx, top_y - 1, rz, 3, Voxel::VegeVines, 7, 3, h);
+        }
+        TreeArchetype::Yew => {
+            // Mirkwood-style towering, ancient dark Yew trees with broad interlocking canopies
+            let is_giant = size_roll >= 5; // 50% Giant 2x2, 50% Medium Vertical-Slab
+            let height = if is_giant {
+                13 + ((h >> 16) % 5) as i32
+            } else {
+                11 + ((h >> 16) % 4) as i32
+            };
+            if is_giant {
+                stamp_giant_2x2_trunk(w, rx, ry, rz, height, Voxel::YewLog, Voxel::YewWood, h);
+            } else {
+                stamp_medium_slab_trunk(w, rx, ry, rz, height, Voxel::YewLog, Voxel::YewWood, h);
+            }
+
+            let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
+            let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
+            stamp_horizontal_branch(w, rx, ry + height - 3, rz, bx, 0, 3, Voxel::YewLog);
+            stamp_horizontal_branch(w, rx, ry + height - 3, rz, -bx, 0, 2, Voxel::YewLog);
+            stamp_horizontal_branch(w, rx, ry + height - 4, rz, 0, bz, 3, Voxel::YewLog);
+            stamp_horizontal_branch(w, rx, ry + height - 4, rz, 0, -bz, 2, Voxel::YewLog);
+
+            // Broad shaded overarching Yew canopy roof
+            let cr = if is_giant { 5.4 } else { 4.6 };
+            stamp_leaf_cloud(w, rx, ry + height, rz, cr, 2.8, cr, Voxel::YewLeaves, h);
+            stamp_leaf_cloud(
+                w,
+                rx + bx * 3,
+                ry + height - 1,
+                rz + bz * 2,
+                3.6,
+                2.2,
+                3.6,
+                Voxel::YewLeaves,
+                h ^ 0x1337,
+            );
+            stamp_leaf_cloud(
+                w,
+                rx - bx * 2,
+                ry + height - 1,
+                rz - bz * 3,
+                3.6,
+                2.2,
+                3.6,
+                Voxel::YewLeaves,
+                h ^ 0x4242,
+            );
             stamp_leaf_cloud(
                 w,
                 rx,
-                ry + height + 1,
+                ry + height + 2,
                 rz,
                 3.4,
-                2.2,
+                1.8,
                 3.4,
-                Voxel::MangroveLeaves,
-                h,
+                Voxel::YewLeaves,
+                h ^ 0x7777,
             );
+            // Dangling Mirkwood moss & vines beneath canopy edges
+            stamp_hanging_vines(w, rx, ry + height - 2, rz, 4, Voxel::VegeHangingMoss, 7, 4, h);
+            stamp_hanging_vines(w, rx, ry + height - 2, rz, 5, Voxel::VegeVines, 10, 3, h ^ 0x99);
+            if is_giant {
+                stamp_mid_trunk_boughs(
+                    w,
+                    rx,
+                    ry + height / 2 + 1,
+                    rz,
+                    Voxel::YewLog,
+                    Voxel::YewLeaves,
+                    bx,
+                    bz,
+                    h,
+                );
+            }
+            maybe_stamp_tree_nests(w, rx, ry + height - 2, rz, false, h);
         }
         TreeArchetype::Charred => {
             let height = 4 + ((h >> 16) % 4) as i32;
-            let trunk_shape = if is_slender {
+            let trunk_shape = if size_roll < 4 {
                 BlockShape::Column
             } else {
                 BlockShape::Full
@@ -3190,10 +4167,21 @@ where
             let col = column_at(root_x, root_z);
             let root_y = col.terrain_height;
 
+            let in_swamp_water = matches!(
+                col.biome,
+                BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
+            );
+            let max_water_depth = if col.biome == BiomeType::Mudflats { 1 } else { 3 };
+            let water_depth = col.water_level.map(|wl| (wl - root_y).max(0)).unwrap_or(0);
+            let blocked_by_water = match col.water_level {
+                Some(wl) if root_y <= wl => !(in_swamp_water && water_depth <= max_water_depth),
+                _ => false,
+            };
+
             if col.is_cliff
                 || col.is_river
                 || col.surface_shape != BlockShape::Full
-                || col.water_level.is_some_and(|wl| root_y <= wl)
+                || blocked_by_water
             {
                 continue;
             }
@@ -3272,11 +4260,19 @@ where
                     false,
                 ),
                 TreeArchetype::Mangrove => (
-                    7.0,
-                    3.4,
+                    7.5 + water_depth as f32,
                     4.0,
+                    4.2,
                     Voxel::MangroveWood,
                     Some(Voxel::MangroveLeaves),
+                    false,
+                ),
+                TreeArchetype::Yew => (
+                    14.5,
+                    5.0,
+                    6.0,
+                    Voxel::YewWood,
+                    Some(Voxel::YewLeaves),
                     false,
                 ),
                 TreeArchetype::Charred => (5.0, 0.0, 0.0, Voxel::TreeCharredBark, None, false),

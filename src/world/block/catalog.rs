@@ -67,6 +67,7 @@ impl Voxel {
             Self::PalmLog => Some("tree_palm_bark"),
             Self::PineLog => Some("tree_pine_bark"),
             Self::WillowLog => Some("tree_willow_bark"),
+            Self::YewLog => Some("tree_yew_bark"),
             Self::BambooStalk => Some("tree_bamboo_stalk"),
             Self::MelonBlock | Self::WildMelon => Some("crops_melon_side"),
             Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_side"),
@@ -113,6 +114,7 @@ impl Voxel {
             Self::PalmLog => Some("tree_palm_log"),
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
+            Self::YewLog => Some("tree_yew_log"),
 
             Self::GeothermalVent => Some("aqua_geothermal_vent_top"),
             Self::TreeCharredLog => Some("tree_charred_log"),
@@ -156,6 +158,7 @@ impl Voxel {
             Self::PalmLog => Some("tree_palm_log"),
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
+            Self::YewLog => Some("tree_yew_log"),
 
             Self::GeothermalVent => Some("aqua_geothermal_vent_bot"),
             Self::VegeCactus => Some("vege_cactus_bottom"),
@@ -214,8 +217,7 @@ impl Voxel {
             | Self::MossyCobbledGabbro
             | Self::MossyCobbledGranite
             | Self::MossyCobbledLimestone
-            | Self::MossyCobbledMarble
-            | Self::MossyCobbledSlate => Some("mossy_cobbled_overlay"),
+            | Self::MossyCobbledMarble => Some("mossy_cobbled_overlay"),
 
             _ => None,
         }
@@ -342,6 +344,7 @@ impl Voxel {
                     | Self::PalmLeaves
                     | Self::WillowLeaves
                     | Self::PineLeaves
+                    | Self::YewLeaves
                     | Self::WaterOccupied
                     | Self::LiquidWater
                     | Self::Grass
@@ -362,6 +365,7 @@ impl Voxel {
                 | Self::PalmLog
                 | Self::PineLog
                 | Self::WillowLog
+                | Self::YewLog
                 | Self::AcaciaWood
                 | Self::BirchWood
                 | Self::CherryWood
@@ -372,6 +376,7 @@ impl Voxel {
                 | Self::PalmWood
                 | Self::PineWood
                 | Self::WillowWood
+                | Self::YewWood
                 | Self::BoneBlock
                 | Self::TreeCharredLog
                 | Self::TreeCharredBark
@@ -384,7 +389,7 @@ impl Voxel {
     #[inline]
     pub const fn is_wood_block(self) -> bool {
         const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
-        const TREES_END: u16 = Voxel::WillowWood as u16;
+        const TREES_END: u16 = Voxel::YewWood as u16;
         let id = self as u16;
         (matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const())
             || matches!(
@@ -495,7 +500,6 @@ impl Voxel {
                 | Self::CobbledMagma
                 | Self::CobbledMantle
                 | Self::CobbledMarble
-                | Self::CobbledSlate
                 | Self::Gabbro
                 | Self::Granite
                 | Self::Limestone
@@ -510,8 +514,6 @@ impl Voxel {
                 | Self::MossyCobbledGranite
                 | Self::MossyCobbledLimestone
                 | Self::MossyCobbledMarble
-                | Self::MossyCobbledSlate
-                | Self::Slate
                 | Self::Obsidian
                 | Self::CaveCalcite
                 | Self::CaveKarst
@@ -547,7 +549,7 @@ impl Voxel {
         let id = self as u16;
 
         const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
-        const TREES_END: u16 = Voxel::WillowWood as u16;
+        const TREES_END: u16 = Voxel::YewWood as u16;
         if matches!(id, TREES_START..=TREES_END) {
             return NaturalRotationMode::None;
         }
@@ -576,7 +578,7 @@ impl Voxel {
         const SOILS_START: u16 = Voxel::CalicheCoarse as u16;
         const SOILS_END: u16 = Voxel::SnowBlock as u16;
         const ROCKS_START: u16 = Voxel::Andesite as u16;
-        const ROCKS_END: u16 = Voxel::Slate as u16;
+        const ROCKS_END: u16 = Voxel::MarblePebble as u16;
         const ORES_START: u16 = Voxel::GemDiamondRough as u16;
         const ORES_END: u16 = Voxel::OreUraniumRaw as u16;
         const CAVERNS_START: u16 = Voxel::CaveCalcite as u16;
@@ -636,6 +638,7 @@ impl Voxel {
             Self::MahoganyLeaves => [0.45, 1.00, 0.40, 1.0],
             Self::MangroveLeaves => [0.40, 0.95, 0.42, 1.0],
             Self::WillowLeaves => [0.52, 0.88, 0.48, 1.0],
+            Self::YewLeaves => [0.22, 0.48, 0.28, 1.0],
             Self::Grass => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
             s if s.is_tinted_flora() => [0.55, 0.94, 0.42, 1.0],
@@ -774,14 +777,6 @@ impl Voxel {
                 225, 228, 232, 255,
             ],
             Self::MossyCobbledMarble => [165, 182, 158, 255],
-            Self::Slate
-            | Self::CobbledSlate
-            | Self::SlateBricks
-            | Self::SlateRubble
-            | Self::SlatePebble => [
-                75, 82, 92, 255,
-            ],
-            Self::MossyCobbledSlate => [72, 92, 74, 255],
             Self::Mantle | Self::CobbledMantle => [22, 18, 28, 255],
             Self::Obsidian | Self::ObsidianSpike => [28, 22, 36, 255],
 
@@ -820,6 +815,8 @@ impl Voxel {
             Self::PinePlanks => [115, 85, 55, 255],
             Self::WillowLog | Self::WillowWood => [75, 70, 55, 255],
             Self::WillowPlanks => [120, 110, 75, 255],
+            Self::YewLog | Self::YewWood => [52, 40, 32, 255],
+            Self::YewPlanks => [110, 78, 52, 255],
             Self::TreeCharredLog
             | Self::TreeCharredBark
             | Self::TreeCharredLogLit
@@ -899,7 +896,8 @@ impl Voxel {
             | Self::OakLeavesDead
             | Self::PalmLeavesDead
             | Self::PineLeavesDead
-            | Self::WillowLeavesDead => [125, 95, 65, 255],
+            | Self::WillowLeavesDead
+            | Self::YewLeavesDead => [125, 95, 65, 255],
             Self::MapleLeavesOrange => [215, 105, 30, 255],
             Self::MapleLeavesRed => [195, 45, 35, 255],
             Self::MapleLeavesYellow => [220, 185, 40, 255],
@@ -912,7 +910,8 @@ impl Voxel {
             | Self::OakLeaves
             | Self::PalmLeaves
             | Self::PineLeaves
-            | Self::WillowLeaves => [75, 140, 45, 255],
+            | Self::WillowLeaves
+            | Self::YewLeaves => [75, 140, 45, 255],
 
             // Corals & Marine Flora
             Self::Coralstone | Self::Reefstone => [165, 130, 120, 255],

@@ -1722,7 +1722,6 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
                 | Voxel::MossyCobbledGranite
                 | Voxel::MossyCobbledLimestone
                 | Voxel::MossyCobbledMarble
-                | Voxel::MossyCobbledSlate
         ) {
             4
         } else if matches!(
@@ -1737,7 +1736,6 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
                 | Voxel::CobbledMagma
                 | Voxel::CobbledMantle
                 | Voxel::CobbledMarble
-                | Voxel::CobbledSlate
         ) {
             3
         } else {

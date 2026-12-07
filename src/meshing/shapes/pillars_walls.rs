@@ -29,10 +29,9 @@ pub fn mesh_column_cocoon(
     let col_orient = orientation % 7;
     let mut internal_cull = [false; 6]; // [+X, -X, +Y, -Y, +Z, -Z]
 
-    // Seamless perpendicular Column-to-Column connection:
-    // Extend centered columns by 0.25m to meet the flush face (0.25 / 0.75) of an adjacent
-    // perpendicular centered Column (e.g. horizontal branch meeting a vertical slender trunk,
-    // perpendicular horizontal beams meeting at a corner/T-junction, or vertical pillar meeting a beam).
+    // Seamless perpendicular Column-to-Column and Column-to-Vertical-Slab connection:
+    // Extend centered columns by 0.25m into perpendicular centered Columns, or 0.50m
+    // across air/gap to meet the face of a vertical Slab on the far side of the neighboring voxel.
     if shape == BlockShape::Column {
         let is_perp_col = |offset: IVec3, matches_orient: fn(u8) -> bool| -> bool {
             let npos = world_voxel + offset;
@@ -44,6 +43,20 @@ pub fn mesh_column_cocoon(
             }
             let (ns, no) = world.get_shape(npos);
             ns == BlockShape::Column && matches_orient(no % 7)
+        };
+        let is_far_vertical_slab = |offset: IVec3, far_orient: u8| -> bool {
+            let npos = world_voxel + offset;
+            if !world
+                .get_voxel(npos)
+                .is_some_and(|v| !v.is_empty() && !v.is_fluid())
+            {
+                return false;
+            }
+            if world.get_extra_slab(npos).is_some() {
+                return false;
+            }
+            let (ns, no) = world.get_shape(npos);
+            ns == BlockShape::Slab && no == far_orient
         };
 
         match col_orient {
@@ -59,24 +72,36 @@ pub fn mesh_column_cocoon(
                 }
             }
             5 => {
-                // Horizontal X-axis column: connect along +X/-X into vertical (0) or Z-horizontal (6) column
+                // Horizontal X-axis column: connect along +X/-X into vertical/Z columns or vertical trunk slabs
                 if is_perp_col(IVec3::X, |o| o == 0 || o == 6) {
                     box_a[1].x = 1.25;
+                    internal_cull[0] = true;
+                } else if is_far_vertical_slab(IVec3::X, 5) {
+                    box_a[1].x = 1.50;
                     internal_cull[0] = true;
                 }
                 if is_perp_col(IVec3::NEG_X, |o| o == 0 || o == 6) {
                     box_a[0].x = -0.25;
                     internal_cull[1] = true;
+                } else if is_far_vertical_slab(IVec3::NEG_X, 4) {
+                    box_a[0].x = -0.50;
+                    internal_cull[1] = true;
                 }
             }
             6 => {
-                // Horizontal Z-axis column: connect along +Z/-Z into vertical (0) or X-horizontal (5) column
+                // Horizontal Z-axis column: connect along +Z/-Z into vertical/X columns or vertical trunk slabs
                 if is_perp_col(IVec3::Z, |o| o == 0 || o == 5) {
                     box_a[1].z = 1.25;
+                    internal_cull[4] = true;
+                } else if is_far_vertical_slab(IVec3::Z, 3) {
+                    box_a[1].z = 1.50;
                     internal_cull[4] = true;
                 }
                 if is_perp_col(IVec3::NEG_Z, |o| o == 0 || o == 5) {
                     box_a[0].z = -0.25;
+                    internal_cull[5] = true;
+                } else if is_far_vertical_slab(IVec3::NEG_Z, 2) {
+                    box_a[0].z = -0.50;
                     internal_cull[5] = true;
                 }
             }

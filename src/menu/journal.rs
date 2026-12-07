@@ -1,7 +1,10 @@
 use std::collections::HashSet;
 
 use bevy::{
-    input::mouse::AccumulatedMouseScroll, picking::hover::Hovered, prelude::*, ui_widgets::Button,
+    input::mouse::AccumulatedMouseScroll,
+    picking::{Pickable, hover::Hovered},
+    prelude::*,
+    ui_widgets::Button,
 };
 
 use crate::{
@@ -59,6 +62,30 @@ impl JournalProgress {
     }
 }
 
+#[derive(Resource, Default)]
+pub struct BiomeDiscoveryBannerState {
+    pub active: Option<(BiomeType, f32)>,
+    pub pending: Option<BiomeType>,
+}
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerRoot;
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerTopLine;
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerBotLine;
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerEyebrow;
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerTitle;
+
+#[derive(Component)]
+struct BiomeDiscoveryBannerCount;
+
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum JournalTab {
     #[default]
@@ -111,15 +138,15 @@ impl JournalTab {
 }
 
 const BIOME_CATEGORY_ORDER: [&str; 9] = [
-    "journal.biome_cat.islands",
-    "journal.biome_cat.aquatic",
-    "journal.biome_cat.coastal",
-    "journal.biome_cat.special",
-    "journal.biome_cat.lowlands",
-    "journal.biome_cat.forests",
-    "journal.biome_cat.peaks",
+    "journal.biome_cat.oceans",
+    "journal.biome_cat.coasts",
+    "journal.biome_cat.temperate",
+    "journal.biome_cat.wetlands",
+    "journal.biome_cat.tropical",
     "journal.biome_cat.arid",
-    "journal.biome_cat.glacial",
+    "journal.biome_cat.mountains",
+    "journal.biome_cat.cold",
+    "journal.biome_cat.volcanic",
 ];
 
 #[derive(Component)]
@@ -264,12 +291,13 @@ impl Plugin for JournalMenuPlugin {
             .init_resource::<JournalProgress>()
             .init_resource::<JournalScrollDrag>()
             .init_resource::<JournalSearchQuery>()
+            .init_resource::<BiomeDiscoveryBannerState>()
             .add_observer(on_journal_block_break)
             .add_observer(on_journal_block_place)
             .add_observer(on_journal_item_drop)
             .add_systems(OnEnter(MenuState::Journal), spawn_journal_menu)
             .add_systems(OnExit(MenuState::Journal), despawn_journal_menu)
-            .add_systems(Update, track_journal_progress)
+            .add_systems(Update, (track_journal_progress, update_biome_discovery_banner))
             .add_systems(
                 Update,
                 (
@@ -330,9 +358,12 @@ fn track_journal_progress(
     hotbar: Option<Res<Hotbar>>,
     inventory: Option<Res<PlayerInventory>>,
     mut progress: ResMut<JournalProgress>,
+    mut banner: ResMut<BiomeDiscoveryBannerState>,
 ) {
     if !world_session.as_ref().is_some_and(|s| s.is_active) {
         progress.last_player_pos = None;
+        banner.active = None;
+        banner.pending = None;
         return;
     }
 
@@ -364,8 +395,14 @@ fn track_journal_progress(
         progress.last_player_pos = Some(pos);
     }
 
-    if let Some(env) = env_status {
-        progress.discovered_biomes.insert(env.current_biome);
+    if let Some(env) = env_status
+        && progress.discovered_biomes.insert(env.current_biome)
+    {
+        if banner.active.is_some() {
+            banner.pending = Some(env.current_biome);
+        } else {
+            banner.active = Some((env.current_biome, 0.0));
+        }
     }
 
     if let Some(hb) = hotbar
@@ -3119,5 +3156,226 @@ fn update_journal_almanac(
                 img.image = icon_handle.clone();
             }
         }
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn update_biome_discovery_banner(
+    mut commands: Commands,
+    time: Res<Time>,
+    menu_state: Option<Res<State<MenuState>>>,
+    world_session: Option<Res<WorldSession>>,
+    loc: Option<Res<Localization>>,
+    app_font: Option<Res<AppFont>>,
+    progress: Res<JournalProgress>,
+    mut banner: ResMut<BiomeDiscoveryBannerState>,
+    mut root_q: Query<
+        (&mut Node, &mut BackgroundColor),
+        (
+            With<BiomeDiscoveryBannerRoot>,
+            Without<BiomeDiscoveryBannerTopLine>,
+            Without<BiomeDiscoveryBannerBotLine>,
+        ),
+    >,
+    mut line_q: Query<
+        &mut BackgroundColor,
+        Or<(
+            With<BiomeDiscoveryBannerTopLine>,
+            With<BiomeDiscoveryBannerBotLine>,
+        )>,
+    >,
+    mut eyebrow_q: Query<
+        (&mut Text, &mut TextColor),
+        (
+            With<BiomeDiscoveryBannerEyebrow>,
+            Without<BiomeDiscoveryBannerTitle>,
+            Without<BiomeDiscoveryBannerCount>,
+        ),
+    >,
+    mut title_q: Query<
+        (&mut Text, &mut TextColor),
+        (
+            With<BiomeDiscoveryBannerTitle>,
+            Without<BiomeDiscoveryBannerEyebrow>,
+            Without<BiomeDiscoveryBannerCount>,
+        ),
+    >,
+    mut count_q: Query<
+        (&mut Text, &mut TextColor),
+        (
+            With<BiomeDiscoveryBannerCount>,
+            Without<BiomeDiscoveryBannerEyebrow>,
+            Without<BiomeDiscoveryBannerTitle>,
+        ),
+    >,
+) {
+    let is_playing = world_session.as_ref().is_some_and(|s| s.is_active)
+        && menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() == MenuState::None);
+
+    if root_q.is_empty() {
+        let font = app_font.map(|f| f.source());
+        let mk = |sz: f32| {
+            let mut tf = TextFont {
+                font_size: FontSize::Px(sz),
+                ..default()
+            };
+            if let Some(ref f) = font {
+                tf.font = f.clone();
+            }
+            tf
+        };
+        commands
+            .spawn((
+                BiomeDiscoveryBannerRoot,
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(MENU_BAR_HEIGHT + 24.0),
+                    left: px(0.0),
+                    right: px(0.0),
+                    margin: UiRect::horizontal(Val::Auto),
+                    width: px(420.0),
+                    padding: UiRect::axes(px(24.0), px(12.0)),
+                    display: Display::None,
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: px(4.0),
+                    border_radius: BorderRadius::all(px(6.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.0)),
+                ZIndex(90),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    BiomeDiscoveryBannerTopLine,
+                    Pickable::IGNORE,
+                    Node {
+                        width: percent(100.0),
+                        height: px(1.5),
+                        margin: UiRect::bottom(px(3.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
+                ));
+                p.spawn((
+                    BiomeDiscoveryBannerEyebrow,
+                    Pickable::IGNORE,
+                    Text::new(""),
+                    mk(11.0),
+                    TextColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
+                    text_shadow_default(),
+                ));
+                p.spawn((
+                    BiomeDiscoveryBannerTitle,
+                    Pickable::IGNORE,
+                    Text::new(""),
+                    mk(22.0),
+                    TextColor(Color::srgba(0.96, 0.96, 0.94, 0.0)),
+                    text_shadow_default(),
+                ));
+                p.spawn((
+                    BiomeDiscoveryBannerCount,
+                    Pickable::IGNORE,
+                    Text::new(""),
+                    mk(11.0),
+                    TextColor(Color::srgba(0.74, 0.78, 0.84, 0.0)),
+                    text_shadow_default(),
+                ));
+                p.spawn((
+                    BiomeDiscoveryBannerBotLine,
+                    Pickable::IGNORE,
+                    Node {
+                        width: percent(100.0),
+                        height: px(1.5),
+                        margin: UiRect::top(px(3.0)),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
+                ));
+            });
+        return;
+    }
+
+    if !is_playing {
+        for (mut node, _) in &mut root_q {
+            node.display = Display::None;
+        }
+        return;
+    }
+
+    const FADE_IN: f32 = 0.45;
+    const HOLD_END: f32 = 3.25;
+    const TOTAL_DUR: f32 = 4.10;
+
+    if banner.active.is_none()
+        && let Some(next_b) = banner.pending.take()
+    {
+        banner.active = Some((next_b, 0.0));
+    }
+
+    let Some((biome, mut elapsed)) = banner.active else {
+        for (mut node, _) in &mut root_q {
+            node.display = Display::None;
+        }
+        return;
+    };
+
+    elapsed += time.delta_secs();
+    if elapsed >= TOTAL_DUR {
+        banner.active = banner.pending.take().map(|b| (b, 0.0));
+        for (mut node, _) in &mut root_q {
+            node.display = Display::None;
+        }
+        return;
+    }
+    banner.active = Some((biome, elapsed));
+
+    let alpha = if elapsed < FADE_IN {
+        (elapsed / FADE_IN).clamp(0.0, 1.0)
+    } else if elapsed <= HOLD_END {
+        1.0
+    } else {
+        (1.0 - (elapsed - HOLD_END) / (TOTAL_DUR - HOLD_END)).clamp(0.0, 1.0)
+    };
+
+    let eyebrow_txt = loc
+        .as_ref()
+        .map_or("NEW BIOME DISCOVERED", |l| l.t("hud.biome_discovered"));
+    let biome_name = loc
+        .as_ref()
+        .map_or_else(|| biome.name().to_string(), |l| l.t(biome.translation_key()).to_string());
+    let count_txt = format!(
+        "{} / {}",
+        progress.discovered_biomes.len(),
+        BiomeType::ALL.len()
+    );
+
+    for (mut node, mut bg) in &mut root_q {
+        node.display = Display::Flex;
+        bg.0 = Color::srgba(0.07, 0.08, 0.10, 0.84 * alpha);
+    }
+    for mut line_bg in &mut line_q {
+        line_bg.0 = Color::srgba(0.95, 0.78, 0.36, 0.85 * alpha);
+    }
+    for (mut txt, mut col) in &mut eyebrow_q {
+        if txt.0 != eyebrow_txt {
+            txt.0 = eyebrow_txt.to_string();
+        }
+        col.0 = Color::srgba(0.95, 0.78, 0.36, alpha);
+    }
+    for (mut txt, mut col) in &mut title_q {
+        if txt.0 != biome_name {
+            txt.0 = biome_name.clone();
+        }
+        col.0 = Color::srgba(0.96, 0.96, 0.94, alpha);
+    }
+    for (mut txt, mut col) in &mut count_q {
+        if txt.0 != count_txt {
+            txt.0 = count_txt.clone();
+        }
+        col.0 = Color::srgba(0.74, 0.78, 0.84, alpha);
     }
 }

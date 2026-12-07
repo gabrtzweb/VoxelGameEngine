@@ -110,7 +110,7 @@ impl Plugin for PlayerPlugin {
                     controller::camera_look,
                     controller::creative_movement,
                     spectator::spectator_movement,
-                    enforce_adventure_world_bounds,
+                    enforce_bounded_world_limits,
                     water::update_underwater_effect,
                     update_crosshair_visibility,
                     sync_camera_transmission,
@@ -171,9 +171,9 @@ fn toggle_fast_flight(
     }
 }
 
-/// Enforces invisible boundary walls along the edges of the bounded Adventure Mode world,
-/// preventing players (and Spectator cameras) from wandering infinitely into the outer ocean.
-fn enforce_adventure_world_bounds(
+/// Enforces invisible boundary walls along the edges of bounded worlds (Laboratory atlas),
+/// preventing players (and Spectator cameras) from wandering past the world border.
+fn enforce_bounded_world_limits(
     time: Res<Time>,
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     loc: Option<Res<crate::core::Localization>>,
@@ -186,15 +186,9 @@ fn enforce_adventure_world_bounds(
         return;
     };
     let Some((half_w, half_h)) = terrain_gen
-        .adventure_map
+        .laboratory_map
         .as_ref()
-        .map(|m| m.half_extents())
-        .or_else(|| {
-            terrain_gen
-                .laboratory_map
-                .as_ref()
-                .map(|l| l.half_extents())
-        })
+        .map(|l| l.half_extents())
     else {
         return;
     };

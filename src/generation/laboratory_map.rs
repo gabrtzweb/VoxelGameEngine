@@ -2,7 +2,7 @@ use std::f32::consts::TAU;
 
 use crate::{
     core::noise::fractal_noise_2d,
-    generation::{BiomeType, MacroBiome, biome::ClimateSample},
+    generation::{BiomeType, biome::ClimateSample},
 };
 
 /// Sea level in Laboratory Mode (matches Adventure Mode for crisp coastal & river visuals).
@@ -15,112 +15,63 @@ pub const LAB_WORLD_RADIUS: f32 = 1440.0;
 
 const R_HUB_LAND: f32 = 82.0;
 const R_MOAT_OUTER: f32 = 114.0;
-const R_RING1_END: f32 = 394.0;
-const R_RING2_END: f32 = 674.0;
 const R_TERRESTRIAL_END: f32 = 954.0;
 const R_COAST_END: f32 = 1066.0;
 const R_ISLAND_ORBIT: f32 = 1265.0;
 const R_ISLAND_RADIUS: f32 = 92.0;
 
-/// 6 terrestrial families x 9 biomes each = all 54 terrestrial biomes!
-/// Ordered `[Ring1 (2), Ring2 (3), Ring3 (4)]` so large mountain/cliff/canyon biomes sit in
-/// Rings 2 & 3 where each cell is ~280 x 185..215 blocks wide.
-const TERRESTRIAL_SLICES: [[BiomeType; 9]; 6] = [
-    // Slice 0: Lowlands & Wetlands (9)
+/// 5 terrestrial families x 4 biomes each = all 20 terrestrial biomes!
+/// Ordered `[Ring1 (2), Ring2 (2)]` so every single biome gets a huge ~420-block-wide zone.
+const TERRESTRIAL_SLICES: [[BiomeType; 4]; 5] = [
+    // Slice 0: Temperate Plains & Forests (4)
     [
         BiomeType::Grasslands,
         BiomeType::FlowerMeadow,
-        BiomeType::RollingSteppe,
-        BiomeType::FertileValley,
-        BiomeType::LavenderValley,
-        BiomeType::SakuraGrove,
-        BiomeType::WillowMarsh,
-        BiomeType::MangroveSwamp,
-        BiomeType::OrchidSwamp,
-    ],
-    // Slice 1: Forests (9)
-    [
         BiomeType::VerdantWoods,
         BiomeType::AutumnForest,
+    ],
+    // Slice 1: Mystical & Wetlands (4)
+    [
+        BiomeType::SakuraGrove,
         BiomeType::MistyWoods,
-        BiomeType::PineHighlands,
-        BiomeType::BleakTaiga,
-        BiomeType::ShieldForest,
-        BiomeType::DenseRainforest,
+        BiomeType::WillowMarsh,
+        BiomeType::MangroveSwamp,
+    ],
+    // Slice 2: Tropical & Arid (4)
+    [
+        BiomeType::Rainforest,
         BiomeType::BambooGrove,
-        BiomeType::JungleWetlands,
+        BiomeType::Savanna,
+        BiomeType::Desert,
     ],
-    // Slice 2: Mountains & Relief (9)
+    // Slice 3: Badlands & Volcanic/Geothermal (4)
     [
-        BiomeType::EmeraldFoothills,
-        BiomeType::WindyPass,
-        BiomeType::GranitePlateau,
-        BiomeType::MistyCrags,
-        BiomeType::AmethystCanyon,
+        BiomeType::Badlands,
+        BiomeType::GeothermalBasin,
+        BiomeType::VolcanicWastes,
+        BiomeType::HighlandPlateau,
+    ],
+    // Slice 4: Alpine & Cold/Polar (4)
+    [
         BiomeType::AlpinePeaks,
-        BiomeType::JaggedPeaks,
-        BiomeType::MonolithCliffs,
-        BiomeType::DeepGorge,
-    ],
-    // Slice 3: Frozen & Polar (9)
-    [
-        BiomeType::SnowyPlains,
-        BiomeType::ColdShrubland,
-        BiomeType::PermafrostSteppe,
-        BiomeType::WintryForest,
-        BiomeType::FrostPinewoods,
-        BiomeType::GlacialChasm,
-        BiomeType::IceSheet,
-        BiomeType::FrozenCliffs,
-        BiomeType::IceboundRidge,
-    ],
-    // Slice 4: Special & Dark Fantasy (9)
-    [
-        BiomeType::ScorchedFlats,
-        BiomeType::AshenWastes,
-        BiomeType::WitheredWoods,
-        BiomeType::ObsidianMire,
-        BiomeType::AcidPools,
-        BiomeType::SulfurVents,
-        BiomeType::VolcanicJungle,
-        BiomeType::Caldera,
-        BiomeType::VolcanicPeaks,
-    ],
-    // Slice 5: Arid (9)
-    [
-        BiomeType::AcaciaPlains,
-        BiomeType::DesertOasis,
-        BiomeType::DuneSea,
-        BiomeType::AncientSands,
-        BiomeType::FracturedSavanna,
-        BiomeType::SavannaBadlands,
-        BiomeType::RedrockCanyon,
-        BiomeType::PaintedMesas,
-        BiomeType::DesertSpires,
+        BiomeType::Taiga,
+        BiomeType::Tundra,
+        BiomeType::Glacier,
     ],
 ];
 
-/// All 9 Coastal biomes arranged around the outer coastal ring (`954..1066`).
-const COASTAL_RING_BIOMES: [BiomeType; 9] = [
-    BiomeType::SandyShores,
-    BiomeType::DuneBeach,
+/// All 3 Coastal biomes arranged around the outer coastal ring (`954..1066`).
+const COASTAL_RING_BIOMES: [BiomeType; 3] = [
+    BiomeType::SandyBeach,
     BiomeType::GravelBeach,
-    BiomeType::CraggyBeach,
-    BiomeType::CoastalCliffs,
-    BiomeType::TidePools,
     BiomeType::Mudflats,
-    BiomeType::SwampyShore,
-    BiomeType::ReedyShore,
 ];
 
-/// All 6 Ocean biomes + matching 6 Island biomes floating in the outer ocean ring (`1066..1440`).
-const OCEAN_AND_ISLAND_SECTORS: [(BiomeType, BiomeType); 6] = [
-    (BiomeType::WarmOcean, BiomeType::TropicalIsland),
-    (BiomeType::CoralReefs, BiomeType::CoralIsland),
-    (BiomeType::SeagrassMeadows, BiomeType::TemperateIsland),
-    (BiomeType::KelpForests, BiomeType::RockyIsland),
-    (BiomeType::ColdOcean, BiomeType::TundraIsland),
-    (BiomeType::OceanTrench, BiomeType::FrozenIsland),
+/// All 3 Ocean biomes + 3 scenic islands floating in the outer ocean ring (`1066..1440`).
+const OCEAN_AND_ISLAND_SECTORS: [(BiomeType, BiomeType); 3] = [
+    (BiomeType::WarmOcean, BiomeType::Rainforest),
+    (BiomeType::CoralReefs, BiomeType::SandyBeach),
+    (BiomeType::ColdOcean, BiomeType::Tundra),
 ];
 
 /// Purely procedural radial "Laboratory" world showcasing all 78 surface biomes in a compact,
@@ -151,93 +102,47 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 /// so foliage tinting, snow/rain weather, trees, and flora behave authentically.
 fn lab_climate_for(biome: BiomeType) -> (f32, f32, f32, f32, f32) {
     match biome {
-        // Islands
-        BiomeType::TropicalIsland | BiomeType::CoralIsland => (0.82, 0.72, 0.08, 0.25, 0.05),
-        BiomeType::TemperateIsland => (0.22, 0.35, 0.08, 0.25, 0.05),
-        BiomeType::TundraIsland => (-0.65, -0.10, 0.08, 0.25, 0.05),
-        BiomeType::FrozenIsland => (-0.90, -0.35, 0.08, 0.25, 0.05),
-        BiomeType::RockyIsland => (-0.05, 0.15, 0.12, -0.15, 0.25),
+        // Oceans
+        BiomeType::WarmOcean => (0.55, 0.85, -0.45, 0.30, 0.0),
+        BiomeType::ColdOcean => (-0.35, 0.80, -0.55, 0.30, 0.0),
+        BiomeType::CoralReefs => (0.72, 0.72, -0.25, 0.30, 0.0),
 
-        // Aquatic
-        BiomeType::WarmOcean | BiomeType::CoralReefs | BiomeType::SeagrassMeadows => {
-            (0.55, 0.85, -0.45, 0.30, 0.0)
-        }
-        BiomeType::ColdOcean | BiomeType::KelpForests | BiomeType::OceanTrench => {
-            (-0.35, 0.80, -0.55, 0.30, 0.0)
-        }
-        BiomeType::Rapids | BiomeType::CalmLake | BiomeType::Estuary => {
-            (0.18, 0.85, 0.05, 0.35, 0.0)
-        }
+        // Coasts
+        BiomeType::SandyBeach => (0.55, 0.20, 0.02, 0.30, 0.0),
+        BiomeType::GravelBeach => (-0.15, 0.25, 0.04, -0.10, 0.20),
+        BiomeType::Mudflats => (0.25, 0.85, 0.02, 0.40, 0.0),
 
-        // Coastal
-        BiomeType::SandyShores | BiomeType::DuneBeach => (0.55, 0.20, 0.02, 0.30, 0.0),
-        BiomeType::GravelBeach | BiomeType::CraggyBeach | BiomeType::CoastalCliffs => {
-            (-0.10, 0.25, 0.04, -0.10, 0.20)
-        }
-        BiomeType::TidePools => (0.25, 0.55, 0.01, 0.35, 0.0),
-        BiomeType::Mudflats | BiomeType::SwampyShore | BiomeType::ReedyShore => {
-            (0.30, 0.85, 0.02, 0.40, 0.0)
-        }
+        // Temperate Plains & Forests
+        BiomeType::Grasslands => (0.22, 0.15, 0.14, 0.35, 0.05),
+        BiomeType::FlowerMeadow => (0.25, 0.35, 0.14, 0.35, 0.05),
+        BiomeType::VerdantWoods => (0.18, 0.45, 0.16, 0.25, 0.08),
+        BiomeType::AutumnForest => (0.05, 0.35, 0.16, 0.25, 0.08),
+        BiomeType::SakuraGrove => (0.24, 0.50, 0.14, 0.32, 0.06),
+        BiomeType::MistyWoods => (-0.12, 0.65, 0.18, 0.15, 0.12),
 
-        // Special & Dark Fantasy
-        BiomeType::Caldera | BiomeType::VolcanicPeaks | BiomeType::ScorchedFlats => {
-            (0.90, -0.60, 0.35, -0.35, 0.45)
-        }
-        BiomeType::VolcanicJungle => (0.85, 0.80, 0.20, 0.10, 0.15),
-        BiomeType::AcidPools | BiomeType::SulfurVents => (0.75, 0.25, 0.16, 0.20, 0.10),
-        BiomeType::WitheredWoods | BiomeType::AshenWastes | BiomeType::ObsidianMire => {
-            (-0.15, 0.05, 0.15, 0.15, 0.10)
-        }
-
-        // Lowlands & Wetlands
-        BiomeType::Grasslands | BiomeType::FlowerMeadow | BiomeType::LavenderValley => {
-            (0.25, 0.30, 0.14, 0.35, 0.05)
-        }
-        BiomeType::RollingSteppe => (0.45, -0.25, 0.16, 0.30, 0.08),
-        BiomeType::FertileValley | BiomeType::SakuraGrove => (0.22, 0.50, 0.14, 0.32, 0.06),
-        BiomeType::WillowMarsh | BiomeType::OrchidSwamp => (0.35, 0.90, 0.08, 0.45, 0.0),
+        // Wetlands & Tropical
+        BiomeType::WillowMarsh => (0.35, 0.90, 0.08, 0.45, 0.0),
         BiomeType::MangroveSwamp => (0.72, 0.95, 0.06, 0.45, 0.0),
-
-        // Forests
-        BiomeType::VerdantWoods | BiomeType::AutumnForest | BiomeType::MistyWoods => {
-            (0.18, 0.45, 0.16, 0.25, 0.08)
-        }
-        BiomeType::PineHighlands | BiomeType::BleakTaiga | BiomeType::ShieldForest => {
-            (-0.30, 0.35, 0.22, 0.10, 0.15)
-        }
-        BiomeType::DenseRainforest | BiomeType::BambooGrove | BiomeType::JungleWetlands => {
-            (0.82, 0.90, 0.18, 0.25, 0.08)
-        }
+        BiomeType::Rainforest => (0.82, 0.90, 0.18, 0.25, 0.08),
+        BiomeType::BambooGrove => (0.65, 0.78, 0.18, 0.25, 0.08),
 
         // Mountains & Relief
-        BiomeType::AlpinePeaks | BiomeType::JaggedPeaks | BiomeType::MistyCrags => {
-            (-0.55, 0.15, 0.45, -0.45, 0.65)
-        }
-        BiomeType::EmeraldFoothills | BiomeType::WindyPass => (-0.15, 0.30, 0.30, -0.20, 0.35),
-        BiomeType::GranitePlateau | BiomeType::DeepGorge | BiomeType::MonolithCliffs => {
-            (-0.20, 0.05, 0.38, -0.35, 0.50)
-        }
-        BiomeType::AmethystCanyon => (-0.30, 0.20, 0.32, -0.30, 0.40),
+        BiomeType::AlpinePeaks => (-0.45, 0.15, 0.45, -0.45, 0.65),
+        BiomeType::HighlandPlateau => (-0.05, 0.25, 0.35, -0.30, 0.40),
 
         // Arid
-        BiomeType::DuneSea | BiomeType::AncientSands => (0.90, -0.85, 0.18, 0.25, 0.08),
-        BiomeType::RedrockCanyon | BiomeType::PaintedMesas | BiomeType::DesertSpires => {
-            (0.88, -0.80, 0.32, -0.30, 0.45)
-        }
-        BiomeType::DesertOasis => (0.80, 0.45, 0.12, 0.35, 0.0),
-        BiomeType::AcaciaPlains | BiomeType::FracturedSavanna | BiomeType::SavannaBadlands => {
-            (0.75, -0.45, 0.20, 0.10, 0.18)
-        }
+        BiomeType::Desert => (0.90, -0.85, 0.18, 0.25, 0.08),
+        BiomeType::Badlands => (0.88, -0.75, 0.32, -0.30, 0.45),
+        BiomeType::Savanna => (0.75, -0.45, 0.20, 0.10, 0.18),
 
-        // Frozen & Polar
-        BiomeType::SnowyPlains | BiomeType::ColdShrubland | BiomeType::PermafrostSteppe => {
-            (-0.72, -0.15, 0.16, 0.28, 0.06)
-        }
-        BiomeType::GlacialChasm | BiomeType::IceSheet | BiomeType::FrozenCliffs => {
-            (-0.95, -0.30, 0.32, -0.25, 0.45)
-        }
-        BiomeType::WintryForest | BiomeType::FrostPinewoods => (-0.62, 0.10, 0.18, 0.22, 0.10),
-        BiomeType::IceboundRidge => (-0.82, -0.10, 0.42, -0.40, 0.60),
+        // Cold & Polar
+        BiomeType::Taiga => (-0.42, 0.35, 0.22, 0.10, 0.15),
+        BiomeType::Tundra => (-0.72, -0.15, 0.16, 0.28, 0.06),
+        BiomeType::Glacier => (-0.92, -0.30, 0.35, -0.25, 0.45),
+
+        // Volcanic & Geothermal
+        BiomeType::VolcanicWastes => (0.90, -0.60, 0.35, -0.35, 0.45),
+        BiomeType::GeothermalBasin => (0.82, 0.25, 0.18, 0.20, 0.10),
     }
 }
 
@@ -258,14 +163,55 @@ fn biome_relief_height(
     let n_fine = fractal_noise_2d(wx, wz, 0.055, 2, 0.5, seed ^ 0x9C0D_1E2F);
     let ridge = (1.0 - fractal_noise_2d(wx, wz, 0.012, 3, 0.5, seed ^ 0x3F4E_5D6C).abs()).powi(2);
 
+    // Wetlands (`WillowMarsh`, `MangroveSwamp`): ~40% shallow water channels + ~60% muddy/grassy islands + isolated Mud-rimmed sludge bogs
+    if matches!(biome, BiomeType::WillowMarsh | BiomeType::MangroveSwamp) {
+        let edge_h = sea_f + 1.4;
+        let basin_raw = sea_f + super::generator::sample_swamp_basin_offset(wx as i32, wz as i32, seed);
+        let mut h = edge_h + (basin_raw - edge_h) * smoothstep(0.05, 0.42, interior_t);
+        if interior_t > 0.22 {
+            let sludge_nd = super::generator::sample_swamp_sludge_pool(wx as i32, wz as i32, seed);
+            if sludge_nd < 1.0 {
+                let carved = sea_f - 0.6 - 1.6 * (1.0 - sludge_nd * sludge_nd * 0.65);
+                h = carved.min(sea_f - 0.6);
+            } else if sludge_nd < 1.38 {
+                let t = (sludge_nd - 1.0) / 0.38;
+                let rim = h.max(sea_f + 1.05);
+                h = rim * (1.0 - t) + h * t;
+            }
+        }
+        return h;
+    }
+
+    // Yellowstone-style flush terraced Geothermal Basin (`LiquidSpringWater` / `LiquidAcid` hot pools)
+    if biome == BiomeType::GeothermalBasin {
+        // Gentle mineral shelf strictly above pool water level so springs sit flush inside the plain
+        let shelf_h = sea_f
+            + 4.0
+            + super::generator::geothermal_hills(wx as i32, wz as i32, seed) * interior_t
+            + n_med * 0.6 * interior_t;
+        if interior_t <= 0.14 {
+            return shelf_h;
+        }
+        let sp = super::generator::sample_geothermal_spring(wx as i32, wz as i32, seed);
+        let wl_f = sea_f + 3.4 + sp.terrace_offset * interior_t;
+        let target = if sp.norm_dist < 1.0 {
+            wl_f - sp.pool_depth * (1.0 - sp.norm_dist * sp.norm_dist * 0.72)
+        } else if sp.norm_dist < 1.28 {
+            let t = smoothstep(1.0, 1.28, sp.norm_dist);
+            (wl_f + 0.55).min(shelf_h) * (1.0 - t) + shelf_h * t
+        } else {
+            shelf_h
+        };
+        return shelf_h + (target - shelf_h) * smoothstep(0.14, 0.35, interior_t);
+    }
+
     let (base_above_sea, relief) = match biome {
-        // Towering Alpine & Volcanic Peaks (`Y ~ 65..112` at summit!)
-        BiomeType::AlpinePeaks | BiomeType::JaggedPeaks | BiomeType::IceboundRidge => {
+        BiomeType::AlpinePeaks => {
             let peak = 28.0 + ridge * 58.0 + n_broad * 14.0 + n_med * 7.0;
             (6.0, peak)
         }
-        BiomeType::VolcanicPeaks | BiomeType::Caldera => {
-            let crater = if biome == BiomeType::Caldera && n_broad > 0.25 {
+        BiomeType::VolcanicWastes => {
+            let crater = if n_broad > 0.25 {
                 -18.0 * ((n_broad - 0.25) / 0.75)
             } else {
                 0.0
@@ -273,42 +219,53 @@ fn biome_relief_height(
             let peak = 24.0 + ridge * 52.0 + n_broad * 12.0 + crater;
             (6.0, peak)
         }
-        BiomeType::MonolithCliffs | BiomeType::FrozenCliffs | BiomeType::MistyCrags => {
-            let terraced = ((n_broad * 0.5 + 0.5) * 4.0).floor() * 11.0;
-            (6.0, 16.0 + terraced + ridge * 26.0 + n_med * 5.0)
+        BiomeType::Glacier => {
+            let spires = ridge * ridge * 38.0;
+            (5.5, 14.0 + spires + n_broad * 10.0 + n_med * 4.5)
         }
-        BiomeType::GranitePlateau | BiomeType::PaintedMesas => {
+        BiomeType::HighlandPlateau => {
             let plat = smoothstep(-0.15, 0.25, n_broad) * 38.0;
             (5.0, 8.0 + plat + n_med * 3.5 + n_fine * 1.5)
         }
-        BiomeType::DeepGorge | BiomeType::AmethystCanyon | BiomeType::RedrockCanyon => {
-            let canyon_cut = smoothstep(0.15, 0.45, n_broad.abs()) * 34.0;
-            (5.0, 6.0 + canyon_cut + n_med * 6.0)
+        BiomeType::Badlands => {
+            let canyon_cut = smoothstep(0.15, 0.45, n_broad.abs()) * 32.0;
+            (5.0, 6.0 + canyon_cut + n_med * 5.0)
         }
-        BiomeType::DesertSpires | BiomeType::GlacialChasm => {
-            let spires = ridge * ridge * 46.0;
-            (5.0, 8.0 + spires + n_broad * 10.0 + n_med * 5.0)
+        BiomeType::Taiga => (5.0, 10.0 + ridge * 18.0 + n_broad * 9.0 + n_med * 4.0),
+        BiomeType::MistyWoods => {
+            let mut h = sea_f + 4.5 + (5.5 + n_broad * 7.5 + n_med * 3.0 + n_fine * 1.2) * interior_t;
+            if interior_t > 0.20
+                && let Some(tp) = super::generator::sample_misty_tar_pool(
+                    wx as i32,
+                    wz as i32,
+                    sea_f as i32,
+                    seed,
+                )
+            {
+                let wl_f = tp.water_level as f32;
+                let blend = smoothstep(0.20, 0.40, interior_t);
+                let target = if tp.norm_dist < 1.0 {
+                    wl_f - tp.depth * (1.0 - tp.norm_dist * tp.norm_dist * 0.68)
+                } else if tp.norm_dist < 1.55 {
+                    let t = smoothstep(1.0, 1.55, tp.norm_dist);
+                    (wl_f + 0.75) * (1.0 - t) + h * t
+                } else {
+                    h
+                };
+                h = h + (target - h) * blend;
+            }
+            return h;
         }
-        BiomeType::EmeraldFoothills | BiomeType::WindyPass | BiomeType::PineHighlands => {
-            (5.0, 12.0 + ridge * 24.0 + n_broad * 11.0 + n_med * 4.5)
+        // Smooth rolling Desert dunes (no tall mountain spires)
+        BiomeType::Desert => {
+            let dune = ((wx * 0.042 + wz * 0.022 + n_broad * 3.2).sin() * 0.5 + 0.5) * 6.5;
+            (3.2, 2.5 + dune + n_med * 1.8)
         }
-        // Wetlands & Low Marshes (low, damp, near water level)
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::JungleWetlands
-        | BiomeType::AcidPools
-        | BiomeType::ObsidianMire => (1.8, 1.5 + n_broad * 2.2 + n_med * 1.4),
-        // Dunes & Arid Flats
-        BiomeType::DuneSea | BiomeType::AncientSands => {
-            let dune = ((wx * 0.045 + wz * 0.025 + n_broad * 3.0).sin() * 0.5 + 0.5) * 9.5;
-            (4.0, 4.0 + dune + n_med * 2.5)
+        BiomeType::Savanna => {
+            let step = smoothstep(-0.1, 0.3, n_broad) * 14.0;
+            (4.0, 4.5 + step + n_med * 3.0)
         }
-        BiomeType::SavannaBadlands | BiomeType::FracturedSavanna => {
-            let step = smoothstep(-0.1, 0.3, n_broad) * 18.0;
-            (4.0, 5.0 + step + n_med * 3.5)
-        }
-        // Standard Plains, Valleys, Forests, Tundra
+        // Standard Plains, Meadows, Forests, Tundra
         _ => (4.5, 6.5 + n_broad * 9.0 + n_med * 3.5 + n_fine * 1.5),
     };
 
@@ -401,7 +358,7 @@ impl LaboratoryWorldMap {
             let dist_from_center = (r_org - mid).abs() / half_w;
             let depth = 1.2 + (1.0 - dist_from_center * dist_from_center).max(0.0) * 5.5;
             return LabPoint {
-                biome: BiomeType::CalmLake,
+                biome: BiomeType::Mudflats,
                 water_level: Some(self.sea_level),
                 bank: None,
                 interior_t: 0.0,
@@ -411,15 +368,15 @@ impl LaboratoryWorldMap {
 
         // 3. Six Terrestrial Radial Slices (`114..954`) separated by meandering `Rapids` rivers
         if r_org < R_TERRESTRIAL_END {
-            let slice_span = TAU / 6.0; // 60 degrees
+            let slice_span = TAU / 5.0; // 60 degrees
             // Gentle meandering river centerline along each 60° slice seam
             let meander_blocks = fractal_noise_2d(wx, wz, 0.011, 2, 0.5, MEANDER_SEED) * 20.0;
             let meander_angle = meander_blocks / r.max(110.0);
             let adj_angle = (raw_angle + meander_angle).rem_euclid(TAU);
 
             let slice_f = adj_angle / slice_span;
-            let slice_idx = (slice_f.floor() as usize).min(5);
-            let local_u = slice_f - slice_f.floor(); // 0.0..1.0 within this 60° slice
+            let slice_idx = (slice_f.floor() as usize).min(4);
+            let local_u = slice_f - slice_f.floor(); // 0.0..1.0 within this 72° slice
 
             // Arc distance in blocks to the nearest slice-dividing river seam
             let angle_to_seam = local_u.min(1.0 - local_u) * slice_span;
@@ -432,13 +389,8 @@ impl LaboratoryWorldMap {
             if dist_to_river < river_half_w {
                 let norm = (dist_to_river / river_half_w).clamp(0.0, 1.0);
                 let depth = 1.0 + (1.0 - norm * norm) * (3.2 + estuary_t * 2.2);
-                let river_biome = if estuary_t > 0.35 {
-                    BiomeType::Estuary
-                } else {
-                    BiomeType::Rapids
-                };
                 return LabPoint {
-                    biome: river_biome,
+                    biome: BiomeType::Mudflats,
                     water_level: Some(self.sea_level),
                     bank: None,
                     interior_t: 0.0,
@@ -446,35 +398,31 @@ impl LaboratoryWorldMap {
                 };
             }
 
-            // Pick the micro-biome inside this slice:
-            // Ring 1 (`114..394`): 2 sub-sectors (indices 0..2)
-            // Ring 2 (`394..674`): 3 sub-sectors (indices 2..5)
-            // Ring 3 (`674..954`): 4 sub-sectors (indices 5..9)
+            // Pick the biome inside this slice:
+            // Inner Ring (`114..534`): 2 sub-sectors (indices 0..2)
+            // Outer Ring (`534..954`): 2 sub-sectors (indices 2..4)
             let biome_wobble =
                 fractal_noise_2d(wx, wz, 0.025, 2, 0.5, SHAPE_SEED ^ 0x77) * 0.04;
             let u_org = (local_u + biome_wobble).clamp(0.0, 0.9999);
-            let sub_idx = if r_org < R_RING1_END {
+            let sub_idx = if r_org < 534.0 {
                 (u_org * 2.0).floor() as usize
-            } else if r_org < R_RING2_END {
-                2 + (u_org * 3.0).floor() as usize
             } else {
-                5 + (u_org * 4.0).floor() as usize
+                2 + (u_org * 2.0).floor() as usize
             };
-            let biome = TERRESTRIAL_SLICES[slice_idx][sub_idx.min(8)];
+            let biome = TERRESTRIAL_SLICES[slice_idx][sub_idx.min(3)];
 
-            // Scenic CalmLake pocket nestled in the middle of Slices 0 (Lowlands) & 1 (Forests)
-            // around `(r = 394, local_u = 0.5)` so freshwater lakes are showcased right inside land!
-            if slice_idx == 0 || slice_idx == 1 {
+            // Scenic lake pocket nestled in the middle of Slice 0 (Temperate)
+            if slice_idx == 0 {
                 let lake_angle = (slice_idx as f32 + 0.5) * slice_span;
-                let lx = lake_angle.cos() * 394.0;
-                let lz = lake_angle.sin() * 394.0;
+                let lx = lake_angle.cos() * 534.0;
+                let lz = lake_angle.sin() * 534.0;
                 let lake_wob = fractal_noise_2d(wx, wz, 0.04, 2, 0.5, SHAPE_SEED ^ 0x33) * 12.0;
                 let ldist = (wx - lx).hypot(wz - lz) + lake_wob;
                 if ldist < 42.0 {
                     let norm = (ldist / 42.0).clamp(0.0, 1.0);
                     let depth = 1.1 + (1.0 - norm * norm) * 7.8;
                     return LabPoint {
-                        biome: BiomeType::CalmLake,
+                        biome: BiomeType::Grasslands,
                         water_level: Some(self.sea_level),
                         bank: None,
                         interior_t: 0.0,
@@ -507,14 +455,14 @@ impl LaboratoryWorldMap {
             };
         }
 
-        // 4. Outer Coastal Ring (`954..1066`): all 9 Coastal biomes in 9 equal 40° arcs!
+        // 4. Outer Coastal Ring (`954..1066`): all 3 Coastal biomes in 3 equal 120° arcs!
         if r_org < R_COAST_END {
-            let coast_span = TAU / 9.0;
-            let coast_idx = ((raw_angle / coast_span).floor() as usize).min(8);
+            let coast_span = TAU / 3.0;
+            let coast_idx = ((raw_angle / coast_span).floor() as usize).min(2);
             let biome = COASTAL_RING_BIOMES[coast_idx];
 
-            // Keep the 6 radial estuaries flowing cleanly through the coastal ring into the ocean!
-            let slice_span = TAU / 6.0;
+            // Keep the 5 radial estuaries flowing cleanly through the coastal ring into the ocean!
+            let slice_span = TAU / 5.0;
             let meander_blocks = fractal_noise_2d(wx, wz, 0.011, 2, 0.5, MEANDER_SEED) * 20.0;
             let adj_angle = (raw_angle + meander_blocks / r.max(110.0)).rem_euclid(TAU);
             let local_u = (adj_angle / slice_span).fract();
@@ -524,7 +472,7 @@ impl LaboratoryWorldMap {
                 let norm = (dist_to_river / mouth_w).clamp(0.0, 1.0);
                 let depth = 1.2 + (1.0 - norm * norm) * 4.8;
                 return LabPoint {
-                    biome: BiomeType::Estuary,
+                    biome: BiomeType::Mudflats,
                     water_level: Some(self.sea_level),
                     bank: None,
                     interior_t: 0.0,
@@ -535,14 +483,7 @@ impl LaboratoryWorldMap {
             // Smooth coastal slope down from inland height to sea level at `R_COAST_END`
             let t_sea = ((r_org - R_TERRESTRIAL_END) / (R_COAST_END - R_TERRESTRIAL_END))
                 .clamp(0.0, 1.0);
-            let h = if biome == BiomeType::CoastalCliffs {
-                let cliff = (1.0 - smoothstep(0.65, 0.92, t_sea)) * 22.0;
-                sea_f - 1.5 + cliff
-                    + fractal_noise_2d(wx, wz, 0.035, 2, 0.5, SHAPE_SEED ^ 0x55) * 3.5
-            } else if matches!(
-                biome,
-                BiomeType::TidePools | BiomeType::Mudflats | BiomeType::SwampyShore
-            ) {
+            let h = if biome == BiomeType::Mudflats {
                 let low = (1.0 - t_sea) * 2.8 - 1.2;
                 sea_f + low + fractal_noise_2d(wx, wz, 0.05, 2, 0.5, SHAPE_SEED ^ 0x66) * 1.6
             } else {
@@ -564,9 +505,9 @@ impl LaboratoryWorldMap {
             };
         }
 
-        // 5. Outer Ocean Ring (`1066..1440`) + 6 Floating Island Biomes!
-        let sector_span = TAU / 6.0;
-        let sector_idx = ((raw_angle / sector_span).floor() as usize).min(5);
+        // 5. Outer Ocean Ring (`1066..1440`) + 3 Scenic Islands!
+        let sector_span = TAU / 3.0;
+        let sector_idx = ((raw_angle / sector_span).floor() as usize).min(2);
         let (ocean_biome, island_biome) = OCEAN_AND_ISLAND_SECTORS[sector_idx];
 
         // Check distance to this sector's floating Island centered at `(R_ISLAND_ORBIT, center_angle)`
@@ -579,12 +520,7 @@ impl LaboratoryWorldMap {
         if idist < R_ISLAND_RADIUS {
             let norm = (idist / R_ISLAND_RADIUS).clamp(0.0, 1.0);
             let dome = (1.0 - norm * norm).powf(1.25);
-            let peak_h = if island_biome == BiomeType::RockyIsland {
-                24.0
-            } else {
-                13.0
-            };
-            let h = sea_f - 0.8 + dome * peak_h
+            let h = sea_f - 0.8 + dome * 13.0
                 + fractal_noise_2d(wx, wz, 0.04, 2, 0.5, SHAPE_SEED ^ 0xAA) * 2.5 * dome;
             let water_level = if h < sea_f {
                 Some(self.sea_level)
@@ -604,10 +540,9 @@ impl LaboratoryWorldMap {
         let sea_t = smoothstep(R_COAST_END, R_COAST_END + 65.0, r_org);
         let floor_noise = fractal_noise_2d(wx, wz, 0.025, 2, 0.5, SHAPE_SEED ^ 0xBB) * 3.0;
         let base_depth = match ocean_biome {
-            BiomeType::CoralReefs | BiomeType::SeagrassMeadows => 6.5,
-            BiomeType::KelpForests => 11.5,
-            BiomeType::WarmOcean | BiomeType::ColdOcean => 16.5,
-            BiomeType::OceanTrench => 36.0,
+            BiomeType::CoralReefs => 6.5,
+            BiomeType::WarmOcean => 15.0,
+            BiomeType::ColdOcean => 22.0,
             _ => 14.0,
         };
         let depth = 2.0 + sea_t * base_depth + floor_noise;
@@ -621,8 +556,28 @@ impl LaboratoryWorldMap {
     }
 
     #[inline]
-    pub fn sample_water_level(&self, world_x: i32, world_z: i32) -> Option<i32> {
-        self.classify(world_x, world_z).water_level
+    pub fn sample_water_level(&self, world_x: i32, world_z: i32, seed: u32) -> Option<i32> {
+        let pt = self.classify(world_x, world_z);
+        if pt.water_level.is_some() {
+            return pt.water_level;
+        }
+        if pt.biome == BiomeType::GeothermalBasin && pt.interior_t > 0.14 {
+            let sp = super::generator::sample_geothermal_spring(world_x, world_z, seed);
+            if sp.norm_dist < 1.0 {
+                let wl = (self.sea_level as f32 + 3.4 + sp.terrace_offset * pt.interior_t)
+                    .round() as i32;
+                return Some(wl);
+            }
+        }
+        if pt.biome == BiomeType::MistyWoods && pt.interior_t > 0.20 {
+            if let Some(tp) =
+                super::generator::sample_misty_tar_pool(world_x, world_z, self.sea_level, seed)
+                && tp.norm_dist < 1.0
+            {
+                return Some(tp.water_level);
+            }
+        }
+        None
     }
 
     #[inline]
@@ -631,9 +586,8 @@ impl LaboratoryWorldMap {
     }
 
     #[inline]
-    pub fn sample_biome_and_macro(&self, world_x: i32, world_z: i32) -> (BiomeType, MacroBiome) {
-        let b = self.classify(world_x, world_z).biome;
-        (b, b.parent_macro_biome().unwrap_or_default())
+    pub fn sample_biome(&self, world_x: i32, world_z: i32) -> BiomeType {
+        self.classify(world_x, world_z).biome
     }
 
     pub fn sample_column_data(
@@ -689,9 +643,9 @@ mod tests {
             seen.insert(o);
             seen.insert(i);
         }
-        seen.insert(BiomeType::Rapids);
-        seen.insert(BiomeType::CalmLake);
-        seen.insert(BiomeType::Estuary);
+        seen.insert(BiomeType::Mudflats);
+        seen.insert(BiomeType::Mudflats);
+        seen.insert(BiomeType::Mudflats);
 
         for b in BiomeType::ALL {
             assert!(

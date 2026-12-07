@@ -11,7 +11,7 @@ use bevy::{
 use crate::{
     audio::UiSound,
     core::{AppFont, Localization, text_shadow_default},
-    generation::{AdventureSpawnChoice, AdventureWorldMap, AdventureWorldScale, TerrainGenerator},
+    generation::TerrainGenerator,
     player::{
         CharacterReady, CharacterSubrace, PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerMotion,
         SelectedRace, SelectedSubrace, WorldSpawnPoint,
@@ -27,12 +27,10 @@ pub enum MainMenuPhase {
     Splash,
     ActionMenu,
     NewGameModeSelect,
-    AdventureSetup,
 }
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SelectedWorldMode {
-    Adventure,
     #[default]
     Sandbox,
     Laboratory,
@@ -51,9 +49,6 @@ pub struct MainMenuActionContainer;
 pub struct MainMenuNewGameContainer;
 
 #[derive(Component)]
-pub struct MainMenuAdventureSetupContainer;
-
-#[derive(Component)]
 pub struct MainMenuPromptText;
 
 #[derive(Component)]
@@ -65,22 +60,11 @@ pub struct MainMenuSplashVersionText;
 #[derive(Component)]
 pub struct MainMenuQuitModal;
 
-#[derive(Component)]
-struct AdventureSpawnOptionVisual(AdventureSpawnChoice);
-
-#[derive(Component)]
-struct AdventureScaleOptionVisual(AdventureWorldScale);
-
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainMenuButtonAction {
     NewGame,
-    StartAdventure,
     StartSandbox,
     StartLaboratory,
-    SelectAdventureSpawn(AdventureSpawnChoice),
-    SelectAdventureScale(AdventureWorldScale),
-    ConfirmAdventure,
-    BackToNewGameSelect,
     BackToActionMenu,
     SelectCharacter,
     SelectRosterSlot(usize),
@@ -106,8 +90,6 @@ impl Plugin for MainMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MainMenuPhase>()
             .init_resource::<SelectedWorldMode>()
-            .init_resource::<AdventureSpawnChoice>()
-            .init_resource::<AdventureWorldScale>()
             .add_systems(OnEnter(MenuState::MainMenu), spawn_main_menu)
             .add_systems(OnExit(MenuState::MainMenu), despawn_main_menu)
             .add_systems(
@@ -117,7 +99,6 @@ impl Plugin for MainMenuPlugin {
                     handle_main_menu_action_buttons,
                     refresh_main_menu_on_roster_change,
                     update_main_menu_button_hover,
-                    sync_adventure_setup_selection,
                     animate_main_menu_splash,
                     sync_main_menu_phase,
                 )
@@ -173,19 +154,6 @@ fn spawn_main_menu(
         .map_or("Choose how you want to begin your journey", |l| {
             l.t("menu.main.new_game.subtitle")
         });
-    let adv_title_str = loc
-        .as_ref()
-        .map_or("Adventure Mode", |l| l.t("menu.main.mode.adventure.title"));
-    let adv_tag_str = loc
-        .as_ref()
-        .map_or("PRE-SELECTED MAP", |l| l.t("menu.main.mode.adventure.tag"));
-    let adv_desc_str = loc.as_ref().map_or(
-        "A bounded, handcrafted world on a pre-selected map filled with curated details and landmarks.",
-        |l| l.t("menu.main.mode.adventure.desc"),
-    );
-    let adv_cta_str = loc
-        .as_ref()
-        .map_or("Start Adventure  >", |l| l.t("menu.main.mode.adventure.cta"));
     let sbx_title_str = loc
         .as_ref()
         .map_or("Sandbox World", |l| l.t("menu.main.mode.sandbox.title"));
@@ -206,36 +174,13 @@ fn spawn_main_menu(
         .as_ref()
         .map_or("BIOME ATLAS", |l| l.t("menu.main.mode.laboratory.tag"));
     let lab_desc_str = loc.as_ref().map_or(
-        "A compact circular world showcasing all 78 biomes side-by-side in radial slices for rapid inspection.",
+        "A compact circular world showcasing all 26 biomes side-by-side in radial slices for rapid inspection.",
         |l| l.t("menu.main.mode.laboratory.desc"),
     );
     let lab_cta_str = loc
         .as_ref()
         .map_or("Start Laboratory  >", |l| l.t("menu.main.mode.laboratory.cta"));
     let back_str = loc.as_ref().map_or("<  Back", |l| l.t("menu.main.back"));
-    let adv_setup_title = loc
-        .as_ref()
-        .map_or("ADVENTURE WORLD SETUP", |l| l.t("menu.main.adventure.title"));
-    let adv_setup_subtitle = loc.as_ref().map_or(
-        "Choose your starting region on the Western Continent and world scale",
-        |l| l.t("menu.main.adventure.subtitle"),
-    );
-    let adv_spawn_header = loc.as_ref().map_or(
-        "STARTING REGION (WESTERN CONTINENT)",
-        |l| l.t("menu.main.adventure.spawn_header"),
-    );
-    let adv_scale_header = loc
-        .as_ref()
-        .map_or("WORLD SCALE", |l| l.t("menu.main.adventure.scale_header"));
-    let adv_scale_hint = loc.as_ref().map_or(
-        "Mini fits inside max LOD view (64 chunks) for fast full-world testing.",
-        |l| l.t("menu.main.adventure.scale_hint"),
-    );
-    let adv_confirm_str = loc
-        .as_ref()
-        .map_or("Start Adventure  >", |l| l.t("menu.main.adventure.confirm"));
-    let adv_map_preview: Handle<Image> =
-        asset_server.load("maps/adventure/map_preview.png");
     let settings_str = loc
         .as_ref()
         .map_or("Settings", |l| l.t("menu.main.settings"));
@@ -1183,13 +1128,13 @@ fn spawn_main_menu(
                     ));
                 });
 
-                // Three World Mode Cards Side-by-Side
+                // Two World Mode Cards Side-by-Side (Laboratory vs Sandbox World)
                 ng.spawn(Node {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Stretch,
                     justify_content: JustifyContent::Center,
-                    column_gap: px(20.0),
+                    column_gap: px(24.0),
                     ..default()
                 })
                 .with_children(|cards| {
@@ -1209,14 +1154,6 @@ fn spawn_main_menu(
                             sbx_desc_str,
                             sbx_cta_str,
                             Color::srgb(0.42, 0.82, 0.95),
-                        ),
-                        (
-                            MainMenuButtonAction::StartAdventure,
-                            adv_tag_str,
-                            adv_title_str,
-                            adv_desc_str,
-                            adv_cta_str,
-                            Color::srgb(0.95, 0.78, 0.36),
                         ),
                     ];
 
@@ -1327,367 +1264,6 @@ fn spawn_main_menu(
                     ));
                 });
             });
-
-            // Adventure Setup Container (Map Preview + 3 Starting Spawns + 3 World Scales)
-            let adv_display = if current_phase == MainMenuPhase::AdventureSetup {
-                Display::Flex
-            } else {
-                Display::None
-            };
-            let adv_visibility = if current_phase == MainMenuPhase::AdventureSetup {
-                Visibility::Visible
-            } else {
-                Visibility::Hidden
-            };
-
-            root.spawn((
-                MainMenuAdventureSetupContainer,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(0.0),
-                    right: px(0.0),
-                    bottom: px(0.0),
-                    display: adv_display,
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
-                    row_gap: px(20.0),
-                    padding: UiRect::axes(percent(4.0), percent(4.0)),
-                    ..default()
-                },
-                adv_visibility,
-                ZIndex(10),
-            ))
-            .with_children(|setup| {
-                // Header
-                setup
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Center,
-                        row_gap: px(4.0),
-                        ..default()
-                    })
-                    .with_children(|hdr| {
-                        hdr.spawn((
-                            Pickable::IGNORE,
-                            Text::new(adv_setup_title),
-                            make_font(30.0),
-                            TextColor(Color::srgb(1.0, 0.88, 0.42)),
-                            TextShadow {
-                                offset: Vec2::new(2.5, 2.5),
-                                color: Color::srgba(0.0, 0.0, 0.0, 0.90),
-                            },
-                        ));
-                        hdr.spawn((
-                            Pickable::IGNORE,
-                            Text::new(adv_setup_subtitle),
-                            make_font(14.0),
-                            TextColor(palette::TEXT_MUTED),
-                            text_shadow_default(),
-                        ));
-                    });
-
-                // Main 2-Column Panel
-                setup
-                    .spawn((
-                        Node {
-                            padding: UiRect::all(px(20.0)),
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(8.0)),
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::FlexStart,
-                            column_gap: px(22.0),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.90)),
-                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                    ))
-                    .with_children(|panel| {
-                        // LEFT COLUMN: Map Preview with 3 Interactive Pins + Scale Selector
-                        panel
-                            .spawn(Node {
-                                width: px(540.0),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(14.0),
-                                ..default()
-                            })
-                            .with_children(|left| {
-                                // Framed World Map Preview (540 x 301 = exact 1024:571 ratio)
-                                let map_w = 540.0;
-                                let map_h = 301.0;
-                                left.spawn((
-                                    Node {
-                                        width: px(map_w),
-                                        height: px(map_h),
-                                        border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(6.0)),
-                                        overflow: Overflow::clip(),
-                                        position_type: PositionType::Relative,
-                                        ..default()
-                                    },
-                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                                ))
-                                .with_children(|map_box| {
-                                    map_box.spawn((
-                                        Pickable::IGNORE,
-                                        ImageNode {
-                                            image: adv_map_preview,
-                                            image_mode: NodeImageMode::Stretch,
-                                            ..default()
-                                        },
-                                        Node {
-                                            width: percent(100.0),
-                                            height: percent(100.0),
-                                            ..default()
-                                        },
-                                    ));
-
-                                    // 3 Interactive Spawn Pins on the Western Continent
-                                    for (idx, choice) in
-                                        AdventureSpawnChoice::ALL.into_iter().enumerate()
-                                    {
-                                        let (u, v) = choice.preview_uv();
-                                        let pin_size = 26.0;
-                                        let left_px = u * map_w - pin_size * 0.5;
-                                        let top_px = v * map_h - pin_size * 0.5;
-                                        map_box
-                                            .spawn((
-                                                Button,
-                                                Hovered::default(),
-                                                MainMenuButtonAction::SelectAdventureSpawn(choice),
-                                                AdventureSpawnOptionVisual(choice),
-                                                Node {
-                                                    position_type: PositionType::Absolute,
-                                                    left: px(left_px),
-                                                    top: px(top_px),
-                                                    width: px(pin_size),
-                                                    height: px(pin_size),
-                                                    border: UiRect::all(px(2.0)),
-                                                    border_radius: BorderRadius::all(px(
-                                                        pin_size * 0.5,
-                                                    )),
-                                                    display: Display::Flex,
-                                                    justify_content: JustifyContent::Center,
-                                                    align_items: AlignItems::Center,
-                                                    ..default()
-                                                },
-                                                BackgroundColor(Color::srgba(
-                                                    0.07, 0.08, 0.12, 0.92,
-                                                )),
-                                                BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                                ZIndex(5),
-                                            ))
-                                            .with_children(|pin| {
-                                                pin.spawn((
-                                                    Pickable::IGNORE,
-                                                    Text::new(format!("{}", idx + 1)),
-                                                    make_font(13.0),
-                                                    TextColor(palette::TEXT_PRIMARY),
-                                                    text_shadow_default(),
-                                                ));
-                                            });
-                                    }
-                                });
-
-                                // World Scale Selector
-                                left.spawn((
-                                    Pickable::IGNORE,
-                                    Text::new(adv_scale_header),
-                                    make_font(12.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                ));
-
-                                left.spawn(Node {
-                                    width: percent(100.0),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Row,
-                                    column_gap: px(8.0),
-                                    ..default()
-                                })
-                                .with_children(|row| {
-                                    for sc in AdventureWorldScale::ALL {
-                                        let label = loc.as_ref().map_or(sc.fallback_label(), |l| {
-                                            l.t(sc.loc_key())
-                                        });
-                                        row.spawn((
-                                            Button,
-                                            Hovered::default(),
-                                            MainMenuButtonAction::SelectAdventureScale(sc),
-                                            AdventureScaleOptionVisual(sc),
-                                            Node {
-                                                flex_grow: 1.0,
-                                                height: px(38.0),
-                                                padding: UiRect::horizontal(px(8.0)),
-                                                border: UiRect::all(px(1.5)),
-                                                border_radius: BorderRadius::all(px(5.0)),
-                                                display: Display::Flex,
-                                                justify_content: JustifyContent::Center,
-                                                align_items: AlignItems::Center,
-                                                ..default()
-                                            },
-                                            BackgroundColor(palette::BTN_NORMAL_BG),
-                                            BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                        ))
-                                        .with_children(|btn| {
-                                            btn.spawn((
-                                                Pickable::IGNORE,
-                                                Text::new(label),
-                                                make_font(12.5),
-                                                TextColor(palette::TEXT_PRIMARY),
-                                                text_shadow_default(),
-                                            ));
-                                        });
-                                    }
-                                });
-
-                                left.spawn((
-                                    Pickable::IGNORE,
-                                    Text::new(adv_scale_hint),
-                                    make_font(11.5),
-                                    TextColor(palette::TEXT_MUTED),
-                                ));
-                            });
-
-                        // RIGHT COLUMN: 3 Starting Spawn Cards
-                        panel
-                            .spawn(Node {
-                                width: px(360.0),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(10.0),
-                                ..default()
-                            })
-                            .with_children(|right| {
-                                right.spawn((
-                                    Pickable::IGNORE,
-                                    Text::new(adv_spawn_header),
-                                    make_font(12.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                    Node {
-                                        margin: UiRect::bottom(px(2.0)),
-                                        ..default()
-                                    },
-                                ));
-
-                                for choice in AdventureSpawnChoice::ALL {
-                                    let title = loc
-                                        .as_ref()
-                                        .map_or(choice.fallback_title(), |l| l.t(choice.title_key()));
-                                    let desc = loc
-                                        .as_ref()
-                                        .map_or(choice.fallback_desc(), |l| l.t(choice.desc_key()));
-
-                                    right
-                                        .spawn((
-                                            Button,
-                                            Hovered::default(),
-                                            MainMenuButtonAction::SelectAdventureSpawn(choice),
-                                            AdventureSpawnOptionVisual(choice),
-                                            Node {
-                                                width: percent(100.0),
-                                                padding: UiRect::all(px(14.0)),
-                                                border: UiRect::all(px(1.5)),
-                                                border_radius: BorderRadius::all(px(6.0)),
-                                                display: Display::Flex,
-                                                flex_direction: FlexDirection::Column,
-                                                row_gap: px(5.0),
-                                                ..default()
-                                            },
-                                            BackgroundColor(palette::BTN_NORMAL_BG),
-                                            BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                        ))
-                                        .with_children(|card| {
-                                            card.spawn((
-                                                Pickable::IGNORE,
-                                                Text::new(title),
-                                                make_font(16.0),
-                                                TextColor(palette::TEXT_PRIMARY),
-                                                text_shadow_default(),
-                                            ));
-                                            card.spawn((
-                                                Pickable::IGNORE,
-                                                Text::new(desc),
-                                                make_font(12.5),
-                                                TextColor(palette::TEXT_MUTED),
-                                            ));
-                                        });
-                                }
-                            });
-                    });
-
-                // Bottom Action Row (Back + Start Adventure)
-                setup
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(16.0),
-                        ..default()
-                    })
-                    .with_children(|row| {
-                        row.spawn((
-                            Button,
-                            Hovered::default(),
-                            MainMenuButtonAction::BackToNewGameSelect,
-                            ThemedButton::default(),
-                            Node {
-                                width: px(200.0),
-                                height: px(46.0),
-                                border: UiRect::all(px(1.5)),
-                                border_radius: BorderRadius::all(px(5.0)),
-                                display: Display::Flex,
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                ..default()
-                            },
-                            BackgroundColor(palette::BTN_NORMAL_BG),
-                            BorderColor::all(palette::BTN_NORMAL_BORDER),
-                        ))
-                        .with_children(|btn| {
-                            btn.spawn((
-                                Pickable::IGNORE,
-                                MainMenuButtonLabel,
-                                Text::new(back_str),
-                                make_font(16.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                                text_shadow_default(),
-                            ));
-                        });
-
-                        row.spawn((
-                            Button,
-                            Hovered::default(),
-                            MainMenuButtonAction::ConfirmAdventure,
-                            ThemedButton::default(),
-                            Node {
-                                width: px(260.0),
-                                height: px(46.0),
-                                border: UiRect::all(px(2.0)),
-                                border_radius: BorderRadius::all(px(5.0)),
-                                display: Display::Flex,
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                ..default()
-                            },
-                            BackgroundColor(palette::BTN_HOVER_BG),
-                            BorderColor::all(palette::ACCENT_LINE),
-                        ))
-                        .with_children(|btn| {
-                            btn.spawn((
-                                Pickable::IGNORE,
-                                MainMenuButtonLabel,
-                                Text::new(adv_confirm_str),
-                                make_font(18.0),
-                                TextColor(palette::TEXT_ACCENT),
-                                text_shadow_default(),
-                            ));
-                        });
-                    });
-            });
         });
 }
 
@@ -1782,8 +1358,6 @@ fn handle_main_menu_splash_inputs(
 #[derive(SystemParam)]
 struct WorldLaunchParams<'w, 's> {
     selected_world_mode: ResMut<'w, SelectedWorldMode>,
-    selected_spawn: ResMut<'w, AdventureSpawnChoice>,
-    selected_scale: ResMut<'w, AdventureWorldScale>,
     terrain_generator: Option<ResMut<'w, TerrainGenerator>>,
     world_spawn: Option<ResMut<'w, WorldSpawnPoint>>,
     player_q: Query<'w, 's, (&'static mut Transform, &'static mut PlayerMotion), With<Player>>,
@@ -1817,7 +1391,6 @@ fn handle_main_menu_action_buttons(
 
     if keyboard.just_pressed(KeyCode::Escape) {
         *phase = match *phase {
-            MainMenuPhase::AdventureSetup => MainMenuPhase::NewGameModeSelect,
             MainMenuPhase::NewGameModeSelect => MainMenuPhase::ActionMenu,
             MainMenuPhase::ActionMenu => MainMenuPhase::Splash,
             MainMenuPhase::Splash => MainMenuPhase::Splash,
@@ -1847,83 +1420,6 @@ fn handle_main_menu_action_buttons(
                     *phase = MainMenuPhase::NewGameModeSelect;
                     commands.trigger(UiSound::Click);
                 }
-                MainMenuButtonAction::StartAdventure => {
-                    if *phase != MainMenuPhase::NewGameModeSelect
-                        || !character_ready.as_ref().is_some_and(|r| r.0)
-                    {
-                        return;
-                    }
-                    *launch.selected_world_mode = SelectedWorldMode::Adventure;
-                    *phase = MainMenuPhase::AdventureSetup;
-                    commands.trigger(UiSound::Click);
-                }
-                MainMenuButtonAction::SelectAdventureSpawn(choice) => {
-                    if *phase != MainMenuPhase::AdventureSetup {
-                        return;
-                    }
-                    if *launch.selected_spawn != choice {
-                        *launch.selected_spawn = choice;
-                        commands.trigger(UiSound::Click);
-                    }
-                }
-                MainMenuButtonAction::SelectAdventureScale(scale) => {
-                    if *phase != MainMenuPhase::AdventureSetup {
-                        return;
-                    }
-                    if *launch.selected_scale != scale {
-                        *launch.selected_scale = scale;
-                        commands.trigger(UiSound::Click);
-                    }
-                }
-                MainMenuButtonAction::ConfirmAdventure => {
-                    if *phase != MainMenuPhase::AdventureSetup
-                        || !character_ready.as_ref().is_some_and(|r| r.0)
-                    {
-                        return;
-                    }
-                    *launch.selected_world_mode = SelectedWorldMode::Adventure;
-
-                    // Load handcrafted Adventure World Map and teleport player to chosen starting region
-                    if let Some(ref mut terrain_gen) = launch.terrain_generator {
-                        match AdventureWorldMap::load_with_scale(*launch.selected_scale) {
-                            Ok(map) => {
-                                let (sx, sz) = map.spawn_world_xz(*launch.selected_spawn);
-                                terrain_gen.adventure_map = Some(Arc::new(map));
-                                terrain_gen.laboratory_map = None;
-                                terrain_gen.version = terrain_gen.version.wrapping_add(1);
-
-                                let col = terrain_gen.sample_column(sx, sz);
-                                let sy = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
-                                    * VOXEL_SIZE;
-                                let spawn_pos =
-                                    Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
-                                if let Some(ref mut ws) = launch.world_spawn {
-                                    ws.0 = spawn_pos;
-                                }
-                                for (mut tf, mut motion) in &mut launch.player_q {
-                                    tf.translation = spawn_pos;
-                                    motion.velocity = Vec3::ZERO;
-                                }
-                                for mut cam_tf in &mut launch.camera_q {
-                                    cam_tf.translation = spawn_pos + Vec3::Y * PLAYER_EYE_HEIGHT;
-                                }
-                            }
-                            Err(err) => {
-                                error!("Could not load Adventure World map: {err}");
-                            }
-                        }
-                    }
-
-                    if let (Some(sub), Some(race)) = (&selected_subrace, selected_race.as_mut()) {
-                        race.0 = sub.0.rig_race();
-                    }
-                    if let Some(ref mut session) = launch.world_session {
-                        session.is_active = true;
-                    }
-                    *phase = MainMenuPhase::ActionMenu;
-                    menu_return_target.0 = MenuState::Pause;
-                    next_state.set(MenuState::Loading);
-                }
                 MainMenuButtonAction::StartSandbox => {
                     if *phase != MainMenuPhase::NewGameModeSelect
                         || !character_ready.as_ref().is_some_and(|r| r.0)
@@ -1933,8 +1429,8 @@ fn handle_main_menu_action_buttons(
                     *launch.selected_world_mode = SelectedWorldMode::Sandbox;
 
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
-                        terrain_gen.adventure_map = None;
                         terrain_gen.laboratory_map = None;
+                        crate::generation::set_active_lab_tint_map(false);
                         // Fresh random seed every time a new Sandbox world is created
                         let nanos = std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)
@@ -1986,8 +1482,8 @@ fn handle_main_menu_action_buttons(
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
                         let lab = crate::generation::LaboratoryWorldMap::new();
                         let (sx, sz) = lab.spawn_world_xz();
-                        terrain_gen.adventure_map = None;
                         terrain_gen.laboratory_map = Some(Arc::new(lab));
+                        crate::generation::set_active_lab_tint_map(true);
                         terrain_gen.version = terrain_gen.version.wrapping_add(1);
 
                         let col = terrain_gen.sample_column(sx, sz);
@@ -2016,13 +1512,6 @@ fn handle_main_menu_action_buttons(
                     *phase = MainMenuPhase::ActionMenu;
                     menu_return_target.0 = MenuState::Pause;
                     next_state.set(MenuState::Loading);
-                }
-                MainMenuButtonAction::BackToNewGameSelect => {
-                    if *phase != MainMenuPhase::AdventureSetup {
-                        return;
-                    }
-                    *phase = MainMenuPhase::NewGameModeSelect;
-                    commands.trigger(UiSound::Click);
                 }
                 MainMenuButtonAction::BackToActionMenu => {
                     if *phase != MainMenuPhase::NewGameModeSelect {
@@ -2190,57 +1679,6 @@ fn refresh_main_menu_on_roster_change(
     );
 }
 
-fn sync_adventure_setup_selection(
-    selected_spawn: Res<AdventureSpawnChoice>,
-    selected_scale: Res<AdventureWorldScale>,
-    mut spawn_q: Query<
-        (
-            &AdventureSpawnOptionVisual,
-            &Hovered,
-            &mut BackgroundColor,
-            &mut BorderColor,
-        ),
-        Without<AdventureScaleOptionVisual>,
-    >,
-    mut scale_q: Query<
-        (
-            &AdventureScaleOptionVisual,
-            &Hovered,
-            &mut BackgroundColor,
-            &mut BorderColor,
-        ),
-        Without<AdventureSpawnOptionVisual>,
-    >,
-) {
-    for (opt, hovered, mut bg, mut border) in &mut spawn_q {
-        let is_selected = opt.0 == *selected_spawn;
-        if is_selected {
-            bg.0 = Color::srgba(0.14, 0.16, 0.22, 0.96);
-            *border = BorderColor::all(palette::ACCENT_LINE);
-        } else if hovered.get() {
-            bg.0 = palette::BTN_HOVER_BG;
-            *border = BorderColor::all(palette::BTN_HOVER_BORDER);
-        } else {
-            bg.0 = palette::BTN_NORMAL_BG;
-            *border = BorderColor::all(palette::BTN_NORMAL_BORDER);
-        }
-    }
-
-    for (opt, hovered, mut bg, mut border) in &mut scale_q {
-        let is_selected = opt.0 == *selected_scale;
-        if is_selected {
-            bg.0 = Color::srgba(0.14, 0.16, 0.22, 0.96);
-            *border = BorderColor::all(palette::ACCENT_LINE);
-        } else if hovered.get() {
-            bg.0 = palette::BTN_HOVER_BG;
-            *border = BorderColor::all(palette::BTN_HOVER_BORDER);
-        } else {
-            bg.0 = palette::BTN_NORMAL_BG;
-            *border = BorderColor::all(palette::BTN_NORMAL_BORDER);
-        }
-    }
-}
-
 fn update_main_menu_button_hover(
     mut buttons_query: Query<
         (
@@ -2333,7 +1771,6 @@ fn sync_main_menu_phase(
             With<MainMenuSplashContainer>,
             Without<MainMenuActionContainer>,
             Without<MainMenuNewGameContainer>,
-            Without<MainMenuAdventureSetupContainer>,
         ),
     >,
     mut action_query: Query<
@@ -2342,7 +1779,6 @@ fn sync_main_menu_phase(
             With<MainMenuActionContainer>,
             Without<MainMenuSplashContainer>,
             Without<MainMenuNewGameContainer>,
-            Without<MainMenuAdventureSetupContainer>,
         ),
     >,
     mut new_game_query: Query<
@@ -2351,16 +1787,6 @@ fn sync_main_menu_phase(
             With<MainMenuNewGameContainer>,
             Without<MainMenuSplashContainer>,
             Without<MainMenuActionContainer>,
-            Without<MainMenuAdventureSetupContainer>,
-        ),
-    >,
-    mut adv_setup_query: Query<
-        (&mut Node, &mut Visibility),
-        (
-            With<MainMenuAdventureSetupContainer>,
-            Without<MainMenuSplashContainer>,
-            Without<MainMenuActionContainer>,
-            Without<MainMenuNewGameContainer>,
         ),
     >,
 ) {
@@ -2371,7 +1797,6 @@ fn sync_main_menu_phase(
     let is_splash = *phase == MainMenuPhase::Splash;
     let is_action = *phase == MainMenuPhase::ActionMenu;
     let is_new_game = *phase == MainMenuPhase::NewGameModeSelect;
-    let is_adv_setup = *phase == MainMenuPhase::AdventureSetup;
 
     for (mut node, mut vis) in &mut splash_query {
         node.display = if is_splash {
@@ -2406,19 +1831,6 @@ fn sync_main_menu_phase(
             Display::None
         };
         *vis = if is_new_game {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
-        };
-    }
-
-    for (mut node, mut vis) in &mut adv_setup_query {
-        node.display = if is_adv_setup {
-            Display::Flex
-        } else {
-            Display::None
-        };
-        *vis = if is_adv_setup {
             Visibility::Visible
         } else {
             Visibility::Hidden

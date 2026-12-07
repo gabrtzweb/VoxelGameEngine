@@ -95,7 +95,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
     }
 
     const ROCKS_START: u16 = Voxel::Andesite as u16;
-    const ROCKS_END: u16 = Voxel::Slate as u16;
+    const ROCKS_END: u16 = Voxel::MarblePebble as u16;
     const ORES_START: u16 = Voxel::GemDiamondRough as u16;
     const ORES_END: u16 = Voxel::OreUraniumRaw as u16;
     let is_solid_opaque = (matches!(id, ROCKS_START..=ROCKS_END | ORES_START..=ORES_END)
@@ -215,7 +215,6 @@ impl Voxel {
                 | Self::GranitePebble
                 | Self::LimestonePebble
                 | Self::MarblePebble
-                | Self::SlatePebble
         )
     }
 
@@ -241,7 +240,6 @@ impl Voxel {
                 | Self::GraniteRubble
                 | Self::LimestoneRubble
                 | Self::MarbleRubble
-                | Self::SlateRubble
         )
     }
 
@@ -325,6 +323,8 @@ impl Voxel {
                 | Self::PineLeavesDead
                 | Self::WillowLeaves
                 | Self::WillowLeavesDead
+                | Self::YewLeaves
+                | Self::YewLeavesDead
         )
     }
 
@@ -929,7 +929,6 @@ impl Voxel {
                     | Self::MossyCobbledGranite
                     | Self::MossyCobbledLimestone
                     | Self::MossyCobbledMarble
-                    | Self::MossyCobbledSlate
             )
     }
 

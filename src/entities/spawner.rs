@@ -6,7 +6,7 @@ use crate::{
     generation::TerrainGenerator,
     menu::MenuState,
     player::{InspectorInteraction, Player, PlayerCamera},
-    world::{VOXEL_SIZE, VoxelWorld, WorldSession},
+    world::{VOXEL_SIZE, Voxel, VoxelWorld, WorldSession},
 };
 
 use super::{
@@ -58,7 +58,7 @@ fn find_water_spawn_y(world: &VoxelWorld, bx: i32, bz: i32, ref_y: i32) -> Optio
     for y in (y_lo..=y_hi).rev() {
         let cur = world.get_voxel(IVec3::new(bx, y, bz));
         let below = world.get_voxel(IVec3::new(bx, y - 1, bz));
-        if cur.is_some_and(|v| v.is_fluid()) && below.is_some_and(|v| v.is_fluid()) {
+        if cur.is_some_and(|v| v.is_water()) && below.is_some_and(|v| v.is_water()) {
             return Some((y - 1) as f32 * VOXEL_SIZE + 0.35);
         }
     }
@@ -66,14 +66,38 @@ fn find_water_spawn_y(world: &VoxelWorld, bx: i32, bz: i32, ref_y: i32) -> Optio
 }
 
 /// Scans vertically near `ref_y` for a dry solid surface block with 3 air voxels above.
-fn find_surface_spawn_y(world: &VoxelWorld, bx: i32, bz: i32, ref_y: i32) -> Option<f32> {
-    let y_hi = ref_y + 18;
-    let y_lo = ref_y - 18;
+/// When `allow_canopy` is false (all ground animals & enemies), tree canopies, logs, bamboo,
+/// cacti, and giant mushroom caps are skipped so mobs spawn on the terrain surface.
+fn find_surface_spawn_y(
+    world: &VoxelWorld,
+    bx: i32,
+    bz: i32,
+    ref_y: i32,
+    allow_canopy: bool,
+) -> Option<f32> {
+    let y_hi = ref_y + 22;
+    let y_lo = ref_y - 24;
     for y in (y_lo..=y_hi).rev() {
         let Some(floor) = world.get_voxel(IVec3::new(bx, y, bz)) else {
             continue;
         };
         if !floor.is_collidable() || floor.is_fluid() {
+            continue;
+        }
+        if !allow_canopy
+            && (floor.is_leaves()
+                || floor.is_wood_block()
+                || matches!(
+                    floor,
+                    Voxel::VegeCactus
+                        | Voxel::BambooStalk
+                        | Voxel::BambooLeaves
+                        | Voxel::FungiStem
+                        | Voxel::FungiAmanitaCap
+                        | Voxel::FungiPorciniCap
+                        | Voxel::FungiInside
+                ))
+        {
             continue;
         }
         let a1 = world.get_voxel(IVec3::new(bx, y + 1, bz));
@@ -174,23 +198,27 @@ pub fn update_natural_mob_spawner(
         let bz = (wz / VOXEL_SIZE).floor() as i32;
         let ref_y = (p_pos.y / VOXEL_SIZE).floor() as i32;
 
-        let biome = terrain_gen.climate.sample_dithered(wx, wz, terrain_gen.seed).biome;
+        let biome = terrain_gen.sample_column(bx, bz).biome;
         let roll = spawner.next_u32();
 
-        // Try land spawn first; if in water and we want an animal, spawn a biome fish!
-        let (spawn_y, kind) = if let Some(y) = find_surface_spawn_y(&world, bx, bz, ref_y) {
-            let k = if want_enemy {
-                pick_biome_enemy(biome, roll).map(MobKind::Enemy)
+        let (spawn_y, kind) = if want_enemy {
+            if let (Some(y), Some(enemy)) = (
+                find_surface_spawn_y(&world, bx, bz, ref_y, false),
+                pick_biome_enemy(biome, roll),
+            ) {
+                (y, MobKind::Enemy(enemy))
             } else {
-                pick_biome_animal(biome, roll).map(MobKind::Animal)
-            };
-            (y, k)
-        } else if want_animal && let Some(wy) = find_water_spawn_y(&world, bx, bz, ref_y) {
-            (wy, Some(MobKind::Animal(pick_biome_fish(biome, roll))))
+                continue;
+            }
+        } else if let Some(wy) = find_water_spawn_y(&world, bx, bz, ref_y) {
+            (wy, MobKind::Animal(pick_biome_fish(biome, roll)))
+        } else if let Some(animal) = pick_biome_animal(biome, roll) {
+            if let Some(y) = find_surface_spawn_y(&world, bx, bz, ref_y, animal.is_aerial()) {
+                (y, MobKind::Animal(animal))
+            } else {
+                continue;
+            }
         } else {
-            continue;
-        };
-        let Some(kind) = kind else {
             continue;
         };
 
@@ -319,8 +347,14 @@ pub fn entities_inspector_ui(
                 let y = if selected_kind.is_aerial() {
                     base.y + 3.2
                 } else {
-                    find_surface_spawn_y(&world, bx, bz, (base.y / VOXEL_SIZE).floor() as i32)
-                        .unwrap_or(base.y + 0.2)
+                    find_surface_spawn_y(
+                        &world,
+                        bx,
+                        bz,
+                        (base.y / VOXEL_SIZE).floor() as i32,
+                        false,
+                    )
+                    .unwrap_or(base.y + 0.2)
                 };
                 let variant = debug
                     .selected_skin_variant
@@ -354,6 +388,7 @@ pub fn entities_inspector_ui(
                             bx,
                             bz,
                             (base.y / VOXEL_SIZE).floor() as i32,
+                            false,
                         )
                         .unwrap_or(base.y + 0.2);
                         spawn_mob_entity(
@@ -390,6 +425,7 @@ pub fn entities_inspector_ui(
                             bx,
                             bz,
                             (base.y / VOXEL_SIZE).floor() as i32,
+                            false,
                         )
                         .unwrap_or(base.y + 0.2);
                         spawn_mob_entity(
@@ -476,6 +512,7 @@ pub fn entities_inspector_ui(
                             bx,
                             bz,
                             (base.y / VOXEL_SIZE).floor() as i32,
+                            false,
                         )
                         .unwrap_or(base.y + 0.2);
                         let variant = debug

@@ -748,7 +748,7 @@ pub struct LocalConfig {
     #[serde(default)]
     pub show_undiscovered_compendium: bool,
 
-    /// Preload the full Adventure World Map immediately on world entry without needing to explore.
+    /// Preload the bounded world map overview immediately on world entry without needing to explore.
     #[serde(default)]
     pub preload_full_world_map: bool,
 

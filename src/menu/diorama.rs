@@ -362,7 +362,7 @@ fn build_default_campfire_diorama() -> MenuDioramaData {
                 (wx, wz - 32),
             ]
             .iter()
-            .all(|&(x, z)| lab.sample_biome_and_macro(x, z).0 == BiomeType::VerdantWoods);
+            .all(|&(x, z)| lab.sample_biome(x, z) == BiomeType::VerdantWoods);
             if all_verdant {
                 base_cx = wx.div_euclid(CHUNK_SIZE as i32);
                 base_cz = wz.div_euclid(CHUNK_SIZE as i32);

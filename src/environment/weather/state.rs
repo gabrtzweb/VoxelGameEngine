@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::environment::time::EnvironmentState;
+use crate::{environment::time::EnvironmentState, generation::BiomeType, player::PlayerEnvironmentStatus};
 
 pub const F7_HOLD_THRESHOLD: f32 = 0.25;
 
@@ -239,48 +239,155 @@ pub fn handle_weather_input(
     }
 }
 
+/// Selects automatic weather type & duration appropriate for the player's current biome.
+fn pick_biome_weather(biome: BiomeType, seed: u64) -> (WeatherType, f32) {
+    match biome {
+        BiomeType::Glacier | BiomeType::AlpinePeaks | BiomeType::Tundra | BiomeType::Taiga => {
+            if seed < 46 {
+                (WeatherType::Clear, 420.0 + (seed as f32) * 5.0)
+            } else if seed < 80 {
+                (WeatherType::Snow, 240.0 + (seed as f32) * 3.0)
+            } else {
+                (WeatherType::Blizzard, 150.0 + (seed as f32) * 2.0)
+            }
+        }
+        BiomeType::Desert | BiomeType::Badlands => {
+            if seed < 76 {
+                (WeatherType::Clear, 520.0 + (seed as f32) * 5.0)
+            } else {
+                (WeatherType::DustStorm, 180.0 + (seed as f32) * 2.5)
+            }
+        }
+        BiomeType::Savanna => {
+            if seed < 72 {
+                (WeatherType::Clear, 500.0 + (seed as f32) * 5.0)
+            } else if seed < 90 {
+                (WeatherType::DustStorm, 160.0 + (seed as f32) * 2.0)
+            } else {
+                (WeatherType::Rain, 180.0 + (seed as f32) * 2.0)
+            }
+        }
+        BiomeType::Rainforest
+        | BiomeType::BambooGrove
+        | BiomeType::WillowMarsh
+        | BiomeType::MangroveSwamp
+        | BiomeType::Mudflats => {
+            if seed < 38 {
+                (WeatherType::Clear, 360.0 + (seed as f32) * 4.0)
+            } else if seed < 66 {
+                (WeatherType::Rain, 240.0 + (seed as f32) * 3.0)
+            } else if seed < 86 {
+                (WeatherType::HeavyRain, 200.0 + (seed as f32) * 2.5)
+            } else {
+                (WeatherType::Thunderstorm, 140.0 + (seed as f32) * 2.0)
+            }
+        }
+        BiomeType::MistyWoods => {
+            if seed < 42 {
+                (WeatherType::Clear, 380.0 + (seed as f32) * 4.0)
+            } else if seed < 80 {
+                (WeatherType::Rain, 260.0 + (seed as f32) * 3.0)
+            } else if seed < 92 {
+                (WeatherType::HeavyRain, 180.0 + (seed as f32) * 2.0)
+            } else {
+                (WeatherType::Thunderstorm, 120.0 + (seed as f32) * 2.0)
+            }
+        }
+        BiomeType::VolcanicWastes | BiomeType::GeothermalBasin => {
+            if seed < 62 {
+                (WeatherType::Clear, 460.0 + (seed as f32) * 4.5)
+            } else if seed < 84 {
+                (WeatherType::DustStorm, 180.0 + (seed as f32) * 2.5)
+            } else {
+                (WeatherType::Thunderstorm, 140.0 + (seed as f32) * 2.0)
+            }
+        }
+        _ => {
+            if seed < 58 {
+                (WeatherType::Clear, 480.0 + (seed as f32) * 5.0)
+            } else if seed < 80 {
+                (WeatherType::Rain, 240.0 + (seed as f32) * 3.0)
+            } else if seed < 92 {
+                (WeatherType::HeavyRain, 180.0 + (seed as f32) * 2.0)
+            } else {
+                (WeatherType::Thunderstorm, 120.0 + (seed as f32) * 2.0)
+            }
+        }
+    }
+}
+
+/// Adapts the active automatic weather seamlessly when entering an incompatible biome
+/// (e.g. Rain turns into Snow in freezing biomes; Snow/Rain clears up in deserts).
+fn adapt_weather_to_biome(target: WeatherType, biome: BiomeType) -> WeatherType {
+    match biome {
+        BiomeType::Glacier | BiomeType::AlpinePeaks | BiomeType::Tundra | BiomeType::Taiga => {
+            match target {
+                WeatherType::Rain => WeatherType::Snow,
+                WeatherType::HeavyRain | WeatherType::Thunderstorm | WeatherType::DustStorm => {
+                    WeatherType::Blizzard
+                }
+                _ => target,
+            }
+        }
+        BiomeType::Desert | BiomeType::Badlands => match target {
+            WeatherType::DustStorm | WeatherType::Clear => target,
+            _ => WeatherType::Clear,
+        },
+        BiomeType::Savanna => match target {
+            WeatherType::Snow | WeatherType::Blizzard => WeatherType::Clear,
+            _ => target,
+        },
+        BiomeType::VolcanicWastes | BiomeType::GeothermalBasin => match target {
+            WeatherType::Snow => WeatherType::Rain,
+            WeatherType::Blizzard => WeatherType::Thunderstorm,
+            _ => target,
+        },
+        _ => match target {
+            WeatherType::Snow => WeatherType::Rain,
+            WeatherType::Blizzard => WeatherType::HeavyRain,
+            WeatherType::DustStorm => WeatherType::Clear,
+            _ => target,
+        },
+    }
+}
+
 /// Core simulation system advancing weather timers and interpolating intensities.
 pub fn advance_weather_simulation(
     time: Res<Time>,
     env_state: Option<Res<EnvironmentState>>,
+    player_env: Option<Res<PlayerEnvironmentStatus>>,
     mut weather: ResMut<WeatherManager>,
 ) {
     let delta = time.delta_secs();
+    let current_biome = player_env
+        .as_ref()
+        .map_or(BiomeType::default(), |e| e.current_biome);
 
     // 1. Advance automatic cycle scheduler if not locked by manual override
     if !weather.is_manual_override {
+        let adapted = adapt_weather_to_biome(weather.target, current_biome);
+        if adapted != weather.target {
+            weather.set_target_weather(adapted);
+        }
+
         weather.cycle_timer += delta;
         if weather.cycle_timer >= weather.next_cycle_duration {
             weather.cycle_timer = 0.0;
 
-            // Pick next weather based on pseudo-random cycle
+            // Pick next weather based on pseudo-random cycle & current biome climate rules
             let in_game_time = env_state
                 .as_ref()
                 .map(|e| e.total_in_game_seconds())
                 .unwrap_or(0.0);
             let seed = (in_game_time as u64).wrapping_mul(1103515245) % 100;
 
-            let next_target = if seed < 60 {
-                // 60% Clear
-                weather.next_cycle_duration = 480.0 + (seed as f32) * 5.0; // 8 - 16 min
-                WeatherType::Clear
-            } else if seed < 80 {
-                // 20% Rain
-                weather.next_cycle_duration = 240.0 + (seed as f32) * 3.0; // 4 - 8 min
-                WeatherType::Rain
-            } else if seed < 90 {
-                // 10% Heavy Rain
-                weather.next_cycle_duration = 180.0 + (seed as f32) * 2.0;
-                WeatherType::HeavyRain
-            } else {
-                // 10% Thunderstorm
-                weather.next_cycle_duration = 120.0 + (seed as f32) * 2.0;
-                WeatherType::Thunderstorm
-            };
+            let (next_target, duration) = pick_biome_weather(current_biome, seed);
+            weather.next_cycle_duration = duration;
 
             weather.set_target_weather(next_target);
             info!(
-                "Dynamic Weather transition scheduled: {} (duration: {:.0}s)",
+                "Dynamic Weather transition scheduled for {:?}: {} (duration: {:.0}s)",
+                current_biome,
                 next_target.name(),
                 weather.next_cycle_duration
             );

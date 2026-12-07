@@ -956,26 +956,16 @@ pub fn update_world_particles(
     let is_firefly_time = matches!(day_phase, DayPhase::Evening | DayPhase::Night);
     if is_firefly_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
         let firefly_rate = match status.current_biome {
-            BiomeType::WillowMarsh
-            | BiomeType::MangroveSwamp
-            | BiomeType::OrchidSwamp
-            | BiomeType::SwampyShore => 7.5,
+            BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => 7.5,
             BiomeType::VerdantWoods
             | BiomeType::AutumnForest
             | BiomeType::MistyWoods
-            | BiomeType::TemperateIsland
-            | BiomeType::ShieldForest
-            | BiomeType::FertileValley
+            | BiomeType::Grasslands
             | BiomeType::FlowerMeadow
-            | BiomeType::LavenderValley
             | BiomeType::SakuraGrove
-            | BiomeType::DenseRainforest
+            | BiomeType::Rainforest
             | BiomeType::BambooGrove
-            | BiomeType::JungleWetlands
-            | BiomeType::VolcanicJungle
-            | BiomeType::BleakTaiga
-            | BiomeType::WintryForest
-            | BiomeType::FrostPinewoods => 4.0,
+            | BiomeType::Taiga => 4.0,
             _ => 0.0,
         };
 
@@ -1043,22 +1033,14 @@ pub fn update_world_particles(
     let is_pollen_time = matches!(day_phase, DayPhase::Morning | DayPhase::Noon);
     if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
         let pollen_rate = match status.current_biome {
-            BiomeType::FlowerMeadow
-            | BiomeType::FertileValley
-            | BiomeType::LavenderValley
-            | BiomeType::SakuraGrove => 9.0,
+            BiomeType::FlowerMeadow | BiomeType::Grasslands | BiomeType::SakuraGrove => 9.0,
             BiomeType::VerdantWoods
             | BiomeType::AutumnForest
-            | BiomeType::TemperateIsland
-            | BiomeType::Grasslands
-            | BiomeType::ShieldForest
             | BiomeType::MistyWoods
-            | BiomeType::DenseRainforest
+            | BiomeType::Rainforest
             | BiomeType::BambooGrove
-            | BiomeType::JungleWetlands
-            | BiomeType::WillowMarsh
             | BiomeType::MangroveSwamp
-            | BiomeType::OrchidSwamp => 4.8,
+            | BiomeType::WillowMarsh => 4.8,
             _ => 0.0,
         };
 
@@ -1118,19 +1100,13 @@ pub fn update_world_particles(
     // -------------------------------------------------------------
     if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
         let butterfly_rate = match status.current_biome {
-            BiomeType::FlowerMeadow
-            | BiomeType::LavenderValley
-            | BiomeType::SakuraGrove
-            | BiomeType::FertileValley => 1.65,
-            BiomeType::Grasslands
-            | BiomeType::VerdantWoods
+            BiomeType::FlowerMeadow | BiomeType::SakuraGrove | BiomeType::Grasslands => 1.65,
+            BiomeType::VerdantWoods
             | BiomeType::AutumnForest
             | BiomeType::BambooGrove
-            | BiomeType::DenseRainforest
-            | BiomeType::TemperateIsland
-            | BiomeType::TropicalIsland
-            | BiomeType::WillowMarsh
-            | BiomeType::OrchidSwamp => 0.75,
+            | BiomeType::Rainforest
+            | BiomeType::SandyBeach
+            | BiomeType::WillowMarsh => 0.75,
             _ => 0.0,
         };
 

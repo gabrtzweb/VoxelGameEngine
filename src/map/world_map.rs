@@ -160,6 +160,40 @@ impl WorldWaypoints {
     }
 }
 
+/// Overlay modes selectable on the `[M]` World Map.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum MapOverlayMode {
+    #[default]
+    Terrain,
+    Biomes,
+}
+
+impl MapOverlayMode {
+    #[inline]
+    pub fn next(self) -> Self {
+        match self {
+            Self::Terrain => Self::Biomes,
+            Self::Biomes => Self::Terrain,
+        }
+    }
+
+    #[inline]
+    pub fn loc_key(self) -> &'static str {
+        match self {
+            Self::Terrain => "map.overlay.terrain",
+            Self::Biomes => "map.overlay.micro_biomes",
+        }
+    }
+
+    #[inline]
+    pub fn fallback_label(self) -> &'static str {
+        match self {
+            Self::Terrain => "Terrain",
+            Self::Biomes => "Biomes",
+        }
+    }
+}
+
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WorldMapLayers {
     pub show_player_marker: bool,
@@ -167,7 +201,7 @@ pub struct WorldMapLayers {
     pub show_chunk_grid: bool,
     pub follow_day_night: bool,
     pub show_elevation: bool,
-    pub overlay_mode: crate::generation::AdventureOverlayMode,
+    pub overlay_mode: MapOverlayMode,
 }
 
 impl Default for WorldMapLayers {
@@ -178,7 +212,7 @@ impl Default for WorldMapLayers {
             show_chunk_grid: false,
             follow_day_night: true,
             show_elevation: true,
-            overlay_mode: crate::generation::AdventureOverlayMode::Terrain,
+            overlay_mode: MapOverlayMode::Terrain,
         }
     }
 }
@@ -281,16 +315,16 @@ struct PreloadedMapBuffer {
     is_water: Vec<u8>,
 }
 
-/// Cached full-world terrain overview rendered asynchronously when "Preload Full World Map" is ON.
+/// Cached bounded world terrain overview rendered asynchronously for `[M]` World Map.
 #[derive(Resource, Default)]
-pub struct PreloadedAdventureMap {
+pub struct PreloadedWorldMap {
     data: Option<PreloadedMapBuffer>,
     in_flight_fingerprint: Option<u64>,
     in_flight: Option<bevy::tasks::Task<PreloadedMapBuffer>>,
     pub version: u64,
 }
 
-impl PreloadedAdventureMap {
+impl PreloadedWorldMap {
     #[inline]
     fn sample(
         &self,
@@ -353,9 +387,9 @@ impl Plugin for WorldMapPlugin {
         app.init_resource::<WorldWaypoints>()
             .init_resource::<WorldMapLayers>()
             .init_resource::<WorldMapContextMenu>()
-            .init_resource::<PreloadedAdventureMap>()
+            .init_resource::<PreloadedWorldMap>()
             .add_systems(Startup, setup_world_map_resources)
-            .add_systems(Update, sync_preloaded_adventure_map)
+            .add_systems(Update, sync_preloaded_world_map)
             .add_systems(OnEnter(MenuState::WorldMap), spawn_world_map_ui)
             .add_systems(OnExit(MenuState::WorldMap), despawn_world_map_ui)
             .add_systems(
@@ -418,17 +452,16 @@ fn setup_world_map_resources(
     });
 }
 
-fn sync_preloaded_adventure_map(
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+fn sync_preloaded_world_map(
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
-    mut preloaded: ResMut<PreloadedAdventureMap>,
+    mut preloaded: ResMut<PreloadedWorldMap>,
 ) {
     // Poll any in-flight background render first
     if let Some(ref mut task) = preloaded.in_flight
         && let Some(buf) = bevy::tasks::block_on(bevy::tasks::poll_once(task))
     {
         info!(
-            "Preloaded full Adventure World Map ({}x{}) ready",
+            "Preloaded Laboratory World Map ({}x{}) ready",
             buf.width, buf.height
         );
         preloaded.data = Some(buf);
@@ -442,38 +475,14 @@ fn sync_preloaded_adventure_map(
     };
 
     // Laboratory Mode ALWAYS preloads the full radial disc on `[M]` automatically!
-    // Adventure Mode preloads when "Preload Full World Map" is enabled in Settings.
-    let (fp, out_w, out_h, world_w, world_h, adv_arc, lab_arc) =
-        if let Some(lab_map) = gen_res.laboratory_map.as_ref() {
-            let (ww, wh) = lab_map.world_dimensions();
-            (
-                lab_map.fingerprint(),
-                960u32,
-                960u32,
-                ww,
-                wh,
-                None,
-                Some(lab_map.clone()),
-            )
-        } else if let Some(adv_map) = gen_res.adventure_map.as_ref() {
-            let enabled = game_settings
-                .as_deref()
-                .is_some_and(|s| s.preload_full_world_map);
-            if !enabled {
-                return;
-            }
-            (
-                adv_map.fingerprint(),
-                1280u32,
-                720u32,
-                adv_map.world_width,
-                adv_map.world_height,
-                Some(adv_map.clone()),
-                None,
-            )
-        } else {
-            return;
-        };
+    let Some(lab_map) = gen_res.laboratory_map.as_ref() else {
+        return;
+    };
+    let (world_w, world_h) = lab_map.world_dimensions();
+    let fp = lab_map.fingerprint();
+    let out_w = 960u32;
+    let out_h = 960u32;
+    let lab_arc = Some(lab_map.clone());
 
     let already_ready = preloaded.data.as_ref().is_some_and(|d| d.fingerprint == fp);
     let already_running = preloaded.in_flight_fingerprint == Some(fp);
@@ -486,7 +495,6 @@ fn sync_preloaded_adventure_map(
     let task = pool.spawn(async move {
         let mut terrain_gen = crate::generation::TerrainGenerator::default();
         terrain_gen.seed = seed;
-        terrain_gen.adventure_map = adv_arc;
         terrain_gen.laboratory_map = lab_arc;
 
         let n = (out_w * out_h) as usize;
@@ -579,7 +587,6 @@ fn spawn_world_map_ui(
     mut ctx_menu: ResMut<WorldMapContextMenu>,
     layers: Res<WorldMapLayers>,
     game_mode: Option<Res<GameMode>>,
-    terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     player_query: Query<&Transform, With<Player>>,
     asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
@@ -610,9 +617,6 @@ fn spawn_world_map_ui(
     let is_creative = game_mode
         .as_ref()
         .is_some_and(|m| **m == GameMode::Creative);
-    let _is_adventure = terrain_generator
-        .as_deref()
-        .is_some_and(|g| g.adventure_map.is_some());
     let on_str = t("map.state.on", "ON");
     let off_str = t("map.state.off", "OFF");
 
@@ -1143,8 +1147,7 @@ fn spawn_world_map_ui(
                                 layers.overlay_mode.loc_key(),
                                 layers.overlay_mode.fallback_label(),
                             );
-                            let overlay_active = layers.overlay_mode
-                                != crate::generation::AdventureOverlayMode::Terrain;
+                            let overlay_active = layers.overlay_mode != MapOverlayMode::Terrain;
                             layer_sec
                                 .spawn((
                                     Button,
@@ -1602,7 +1605,6 @@ fn handle_world_map_sidebar_buttons(
     mouse: Res<ButtonInput<MouseButton>>,
     player_query: Query<&Transform, With<Player>>,
     loc: Option<Res<Localization>>,
-    terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     mut local_config: Option<ResMut<crate::core::config::LocalConfig>>,
     mut map_state: ResMut<WorldMapState>,
     mut waypoints: ResMut<WorldWaypoints>,
@@ -1695,10 +1697,7 @@ fn handle_world_map_sidebar_buttons(
         if hovered.get() && clicked {
             match kind {
                 WorldMapLayerKind::OverlayMode => {
-                    let is_adventure = terrain_generator
-                        .as_deref()
-                        .is_some_and(|g| g.adventure_map.is_some());
-                    layers.overlay_mode = layers.overlay_mode.next_for_world(is_adventure);
+                    layers.overlay_mode = layers.overlay_mode.next();
                 }
                 WorldMapLayerKind::PlayerMarker => {
                     layers.show_player_marker = !layers.show_player_marker
@@ -1730,7 +1729,7 @@ fn handle_world_map_sidebar_buttons(
                     |l| l.t(layers.overlay_mode.loc_key()).to_string(),
                 );
                 text.0 = label;
-                col.0 = if layers.overlay_mode != crate::generation::AdventureOverlayMode::Terrain {
+                col.0 = if layers.overlay_mode != MapOverlayMode::Terrain {
                     palette::TEXT_ACCENT
                 } else {
                     palette::TEXT_MUTED
@@ -2068,14 +2067,14 @@ fn handle_world_map_input(
     }
 
     // 3. Mouse Zoom (only when not scrolling sidebar waypoint list)
-    // Adapt minimum zoom-out to fit the entire Adventure Mode world (Medium or Full)
     let min_zoom = terrain_generator
         .as_deref()
-        .and_then(|g| g.adventure_map.as_ref())
-        .map_or(0.20, |m| {
-            let fit_x = (WORLD_MAP_WIDTH as f32) / (m.world_width * 1.06);
-            let fit_z = (WORLD_MAP_HEIGHT as f32) / (m.world_height * 1.06);
-            fit_x.min(fit_z).clamp(0.03, 0.20)
+        .and_then(|g| g.laboratory_map.as_ref())
+        .map_or(0.20, |lab| {
+            let (ww, wh) = lab.world_dimensions();
+            let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
+            let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
+            fit_x.min(fit_z).clamp(0.05, 0.20)
         });
     let scroll_y = scroll.delta.y;
     if !scrolled_wp_list && scroll_y.abs() > 0.001 {
@@ -2139,7 +2138,7 @@ fn sync_world_map_terrain(
     env_state: Option<Res<EnvironmentState>>,
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     game_settings: Option<Res<crate::menu::GameSettings>>,
-    preloaded_map: Res<PreloadedAdventureMap>,
+    preloaded_map: Res<PreloadedWorldMap>,
     mut map_state: ResMut<WorldMapState>,
     mut images: ResMut<Assets<Image>>,
     viewport_query: Query<&ComputedNode, With<WorldMapViewport>>,
@@ -2217,33 +2216,22 @@ fn sync_world_map_terrain(
     } else {
         [1.0, 1.0, 1.0]
     };
-    let adv_map = terrain_generator
-        .as_deref()
-        .and_then(|g| g.adventure_map.as_ref());
     let lab_map = terrain_generator
         .as_deref()
         .and_then(|g| g.laboratory_map.as_ref());
-    let adv_bounds = adv_map
-        .map(|m| m.half_extents())
-        .or_else(|| lab_map.map(|l| l.half_extents()));
-    let preload_spec: Option<(u64, f32, f32)> = if let Some(lab) = lab_map {
+    let lab_bounds = lab_map.map(|l| l.half_extents());
+    let preload_spec: Option<(u64, f32, f32)> = lab_map.map(|lab| {
         let (ww, wh) = lab.world_dimensions();
-        Some((lab.fingerprint(), ww, wh))
-    } else if preload_enabled {
-        adv_map.map(|m| (m.fingerprint(), m.world_width, m.world_height))
-    } else {
-        None
-    };
-    let use_atlas_overlay = layers.overlay_mode != crate::generation::AdventureOverlayMode::Terrain;
-    // For Sandbox & Laboratory modes, compute a fast 225x110 (4x4 pixel cell) procedural overlay
-    // supporting Continents (BFS landmass/island grouping), Macro-Biomes, and Micro-Biomes.
+        (lab.fingerprint(), ww, wh)
+    });
+    let use_atlas_overlay = layers.overlay_mode == MapOverlayMode::Biomes;
+    // Compute a fast 4x4-cell biome overlay grid for Sandbox and Laboratory modes.
     const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 4;
     const PROC_H: usize = (WORLD_MAP_HEIGHT as usize) / 4;
-    let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay && adv_map.is_none() {
+    let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay {
         terrain_generator.as_deref().map(|gen_ref| {
             build_procedural_overlay_grid(
                 gen_ref,
-                layers.overlay_mode,
                 center,
                 zoom_x,
                 zoom,
@@ -2286,8 +2274,8 @@ fn sync_world_map_terrain(
             };
             let idx = row_offset + (px as usize) * 4;
 
-            // Fog of War outside bounded Adventure Mode world borders
-            if let Some((bw, bh)) = adv_bounds {
+            // Fog of War outside bounded Laboratory world borders
+            if let Some((bw, bh)) = lab_bounds {
                 let half_bw = bw as i32;
                 let half_bh = bh as i32;
                 let dist_x = half_bw - wx.abs();
@@ -2317,16 +2305,10 @@ fn sync_world_map_terrain(
                 };
             }
 
-            let overlay_rgb = if use_atlas_overlay {
-                if let Some(m) = adv_map {
-                    m.sample_overlay_rgb(wx, wz, layers.overlay_mode)
-                } else if let Some(ref grid) = proc_overlay {
-                    let gx = ((px as usize) / 4).min(PROC_W - 1);
-                    let gy = ((py as usize) / 4).min(PROC_H - 1);
-                    Some(grid[gy * PROC_W + gx])
-                } else {
-                    None
-                }
+            let overlay_rgb = if let Some(ref grid) = proc_overlay {
+                let gx = ((px as usize) / 4).min(PROC_W - 1);
+                let gy = ((py as usize) / 4).min(PROC_H - 1);
+                Some(grid[gy * PROC_W + gx])
             } else {
                 None
             };
@@ -2438,8 +2420,8 @@ fn sync_world_map_terrain(
                 color[2] = color[2].saturating_add(8);
             }
 
-            // Soft cartographic mist vignette right inside the Adventure world border
-            if let Some((bw, bh)) = adv_bounds {
+            // Soft cartographic mist vignette right inside the bounded world border
+            if let Some((bw, bh)) = lab_bounds {
                 let edge_dist = (bw as i32 - wx.abs()).min(bh as i32 - wz.abs());
                 if edge_dist < 48 {
                     let t = (edge_dist as f32 / 48.0).clamp(0.0, 1.0);
@@ -2653,62 +2635,13 @@ fn update_world_map_ui(
                                 loc.as_ref()
                                     .map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
                             };
-                            if let Some(m) = g.adventure_map.as_ref() {
-                                let info = m.sample_region_info(cursor_world_x, cursor_world_z)?;
-                                Some(match layers.overlay_mode {
-                                    crate::generation::AdventureOverlayMode::Continents => format!(
-                                        "\n{}  •  {}",
-                                        tr(info.continent.translation_key(), info.continent.name()),
-                                        tr(info.region.translation_key(), info.region.name()),
-                                    ),
-                                    crate::generation::AdventureOverlayMode::Regions => format!(
-                                        "\n{}  •  {}",
-                                        tr(info.region.translation_key(), info.region.name()),
-                                        tr(
-                                            info.macro_biome.translation_key(),
-                                            info.macro_biome.name()
-                                        ),
-                                    ),
-                                    crate::generation::AdventureOverlayMode::MacroBiomes => format!(
-                                        "\n{}  •  {}",
-                                        tr(
-                                            info.macro_biome.translation_key(),
-                                            info.macro_biome.name()
-                                        ),
-                                        tr(
-                                            info.micro_biome.translation_key(),
-                                            info.micro_biome.name()
-                                        ),
-                                    ),
-                                    crate::generation::AdventureOverlayMode::Terrain
-                                    | crate::generation::AdventureOverlayMode::MicroBiomes => {
-                                        format!(
-                                            "\n{}  •  {}",
-                                            tr(
-                                                info.micro_biome.translation_key(),
-                                                info.micro_biome.name()
-                                            ),
-                                            tr(info.region.translation_key(), info.region.name()),
-                                        )
-                                    }
-                                })
-                            } else if let Some(lab) = g.laboratory_map.as_ref() {
-                                let (micro, macro_b) =
-                                    lab.sample_biome_and_macro(cursor_world_x, cursor_world_z);
-                                Some(format!(
-                                    "\n{}  •  {}",
-                                    tr(micro.translation_key(), micro.name()),
-                                    tr(macro_b.translation_key(), macro_b.name()),
-                                ))
+                            if let Some(lab) = g.laboratory_map.as_ref() {
+                                let biome = lab.sample_biome(cursor_world_x, cursor_world_z);
+                                Some(format!("\n{}", tr(biome.translation_key(), biome.name())))
                             } else {
                                 let col = g.sample_column(cursor_world_x, cursor_world_z);
-                                let micro = col.biome;
-                                let macro_b = micro.parent_macro_biome().unwrap_or_default();
-                                Some(format!(
-                                    "\n{}  •  {}",
-                                    tr(micro.translation_key(), micro.name()),
-                                    tr(macro_b.translation_key(), macro_b.name()),
-                                ))
+                                let biome = col.biome;
+                                Some(format!("\n{}", tr(biome.translation_key(), biome.name())))
                             }
                         })
                         .unwrap_or_default();
@@ -2760,11 +2693,10 @@ fn update_world_map_ui(
     }
 }
 
-/// Builds a fast coarse procedural Atlas Overlay grid (`gw x gh`, 4x4 screen px per cell)
-/// for Sandbox and Laboratory worlds supporting `Continents`, `MacroBiomes`, and `MicroBiomes`.
+/// Builds a coarse procedural Biome Atlas Overlay grid (`gw x gh`, 4x4 screen px per cell)
+/// for Sandbox and Laboratory worlds.
 fn build_procedural_overlay_grid(
     generator: &crate::generation::TerrainGenerator,
-    mode: crate::generation::AdventureOverlayMode,
     center: Vec2,
     zoom_x: f32,
     zoom_y: f32,
@@ -2773,94 +2705,9 @@ fn build_procedural_overlay_grid(
     gw: usize,
     gh: usize,
 ) -> Vec<[u8; 3]> {
-    use crate::generation::{AdventureOverlayMode, MacroBiome};
-
     let lab_map = generator.laboratory_map.as_ref();
     let total = gw * gh;
     let mut rgb_out = vec![[34u8, 86, 146]; total];
-
-    const CONTINENT_PALETTE: [[u8; 3]; 6] = [
-        [66, 168, 92],  // Emerald green
-        [228, 174, 58], // Warm gold
-        [214, 96, 72],  // Terracotta red
-        [72, 176, 172], // Teal jade
-        [218, 132, 58], // Amber orange
-        [142, 188, 66], // Olive chartreuse
-    ];
-    const OCEAN_RGB: [u8; 3] = [34, 86, 146];
-    const RIVER_RGB: [u8; 3] = [56, 128, 192];
-    const ISLAND_RGB: [u8; 3] = [152, 92, 206];
-
-    if mode == AdventureOverlayMode::MicroBiomes || mode == AdventureOverlayMode::MacroBiomes {
-        for gy in 0..gh {
-            let py = (gy * 4 + 2) as f32;
-            let wz = (center.y + (py - half_h) / zoom_y)
-                .clamp(-2_000_000.0, 2_000_000.0)
-                .floor() as i32;
-            for gx in 0..gw {
-                let px = (gx * 4 + 2) as f32;
-                let wx = (center.x + (px - half_w) / zoom_x)
-                    .clamp(-2_000_000.0, 2_000_000.0)
-                    .floor() as i32;
-                let (micro, macro_b) = if let Some(lab) = lab_map {
-                    lab.sample_biome_and_macro(wx, wz)
-                } else {
-                    let b = generator.sample_column(wx, wz).biome;
-                    (b, b.parent_macro_biome().unwrap_or_default())
-                };
-                rgb_out[gy * gw + gx] = if mode == AdventureOverlayMode::MicroBiomes {
-                    micro.legend_rgb()
-                } else {
-                    macro_b.legend_rgb()
-                };
-            }
-        }
-        return rgb_out;
-    }
-
-    // Continents mode:
-    // In Laboratory, color the 6 radial slices, central hub, rivers/oceans, and outer islands directly.
-    if let Some(lab) = lab_map {
-        for gy in 0..gh {
-            let py = (gy * 4 + 2) as f32;
-            let wz = (center.y + (py - half_h) / zoom_y)
-                .clamp(-2_000_000.0, 2_000_000.0)
-                .floor() as i32;
-            for gx in 0..gw {
-                let px = (gx * 4 + 2) as f32;
-                let wx = (center.x + (px - half_w) / zoom_x)
-                    .clamp(-2_000_000.0, 2_000_000.0)
-                    .floor() as i32;
-                let (_, macro_b) = lab.sample_biome_and_macro(wx, wz);
-                rgb_out[gy * gw + gx] = match macro_b {
-                    MacroBiome::Ocean | MacroBiome::CoastalSea => OCEAN_RGB,
-                    MacroBiome::RiverAndLake => RIVER_RGB,
-                    MacroBiome::CoastalIslands
-                    | MacroBiome::OceanicIslands
-                    | MacroBiome::ContinentalIslands => ISLAND_RGB,
-                    _ => {
-                        let r_sq = (wx as f32) * (wx as f32) + (wz as f32) * (wz as f32);
-                        if r_sq < 185.0 * 185.0 {
-                            [92, 196, 120]
-                        } else {
-                            let angle =
-                                (wz as f32).atan2(wx as f32).rem_euclid(std::f32::consts::TAU);
-                            let sector =
-                                ((angle / std::f32::consts::TAU) * 6.0).floor() as usize % 6;
-                            CONTINENT_PALETTE[sector]
-                        }
-                    }
-                };
-            }
-        }
-        return rgb_out;
-    }
-
-    // In Sandbox, classify cells into Ocean (0), River/Lake (1), or Dry Land (2), then run
-    // 4-connected BFS to group landmasses into Continents (>= 65 cells) vs. Islands (< 65 cells).
-    let mut cell_kind = vec![0u8; total];
-    let mut cell_wx = vec![0i32; total];
-    let mut cell_wz = vec![0i32; total];
 
     for gy in 0..gh {
         let py = (gy * 4 + 2) as f32;
@@ -2872,92 +2719,13 @@ fn build_procedural_overlay_grid(
             let wx = (center.x + (px - half_w) / zoom_x)
                 .clamp(-2_000_000.0, 2_000_000.0)
                 .floor() as i32;
-            let idx = gy * gw + gx;
-            cell_wx[idx] = wx;
-            cell_wz[idx] = wz;
-            let b = generator.sample_column(wx, wz).biome;
-            let mb = b.parent_macro_biome().unwrap_or_default();
-            match mb {
-                MacroBiome::Ocean | MacroBiome::CoastalSea => {
-                    cell_kind[idx] = 0;
-                    rgb_out[idx] = OCEAN_RGB;
-                }
-                MacroBiome::RiverAndLake => {
-                    cell_kind[idx] = 1;
-                    rgb_out[idx] = RIVER_RGB;
-                }
-                _ => {
-                    cell_kind[idx] = 2;
-                }
-            }
+            let biome = if let Some(lab) = lab_map {
+                lab.sample_biome(wx, wz)
+            } else {
+                generator.sample_column(wx, wz).biome
+            };
+            rgb_out[gy * gw + gx] = biome.legend_rgb();
         }
     }
-
-    let mut visited = vec![false; total];
-    let mut queue = std::collections::VecDeque::with_capacity(512);
-    let mut comp = Vec::with_capacity(512);
-
-    for start in 0..total {
-        if cell_kind[start] != 2 || visited[start] {
-            continue;
-        }
-        visited[start] = true;
-        queue.clear();
-        comp.clear();
-        queue.push_back(start);
-
-        let mut sum_x: i64 = 0;
-        let mut sum_z: i64 = 0;
-        while let Some(cur) = queue.pop_front() {
-            comp.push(cur);
-            sum_x += cell_wx[cur] as i64;
-            sum_z += cell_wz[cur] as i64;
-            let cx = cur % gw;
-            let cy = cur / gw;
-            if cx > 0 {
-                let n = cur - 1;
-                if cell_kind[n] == 2 && !visited[n] {
-                    visited[n] = true;
-                    queue.push_back(n);
-                }
-            }
-            if cx + 1 < gw {
-                let n = cur + 1;
-                if cell_kind[n] == 2 && !visited[n] {
-                    visited[n] = true;
-                    queue.push_back(n);
-                }
-            }
-            if cy > 0 {
-                let n = cur - gw;
-                if cell_kind[n] == 2 && !visited[n] {
-                    visited[n] = true;
-                    queue.push_back(n);
-                }
-            }
-            if cy + 1 < gh {
-                let n = cur + gw;
-                if cell_kind[n] == 2 && !visited[n] {
-                    visited[n] = true;
-                    queue.push_back(n);
-                }
-            }
-        }
-
-        let color = if comp.len() < 65 {
-            ISLAND_RGB
-        } else {
-            let count = comp.len() as i64;
-            let mean_x = (sum_x / count).div_euclid(256);
-            let mean_z = (sum_z / count).div_euclid(256);
-            let hash =
-                (mean_x.wrapping_mul(73856093) ^ mean_z.wrapping_mul(19349663)).unsigned_abs();
-            CONTINENT_PALETTE[(hash as usize) % CONTINENT_PALETTE.len()]
-        };
-        for &idx in &comp {
-            rgb_out[idx] = color;
-        }
-    }
-
     rgb_out
 }

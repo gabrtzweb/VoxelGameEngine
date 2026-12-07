@@ -50,60 +50,34 @@ pub fn biome_atmosphere_fog_profile(biome: crate::generation::BiomeType) -> (Lin
     use crate::generation::BiomeType as B;
     match biome {
         // Misty swamps, marshes & humid wetlands
-        B::WillowMarsh | B::MangroveSwamp | B::OrchidSwamp | B::SwampyShore | B::Mudflats => {
+        B::WillowMarsh | B::MangroveSwamp | B::Mudflats => {
             (LinearRgba::new(0.44, 0.64, 0.56, 1.0), 0.45, 1.55)
         }
-        B::MistyWoods | B::MistyCrags | B::BambooGrove => {
-            (LinearRgba::new(0.54, 0.72, 0.80, 1.0), 0.40, 1.45)
-        }
-        B::DenseRainforest | B::JungleWetlands | B::VolcanicJungle => {
-            (LinearRgba::new(0.46, 0.70, 0.64, 1.0), 0.34, 1.32)
-        }
+        B::AlpinePeaks | B::BambooGrove => (LinearRgba::new(0.54, 0.72, 0.80, 1.0), 0.40, 1.45),
+        B::Rainforest => (LinearRgba::new(0.46, 0.70, 0.64, 1.0), 0.34, 1.32),
         // Arid deserts, dunes, canyons & savannas
-        B::DuneSea | B::AncientSands | B::DesertOasis | B::DesertSpires => {
-            (LinearRgba::new(0.90, 0.76, 0.54, 1.0), 0.38, 1.22)
-        }
-        B::RedrockCanyon
-        | B::PaintedMesas
-        | B::SavannaBadlands
-        | B::FracturedSavanna
-        | B::AcaciaPlains => (LinearRgba::new(0.86, 0.68, 0.48, 1.0), 0.34, 1.15),
+        B::Desert => (LinearRgba::new(0.90, 0.76, 0.54, 1.0), 0.38, 1.22),
+        B::Badlands | B::Savanna => (LinearRgba::new(0.86, 0.68, 0.48, 1.0), 0.34, 1.15),
         // Frozen, glacial & polar biomes
-        B::SnowyPlains
-        | B::ColdShrubland
-        | B::PermafrostSteppe
-        | B::GlacialChasm
-        | B::IceSheet
-        | B::FrozenCliffs
-        | B::WintryForest
-        | B::FrostPinewoods
-        | B::IceboundRidge
-        | B::BleakTaiga
-        | B::FrozenIsland
-        | B::TundraIsland => (LinearRgba::new(0.72, 0.86, 1.00, 1.0), 0.38, 1.20),
-        // Volcanic, ash & dark fantasy lands
-        B::Caldera
-        | B::VolcanicPeaks
-        | B::AshenWastes
-        | B::ScorchedFlats
-        | B::ObsidianMire => (LinearRgba::new(0.46, 0.35, 0.30, 1.0), 0.52, 1.60),
-        B::AcidPools | B::SulfurVents => (LinearRgba::new(0.58, 0.64, 0.34, 1.0), 0.46, 1.50),
-        B::WitheredWoods => (LinearRgba::new(0.36, 0.34, 0.46, 1.0), 0.44, 1.40),
-        // Warm floral valleys, amethyst & sakura
-        B::SakuraGrove | B::LavenderValley | B::FlowerMeadow | B::AmethystCanyon => {
+        B::Tundra | B::Glacier | B::Taiga | B::ColdOcean | B::GravelBeach => {
+            (LinearRgba::new(0.72, 0.86, 1.00, 1.0), 0.38, 1.20)
+        }
+        // Volcanic, geothermal & dense misty forest
+        B::VolcanicWastes => (LinearRgba::new(0.46, 0.35, 0.30, 1.0), 0.52, 1.60),
+        B::GeothermalBasin => (LinearRgba::new(0.64, 0.72, 0.52, 1.0), 0.46, 1.50),
+        B::MistyWoods => (LinearRgba::new(0.48, 0.60, 0.62, 1.0), 0.68, 2.10),
+        // Warm floral valleys & sakura
+        B::SakuraGrove | B::FlowerMeadow | B::HighlandPlateau => {
             (LinearRgba::new(0.76, 0.74, 0.92, 1.0), 0.22, 0.95)
         }
         // Coastal & open oceans
-        B::WarmOcean
-        | B::ColdOcean
-        | B::OceanTrench
-        | B::CoralReefs
-        | B::SeagrassMeadows
-        | B::KelpForests
-        | B::TropicalIsland
-        | B::CoralIsland => (LinearRgba::new(0.46, 0.74, 0.96, 1.0), 0.22, 0.88),
-        // Default crisp aerial perspective
-        _ => (LinearRgba::new(0.54, 0.76, 0.96, 1.0), 0.08, 0.95),
+        B::WarmOcean | B::CoralReefs | B::SandyBeach => {
+            (LinearRgba::new(0.46, 0.74, 0.96, 1.0), 0.22, 0.88)
+        }
+        // Temperate default
+        B::Grasslands | B::VerdantWoods | B::AutumnForest => {
+            (LinearRgba::new(0.54, 0.76, 0.96, 1.0), 0.08, 0.95)
+        }
     }
 }
 
@@ -531,35 +505,8 @@ pub fn sync_fog_distance(
 pub fn biome_climate_zone(biome: crate::generation::BiomeType) -> f32 {
     use crate::generation::BiomeType as B;
     match biome {
-        B::SnowyPlains
-        | B::ColdShrubland
-        | B::PermafrostSteppe
-        | B::GlacialChasm
-        | B::IceSheet
-        | B::FrozenCliffs
-        | B::WintryForest
-        | B::FrostPinewoods
-        | B::IceboundRidge
-        | B::BleakTaiga
-        | B::FrozenIsland
-        | B::TundraIsland
-        | B::ColdOcean
-        | B::AlpinePeaks
-        | B::JaggedPeaks => -1.0,
-        B::DuneSea
-        | B::AncientSands
-        | B::DesertOasis
-        | B::DesertSpires
-        | B::RedrockCanyon
-        | B::PaintedMesas
-        | B::SavannaBadlands
-        | B::FracturedSavanna
-        | B::AcaciaPlains
-        | B::Caldera
-        | B::VolcanicPeaks
-        | B::AshenWastes
-        | B::ScorchedFlats
-        | B::SulfurVents => 1.0,
+        B::Tundra | B::Glacier | B::Taiga | B::ColdOcean | B::GravelBeach | B::AlpinePeaks => -1.0,
+        B::Desert | B::Badlands | B::Savanna | B::VolcanicWastes | B::GeothermalBasin => 1.0,
         _ => 0.0,
     }
 }

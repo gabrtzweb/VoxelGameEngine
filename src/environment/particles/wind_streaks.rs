@@ -210,21 +210,15 @@ pub fn update_wind_streaks(
     if !status.is_underground && !status.is_camera_in_water {
         let biome_rate = match status.current_biome {
             BiomeType::AlpinePeaks
-            | BiomeType::JaggedPeaks
-            | BiomeType::WindyPass
-            | BiomeType::MonolithCliffs
-            | BiomeType::RollingSteppe
-            | BiomeType::CoastalCliffs
-            | BiomeType::DuneSea
-            | BiomeType::IceboundRidge
-            | BiomeType::SnowyPlains => 2.2,
+            | BiomeType::GravelBeach
+            | BiomeType::Desert
+            | BiomeType::Glacier
+            | BiomeType::Tundra => 2.2,
             BiomeType::Grasslands
             | BiomeType::FlowerMeadow
-            | BiomeType::SandyShores
-            | BiomeType::DuneBeach
-            | BiomeType::AcaciaPlains
-            | BiomeType::PermafrostSteppe
-            | BiomeType::EmeraldFoothills => 1.15,
+            | BiomeType::SandyBeach
+            | BiomeType::Savanna
+            | BiomeType::HighlandPlateau => 1.15,
             _ => 0.45,
         };
         let total_rate = biome_rate + storm_boost * 1.6;

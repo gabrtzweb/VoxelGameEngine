@@ -200,10 +200,7 @@ pub fn update_ambient_fish(
         *scan_accum = 0.0;
         let active_count = pool.fish.iter().filter(|f| f.alive).count();
         if active_count < MAX_AMBIENT_FISH - 4 {
-            let is_deep_biome = matches!(
-                status.current_biome,
-                BiomeType::OceanTrench | BiomeType::ColdOcean
-            );
+            let is_deep_biome = status.current_biome == BiomeType::ColdOcean;
             let attempts = if status.is_camera_in_water { 10 } else { 5 };
             let base_y = cam_pos.y.floor() as i32;
 

@@ -69,7 +69,7 @@ pub fn mesh_shaped_voxels(
                 || is_submerged_fixture(world, world_voxel, voxel)
                 || world
                     .get_voxel(world_voxel + IVec3::Y)
-                    .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan()));
+                    .is_some_and(|v| v.is_fluid() || v.is_marine_flora() || v.is_coral_fan()));
         let frame_count_f32 = if is_shape_underwater {
             base_frame_count.signum() * (base_frame_count.abs() + 4096.0)
         } else {
@@ -201,10 +201,16 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            if is_submerged_fixture(world, world_voxel, voxel) {
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
                 mesh_waterlogged_envelope(
                     world,
-                    transparent_buffers,
+                    fluid_buf,
+                    fluid_voxel,
                     world_voxel,
                     fx,
                     fy,
@@ -225,10 +231,16 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            if is_submerged_fixture(world, world_voxel, voxel) {
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
                 mesh_waterlogged_envelope(
                     world,
-                    transparent_buffers,
+                    fluid_buf,
+                    fluid_voxel,
                     world_voxel,
                     fx,
                     fy,
@@ -249,10 +261,16 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            if is_submerged_fixture(world, world_voxel, voxel) {
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
                 mesh_waterlogged_envelope(
                     world,
-                    transparent_buffers,
+                    fluid_buf,
+                    fluid_voxel,
                     world_voxel,
                     fx,
                     fy,
@@ -496,6 +514,7 @@ pub fn mesh_shaped_voxels(
                 mesh_waterlogged_envelope(
                     world,
                     transparent_buffers,
+                    Voxel::LiquidWater,
                     world_voxel,
                     fx,
                     fy,
@@ -632,10 +651,16 @@ pub fn mesh_shaped_voxels(
                     textures,
                     world_voxel,
                 );
-                if is_submerged_fixture(world, world_voxel, voxel) {
+                if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                    let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                        &mut *opaque_buffers
+                    } else {
+                        &mut *transparent_buffers
+                    };
                     mesh_waterlogged_envelope(
                         world,
-                        transparent_buffers,
+                        fluid_buf,
+                        fluid_voxel,
                         world_voxel,
                         fx,
                         fy,
@@ -667,10 +692,16 @@ pub fn mesh_shaped_voxels(
                     &is_neighbor_solid,
                     is_turf,
                 );
-                if is_submerged_fixture(world, world_voxel, voxel) {
+                if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                    let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                        &mut *opaque_buffers
+                    } else {
+                        &mut *transparent_buffers
+                    };
                     mesh_waterlogged_envelope(
                         world,
-                        transparent_buffers,
+                        fluid_buf,
+                        fluid_voxel,
                         world_voxel,
                         fx,
                         fy,
@@ -1075,12 +1106,12 @@ pub fn push_quad_face_with_uvs(
     );
 }
 
-/// Determines if a partial/sub-voxel block (rubble, pebble, stick pile, slab, or stair)
-/// is submerged under or laterally bordering water (waterlogged).
+/// Returns the surrounding fluid voxel if a partial/sub-voxel block (rubble, pebble,
+/// stick pile, slab, or stair) is submerged under or laterally bordering any fluid.
 #[inline]
-pub fn is_submerged_fixture(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -> bool {
+pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -> Option<Voxel> {
     if voxel.is_empty() || voxel.is_fluid() {
-        return false;
+        return None;
     }
     let (shape, _) = world.get_shape(pos);
     let is_waterloggable = match shape {
@@ -1093,50 +1124,67 @@ pub fn is_submerged_fixture(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) 
         _ => voxel.is_rubble() || voxel.is_pebble() || voxel.is_stick_pile(),
     };
     if !is_waterloggable {
-        return false;
+        return None;
     }
-    // Submerged if water, marine flora, or coral is directly above it
-    if let Some(above) = world.get_voxel(pos + IVec3::Y)
-        && (above.is_water() || above.is_marine_flora() || above.is_coral_fan())
-    {
-        return true;
-    }
-    // Or if water directly borders it laterally
-    for offset in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
-        if let Some(n) = world.get_voxel(pos + offset)
-            && n.is_water()
-        {
-            return true;
+    // Submerged if a fluid, marine flora, or coral is directly above it
+    if let Some(above) = world.get_voxel(pos + IVec3::Y) {
+        if above.is_fluid() {
+            return Some(above);
+        }
+        if above.is_marine_flora() || above.is_coral_fan() {
+            return Some(Voxel::LiquidWater);
         }
     }
-    false
+    // Or if a fluid directly borders it laterally
+    for offset in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        if let Some(n) = world.get_voxel(pos + offset)
+            && n.is_fluid()
+        {
+            return Some(n);
+        }
+    }
+    None
 }
 
+/// Determines if a partial/sub-voxel block (rubble, pebble, stick pile, slab, or stair)
+/// is submerged under or laterally bordering any fluid (water, spring water, acid, lava, etc.).
+#[inline]
+pub fn is_submerged_fixture(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -> bool {
+    submerged_fluid_for(world, pos, voxel).is_some()
+}
+
+#[allow(clippy::too_many_arguments)]
 fn mesh_waterlogged_envelope(
     world: &impl VoxelAccess,
-    transparent_buffers: &mut MeshBuffers,
+    fluid_buffers: &mut MeshBuffers,
+    fluid_voxel: Voxel,
     world_voxel: IVec3,
     fx: f32,
     fy: f32,
     fz: f32,
     textures: &VoxelTextureRegistry,
 ) {
-    let water_voxel = Voxel::LiquidWater;
-    let (water_layer, water_frames) =
-        textures.get_face_texture_info(water_voxel, world_voxel, FaceDirection::PositiveY);
-    let mut water_tint = water_voxel.tint_color_at(world_voxel);
-    water_tint[3] = 1.0;
-    let frame_count_f32 = water_frames as f32;
+    let (fluid_layer, fluid_frames) =
+        textures.get_face_texture_info(fluid_voxel, world_voxel, FaceDirection::PositiveY);
+    let mut fluid_tint = fluid_voxel.tint_color_at(world_voxel);
+    fluid_tint[3] = if fluid_voxel.is_water() {
+        1.0
+    } else if fluid_voxel == Voxel::LiquidLava {
+        4.0
+    } else {
+        2.0
+    };
+    let frame_count_f32 = fluid_frames as f32;
 
     let (self_shape, self_orient) = world.get_shape(world_voxel);
 
     let is_submerged_boundary = |offset: IVec3| -> bool {
         let n_pos = world_voxel + offset;
         let n_voxel = world.get_voxel(n_pos).unwrap_or(Voxel::Air);
-        n_voxel.is_water()
-            || n_voxel.is_marine_flora()
-            || n_voxel.is_coral_fan()
-            || is_submerged_fixture(world, n_pos, n_voxel)
+        n_voxel == fluid_voxel
+            || (fluid_voxel.is_water()
+                && (n_voxel.is_water() || n_voxel.is_marine_flora() || n_voxel.is_coral_fan()))
+            || submerged_fluid_for(world, n_pos, n_voxel) == Some(fluid_voxel)
     };
 
     let is_solid_opaque = |offset: IVec3| -> bool {
@@ -1158,10 +1206,10 @@ fn mesh_waterlogged_envelope(
     let min_z = fz;
     let max_z = fz + 1.0;
 
-    // +Y (Water surface) - rendered if air or non-submerged block is above (skip if covered by a top slab)
+    // +Y (Fluid surface) - rendered if air or non-submerged block is above (skip if covered by a top slab)
     if is_at_surface && !is_top_slab {
         push_quad_face_uvs(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [min_x, max_y, min_z],
                 [min_x, max_y, max_z],
@@ -1169,9 +1217,9 @@ fn mesh_waterlogged_envelope(
                 [max_x, max_y, min_z],
             ],
             [0.0, 1.0, 0.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
             [
                 [fx, fz],
                 [fx, fz + 1.0],
@@ -1184,7 +1232,7 @@ fn mesh_waterlogged_envelope(
     // -Y (Bottom) - only if bordering air below
     if !is_submerged_boundary(IVec3::NEG_Y) && !is_solid_opaque(IVec3::NEG_Y) {
         push_quad_face(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [min_x, min_y, max_z],
                 [min_x, min_y, min_z],
@@ -1192,9 +1240,9 @@ fn mesh_waterlogged_envelope(
                 [max_x, min_y, max_z],
             ],
             [0.0, -1.0, 0.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
         );
     }
 
@@ -1204,7 +1252,7 @@ fn mesh_waterlogged_envelope(
     // +X (East)
     if is_exposed_lateral(IVec3::X) {
         push_quad_face(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [max_x, min_y, min_z],
                 [max_x, max_y, min_z],
@@ -1212,16 +1260,16 @@ fn mesh_waterlogged_envelope(
                 [max_x, min_y, max_z],
             ],
             [1.0, 0.0, 0.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
         );
     }
 
     // -X (West)
     if is_exposed_lateral(IVec3::NEG_X) {
         push_quad_face(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [min_x, min_y, max_z],
                 [min_x, max_y, max_z],
@@ -1229,16 +1277,16 @@ fn mesh_waterlogged_envelope(
                 [min_x, min_y, min_z],
             ],
             [-1.0, 0.0, 0.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
         );
     }
 
     // +Z (South)
     if is_exposed_lateral(IVec3::Z) {
         push_quad_face(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [max_x, min_y, max_z],
                 [max_x, max_y, max_z],
@@ -1246,16 +1294,16 @@ fn mesh_waterlogged_envelope(
                 [min_x, min_y, max_z],
             ],
             [0.0, 0.0, 1.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
         );
     }
 
     // -Z (North)
     if is_exposed_lateral(IVec3::NEG_Z) {
         push_quad_face(
-            transparent_buffers,
+            fluid_buffers,
             [
                 [min_x, min_y, min_z],
                 [min_x, max_y, min_z],
@@ -1263,9 +1311,9 @@ fn mesh_waterlogged_envelope(
                 [max_x, min_y, min_z],
             ],
             [0.0, 0.0, -1.0],
-            water_layer,
+            fluid_layer,
             frame_count_f32,
-            water_tint,
+            fluid_tint,
         );
     }
 }

@@ -188,27 +188,14 @@ pub fn update_dragonflies(
 
     // Spawn dragonflies primarily in swamps, wetlands, jungles, lakes/rivers, and lush forests
     let biome_weight: f32 = match status.current_biome {
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::SwampyShore
-        | BiomeType::Mudflats
-        | BiomeType::JungleWetlands => 1.0,
-        BiomeType::DenseRainforest
-        | BiomeType::BambooGrove
-        | BiomeType::VolcanicJungle
-        | BiomeType::CalmLake
-        | BiomeType::Rapids
-        | BiomeType::Estuary
-        | BiomeType::ReedyShore => 0.85,
+        BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => 1.0,
+        BiomeType::Rainforest | BiomeType::BambooGrove => 0.85,
         BiomeType::MistyWoods
         | BiomeType::VerdantWoods
         | BiomeType::AutumnForest
-        | BiomeType::ShieldForest
-        | BiomeType::FertileValley
+        | BiomeType::Grasslands
         | BiomeType::FlowerMeadow
-        | BiomeType::SakuraGrove
-        | BiomeType::Grasslands => 0.45,
+        | BiomeType::SakuraGrove => 0.45,
         _ => 0.0,
     };
 

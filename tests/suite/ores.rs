@@ -15,8 +15,8 @@ fn test_subterranean_strata_depths() {
     // Deep crust at -150 should be Slate or Gabbro
     let deep_block = strata.solid_voxel_at(0, -150, 0, 100, &config, 12345);
     assert!(
-        matches!(deep_block, Voxel::Slate | Voxel::Gabbro | Voxel::Marble),
-        "Expected deep crust rock (Slate/Gabbro/Marble), got {:?}",
+        matches!(deep_block, Voxel::Gabbro | Voxel::Marble),
+        "Expected deep crust rock (Gabbro/Marble), got {:?}",
         deep_block
     );
 
@@ -41,7 +41,7 @@ fn test_surface_crust_mother_rocks() {
     let strata = StrataGenerator::default();
 
     // 1. Taiga (Permafrost subsoil -> must yield Andesite mother rock in 4-8 block surface crust, never Slate!)
-    let taiga = BiomeType::BleakTaiga.config();
+    let taiga = BiomeType::Taiga.config();
     let taiga_crust = strata.solid_voxel_at(0, 50, 0, 6, &taiga, 12345);
     assert_eq!(
         taiga_crust,
@@ -51,7 +51,7 @@ fn test_surface_crust_mother_rocks() {
     );
 
     // 2. Loam soil -> Granite mother rock
-    let plains = BiomeType::EmeraldFoothills.config();
+    let plains = BiomeType::HighlandPlateau.config();
     let plains_crust = strata.solid_voxel_at(0, 50, 0, 6, &plains, 12345);
     assert_eq!(
         plains_crust,
@@ -61,7 +61,7 @@ fn test_surface_crust_mother_rocks() {
     );
 
     // 3. Savanna (Laterite soil -> Basalt mother rock)
-    let savanna = BiomeType::FracturedSavanna.config();
+    let savanna = BiomeType::Savanna.config();
     let savanna_crust = strata.solid_voxel_at(0, 50, 0, 6, &savanna, 12345);
     assert_eq!(
         savanna_crust,
@@ -71,7 +71,7 @@ fn test_surface_crust_mother_rocks() {
     );
 
     // 4. Desert (Sand subsoil -> Argillite mother rock below subsoil depth)
-    let desert = BiomeType::AncientSands.config();
+    let desert = BiomeType::Desert.config();
     let desert_crust = strata.solid_voxel_at(0, 50, 0, desert.subsoil_depth + 1, &desert, 12345);
     assert_eq!(
         desert_crust,

@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 
 use super::{
-    adventure_map::AdventureWorldMap,
     biome::{BiomeType, ClimateGenerator, ClimateSample},
     flora,
     laboratory_map::LaboratoryWorldMap,
@@ -20,6 +19,214 @@ pub const SEED_OFFSET_SURFACE_DITHER: u32 = 45_678;
 pub const SEED_OFFSET_SNOWLINE_JITTER: u32 = 91_111;
 pub const SEED_OFFSET_SNOW_SLOPE: u32 = 82_222;
 pub const SEED_OFFSET_OUTCROP_TURF: u32 = 73_333;
+
+/// Deterministic sample of a Yellowstone-style terraced hydrothermal spring / geyser basin.
+#[derive(Clone, Copy, Debug)]
+pub struct GeothermalSpringSample {
+    pub norm_dist: f32,
+    pub terrace_offset: f32,
+    pub pool_depth: f32,
+    pub is_acid: bool,
+    pub is_vent_core: bool,
+}
+
+/// Smooth large-scale hill/mound field (`0..~18` blocks) that gives `GeothermalBasin` rolling
+/// hills, knolls and varied elevation; hot-spring pools inherit the hill height at their center.
+pub fn geothermal_hills(world_x: i32, world_z: i32, seed: u32) -> f32 {
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let broad = fractal_noise(wx, wz, 0.012, 3, 0.5, seed ^ 0x6E07_4801);
+    let knoll = fractal_noise(wx, wz, 0.034, 2, 0.5, seed ^ 0x6E07_4802);
+    (broad * 0.5 + 0.5).clamp(0.0, 1.0).powf(1.5) * 18.0 + knoll * 2.0
+}
+
+/// Evaluates cellular warped hot-spring terraces using a 3x3 neighborhood so organic pools
+/// never clip at cell boundaries.
+pub fn sample_geothermal_spring(world_x: i32, world_z: i32, seed: u32) -> GeothermalSpringSample {
+    const CELL: i32 = 42;
+
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let warp_x = crate::core::noise::gradient_noise_2d(
+        wx * 0.048,
+        wz * 0.048,
+        seed.wrapping_add(0x6E07_1111),
+    ) * 3.4;
+    let warp_z = crate::core::noise::gradient_noise_2d(
+        wx * 0.048 + 47.0,
+        wz * 0.048 + 47.0,
+        seed.wrapping_add(0x6E07_2222),
+    ) * 3.4;
+
+    let px = wx + warp_x;
+    let pz = wz + warp_z;
+    let cx0 = (px / CELL as f32).floor() as i32;
+    let cz0 = (pz / CELL as f32).floor() as i32;
+
+    let mut best = GeothermalSpringSample {
+        norm_dist: 9.0,
+        terrace_offset: 0.0,
+        pool_depth: 2.0,
+        is_acid: false,
+        is_vent_core: false,
+    };
+
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let cx = cx0 + dx;
+            let cz = cz0 + dz;
+            let h = crate::core::noise::hash_2d(cx, cz, seed.wrapping_add(0x6E07_B451));
+            // ~60% of cells host a flush thermal spring pool
+            if (h % 10) >= 6 {
+                continue;
+            }
+            let off_x = 10 + ((h >> 4) % (CELL as u32 - 20)) as i32;
+            let off_z = 10 + ((h >> 12) % (CELL as u32 - 20)) as i32;
+            let sx = (cx * CELL + off_x) as f32;
+            let sz = (cz * CELL + off_z) as f32;
+            let radius = 5.6 + (((h >> 20) & 0xFF) as f32 / 255.0) * 4.4;
+            let dist = (px - sx).hypot(pz - sz);
+            let norm = dist / radius;
+            if norm < best.norm_dist {
+                let tier = ((h >> 8) % 3) as f32;
+                best = GeothermalSpringSample {
+                    norm_dist: norm,
+                    terrace_offset: tier * 0.30 + geothermal_hills(sx as i32, sz as i32, seed),
+                    pool_depth: 1.8 + (((h >> 24) & 0x0F) as f32 / 15.0) * 1.8,
+                    is_acid: ((h >> 28) % 5) == 0,
+                    is_vent_core: norm < 0.25,
+                };
+            }
+        }
+    }
+
+    best
+}
+
+/// Evaluates organic swamp basin height offset relative to `sea_level` (`~40%` shallow water
+/// channels, `~60%` muddy/grassy vegetated islands).
+#[inline]
+pub fn sample_swamp_basin_offset(world_x: i32, world_z: i32, seed: u32) -> f32 {
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let macro_p = fractal_noise(wx, wz, 0.028, 3, 0.5, seed ^ 0x5A4F_1101);
+    let micro_p = crate::core::noise::gradient_noise_2d(
+        wx * 0.085,
+        wz * 0.085,
+        seed ^ 0x5A4F_2202,
+    );
+    macro_p * 2.6 + micro_p * 0.80 - 0.05
+}
+
+/// Evaluates isolated, Mud-rimmed `LiquidSludge` bog pools situated strictly on swamp islands
+/// (`sample_swamp_basin_offset >= 1.15` at pool center) so sludge never shares a seam with water.
+pub fn sample_swamp_sludge_pool(world_x: i32, world_z: i32, seed: u32) -> f32 {
+    const CELL: i32 = 38;
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let warp_x = crate::core::noise::gradient_noise_2d(
+        wx * 0.06,
+        wz * 0.06,
+        seed.wrapping_add(0x510D_1111),
+    ) * 2.2;
+    let warp_z = crate::core::noise::gradient_noise_2d(
+        wx * 0.06 + 31.0,
+        wz * 0.06 + 31.0,
+        seed.wrapping_add(0x510D_2222),
+    ) * 2.2;
+
+    let px = wx + warp_x;
+    let pz = wz + warp_z;
+    let cx0 = (px / CELL as f32).floor() as i32;
+    let cz0 = (pz / CELL as f32).floor() as i32;
+
+    let mut best_norm = 9.0f32;
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let cx = cx0 + dx;
+            let cz = cz0 + dz;
+            let h = crate::core::noise::hash_2d(cx, cz, seed.wrapping_add(0x510D_6E01));
+            if (h % 10) >= 5 {
+                continue;
+            }
+            let off_x = 8 + ((h >> 4) % (CELL as u32 - 16)) as i32;
+            let off_z = 8 + ((h >> 12) % (CELL as u32 - 16)) as i32;
+            let sx = cx * CELL + off_x;
+            let sz = cz * CELL + off_z;
+            if sample_swamp_basin_offset(sx, sz, seed) < 1.15 {
+                continue;
+            }
+            let radius = 3.0 + (((h >> 20) & 0xFF) as f32 / 255.0) * 1.6;
+            let norm = (px - sx as f32).hypot(pz - sz as f32) / radius;
+            if norm < best_norm {
+                best_norm = norm;
+            }
+        }
+    }
+    best_norm
+}
+
+/// Deterministic sample of a rare `LiquidTar` bog pit inside dark `MistyWoods`.
+#[derive(Clone, Copy, Debug)]
+pub struct MistyTarPoolSample {
+    pub norm_dist: f32,
+    pub water_level: i32,
+    pub depth: f32,
+}
+
+/// Evaluates rare warped `LiquidTar` bog pools in `MistyWoods` (absent outside `MistyWoods`).
+pub fn sample_misty_tar_pool(
+    world_x: i32,
+    world_z: i32,
+    sea_level: i32,
+    seed: u32,
+) -> Option<MistyTarPoolSample> {
+    const CELL: i32 = 52;
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let warp_x = crate::core::noise::gradient_noise_2d(
+        wx * 0.055,
+        wz * 0.055,
+        seed.wrapping_add(0x7A90_1111),
+    ) * 2.4;
+    let warp_z = crate::core::noise::gradient_noise_2d(
+        wx * 0.055 + 23.0,
+        wz * 0.055 + 23.0,
+        seed.wrapping_add(0x7A90_2222),
+    ) * 2.4;
+
+    let px = wx + warp_x;
+    let pz = wz + warp_z;
+    let cx0 = (px / CELL as f32).floor() as i32;
+    let cz0 = (pz / CELL as f32).floor() as i32;
+
+    let mut best: Option<MistyTarPoolSample> = None;
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let cx = cx0 + dx;
+            let cz = cz0 + dz;
+            let h = crate::core::noise::hash_2d(cx, cz, seed.wrapping_add(0x7A90_B001));
+            // ~35% of Misty Woods cells spawn a dark tar pit
+            if (h % 20) >= 7 {
+                continue;
+            }
+            let off_x = 9 + ((h >> 4) % (CELL as u32 - 18)) as i32;
+            let off_z = 9 + ((h >> 12) % (CELL as u32 - 18)) as i32;
+            let sx = (cx * CELL + off_x) as f32;
+            let sz = (cz * CELL + off_z) as f32;
+            let radius = 3.0 + (((h >> 20) & 0xFF) as f32 / 255.0) * 1.6;
+            let norm = (px - sx).hypot(pz - sz) / radius;
+            if norm < best.map_or(9.0, |b| b.norm_dist) {
+                best = Some(MistyTarPoolSample {
+                    norm_dist: norm,
+                    water_level: sea_level + 4 + ((h >> 8) % 2) as i32,
+                    depth: 1.8 + (((h >> 24) & 0x07) as f32 / 7.0) * 1.1,
+                });
+            }
+        }
+    }
+    best
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct TerrainColumn {
@@ -103,11 +310,7 @@ pub struct TerrainGenerator {
     // Phase 12 procedural vegetation
     pub tree_density: f32,
 
-    // Phase 12 Adventure Mode handcrafted world map (None = infinite procedural Sandbox)
-    #[reflect(ignore)]
-    pub adventure_map: Option<std::sync::Arc<AdventureWorldMap>>,
-
-    // Purely procedural radial Laboratory world showcasing all 78 surface biomes
+    // Purely procedural radial Laboratory world showcasing all 26 surface biomes
     #[reflect(ignore)]
     pub laboratory_map: Option<std::sync::Arc<LaboratoryWorldMap>>,
 
@@ -156,7 +359,6 @@ impl Default for TerrainGenerator {
             // Tree generation disabled for initial terrain validation
             tree_density: 0.0,
 
-            adventure_map: None,
             laboratory_map: None,
 
             version: 0,
@@ -215,9 +417,6 @@ impl TerrainGenerator {
         h ^= (self.mountain_ridge_height.to_bits() as u64).rotate_left(31);
         h ^= (self.river_frequency.to_bits() as u64).rotate_left(43);
         h ^= (self.lake_abundance.to_bits() as u64).rotate_left(53);
-        if let Some(ref map) = self.adventure_map {
-            h ^= map.fingerprint();
-        }
         if let Some(ref lab) = self.laboratory_map {
             h ^= lab.fingerprint();
         }
@@ -639,13 +838,8 @@ impl TerrainGenerator {
                 col.biome,
                 BiomeType::WarmOcean
                     | BiomeType::ColdOcean
-                    | BiomeType::OceanTrench
                     | BiomeType::CoralReefs
-                    | BiomeType::SeagrassMeadows
-                    | BiomeType::KelpForests
-                    | BiomeType::Rapids
-                    | BiomeType::CalmLake
-                    | BiomeType::Estuary
+                    | BiomeType::Mudflats
             )
         };
 
@@ -679,9 +873,6 @@ impl TerrainGenerator {
         world_x: i32,
         world_z: i32,
     ) -> (f32, BiomeType, bool, ClimateSample) {
-        if let Some(ref map) = self.adventure_map {
-            return map.sample_column_data(world_x, world_z, self.seed);
-        }
         if let Some(ref lab) = self.laboratory_map {
             return lab.sample_column_data(world_x, world_z, self.seed);
         }
@@ -709,11 +900,11 @@ impl TerrainGenerator {
                 let carved = lerp(wy_f - 1.2, target_bed, smooth_t);
                 raw_height = carved.min(wy_f - 1.2);
                 climate.biome = if is_headwater_pond {
-                    BiomeType::CalmLake
+                    BiomeType::Mudflats
                 } else if river_water_y <= sea_level + 1 && climate.continentalness < 0.06 {
-                    BiomeType::Estuary
+                    BiomeType::Mudflats
                 } else {
-                    BiomeType::Rapids
+                    BiomeType::Mudflats
                 };
             } else {
                 // Wide natural river valley grading (`1.0 <= dist_norm <= 2.8`), eliminating
@@ -743,7 +934,51 @@ impl TerrainGenerator {
                 raw_height = lerp(wy_f + 1.2, raw_height, smooth_t);
             }
             if t_dist <= 1.45 {
-                climate.biome = BiomeType::DesertOasis;
+                climate.biome = BiomeType::Desert;
+            }
+        } else if matches!(
+            climate.biome,
+            BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+        ) {
+            let sea_f = sea_level as f32;
+            let basin_target = sea_f + sample_swamp_basin_offset(world_x, world_z, self.seed);
+            raw_height = lerp(raw_height, basin_target, 0.78);
+            let sludge_nd = sample_swamp_sludge_pool(world_x, world_z, self.seed);
+            if sludge_nd < 1.0 {
+                raw_height = (sea_f - 0.6 - 1.6 * (1.0 - sludge_nd * sludge_nd * 0.65)).min(sea_f - 0.6);
+            } else if sludge_nd < 1.38 {
+                let t = (sludge_nd - 1.0) / 0.38;
+                raw_height = lerp(raw_height.max(sea_f + 1.05), raw_height, t);
+            }
+        } else if climate.biome == BiomeType::MistyWoods
+            && raw_height < sea_level as f32 + 11.5
+        {
+            if let Some(tp) = sample_misty_tar_pool(world_x, world_z, sea_level, self.seed) {
+                let wl_f = tp.water_level as f32;
+                if tp.norm_dist < 1.0 {
+                    raw_height = wl_f - tp.depth * (1.0 - tp.norm_dist * tp.norm_dist * 0.68);
+                } else if tp.norm_dist < 1.55 {
+                    let t = (tp.norm_dist - 1.0) / 0.55;
+                    raw_height = lerp(wl_f + 0.75, raw_height.max(wl_f + 0.75), t);
+                }
+            }
+        } else if climate.biome == BiomeType::GeothermalBasin
+            && raw_height > sea_level as f32 + 1.0
+        {
+            let sea_f_geo = sea_level as f32;
+            raw_height = lerp(
+                raw_height,
+                sea_f_geo + 4.0 + geothermal_hills(world_x, world_z, self.seed),
+                0.85,
+            );
+            let sp = sample_geothermal_spring(world_x, world_z, self.seed);
+            let wl_f = sea_level as f32 + 3.4 + sp.terrace_offset;
+            if sp.norm_dist < 1.0 {
+                let inner = sp.norm_dist;
+                raw_height = wl_f - sp.pool_depth * (1.0 - inner * inner * 0.72);
+            } else if sp.norm_dist < 1.28 {
+                let t = (sp.norm_dist - 1.0) / 0.28;
+                raw_height = lerp(wl_f + 0.65, raw_height.max(wl_f + 0.65), t * t * (3.0 - 2.0 * t));
             }
         } else if let Some((lake_water_y, carve_depth, t_dist)) =
             self.sample_organic_lake(world_x, world_z, raw_height, &climate)
@@ -752,7 +987,7 @@ impl TerrainGenerator {
             if t_dist < 0.90 {
                 let target_bed = wy_f - carve_depth.max(1.6);
                 raw_height = target_bed.min(wy_f - 1.3);
-                climate.biome = BiomeType::CalmLake;
+                climate.biome = BiomeType::Mudflats;
             } else if t_dist <= 1.12 {
                 raw_height = (wy_f + 1.1).max(lerp(wy_f + 1.1, raw_height, (t_dist - 0.90) / 0.22));
             } else {
@@ -918,14 +1153,6 @@ impl TerrainGenerator {
         world_xs: [i32; 4],
         world_zs: [i32; 4],
     ) -> [(f32, BiomeType, bool, ClimateSample); 4] {
-        if let Some(ref map) = self.adventure_map {
-            return [
-                map.sample_column_data(world_xs[0], world_zs[0], self.seed),
-                map.sample_column_data(world_xs[1], world_zs[1], self.seed),
-                map.sample_column_data(world_xs[2], world_zs[2], self.seed),
-                map.sample_column_data(world_xs[3], world_zs[3], self.seed),
-            ];
-        }
         if let Some(ref lab) = self.laboratory_map {
             return [
                 lab.sample_column_data(world_xs[0], world_zs[0], self.seed),
@@ -998,11 +1225,11 @@ impl TerrainGenerator {
                     let carved = lerp(wy_f - 1.2, target_bed, smooth_t);
                     raw_height = carved.min(wy_f - 1.2);
                     climate.biome = if is_headwater_pond {
-                        BiomeType::CalmLake
+                        BiomeType::Mudflats
                     } else if river_water_y <= sea_level + 1 && climate.continentalness < 0.06 {
-                        BiomeType::Estuary
+                        BiomeType::Mudflats
                     } else {
-                        BiomeType::Rapids
+                        BiomeType::Mudflats
                     };
                 } else {
                     let shore_y = wy_f + 1.15;
@@ -1031,7 +1258,56 @@ impl TerrainGenerator {
                     raw_height = lerp(wy_f + 1.2, raw_height, smooth_t);
                 }
                 if t_dist <= 1.45 {
-                    climate.biome = BiomeType::DesertOasis;
+                    climate.biome = BiomeType::Desert;
+                }
+            } else if matches!(
+                climate.biome,
+                BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+            ) {
+                let sea_f = sea_level as f32;
+                let basin_target =
+                    sea_f + sample_swamp_basin_offset(world_xs[i], world_zs[i], self.seed);
+                raw_height = lerp(raw_height, basin_target, 0.78);
+                let sludge_nd = sample_swamp_sludge_pool(world_xs[i], world_zs[i], self.seed);
+                if sludge_nd < 1.0 {
+                    raw_height =
+                        (sea_f - 0.6 - 1.6 * (1.0 - sludge_nd * sludge_nd * 0.65)).min(sea_f - 0.6);
+                } else if sludge_nd < 1.38 {
+                    let t = (sludge_nd - 1.0) / 0.38;
+                    raw_height = lerp(raw_height.max(sea_f + 1.05), raw_height, t);
+                }
+            } else if climate.biome == BiomeType::MistyWoods
+                && raw_height < sea_level as f32 + 11.5
+            {
+                if let Some(tp) =
+                    sample_misty_tar_pool(world_xs[i], world_zs[i], sea_level, self.seed)
+                {
+                    let wl_f = tp.water_level as f32;
+                    if tp.norm_dist < 1.0 {
+                        raw_height = wl_f - tp.depth * (1.0 - tp.norm_dist * tp.norm_dist * 0.68);
+                    } else if tp.norm_dist < 1.55 {
+                        let t = (tp.norm_dist - 1.0) / 0.55;
+                        raw_height = lerp(wl_f + 0.75, raw_height.max(wl_f + 0.75), t);
+                    }
+                }
+            } else if climate.biome == BiomeType::GeothermalBasin
+                && raw_height > sea_level as f32 + 1.0
+            {
+                let sea_f_geo = sea_level as f32;
+                raw_height = lerp(
+                    raw_height,
+                    sea_f_geo + 4.0 + geothermal_hills(world_xs[i], world_zs[i], self.seed),
+                    0.85,
+                );
+                let sp = sample_geothermal_spring(world_xs[i], world_zs[i], self.seed);
+                let wl_f = sea_level as f32 + 3.4 + sp.terrace_offset;
+                if sp.norm_dist < 1.0 {
+                    let inner = sp.norm_dist;
+                    raw_height = wl_f - sp.pool_depth * (1.0 - inner * inner * 0.72);
+                } else if sp.norm_dist < 1.28 {
+                    let t = (sp.norm_dist - 1.0) / 0.28;
+                    raw_height =
+                        lerp(wl_f + 0.65, raw_height.max(wl_f + 0.65), t * t * (3.0 - 2.0 * t));
                 }
             } else if let Some((lake_water_y, carve_depth, t_dist)) =
                 self.sample_organic_lake(world_xs[i], world_zs[i], raw_height, &climate)
@@ -1040,7 +1316,7 @@ impl TerrainGenerator {
                 if t_dist < 0.90 {
                     let target_bed = wy_f - carve_depth.max(1.6);
                     raw_height = target_bed.min(wy_f - 1.3);
-                    climate.biome = BiomeType::CalmLake;
+                    climate.biome = BiomeType::Mudflats;
                 } else if t_dist <= 1.12 {
                     raw_height =
                         (wy_f + 1.1).max(lerp(wy_f + 1.1, raw_height, (t_dist - 0.90) / 0.22));
@@ -1072,44 +1348,9 @@ impl TerrainGenerator {
         let mut shape_orientation = 0u8;
 
         let (is_river, is_lake, water_level, river_factor, lake_sample) =
-            if let Some(ref map) = self.adventure_map {
-                let mut is_river = matches!(final_biome, BiomeType::Rapids | BiomeType::Estuary);
-                let mut is_lake = final_biome == BiomeType::CalmLake;
-                let water_level = if let Some(adv_water_y) = map.sample_water_level(world_x, world_z)
-                {
-                    if terrain_height < adv_water_y {
-                        Some(adv_water_y)
-                    } else {
-                        None
-                    }
-                } else if terrain_height < sea_level {
-                    Some(sea_level)
-                } else {
-                    None
-                };
-                let mut river_factor = if is_river { 0.85 } else { 0.0 };
-                // Organic multi-block shoreline transition strip on dry banks bordering rivers/lakes
-                if water_level.is_none()
-                    && let Some((bank_river, bank_lake, bank_f)) =
-                        map.sample_inland_bank(world_x, world_z)
-                {
-                    if bank_river {
-                        is_river = true;
-                        river_factor = bank_f;
-                    } else if bank_lake {
-                        is_lake = true;
-                    }
-                }
-                let lake_sample = if is_lake {
-                    water_level.map(|wy| (wy, 4.5, 0.25))
-                } else {
-                    None
-                };
-                (is_river, is_lake, water_level, river_factor, lake_sample)
-            } else if let Some(ref lab) = self.laboratory_map {
-                let mut is_river = matches!(final_biome, BiomeType::Rapids | BiomeType::Estuary);
-                let mut is_lake = final_biome == BiomeType::CalmLake;
-                let water_level = if let Some(lab_water_y) = lab.sample_water_level(world_x, world_z)
+            if let Some(ref lab) = self.laboratory_map {
+                let water_level = if let Some(lab_water_y) =
+                    lab.sample_water_level(world_x, world_z, self.seed)
                 {
                     if terrain_height < lab_water_y {
                         Some(lab_water_y)
@@ -1121,6 +1362,9 @@ impl TerrainGenerator {
                 } else {
                     None
                 };
+                let is_mudflat_water = final_biome == BiomeType::Mudflats && water_level.is_some();
+                let mut is_river = is_mudflat_water;
+                let mut is_lake = is_mudflat_water;
                 let mut river_factor = if is_river { 0.85 } else { 0.0 };
                 if water_level.is_none()
                     && let Some((bank_river, bank_lake, bank_f)) =
@@ -1172,7 +1416,7 @@ impl TerrainGenerator {
                         self.sample_organic_lake(world_x, world_z, uncarved_h, &climate)
                     });
                     let is_lake = lake_sample.is_some_and(|(_, _, t_dist)| t_dist <= 1.18);
-                    let water_level = if let Some((lake_water_y, _, t_dist)) = lake_sample {
+                    let mut water_level = if let Some((lake_water_y, _, t_dist)) = lake_sample {
                         if t_dist < 0.90 && terrain_height < lake_water_y {
                             Some(lake_water_y)
                         } else if terrain_height < sea_level {
@@ -1185,6 +1429,24 @@ impl TerrainGenerator {
                     } else {
                         None
                     };
+                    if water_level.is_none() && final_biome == BiomeType::GeothermalBasin {
+                        let sp = sample_geothermal_spring(world_x, world_z, self.seed);
+                        if sp.norm_dist < 1.0 {
+                            let wl = (sea_level as f32 + 3.4 + sp.terrace_offset).round() as i32;
+                            if terrain_height < wl {
+                                water_level = Some(wl);
+                            }
+                        }
+                    }
+                    if water_level.is_none()
+                        && final_biome == BiomeType::MistyWoods
+                        && let Some(tp) =
+                            sample_misty_tar_pool(world_x, world_z, sea_level, self.seed)
+                        && tp.norm_dist < 1.0
+                        && terrain_height < tp.water_level
+                    {
+                        water_level = Some(tp.water_level);
+                    }
                     (false, is_lake, water_level, 0.0, lake_sample)
                 }
             };
@@ -1196,29 +1458,18 @@ impl TerrainGenerator {
             BiomeType::WarmOcean
                 | BiomeType::ColdOcean
                 | BiomeType::CoralReefs
-                | BiomeType::SeagrassMeadows
-                | BiomeType::KelpForests
-                | BiomeType::OceanTrench
-                | BiomeType::Rapids
-                | BiomeType::CalmLake
-                | BiomeType::Estuary
-                | BiomeType::Caldera
-                | BiomeType::GlacialChasm
+                | BiomeType::Mudflats
+                | BiomeType::VolcanicWastes
+                | BiomeType::Glacier
                 | BiomeType::WillowMarsh
                 | BiomeType::MangroveSwamp
-                | BiomeType::OrchidSwamp
+                | BiomeType::GeothermalBasin
         );
         let final_biome =
             if terrain_height < sea_level && !is_river && !is_lake && !is_already_aquatic {
                 let ocean_depth = sea_level - terrain_height;
-                if ocean_depth >= 18 {
-                    BiomeType::OceanTrench
-                } else if climate.temperature < -0.15 {
-                    if ocean_depth <= 15 {
-                        BiomeType::KelpForests
-                    } else {
-                        BiomeType::ColdOcean
-                    }
+                if ocean_depth >= 18 || climate.temperature < -0.15 {
+                    BiomeType::ColdOcean
                 } else {
                     let reef_noise = crate::core::noise::gradient_noise_2d(
                         world_x as f32 * 0.012,
@@ -1227,8 +1478,6 @@ impl TerrainGenerator {
                     );
                     if climate.temperature > 0.05 && ocean_depth <= 14 && reef_noise > 0.22 {
                         BiomeType::CoralReefs
-                    } else if ocean_depth <= 14 && reef_noise < -0.10 {
-                        BiomeType::SeagrassMeadows
                     } else {
                         BiomeType::WarmOcean
                     }
@@ -1243,24 +1492,21 @@ impl TerrainGenerator {
             world_z as f32 * 0.12,
             self.seed.wrapping_add(SEED_OFFSET_BEACH_NOISE),
         );
-        let beach_band = if self.adventure_map.is_some() { 7 } else { 5 };
-        let max_beach_y = sea_level + beach_band + (shore_noise * 3.0).round() as i32;
+        let max_beach_y = sea_level + 5 + (shore_noise * 3.0).round() as i32;
 
         let is_coastal_continentalness =
             climate.continentalness >= -0.18 && climate.continentalness <= 0.05;
         let is_coastal_zone = matches!(
             final_biome,
-            BiomeType::SandyShores
-                | BiomeType::GravelBeach
-                | BiomeType::DuneBeach
-                | BiomeType::CraggyBeach
-                | BiomeType::TidePools
-                | BiomeType::TropicalIsland
-                | BiomeType::CoralIsland
+            BiomeType::SandyBeach | BiomeType::GravelBeach | BiomeType::CoralReefs
         ) || is_coastal_continentalness;
 
-        let is_beach =
-            is_coastal_zone && terrain_height >= sea_level - 2 && terrain_height <= max_beach_y;
+        let is_beach = !matches!(
+            final_biome,
+            BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::GeothermalBasin
+        ) && is_coastal_zone
+            && terrain_height >= sea_level - 2
+            && terrain_height <= max_beach_y;
 
         let mut is_cliff = false;
 
@@ -1277,14 +1523,9 @@ impl TerrainGenerator {
                 let th = h.round() as i32;
                 if !is_submerged && terrain_height > sea_level {
                     let local_wl = self
-                        .adventure_map
+                        .laboratory_map
                         .as_ref()
-                        .and_then(|m| m.sample_water_level(nx, nz))
-                        .or_else(|| {
-                            self.laboratory_map
-                                .as_ref()
-                                .and_then(|l| l.sample_water_level(nx, nz))
-                        })
+                        .and_then(|l| l.sample_water_level(nx, nz, self.seed))
                         .unwrap_or(sea_level);
                     if th < local_wl && terrain_height >= local_wl {
                         return local_wl;
@@ -1311,21 +1552,12 @@ impl TerrainGenerator {
 
             let is_cliff_biome = matches!(
                 final_biome,
-                BiomeType::CoastalCliffs
-                    | BiomeType::MonolithCliffs
-                    | BiomeType::FrozenCliffs
-                    | BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::AmethystCanyon
-                    | BiomeType::DeepGorge
-                    | BiomeType::WindyPass
-                    | BiomeType::DesertSpires
-                    | BiomeType::EmeraldFoothills
-                    | BiomeType::GranitePlateau
-                    | BiomeType::MistyCrags
+                BiomeType::GravelBeach
                     | BiomeType::AlpinePeaks
-                    | BiomeType::JaggedPeaks
-                    | BiomeType::VolcanicPeaks
+                    | BiomeType::Glacier
+                    | BiomeType::Badlands
+                    | BiomeType::HighlandPlateau
+                    | BiomeType::VolcanicWastes
             );
 
             // Slope-Aware Surface Rules apply on dry land above water level
@@ -1559,13 +1791,7 @@ impl TerrainGenerator {
         natural_height: f32,
         climate: &ClimateSample,
     ) -> Option<(i32, f32, f32)> {
-        if !matches!(
-            climate.biome,
-            BiomeType::AncientSands
-                | BiomeType::DuneSea
-                | BiomeType::DesertSpires
-                | BiomeType::DesertOasis
-        ) {
+        if climate.biome != BiomeType::Desert {
             return None;
         }
 
@@ -1596,10 +1822,7 @@ impl TerrainGenerator {
         let c_climate = self
             .climate
             .sample_dithered(center_x as f32, center_z as f32, self.seed);
-        if !matches!(
-            c_climate.biome,
-            BiomeType::AncientSands | BiomeType::DuneSea | BiomeType::DesertSpires
-        ) {
+        if c_climate.biome != BiomeType::Desert {
             return None;
         }
 
@@ -1781,20 +2004,13 @@ impl TerrainGenerator {
         column.climate.ridges > 0.20
             || matches!(
                 column.biome,
-                BiomeType::CoastalCliffs
-                    | BiomeType::MonolithCliffs
-                    | BiomeType::FrozenCliffs
-                    | BiomeType::DesertSpires
-                    | BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::EmeraldFoothills
-                    | BiomeType::GranitePlateau
-                    | BiomeType::MistyCrags
+                BiomeType::GravelBeach
                     | BiomeType::AlpinePeaks
-                    | BiomeType::JaggedPeaks
-                    | BiomeType::VolcanicPeaks
-                    | BiomeType::FracturedSavanna
-                    | BiomeType::DeepGorge
+                    | BiomeType::Glacier
+                    | BiomeType::Badlands
+                    | BiomeType::HighlandPlateau
+                    | BiomeType::VolcanicWastes
+                    | BiomeType::Savanna
             )
     }
 
@@ -1808,10 +2024,7 @@ impl TerrainGenerator {
     ) -> Voxel {
         if matches!(
             column.biome,
-            BiomeType::RedrockCanyon
-                | BiomeType::PaintedMesas
-                | BiomeType::SavannaBadlands
-                | BiomeType::DesertSpires
+            BiomeType::Badlands | BiomeType::Savanna | BiomeType::Desert
         ) {
             crate::generation::strata::canyon_strata_voxel(world_y, world_x, world_z, self.seed)
         } else {
@@ -1919,19 +2132,12 @@ impl TerrainGenerator {
         let is_rugged = column.climate.ridges > 0.25
             || matches!(
                 column.biome,
-                BiomeType::CoastalCliffs
-                    | BiomeType::MonolithCliffs
-                    | BiomeType::FrozenCliffs
-                    | BiomeType::DesertSpires
-                    | BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::EmeraldFoothills
-                    | BiomeType::GranitePlateau
-                    | BiomeType::MistyCrags
+                BiomeType::GravelBeach
                     | BiomeType::AlpinePeaks
-                    | BiomeType::JaggedPeaks
-                    | BiomeType::VolcanicPeaks
-                    | BiomeType::DeepGorge
+                    | BiomeType::Glacier
+                    | BiomeType::Badlands
+                    | BiomeType::HighlandPlateau
+                    | BiomeType::VolcanicWastes
             );
 
         if !is_rugged || !(1..=6).contains(&depth) {
@@ -1978,7 +2184,54 @@ impl TerrainGenerator {
             self.seed.wrapping_add(SEED_OFFSET_SURFACE_DITHER),
         );
 
-        // 1. Submerged terrain (underwater) floor materials
+        // 1. Geothermal Basin Yellowstone terraced pools & concentric mineral sinters
+        if column.biome == BiomeType::GeothermalBasin && !column.is_river {
+            let sp = sample_geothermal_spring(world_x, world_z, self.seed);
+            let nd = sp.norm_dist + dither_noise * 0.08;
+            let is_submerged = column.water_level.is_some_and(|wl| world_y <= wl);
+            if is_submerged {
+                if sp.is_vent_core && dither_noise > 0.22 {
+                    return Voxel::GeothermalVent;
+                }
+                if sp.is_acid && dither_noise < -0.10 {
+                    return Voxel::OreSulfurRaw;
+                }
+                return if nd < 0.72 {
+                    Voxel::WhiteGeyserite
+                } else {
+                    Voxel::Geyserite
+                };
+            }
+            if nd < 1.18 {
+                return Voxel::WhiteGeyserite;
+            }
+            if nd < 1.50 {
+                return Voxel::Geyserite;
+            }
+            if nd < 1.92 {
+                return Voxel::RedGeyserite;
+            }
+            let crust_n = crate::core::noise::gradient_noise_2d(
+                world_x as f32 * 0.075,
+                world_z as f32 * 0.075,
+                self.seed.wrapping_add(0x6E07_C405),
+            ) + dither_noise * 0.20;
+            return if crust_n > 0.34 {
+                Voxel::Grass
+            } else if crust_n > 0.14 {
+                Voxel::CalicheDirt
+            } else if crust_n > -0.10 {
+                Voxel::WhiteGeyserite
+            } else if crust_n > -0.35 {
+                Voxel::Geyserite
+            } else if dither_noise < -0.35 {
+                Voxel::Basalt
+            } else {
+                Voxel::RedGeyserite
+            };
+        }
+
+        // 2. Submerged terrain (underwater) floor materials
         let is_submerged = column.water_level.is_some_and(|wl| world_y <= wl);
         if is_submerged {
             // River Bed Styling (authentic fluvial sediment lining channel floor)
@@ -1999,11 +2252,7 @@ impl TerrainGenerator {
                     }
                 } else if matches!(
                     column.biome,
-                    BiomeType::RedrockCanyon
-                        | BiomeType::PaintedMesas
-                        | BiomeType::AncientSands
-                        | BiomeType::DesertSpires
-                        | BiomeType::SavannaBadlands
+                    BiomeType::Badlands | BiomeType::Desert | BiomeType::Savanna
                 ) {
                     if dither_noise > 0.10 {
                         Voxel::SandRed
@@ -2027,8 +2276,6 @@ impl TerrainGenerator {
                 return if lake_depth >= 3 {
                     if dither_noise > 0.15 {
                         Voxel::ClayBlue
-                    } else if dither_noise > -0.15 {
-                        Voxel::Mud
                     } else {
                         Voxel::Mud
                     }
@@ -2064,55 +2311,30 @@ impl TerrainGenerator {
             let ocean_depth = column.water_level.map(|wl| wl - world_y).unwrap_or(0);
 
             return match column.biome {
-                BiomeType::SeagrassMeadows => {
-                    if seabed_macro > -0.28 {
-                        if seabed_pocket > 0.42 {
+                BiomeType::WarmOcean => {
+                    if seabed_macro > 0.18 {
+                        if seabed_pocket > 0.22 {
                             Voxel::SandCommon
-                        } else if seabed_pocket < -0.45 {
+                        } else if seabed_pocket < -0.35 {
                             Voxel::GravelSandy
                         } else {
                             Voxel::SeagrassSand
                         }
-                    } else if seabed_pocket > 0.10 {
-                        Voxel::SandCommon
-                    } else {
-                        Voxel::SeagrassSand
-                    }
-                }
-                BiomeType::WarmOcean => {
-                    if seabed_macro > 0.34 {
-                        if seabed_pocket > 0.15 {
-                            Voxel::SandWhite
-                        } else {
-                            Voxel::SandCommon
-                        }
-                    } else if seabed_macro > 0.06 {
-                        if seabed_pocket > 0.28 {
-                            Voxel::GravelSandy
-                        } else if seabed_pocket < -0.22 {
-                            Voxel::ClayRed
-                        } else {
-                            Voxel::SandCommon
-                        }
-                    } else if seabed_macro > -0.22 {
-                        if seabed_pocket > 0.20 {
+                    } else if seabed_macro > -0.18 {
+                        if seabed_pocket > 0.24 {
                             Voxel::ClayBlue
-                        } else if seabed_pocket < -0.20 {
+                        } else if seabed_pocket < -0.25 {
                             Voxel::GravelDirty
-                        } else if ocean_depth >= 7 {
-                            Voxel::Mud
                         } else {
-                            Voxel::SandDune
+                            Voxel::SeagrassSand
                         }
-                    } else if seabed_pocket > 0.18 {
-                        Voxel::LoamDirt
-                    } else if seabed_pocket < -0.15 {
-                        Voxel::GravelDirty
+                    } else if ocean_depth >= 8 {
+                        Voxel::Mud
                     } else {
-                        Voxel::ClayBlue
+                        Voxel::SandCommon
                     }
                 }
-                BiomeType::ColdOcean | BiomeType::KelpForests => {
+                BiomeType::ColdOcean => {
                     if seabed_macro > 0.28 {
                         if seabed_pocket > 0.10 {
                             Voxel::GravelSandy
@@ -2135,7 +2357,7 @@ impl TerrainGenerator {
                         Voxel::Mud
                     }
                 }
-                BiomeType::CoralReefs | BiomeType::CoralIsland => {
+                BiomeType::CoralReefs => {
                     if seabed_macro > 0.25 {
                         if seabed_pocket > 0.10 {
                             Voxel::SandWhite
@@ -2156,35 +2378,18 @@ impl TerrainGenerator {
                         Voxel::Reefstone
                     }
                 }
-                BiomeType::OceanTrench => {
-                    if seabed_macro > 0.25 {
-                        if dither_noise > 0.0 {
-                            Voxel::Basalt
-                        } else {
-                            Voxel::CobbledBasalt
-                        }
-                    } else if seabed_macro > -0.15 {
-                        if seabed_pocket > 0.15 {
-                            Voxel::Gabbro
-                        } else {
-                            Voxel::GravelDirty
-                        }
-                    } else if seabed_pocket > 0.0 {
+                BiomeType::VolcanicWastes => Voxel::Basalt,
+                BiomeType::WillowMarsh
+                | BiomeType::MangroveSwamp
+                | BiomeType::MistyWoods
+                | BiomeType::Mudflats => {
+                    if seabed_pocket > 0.25 {
                         Voxel::ClayBlue
                     } else {
                         Voxel::Mud
                     }
                 }
-                BiomeType::Caldera => Voxel::Basalt,
-                BiomeType::WillowMarsh
-                | BiomeType::MangroveSwamp
-                | BiomeType::OrchidSwamp
-                | BiomeType::ObsidianMire
-                | BiomeType::Estuary => Voxel::Mud,
-                BiomeType::GlacialChasm
-                | BiomeType::IceSheet
-                | BiomeType::FrozenCliffs
-                | BiomeType::FrozenIsland => Voxel::FrostIcePacked,
+                BiomeType::Glacier => Voxel::FrostIcePacked,
                 _ => {
                     if column.climate.temperature < -0.15 {
                         if seabed_macro > 0.15 {
@@ -2259,14 +2464,9 @@ impl TerrainGenerator {
 
             // Dedicated gravel beach biome or extreme subarctic cold coast:
             // ~70% sand with natural gravel pockets (not 99% solid gravel!)
-            let is_gravel_specialist = matches!(
-                column.biome,
-                BiomeType::GravelBeach | BiomeType::CraggyBeach
-            ) || (column.climate.temperature < -0.40
-                && !matches!(
-                    column.biome,
-                    BiomeType::FrozenCliffs | BiomeType::IceSheet | BiomeType::FrozenIsland
-                ));
+            let is_gravel_specialist = column.biome == BiomeType::GravelBeach
+                || (column.climate.temperature < -0.40
+                    && !matches!(column.biome, BiomeType::Glacier | BiomeType::ColdOcean));
 
             if is_gravel_specialist {
                 return if beach_noise > 0.35 {
@@ -2283,11 +2483,7 @@ impl TerrainGenerator {
             // Red sand with gravel patches on arid canyon / badlands shores
             if matches!(
                 column.biome,
-                BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::AncientSands
-                    | BiomeType::DesertSpires
-                    | BiomeType::SavannaBadlands
+                BiomeType::Badlands | BiomeType::Desert | BiomeType::Savanna
             ) {
                 return if beach_noise > 0.48 {
                     Voxel::GravelSandy
@@ -2314,32 +2510,19 @@ impl TerrainGenerator {
             };
         }
 
-        // 3. High alpine elevation snowline: cold/temperate mountains above y >= 50 receive snowcaps
+        // 3. High alpine elevation snowline: cold/temperate mountains above y >= 75 receive snowcaps
         let is_warm = matches!(
             column.biome,
-            BiomeType::DesertSpires
-                | BiomeType::AncientSands
-                | BiomeType::DesertOasis
-                | BiomeType::AcaciaPlains
-                | BiomeType::FracturedSavanna
-                | BiomeType::SavannaBadlands
-                | BiomeType::WitheredWoods
-                | BiomeType::AshenWastes
-                | BiomeType::ObsidianMire
-                | BiomeType::AcidPools
-                | BiomeType::SulfurVents
-                | BiomeType::ScorchedFlats
-                | BiomeType::DuneSea
-                | BiomeType::RedrockCanyon
-                | BiomeType::PaintedMesas
-                | BiomeType::VolcanicPeaks
-                | BiomeType::VolcanicJungle
-                | BiomeType::Caldera
-                | BiomeType::SandyShores
-                | BiomeType::GravelBeach
-                | BiomeType::DuneBeach
-                | BiomeType::TropicalIsland
-                | BiomeType::CoralIsland
+            BiomeType::Desert
+                | BiomeType::Savanna
+                | BiomeType::VolcanicWastes
+                | BiomeType::GeothermalBasin
+                | BiomeType::Badlands
+                | BiomeType::Rainforest
+                | BiomeType::BambooGrove
+                | BiomeType::SandyBeach
+                | BiomeType::CoralReefs
+                | BiomeType::MangroveSwamp
         );
 
         if !is_warm && column.climate.temperature < 0.10 {
@@ -2383,26 +2566,49 @@ impl TerrainGenerator {
         if column.is_cliff {
             if matches!(
                 column.biome,
-                BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::SavannaBadlands
-                    | BiomeType::DesertSpires
+                BiomeType::Badlands | BiomeType::Savanna | BiomeType::Desert
             ) {
                 crate::generation::strata::canyon_strata_voxel(world_y, world_x, world_z, self.seed)
             } else {
                 cfg.cliff_material
             }
         } else {
-            // Natural complementary forest & tundra floor patches:
-            // Medium-scale organic patches of Tundra Moss, Mulch, Coarse Dirt, and Dirt
+            // Swamp islands (`WillowMarsh` & `MangroveSwamp`): mix of damp Grass, Mud, and PeatDirt
             if matches!(
                 column.biome,
-                BiomeType::BleakTaiga
-                    | BiomeType::ColdShrubland
-                    | BiomeType::PermafrostSteppe
-                    | BiomeType::TundraIsland
-                    | BiomeType::SnowyPlains
+                BiomeType::WillowMarsh | BiomeType::MangroveSwamp
             ) {
+                let sludge_nd = sample_swamp_sludge_pool(world_x, world_z, self.seed);
+                if sludge_nd < 1.32 {
+                    return Voxel::Mud;
+                }
+                let patch = crate::core::noise::gradient_noise_2d(
+                    world_x as f32 * 0.085,
+                    world_z as f32 * 0.085,
+                    self.seed.wrapping_add(0x5A4F_5512),
+                ) + dither_noise * 0.20;
+                if column.biome == BiomeType::MangroveSwamp {
+                    return if patch > 0.28 {
+                        Voxel::Grass
+                    } else if patch > -0.25 {
+                        Voxel::Mud
+                    } else {
+                        Voxel::PeatDirt
+                    };
+                } else {
+                    return if patch > 0.36 {
+                        Voxel::Mud
+                    } else if patch > 0.08 {
+                        Voxel::PeatDirt
+                    } else {
+                        Voxel::Grass
+                    };
+                }
+            }
+
+            // Natural complementary forest & tundra floor patches:
+            // Medium-scale organic patches of Tundra Moss, Mulch, Coarse Dirt, and Dirt
+            if matches!(column.biome, BiomeType::Taiga | BiomeType::Tundra) {
                 let icy_patch = crate::core::noise::gradient_noise_2d(
                     world_x as f32 * 0.068,
                     world_z as f32 * 0.068,
@@ -2417,9 +2623,9 @@ impl TerrainGenerator {
                     world_z as f32 * 0.055,
                     self.seed.wrapping_add(0x709D_7A01),
                 ) + dither_noise * 0.18;
-                if moss_patch > 0.12 && column.biome != BiomeType::SnowyPlains {
+                if moss_patch > 0.12 && column.biome != BiomeType::Tundra {
                     return Voxel::TundraGrass;
-                } else if moss_patch > 0.42 && column.biome == BiomeType::SnowyPlains {
+                } else if moss_patch > 0.42 && column.biome == BiomeType::Tundra {
                     return Voxel::TundraGrass;
                 }
 
@@ -2441,27 +2647,16 @@ impl TerrainGenerator {
                     | BiomeType::AutumnForest
                     | BiomeType::SakuraGrove
                     | BiomeType::VerdantWoods
-                    | BiomeType::TemperateIsland
-                    | BiomeType::DenseRainforest
+                    | BiomeType::Rainforest
                     | BiomeType::BambooGrove
-                    | BiomeType::JungleWetlands
-                    | BiomeType::VolcanicJungle
-                    | BiomeType::FertileValley
-                    | BiomeType::LavenderValley
-                    | BiomeType::ShieldForest
-                    | BiomeType::PineHighlands
-                    | BiomeType::WintryForest
-                    | BiomeType::FrostPinewoods
+                    | BiomeType::Grasslands
+                    | BiomeType::FlowerMeadow
             ) {
                 let (dirt, coarse, mulch) = match column.biome {
-                    BiomeType::ShieldForest
-                    | BiomeType::WintryForest
-                    | BiomeType::FrostPinewoods => {
+                    BiomeType::VerdantWoods | BiomeType::MistyWoods => {
                         (Voxel::PeatDirt, Voxel::PeatCoarse, Voxel::Mulch)
                     }
-                    BiomeType::PineHighlands | BiomeType::LavenderValley => {
-                        (Voxel::SiltDirt, Voxel::SiltCoarse, Voxel::Mulch)
-                    }
+                    BiomeType::FlowerMeadow => (Voxel::SiltDirt, Voxel::SiltCoarse, Voxel::Mulch),
                     _ => (Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::Mulch),
                 };
 
@@ -2486,13 +2681,7 @@ impl TerrainGenerator {
                         return dirt;
                     }
                 }
-            } else if matches!(
-                column.biome,
-                BiomeType::SavannaBadlands
-                    | BiomeType::FracturedSavanna
-                    | BiomeType::AcaciaPlains
-            ) && dither_noise > 0.60
-            {
+            } else if column.biome == BiomeType::Savanna && dither_noise > 0.60 {
                 return Voxel::LateriteDirt;
             }
 
@@ -2521,6 +2710,29 @@ impl TerrainGenerator {
             if let Some(water_level) = column.water_level
                 && world_y <= water_level
             {
+                if column.biome == BiomeType::GeothermalBasin && !column.is_river {
+                    let sp = sample_geothermal_spring(world_x, world_z, self.seed);
+                    return if sp.is_acid {
+                        Voxel::LiquidAcid
+                    } else {
+                        Voxel::LiquidSpringWater
+                    };
+                }
+                if column.biome == BiomeType::MistyWoods
+                    && !column.is_river
+                    && !column.is_lake
+                    && water_level > self.effective_sea_level()
+                {
+                    return Voxel::LiquidTar;
+                }
+                if matches!(
+                    column.biome,
+                    BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+                ) && !column.is_river
+                    && sample_swamp_sludge_pool(world_x, world_z, self.seed) < 1.0
+                {
+                    return Voxel::LiquidSludge;
+                }
                 return Voxel::LiquidWater;
             }
 
@@ -2568,14 +2780,9 @@ impl TerrainGenerator {
                 self.seed.wrapping_add(SEED_OFFSET_BEACH_NOISE),
             );
 
-            let is_gravel_specialist = matches!(
-                column.biome,
-                BiomeType::GravelBeach | BiomeType::CraggyBeach
-            ) || (column.climate.temperature < -0.40
-                && !matches!(
-                    column.biome,
-                    BiomeType::FrozenCliffs | BiomeType::IceSheet | BiomeType::FrozenIsland
-                ));
+            let is_gravel_specialist = column.biome == BiomeType::GravelBeach
+                || (column.climate.temperature < -0.40
+                    && !matches!(column.biome, BiomeType::Glacier | BiomeType::ColdOcean));
 
             if is_gravel_specialist {
                 return if beach_noise > 0.40 {
@@ -2587,11 +2794,7 @@ impl TerrainGenerator {
 
             if matches!(
                 column.biome,
-                BiomeType::RedrockCanyon
-                    | BiomeType::PaintedMesas
-                    | BiomeType::AncientSands
-                    | BiomeType::DesertSpires
-                    | BiomeType::SavannaBadlands
+                BiomeType::Badlands | BiomeType::Desert | BiomeType::Savanna
             ) {
                 return if beach_noise > 0.32 {
                     Voxel::GravelSandy
@@ -2624,6 +2827,9 @@ impl TerrainGenerator {
                     | Voxel::GravelDirty
                     | Voxel::GravelSnowy
                     | Voxel::Mud
+                    | Voxel::WhiteGeyserite
+                    | Voxel::Geyserite
+                    | Voxel::RedGeyserite
                     | Voxel::SnowBlock
                     | Voxel::FrostIce
                     | Voxel::FrostIcePacked

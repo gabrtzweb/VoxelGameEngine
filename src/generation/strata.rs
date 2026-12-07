@@ -84,10 +84,9 @@ impl StrataGenerator {
         // 2b. Canyon & Badlands Geological Strata Rules (Redrock Canyon, Painted Mesas, Savanna Badlands, Desert Spires)
         if matches!(
             biome.biome_type,
-            crate::generation::biome::BiomeType::RedrockCanyon
-                | crate::generation::biome::BiomeType::PaintedMesas
-                | crate::generation::biome::BiomeType::SavannaBadlands
-                | crate::generation::biome::BiomeType::DesertSpires
+            crate::generation::biome::BiomeType::Badlands
+                | crate::generation::biome::BiomeType::Savanna
+                | crate::generation::biome::BiomeType::Desert
         ) {
             return canyon_strata_voxel(world_y, world_x, world_z, seed);
         }
@@ -298,7 +297,7 @@ impl StrataGenerator {
             if gabbro_noise > 0.22 {
                 Voxel::Gabbro
             } else {
-                Voxel::Slate
+                Voxel::Gabbro
             }
         }
         // Macro-Estrato 3: Abyssal Geothermal Crust (~-190 down to Mantle)
@@ -317,7 +316,7 @@ impl StrataGenerator {
             } else if deep_noise > 0.28 {
                 Voxel::Basalt
             } else if deep_noise < -0.15 {
-                Voxel::Slate
+                Voxel::Gabbro
             } else {
                 Voxel::Gabbro
             }

@@ -113,27 +113,118 @@ fn set_air_only_in_chunk(
     }
 }
 
-/// Maps a host rock or soil block to its matching surface rubble variant.
-fn matching_rubble_for(ground: Voxel) -> Voxel {
-    match ground {
-        Voxel::Andesite | Voxel::CobbledAndesite => {
-            Voxel::AndesiteRubble
+/// Resolves the canonical host rock family from the surface voxel or biome geology.
+fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble: bool) -> Voxel {
+    let ground_rock = match ground {
+        Voxel::Andesite | Voxel::CobbledAndesite | Voxel::MossyCobbledAndesite => {
+            Some(Voxel::Andesite)
         }
+        Voxel::Argillite | Voxel::CobbledArgillite | Voxel::MossyCobbledArgillite => {
+            Some(Voxel::Argillite)
+        }
+        Voxel::Basalt | Voxel::CobbledBasalt | Voxel::MossyCobbledBasalt | Voxel::Obsidian => {
+            Some(Voxel::Basalt)
+        }
+        Voxel::Flintstone | Voxel::CobbledFlintstone | Voxel::MossyCobbledFlintstone => {
+            Some(Voxel::Flintstone)
+        }
+        Voxel::Gabbro | Voxel::CobbledGabbro | Voxel::MossyCobbledGabbro => Some(Voxel::Gabbro),
+        Voxel::Granite | Voxel::CobbledGranite | Voxel::MossyCobbledGranite => Some(Voxel::Granite),
+        Voxel::Limestone | Voxel::CobbledLimestone | Voxel::MossyCobbledLimestone => {
+            Some(Voxel::Limestone)
+        }
+        Voxel::Marble | Voxel::CobbledMarble | Voxel::MossyCobbledMarble => Some(Voxel::Marble),
+        _ => None,
+    };
+    if let Some(rock) = ground_rock {
+        return rock;
+    }
+
+    // Keep starter Flintstone pebbles & occasional rubble findable across common biomes
+    if is_pebble
+        && !matches!(biome, BiomeType::VolcanicWastes | BiomeType::GeothermalBasin)
+        && (h >> 14).is_multiple_of(4)
+    {
+        return Voxel::Flintstone;
+    }
+    if !is_pebble
+        && matches!(
+            biome,
+            BiomeType::Grasslands
+                | BiomeType::FlowerMeadow
+                | BiomeType::VerdantWoods
+                | BiomeType::Taiga
+                | BiomeType::GravelBeach
+                | BiomeType::Mudflats
+        )
+        && (h >> 14).is_multiple_of(10)
+    {
+        return Voxel::Flintstone;
+    }
+
+    match biome {
+        BiomeType::GravelBeach | BiomeType::Mudflats => {
+            if (h >> 11).is_multiple_of(2) {
+                Voxel::Flintstone
+            } else {
+                Voxel::Andesite
+            }
+        }
+        BiomeType::SandyBeach | BiomeType::CoralReefs | BiomeType::WarmOcean => {
+            if (h >> 11).is_multiple_of(5) {
+                Voxel::Flintstone
+            } else {
+                Voxel::Limestone
+            }
+        }
+        BiomeType::ColdOcean | BiomeType::Glacier => {
+            if (h >> 12).is_multiple_of(2) {
+                Voxel::Gabbro
+            } else {
+                Voxel::Andesite
+            }
+        }
+        _ => match biome.config().primary_stone {
+            r @ (Voxel::Andesite
+            | Voxel::Argillite
+            | Voxel::Basalt
+            | Voxel::Flintstone
+            | Voxel::Gabbro
+            | Voxel::Granite
+            | Voxel::Limestone
+            | Voxel::Marble) => r,
+            _ => Voxel::Granite,
+        },
+    }
+}
+
+/// Maps a host rock or biome geology to its matching surface rubble variant.
+fn matching_rubble_for(ground: Voxel, biome: BiomeType, h: u32) -> Voxel {
+    match rock_family_for(ground, biome, h, false) {
+        Voxel::Andesite => Voxel::AndesiteRubble,
         Voxel::Argillite => Voxel::ArgilliteRubble,
-        Voxel::Basalt | Voxel::CobbledBasalt => {
-            Voxel::BasaltRubble
-        }
-        Voxel::Gabbro | Voxel::CobbledGabbro => Voxel::GabbroRubble,
-        Voxel::Granite | Voxel::CobbledGranite => {
-            Voxel::GraniteRubble
-        }
+        Voxel::Basalt => Voxel::BasaltRubble,
+        Voxel::Flintstone => Voxel::FlintstoneRubble,
+        Voxel::Gabbro => Voxel::GabbroRubble,
+        Voxel::Granite => Voxel::GraniteRubble,
         Voxel::Limestone => Voxel::LimestoneRubble,
-        Voxel::Marble | Voxel::CobbledMarble => Voxel::MarbleRubble,
-        Voxel::SandCommon | Voxel::SandDune | Voxel::SandRed | Voxel::SandWhite => {
-            Voxel::ArgilliteRubble
-        }
-        Voxel::Slate | Voxel::CobbledSlate => Voxel::SlateRubble,
-        _ => Voxel::AndesiteRubble,
+        Voxel::Marble => Voxel::MarbleRubble,
+        _ => Voxel::GraniteRubble,
+    }
+}
+
+/// Maps a host rock or biome geology to its matching loose pebble variant.
+fn matching_pebble_for(ground: Voxel, biome: BiomeType, h: u32) -> Voxel {
+    match rock_family_for(ground, biome, h, true) {
+        Voxel::Andesite => Voxel::AndesitePebble,
+        Voxel::Argillite => Voxel::ArgillitePebble,
+        Voxel::Basalt => Voxel::BasaltPebble,
+        Voxel::Flintstone => Voxel::FlintstonePebble,
+        Voxel::Gabbro => Voxel::GabbroPebble,
+        Voxel::Granite => Voxel::GranitePebble,
+        Voxel::Limestone => Voxel::LimestonePebble,
+        Voxel::Marble => Voxel::MarblePebble,
+        _ => Voxel::FlintstonePebble,
     }
 }
 
@@ -150,37 +241,26 @@ fn select_wild_crop(biome: BiomeType, is_wet_bank: bool, patch_id: u32) -> (Voxe
 
     match biome {
         // Cold / Alpine / Taiga / Tundra
-        BiomeType::BleakTaiga
-        | BiomeType::WintryForest
-        | BiomeType::FrostPinewoods
-        | BiomeType::IceboundRidge
-        | BiomeType::PineHighlands
-        | BiomeType::ColdShrubland
-        | BiomeType::PermafrostSteppe
-        | BiomeType::SnowyPlains
-        | BiomeType::TundraIsland
+        BiomeType::Taiga
+        | BiomeType::Glacier
+        | BiomeType::Tundra
+        | BiomeType::GravelBeach
         | BiomeType::AlpinePeaks
-        | BiomeType::JaggedPeaks
-        | BiomeType::EmeraldFoothills => match patch_id % 4 {
+        | BiomeType::HighlandPlateau => match patch_id % 4 {
             0 => (Voxel::WildPotatoes, None),
             1 => (Voxel::WildBeetroots, None),
             2 => (Voxel::WildGarlic, None),
             _ => (Voxel::WildBarleyBottom, Some(Voxel::WildBarleyTop)),
         },
         // Warm / Tropical / Savanna / Oasis
-        BiomeType::DenseRainforest
+        BiomeType::Rainforest
         | BiomeType::BambooGrove
-        | BiomeType::JungleWetlands
-        | BiomeType::VolcanicJungle
-        | BiomeType::WillowMarsh
         | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::AcaciaPlains
-        | BiomeType::FracturedSavanna
-        | BiomeType::SavannaBadlands
-        | BiomeType::DesertOasis
-        | BiomeType::TropicalIsland
-        | BiomeType::CoralIsland => match patch_id % 2 {
+        | BiomeType::WillowMarsh
+        | BiomeType::Savanna
+        | BiomeType::Desert
+        | BiomeType::SandyBeach
+        | BiomeType::CoralReefs => match patch_id % 2 {
             0 => (Voxel::WildTomatoes, None),
             _ => (Voxel::WildMelon, None),
         },
@@ -204,25 +284,15 @@ fn is_woodland_biome(biome: BiomeType) -> bool {
         BiomeType::VerdantWoods
             | BiomeType::AutumnForest
             | BiomeType::MistyWoods
-            | BiomeType::TemperateIsland
             | BiomeType::SakuraGrove
-            | BiomeType::FertileValley
-            | BiomeType::LavenderValley
-            | BiomeType::PineHighlands
-            | BiomeType::BleakTaiga
-            | BiomeType::ShieldForest
-            | BiomeType::WintryForest
-            | BiomeType::FrostPinewoods
-            | BiomeType::DenseRainforest
+            | BiomeType::Grasslands
+            | BiomeType::FlowerMeadow
+            | BiomeType::Taiga
+            | BiomeType::Rainforest
             | BiomeType::BambooGrove
-            | BiomeType::JungleWetlands
-            | BiomeType::VolcanicJungle
-            | BiomeType::WillowMarsh
             | BiomeType::MangroveSwamp
-            | BiomeType::OrchidSwamp
-            | BiomeType::WitheredWoods
-            | BiomeType::AcaciaPlains
-            | BiomeType::FracturedSavanna
+            | BiomeType::WillowMarsh
+            | BiomeType::Savanna
     )
 }
 
@@ -231,28 +301,13 @@ fn is_rocky_biome(biome: BiomeType) -> bool {
     matches!(
         biome,
         BiomeType::AlpinePeaks
-            | BiomeType::JaggedPeaks
-            | BiomeType::MonolithCliffs
-            | BiomeType::EmeraldFoothills
-            | BiomeType::GranitePlateau
-            | BiomeType::MistyCrags
-            | BiomeType::AmethystCanyon
-            | BiomeType::DeepGorge
-            | BiomeType::WindyPass
-            | BiomeType::RedrockCanyon
-            | BiomeType::PaintedMesas
-            | BiomeType::DesertSpires
-            | BiomeType::CoastalCliffs
-            | BiomeType::CraggyBeach
-            | BiomeType::TidePools
-            | BiomeType::RockyIsland
-            | BiomeType::VolcanicPeaks
-            | BiomeType::Caldera
-            | BiomeType::AshenWastes
-            | BiomeType::ObsidianMire
-            | BiomeType::AcidPools
-            | BiomeType::SulfurVents
-            | BiomeType::ScorchedFlats
+            | BiomeType::HighlandPlateau
+            | BiomeType::Badlands
+            | BiomeType::Desert
+            | BiomeType::GravelBeach
+            | BiomeType::ColdOcean
+            | BiomeType::VolcanicWastes
+            | BiomeType::GeothermalBasin
     )
 }
 
@@ -303,22 +358,14 @@ pub fn populate_chunk_flora<F>(
                     BiomeType::VerdantWoods
                         | BiomeType::AutumnForest
                         | BiomeType::MistyWoods
-                        | BiomeType::TemperateIsland
                         | BiomeType::SakuraGrove
-                        | BiomeType::FertileValley
-                        | BiomeType::LavenderValley
+                        | BiomeType::Grasslands
+                        | BiomeType::FlowerMeadow
                         | BiomeType::WillowMarsh
                         | BiomeType::MangroveSwamp
-                        | BiomeType::OrchidSwamp
-                        | BiomeType::ShieldForest
-                        | BiomeType::DenseRainforest
+                        | BiomeType::Rainforest
                         | BiomeType::BambooGrove
-                        | BiomeType::JungleWetlands
-                        | BiomeType::VolcanicJungle
-                        | BiomeType::PineHighlands
-                        | BiomeType::BleakTaiga
-                        | BiomeType::WintryForest
-                        | BiomeType::FrostPinewoods
+                        | BiomeType::Taiga
                 )
             {
                 let moss_macro = patch_noise(wx, wz, 18.0, seed ^ 0x4055_A11C);
@@ -327,12 +374,10 @@ pub fn populate_chunk_flora<F>(
                     col.biome,
                     BiomeType::WillowMarsh
                         | BiomeType::MangroveSwamp
-                        | BiomeType::OrchidSwamp
                         | BiomeType::MistyWoods
-                        | BiomeType::DenseRainforest
-                        | BiomeType::JungleWetlands
+                        | BiomeType::Rainforest
                 ) {
-                    0.60
+                    0.56
                 } else {
                     0.70
                 };
@@ -401,7 +446,7 @@ pub fn populate_chunk_flora<F>(
             // Surface Rubble on cliffs, rocky biomes, bare stone, and light scatter across plains
             let rubble_chance = surface_rubble_chance(col, ground);
             if roll < rubble_chance {
-                let rubble = matching_rubble_for(ground);
+                let rubble = matching_rubble_for(ground, col.biome, h);
                 set_air_only_in_chunk(
                     voxels,
                     chunk_shapes,
@@ -416,7 +461,7 @@ pub fn populate_chunk_flora<F>(
                 continue;
             }
 
-            // Loose Flint Pebbles (1..=4 stacked) on beaches, gravel beaches, riverbanks, and sparse plains
+            // Loose Pebbles (1..=4 stacked) on beaches, gravel beaches, riverbanks, and sparse plains
             let pebble_chance = surface_pebble_chance(col);
             let h_peb = hash2d(wx, wz, seed ^ 0x1337_BEEF);
             if hash_f32(h_peb) < pebble_chance {
@@ -426,6 +471,7 @@ pub fn populate_chunk_flora<F>(
                     0 // 1 pebble
                 };
                 let pebble_orient = (orient & 0x03) | (stack_idx << 2);
+                let pebble_voxel = matching_pebble_for(ground, col.biome, h_peb);
                 set_air_only_in_chunk(
                     voxels,
                     chunk_shapes,
@@ -433,7 +479,7 @@ pub fn populate_chunk_flora<F>(
                     lx,
                     place_y,
                     lz,
-                    Voxel::FlintstonePebble,
+                    pebble_voxel,
                     BlockShape::Pebble,
                     pebble_orient,
                 );
@@ -464,16 +510,12 @@ pub fn populate_chunk_flora<F>(
                     BiomeType::VerdantWoods
                         | BiomeType::AutumnForest
                         | BiomeType::MistyWoods
-                        | BiomeType::TemperateIsland
-                        | BiomeType::FertileValley
-                        | BiomeType::LavenderValley
+                        | BiomeType::Grasslands
+                        | BiomeType::FlowerMeadow
                         | BiomeType::WillowMarsh
                         | BiomeType::MangroveSwamp
-                        | BiomeType::OrchidSwamp
-                        | BiomeType::ShieldForest
-                        | BiomeType::DenseRainforest
+                        | BiomeType::Rainforest
                         | BiomeType::BambooGrove
-                        | BiomeType::JungleWetlands
                 ) {
                     let litter_patch = patch_noise(wx, wz, 14.0, seed ^ 0x1EAF_F00D);
                     if litter_patch > 0.66 {
@@ -547,7 +589,6 @@ pub fn populate_chunk_flora<F>(
                     | Voxel::MossyCobbledGranite
                     | Voxel::MossyCobbledLimestone
                     | Voxel::MossyCobbledMarble
-                    | Voxel::MossyCobbledSlate
             ) {
                 let h_mc = hash2d(wx, wz, seed ^ 0x4055_CA49);
                 if hash_f32(h_mc) < 0.18 {
@@ -631,27 +672,31 @@ fn populate_marine_column(
     col: TerrainColumn,
     seed: u32,
 ) {
+    if col.biome == BiomeType::GeothermalBasin && !col.is_river {
+        return;
+    }
+
     let h = hash2d(wx, wz, seed ^ 0xA0AA_71C5);
     let r = hash_f32(h);
     let orient = ((wx.wrapping_mul(31) ^ wz.wrapping_mul(17)) & 3).unsigned_abs() as u8;
 
     // Floating Lily Pads on shallow calm swamp / lake / oasis water
+    let is_swamp = matches!(
+        col.biome,
+        BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+    );
     if (col.is_lake
-        || matches!(
-            col.biome,
-            BiomeType::WillowMarsh
-                | BiomeType::MangroveSwamp
-                | BiomeType::OrchidSwamp
-                | BiomeType::SwampyShore
-                | BiomeType::CalmLake
-                | BiomeType::Estuary
-                | BiomeType::JungleWetlands
-                | BiomeType::DesertOasis
-        ))
+        || is_swamp
+        || matches!(col.biome, BiomeType::Mudflats | BiomeType::Desert))
         && depth <= 6
     {
         let lily_patch = patch_noise(wx, wz, 14.0, seed ^ 0x1117_FAD0);
-        if lily_patch > 0.65 && r < 0.055 {
+        let (patch_thresh, spawn_prob) = if is_swamp && depth <= 4 {
+            (0.32, 0.24)
+        } else {
+            (0.62, 0.06)
+        };
+        if lily_patch > patch_thresh && r < spawn_prob {
             set_air_only_in_chunk(
                 voxels,
                 chunk_shapes,
@@ -678,10 +723,8 @@ fn populate_marine_column(
         let h_vent = hash2d(wx, wz, seed ^ 0x6E07_9944);
         let r_vent = hash_f32(h_vent);
         let should_spawn_vent = match col.biome {
-            BiomeType::OceanTrench | BiomeType::Caldera => vent_patch > 0.58 && r_vent < 0.032,
-            BiomeType::WarmOcean | BiomeType::ColdOcean if depth >= 8 => {
-                vent_patch > 0.68 && r_vent < 0.012
-            }
+            BiomeType::ColdOcean | BiomeType::VolcanicWastes => vent_patch > 0.58 && r_vent < 0.032,
+            BiomeType::WarmOcean if depth >= 8 => vent_patch > 0.68 && r_vent < 0.012,
             _ => false,
         };
         if should_spawn_vent {
@@ -754,8 +797,8 @@ fn populate_marine_column(
 
     // Underwater Rubble scattered across ocean floors, riverbeds, and lakebeds
     let h_rub = hash2d(wx, wz, seed ^ 0x50B3_70B1);
-    if hash_f32(h_rub) < 0.025 {
-        let rubble = matching_rubble_for(ground);
+    if hash_f32(h_rub) < 0.018 {
+        let rubble = matching_rubble_for(ground, col.biome, h_rub);
         set_voxel_in_chunk(
             voxels,
             chunk_shapes,
@@ -775,33 +818,26 @@ fn populate_marine_column(
         || col.is_lake
         || matches!(
             col.biome,
-            BiomeType::CalmLake
-                | BiomeType::Rapids
-                | BiomeType::Estuary
+            BiomeType::Mudflats
                 | BiomeType::WillowMarsh
                 | BiomeType::MangroveSwamp
-                | BiomeType::OrchidSwamp
-                | BiomeType::SwampyShore
-                | BiomeType::DesertOasis
+                | BiomeType::Desert
         );
 
     // Vibrant Coral Reefs: dense, multi-block branching colonies with 6-face wall/top coral fans (ocean only)
     let is_coral_zone = !is_freshwater
-        && (matches!(
-            col.biome,
-            BiomeType::CoralReefs | BiomeType::CoralIsland | BiomeType::WarmOcean
-        ) || col.climate.temperature > -0.15);
-    if is_coral_zone && depth <= 22 && col.biome != BiomeType::SeagrassMeadows {
+        && (matches!(col.biome, BiomeType::CoralReefs | BiomeType::WarmOcean)
+            || col.climate.temperature > -0.15);
+    if is_coral_zone && depth <= 22 && col.biome != BiomeType::WarmOcean {
         let reef_patch = patch_noise(wx, wz, 20.0, seed ^ 0xC07A_1FEF);
         let reef_cluster = patch_noise(wx, wz, 7.0, seed ^ 0xC07A_8841);
-        let (threshold, chance) =
-            if matches!(col.biome, BiomeType::CoralReefs | BiomeType::CoralIsland) {
-                (0.30, 0.34)
-            } else if col.biome == BiomeType::WarmOcean {
-                (0.44, 0.24)
-            } else {
-                (0.54, 0.18)
-            };
+        let (threshold, chance) = if col.biome == BiomeType::CoralReefs {
+            (0.30, 0.34)
+        } else if col.biome == BiomeType::WarmOcean {
+            (0.44, 0.24)
+        } else {
+            (0.54, 0.18)
+        };
         // Organic Coralstone seabed patches underneath and around coral reef clusters
         if reef_patch > threshold - 0.04 && reef_cluster > 0.30 {
             let cs_patch = patch_noise(wx, wz, 5.5, seed ^ 0xC057_09E1);
@@ -1077,15 +1113,15 @@ fn populate_marine_column(
     // Kelp & Bull Kelp underwater forests in any deep coastal water or ocean (depth >= 4, ocean only)
     if depth >= 4 && !is_freshwater {
         let kelp_patch = patch_noise(wx, wz, 18.0, seed ^ 0x0E1F_4422);
-        let (kelp_thresh, kelp_chance) = if col.biome == BiomeType::KelpForests {
+        let (kelp_thresh, kelp_chance) = if col.biome == BiomeType::ColdOcean {
             (0.26, 0.28)
-        } else if col.biome == BiomeType::SeagrassMeadows {
+        } else if col.biome == BiomeType::WarmOcean {
             (0.68, 0.04)
         } else {
             (0.50, 0.11)
         };
         if kelp_patch > kelp_thresh && r < kelp_chance {
-            let is_bull = matches!(col.biome, BiomeType::ColdOcean | BiomeType::KelpForests)
+            let is_bull = col.biome == BiomeType::ColdOcean
                 || col.climate.temperature < 0.1
                 || ((h >> 12) & 1) == 0;
             let max_h = (depth - 2).clamp(2, 9);
@@ -1120,14 +1156,14 @@ fn populate_marine_column(
     // Lush Seagrass & Red Algae underwater meadows (extra dense on SeagrassMeadows & SeagrassSand!)
     let sg_patch = patch_noise(wx, wz, 14.0, seed ^ 0x5EA6_7A55);
     let (sg_thresh, sg_chance) =
-        if col.biome == BiomeType::SeagrassMeadows || ground == Voxel::SeagrassSand {
+        if col.biome == BiomeType::WarmOcean || ground == Voxel::SeagrassSand {
             (0.15, 0.45)
         } else {
             (0.35, 0.22)
         };
     if sg_patch > sg_thresh && r < sg_chance {
         let can_be_tall = water_level - floor_y >= 2
-            && (col.biome == BiomeType::SeagrassMeadows || ground == Voxel::SeagrassSand)
+            && (col.biome == BiomeType::WarmOcean || ground == Voxel::SeagrassSand)
             && ((h >> 12) % 3 == 0);
         if can_be_tall {
             set_voxel_in_chunk(
@@ -1155,7 +1191,7 @@ fn populate_marine_column(
         } else {
             let vox = if !is_freshwater
                 && (h >> 10).is_multiple_of(8)
-                && col.biome != BiomeType::SeagrassMeadows
+                && col.biome != BiomeType::WarmOcean
             {
                 Voxel::RedAlgae
             } else {
@@ -1195,27 +1231,24 @@ pub enum LodFloraKind {
 #[inline(always)]
 fn surface_rubble_chance(col: TerrainColumn, ground: Voxel) -> f32 {
     if col.is_cliff || is_rocky_biome(col.biome) {
-        0.048
+        0.024
     } else if !ground.is_fertile_soil() && !ground.is_sandy_soil() {
-        0.030
+        0.012
     } else {
-        0.009
+        0.0035
     }
 }
 
 #[inline(always)]
 fn surface_pebble_chance(col: TerrainColumn) -> f32 {
-    if matches!(
-        col.biome,
-        BiomeType::GravelBeach | BiomeType::CraggyBeach | BiomeType::TidePools
-    ) {
+    if col.biome == BiomeType::GravelBeach {
         0.028
     } else if col.is_beach || col.river_factor > 0.12 {
-        0.012
+        0.014
     } else if is_rocky_biome(col.biome) {
-        0.008
+        0.010
     } else {
-        0.002
+        0.0035
     }
 }
 
@@ -1228,14 +1261,7 @@ fn sample_wild_crop_column(
     seed: u32,
 ) -> Option<(Voxel, Option<Voxel>)> {
     let is_beach_surface = col.is_beach
-        || matches!(
-            col.biome,
-            BiomeType::SandyShores
-                | BiomeType::GravelBeach
-                | BiomeType::DuneBeach
-                | BiomeType::CraggyBeach
-                | BiomeType::TidePools
-        );
+        || matches!(col.biome, BiomeType::SandyBeach | BiomeType::GravelBeach);
     let crop_patch = patch_noise(wx, wz, 22.0, seed ^ 0xC095_F00D);
     if crop_patch > 0.78 && (!is_beach_surface || col.river_factor > 0.10) {
         let h_crop = hash2d(wx, wz, seed ^ 0x7A31_5512);
@@ -1244,14 +1270,7 @@ fn sample_wild_crop_column(
                 || col.is_lake
                 || matches!(
                     col.biome,
-                    BiomeType::WillowMarsh
-                        | BiomeType::MangroveSwamp
-                        | BiomeType::OrchidSwamp
-                        | BiomeType::SwampyShore
-                        | BiomeType::ReedyShore
-                        | BiomeType::Mudflats
-                        | BiomeType::JungleWetlands
-                        | BiomeType::DesertOasis
+                    BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
                 );
             // Use coarse patch cell so nearby wild crops belong to the same species
             let species_id = hash2d(wx.div_euclid(24), wz.div_euclid(24), seed ^ 0xAA11_9922);
@@ -1285,13 +1304,7 @@ fn select_surface_flora_column(
 
     if skip_small_patches {
         return match col.biome {
-            BiomeType::DuneSea
-            | BiomeType::AncientSands
-            | BiomeType::DesertSpires
-            | BiomeType::DesertOasis
-            | BiomeType::RedrockCanyon
-            | BiomeType::PaintedMesas
-            | BiomeType::AmethystCanyon => {
+            BiomeType::Desert | BiomeType::Badlands | BiomeType::HighlandPlateau => {
                 if ground.is_sandy_soil() && roll < 0.0025 {
                     let height = 1 + ((h >> 8) % 3) as i32;
                     Some((SurfaceFloraDecision::Cactus(height), h))
@@ -1307,7 +1320,7 @@ fn select_surface_flora_column(
                     None
                 }
             }
-            BiomeType::DenseRainforest | BiomeType::JungleWetlands | BiomeType::VolcanicJungle => {
+            BiomeType::Rainforest | BiomeType::MangroveSwamp => {
                 if ground.is_fertile_soil() {
                     let bamboo_patch = patch_noise(wx, wz, 20.0, seed ^ 0xBA3B_0000);
                     if bamboo_patch > 0.74 && roll < 0.025 {
@@ -1351,19 +1364,10 @@ fn select_surface_flora_column(
     if col.is_beach
         || matches!(
             col.biome,
-            BiomeType::SandyShores
-                | BiomeType::GravelBeach
-                | BiomeType::DuneBeach
-                | BiomeType::CraggyBeach
-                | BiomeType::TidePools
-                | BiomeType::TropicalIsland
-                | BiomeType::CoralIsland
+            BiomeType::SandyBeach | BiomeType::GravelBeach | BiomeType::CoralReefs
         )
     {
-        if matches!(ground, Voxel::GravelDirty)
-            && grass_patch > 0.36
-            && roll < 0.095
-        {
+        if matches!(ground, Voxel::GravelDirty) && grass_patch > 0.36 && roll < 0.095 {
             let vox = match (h >> 8) % 4 {
                 0 | 1 => Voxel::VegeWildgrass,
                 2 => Voxel::VegeDrygrass,
@@ -1384,7 +1388,7 @@ fn select_surface_flora_column(
                 },
                 h,
             ));
-        } else if ground.is_sandy_soil() && grass_patch > 0.30 && roll < 0.075 {
+        } else if ground.is_sandy_soil() && grass_patch > 0.30 && roll < 0.030 {
             return Some((
                 SurfaceFloraDecision::Cross {
                     bot: Voxel::VegeDrygrass,
@@ -1397,19 +1401,13 @@ fn select_surface_flora_column(
     }
 
     // Riverbank / Wetland Cattails
-    if (col.river_factor > 0.14
-        || col.is_lake
-        || matches!(
-            col.biome,
-            BiomeType::WillowMarsh
-                | BiomeType::MangroveSwamp
-                | BiomeType::OrchidSwamp
-                | BiomeType::SwampyShore
-                | BiomeType::ReedyShore
-                | BiomeType::Mudflats
-                | BiomeType::Estuary
-        ))
-        && roll < 0.032
+    let is_wetland = matches!(
+        col.biome,
+        BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
+    );
+    let cattail_prob = if is_wetland { 0.026 } else { 0.032 };
+    if (col.river_factor > 0.14 || col.is_lake || is_wetland)
+        && roll < cattail_prob
         && Voxel::VegeCattailBottom.can_be_placed_on_ground(ground)
     {
         return Some((
@@ -1423,13 +1421,7 @@ fn select_surface_flora_column(
 
     match col.biome {
         // --- DESERTS & ARID BADLANDS ---
-        BiomeType::DuneSea
-        | BiomeType::AncientSands
-        | BiomeType::DesertSpires
-        | BiomeType::DesertOasis
-        | BiomeType::RedrockCanyon
-        | BiomeType::PaintedMesas
-        | BiomeType::AmethystCanyon => {
+        BiomeType::Desert | BiomeType::Badlands | BiomeType::HighlandPlateau => {
             if ground.is_sandy_soil() {
                 if roll < 0.0025 {
                     let height = 1 + ((h >> 8) % 3) as i32;
@@ -1439,7 +1431,6 @@ fn select_surface_flora_column(
                         0 => Voxel::VegeDeadBush,
                         1 => Voxel::VegeBarrelCactus,
                         2 => Voxel::VegePricklyPearCactus,
-                        3 => Voxel::FlowerCactusFlower,
                         _ => Voxel::VegeDrygrass,
                     };
                     return Some((
@@ -1454,14 +1445,8 @@ fn select_surface_flora_column(
             None
         }
 
-        // --- SAVANNAS, STEPPES & DARK FANTASY WASTES ---
-        BiomeType::AcaciaPlains
-        | BiomeType::FracturedSavanna
-        | BiomeType::SavannaBadlands
-        | BiomeType::RollingSteppe
-        | BiomeType::WitheredWoods
-        | BiomeType::AshenWastes
-        | BiomeType::ScorchedFlats => {
+        // --- SAVANNA & VOLCANIC WASTES ---
+        BiomeType::Savanna | BiomeType::VolcanicWastes => {
             if roll < 0.085 && grass_patch > 0.34 {
                 let vox = match (h >> 8) % 5 {
                     0 | 1 => Voxel::VegeDrygrass,
@@ -1482,8 +1467,38 @@ fn select_surface_flora_column(
             None
         }
 
-        // --- FLOWER MEADOW & FERTILE VALLEY ---
-        BiomeType::FlowerMeadow | BiomeType::FertileValley => {
+        // --- MISTY WOODS (dark Mirkwood floor: ferns, mossgrass, mushrooms, bracken) ---
+        BiomeType::MistyWoods => {
+            if ground.is_fertile_soil() && roll < 0.11 {
+                let decision = match (h >> 8) % 6 {
+                    0 | 1 => SurfaceFloraDecision::Cross {
+                        bot: Voxel::VegeFern,
+                        top: None,
+                    },
+                    2 => SurfaceFloraDecision::Cross {
+                        bot: Voxel::VegeTallFernBottom,
+                        top: Some(Voxel::VegeTallFernTop),
+                    },
+                    3 => SurfaceFloraDecision::Cross {
+                        bot: Voxel::VegeBracken,
+                        top: None,
+                    },
+                    4 => SurfaceFloraDecision::Cross {
+                        bot: Voxel::VegeMossgrass,
+                        top: None,
+                    },
+                    _ => SurfaceFloraDecision::Cross {
+                        bot: Voxel::FungiPorcini,
+                        top: None,
+                    },
+                };
+                return Some((decision, h));
+            }
+            None
+        }
+
+        // --- FLOWER MEADOW & GRASSLANDS ---
+        BiomeType::FlowerMeadow | BiomeType::Grasslands => {
             let flower_thresh = if col.biome == BiomeType::FlowerMeadow {
                 0.35
             } else {
@@ -1497,7 +1512,7 @@ fn select_surface_flora_column(
             if flower_patch > flower_thresh && roll < flower_prob {
                 let species = (hash2d(wx.div_euclid(8), wz.div_euclid(8), seed ^ 0xB100_0001)
                     + ((h >> 10) % 2))
-                    % 10;
+                    % 12;
                 let (bot, top_opt) = match species {
                     0 => (Voxel::FlowerPoppy, None),
                     1 => (Voxel::FlowerDandelion, None),
@@ -1506,8 +1521,10 @@ fn select_surface_flora_column(
                     4 => (Voxel::FlowerOrangeTulip, None),
                     5 => (Voxel::FlowerPinkTulip, None),
                     6 => (Voxel::FlowerAllium, None),
-                    7 => (Voxel::FlowerLilacBottom, Some(Voxel::FlowerLilacTop)),
-                    8 => (Voxel::FlowerPeonyBottom, Some(Voxel::FlowerPeonyTop)),
+                    7 => (Voxel::FlowerLavender, None),
+                    8 => (Voxel::FlowerIris, None),
+                    9 => (Voxel::FlowerLilacBottom, Some(Voxel::FlowerLilacTop)),
+                    10 => (Voxel::FlowerPeonyBottom, Some(Voxel::FlowerPeonyTop)),
                     _ => (Voxel::FlowerRoseBushBottom, Some(Voxel::FlowerRoseBushTop)),
                 };
                 if bot.can_be_placed_on_ground(ground) {
@@ -1522,33 +1539,6 @@ fn select_surface_flora_column(
                 return Some((
                     SurfaceFloraDecision::Cross {
                         bot: vox,
-                        top: None,
-                    },
-                    h,
-                ));
-            }
-            None
-        }
-
-        // --- LAVENDER VALLEY ---
-        BiomeType::LavenderValley => {
-            if flower_patch > 0.45 && roll < 0.055 && ground.is_fertile_soil() {
-                let vox = match (h >> 8) % 5 {
-                    0..=2 => Voxel::FlowerLavender,
-                    3 => Voxel::FlowerAllium,
-                    _ => Voxel::FlowerIris,
-                };
-                return Some((
-                    SurfaceFloraDecision::Cross {
-                        bot: vox,
-                        top: None,
-                    },
-                    h,
-                ));
-            } else if roll < 0.075 && grass_patch > 0.34 && ground.is_fertile_soil() {
-                return Some((
-                    SurfaceFloraDecision::Cross {
-                        bot: Voxel::VegeWildgrass,
                         top: None,
                     },
                     h,
@@ -1606,7 +1596,7 @@ fn select_surface_flora_column(
         }
 
         // --- TROPICAL RAINFORESTS ---
-        BiomeType::DenseRainforest | BiomeType::JungleWetlands | BiomeType::VolcanicJungle => {
+        BiomeType::Rainforest => {
             if ground.is_fertile_soil() {
                 let bamboo_patch = patch_noise(wx, wz, 20.0, seed ^ 0xBA3B_0000);
                 if bamboo_patch > 0.74 && roll < 0.025 {
@@ -1642,12 +1632,8 @@ fn select_surface_flora_column(
         }
 
         // --- SWAMPS & FRESHWATER SHORES ---
-        BiomeType::WillowMarsh
-        | BiomeType::MangroveSwamp
-        | BiomeType::OrchidSwamp
-        | BiomeType::SwampyShore
-        | BiomeType::ReedyShore => {
-            if ground.is_fertile_soil() && roll < 0.085 {
+        BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => {
+            if ground.is_fertile_soil() && roll < 0.095 {
                 let vox = match (h >> 8) % 5 {
                     0 | 1 => Voxel::FlowerBlueOrchid,
                     2 => Voxel::VegeFern,
@@ -1665,16 +1651,8 @@ fn select_surface_flora_column(
             None
         }
 
-        // --- TUNDRA, TAIGA & COLD FORESTS (Featuring Arctic Moss & Arctic Grass!) ---
-        BiomeType::ColdShrubland
-        | BiomeType::PermafrostSteppe
-        | BiomeType::TundraIsland
-        | BiomeType::SnowyPlains
-        | BiomeType::BleakTaiga
-        | BiomeType::WintryForest
-        | BiomeType::FrostPinewoods
-        | BiomeType::IceboundRidge
-        | BiomeType::PineHighlands => {
+        // --- TUNDRA & TAIGA (Featuring Arctic Moss & Arctic Grass!) ---
+        BiomeType::Tundra | BiomeType::Taiga => {
             if ground.is_fertile_soil() && roll < 0.085 {
                 let vox = match (h >> 8) % 8 {
                     0 | 1 => Voxel::VegeArcticGrass,
@@ -1695,24 +1673,15 @@ fn select_surface_flora_column(
             None
         }
 
-        // --- FROZEN / GLACIAL / VOLCANIC / AQUATIC (sparse or barren) ---
-        BiomeType::GlacialChasm
-        | BiomeType::IceSheet
-        | BiomeType::FrozenCliffs
-        | BiomeType::FrozenIsland
-        | BiomeType::VolcanicPeaks
-        | BiomeType::Caldera
-        | BiomeType::AcidPools
-        | BiomeType::SulfurVents
+        // --- FROZEN / GEOTHERMAL / AQUATIC (barren surface flora) ---
+        BiomeType::Glacier
+        | BiomeType::GeothermalBasin
         | BiomeType::ColdOcean
         | BiomeType::WarmOcean
-        | BiomeType::CoralReefs
-        | BiomeType::SeagrassMeadows
-        | BiomeType::KelpForests
-        | BiomeType::OceanTrench => None,
+        | BiomeType::CoralReefs => None,
 
-        // --- TEMPERATE FORESTS, LOWLANDS, SHIELD & MOUNTAINS (default open scatter) ---
-        _ => {
+        // --- TEMPERATE FORESTS & WOODLANDS (VerdantWoods, AutumnForest, AlpinePeaks) ---
+        BiomeType::VerdantWoods | BiomeType::AutumnForest | BiomeType::AlpinePeaks => {
             if !ground.is_fertile_soil() {
                 return None;
             }
@@ -1763,6 +1732,9 @@ fn select_surface_flora_column(
             }
             None
         }
+
+        // Beaches already handled above
+        BiomeType::SandyBeach | BiomeType::GravelBeach => None,
     }
 }
 
@@ -1790,7 +1762,7 @@ pub fn sample_lod_surface_prop(
 
     if roll < surface_rubble_chance(col, ground) {
         return if is_lod1 {
-            Some(LodFloraKind::RubbleBox(matching_rubble_for(ground)))
+            Some(LodFloraKind::RubbleBox(matching_rubble_for(ground, col.biome, h)))
         } else {
             None
         };
@@ -1871,7 +1843,7 @@ fn populate_surface_flora_column(
     col: TerrainColumn,
     seed: u32,
 ) {
-    let Some((decision, _)) = select_surface_flora_column(wx, wz, ground, col, seed, false) else {
+    let Some((decision, h)) = select_surface_flora_column(wx, wz, ground, col, seed, false) else {
         return;
     };
 
@@ -1887,6 +1859,19 @@ fn populate_surface_flora_column(
                     lz,
                     Voxel::VegeCactus,
                     BlockShape::Cactus,
+                    0,
+                );
+            }
+            if (h >> 13).is_multiple_of(3) {
+                set_air_only_in_chunk(
+                    voxels,
+                    chunk_shapes,
+                    chunk_min_y,
+                    lx,
+                    place_y + height,
+                    lz,
+                    Voxel::FlowerCactusFlower,
+                    BlockShape::CrossBillboard,
                     0,
                 );
             }

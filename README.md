@@ -47,9 +47,9 @@ ESC               System Menu & 6-Tab Top Bar (Inventory, Skills, Journal, Quest
 Q / E (in menu)   Cycle between top bar menu tabs
 Tab               Personal Inventory / Creative Catalog
 H                 Skills & Character Sheet (60 skills across 4 general trees + dynamic Racial tree)
-J                 Journal (Live Almanac, Searchable 7-Tab Compendium: 78 Biomes, Bestiary & Races, Flora, Agriculture & Foods, Blocks, Decorations, Items, Statistics)
+J                 Journal (Live Almanac, Searchable 7-Tab Compendium: 26 Biomes, Bestiary & Races, Flora, Agriculture & Foods, Blocks, Decorations, Items, Statistics)
 K                 Quests & Objectives
-M                 World Map (Full-screen interactive map with right sidebar & Adventure Atlas Overlay filters)
+M                 World Map (Full-screen interactive map with right sidebar & Biome Atlas Overlay filters)
 
 F1                Toggle Inspector (bevy_egui: Terrain & World Generation + Entities & Mobs spawner)
 F2                Chunk debug borders
@@ -74,15 +74,6 @@ assets/
 ├── lang/
 │   ├── en_us.json
 │   └── pt_br.json
-├── maps/
-│   └── adventure/
-│       ├── heightmap.png
-│       ├── macro_biomes.png
-│       ├── map_preview.png
-│       ├── micro_biomes.png
-│       ├── world_continents.png
-│       ├── world_landmass.png
-│       └── world_regions.png
 ├── shaders/
 │   ├── grass_blades.wesl
 │   ├── grass_plant.wesl
@@ -206,7 +197,6 @@ src/
 │   ├── target_hud.rs
 │   └── targeting.rs
 ├── generation/
-│   ├── adventure_map.rs
 │   ├── biome.rs
 │   ├── flora.rs
 │   ├── generator.rs

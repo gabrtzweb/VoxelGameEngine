@@ -272,7 +272,7 @@ fn push_lod_wall(
         } else if world_pos.y > -20 {
             Voxel::Limestone
         } else {
-            Voxel::Slate
+            Voxel::Gabbro
         };
 
         let sub_layer = textures
