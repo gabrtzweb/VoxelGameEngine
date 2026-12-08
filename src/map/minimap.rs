@@ -10,7 +10,7 @@ use bevy::{
 
 use crate::{
     generation::TerrainGenerator,
-    menu::MenuState,
+    menu::{MenuState, theme::palette},
     player::{Player, PlayerCamera},
     world::{VOXEL_SIZE, Voxel},
 };
@@ -21,8 +21,9 @@ use super::{
 };
 
 pub const MINIMAP_SIZE: u32 = 192;
-pub const MINIMAP_FRAME_SIZE: f32 = 216.0;
+pub const MINIMAP_FRAME_SIZE: f32 = 208.0;
 pub const MARKER_SIZE: u32 = 24;
+const CARDINAL_BADGE_SIZE: f32 = 18.0;
 
 #[derive(Component)]
 pub struct MinimapRoot;
@@ -93,9 +94,7 @@ fn setup_minimap(
     terrain_img.sampler = ImageSampler::nearest();
     let terrain_handle = images.add(terrain_img);
 
-    // 2. Load textures from assets/textures/interfaces/atlases/
-    let bg_handle: Handle<Image> =
-        asset_server.load("textures/interfaces/atlases/map_background.png");
+    // 2. Load directional player marker texture
     let marker_handle: Handle<Image> =
         asset_server.load("textures/interfaces/atlases/decorations/marker_red.png");
 
@@ -107,179 +106,190 @@ fn setup_minimap(
         last_update_time: 0.0,
     });
 
-    // 3. Spawn Minimap Square HUD in top-right corner
+    // 3. Spawn pure-code Dark Iron Minimap HUD in top-right corner
     commands
         .spawn((
             MinimapRoot,
             Node {
                 position_type: PositionType::Absolute,
-                top: px(14.0),
-                right: px(14.0),
+                top: px(18.0),
+                right: px(18.0),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                row_gap: px(6.0),
+                row_gap: px(10.0),
                 ..default()
             },
             ZIndex(150),
         ))
         .with_children(|root| {
-            // Container with map_background texture extending outward
-            root.spawn(Node {
-                position_type: PositionType::Relative,
-                width: px(MINIMAP_FRAME_SIZE),
-                height: px(MINIMAP_FRAME_SIZE),
-                display: Display::Flex,
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                ..default()
-            })
+            // Outer Dark Iron forged frame
+            root.spawn((
+                Node {
+                    position_type: PositionType::Relative,
+                    width: px(MINIMAP_FRAME_SIZE),
+                    height: px(MINIMAP_FRAME_SIZE),
+                    border: UiRect::all(px(2.0)),
+                    border_radius: BorderRadius::all(px(6.0)),
+                    display: Display::Flex,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(palette::PANEL_BG),
+                BorderColor::all(palette::PANEL_BORDER),
+            ))
             .with_children(|frame| {
-                // Background parchment image filling the frame
-                frame.spawn((
-                    ImageNode {
-                        image: bg_handle,
-                        ..default()
-                    },
+                // Inner recessed viewport container with clipped rounded corners
+                frame
+                    .spawn((
+                        Node {
+                            position_type: PositionType::Relative,
+                            width: px(MINIMAP_SIZE as f32 + 2.0),
+                            height: px(MINIMAP_SIZE as f32 + 2.0),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(3.0)),
+                            overflow: Overflow::clip(),
+                            display: Display::Flex,
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(palette::PANEL_INNER_BG),
+                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                    ))
+                    .with_children(|viewport| {
+                        // Minimap Terrain Viewport Image (192x192)
+                        viewport.spawn((
+                            MinimapDisplayImage,
+                            ImageNode {
+                                image: terrain_handle,
+                                ..default()
+                            },
+                            Node {
+                                width: px(MINIMAP_SIZE as f32),
+                                height: px(MINIMAP_SIZE as f32),
+                                ..default()
+                            },
+                            ZIndex(5),
+                        ));
+
+                        // Center Directional Player Red Marker
+                        let marker_offset = (MINIMAP_SIZE as f32 - MARKER_SIZE as f32) / 2.0;
+                        viewport.spawn((
+                            MinimapPlayerMarker,
+                            ImageNode {
+                                image: marker_handle,
+                                ..default()
+                            },
+                            Node {
+                                position_type: PositionType::Absolute,
+                                left: px(marker_offset),
+                                top: px(marker_offset),
+                                width: px(MARKER_SIZE as f32),
+                                height: px(MARKER_SIZE as f32),
+                                ..default()
+                            },
+                            UiTransform::IDENTITY,
+                            ZIndex(25),
+                        ));
+                    });
+
+                // Cardinal direction badges straddling the frame border
+                spawn_cardinal_badge(
+                    frame,
+                    "N",
+                    font_handle.clone(),
+                    palette::ACCENT_LINE,
+                    palette::TEXT_ACCENT,
                     Node {
                         position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        right: px(0.0),
-                        bottom: px(0.0),
+                        top: px(-10.0),
+                        width: px(CARDINAL_BADGE_SIZE),
+                        height: px(CARDINAL_BADGE_SIZE),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(3.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
                         ..default()
                     },
-                    ZIndex(1),
-                ));
-
-                // Minimap Terrain Viewport Image (192x192) centered on top of background
-                frame.spawn((
-                    MinimapDisplayImage,
-                    ImageNode {
-                        image: terrain_handle,
-                        ..default()
-                    },
-                    Node {
-                        width: px(MINIMAP_SIZE as f32),
-                        height: px(MINIMAP_SIZE as f32),
-                        ..default()
-                    },
-                    ZIndex(5),
-                ));
-
-                // North Cardinal Indicator
-                frame.spawn((
-                    Text::new("N"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
-                    crate::core::text_shadow_default(),
+                );
+                spawn_cardinal_badge(
+                    frame,
+                    "S",
+                    font_handle.clone(),
+                    palette::PANEL_BORDER,
+                    palette::TEXT_PRIMARY,
                     Node {
                         position_type: PositionType::Absolute,
-                        top: px(16.0),
+                        bottom: px(-10.0),
+                        width: px(CARDINAL_BADGE_SIZE),
+                        height: px(CARDINAL_BADGE_SIZE),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(3.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
                         ..default()
                     },
-                    ZIndex(15),
-                ));
-
-                // South Cardinal Indicator
-                frame.spawn((
-                    Text::new("S"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
-                    crate::core::text_shadow_default(),
+                );
+                spawn_cardinal_badge(
+                    frame,
+                    "W",
+                    font_handle.clone(),
+                    palette::PANEL_BORDER,
+                    palette::TEXT_PRIMARY,
                     Node {
                         position_type: PositionType::Absolute,
-                        bottom: px(16.0),
+                        left: px(-10.0),
+                        width: px(CARDINAL_BADGE_SIZE),
+                        height: px(CARDINAL_BADGE_SIZE),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(3.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
                         ..default()
                     },
-                    ZIndex(15),
-                ));
-
-                // West Cardinal Indicator
-                frame.spawn((
-                    Text::new("W"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
-                    crate::core::text_shadow_default(),
+                );
+                spawn_cardinal_badge(
+                    frame,
+                    "E",
+                    font_handle.clone(),
+                    palette::PANEL_BORDER,
+                    palette::TEXT_PRIMARY,
                     Node {
                         position_type: PositionType::Absolute,
-                        left: px(16.0),
+                        right: px(-10.0),
+                        width: px(CARDINAL_BADGE_SIZE),
+                        height: px(CARDINAL_BADGE_SIZE),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(3.0)),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
                         ..default()
                     },
-                    ZIndex(15),
-                ));
-
-                // East Cardinal Indicator
-                frame.spawn((
-                    Text::new("E"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
-                    crate::core::text_shadow_default(),
-                    Node {
-                        position_type: PositionType::Absolute,
-                        right: px(16.0),
-                        ..default()
-                    },
-                    ZIndex(15),
-                ));
-
-                // Center Directional Player Red Marker
-                let marker_offset = (MINIMAP_FRAME_SIZE - MARKER_SIZE as f32) / 2.0;
-                frame.spawn((
-                    MinimapPlayerMarker,
-                    ImageNode {
-                        image: marker_handle,
-                        ..default()
-                    },
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(marker_offset),
-                        top: px(marker_offset),
-                        width: px(MARKER_SIZE as f32),
-                        height: px(MARKER_SIZE as f32),
-                        ..default()
-                    },
-                    UiTransform::IDENTITY,
-                    ZIndex(25),
-                ));
+                );
             });
 
-            // Information Readout Footer (Transparent, cleanly spaced)
+            // Information Readout Footer (Transparent, no background card)
             root.spawn(Node {
                 display: Display::Flex,
                 flex_direction: FlexDirection::Column,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 row_gap: px(2.0),
-                padding: UiRect::axes(px(8.0), px(2.0)),
                 ..default()
             })
             .with_children(|pill| {
+                let info_color = Color::srgb(0.96, 0.96, 0.98);
                 pill.spawn((
                     MinimapCoordsText,
                     Text::new("Coordinates: XYZ: 0, 0, 0"),
                     TextFont {
                         font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
+                    TextColor(info_color),
                     crate::core::text_shadow_default(),
                 ));
                 pill.spawn((
@@ -287,10 +297,10 @@ fn setup_minimap(
                     Text::new("Day: 1, 06:00, spring"),
                     TextFont {
                         font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
+                    TextColor(info_color),
                     crate::core::text_shadow_default(),
                 ));
                 pill.spawn((
@@ -298,10 +308,10 @@ fn setup_minimap(
                     Text::new("Biome: Steppe"),
                     TextFont {
                         font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
+                    TextColor(info_color),
                     crate::core::text_shadow_default(),
                 ));
                 pill.spawn((
@@ -309,14 +319,41 @@ fn setup_minimap(
                     Text::new("Weather: Clear Sky"),
                     TextFont {
                         font: font_handle.clone(),
-                        font_size: FontSize::Px(16.0),
+                        font_size: FontSize::Px(14.0),
                         ..default()
                     },
-                    TextColor(Color::srgb(0.95, 0.95, 0.98)),
+                    TextColor(info_color),
                     crate::core::text_shadow_default(),
                 ));
             });
         });
+}
+
+fn spawn_cardinal_badge(
+    parent: &mut ChildSpawnerCommands,
+    label: &str,
+    font: bevy::text::FontSource,
+    border_color: Color,
+    text_color: Color,
+    node: Node,
+) {
+    parent
+        .spawn((
+            node,
+            BackgroundColor(palette::BAR_BG),
+            BorderColor::all(border_color),
+            ZIndex(30),
+        ))
+        .with_child((
+            Text::new(label),
+            TextFont {
+                font,
+                font_size: FontSize::Px(12.0),
+                ..default()
+            },
+            TextColor(text_color),
+            crate::core::text_shadow_default(),
+        ));
 }
 
 fn sync_minimap_terrain(

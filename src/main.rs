@@ -161,7 +161,7 @@ fn main() {
 
         dynamic_fps_enabled: local_config.dynamic_fps_enabled,
 
-        gui_scale: local_config.gui_scale.clamp(2, 4),
+        gui_scale: 3,
 
         menu_blur_intensity: local_config.menu_blur_intensity,
 
@@ -190,6 +190,10 @@ fn main() {
         .insert_resource(control_settings)
         .add_plugins(
             DefaultPlugins
+                .set(bevy::log::LogPlugin {
+                    filter: "wgpu=error,naga=warn,bevy_ecs::system::system=error".into(),
+                    ..default()
+                })
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title: "Voxel Game".to_string(),

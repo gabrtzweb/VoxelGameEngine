@@ -1,64 +1,73 @@
 use bevy::prelude::*;
 
-/// Unified pure-code Dark Iron / Forged Obsidian UI theme palette.
+/// Unified Dark Fantasy UI theme palette: Obsidian Charcoal, Cold Silver, and Crimson.
 pub mod palette {
     use bevy::prelude::Color;
 
-    pub const PANEL_BG: Color = Color::srgba(0.082, 0.092, 0.112, 0.96);
-    pub const PANEL_HEADER_BG: Color = Color::srgba(0.112, 0.126, 0.154, 0.98);
-    pub const PANEL_INNER_BG: Color = Color::srgba(0.058, 0.066, 0.082, 0.94);
-    pub const PANEL_BORDER: Color = Color::srgba(0.25, 0.29, 0.36, 0.96);
-    pub const PANEL_BORDER_SUBTLE: Color = Color::srgba(0.18, 0.21, 0.27, 0.90);
+    pub const PANEL_BG: Color = Color::srgba(0.055, 0.048, 0.062, 0.94);
+    pub const PANEL_HEADER_BG: Color = Color::srgba(0.082, 0.066, 0.086, 0.98);
+    pub const PANEL_INNER_BG: Color = Color::srgba(0.038, 0.034, 0.044, 0.95);
+    pub const PANEL_BORDER: Color = Color::srgba(0.62, 0.65, 0.70, 0.92);
+    pub const PANEL_BORDER_SUBTLE: Color = Color::srgba(0.30, 0.32, 0.36, 0.88);
 
-    pub const BAR_BG: Color = Color::srgba(0.062, 0.070, 0.088, 0.96);
-    pub const BAR_BORDER: Color = Color::srgba(0.20, 0.24, 0.31, 0.90);
+    pub const BAR_BG: Color = Color::srgba(0.045, 0.040, 0.052, 0.94);
+    pub const BAR_BORDER: Color = Color::srgba(0.46, 0.49, 0.54, 0.90);
 
-    pub const DRAWER_COL1_BG: Color = Color::srgba(0.055, 0.062, 0.078, 0.95);
-    pub const DRAWER_COL2_BG: Color = Color::srgba(0.072, 0.082, 0.102, 0.94);
-    pub const DRAWER_COL3_BG: Color = Color::srgba(0.088, 0.098, 0.122, 0.93);
-    pub const DRAWER_DIVIDER: Color = Color::srgba(0.21, 0.25, 0.33, 0.85);
-    pub const NAV_ITEM_HOVER_BG: Color = Color::srgba(0.16, 0.19, 0.25, 0.72);
-    pub const NAV_ITEM_ACTIVE_BG: Color = Color::srgba(0.18, 0.22, 0.29, 0.92);
-    pub const ACCENT_LINE: Color = Color::srgb(0.96, 0.84, 0.42);
+    pub const DRAWER_COL1_BG: Color = Color::srgba(0.040, 0.036, 0.048, 0.95);
+    pub const DRAWER_COL2_BG: Color = Color::srgba(0.055, 0.048, 0.062, 0.94);
+    pub const DRAWER_COL3_BG: Color = Color::srgba(0.070, 0.060, 0.076, 0.93);
+    pub const DRAWER_DIVIDER: Color = Color::srgba(0.36, 0.38, 0.43, 0.85);
+    pub const NAV_ITEM_HOVER_BG: Color = Color::srgba(0.28, 0.06, 0.09, 0.62);
+    pub const NAV_ITEM_ACTIVE_BG: Color = Color::srgba(0.38, 0.08, 0.11, 0.88);
+    pub const ACCENT_LINE: Color = Color::srgb(0.84, 0.20, 0.25);
 
     pub const DRAWER_COL1_WIDTH: f32 = 310.0;
     pub const DRAWER_COL2_WIDTH: f32 = 310.0;
     pub const DRAWER_COL3_WIDTH: f32 = 480.0;
 
-    pub const SLOT_BG: Color = Color::srgba(0.110, 0.122, 0.146, 0.92);
-    pub const SLOT_EMPTY_BG: Color = Color::srgba(0.085, 0.095, 0.115, 0.88);
-    pub const SLOT_BORDER: Color = Color::srgba(0.22, 0.25, 0.31, 0.95);
-    pub const SLOT_HOVER_BG: Color = Color::srgba(0.24, 0.30, 0.39, 0.94);
-    pub const SLOT_HOVER_BORDER: Color = Color::srgba(0.58, 0.72, 0.90, 1.0);
-    pub const SLOT_SELECTED_BG: Color = Color::srgba(0.22, 0.24, 0.20, 0.96);
-    pub const SLOT_SELECTED_BORDER: Color = Color::srgba(0.96, 0.84, 0.42, 1.0);
+    pub const SLOT_BG: Color = Color::srgba(0.072, 0.064, 0.082, 0.92);
+    pub const SLOT_EMPTY_BG: Color = Color::srgba(0.050, 0.044, 0.056, 0.88);
+    pub const SLOT_BORDER: Color = Color::srgba(0.42, 0.44, 0.49, 0.92);
+    pub const SLOT_HOVER_BG: Color = Color::srgba(0.26, 0.07, 0.10, 0.92);
+    pub const SLOT_HOVER_BORDER: Color = Color::srgba(0.86, 0.88, 0.92, 1.0);
+    pub const SLOT_SELECTED_BG: Color = Color::srgba(0.22, 0.06, 0.08, 0.96);
+    pub const SLOT_SELECTED_BORDER: Color = Color::srgba(0.86, 0.22, 0.27, 1.0);
 
-    pub const BTN_NORMAL_BG: Color = Color::srgba(0.135, 0.152, 0.184, 0.96);
-    pub const BTN_NORMAL_BORDER: Color = Color::srgba(0.29, 0.34, 0.42, 0.95);
-    pub const BTN_HOVER_BG: Color = Color::srgba(0.235, 0.271, 0.322, 0.98);
-    pub const BTN_HOVER_BORDER: Color = Color::srgba(0.55, 0.67, 0.82, 1.0);
-    pub const BTN_PRESSED_BG: Color = Color::srgba(0.095, 0.110, 0.138, 1.0);
-    pub const BTN_ACTIVE_BG: Color = Color::srgba(0.18, 0.27, 0.37, 0.98);
-    pub const BTN_ACTIVE_BORDER: Color = Color::srgba(0.46, 0.72, 0.94, 1.0);
+    pub const BTN_NORMAL_BG: Color = Color::srgba(0.082, 0.072, 0.092, 0.95);
+    pub const BTN_NORMAL_BORDER: Color = Color::srgba(0.46, 0.49, 0.54, 0.92);
+    pub const BTN_HOVER_BG: Color = Color::srgba(0.26, 0.07, 0.10, 0.96);
+    pub const BTN_HOVER_BORDER: Color = Color::srgba(0.86, 0.88, 0.92, 1.0);
+    pub const BTN_PRESSED_BG: Color = Color::srgba(0.16, 0.04, 0.06, 1.0);
+    pub const BTN_ACTIVE_BG: Color = Color::srgba(0.32, 0.08, 0.12, 0.98);
+    pub const BTN_ACTIVE_BORDER: Color = Color::srgba(0.88, 0.24, 0.29, 1.0);
 
-    pub const TAB_IDLE_BG: Color = Color::srgba(0.11, 0.124, 0.150, 0.92);
-    pub const TAB_IDLE_BORDER: Color = Color::srgba(0.22, 0.26, 0.32, 0.90);
-    pub const TAB_ACTIVE_BG: Color = Color::srgba(0.18, 0.21, 0.27, 0.98);
-    pub const TAB_ACTIVE_BORDER: Color = Color::srgba(0.95, 0.84, 0.44, 1.0);
+    pub const TAB_IDLE_BG: Color = Color::srgba(0.072, 0.064, 0.080, 0.92);
+    pub const TAB_IDLE_BORDER: Color = Color::srgba(0.36, 0.38, 0.43, 0.90);
+    pub const TAB_ACTIVE_BG: Color = Color::srgba(0.28, 0.07, 0.10, 0.98);
+    pub const TAB_ACTIVE_BORDER: Color = Color::srgba(0.86, 0.22, 0.27, 1.0);
 
-    pub const SCROLLER_TRACK_BG: Color = Color::srgba(0.055, 0.062, 0.078, 0.95);
-    pub const SCROLLER_THUMB_BG: Color = Color::srgba(0.32, 0.38, 0.47, 0.98);
-    pub const SCROLLER_THUMB_BORDER: Color = Color::srgba(0.52, 0.61, 0.74, 1.0);
+    pub const SCROLLER_TRACK_BG: Color = Color::srgba(0.040, 0.036, 0.046, 0.95);
+    pub const SCROLLER_THUMB_BG: Color = Color::srgba(0.42, 0.44, 0.49, 0.96);
+    pub const SCROLLER_THUMB_BORDER: Color = Color::srgba(0.74, 0.77, 0.82, 1.0);
 
-    pub const HEALTH_BG: Color = Color::srgba(0.08, 0.07, 0.08, 0.95);
-    pub const HEALTH_FILL: Color = Color::srgba(0.25, 0.74, 0.36, 1.0);
+    pub const HEALTH_BG: Color = Color::srgba(0.06, 0.04, 0.05, 0.95);
+    pub const HEALTH_FILL: Color = Color::srgba(0.76, 0.16, 0.21, 1.0);
 
-    pub const TEXT_PRIMARY: Color = Color::srgb(0.92, 0.94, 0.98);
-    pub const TEXT_ACCENT: Color = Color::srgb(1.0, 0.90, 0.42);
-    pub const TEXT_MUTED: Color = Color::srgb(0.62, 0.66, 0.74);
+    pub const TEXT_PRIMARY: Color = Color::srgb(0.91, 0.90, 0.89);
+    pub const TEXT_ACCENT: Color = Color::srgb(0.90, 0.27, 0.32);
+    pub const TEXT_MUTED: Color = Color::srgb(0.58, 0.59, 0.63);
+
+    pub const TEXT_SILVER_BRIGHT: Color = Color::srgb(0.95, 0.96, 0.98);
+    pub const TEXT_NAV_IDLE: Color = Color::srgb(0.78, 0.79, 0.82);
+    pub const CRIMSON_BG: Color = Color::srgba(0.30, 0.06, 0.09, 0.88);
+    pub const CRIMSON_BG_HOVER: Color = Color::srgba(0.44, 0.09, 0.13, 0.96);
+    pub const CRIMSON_BORDER: Color = Color::srgba(0.82, 0.22, 0.27, 0.96);
+    pub const SILVER_BORDER_BRIGHT: Color = Color::srgba(0.88, 0.90, 0.94, 1.0);
+
+    pub const BANNER_OBS_BG: Color = Color::srgba(9.0 / 255.0, 8.0 / 255.0, 11.0 / 255.0, 250.0 / 255.0);
 }
 
-/// Pure-code button styling component replacing legacy texture-based button sprites.
+/// Pure-code button styling component supporting Obsidian/Silver/Crimson states.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct ThemedButton {
     pub normal_bg: Color,
@@ -91,6 +100,16 @@ impl ThemedButton {
         }
     }
 
+    pub const fn crimson() -> Self {
+        Self {
+            normal_bg: palette::CRIMSON_BG,
+            normal_border: palette::CRIMSON_BORDER,
+            hover_bg: palette::CRIMSON_BG_HOVER,
+            hover_border: palette::SILVER_BORDER_BRIGHT,
+            pressed_bg: palette::BTN_PRESSED_BG,
+        }
+    }
+
     pub fn colors(self, hovered: bool, pressed: bool) -> (Color, Color) {
         if pressed {
             (self.pressed_bg, self.hover_border)
@@ -100,4 +119,528 @@ impl ThemedButton {
             (self.normal_bg, self.normal_border)
         }
     }
+}
+
+/// Shared modular Hi-Bit pixel art texture handles for the Dark Fantasy UI kit.
+#[derive(Clone)]
+pub struct DarkFantasyUiKit {
+    pub banner_edge_left: Handle<Image>,
+    pub banner_edge_right: Handle<Image>,
+    pub banner_center_tile: Handle<Image>,
+    pub icon_check: Handle<Image>,
+    pub panel_9slice: Handle<Image>,
+    pub divider_h_left: Handle<Image>,
+    pub divider_h_line: Handle<Image>,
+    pub divider_h_center: Handle<Image>,
+    pub divider_h_right: Handle<Image>,
+    pub divider_v_top: Handle<Image>,
+    pub divider_v_line: Handle<Image>,
+    pub divider_v_center: Handle<Image>,
+    pub divider_v_bottom: Handle<Image>,
+    pub hover_frame: Handle<Image>,
+    pub button_idle: Handle<Image>,
+    pub button_accent: Handle<Image>,
+    pub button_square_idle: Handle<Image>,
+    pub button_square_hover: Handle<Image>,
+    pub button_square_accent: Handle<Image>,
+}
+
+impl DarkFantasyUiKit {
+    pub fn load(asset_server: &AssetServer) -> Self {
+        Self {
+            banner_edge_left: asset_server
+                .load("textures/interfaces/dark_fantasy/banner_edge_left.png"),
+            banner_edge_right: asset_server
+                .load("textures/interfaces/dark_fantasy/banner_edge_right.png"),
+            banner_center_tile: asset_server
+                .load("textures/interfaces/dark_fantasy/banner_center_tile.png"),
+            icon_check: asset_server.load("textures/interfaces/dark_fantasy/icon_check.png"),
+            panel_9slice: asset_server.load("textures/interfaces/dark_fantasy/panel_9slice.png"),
+            divider_h_left: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_h_left.png"),
+            divider_h_line: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_h_line.png"),
+            divider_h_center: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_h_center.png"),
+            divider_h_right: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_h_right.png"),
+            divider_v_top: asset_server.load("textures/interfaces/dark_fantasy/divider_v_top.png"),
+            divider_v_line: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_v_line.png"),
+            divider_v_center: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_v_center.png"),
+            divider_v_bottom: asset_server
+                .load("textures/interfaces/dark_fantasy/divider_v_bottom.png"),
+            hover_frame: asset_server.load("textures/interfaces/dark_fantasy/menu_hover_frame.png"),
+            button_idle: asset_server
+                .load("textures/interfaces/dark_fantasy/button_idle_frame.png"),
+            button_accent: asset_server
+                .load("textures/interfaces/dark_fantasy/button_accent_idle.png"),
+            button_square_idle: asset_server
+                .load("textures/interfaces/dark_fantasy/button_square_idle.png"),
+            button_square_hover: asset_server
+                .load("textures/interfaces/dark_fantasy/button_square_hover.png"),
+            button_square_accent: asset_server
+                .load("textures/interfaces/dark_fantasy/button_square_accent.png"),
+        }
+    }
+}
+
+/// Unified Dark Fantasy textured button state driven globally by `update_fantasy_buttons`.
+#[derive(Component, Clone)]
+pub struct FantasyButtonStyle {
+    pub idle_tex: Option<Handle<Image>>,
+    pub hover_tex: Handle<Image>,
+    pub active: bool,
+    pub idle_text: Color,
+    pub hover_text: Color,
+    pub pressed_text: Color,
+}
+
+#[derive(Component)]
+pub struct FantasyButtonBg;
+
+#[derive(Component)]
+pub struct FantasyButtonText;
+
+pub fn update_fantasy_buttons(
+    btns_q: Query<
+        (
+            &bevy::picking::hover::Hovered,
+            Has<bevy::ui::Pressed>,
+            &FantasyButtonStyle,
+            &Children,
+        ),
+        With<bevy::ui_widgets::Button>,
+    >,
+    mut bgs_q: Query<(&mut ImageNode, &mut Visibility), With<FantasyButtonBg>>,
+    mut texts_q: Query<&mut TextColor, With<FantasyButtonText>>,
+) {
+    for (hovered, is_pressed, style, children) in &btns_q {
+        let is_lit = hovered.get() || is_pressed || style.active;
+        let target_tex = if is_lit {
+            Some(&style.hover_tex)
+        } else {
+            style.idle_tex.as_ref()
+        };
+        let target_text = if is_pressed {
+            style.pressed_text
+        } else if is_lit {
+            style.hover_text
+        } else {
+            style.idle_text
+        };
+
+        for child in children.iter() {
+            if let Ok((mut img, mut vis)) = bgs_q.get_mut(child) {
+                if let Some(tex) = target_tex {
+                    if *vis != Visibility::Inherited {
+                        *vis = Visibility::Inherited;
+                    }
+                    if img.image != *tex {
+                        img.image = tex.clone();
+                    }
+                } else if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
+            }
+            if let Ok(mut tc) = texts_q.get_mut(child)
+                && tc.0 != target_text
+            {
+                tc.0 = target_text;
+            }
+        }
+    }
+}
+
+/// Expandable full-height Witcher 3 dark cloth banner with ragged left/right edges (zero stretch).
+pub fn spawn_expandable_banner_bg(parent: &mut ChildSpawnerCommands, kit: &DarkFantasyUiKit) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(0.0),
+                right: px(0.0),
+                bottom: px(0.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Stretch,
+                ..default()
+            },
+            ZIndex(0),
+        ))
+        .with_children(|row| {
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_edge_left.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(32.0),
+                    min_width: px(32.0),
+                    flex_shrink: 0.0,
+                    height: percent(100.0),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_center_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    flex_grow: 1.0,
+                    height: percent(100.0),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_edge_right.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(32.0),
+                    min_width: px(32.0),
+                    flex_shrink: 0.0,
+                    height: percent(100.0),
+                    ..default()
+                },
+            ));
+        });
+}
+
+pub fn spawn_nine_slice_panel(parent: &mut ChildSpawnerCommands, kit: &DarkFantasyUiKit) {
+    spawn_nine_slice_panel_tinted(parent, kit, Color::WHITE);
+}
+
+pub fn spawn_nine_slice_panel_tinted(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    tint: Color,
+) {
+    parent.spawn((
+        bevy::picking::Pickable::IGNORE,
+        ImageNode {
+            image: kit.panel_9slice.clone(),
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect::all(32.0),
+                center_scale_mode: SliceScaleMode::Stretch,
+                sides_scale_mode: SliceScaleMode::Stretch,
+                max_corner_scale: 1.0,
+            }),
+            color: tint,
+            ..default()
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
+            right: px(0.0),
+            bottom: px(0.0),
+            ..default()
+        },
+        ZIndex(0),
+    ));
+}
+
+pub fn spawn_fantasy_ribbon_bg(
+    btn: &mut ChildSpawnerCommands,
+    tex: Handle<Image>,
+    border: BorderRect,
+    tint: Color,
+    visible: bool,
+) {
+    btn.spawn((
+        bevy::picking::Pickable::IGNORE,
+        FantasyButtonBg,
+        ImageNode {
+            image: tex,
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border,
+                center_scale_mode: SliceScaleMode::Stretch,
+                sides_scale_mode: SliceScaleMode::Stretch,
+                max_corner_scale: 1.0,
+            }),
+            color: tint,
+            ..default()
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
+            right: px(0.0),
+            bottom: px(0.0),
+            ..default()
+        },
+        if visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        },
+        ZIndex(1),
+    ));
+}
+
+pub fn spawn_divider_h(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    width: Val,
+    margin: UiRect,
+    tint: Color,
+) {
+    spawn_divider_h_inner(parent, kit, width, margin, tint, &mut |_| {});
+}
+
+pub fn spawn_divider_h_tagged<M: Component + Copy>(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    width: Val,
+    margin: UiRect,
+    tint: Color,
+    marker: M,
+) {
+    spawn_divider_h_inner(parent, kit, width, margin, tint, &mut |ec| {
+        ec.insert(marker);
+    });
+}
+
+fn spawn_divider_h_inner(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    width: Val,
+    margin: UiRect,
+    tint: Color,
+    tag_fn: &mut dyn FnMut(&mut EntityCommands),
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                width,
+                height: px(26.0),
+                margin,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            ZIndex(2),
+        ))
+        .with_children(|row| {
+            let mut spawn_seg = |tex: Handle<Image>, node: Node| {
+                let mut ec = row.spawn((
+                    bevy::picking::Pickable::IGNORE,
+                    ImageNode {
+                        image: tex,
+                        image_mode: NodeImageMode::Stretch,
+                        color: tint,
+                        ..default()
+                    },
+                    node,
+                ));
+                tag_fn(&mut ec);
+            };
+            spawn_seg(
+                kit.divider_h_left.clone(),
+                Node {
+                    width: px(24.0),
+                    height: px(26.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            );
+            spawn_seg(
+                kit.divider_h_line.clone(),
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(4.0),
+                    height: px(26.0),
+                    ..default()
+                },
+            );
+            spawn_seg(
+                kit.divider_h_center.clone(),
+                Node {
+                    width: px(56.0),
+                    height: px(26.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            );
+            spawn_seg(
+                kit.divider_h_line.clone(),
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(4.0),
+                    height: px(26.0),
+                    ..default()
+                },
+            );
+            spawn_seg(
+                kit.divider_h_right.clone(),
+                Node {
+                    width: px(24.0),
+                    height: px(26.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            );
+        });
+}
+
+pub fn spawn_divider_v(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    height: Val,
+    margin: UiRect,
+    tint: Color,
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                width: px(12.0),
+                height,
+                margin,
+                align_self: AlignSelf::Center,
+                flex_shrink: 0.0,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            ZIndex(2),
+        ))
+        .with_children(|col| {
+            for (tex, node) in [
+                (
+                    kit.divider_v_top.clone(),
+                    Node {
+                        width: px(12.0),
+                        height: px(20.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ),
+                (
+                    kit.divider_v_line.clone(),
+                    Node {
+                        width: px(12.0),
+                        flex_grow: 1.0,
+                        min_height: px(4.0),
+                        ..default()
+                    },
+                ),
+                (
+                    kit.divider_v_center.clone(),
+                    Node {
+                        width: px(12.0),
+                        height: px(32.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ),
+                (
+                    kit.divider_v_line.clone(),
+                    Node {
+                        width: px(12.0),
+                        flex_grow: 1.0,
+                        min_height: px(4.0),
+                        ..default()
+                    },
+                ),
+                (
+                    kit.divider_v_bottom.clone(),
+                    Node {
+                        width: px(12.0),
+                        height: px(20.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ),
+            ] {
+                col.spawn((
+                    bevy::picking::Pickable::IGNORE,
+                    ImageNode {
+                        image: tex,
+                        image_mode: NodeImageMode::Stretch,
+                        color: tint,
+                        ..default()
+                    },
+                    node,
+                ));
+            }
+        });
+}
+
+pub fn spawn_banner_header(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    loc: Option<&crate::core::Localization>,
+    font_handle: Option<&crate::core::FontSource>,
+) {
+    let title_str = loc.map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
+    let version_str = loc.map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
+    let make_tf = |sz: f32| {
+        let mut tf = TextFont {
+            font_size: FontSize::Px(sz),
+            ..default()
+        };
+        if let Some(f) = font_handle {
+            tf.font = f.clone();
+        }
+        tf
+    };
+
+    parent
+        .spawn(Node {
+            width: percent(100.0),
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: px(6.0),
+            ..default()
+        })
+        .with_children(|hdr| {
+            hdr.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Text::new(title_str),
+                TextLayout::justify(Justify::Center),
+                make_tf(50.0),
+                TextColor(palette::TEXT_SILVER_BRIGHT),
+                TextShadow {
+                    offset: Vec2::new(3.0, 3.0),
+                    color: Color::srgba(0.0, 0.0, 0.0, 0.92),
+                },
+            ));
+            hdr.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Text::new(version_str),
+                TextLayout::justify(Justify::Center),
+                make_tf(15.0),
+                TextColor(palette::TEXT_ACCENT),
+                crate::core::text_shadow_default(),
+            ));
+        });
+
+    spawn_divider_h(
+        parent,
+        kit,
+        px(296.0),
+        UiRect::axes(px(0.0), px(14.0)),
+        Color::WHITE,
+    );
 }

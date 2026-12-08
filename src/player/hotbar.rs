@@ -8,13 +8,34 @@ use crate::world::Voxel;
 
 pub const HOTBAR_SLOT_COUNT: usize = 9;
 
-pub const HOTBAR_SLOT_X_COORDS: [f32; HOTBAR_SLOT_COUNT] = [
-    156.0, 175.0, 194.0, 213.0, 232.0, 251.0, 270.0, 289.0, 308.0,
+pub const HOTBAR_SLOT_SIZE: f32 = 60.0;
+pub const HOTBAR_ICON_SIZE: f32 = 52.0;
+pub const HOTBAR_SLOT_GAP: f32 = 8.0;
+pub const HOTBAR_OFFHAND_GAP: f32 = 26.0;
+pub const HOTBAR_BOTTOM_MARGIN: f32 = 24.0;
+pub const KEY_BADGE_HEIGHT: f32 = 20.0;
+pub const KEY_BADGE_MIN_WIDTH: f32 = 20.0;
+
+const SLOT_BG_NORMAL: Color = Color::srgba(0.08, 0.09, 0.11, 0.56);
+const SLOT_BG_SELECTED: Color = Color::srgba(0.16, 0.22, 0.28, 0.68);
+const SLOT_BORDER_NORMAL: Color = Color::srgba(0.72, 0.74, 0.76, 0.38);
+const SLOT_BORDER_SELECTED: Color = Color::srgba(0.96, 0.95, 0.90, 0.96);
+const KEY_BADGE_BG_NORMAL: Color = Color::srgba(0.88, 0.88, 0.86, 0.95);
+const KEY_BADGE_BG_SELECTED: Color = Color::srgba(0.98, 0.97, 0.94, 1.0);
+const KEY_BADGE_BORDER: Color = Color::srgba(0.10, 0.11, 0.13, 0.85);
+const KEY_BADGE_TEXT: Color = Color::srgb(0.10, 0.11, 0.13);
+
+const HOTBAR_INPUT_ACTIONS: [crate::core::InputAction; HOTBAR_SLOT_COUNT] = [
+    crate::core::InputAction::Hotbar1,
+    crate::core::InputAction::Hotbar2,
+    crate::core::InputAction::Hotbar3,
+    crate::core::InputAction::Hotbar4,
+    crate::core::InputAction::Hotbar5,
+    crate::core::InputAction::Hotbar6,
+    crate::core::InputAction::Hotbar7,
+    crate::core::InputAction::Hotbar8,
+    crate::core::InputAction::Hotbar9,
 ];
-pub const HOTBAR_SLOT_Y: f32 = 228.0;
-pub const HOTBAR_SCALE: f32 = 4.0;
-pub const HOTBAR_FRAME_WIDTH: f32 = 480.0 * HOTBAR_SCALE; // 1920.0 px
-pub const HOTBAR_FRAME_HEIGHT: f32 = 270.0 * HOTBAR_SCALE; // 1080.0 px
 
 #[derive(Resource, Debug, Clone)]
 pub struct Hotbar {
@@ -110,16 +131,23 @@ pub struct HotbarSlotCount {
 }
 
 #[derive(Component)]
+pub struct HotbarSlotKeyBadge {
+    pub index: usize,
+}
+
+#[derive(Component)]
+pub struct HotbarSlotKeyLabel {
+    pub index: usize,
+}
+
+#[derive(Component)]
 pub struct HotbarOffhandIcon;
 
 #[derive(Component)]
 pub struct HotbarOffhandCount;
 
 #[derive(Component)]
-pub struct HotbarUtilityIcon;
-
-#[derive(Component)]
-pub struct HotbarSelectionBox;
+pub struct HotbarOffhandKeyLabel;
 
 #[derive(Resource, Debug, Clone)]
 pub struct HotbarTooltipState {
@@ -148,9 +176,6 @@ pub struct HotbarTooltipText;
 #[derive(Component)]
 pub struct HotbarRoot;
 
-#[derive(Component)]
-pub struct HotbarTray;
-
 pub struct HotbarPlugin;
 
 impl Plugin for HotbarPlugin {
@@ -166,7 +191,6 @@ impl Plugin for HotbarPlugin {
                 (
                     handle_hotbar_input,
                     sync_hotbar_ui,
-                    sync_hotbar_scale,
                     update_hotbar_tooltip,
                     manage_hotbar_visibility,
                 )
@@ -175,305 +199,300 @@ impl Plugin for HotbarPlugin {
     }
 }
 
-fn setup_hotbar_ui(mut commands: Commands, icons: Res<BlockIcons>, app_font: Option<Res<AppFont>>) {
-    use crate::menu::theme::palette;
+fn short_binding_label(binding: crate::core::InputBinding) -> String {
+    match binding {
+        crate::core::InputBinding::Mouse(MouseButton::Left) => "LMB".to_string(),
+        crate::core::InputBinding::Mouse(MouseButton::Right) => "RMB".to_string(),
+        crate::core::InputBinding::Mouse(MouseButton::Middle) => "MMB".to_string(),
+        crate::core::InputBinding::Mouse(MouseButton::Back) => "MB4".to_string(),
+        crate::core::InputBinding::Mouse(MouseButton::Forward) => "MB5".to_string(),
+        crate::core::InputBinding::Mouse(_) => "M".to_string(),
+        crate::core::InputBinding::Key(KeyCode::Space) => "SPC".to_string(),
+        crate::core::InputBinding::Key(KeyCode::ShiftLeft | KeyCode::ShiftRight) => {
+            "SHF".to_string()
+        }
+        crate::core::InputBinding::Key(KeyCode::ControlLeft | KeyCode::ControlRight) => {
+            "CTL".to_string()
+        }
+        crate::core::InputBinding::Key(KeyCode::AltLeft | KeyCode::AltRight) => "ALT".to_string(),
+        crate::core::InputBinding::Key(KeyCode::Tab) => "TAB".to_string(),
+        crate::core::InputBinding::Key(KeyCode::Enter) => "ENT".to_string(),
+        crate::core::InputBinding::Key(KeyCode::Backspace) => "BSP".to_string(),
+        other => other.display_name(None),
+    }
+}
 
+fn hotbar_slot_visuals(selected: bool) -> (f32, Color, Color, Color) {
+    if selected {
+        (
+            2.5,
+            SLOT_BG_SELECTED,
+            SLOT_BORDER_SELECTED,
+            KEY_BADGE_BG_SELECTED,
+        )
+    } else {
+        (1.5, SLOT_BG_NORMAL, SLOT_BORDER_NORMAL, KEY_BADGE_BG_NORMAL)
+    }
+}
+
+fn setup_hotbar_ui(
+    mut commands: Commands,
+    icons: Res<BlockIcons>,
+    app_font: Option<Res<AppFont>>,
+    control_settings: Option<Res<crate::core::ControlSettings>>,
+) {
     let initial_hotbar = Hotbar::default();
     let font_handle = app_font.as_ref().map(|f| f.source());
 
-    let slot_size = 16.0 * HOTBAR_SCALE;
-    let icon_size = 16.0 * HOTBAR_SCALE;
-    let selection_size = 20.0 * HOTBAR_SCALE;
+    let mut tooltip_font = TextFont {
+        font_size: FontSize::Px(18.0),
+        ..default()
+    };
+    let mut count_font = TextFont {
+        font_size: FontSize::Px(14.0),
+        ..default()
+    };
+    let mut badge_font = TextFont {
+        font_size: FontSize::Px(12.0),
+        ..default()
+    };
+    if let Some(ref font) = font_handle {
+        tooltip_font.font = font.clone();
+        count_font.font = font.clone();
+        badge_font.font = font.clone();
+    }
 
-    // Fullscreen 16:9 gameplay hotbar container
     commands
         .spawn((
             HotbarRoot,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0.0),
-                top: px(0.0),
                 right: px(0.0),
-                bottom: px(0.0),
+                bottom: px(HOTBAR_BOTTOM_MARGIN),
                 display: Display::Flex,
-                justify_content: JustifyContent::Center,
+                flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
+                row_gap: px(10.0),
                 ..default()
             },
             ZIndex(150),
         ))
-        .with_children(|parent| {
-            // Scaled 16:9 hotbar coordinate frame (480x270 at 4x = 1920x1080 px)
-            // NO mouse hover / NO mouse clicks in 3D gameplay
-            parent
-                .spawn((
-                    HotbarTray,
-                    UiTransform::IDENTITY,
-                    Node {
-                        width: px(HOTBAR_FRAME_WIDTH),
-                        height: px(HOTBAR_FRAME_HEIGHT),
-                        ..default()
-                    },
-                ))
-                .with_children(|tray| {
-                    // Pure-code Dark Iron hotbar chassis framing the 9 primary slots (clean, no XP bar)
-                    tray.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(151.0 * HOTBAR_SCALE),
-                            top: px(224.0 * HOTBAR_SCALE),
-                            width: px(178.0 * HOTBAR_SCALE),
-                            height: px(24.0 * HOTBAR_SCALE),
-                            border: UiRect::all(px(2.0)),
-                            border_radius: BorderRadius::all(px(5.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::BAR_BG),
-                        BorderColor::all(palette::BAR_BORDER),
-                    ));
+        .with_children(|root| {
+            // Held item name tooltip centered above the hotbar
+            root.spawn(Node {
+                height: px(24.0),
+                display: Display::Flex,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_children(|wrapper| {
+                wrapper.spawn((
+                    HotbarTooltipText,
+                    Text::new(""),
+                    TextLayout::justify(Justify::Center),
+                    tooltip_font,
+                    TextColor(Color::srgba(1.0, 1.0, 1.0, 0.0)),
+                    text_shadow_default(),
+                    Visibility::Hidden,
+                ));
+            });
 
-                    // Secondary right-side chassis for the 2 auxiliary slots (Off-hand + Quick Utility), separated from the 9-slot bar
-                    tray.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(339.0 * HOTBAR_SCALE),
-                            top: px(224.0 * HOTBAR_SCALE),
-                            width: px(45.0 * HOTBAR_SCALE),
-                            height: px(24.0 * HOTBAR_SCALE),
-                            border: UiRect::all(px(2.0)),
-                            border_radius: BorderRadius::all(px(5.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::BAR_BG),
-                        BorderColor::all(palette::BAR_BORDER),
-                    ));
+            // Transparent slots row (detached slots, no bar background)
+            root.spawn(Node {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_children(|row| {
+                // Invisible left spacer matching the separated Off-Hand slot so slots 1-9 stay dead-center
+                row.spawn(Node {
+                    width: px(HOTBAR_SLOT_SIZE + HOTBAR_OFFHAND_GAP),
+                    height: px(1.0),
+                    ..default()
+                });
 
-                    // Held item name tooltip (centered text floating above hotbar)
-                    let mut tooltip_font = TextFont {
-                        font_size: FontSize::Px(20.0),
-                        ..default()
-                    };
-                    if let Some(ref font) = font_handle {
-                        tooltip_font.font = font.clone();
-                    }
-
-                    let mut num_font = TextFont {
-                        font_size: FontSize::Px(3.0 * HOTBAR_SCALE),
-                        ..default()
-                    };
-                    if let Some(ref font) = font_handle {
-                        num_font.font = font.clone();
-                    }
-
-                    tray.spawn(Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        right: px(0.0),
-                        top: px(200.0 * HOTBAR_SCALE),
-                        width: px(HOTBAR_FRAME_WIDTH),
-                        display: Display::Flex,
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    })
-                    .with_children(|wrapper| {
-                        wrapper.spawn((
-                            HotbarTooltipText,
-                            Text::new(""),
-                            TextLayout::justify(Justify::Center),
-                            tooltip_font,
-                            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.0)),
-                            text_shadow_default(),
-                            Visibility::Hidden,
-                        ));
-                    });
-
-                    // Off-hand Slot display at (344, 228), 16x16 px (grouped on the right, separated from main 9)
-                    tray.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(344.0 * HOTBAR_SCALE),
-                            top: px(HOTBAR_SLOT_Y * HOTBAR_SCALE),
-                            width: px(slot_size),
-                            height: px(slot_size),
-                            display: Display::Flex,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(3.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::SLOT_EMPTY_BG),
-                        BorderColor::all(palette::SLOT_BORDER),
-                    ))
-                    .with_children(|slot| {
-                        slot.spawn((
-                            HotbarOffhandIcon,
-                            ImageNode::default(),
-                            Node {
-                                width: px(slot_size),
-                                height: px(slot_size),
-                                ..default()
-                            },
-                            Visibility::Hidden,
-                        ));
-                        slot.spawn((
-                            HotbarOffhandCount,
-                            Text::new(""),
-                            num_font.clone(),
-                            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
-                            text_shadow_default(),
-                            Node {
-                                position_type: PositionType::Absolute,
-                                bottom: px(1.0 * HOTBAR_SCALE),
-                                right: px(2.0 * HOTBAR_SCALE),
-                                ..default()
-                            },
-                            ZIndex(11),
-                        ));
-                    });
-
-                    // Quick Utility Slot display at (363, 228), 16x16 px (beside Off-hand on the right)
-                    tray.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(363.0 * HOTBAR_SCALE),
-                            top: px(HOTBAR_SLOT_Y * HOTBAR_SCALE),
-                            width: px(slot_size),
-                            height: px(slot_size),
-                            display: Display::Flex,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(3.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::SLOT_EMPTY_BG),
-                        BorderColor::all(palette::SLOT_BORDER),
-                    ))
-                    .with_children(|slot| {
-                        slot.spawn((
-                            HotbarUtilityIcon,
-                            ImageNode::default(),
-                            Node {
-                                width: px(slot_size),
-                                height: px(slot_size),
-                                ..default()
-                            },
-                            Visibility::Hidden,
-                        ));
-                    });
-
-                    // Fields 3 to 11: 9 Primary Hotbar Item Slots (16x16 px)
-                    for (index, &slot_x) in HOTBAR_SLOT_X_COORDS
-                        .iter()
-                        .enumerate()
-                        .take(HOTBAR_SLOT_COUNT)
-                    {
+                // 9 Primary Hotbar Slots
+                row.spawn(Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    column_gap: px(HOTBAR_SLOT_GAP),
+                    ..default()
+                })
+                .with_children(|primary| {
+                    for index in 0..HOTBAR_SLOT_COUNT {
                         let initial_voxel = initial_hotbar.slots[index];
-
                         let icon_handle = initial_voxel
                             .map(|v| icons.get(v))
                             .unwrap_or_else(|| icons.get(Voxel::Limestone));
-
                         let icon_visibility = if initial_voxel.is_some() {
                             Visibility::Inherited
                         } else {
                             Visibility::Hidden
                         };
+                        let init_count = initial_hotbar.counts[index];
+                        let count_str = if init_count > 1 {
+                            format!("{}", init_count)
+                        } else {
+                            String::new()
+                        };
+                        let key_str = control_settings.as_ref().map_or_else(
+                            || format!("{}", index + 1),
+                            |c| short_binding_label(c.get_binding(HOTBAR_INPUT_ACTIONS[index])),
+                        );
+                        let (border_w, bg_color, border_color, badge_bg) =
+                            hotbar_slot_visuals(index == initial_hotbar.active_slot);
 
-                        tray.spawn((
-                            HotbarSlotUi { index },
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(slot_x * HOTBAR_SCALE),
-                                top: px(HOTBAR_SLOT_Y * HOTBAR_SCALE),
-                                width: px(slot_size),
-                                height: px(slot_size),
-                                display: Display::Flex,
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                border: UiRect::all(px(1.5)),
-                                border_radius: BorderRadius::all(px(3.0)),
-                                ..default()
-                            },
-                            BackgroundColor(palette::SLOT_BG),
-                            BorderColor::all(palette::SLOT_BORDER),
-                        ))
-                        .with_children(|slot| {
-                            // Centered 2D item icon
-                            slot.spawn((
-                                HotbarSlotIcon { index },
-                                ImageNode {
-                                    image: icon_handle,
-                                    ..default()
-                                },
+                        primary
+                            .spawn((
+                                HotbarSlotUi { index },
                                 Node {
-                                    width: px(icon_size),
-                                    height: px(icon_size),
+                                    position_type: PositionType::Relative,
+                                    width: px(HOTBAR_SLOT_SIZE),
+                                    height: px(HOTBAR_SLOT_SIZE),
+                                    display: Display::Flex,
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    border: UiRect::all(px(border_w)),
+                                    border_radius: BorderRadius::all(px(2.0)),
                                     ..default()
                                 },
-                                icon_visibility,
-                            ));
+                                BackgroundColor(bg_color),
+                                BorderColor::all(border_color),
+                            ))
+                            .with_children(|slot| {
+                                slot.spawn((
+                                    HotbarSlotIcon { index },
+                                    ImageNode {
+                                        image: icon_handle,
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(HOTBAR_ICON_SIZE),
+                                        height: px(HOTBAR_ICON_SIZE),
+                                        ..default()
+                                    },
+                                    icon_visibility,
+                                ));
 
-                            // Slot index number (1 through 9)
-                            slot.spawn((
-                                Text::new(format!("{}", index + 1)),
-                                num_font.clone(),
-                                TextColor(Color::srgba(0.85, 0.88, 0.92, 0.80)),
-                                text_shadow_default(),
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    top: px(1.0 * HOTBAR_SCALE),
-                                    left: px(2.0 * HOTBAR_SCALE),
-                                    ..default()
-                                },
-                                ZIndex(10),
-                            ));
+                                slot.spawn((
+                                    HotbarSlotCount { index },
+                                    Text::new(count_str),
+                                    count_font.clone(),
+                                    TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
+                                    text_shadow_default(),
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        bottom: px(5.0),
+                                        right: px(5.0),
+                                        ..default()
+                                    },
+                                    ZIndex(11),
+                                ));
 
-                            // Stack count readout (bottom-right, visible when > 1)
-                            let init_count = initial_hotbar.counts[index];
-                            let count_str = if init_count > 1 {
-                                format!("{}", init_count)
-                            } else {
-                                String::new()
-                            };
-                            slot.spawn((
-                                HotbarSlotCount { index },
-                                Text::new(count_str),
-                                num_font.clone(),
-                                TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
-                                text_shadow_default(),
-                                Node {
-                                    position_type: PositionType::Absolute,
-                                    bottom: px(1.0 * HOTBAR_SCALE),
-                                    right: px(2.0 * HOTBAR_SCALE),
-                                    ..default()
-                                },
-                                ZIndex(11),
-                            ));
-                        });
+                                slot.spawn((
+                                    HotbarSlotKeyBadge { index },
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        bottom: px(-10.0),
+                                        min_width: px(KEY_BADGE_MIN_WIDTH),
+                                        height: px(KEY_BADGE_HEIGHT),
+                                        padding: UiRect::axes(px(4.0), px(0.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        border_radius: BorderRadius::all(px(2.0)),
+                                        display: Display::Flex,
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        ..default()
+                                    },
+                                    BackgroundColor(badge_bg),
+                                    BorderColor::all(KEY_BADGE_BORDER),
+                                    ZIndex(15),
+                                ))
+                                .with_child((
+                                    HotbarSlotKeyLabel { index },
+                                    Text::new(key_str),
+                                    badge_font.clone(),
+                                    TextColor(KEY_BADGE_TEXT),
+                                ));
+                            });
                     }
+                });
 
-                    // Active Selection Box (20x20 px gold accent border-only frame centered over active slot)
-                    let active_slot_x = HOTBAR_SLOT_X_COORDS[initial_hotbar.active_slot];
-                    tray.spawn((
-                        HotbarSelectionBox,
+                // Separated Off-Hand Slot with dynamic SwapHands keybind badge
+                let offhand_key_str = control_settings.as_ref().map_or_else(
+                    || "E".to_string(),
+                    |c| short_binding_label(c.get_binding(crate::core::InputAction::SwapHands)),
+                );
+                row.spawn((
+                    Node {
+                        position_type: PositionType::Relative,
+                        margin: UiRect::left(px(HOTBAR_OFFHAND_GAP)),
+                        width: px(HOTBAR_SLOT_SIZE),
+                        height: px(HOTBAR_SLOT_SIZE),
+                        display: Display::Flex,
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border: UiRect::all(px(1.5)),
+                        border_radius: BorderRadius::all(px(2.0)),
+                        ..default()
+                    },
+                    BackgroundColor(SLOT_BG_NORMAL),
+                    BorderColor::all(SLOT_BORDER_NORMAL),
+                ))
+                .with_children(|slot| {
+                    slot.spawn((
+                        HotbarOffhandIcon,
+                        ImageNode::default(),
                         Node {
-                            position_type: PositionType::Absolute,
-                            left: px((active_slot_x - 2.0) * HOTBAR_SCALE),
-                            top: px((HOTBAR_SLOT_Y - 2.0) * HOTBAR_SCALE),
-                            width: px(selection_size),
-                            height: px(selection_size),
-                            border: UiRect::all(px(3.0)),
-                            border_radius: BorderRadius::all(px(4.0)),
+                            width: px(HOTBAR_ICON_SIZE),
+                            height: px(HOTBAR_ICON_SIZE),
                             ..default()
                         },
-                        BackgroundColor(Color::NONE),
-                        BorderColor::all(palette::SLOT_SELECTED_BORDER),
-                        ZIndex(20),
+                        Visibility::Hidden,
+                    ));
+                    slot.spawn((
+                        HotbarOffhandCount,
+                        Text::new(""),
+                        count_font.clone(),
+                        TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
+                        text_shadow_default(),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            bottom: px(5.0),
+                            right: px(5.0),
+                            ..default()
+                        },
+                        ZIndex(11),
+                    ));
+                    slot.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            bottom: px(-10.0),
+                            min_width: px(KEY_BADGE_MIN_WIDTH),
+                            height: px(KEY_BADGE_HEIGHT),
+                            padding: UiRect::axes(px(4.0), px(0.0)),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(2.0)),
+                            display: Display::Flex,
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(KEY_BADGE_BG_NORMAL),
+                        BorderColor::all(KEY_BADGE_BORDER),
+                        ZIndex(15),
+                    ))
+                    .with_child((
+                        HotbarOffhandKeyLabel,
+                        Text::new(offhand_key_str),
+                        badge_font,
+                        TextColor(KEY_BADGE_TEXT),
                     ));
                 });
+            });
         });
 }
 
@@ -497,20 +516,8 @@ fn handle_hotbar_input(
         return;
     }
 
-    let hotbar_actions = [
-        crate::core::InputAction::Hotbar1,
-        crate::core::InputAction::Hotbar2,
-        crate::core::InputAction::Hotbar3,
-        crate::core::InputAction::Hotbar4,
-        crate::core::InputAction::Hotbar5,
-        crate::core::InputAction::Hotbar6,
-        crate::core::InputAction::Hotbar7,
-        crate::core::InputAction::Hotbar8,
-        crate::core::InputAction::Hotbar9,
-    ];
-
     if let Some(ref c) = control_settings {
-        for (idx, action) in hotbar_actions.iter().enumerate() {
+        for (idx, action) in HOTBAR_INPUT_ACTIONS.iter().enumerate() {
             if c.is_action_just_pressed(*action, &keyboard, &mouse) {
                 hotbar.active_slot = idx;
             }
@@ -604,44 +611,87 @@ fn handle_hotbar_input(
 fn sync_hotbar_ui(
     hotbar: Res<Hotbar>,
     player_inventory: Option<Res<PlayerInventory>>,
+    control_settings: Option<Res<crate::core::ControlSettings>>,
     icons: Res<BlockIcons>,
-    _asset_server: Res<AssetServer>,
-    mut selection_query: Query<&mut Node, (With<HotbarSelectionBox>, Without<HotbarSlotUi>)>,
-    mut slot_bg_query: Query<(&HotbarSlotUi, &mut BackgroundColor)>,
-    mut icon_query: Query<(&HotbarSlotIcon, &mut ImageNode, &mut Visibility)>,
-    mut count_query: Query<(&HotbarSlotCount, &mut Text), Without<HotbarOffhandCount>>,
-    mut offhand_count_query: Query<&mut Text, (With<HotbarOffhandCount>, Without<HotbarSlotCount>)>,
+    mut keybinds_synced: Local<bool>,
+    mut slot_style_query: Query<
+        (
+            &HotbarSlotUi,
+            &mut Node,
+            &mut BackgroundColor,
+            &mut BorderColor,
+        ),
+        Without<HotbarSlotKeyBadge>,
+    >,
+    mut badge_bg_query: Query<
+        (&HotbarSlotKeyBadge, &mut BackgroundColor),
+        Without<HotbarSlotUi>,
+    >,
+    mut icon_query: Query<
+        (&HotbarSlotIcon, &mut ImageNode, &mut Visibility),
+        Without<HotbarOffhandIcon>,
+    >,
+    mut count_query: Query<
+        (&HotbarSlotCount, &mut Text),
+        (
+            Without<HotbarOffhandCount>,
+            Without<HotbarSlotKeyLabel>,
+            Without<HotbarOffhandKeyLabel>,
+        ),
+    >,
+    mut offhand_count_query: Query<
+        &mut Text,
+        (
+            With<HotbarOffhandCount>,
+            Without<HotbarSlotCount>,
+            Without<HotbarSlotKeyLabel>,
+            Without<HotbarOffhandKeyLabel>,
+        ),
+    >,
+    mut slot_key_query: Query<
+        (&HotbarSlotKeyLabel, &mut Text),
+        (
+            Without<HotbarSlotCount>,
+            Without<HotbarOffhandCount>,
+            Without<HotbarOffhandKeyLabel>,
+        ),
+    >,
+    mut offhand_key_query: Query<
+        &mut Text,
+        (
+            With<HotbarOffhandKeyLabel>,
+            Without<HotbarSlotCount>,
+            Without<HotbarOffhandCount>,
+            Without<HotbarSlotKeyLabel>,
+        ),
+    >,
     mut offhand_query: Query<
         (&mut ImageNode, &mut Visibility),
         (With<HotbarOffhandIcon>, Without<HotbarSlotIcon>),
     >,
-    mut utility_query: Query<
-        (&mut ImageNode, &mut Visibility),
-        (
-            With<HotbarUtilityIcon>,
-            Without<HotbarSlotIcon>,
-            Without<HotbarOffhandIcon>,
-        ),
-    >,
 ) {
-    use crate::menu::theme::palette;
-
-    // Update active selection box position
     let active_idx = hotbar.active_slot % HOTBAR_SLOT_COUNT;
-    if let Ok(mut sel_node) = selection_query.single_mut() {
-        let slot_x = HOTBAR_SLOT_X_COORDS[active_idx];
-        sel_node.left = px((slot_x - 2.0) * HOTBAR_SCALE);
-        sel_node.top = px((HOTBAR_SLOT_Y - 2.0) * HOTBAR_SCALE);
+
+    for (slot_ui, mut node, mut bg, mut border_color) in &mut slot_style_query {
+        let (border_w, target_bg, target_border, _) =
+            hotbar_slot_visuals(slot_ui.index == active_idx);
+        let expected_border = UiRect::all(px(border_w));
+        if node.border != expected_border {
+            node.border = expected_border;
+        }
+        if bg.0 != target_bg {
+            bg.0 = target_bg;
+        }
+        let target_bc = BorderColor::all(target_border);
+        if *border_color != target_bc {
+            *border_color = target_bc;
+        }
     }
 
-    for (slot_ui, mut bg) in &mut slot_bg_query {
-        let target = if slot_ui.index == active_idx {
-            Color::srgba(0.18, 0.16, 0.12, 0.92)
-        } else {
-            palette::SLOT_BG
-        };
-        if bg.0 != target {
-            bg.0 = target;
+    for (badge, mut bg) in &mut badge_bg_query {
+        let (_, _, _, target_bg) = hotbar_slot_visuals(badge.index == active_idx);
+        if bg.0 != target_bg {
+            bg.0 = target_bg;
         }
     }
 
@@ -674,7 +724,7 @@ fn sync_hotbar_ui(
         }
     }
 
-    // Sync offhand & utility slots from player inventory if changed
+    // Sync offhand slot from player inventory if changed
     if let Some(ref inv) = player_inventory
         && inv.is_changed()
     {
@@ -701,12 +751,25 @@ fn sync_hotbar_ui(
                 off_txt.0 = next;
             }
         }
-        if let Ok((mut utility_img, mut utility_vis)) = utility_query.single_mut() {
-            if let Some(voxel) = inv.utility_slot {
-                utility_img.image = icons.get(voxel);
-                *utility_vis = Visibility::Inherited;
-            } else {
-                *utility_vis = Visibility::Hidden;
+    }
+
+    // Keep hotbar and off-hand keybind badges synchronized with ControlSettings
+    if let Some(ref controls) = control_settings
+        && (!*keybinds_synced || controls.is_changed())
+    {
+        *keybinds_synced = true;
+        let offhand_label =
+            short_binding_label(controls.get_binding(crate::core::InputAction::SwapHands));
+        for mut txt in &mut offhand_key_query {
+            if txt.0 != offhand_label {
+                txt.0 = offhand_label.clone();
+            }
+        }
+        for (key_ui, mut txt) in &mut slot_key_query {
+            let slot_label =
+                short_binding_label(controls.get_binding(HOTBAR_INPUT_ACTIONS[key_ui.index]));
+            if txt.0 != slot_label {
+                txt.0 = slot_label;
             }
         }
     }
@@ -840,26 +903,5 @@ fn manage_hotbar_visibility(
         if node.display != target_display {
             node.display = target_display;
         }
-    }
-}
-
-fn sync_hotbar_scale(
-    game_settings: Option<Res<crate::menu::GameSettings>>,
-    mut query: Query<&mut UiTransform, With<HotbarTray>>,
-) {
-    let Some(settings) = game_settings else {
-        return;
-    };
-    if !settings.is_changed() {
-        return;
-    }
-    let factor = (settings.gui_scale as f32 / 4.0).clamp(0.5, 1.0);
-    let y_offset = 540.0 * (1.0 - factor);
-    for mut transform in &mut query {
-        transform.scale = Vec2::splat(factor);
-        transform.translation = Val2 {
-            x: Val::Px(0.0),
-            y: Val::Px(y_offset),
-        };
     }
 }

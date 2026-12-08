@@ -951,7 +951,7 @@
   "map.no_waypoints": "Nenhum waypoint. Clique com o botão direito no mapa.",
   "map.overlay.continents": "Continentes",
   "map.overlay.macro_biomes": "Macro-Biomas",
-  "map.overlay.micro_biomes": "Micro-Biomas",
+  "map.overlay.micro_biomes": "Biomas",
   "map.overlay.regions": "Regiões",
   "map.overlay.terrain": "Terreno",
   "map.player_pos": "Jogador: X: {0} Y: {1} Z: {2}",

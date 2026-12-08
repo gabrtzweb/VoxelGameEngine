@@ -114,8 +114,6 @@ enum SettingsAction {
     ToggleVsync,
     ToggleDynamicFps,
     ToggleTimePause,
-    DecGuiScale,
-    IncGuiScale,
     DecMenuBlur,
     IncMenuBlur,
     DecBackgroundDimming,
@@ -256,9 +254,6 @@ struct GrassStyleLabel;
 
 #[derive(Component)]
 struct GrassDensityLabel;
-
-#[derive(Component)]
-struct GuiScaleLabel;
 
 #[derive(Component)]
 struct MenuBlurLabel;
@@ -556,7 +551,7 @@ fn spawn_settings_menu(
     loc: Res<Localization>,
     env_state: Option<Res<EnvironmentState>>,
     app_font: Option<Res<AppFont>>,
-    _asset_server: Res<AssetServer>,
+    asset_server: Res<AssetServer>,
     menu_return_target: Res<MenuReturnTarget>,
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
 ) {
@@ -583,6 +578,7 @@ fn spawn_settings_menu(
     }
 
     let is_from_main_menu = menu_return_target.0 == MenuState::MainMenu;
+    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
     let top_offset = if is_from_main_menu {
         0.0
     } else {
@@ -634,7 +630,13 @@ fn spawn_settings_menu(
                     SettingsMenuCard,
                     ZIndex(10),
                     Node {
+                        position_type: PositionType::Relative,
                         height: percent(100.0),
+                        margin: if is_from_main_menu {
+                            UiRect::left(px(54.0))
+                        } else {
+                            UiRect::ZERO
+                        },
                         display: Display::Flex,
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Stretch,
@@ -642,202 +644,309 @@ fn spawn_settings_menu(
                     },
                 ))
                 .with_children(|drawers| {
-                    // Column 2: Settings Categories Drawer
+                    if is_from_main_menu {
+                        crate::menu::theme::spawn_expandable_banner_bg(drawers, &kit);
+                    }
+
+                    // Column 2: Witcher 3 Banner Column when opened from Main Menu, or standard Drawer in-game
+                    let banner_col_node = if is_from_main_menu {
+                        Node {
+                            width: px(384.0),
+                            min_width: px(384.0),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            padding: UiRect::new(px(34.0), px(34.0), px(88.0), px(44.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::FlexStart,
+                            align_items: AlignItems::Center,
+                            row_gap: px(6.0),
+                            ..default()
+                        }
+                    } else {
+                        Node {
+                            width: px(palette::DRAWER_COL2_WIDTH),
+                            min_width: px(palette::DRAWER_COL2_WIDTH),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            border: UiRect::right(px(1.5)),
+                            padding: UiRect::vertical(px(28.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::FlexStart,
+                            align_items: AlignItems::Stretch,
+                            row_gap: px(4.0),
+                            ..default()
+                        }
+                    };
                     drawers
                         .spawn((
-                            Node {
-                                width: px(palette::DRAWER_COL2_WIDTH),
-                                min_width: px(palette::DRAWER_COL2_WIDTH),
-                                flex_shrink: 0.0,
-                                height: percent(100.0),
-                                border: UiRect::right(px(1.5)),
-                                padding: UiRect::vertical(px(28.0)),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                justify_content: JustifyContent::FlexStart,
-                                align_items: AlignItems::Stretch,
-                                row_gap: px(4.0),
-                                ..default()
-                            },
-                            BackgroundColor(palette::DRAWER_COL2_BG),
-                            BorderColor::all(palette::DRAWER_DIVIDER),
+                            banner_col_node,
+                            BackgroundColor(if is_from_main_menu {
+                                Color::NONE
+                            } else {
+                                palette::DRAWER_COL2_BG
+                            }),
+                            BorderColor::all(if is_from_main_menu {
+                                Color::NONE
+                            } else {
+                                palette::DRAWER_DIVIDER
+                            }),
+                            ZIndex(2),
                         ))
                         .with_children(|cat_col| {
                             if is_from_main_menu {
-                                let mut back_font = TextFont {
-                                    font_size: FontSize::Px(15.0),
+                                crate::menu::theme::spawn_banner_header(
+                                    cat_col,
+                                    &kit,
+                                    Some(&loc),
+                                    font_handle.as_ref(),
+                                );
+
+                                let mut nav_font = TextFont {
+                                    font_size: FontSize::Px(19.0),
                                     ..default()
                                 };
                                 if let Some(ref font) = font_handle {
-                                    back_font.font = font.clone();
+                                    nav_font.font = font.clone();
                                 }
 
-                                let back_theme = crate::menu::ThemedButton {
-                                    normal_bg: Color::NONE,
-                                    normal_border: Color::NONE,
-                                    hover_bg: palette::NAV_ITEM_HOVER_BG,
-                                    hover_border: Color::NONE,
-                                    pressed_bg: palette::NAV_ITEM_ACTIVE_BG,
-                                };
-                                cat_col
-                                    .spawn((
+                                let spawn_banner_nav = |col: &mut ChildSpawnerCommands,
+                                                        action: SettingsAction,
+                                                        label: String,
+                                                        tab_marker: Option<SettingsTab>,
+                                                        idle_col: Color| {
+                                    let mut ec = col.spawn((
                                         Button,
                                         Hovered::default(),
-                                        SettingsAction::Back,
-                                        back_theme,
-                                        BackgroundColor(Color::NONE),
-                                        BorderColor::all(Color::NONE),
+                                        action,
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: None,
+                                            hover_tex: kit.hover_frame.clone(),
+                                            active: false,
+                                            idle_text: idle_col,
+                                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
                                         Node {
-                                            width: percent(100.0),
-                                            height: px(44.0),
-                                            padding: UiRect::new(
-                                                px(24.0),
-                                                px(20.0),
-                                                px(0.0),
-                                                px(0.0),
-                                            ),
-                                            margin: UiRect::bottom(px(8.0)),
-                                            border: UiRect::bottom(px(1.0)),
+                                            position_type: PositionType::Relative,
+                                            width: px(296.0),
+                                            height: px(48.0),
                                             display: Display::Flex,
-                                            flex_direction: FlexDirection::Row,
+                                            justify_content: JustifyContent::Center,
                                             align_items: AlignItems::Center,
-                                            column_gap: px(10.0),
                                             ..default()
                                         },
-                                    ))
-                                    .with_children(|btn| {
+                                    ));
+                                    if let Some(t) = tab_marker {
+                                        ec.insert(TabButton(t));
+                                    }
+                                    ec.with_children(|btn| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            btn,
+                                            kit.hover_frame.clone(),
+                                            BorderRect::axes(24.0, 12.0),
+                                            Color::WHITE,
+                                            false,
+                                        );
                                         btn.spawn((
-                                            Text::new(format!(
-                                                "<  {}",
-                                                loc.t("menu.settings.back")
-                                            )),
-                                            back_font,
-                                            TextColor(palette::TEXT_MUTED),
+                                            bevy::picking::Pickable::IGNORE,
+                                            crate::menu::theme::FantasyButtonText,
+                                            Text::new(label),
+                                            nav_font.clone(),
+                                            TextColor(idle_col),
                                             text_shadow_default(),
+                                            ZIndex(2),
                                         ));
                                     });
-                            }
+                                };
 
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_world"),
-                                SettingsTab::World,
-                                false,
-                                font_handle.as_ref(),
-                            );
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_graphics"),
-                                SettingsTab::Graphics,
-                                false,
-                                font_handle.as_ref(),
-                            );
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_shaders"),
-                                SettingsTab::Shaders,
-                                false,
-                                font_handle.as_ref(),
-                            );
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_camera"),
-                                SettingsTab::Camera,
-                                false,
-                                font_handle.as_ref(),
-                            );
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_audio"),
-                                SettingsTab::Audio,
-                                false,
-                                font_handle.as_ref(),
-                            );
-                            spawn_tab_button(
-                                cat_col,
-                                loc.t("menu.settings.tab_accessibility"),
-                                SettingsTab::Accessibility,
-                                false,
-                                font_handle.as_ref(),
-                            );
+                                spawn_banner_nav(
+                                    cat_col,
+                                    SettingsAction::Back,
+                                    format!("<  {}", loc.t("menu.settings.back")),
+                                    None,
+                                    palette::TEXT_MUTED,
+                                );
 
-                            // Subtle "Edit Menu Diorama" dev/customization button at the very bottom
-                            // (only visible when Settings is opened from the Main Menu)
-                            if is_from_main_menu {
+                                for (key, tab) in [
+                                    ("menu.settings.tab_world", SettingsTab::World),
+                                    ("menu.settings.tab_graphics", SettingsTab::Graphics),
+                                    ("menu.settings.tab_shaders", SettingsTab::Shaders),
+                                    ("menu.settings.tab_camera", SettingsTab::Camera),
+                                    ("menu.settings.tab_audio", SettingsTab::Audio),
+                                    (
+                                        "menu.settings.tab_accessibility",
+                                        SettingsTab::Accessibility,
+                                    ),
+                                ] {
+                                    spawn_banner_nav(
+                                        cat_col,
+                                        SettingsAction::SwitchTab(tab),
+                                        loc.t(key).to_string(),
+                                        Some(tab),
+                                        palette::TEXT_NAV_IDLE,
+                                    );
+                                }
+
+                                cat_col.spawn(Node {
+                                    flex_grow: 1.0,
+                                    ..default()
+                                });
+
                                 let mut diorama_font = TextFont {
-                                    font_size: FontSize::Px(13.0),
+                                    font_size: FontSize::Px(14.0),
                                     ..default()
                                 };
                                 if let Some(ref font) = font_handle {
                                     diorama_font.font = font.clone();
                                 }
-                                let diorama_theme = crate::menu::ThemedButton {
-                                    normal_bg: Color::NONE,
-                                    normal_border: Color::NONE,
-                                    hover_bg: palette::NAV_ITEM_HOVER_BG,
-                                    hover_border: Color::NONE,
-                                    pressed_bg: palette::NAV_ITEM_ACTIVE_BG,
-                                };
                                 cat_col
                                     .spawn((
                                         Button,
                                         Hovered::default(),
                                         SettingsAction::EditDiorama,
-                                        diorama_theme,
-                                        BackgroundColor(Color::NONE),
-                                        BorderColor::all(Color::NONE),
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: None,
+                                            hover_tex: kit.hover_frame.clone(),
+                                            active: false,
+                                            idle_text: palette::TEXT_MUTED,
+                                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
                                         Node {
-                                            width: percent(100.0),
-                                            height: px(40.0),
-                                            margin: UiRect::top(Val::Auto),
-                                            padding: UiRect::new(
-                                                px(24.0),
-                                                px(20.0),
-                                                px(0.0),
-                                                px(0.0),
-                                            ),
-                                            border: UiRect::top(px(1.0)),
+                                            position_type: PositionType::Relative,
+                                            width: px(296.0),
+                                            height: px(46.0),
                                             display: Display::Flex,
-                                            flex_direction: FlexDirection::Row,
+                                            justify_content: JustifyContent::Center,
                                             align_items: AlignItems::Center,
                                             ..default()
                                         },
                                     ))
                                     .with_children(|btn| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            btn,
+                                            kit.hover_frame.clone(),
+                                            BorderRect::axes(24.0, 12.0),
+                                            Color::WHITE,
+                                            false,
+                                        );
                                         btn.spawn((
+                                            bevy::picking::Pickable::IGNORE,
+                                            crate::menu::theme::FantasyButtonText,
                                             Text::new("Edit Menu Diorama"),
                                             diorama_font,
                                             TextColor(palette::TEXT_MUTED),
                                             text_shadow_default(),
+                                            ZIndex(2),
                                         ));
                                     });
+                            } else {
+                                for (key, tab) in [
+                                    ("menu.settings.tab_world", SettingsTab::World),
+                                    ("menu.settings.tab_graphics", SettingsTab::Graphics),
+                                    ("menu.settings.tab_shaders", SettingsTab::Shaders),
+                                    ("menu.settings.tab_camera", SettingsTab::Camera),
+                                    ("menu.settings.tab_audio", SettingsTab::Audio),
+                                    (
+                                        "menu.settings.tab_accessibility",
+                                        SettingsTab::Accessibility,
+                                    ),
+                                ] {
+                                    spawn_tab_button(
+                                        cat_col,
+                                        loc.t(key),
+                                        tab,
+                                        false,
+                                        font_handle.as_ref(),
+                                    );
+                                }
                             }
                         });
 
-                    // Column 3: Settings Detail Panel (opens when a category in Column 2 is selected)
+                    // Column 3: Expandable Banner Cascade Panel (Vertical Divider + Options) in Main Menu, or drawer in-game
+                    let detail_panel_node = if is_from_main_menu {
+                        Node {
+                            height: percent(100.0),
+                            display: if detail_open.0 {
+                                Display::Flex
+                            } else {
+                                Display::None
+                            },
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Stretch,
+                            ..default()
+                        }
+                    } else {
+                        Node {
+                            width: px(palette::DRAWER_COL3_WIDTH),
+                            height: percent(100.0),
+                            border: UiRect::right(px(1.5)),
+                            padding: UiRect::all(px(24.0)),
+                            display: if detail_open.0 {
+                                Display::Flex
+                            } else {
+                                Display::None
+                            },
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::Stretch,
+                            ..default()
+                        }
+                    };
                     drawers
                         .spawn((
                             SettingsDetailPanel,
-                            Node {
-                                width: px(palette::DRAWER_COL3_WIDTH),
-                                height: percent(100.0),
-                                border: UiRect::right(px(1.5)),
-                                padding: UiRect::all(px(24.0)),
-                                display: if detail_open.0 {
-                                    Display::Flex
-                                } else {
-                                    Display::None
-                                },
-                                flex_direction: FlexDirection::Column,
-                                align_items: AlignItems::Stretch,
-                                row_gap: px(12.0),
-                                overflow: Overflow::scroll_y(),
-                                ..default()
-                            },
-                            BackgroundColor(palette::DRAWER_COL3_BG),
-                            BorderColor::all(palette::DRAWER_DIVIDER),
+                            detail_panel_node,
+                            BackgroundColor(if is_from_main_menu {
+                                Color::NONE
+                            } else {
+                                palette::DRAWER_COL3_BG
+                            }),
+                            BorderColor::all(if is_from_main_menu {
+                                Color::NONE
+                            } else {
+                                palette::DRAWER_DIVIDER
+                            }),
+                            ZIndex(2),
                         ))
-                        .with_children(|card| {
+                        .with_children(|panel_outer| {
+                            if is_from_main_menu {
+                                crate::menu::theme::spawn_divider_v(
+                                    panel_outer,
+                                    &kit,
+                                    percent(88.0),
+                                    UiRect::horizontal(px(4.0)),
+                                    Color::WHITE,
+                                );
+                            }
+                            let scroll_node = if is_from_main_menu {
+                                Node {
+                                    width: px(540.0),
+                                    height: percent(100.0),
+                                    padding: UiRect::new(px(16.0), px(48.0), px(56.0), px(40.0)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    align_items: AlignItems::Stretch,
+                                    row_gap: px(12.0),
+                                    overflow: Overflow::scroll_y(),
+                                    ..default()
+                                }
+                            } else {
+                                Node {
+                                    width: percent(100.0),
+                                    height: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    align_items: AlignItems::Stretch,
+                                    row_gap: px(12.0),
+                                    overflow: Overflow::scroll_y(),
+                                    ..default()
+                                }
+                            };
+                            panel_outer
+                                .spawn(scroll_node)
+                                .with_children(|card| {
                             // Accessibility & UI Settings Container
                             card.spawn((
                                 SettingsSection(SettingsTab::Accessibility),
@@ -863,16 +972,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncLanguage,
                                     LanguageLabel,
                                     font_handle.as_ref(),
-                                );
-
-                                spawn_stepper_row(
-                                    col_acc,
-                                    loc.t("menu.settings.gui_scale"),
-                                    format!("{}x", game_settings.gui_scale),
-                                    SettingsAction::DecGuiScale,
-                                    SettingsAction::IncGuiScale,
-                                    GuiScaleLabel,
-                                    font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -883,6 +983,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncMenuBlur,
                                     MenuBlurLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -893,6 +994,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncBackgroundDimming,
                                     BackgroundDimmingLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -903,6 +1005,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncFpsHud,
                                     FpsHudLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_toggle_button(
@@ -922,6 +1025,7 @@ fn spawn_settings_menu(
                                     ),
                                     ScreenshotModeLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_toggle_button(
@@ -938,6 +1042,7 @@ fn spawn_settings_menu(
                                     ),
                                     HighContrastCrosshairLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_toggle_button(
@@ -954,6 +1059,7 @@ fn spawn_settings_menu(
                                     ),
                                     DynamicCrosshairLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_toggle_button(
@@ -970,6 +1076,7 @@ fn spawn_settings_menu(
                                     ),
                                     MainHandLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
                             });
 
@@ -1008,6 +1115,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncScreenMode,
                                             ScreenModeLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Conditional Fullscreen Resolution (shown only in Exclusive Fullscreen)
@@ -1039,6 +1147,7 @@ fn spawn_settings_menu(
                                                     SettingsAction::IncFullscreenRes,
                                                     FullscreenResolutionLabel,
                                                     font_handle.as_ref(),
+                                                    &kit,
                                                 );
                                             });
 
@@ -1075,6 +1184,7 @@ fn spawn_settings_menu(
                                                     ),
                                                     MouseLockBorderlessLabel,
                                                     font_handle.as_ref(),
+                                                    &kit,
                                                 );
                                             });
 
@@ -1086,6 +1196,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncTargetFps,
                                             TargetFpsLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         spawn_toggle_button(
@@ -1102,6 +1213,7 @@ fn spawn_settings_menu(
                                             ),
                                             VsyncLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         spawn_toggle_button(
@@ -1118,6 +1230,7 @@ fn spawn_settings_menu(
                                             ),
                                             DynamicFpsLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
 
@@ -1142,6 +1255,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncRenderScale,
                                             RenderScaleLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Upscaling Filter Stepper
@@ -1153,6 +1267,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncUpscalingFilter,
                                             UpscalingFilterLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Anti-Aliasing Stepper
@@ -1164,6 +1279,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncAntiAliasing,
                                             AntiAliasingLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Shadow Quality Stepper
@@ -1175,6 +1291,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncShadowQuality,
                                             ShadowQualityLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Cloud Quality Stepper
@@ -1186,6 +1303,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncCloudQuality,
                                             CloudQualityLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Cloud Distance Stepper (16..=128 chunks)
@@ -1200,6 +1318,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncCloudDistance,
                                             CloudDistanceLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
 
@@ -1228,6 +1347,7 @@ fn spawn_settings_menu(
                                             ),
                                             GodRaysLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Chunk Border Fog Toggle Button
@@ -1245,6 +1365,7 @@ fn spawn_settings_menu(
                                             ),
                                             FogLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Atmospheric Fog Toggle Button
@@ -1262,6 +1383,7 @@ fn spawn_settings_menu(
                                             ),
                                             AtmosphericFogLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Transmission Toggle Button
@@ -1279,6 +1401,7 @@ fn spawn_settings_menu(
                                             ),
                                             TransmissionLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Connected Textures Toggle
@@ -1296,6 +1419,7 @@ fn spawn_settings_menu(
                                             ),
                                             ConnectedTexturesLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
                             });
@@ -1339,6 +1463,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncRenderDistance,
                                             RenderDistanceLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // LOD Distance Stepper
@@ -1357,6 +1482,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncLodDistance,
                                             LodDistanceLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Simulation Distance Stepper
@@ -1368,6 +1494,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncSimulationDistance,
                                             SimulationDistanceLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Mesh Upload Budget Stepper
@@ -1382,6 +1509,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncMeshUploadBudget,
                                             MeshUploadBudgetLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
 
@@ -1411,6 +1539,7 @@ fn spawn_settings_menu(
                                             ),
                                             TimePauseLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Menu Pause Behavior Stepper
@@ -1422,6 +1551,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncMenuPause,
                                             MenuPauseLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Auto-Save Interval Stepper (placeholder)
@@ -1433,6 +1563,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncAutoSave,
                                             AutoSaveLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
                             });
@@ -1463,6 +1594,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncFov,
                                     FovLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // Dynamic FOV / Reduced Motion Toggle Button
@@ -1480,6 +1612,7 @@ fn spawn_settings_menu(
                                     ),
                                     DynamicFovLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // View Bobbing Toggle Button
@@ -1497,6 +1630,7 @@ fn spawn_settings_menu(
                                     ),
                                     ViewBobbingLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // Camera Smoothing Stepper
@@ -1508,6 +1642,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncCameraSmoothing,
                                     CameraSmoothingLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // Third-Person Distance Stepper
@@ -1519,6 +1654,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncThirdPersonDist,
                                     ThirdPersonDistLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // Third-Person Style Toggle (Centered vs Over-the-Shoulder)
@@ -1536,6 +1672,7 @@ fn spawn_settings_menu(
                                     ),
                                     ThirdPersonShoulderLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 // Third-Person Free 360° Orbit Toggle
@@ -1553,6 +1690,7 @@ fn spawn_settings_menu(
                                     ),
                                     ThirdPersonFreeOrbitLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
                             });
 
@@ -1595,6 +1733,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncCoatedTextures,
                                             CoatedTexturesLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Pixelated Shadows Toggle
@@ -1612,6 +1751,7 @@ fn spawn_settings_menu(
                                             ),
                                             PixelatedShadowsLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // HDR Bloom & Glow Toggle
@@ -1629,6 +1769,7 @@ fn spawn_settings_menu(
                                             ),
                                             HdrBloomLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Water Reflections (SSR vs Sky Only) Toggle
@@ -1646,6 +1787,7 @@ fn spawn_settings_menu(
                                             ),
                                             WaterReflectionsLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Cloud Shadows Toggle
@@ -1663,6 +1805,7 @@ fn spawn_settings_menu(
                                             ),
                                             CloudShadowsLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Foliage Translucency (SSS) Toggle
@@ -1680,6 +1823,7 @@ fn spawn_settings_menu(
                                             ),
                                             FoliageSssLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Aurora Borealis Toggle
@@ -1697,6 +1841,7 @@ fn spawn_settings_menu(
                                             ),
                                             AuroraBorealisLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Rain Puddles Toggle
@@ -1714,6 +1859,7 @@ fn spawn_settings_menu(
                                             ),
                                             RainPuddlesLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
 
@@ -1742,6 +1888,7 @@ fn spawn_settings_menu(
                                             ),
                                             WavingFoliageLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Internal Leaf Culling Toggle (Optional Optimization)
@@ -1759,6 +1906,7 @@ fn spawn_settings_menu(
                                             ),
                                             LeafCullingLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Dynamic Handheld Lighting Toggle
@@ -1776,6 +1924,7 @@ fn spawn_settings_menu(
                                             ),
                                             DynamicLightingLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Procedural Grass Toggle Button (moved from Graphics to Shaders & FX)
@@ -1793,6 +1942,7 @@ fn spawn_settings_menu(
                                             ),
                                             ProceduralGrassLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
 
                                         // Grass Density Stepper (moved from Graphics to Shaders & FX)
@@ -1804,6 +1954,7 @@ fn spawn_settings_menu(
                                             SettingsAction::IncGrassDensity,
                                             GrassDensityLabel,
                                             font_handle.as_ref(),
+                                            &kit,
                                         );
                                     });
                             });
@@ -1835,6 +1986,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncMasterVol,
                                     MasterVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -1845,6 +1997,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncMusicVol,
                                     MusicVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -1857,6 +2010,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncWeatherVol,
                                     WeatherVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -1867,6 +2021,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncSfxVol,
                                     SfxVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -1879,6 +2034,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncAmbientVol,
                                     AmbientVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_stepper_row(
@@ -1889,6 +2045,7 @@ fn spawn_settings_menu(
                                     SettingsAction::IncUiVol,
                                     UiVolLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
 
                                 spawn_toggle_button(
@@ -1905,8 +2062,10 @@ fn spawn_settings_menu(
                                     ),
                                     MuteUnfocusLabel,
                                     font_handle.as_ref(),
+                                    &kit,
                                 );
                             });
+                                });
                         });
                 });
         });
@@ -1920,7 +2079,10 @@ fn spawn_stepper_row<T: Component>(
     inc_action: SettingsAction,
     marker: T,
     font_handle: Option<&crate::core::FontSource>,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
 ) {
+    use crate::menu::theme::{FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg};
+
     let mut title_font = TextFont {
         font_size: FontSize::Px(15.0),
         ..default()
@@ -1939,8 +2101,6 @@ fn spawn_stepper_row<T: Component>(
         val_font.font = font.clone();
     }
 
-    let step_theme = crate::menu::ThemedButton::subtle();
-
     parent
         .spawn(Node {
             width: percent(100.0),
@@ -1956,7 +2116,7 @@ fn spawn_stepper_row<T: Component>(
             row.spawn((
                 Text::new(title),
                 title_font,
-                TextColor(Color::srgb(0.85, 0.85, 0.88)),
+                TextColor(palette::TEXT_PRIMARY),
                 text_shadow_default(),
             ));
 
@@ -1975,26 +2135,40 @@ fn spawn_stepper_row<T: Component>(
                         Button,
                         Hovered::default(),
                         dec_action,
-                        step_theme,
-                        BackgroundColor(step_theme.normal_bg),
-                        BorderColor::all(step_theme.normal_border),
+                        FantasyButtonStyle {
+                            idle_tex: Some(kit.button_square_idle.clone()),
+                            hover_tex: kit.button_square_hover.clone(),
+                            active: false,
+                            idle_text: palette::TEXT_PRIMARY,
+                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                            pressed_text: palette::TEXT_ACCENT,
+                        },
                         Node {
-                            width: px(28.0),
-                            height: px(28.0),
+                            position_type: PositionType::Relative,
+                            width: px(36.0),
+                            height: px(36.0),
                             display: Display::Flex,
                             justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(4.0)),
                             ..default()
                         },
                     ))
                     .with_children(|btn| {
+                        spawn_fantasy_ribbon_bg(
+                            btn,
+                            kit.button_square_idle.clone(),
+                            BorderRect::all(12.0),
+                            Color::WHITE,
+                            true,
+                        );
                         btn.spawn((
+                            bevy::picking::Pickable::IGNORE,
+                            FantasyButtonText,
                             Text::new("-"),
                             btn_font.clone(),
-                            TextColor(Color::WHITE),
+                            TextColor(palette::TEXT_PRIMARY),
                             text_shadow_default(),
+                            ZIndex(2),
                         ));
                     });
 
@@ -2003,7 +2177,7 @@ fn spawn_stepper_row<T: Component>(
                     marker,
                     Text::new(initial_val),
                     val_font,
-                    TextColor(Color::srgb(1.0, 0.88, 0.45)),
+                    TextColor(palette::TEXT_SILVER_BRIGHT),
                     text_shadow_default(),
                     Node {
                         width: px(125.0),
@@ -2020,26 +2194,40 @@ fn spawn_stepper_row<T: Component>(
                         Button,
                         Hovered::default(),
                         inc_action,
-                        step_theme,
-                        BackgroundColor(step_theme.normal_bg),
-                        BorderColor::all(step_theme.normal_border),
+                        FantasyButtonStyle {
+                            idle_tex: Some(kit.button_square_idle.clone()),
+                            hover_tex: kit.button_square_hover.clone(),
+                            active: false,
+                            idle_text: palette::TEXT_PRIMARY,
+                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                            pressed_text: palette::TEXT_ACCENT,
+                        },
                         Node {
-                            width: px(28.0),
-                            height: px(28.0),
+                            position_type: PositionType::Relative,
+                            width: px(36.0),
+                            height: px(36.0),
                             display: Display::Flex,
                             justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(4.0)),
                             ..default()
                         },
                     ))
                     .with_children(|btn| {
+                        spawn_fantasy_ribbon_bg(
+                            btn,
+                            kit.button_square_idle.clone(),
+                            BorderRect::all(12.0),
+                            Color::WHITE,
+                            true,
+                        );
                         btn.spawn((
+                            bevy::picking::Pickable::IGNORE,
+                            FantasyButtonText,
                             Text::new("+"),
                             btn_font,
-                            TextColor(Color::WHITE),
+                            TextColor(palette::TEXT_PRIMARY),
                             text_shadow_default(),
+                            ZIndex(2),
                         ));
                     });
             });
@@ -2052,7 +2240,10 @@ fn spawn_toggle_button<T: Component>(
     label: String,
     marker: T,
     font_handle: Option<&crate::core::FontSource>,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
 ) {
+    use crate::menu::theme::{FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg};
+
     let mut btn_font = TextFont {
         font_size: FontSize::Px(14.5),
         ..default()
@@ -2061,34 +2252,46 @@ fn spawn_toggle_button<T: Component>(
         btn_font.font = font.clone();
     }
 
-    let toggle_theme = crate::menu::ThemedButton::subtle();
-
     parent
         .spawn((
             Button,
             Hovered::default(),
             action,
-            toggle_theme,
-            BackgroundColor(toggle_theme.normal_bg),
-            BorderColor::all(toggle_theme.normal_border),
+            FantasyButtonStyle {
+                idle_tex: Some(kit.button_idle.clone()),
+                hover_tex: kit.hover_frame.clone(),
+                active: false,
+                idle_text: palette::TEXT_PRIMARY,
+                hover_text: palette::TEXT_SILVER_BRIGHT,
+                pressed_text: palette::TEXT_ACCENT,
+            },
             Node {
+                position_type: PositionType::Relative,
                 width: percent(100.0),
-                height: px(36.0),
+                height: px(44.0),
                 display: Display::Flex,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                border: UiRect::all(px(1.5)),
-                border_radius: BorderRadius::all(px(4.0)),
                 ..default()
             },
         ))
         .with_children(|btn| {
+            spawn_fantasy_ribbon_bg(
+                btn,
+                kit.button_idle.clone(),
+                BorderRect::axes(24.0, 12.0),
+                Color::WHITE,
+                true,
+            );
             btn.spawn((
+                bevy::picking::Pickable::IGNORE,
+                FantasyButtonText,
                 marker,
                 Text::new(label),
                 btn_font,
-                TextColor(Color::srgb(0.95, 0.95, 0.98)),
+                TextColor(palette::TEXT_PRIMARY),
                 text_shadow_default(),
+                ZIndex(2),
             ));
         });
 }
@@ -2197,7 +2400,7 @@ fn handle_settings_buttons(
             &Hovered,
             Has<Pressed>,
             &SettingsAction,
-            &crate::menu::ThemedButton,
+            Option<&crate::menu::ThemedButton>,
             &mut BackgroundColor,
             &mut BorderColor,
         ),
@@ -2233,17 +2436,19 @@ fn handle_settings_buttons(
 
     for (hovered, is_pressed, action, theme, mut bg, mut border) in &mut interaction_query {
         let is_hovered = hovered.get();
-        let (next_bg, next_border) = if let SettingsAction::SwitchTab(tab) = action {
-            if detail_open.0 && *tab == *settings_tab {
-                (crate::menu::theme::palette::NAV_ITEM_ACTIVE_BG, Color::NONE)
+        if let Some(theme) = theme {
+            let (next_bg, next_border) = if let SettingsAction::SwitchTab(tab) = action {
+                if detail_open.0 && *tab == *settings_tab {
+                    (crate::menu::theme::palette::NAV_ITEM_ACTIVE_BG, Color::NONE)
+                } else {
+                    theme.colors(is_hovered, is_pressed)
+                }
             } else {
                 theme.colors(is_hovered, is_pressed)
-            }
-        } else {
-            theme.colors(is_hovered, is_pressed)
-        };
-        bg.0 = next_bg;
-        *border = BorderColor::all(next_border);
+            };
+            bg.0 = next_bg;
+            *border = BorderColor::all(next_border);
+        }
 
         if is_hovered && left_clicked {
             let mut sync_config = true;
@@ -2535,14 +2740,6 @@ fn handle_settings_buttons(
                             .screen_mode
                             .to_window_mode_with_resolution(next, primary_monitor);
                     }
-                }
-                SettingsAction::DecGuiScale => {
-                    game_settings.gui_scale = (game_settings.gui_scale.saturating_sub(1)).max(2);
-                    local_config.gui_scale = game_settings.gui_scale;
-                }
-                SettingsAction::IncGuiScale => {
-                    game_settings.gui_scale = (game_settings.gui_scale + 1).min(4);
-                    local_config.gui_scale = game_settings.gui_scale;
                 }
                 SettingsAction::DecMenuBlur => {
                     game_settings.menu_blur_intensity = game_settings.menu_blur_intensity.prev();
@@ -2870,7 +3067,7 @@ fn handle_settings_buttons(
                 local_config.vsync_enabled = game_settings.vsync_enabled;
                 local_config.dynamic_fps_enabled = game_settings.dynamic_fps_enabled;
                 local_config.dynamic_fov_enabled = game_settings.dynamic_fov_enabled;
-                local_config.gui_scale = game_settings.gui_scale;
+                local_config.gui_scale = 3;
                 local_config.menu_blur_intensity = game_settings.menu_blur_intensity;
                 local_config.background_dimming = game_settings.background_dimming;
                 local_config.screen_mode = game_settings.screen_mode.label().to_lowercase();
@@ -2955,7 +3152,6 @@ fn update_settings_labels(
             Option<&TimePauseLabel>,
         ),
         (
-            Option<&GuiScaleLabel>,
             Option<&MenuBlurLabel>,
             Option<&BackgroundDimmingLabel>,
             Option<&ProceduralGrassLabel>,
@@ -3017,7 +3213,7 @@ fn update_settings_labels(
             transmission,
                         time_pause,
         ),
-        (gui_scale, menu_blur, background_dimming, proc_grass, grass_style, grass_density),
+        (menu_blur, background_dimming, proc_grass, grass_style, grass_density),
         (
             coated_textures,
             waving_foliage,
@@ -3215,9 +3411,7 @@ fn update_settings_labels(
             }
         }
         if game_changed {
-            if gui_scale.is_some() {
-                text.0 = format!("{}x", game_settings.gui_scale);
-            } else if menu_blur.is_some() {
+            if menu_blur.is_some() {
                 text.0 = format_blur(game_settings.menu_blur_intensity, &loc);
             } else if background_dimming.is_some() {
                 text.0 = format_dimming(game_settings.background_dimming, &loc);
@@ -3374,16 +3568,31 @@ fn update_language_label(loc: Res<Localization>, mut query: Query<&mut Text, Wit
 fn update_settings_tab_view(
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
-    tab_buttons_query: Query<(&TabButton, &Hovered, &Children)>,
-    mut text_color_query: Query<&mut TextColor, With<TabButtonLabel>>,
+    mut tab_buttons_query: Query<(
+        &TabButton,
+        &Hovered,
+        &Children,
+        Option<&mut crate::menu::theme::FantasyButtonStyle>,
+    )>,
+    mut text_color_query: Query<
+        &mut TextColor,
+        (
+            With<TabButtonLabel>,
+            Without<crate::menu::theme::FantasyButtonText>,
+        ),
+    >,
     mut accent_query: Query<&mut Visibility, With<TabButtonAccent>>,
     mut detail_panel_query: Query<&mut Node, (With<SettingsDetailPanel>, Without<SettingsSection>)>,
     mut sections_query: Query<(&SettingsSection, &mut Node), Without<SettingsDetailPanel>>,
 ) {
     use crate::menu::theme::palette;
 
-    for (tab_btn, hovered, children) in &tab_buttons_query {
+    for (tab_btn, hovered, children, fantasy_opt) in &mut tab_buttons_query {
         let is_active = detail_open.0 && tab_btn.0 == *settings_tab;
+        if let Some(mut fantasy) = fantasy_opt {
+            fantasy.active = is_active;
+            continue;
+        }
         let is_highlighted = is_active || hovered.get();
         let color = if is_highlighted {
             palette::TEXT_ACCENT

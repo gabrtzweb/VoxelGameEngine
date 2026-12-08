@@ -228,6 +228,141 @@ pub fn sample_misty_tar_pool(
     best
 }
 
+/// Deterministic sample of a conical Volcanic Caldera (`Lava` crater) or low Lava Pool.
+#[derive(Clone, Copy, Debug)]
+pub struct VolcanicCalderaSample {
+    pub norm_dist: f32,
+    pub is_big_caldera: bool,
+    pub lava_level: i32,
+    pub rim_boost: f32,
+    pub depth: f32,
+}
+
+/// Evaluates cellular warped Volcanic Calderas and smaller lowland Lava Pools in `VolcanicWastes`.
+pub fn sample_volcanic_caldera(
+    world_x: i32,
+    world_z: i32,
+    sea_level: i32,
+    seed: u32,
+) -> Option<VolcanicCalderaSample> {
+    let wx = world_x as f32;
+    let wz = world_z as f32;
+    let warp_x = crate::core::noise::gradient_noise_2d(
+        wx * 0.042,
+        wz * 0.042,
+        seed.wrapping_add(0x701C_1111),
+    ) * 3.8;
+    let warp_z = crate::core::noise::gradient_noise_2d(
+        wx * 0.042 + 41.0,
+        wz * 0.042 + 41.0,
+        seed.wrapping_add(0x701C_2222),
+    ) * 3.8;
+    let px = wx + warp_x;
+    let pz = wz + warp_z;
+
+    let mut best: Option<VolcanicCalderaSample> = None;
+
+    // 1. Large Volcanic Caldera Cones (CELL = 132)
+    const BIG_CELL: i32 = 132;
+    let bx0 = (px / BIG_CELL as f32).floor() as i32;
+    let bz0 = (pz / BIG_CELL as f32).floor() as i32;
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let cx = bx0 + dx;
+            let cz = bz0 + dz;
+            let h = crate::core::noise::hash_2d(cx, cz, seed.wrapping_add(0x701C_CA1D));
+            if (h % 10) >= 6 {
+                continue;
+            }
+            let off_x = 28 + ((h >> 4) % (BIG_CELL as u32 - 56)) as i32;
+            let off_z = 28 + ((h >> 12) % (BIG_CELL as u32 - 56)) as i32;
+            let sx = (cx * BIG_CELL + off_x) as f32;
+            let sz = (cz * BIG_CELL + off_z) as f32;
+            let radius = 10.5 + (((h >> 20) & 0xFF) as f32 / 255.0) * 5.5;
+            let norm = (px - sx).hypot(pz - sz) / radius;
+            if norm < 2.45 && best.is_none_or(|b| norm < b.norm_dist) {
+                let rim_boost = 17.0 + (((h >> 8) & 0x07) as f32);
+                best = Some(VolcanicCalderaSample {
+                    norm_dist: norm,
+                    is_big_caldera: true,
+                    lava_level: sea_level + 10 + rim_boost.round() as i32 - 4,
+                    rim_boost,
+                    depth: 3.2,
+                });
+            }
+        }
+    }
+    if best.is_some() {
+        return best;
+    }
+
+    // 2. Small Lowland Lava Pools outside main calderas (CELL = 44)
+    const POOL_CELL: i32 = 44;
+    let px0 = (px / POOL_CELL as f32).floor() as i32;
+    let pz0 = (pz / POOL_CELL as f32).floor() as i32;
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let cx = px0 + dx;
+            let cz = pz0 + dz;
+            let h = crate::core::noise::hash_2d(cx, cz, seed.wrapping_add(0x701C_9001));
+            if (h % 10) >= 4 {
+                continue;
+            }
+            let off_x = 10 + ((h >> 4) % (POOL_CELL as u32 - 20)) as i32;
+            let off_z = 10 + ((h >> 12) % (POOL_CELL as u32 - 20)) as i32;
+            let sx = (cx * POOL_CELL + off_x) as f32;
+            let sz = (cz * POOL_CELL + off_z) as f32;
+            let radius = 3.6 + (((h >> 20) & 0xFF) as f32 / 255.0) * 2.2;
+            let norm = (px - sx).hypot(pz - sz) / radius;
+            if norm < 1.45 && best.is_none_or(|b| norm < b.norm_dist) {
+                best = Some(VolcanicCalderaSample {
+                    norm_dist: norm,
+                    is_big_caldera: false,
+                    lava_level: sea_level + 5 + ((h >> 8) % 2) as i32,
+                    rim_boost: 0.0,
+                    depth: 2.1,
+                });
+            }
+        }
+    }
+    best
+}
+
+/// Applies volcanic caldera cone & crater/lava-pool sculpting to `raw_height`.
+#[inline]
+pub fn apply_volcanic_caldera_height(
+    raw_height: f32,
+    sea_level: i32,
+    caldera: VolcanicCalderaSample,
+) -> f32 {
+    let sea_f = sea_level as f32;
+    if caldera.is_big_caldera {
+        let base = sea_f + 10.0;
+        let rim_top = base + caldera.rim_boost;
+        let lava_f = caldera.lava_level as f32;
+        if caldera.norm_dist < 1.0 {
+            lava_f - caldera.depth * (1.0 - caldera.norm_dist * caldera.norm_dist * 0.72)
+        } else if caldera.norm_dist < 1.25 {
+            let t = (caldera.norm_dist - 1.0) / 0.25;
+            lerp(lava_f + 1.2, rim_top, t * t * (3.0 - 2.0 * t))
+        } else {
+            let t = ((caldera.norm_dist - 1.25) / 1.20).clamp(0.0, 1.0);
+            let st = t * t * (3.0 - 2.0 * t);
+            lerp(rim_top, raw_height.min(base + 8.0), st)
+        }
+    } else if raw_height < sea_f + 18.0 {
+        let lava_f = caldera.lava_level as f32;
+        if caldera.norm_dist < 1.0 {
+            lava_f - caldera.depth * (1.0 - caldera.norm_dist * caldera.norm_dist * 0.68)
+        } else {
+            let t = ((caldera.norm_dist - 1.0) / 0.45).clamp(0.0, 1.0);
+            lerp(lava_f + 0.75, raw_height.max(lava_f + 0.75), t * t * (3.0 - 2.0 * t))
+        }
+    } else {
+        raw_height
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct TerrainColumn {
     pub terrain_height: i32,
@@ -980,6 +1115,11 @@ impl TerrainGenerator {
                 let t = (sp.norm_dist - 1.0) / 0.28;
                 raw_height = lerp(wl_f + 0.65, raw_height.max(wl_f + 0.65), t * t * (3.0 - 2.0 * t));
             }
+        } else if climate.biome == BiomeType::VolcanicWastes && raw_height > sea_level as f32 + 1.0
+        {
+            if let Some(cal) = sample_volcanic_caldera(world_x, world_z, sea_level, self.seed) {
+                raw_height = apply_volcanic_caldera_height(raw_height, sea_level, cal);
+            }
         } else if let Some((lake_water_y, carve_depth, t_dist)) =
             self.sample_organic_lake(world_x, world_z, raw_height, &climate)
         {
@@ -1309,6 +1449,14 @@ impl TerrainGenerator {
                     raw_height =
                         lerp(wl_f + 0.65, raw_height.max(wl_f + 0.65), t * t * (3.0 - 2.0 * t));
                 }
+            } else if climate.biome == BiomeType::VolcanicWastes
+                && raw_height > sea_level as f32 + 1.0
+            {
+                if let Some(cal) =
+                    sample_volcanic_caldera(world_xs[i], world_zs[i], sea_level, self.seed)
+                {
+                    raw_height = apply_volcanic_caldera_height(raw_height, sea_level, cal);
+                }
             } else if let Some((lake_water_y, carve_depth, t_dist)) =
                 self.sample_organic_lake(world_xs[i], world_zs[i], raw_height, &climate)
             {
@@ -1349,22 +1497,24 @@ impl TerrainGenerator {
 
         let (is_river, is_lake, water_level, river_factor, lake_sample) =
             if let Some(ref lab) = self.laboratory_map {
-                let water_level = if let Some(lab_water_y) =
-                    lab.sample_water_level(world_x, world_z, self.seed)
-                {
-                    if terrain_height < lab_water_y {
-                        Some(lab_water_y)
+                let (water_level, mut is_river, mut is_lake) =
+                    if let Some((lab_water_y, lab_riv, lab_lake)) =
+                        lab.sample_water_kind(world_x, world_z, self.seed)
+                    {
+                        if terrain_height < lab_water_y {
+                            (Some(lab_water_y), lab_riv, lab_lake)
+                        } else {
+                            (None, false, false)
+                        }
+                    } else if terrain_height < sea_level {
+                        (
+                            Some(sea_level),
+                            final_biome == BiomeType::Mudflats,
+                            final_biome == BiomeType::Mudflats,
+                        )
                     } else {
-                        None
-                    }
-                } else if terrain_height < sea_level {
-                    Some(sea_level)
-                } else {
-                    None
-                };
-                let is_mudflat_water = final_biome == BiomeType::Mudflats && water_level.is_some();
-                let mut is_river = is_mudflat_water;
-                let mut is_lake = is_mudflat_water;
+                        (None, false, false)
+                    };
                 let mut river_factor = if is_river { 0.85 } else { 0.0 };
                 if water_level.is_none()
                     && let Some((bank_river, bank_lake, bank_f)) =
@@ -1447,6 +1597,15 @@ impl TerrainGenerator {
                     {
                         water_level = Some(tp.water_level);
                     }
+                    if water_level.is_none()
+                        && final_biome == BiomeType::VolcanicWastes
+                        && let Some(cal) =
+                            sample_volcanic_caldera(world_x, world_z, sea_level, self.seed)
+                        && cal.norm_dist < 1.0
+                        && terrain_height < cal.lava_level
+                    {
+                        water_level = Some(cal.lava_level);
+                    }
                     (false, is_lake, water_level, 0.0, lake_sample)
                 }
             };
@@ -1503,7 +1662,10 @@ impl TerrainGenerator {
 
         let is_beach = !matches!(
             final_biome,
-            BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::GeothermalBasin
+            BiomeType::WillowMarsh
+                | BiomeType::MangroveSwamp
+                | BiomeType::GeothermalBasin
+                | BiomeType::Mudflats
         ) && is_coastal_zone
             && terrain_height >= sea_level - 2
             && terrain_height <= max_beach_y;
@@ -1557,7 +1719,6 @@ impl TerrainGenerator {
                     | BiomeType::Glacier
                     | BiomeType::Badlands
                     | BiomeType::HighlandPlateau
-                    | BiomeType::VolcanicWastes
             );
 
             // Slope-Aware Surface Rules apply on dry land above water level
@@ -2137,7 +2298,6 @@ impl TerrainGenerator {
                     | BiomeType::Glacier
                     | BiomeType::Badlands
                     | BiomeType::HighlandPlateau
-                    | BiomeType::VolcanicWastes
             );
 
         if !is_rugged || !(1..=6).contains(&depth) {
@@ -2228,6 +2388,55 @@ impl TerrainGenerator {
                 Voxel::Basalt
             } else {
                 Voxel::RedGeyserite
+            };
+        }
+
+        // 1b. Volcanic Wastes: Magma-rimmed calderas/lava pools + lush grassy/dirt foothill patches (no obsidian stripes)
+        if column.biome == BiomeType::VolcanicWastes && !column.is_river && !column.is_lake {
+            let sea_level = self.effective_sea_level();
+            if let Some(cal) = sample_volcanic_caldera(world_x, world_z, sea_level, self.seed) {
+                let is_submerged = column.water_level.is_some_and(|wl| world_y <= wl);
+                if is_submerged || cal.norm_dist < 1.08 {
+                    return if cal.norm_dist < 0.58 || dither_noise > 0.15 {
+                        Voxel::Magma
+                    } else {
+                        Voxel::Basalt
+                    };
+                }
+                if cal.norm_dist < 1.24 {
+                    return if dither_noise > 0.25 {
+                        Voxel::Obsidian
+                    } else if dither_noise > -0.15 {
+                        Voxel::CobbledBasalt
+                    } else {
+                        Voxel::Basalt
+                    };
+                }
+            }
+            if !column.is_cliff && world_y < sea_level + 24 {
+                let patch_n = crate::core::noise::gradient_noise_2d(
+                    world_x as f32 * 0.048,
+                    world_z as f32 * 0.048,
+                    self.seed.wrapping_add(0x701C_2201),
+                ) + dither_noise * 0.22;
+                return if patch_n > 0.25 {
+                    Voxel::Grass
+                } else if patch_n > -0.02 {
+                    if dither_noise > 0.0 {
+                        Voxel::LoamCoarse
+                    } else {
+                        Voxel::PeatCoarse
+                    }
+                } else if patch_n > -0.30 {
+                    Voxel::CobbledBasalt
+                } else {
+                    Voxel::Basalt
+                };
+            }
+            return if dither_noise > 0.25 {
+                Voxel::CobbledBasalt
+            } else {
+                Voxel::Basalt
             };
         }
 
@@ -2573,6 +2782,22 @@ impl TerrainGenerator {
                 cfg.cliff_material
             }
         } else {
+            // Mudflats dry ground: damp mud, peat dirt & clay flats (not coastal sand!)
+            if column.biome == BiomeType::Mudflats {
+                let patch = crate::core::noise::gradient_noise_2d(
+                    world_x as f32 * 0.09,
+                    world_z as f32 * 0.09,
+                    self.seed.wrapping_add(0x4D1F_3311),
+                ) + dither_noise * 0.22;
+                return if patch > 0.42 {
+                    Voxel::ClayBlue
+                } else if patch > 0.14 {
+                    Voxel::PeatDirt
+                } else {
+                    Voxel::Mud
+                };
+            }
+
             // Swamp islands (`WillowMarsh` & `MangroveSwamp`): mix of damp Grass, Mud, and PeatDirt
             if matches!(
                 column.biome,
@@ -2717,6 +2942,13 @@ impl TerrainGenerator {
                     } else {
                         Voxel::LiquidSpringWater
                     };
+                }
+                if column.biome == BiomeType::VolcanicWastes
+                    && !column.is_river
+                    && !column.is_lake
+                    && water_level > self.effective_sea_level()
+                {
+                    return Voxel::LiquidLava;
                 }
                 if column.biome == BiomeType::MistyWoods
                     && !column.is_river

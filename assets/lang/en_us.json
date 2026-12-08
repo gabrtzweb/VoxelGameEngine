@@ -951,7 +951,7 @@
   "map.no_waypoints": "No waypoints yet. Right-click the map to add one.",
   "map.overlay.continents": "Continents",
   "map.overlay.macro_biomes": "Macro-Biomes",
-  "map.overlay.micro_biomes": "Micro-Biomes",
+  "map.overlay.micro_biomes": "Biomes",
   "map.overlay.regions": "Regions",
   "map.overlay.terrain": "Terrain",
   "map.player_pos": "Player: X: {0} Y: {1} Z: {2}",

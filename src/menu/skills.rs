@@ -1117,7 +1117,7 @@ fn spawn_skills_menu(
                                             text_shadow_default(),
                                         ));
                                         top.spawn((
-                                            Text::new(format!("{tier_lbl} {}  •  0/3", skill.tier)),
+                                            Text::new(format!("{tier_lbl} {}  ·  0/3", skill.tier)),
                                             make_font(11.0),
                                             TextColor(palette::TEXT_ACCENT),
                                         ));

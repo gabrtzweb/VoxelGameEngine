@@ -1702,12 +1702,12 @@ fn spawn_journal_menu(
                                                 };
                                                 let stats_text = if spec.attack_damage > 0.0 {
                                                     format!(
-                                                        "{disp_lbl}  •  HP {:.0}  •  ATK {:.0}",
+                                                        "{disp_lbl}  ·  HP {:.0}  ·  ATK {:.0}",
                                                         spec.max_health, spec.attack_damage
                                                     )
                                                 } else {
                                                     format!(
-                                                        "{disp_lbl}  •  HP {:.0}",
+                                                        "{disp_lbl}  ·  HP {:.0}",
                                                         spec.max_health
                                                     )
                                                 };

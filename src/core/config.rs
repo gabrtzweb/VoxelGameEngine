@@ -1163,7 +1163,7 @@ impl LocalConfig {
             && let Ok(content) = fs::read_to_string(CONFIG_PATH)
             && let Ok(mut config) = serde_json::from_str::<LocalConfig>(&content)
         {
-            config.gui_scale = config.gui_scale.clamp(2, 4);
+            config.gui_scale = 3;
             return config;
         }
         let default_config = Self::default();

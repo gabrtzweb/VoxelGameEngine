@@ -16,7 +16,7 @@ use crate::{
     },
 };
 
-use super::{MenuState, ThemedButton, main_menu::MainMenuPhase, theme::palette};
+use super::{MenuState, main_menu::MainMenuPhase, theme::palette};
 
 #[derive(Component)]
 pub struct RaceSelectionRoot;
@@ -136,9 +136,6 @@ struct CoreRaceCardLabel;
 #[derive(Component)]
 struct SubraceCardLabel;
 
-#[derive(Component)]
-struct RaceActionButtonLabel;
-
 pub struct RaceSelectionMenuPlugin;
 
 impl Plugin for RaceSelectionMenuPlugin {
@@ -163,7 +160,6 @@ impl Plugin for RaceSelectionMenuPlugin {
                     rebuild_race_selection_columns,
                     update_core_race_card_hover,
                     update_subrace_card_hover,
-                    update_race_action_button_hover,
                 )
                     .chain()
                     .run_if(in_state(MenuState::RaceSelection)),
@@ -187,6 +183,7 @@ fn spawn_race_selection_menu(
     asset_server: Res<AssetServer>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
+    input_atlas: Option<Res<crate::core::InputPromptAtlas>>,
     creator_mode: Res<CharacterCreatorMode>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<CharacterAppearance>>,
@@ -307,10 +304,12 @@ fn spawn_race_selection_menu(
                     &asset_server,
                     loc.as_deref(),
                     font_handle.as_ref(),
+                    input_atlas.as_deref(),
                 );
             });
 
             // Floating Bottom Footer: Back (bottom-left) & Confirm (bottom-right), center 100% open!
+            let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
             root.spawn(Node {
                 width: percent(100.0),
                 display: Display::Flex,
@@ -326,46 +325,50 @@ fn spawn_race_selection_menu(
                 ];
 
                 for (action, label, is_primary) in actions {
-                    let theme = ThemedButton::default();
+                    let idle_tex = if is_primary {
+                        kit.button_accent.clone()
+                    } else {
+                        kit.button_idle.clone()
+                    };
                     bottom
                         .spawn((
                             Button,
                             Hovered::default(),
                             action,
-                            theme,
-                            BackgroundColor(if is_primary {
-                                palette::BTN_HOVER_BG
-                            } else {
-                                Color::srgba(0.06, 0.07, 0.10, 0.88)
-                            }),
-                            BorderColor::all(if is_primary {
-                                palette::ACCENT_LINE
-                            } else {
-                                theme.normal_border
-                            }),
+                            crate::menu::theme::FantasyButtonStyle {
+                                idle_tex: Some(idle_tex.clone()),
+                                hover_tex: kit.hover_frame.clone(),
+                                active: false,
+                                idle_text: palette::TEXT_SILVER_BRIGHT,
+                                hover_text: Color::WHITE,
+                                pressed_text: palette::TEXT_ACCENT,
+                            },
                             Node {
+                                position_type: PositionType::Relative,
                                 width: px(220.0),
                                 height: px(46.0),
                                 display: Display::Flex,
                                 align_items: AlignItems::Center,
                                 justify_content: JustifyContent::Center,
-                                border: UiRect::all(px(1.5)),
-                                border_radius: BorderRadius::all(px(5.0)),
                                 ..default()
                             },
                         ))
                         .with_children(|btn| {
+                            crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                btn,
+                                idle_tex,
+                                BorderRect::axes(24.0, 12.0),
+                                Color::WHITE,
+                                true,
+                            );
                             btn.spawn((
                                 Pickable::IGNORE,
-                                RaceActionButtonLabel,
+                                crate::menu::theme::FantasyButtonText,
                                 Text::new(label),
-                                make_text_font(font_handle.as_ref(), 16.0),
-                                TextColor(if is_primary {
-                                    palette::TEXT_ACCENT
-                                } else {
-                                    palette::TEXT_PRIMARY
-                                }),
+                                make_text_font(font_handle.as_ref(), 18.0),
+                                TextColor(palette::TEXT_SILVER_BRIGHT),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                         });
                 }
@@ -384,6 +387,7 @@ fn spawn_three_columns(
     asset_server: &AssetServer,
     loc: Option<&Localization>,
     font_handle: Option<&FontSource>,
+    input_atlas: Option<&crate::core::InputPromptAtlas>,
 ) {
     let active_race = current_subrace.parent_race();
 
@@ -413,10 +417,9 @@ fn spawn_three_columns(
     let attrs_lbl = loc.map_or("ATTRIBUTES", |l| l.t("menu.race_selection.attributes"));
     let traits_lbl = loc.map_or("RACIAL TRAITS", |l| l.t("menu.race_selection.traits"));
 
-    let panel_bg = Color::srgba(0.055, 0.063, 0.088, 0.88);
-    let sub_panel_bg = Color::srgba(0.045, 0.052, 0.074, 0.92);
+    let kit = crate::menu::theme::DarkFantasyUiKit::load(asset_server);
 
-    // LEFT CLUSTER: Main Left Panel (370px, symmetric with Right Panel) + Optional Attached Cascading Sub-Drawer (265px)
+    // LEFT CLUSTER: Main Left Panel (370px, symmetric with Right Panel) + Optional Attached Cascading Sub-Drawer (275px)
     cols.spawn(Node {
         max_height: percent(100.0),
         flex_shrink: 0.0,
@@ -426,33 +429,36 @@ fn spawn_three_columns(
         ..default()
     })
     .with_children(|left_cluster| {
-        let left_radius = if active_drawer.is_some() {
-            BorderRadius::left(px(8.0))
-        } else {
-            BorderRadius::all(px(8.0))
-        };
-
         // MAIN LEFT PANEL (370px)
         left_cluster
-            .spawn((
-                Node {
-                    width: px(370.0),
-                    min_width: px(340.0),
-                    max_height: percent(100.0),
-                    flex_shrink: 0.0,
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(9.0),
-                    padding: UiRect::all(px(16.0)),
-                    border: UiRect::all(px(1.5)),
-                    border_radius: left_radius,
-                    overflow: Overflow::scroll_y(),
-                    ..default()
-                },
-                BackgroundColor(panel_bg),
-                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-            ))
-            .with_children(|left_panel| {
+            .spawn(Node {
+                position_type: PositionType::Relative,
+                width: px(370.0),
+                min_width: px(340.0),
+                max_height: percent(100.0),
+                flex_shrink: 0.0,
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                ..default()
+            })
+            .with_children(|panel_outer| {
+                crate::menu::theme::spawn_nine_slice_panel(panel_outer, &kit);
+                panel_outer
+                    .spawn((
+                        Node {
+                            width: percent(100.0),
+                            flex_grow: 1.0,
+                            min_height: px(0.0),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(9.0),
+                            padding: UiRect::all(px(20.0)),
+                            overflow: Overflow::scroll_y(),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
+                    .with_children(|left_panel| {
                 if is_editing {
                     // Clean static identity header in Edit Mode (Name, Race & Origin are permanent — no editable fields or disabled buttons!)
                     let sub_icon = asset_server.load(current_subrace.icon_asset_path());
@@ -511,7 +517,7 @@ fn spawn_three_columns(
                                 ));
                                 col.spawn((
                                     Pickable::IGNORE,
-                                    Text::new(format!("{}  •  {}", race_name, origin_name)),
+                                    Text::new(format!("{}  ·  {}", race_name, origin_name)),
                                     make_text_font(font_handle, 12.5),
                                     TextColor(palette::TEXT_MUTED),
                                 ));
@@ -901,57 +907,77 @@ fn spawn_three_columns(
                         Button,
                         Hovered::default(),
                         CreatorRandomizeButton,
+                        crate::menu::theme::FantasyButtonStyle {
+                            idle_tex: Some(kit.button_accent.clone()),
+                            hover_tex: kit.hover_frame.clone(),
+                            active: false,
+                            idle_text: palette::TEXT_SILVER_BRIGHT,
+                            hover_text: Color::WHITE,
+                            pressed_text: palette::TEXT_ACCENT,
+                        },
                         Node {
+                            position_type: PositionType::Relative,
                             width: percent(100.0),
-                            height: px(30.0),
+                            height: px(36.0),
                             margin: UiRect::top(px(4.0)),
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(5.0)),
                             display: Display::Flex,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::Center,
                             ..default()
                         },
-                        BackgroundColor(palette::BTN_NORMAL_BG),
-                        BorderColor::all(palette::BTN_NORMAL_BORDER),
                     ))
                     .with_children(|btn| {
+                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                            btn,
+                            kit.button_accent.clone(),
+                            BorderRect::axes(24.0, 12.0),
+                            Color::WHITE,
+                            true,
+                        );
                         btn.spawn((
                             Pickable::IGNORE,
+                            crate::menu::theme::FantasyButtonText,
                             Text::new(rand_lbl.to_uppercase()),
-                            make_text_font(font_handle, 12.0),
-                            TextColor(palette::TEXT_ACCENT),
+                            make_text_font(font_handle, 14.0),
+                            TextColor(palette::TEXT_SILVER_BRIGHT),
                             text_shadow_default(),
+                            ZIndex(2),
                         ));
+                    });
                     });
             });
 
-        // ATTACHED CASCADING SUB-DRAWER (connected seamlessly to the right edge of the Main Left Panel!)
+        // ATTACHED CASCADING SUB-DRAWER
         if let Some(drawer) = active_drawer {
             left_cluster
-                .spawn((
-                    Node {
-                        width: px(265.0),
-                        max_height: percent(100.0),
-                        flex_shrink: 0.0,
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(10.0),
-                        padding: UiRect::all(px(16.0)),
-                        border: UiRect {
-                            left: px(0.0),
-                            right: px(1.5),
-                            top: px(1.5),
-                            bottom: px(1.5),
-                        },
-                        border_radius: BorderRadius::right(px(8.0)),
-                        overflow: Overflow::scroll_y(),
-                        ..default()
-                    },
-                    BackgroundColor(sub_panel_bg),
-                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                ))
-                .with_children(|sub| match drawer {
+                .spawn(Node {
+                    position_type: PositionType::Relative,
+                    width: px(275.0),
+                    max_height: percent(100.0),
+                    margin: UiRect::left(px(8.0)),
+                    flex_shrink: 0.0,
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    ..default()
+                })
+                .with_children(|sub_outer| {
+                    crate::menu::theme::spawn_nine_slice_panel(sub_outer, &kit);
+                    sub_outer
+                        .spawn((
+                            Node {
+                                width: percent(100.0),
+                                flex_grow: 1.0,
+                                min_height: px(0.0),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(10.0),
+                                padding: UiRect::all(px(18.0)),
+                                overflow: Overflow::scroll_y(),
+                                ..default()
+                            },
+                            ZIndex(2),
+                        ))
+                        .with_children(|sub| match drawer {
                     CreatorDrawer::Body => {
                         let build_lbl =
                             loc.map_or("BODY BUILD", |l| l.t("menu.char_creator.body_build"));
@@ -1367,14 +1393,19 @@ fn spawn_three_columns(
                             });
                         }
                     }
+                        });
                 });
         }
     });
 
-    // CENTER OPEN VIEWPORT: 360° Turntable Drag + Scroll-Wheel Zoom (clean hint only, no buttons!)
+    // CENTER OPEN VIEWPORT: 360° Turntable Drag + Scroll-Wheel Zoom (mouse tilemap icons + readable hint)
     let drag_hint = loc.map_or("Drag to rotate 360°  •  Scroll to zoom", |l| {
         l.t("menu.char_creator.drag_hint")
     });
+    let mut hint_parts = drag_hint.split('•');
+    let rotate_hint = hint_parts.next().unwrap_or("Drag to rotate 360°").trim();
+    let zoom_hint = hint_parts.next().unwrap_or("Scroll to zoom").trim();
+
     cols.spawn((
         Button,
         Hovered::default(),
@@ -1392,35 +1423,108 @@ fn spawn_three_columns(
         BackgroundColor(Color::NONE),
     ))
     .with_children(|center| {
-        center.spawn((
-            Pickable::IGNORE,
-            Text::new(drag_hint),
-            make_text_font(font_handle, 12.0),
-            TextColor(Color::srgba(0.92, 0.94, 0.98, 0.78)),
-            text_shadow_default(),
-        ));
+        center
+            .spawn((
+                Pickable::IGNORE,
+                Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(18.0),
+                    padding: UiRect::axes(px(14.0), px(6.0)),
+                    ..default()
+                },
+            ))
+            .with_children(|row| {
+                row.spawn((
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(6.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|g| {
+                    if let Some(atlas) = input_atlas {
+                        crate::core::spawn_input_prompt(
+                            g,
+                            atlas,
+                            crate::core::DynamicInputPrompt::Mouse(MouseButton::Left),
+                            None,
+                            24.0,
+                        );
+                    }
+                    g.spawn((
+                        Pickable::IGNORE,
+                        Text::new(rotate_hint),
+                        make_text_font(font_handle, 17.0),
+                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                        text_shadow_default(),
+                    ));
+                });
+
+                row.spawn((
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(6.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|g| {
+                    if let Some(atlas) = input_atlas {
+                        crate::core::spawn_input_prompt(
+                            g,
+                            atlas,
+                            crate::core::DynamicInputPrompt::Mouse(MouseButton::Middle),
+                            None,
+                            24.0,
+                        );
+                    }
+                    g.spawn((
+                        Pickable::IGNORE,
+                        Text::new(zoom_hint),
+                        make_text_font(font_handle, 17.0),
+                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                        text_shadow_default(),
+                    ));
+                });
+            });
     });
 
     // RIGHT PANEL: Exact 370px symmetric width with Main Left Panel!
-    cols.spawn((
-        Node {
-            width: px(370.0),
-            min_width: px(340.0),
-            max_height: percent(100.0),
-            flex_shrink: 0.0,
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            row_gap: px(12.0),
-            padding: UiRect::all(px(16.0)),
-            border: UiRect::all(px(1.5)),
-            border_radius: BorderRadius::all(px(8.0)),
-            overflow: Overflow::scroll_y(),
-            ..default()
-        },
-        BackgroundColor(panel_bg),
-        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-    ))
-    .with_children(|col3| {
+    cols.spawn(Node {
+        position_type: PositionType::Relative,
+        width: px(370.0),
+        min_width: px(340.0),
+        max_height: percent(100.0),
+        flex_shrink: 0.0,
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        ..default()
+    })
+    .with_children(|right_outer| {
+        crate::menu::theme::spawn_nine_slice_panel(right_outer, &kit);
+        right_outer
+            .spawn((
+                Node {
+                    width: percent(100.0),
+                    flex_grow: 1.0,
+                    min_height: px(0.0),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(12.0),
+                    padding: UiRect::all(px(20.0)),
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ZIndex(2),
+            ))
+            .with_children(|col3| {
         let sub_icon = asset_server.load(current_subrace.icon_asset_path());
         let sub_name = current_subrace.display_name(loc);
         let parent_name = active_race.display_name(loc);
@@ -1473,6 +1577,14 @@ fn spawn_three_columns(
                 ));
             });
         });
+
+        crate::menu::theme::spawn_divider_h(
+            col3,
+            &kit,
+            percent(100.0),
+            UiRect::vertical(px(2.0)),
+            Color::WHITE,
+        );
 
         // Subrace description
         col3.spawn((
@@ -1708,6 +1820,7 @@ fn spawn_three_columns(
                     });
             }
         });
+            });
     });
 }
 
@@ -1722,6 +1835,7 @@ fn rebuild_race_selection_columns(
     asset_server: Res<AssetServer>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
+    input_atlas: Option<Res<crate::core::InputPromptAtlas>>,
     container_query: Query<(Entity, Option<&Children>), With<RaceColumnsContainer>>,
 ) {
     if !selected_subrace.is_changed()
@@ -1751,6 +1865,7 @@ fn rebuild_race_selection_columns(
                 &asset_server,
                 loc.as_deref(),
                 font_handle.as_ref(),
+                input_atlas.as_deref(),
             );
         });
     }
@@ -1784,6 +1899,7 @@ fn sync_creator_confirm_modal(
     existing_q: Query<Entity, With<CreatorConfirmModalRoot>>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
+    asset_server: Res<AssetServer>,
 ) {
     if !confirm_modal.is_changed() {
         return;
@@ -1798,6 +1914,7 @@ fn sync_creator_confirm_modal(
     }
 
     let font_handle = app_font.as_ref().map(|f| f.source());
+    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
     let title = loc
         .as_ref()
         .map_or("Finalize Character?", |l| l.t("menu.char_creator.confirm_title"));
@@ -1826,103 +1943,145 @@ fn sync_creator_confirm_modal(
                 justify_content: JustifyContent::Center,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.02, 0.025, 0.04, 0.72)),
+            BackgroundColor(Color::srgba(0.02, 0.015, 0.025, 0.78)),
             GlobalZIndex(450),
         ))
         .with_children(|overlay| {
             overlay
-                .spawn((
-                    Node {
-                        width: px(420.0),
-                        padding: UiRect::all(px(24.0)),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Center,
-                        row_gap: px(16.0),
-                        ..default()
-                    },
-                    BackgroundColor(palette::PANEL_BG),
-                    BorderColor::all(palette::ACCENT_LINE),
-                ))
-                .with_children(|card| {
-                    card.spawn((
-                        Pickable::IGNORE,
-                        Text::new(title),
-                        make_text_font(font_handle.as_ref(), 20.0),
-                        TextColor(palette::TEXT_ACCENT),
-                        text_shadow_default(),
-                    ));
-                    card.spawn((
-                        Pickable::IGNORE,
-                        Text::new(body),
-                        TextLayout::justify(Justify::Center),
-                        make_text_font(font_handle.as_ref(), 13.5),
-                        TextColor(palette::TEXT_PRIMARY),
-                    ));
-                    card.spawn(Node {
-                        width: percent(100.0),
-                        margin: UiRect::top(px(6.0)),
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        column_gap: px(12.0),
-                        ..default()
-                    })
-                    .with_children(|row| {
-                        row.spawn((
-                            Button,
-                            Hovered::default(),
-                            CreatorConfirmModalAction::Cancel,
+                .spawn(Node {
+                    position_type: PositionType::Relative,
+                    width: px(440.0),
+                    padding: UiRect::all(px(28.0)),
+                    ..default()
+                })
+                .with_children(|card_outer| {
+                    crate::menu::theme::spawn_nine_slice_panel(card_outer, &kit);
+                    card_outer
+                        .spawn((
                             Node {
-                                flex_grow: 1.0,
-                                height: px(40.0),
-                                border: UiRect::all(px(1.5)),
-                                border_radius: BorderRadius::all(px(5.0)),
+                                width: percent(100.0),
                                 display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
                                 align_items: AlignItems::Center,
-                                justify_content: JustifyContent::Center,
+                                row_gap: px(14.0),
                                 ..default()
                             },
-                            BackgroundColor(palette::BTN_NORMAL_BG),
-                            BorderColor::all(palette::BTN_NORMAL_BORDER),
+                            ZIndex(2),
                         ))
-                        .with_children(|b| {
-                            b.spawn((
+                        .with_children(|card| {
+                            card.spawn((
                                 Pickable::IGNORE,
-                                Text::new(cancel_lbl),
-                                make_text_font(font_handle.as_ref(), 14.5),
-                                TextColor(palette::TEXT_PRIMARY),
-                            ));
-                        });
-
-                        row.spawn((
-                            Button,
-                            Hovered::default(),
-                            CreatorConfirmModalAction::Create,
-                            Node {
-                                flex_grow: 1.0,
-                                height: px(40.0),
-                                border: UiRect::all(px(1.5)),
-                                border_radius: BorderRadius::all(px(5.0)),
-                                display: Display::Flex,
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::Center,
-                                ..default()
-                            },
-                            BackgroundColor(palette::BTN_HOVER_BG),
-                            BorderColor::all(palette::ACCENT_LINE),
-                        ))
-                        .with_children(|b| {
-                            b.spawn((
-                                Pickable::IGNORE,
-                                Text::new(create_lbl),
-                                make_text_font(font_handle.as_ref(), 14.5),
-                                TextColor(palette::TEXT_ACCENT),
+                                Text::new(title),
+                                make_text_font(font_handle.as_ref(), 22.0),
+                                TextColor(palette::TEXT_SILVER_BRIGHT),
                                 text_shadow_default(),
                             ));
+                            crate::menu::theme::spawn_divider_h(
+                                card,
+                                &kit,
+                                percent(100.0),
+                                UiRect::vertical(px(2.0)),
+                                Color::WHITE,
+                            );
+                            card.spawn((
+                                Pickable::IGNORE,
+                                Text::new(body),
+                                TextLayout::justify(Justify::Center),
+                                make_text_font(font_handle.as_ref(), 14.0),
+                                TextColor(palette::TEXT_PRIMARY),
+                            ));
+                            card.spawn(Node {
+                                width: percent(100.0),
+                                margin: UiRect::top(px(6.0)),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                column_gap: px(12.0),
+                                ..default()
+                            })
+                            .with_children(|row| {
+                                row.spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    CreatorConfirmModalAction::Cancel,
+                                    crate::menu::theme::FantasyButtonStyle {
+                                        idle_tex: Some(kit.button_idle.clone()),
+                                        hover_tex: kit.hover_frame.clone(),
+                                        active: false,
+                                        idle_text: palette::TEXT_SILVER_BRIGHT,
+                                        hover_text: Color::WHITE,
+                                        pressed_text: palette::TEXT_ACCENT,
+                                    },
+                                    Node {
+                                        position_type: PositionType::Relative,
+                                        flex_grow: 1.0,
+                                        height: px(42.0),
+                                        display: Display::Flex,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|b| {
+                                    crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                        b,
+                                        kit.button_idle.clone(),
+                                        BorderRect::axes(24.0, 12.0),
+                                        Color::WHITE,
+                                        true,
+                                    );
+                                    b.spawn((
+                                        Pickable::IGNORE,
+                                        crate::menu::theme::FantasyButtonText,
+                                        Text::new(cancel_lbl),
+                                        make_text_font(font_handle.as_ref(), 15.5),
+                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                });
+
+                                row.spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    CreatorConfirmModalAction::Create,
+                                    crate::menu::theme::FantasyButtonStyle {
+                                        idle_tex: Some(kit.button_accent.clone()),
+                                        hover_tex: kit.hover_frame.clone(),
+                                        active: false,
+                                        idle_text: palette::TEXT_SILVER_BRIGHT,
+                                        hover_text: Color::WHITE,
+                                        pressed_text: palette::TEXT_ACCENT,
+                                    },
+                                    Node {
+                                        position_type: PositionType::Relative,
+                                        flex_grow: 1.0,
+                                        height: px(42.0),
+                                        display: Display::Flex,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::Center,
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|b| {
+                                    crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                        b,
+                                        kit.button_accent.clone(),
+                                        BorderRect::axes(24.0, 12.0),
+                                        Color::WHITE,
+                                        true,
+                                    );
+                                    b.spawn((
+                                        Pickable::IGNORE,
+                                        crate::menu::theme::FantasyButtonText,
+                                        Text::new(create_lbl),
+                                        make_text_font(font_handle.as_ref(), 15.5),
+                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                });
+                            });
                         });
-                    });
                 });
         });
 }
@@ -2483,38 +2642,6 @@ fn update_subrace_card_hover(
         for child in children.iter() {
             if let Ok(mut text_color) = labels.get_mut(child) {
                 text_color.0 = if is_active || is_current {
-                    palette::TEXT_ACCENT
-                } else {
-                    palette::TEXT_PRIMARY
-                };
-            }
-        }
-    }
-}
-
-fn update_race_action_button_hover(
-    mut buttons_query: Query<
-        (
-            &Hovered,
-            Has<Pressed>,
-            &ThemedButton,
-            &mut BackgroundColor,
-            &mut BorderColor,
-            &Children,
-        ),
-        (With<Button>, With<RaceMenuAction>),
-    >,
-    mut labels_query: Query<&mut TextColor, With<RaceActionButtonLabel>>,
-) {
-    for (hovered, is_pressed, theme, mut bg, mut border, children) in &mut buttons_query {
-        let is_active = hovered.get() || is_pressed;
-        let (next_bg, next_border) = theme.colors(hovered.get(), is_pressed);
-        bg.0 = next_bg;
-        *border = BorderColor::all(next_border);
-
-        for child in children.iter() {
-            if let Ok(mut text_color) = labels_query.get_mut(child) {
-                text_color.0 = if is_active {
                     palette::TEXT_ACCENT
                 } else {
                     palette::TEXT_PRIMARY

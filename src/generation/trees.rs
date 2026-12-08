@@ -166,7 +166,7 @@ fn select_tree_for_column(
             let chance = if col.biome == BiomeType::FlowerMeadow {
                 0.24
             } else {
-                0.36
+                0.18
             };
             Some((chance, arch))
         }
@@ -246,7 +246,18 @@ fn select_tree_for_column(
             };
             Some((0.58, arch))
         }
-        BiomeType::VolcanicWastes => Some((0.18, TreeArchetype::Charred)),
+        BiomeType::VolcanicWastes => {
+            if ground.is_grass_soil() || ground.is_fertile_soil() {
+                let arch = if (h >> 8).is_multiple_of(3) {
+                    TreeArchetype::Palm
+                } else {
+                    TreeArchetype::Mahogany
+                };
+                Some((0.20, arch))
+            } else {
+                Some((0.10, TreeArchetype::Charred))
+            }
+        }
         _ => None,
     }
 }
@@ -736,6 +747,13 @@ where
             if hash_f32(hash_tree_cell(cell_x, cell_z, seed ^ 0x99AB_CDEF)) >= chance {
                 continue;
             }
+            // Keep central spawn plains island open & uncluttered (~1/3 tree density)
+            if root_x * root_x + root_z * root_z < 90 * 90
+                && col.biome == BiomeType::Grasslands
+                && (h >> 22) % 3 != 0
+            {
+                continue;
+            }
 
             let root_bark = archetype_bark(archetype);
             stamp_anchored_root_collar(&mut writer, root_x, root_y, root_z, root_bark, ground, h);
@@ -869,6 +887,7 @@ fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32, Voxel, Vox
         BiomeType::AlpinePeaks | BiomeType::HighlandPlateau => {
             (0.12, Voxel::PineLog, Voxel::PineLeaves)
         }
+        BiomeType::VolcanicWastes => (0.14, Voxel::MahoganyLog, Voxel::MahoganyLeaves),
         _ => return None,
     };
 
@@ -1181,32 +1200,57 @@ where
 
                 // Center single log block (only placed into empty air so trees/boulders stay intact)
                 writer.set_leaf(rx, ry + 1, rz, log);
-                // Top leaf cap directly above center log
-                writer.set_leaf(rx, ry + 2, rz, leaves);
+                // Sculpted top leaf crown (55% lower slab, 45% full block)
+                if (h >> 8).is_multiple_of(2) {
+                    writer.set_leaf_shaped(rx, ry + 2, rz, leaves, BlockShape::Slab, 0);
+                } else {
+                    writer.set_leaf(rx, ry + 2, rz, leaves);
+                }
 
-                // 4 cardinal leaf blocks wrapping the center log
-                for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                // 4 cardinal sculpted shoulders wrapping center log using inward Stairs, bottom Slabs & Full leaves
+                for (i, &(dx, dz, stair_orient)) in
+                    [(1, 0, 1u8), (-1, 0, 0), (0, 1, 3), (0, -1, 2)]
+                        .iter()
+                        .enumerate()
+                {
                     let ncol = column_at(rx + dx, rz + dz);
                     let dy_diff = ncol.terrain_height - ry;
                     if !(-1..=1).contains(&dy_diff) || ncol.water_level.is_some() {
                         continue;
                     }
-                    let leaf_y = if dy_diff == -1 { ry } else { ry + 1 };
-                    writer.set_leaf(rx + dx, leaf_y, rz + dz, leaves);
+                    let sh = hash_tree_cell(rx + dx * 11, rz + dz * 7, h ^ (0x3300 + i as u32));
+                    let (shape, orient) = match sh % 10 {
+                        0..=4 => (BlockShape::Stair, stair_orient),
+                        5..=7 => (BlockShape::Slab, 0),
+                        _ => (BlockShape::Full, 0),
+                    };
                     if dy_diff == -1 {
-                        writer.set_leaf(rx + dx, ry + 1, rz + dz, leaves);
+                        writer.set_leaf(rx + dx, ry, rz + dz, leaves);
                     }
+                    writer.set_leaf_shaped(rx + dx, ry + 1, rz + dz, leaves, shape, orient);
                 }
 
-                // Optional 1-2 diagonal corner leaves (~35% chance) for subtle fullness variety
-                if ((h >> 12) % 10) < 4 {
+                // Optional 1-2 sculpted diagonal corner leaf toes (low slabs / full blocks)
+                if ((h >> 12) % 10) < 5 {
                     for (i, &(dx, dz)) in [(1, 1), (1, -1), (-1, 1), (-1, -1)].iter().enumerate() {
                         let ch = hash_tree_cell(rx + dx * 3, rz + dz * 5, h ^ (0x5500 + i as u32));
-                        if hash_f32(ch) < 0.35 {
+                        if hash_f32(ch) < 0.40 {
                             let ncol = column_at(rx + dx, rz + dz);
                             let dy_diff = ncol.terrain_height - ry;
                             if (0..=1).contains(&dy_diff) && ncol.water_level.is_none() {
-                                writer.set_leaf(rx + dx, ry + 1, rz + dz, leaves);
+                                let (shape, orient) = if (ch >> 4).is_multiple_of(4) {
+                                    (BlockShape::Full, 0)
+                                } else {
+                                    (BlockShape::Slab, 0)
+                                };
+                                writer.set_leaf_shaped(
+                                    rx + dx,
+                                    ry + 1,
+                                    rz + dz,
+                                    leaves,
+                                    shape,
+                                    orient,
+                                );
                             }
                         }
                     }
@@ -2891,34 +2935,20 @@ fn stamp_tree(
             maybe_stamp_tree_nests(w, rx, ry + 8, rz, true, h);
         }
         TreeArchetype::Birch => {
-            let height = if size_roll >= 8 {
-                10 + ((h >> 16) % 3) as i32
-            } else {
-                7 + ((h >> 16) % 4) as i32
-            };
+            // Only Slender Column and Standard 1x1 Birch trees (no wide slab/2x2 trunks)
+            let height = 7 + ((h >> 16) % 4) as i32;
             if size_roll < 3 {
                 for dy in 0..height {
                     w.set_log_shaped(rx, ry + dy, rz, Voxel::BirchLog, BlockShape::Column, 0);
                 }
-            } else if size_roll < 8 {
+            } else {
                 for dy in 0..height {
                     w.set_log(rx, ry + dy, rz, Voxel::BirchLog);
                 }
-            } else {
-                stamp_medium_slab_trunk(
-                    w,
-                    rx,
-                    ry,
-                    rz,
-                    height,
-                    Voxel::BirchLog,
-                    Voxel::BirchWood,
-                    h,
-                );
             }
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, 0, bz, 1, Voxel::BirchLog);
-            let cr = if size_roll >= 8 { 3.2 } else { 2.6 };
+            let cr = 2.6;
             stamp_leaf_cloud(w, rx, ry + height - 1, rz, cr, 2.4, cr, Voxel::BirchLeaves, h);
             stamp_leaf_cloud(
                 w,
@@ -4195,6 +4225,13 @@ where
             };
 
             if hash_f32(hash_tree_cell(cell_x, cell_z, seed ^ 0x99AB_CDEF)) >= chance {
+                continue;
+            }
+            // Keep central spawn plains island open & uncluttered (~1/3 tree density)
+            if root_x * root_x + root_z * root_z < 90 * 90
+                && col.biome == BiomeType::Grasslands
+                && (h >> 22) % 3 != 0
+            {
                 continue;
             }
 

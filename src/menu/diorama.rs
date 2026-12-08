@@ -26,8 +26,8 @@ use super::{
 
 const DIORAMA_PATH: &str = "assets/scenes/menu_diorama.json";
 const DIORAMA_VERSION: u32 = 3;
-// Place clearing near the East (+X) edge so looking West (-X) reveals ~80 blocks of deep forest!
-const DIORAMA_MIN_CX: i32 = -5;
+// Place clearing near the East (+X) edge so looking West (-X) reveals ~45 blocks of deep forest!
+const DIORAMA_MIN_CX: i32 = -3;
 const DIORAMA_MAX_CX: i32 = 0;
 const DIORAMA_MIN_CY: i32 = 0;
 const DIORAMA_MAX_CY: i32 = 3;
@@ -295,7 +295,7 @@ fn save_diorama_from_world(world: &VoxelWorld, data: &mut MenuDioramaData) -> Re
                             let (s, o) = chunk.get_shape(lx, ly, lz);
                             let wx = (ox + lx as i32) as i16;
                             let wy = (oy + ly as i32) as i16;
-                            if (wy as i32) < DIORAMA_MIN_Y {
+                            if (wy as i32) < DIORAMA_MIN_Y || (wx as i32) < -45 {
                                 continue;
                             }
                             let wz = (oz + lz as i32) as i16;
@@ -506,7 +506,7 @@ fn build_default_campfire_diorama() -> MenuDioramaData {
         }
     }
 
-    // 3-sided perimeter backdrop wall (West x=-80/-79, North z=-48/-47, South z=47/46; East behind player open):
+    // 3-sided perimeter backdrop wall (West x=-45/-44, North z=-48/-47, South z=47/46, East x=15/14):
     // Outer 1-block Basalt light-blocker + inner 1-block PineLeaves hedge (~9 blocks tall above terrain)
     // so zero bare skybox ever leaks between tree trunks!
     let mut build_border_col = |bx: i32, bz: i32, lx: i32, lz: i32| {
@@ -527,16 +527,16 @@ fn build_default_campfire_diorama() -> MenuDioramaData {
             }
         }
     };
-    // West border (x = -80 Basalt, x = -79 PineLeaves)
+    // West border (x = -45 Basalt, x = -44 PineLeaves)
     for z in -48..=47i32 {
-        build_border_col(-80, z, -79, z);
+        build_border_col(-45, z, -44, z);
     }
     // North border (z = -48 Basalt, z = -47 PineLeaves)
-    for x in -79..=15i32 {
+    for x in -44..=15i32 {
         build_border_col(x, -48, x, -47);
     }
     // South border (z = 47 Basalt, z = 46 PineLeaves)
-    for x in -79..=15i32 {
+    for x in -44..=15i32 {
         build_border_col(x, 47, x, 46);
     }
     // East border (x = 15 Basalt, x = 14 PineLeaves) so turning the camera in Create Character has full 360° depth
@@ -1124,9 +1124,9 @@ fn handle_diorama_editor_controls(
 
     for mut txt in &mut banner_text {
         if let Some((ref msg, _)) = diorama.status_toast {
-            txt.0 = format!("DIORAMA EDITOR  •  {msg}");
+            txt.0 = format!("DIORAMA EDITOR  |  {msg}");
         } else {
-            txt.0 = "DIORAMA EDITOR (Creative)  •  [F10] Save & Return  •  [F11] Set Camera  •  [F12] Exit Without Saving".to_string();
+            txt.0 = "DIORAMA EDITOR (Creative)  |  [F10] Save & Return  |  [F11] Set Camera  |  [F12] Exit Without Saving".to_string();
         }
     }
 }
@@ -1220,7 +1220,7 @@ fn spawn_editor_banner(commands: &mut Commands, app_font: Option<&AppFont>) {
                 pill.spawn((
                     DioramaEditorStatusText,
                     Text::new(
-                        "DIORAMA EDITOR (Creative)  •  [F10] Save & Return  •  [F11] Set Camera  •  [F12] Exit Without Saving",
+                        "DIORAMA EDITOR (Creative)  |  [F10] Save & Return  |  [F11] Set Camera  |  [F12] Exit Without Saving",
                     ),
                     TextFont {
                         font,

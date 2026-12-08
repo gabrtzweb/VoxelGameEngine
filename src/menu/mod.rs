@@ -341,6 +341,7 @@ impl Plugin for MenuPlugin {
                     manage_cursor_mode,
                     animate_busy_cursor,
                     update_custom_cursor,
+                    theme::update_fantasy_buttons,
                     sync_camera_fov,
                     manage_menu_blur,
                     manage_menu_time_pause,
@@ -385,12 +386,12 @@ fn setup_custom_cursor(mut commands: Commands, asset_server: Res<AssetServer>) {
             image: textures.default,
             ..default()
         },
-        ZIndex(1000),
+        GlobalZIndex(10000),
         Visibility::Hidden,
         bevy::picking::Pickable::IGNORE,
     ));
 
-    // Spawn held item icon as a sibling at ZIndex(995) so solid blocks never cover the mouse cursor
+    // Spawn held item icon just below the custom cursor so modals (e.g. GlobalZIndex(450)) never cover it
     commands
         .spawn((
             CustomCursorHeldIcon,
@@ -404,7 +405,7 @@ fn setup_custom_cursor(mut commands: Commands, asset_server: Res<AssetServer>) {
             },
             ImageNode::default(),
             Visibility::Hidden,
-            ZIndex(995),
+            GlobalZIndex(9995),
             bevy::picking::Pickable::IGNORE,
         ))
         .with_children(|icon| {

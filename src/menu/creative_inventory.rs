@@ -737,7 +737,7 @@ impl PocketRecipeStub {
                 format!("{qty}x {name}")
             })
             .collect::<Vec<_>>()
-            .join("  •  ")
+            .join("  ·  ")
     }
 }
 

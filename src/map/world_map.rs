@@ -480,8 +480,8 @@ fn sync_preloaded_world_map(
     };
     let (world_w, world_h) = lab_map.world_dimensions();
     let fp = lab_map.fingerprint();
-    let out_w = 960u32;
-    let out_h = 960u32;
+    let out_w = 1024u32;
+    let out_h = 1024u32;
     let lab_arc = Some(lab_map.clone());
 
     let already_ready = preloaded.data.as_ref().is_some_and(|d| d.fingerprint == fp);
@@ -2225,9 +2225,9 @@ fn sync_world_map_terrain(
         (lab.fingerprint(), ww, wh)
     });
     let use_atlas_overlay = layers.overlay_mode == MapOverlayMode::Biomes;
-    // Compute a fast 4x4-cell biome overlay grid for Sandbox and Laboratory modes.
-    const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 4;
-    const PROC_H: usize = (WORLD_MAP_HEIGHT as usize) / 4;
+    // Compute a fast 8x8-cell biome overlay grid for Sandbox and Laboratory modes.
+    const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 8;
+    const PROC_H: usize = (WORLD_MAP_HEIGHT as usize) / 8;
     let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay {
         terrain_generator.as_deref().map(|gen_ref| {
             build_procedural_overlay_grid(
@@ -2306,8 +2306,8 @@ fn sync_world_map_terrain(
             }
 
             let overlay_rgb = if let Some(ref grid) = proc_overlay {
-                let gx = ((px as usize) / 4).min(PROC_W - 1);
-                let gy = ((py as usize) / 4).min(PROC_H - 1);
+                let gx = ((px as usize) / 8).min(PROC_W - 1);
+                let gy = ((py as usize) / 8).min(PROC_H - 1);
                 Some(grid[gy * PROC_W + gx])
             } else {
                 None
@@ -2693,8 +2693,8 @@ fn update_world_map_ui(
     }
 }
 
-/// Builds a coarse procedural Biome Atlas Overlay grid (`gw x gh`, 4x4 screen px per cell)
-/// for Sandbox and Laboratory worlds.
+/// Builds a coarse procedural Biome Atlas Overlay grid (`gw x gh`, 8x8 screen px per cell)
+/// for Sandbox (4-wide SIMD climate sampling) and Laboratory worlds.
 fn build_procedural_overlay_grid(
     generator: &crate::generation::TerrainGenerator,
     center: Vec2,
@@ -2709,22 +2709,54 @@ fn build_procedural_overlay_grid(
     let total = gw * gh;
     let mut rgb_out = vec![[34u8, 86, 146]; total];
 
-    for gy in 0..gh {
-        let py = (gy * 4 + 2) as f32;
-        let wz = (center.y + (py - half_h) / zoom_y)
-            .clamp(-2_000_000.0, 2_000_000.0)
-            .floor() as i32;
-        for gx in 0..gw {
-            let px = (gx * 4 + 2) as f32;
-            let wx = (center.x + (px - half_w) / zoom_x)
+    if let Some(lab) = lab_map {
+        for gy in 0..gh {
+            let py = (gy * 8 + 4) as f32;
+            let wz = (center.y + (py - half_h) / zoom_y)
                 .clamp(-2_000_000.0, 2_000_000.0)
                 .floor() as i32;
-            let biome = if let Some(lab) = lab_map {
-                lab.sample_biome(wx, wz)
-            } else {
-                generator.sample_column(wx, wz).biome
-            };
-            rgb_out[gy * gw + gx] = biome.legend_rgb();
+            for gx in 0..gw {
+                let px = (gx * 8 + 4) as f32;
+                let wx = (center.x + (px - half_w) / zoom_x)
+                    .clamp(-2_000_000.0, 2_000_000.0)
+                    .floor() as i32;
+                rgb_out[gy * gw + gx] = lab.sample_biome(wx, wz).legend_rgb();
+            }
+        }
+        return rgb_out;
+    }
+
+    let step_x = 8.0 / zoom_x;
+    for gy in 0..gh {
+        let py = (gy * 8 + 4) as f32;
+        let wz = (center.y + (py - half_h) / zoom_y).clamp(-2_000_000.0, 2_000_000.0);
+        let wz4 = crate::core::noise::Simd4f([wz; 4]);
+        let row = gy * gw;
+        let mut gx = 0;
+        while gx + 4 <= gw {
+            let x0 = (center.x + ((gx * 8 + 4) as f32 - half_w) / zoom_x)
+                .clamp(-2_000_000.0, 2_000_000.0);
+            let wx4 = crate::core::noise::Simd4f([
+                x0,
+                x0 + step_x,
+                x0 + step_x * 2.0,
+                x0 + step_x * 3.0,
+            ]);
+            let samples = generator.climate.sample_x4(wx4, wz4, generator.seed);
+            for k in 0..4 {
+                rgb_out[row + gx + k] = samples[k].biome.legend_rgb();
+            }
+            gx += 4;
+        }
+        while gx < gw {
+            let px = (gx * 8 + 4) as f32;
+            let wx = (center.x + (px - half_w) / zoom_x).clamp(-2_000_000.0, 2_000_000.0);
+            rgb_out[row + gx] = generator
+                .climate
+                .sample(wx, wz, generator.seed)
+                .biome
+                .legend_rgb();
+            gx += 1;
         }
     }
     rgb_out

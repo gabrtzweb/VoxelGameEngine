@@ -19,7 +19,7 @@ use crate::{
         screenshot::{list_screenshots, open_screenshots_folder, screenshots_dir},
         text_shadow_default,
     },
-    menu::{MenuReturnTarget, MenuState, ThemedButton, menu_bar::MENU_BAR_HEIGHT, theme::palette},
+    menu::{MenuReturnTarget, MenuState, menu_bar::MENU_BAR_HEIGHT, theme::palette},
 };
 
 #[derive(Component)]
@@ -226,7 +226,7 @@ fn rebuild_screenshots_ui_if_needed(
     mut state: ResMut<ScreenshotsGalleryState>,
     roots: Query<Entity, With<ScreenshotsMenuRoot>>,
     return_target: Res<MenuReturnTarget>,
-    _asset_server: Res<AssetServer>,
+    asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
 ) {
@@ -260,7 +260,9 @@ fn rebuild_screenshots_ui_if_needed(
     let selected_count = state.selected_indices.len();
     let all_selected = count > 0 && selected_count == count;
 
-    // ZIndex(40) keeps the entire gallery cleanly BELOW the custom cursor (ZIndex(9999))!
+    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
+
+    // ZIndex(40) keeps the entire gallery cleanly BELOW the custom cursor (GlobalZIndex(10000))!
     commands
         .spawn((
             ScreenshotsMenuRoot,
@@ -271,446 +273,486 @@ fn rebuild_screenshots_ui_if_needed(
                 right: Val::Px(0.0),
                 bottom: Val::Px(0.0),
                 flex_direction: FlexDirection::Column,
+                padding: UiRect::all(Val::Px(28.0)),
+                row_gap: Val::Px(14.0),
                 ..default()
             },
             BackgroundColor(if from_main_menu {
-                Color::srgba(0.02, 0.03, 0.06, 0.45)
+                Color::srgba(0.02, 0.015, 0.022, 0.88)
             } else {
-                Color::srgba(0.045, 0.052, 0.070, 0.85)
+                Color::srgba(0.03, 0.025, 0.035, 0.94)
             }),
             ZIndex(40),
         ))
-        .with_children(|outer| {
-            outer
-                .spawn(Node {
-                    width: Val::Percent(100.0),
-                    height: Val::Percent(100.0),
+        .with_children(|root| {
+            // Header bar
+            root.spawn(Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::SpaceBetween,
+                align_items: AlignItems::Center,
+                padding: UiRect::bottom(Val::Px(4.0)),
+                ..default()
+            })
+            .with_children(|hdr| {
+                hdr.spawn(Node {
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(Val::Px(24.0)),
-                    row_gap: Val::Px(14.0),
+                    row_gap: Val::Px(2.0),
                     ..default()
                 })
-                .with_children(|root| {
-                    // Header bar
-                    root.spawn((
-                        Node {
-                            width: Val::Percent(100.0),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            padding: UiRect::bottom(Val::Px(10.0)),
-                            border: UiRect::bottom(Val::Px(1.5)),
-                            ..default()
-                        },
-                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                    ))
-                    .with_children(|hdr| {
-                        hdr.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(2.0),
-                            ..default()
-                        })
-                        .with_children(|title_col| {
-                            title_col.spawn((
-                                Text::new(format!(
-                                    "{} ({})",
-                                    t("menu.screenshots.title", "Screenshots"),
-                                    count
-                                )),
-                                make_font(24.0),
-                                TextColor(palette::ACCENT_LINE),
-                                text_shadow_default(),
-                            ));
-                            title_col.spawn((
-                                Text::new(dir_display),
-                                make_font(12.0),
-                                TextColor(palette::TEXT_MUTED),
-                            ));
-                        });
+                .with_children(|title_col| {
+                    title_col.spawn((
+                        Text::new(format!(
+                            "{} ({})",
+                            t("menu.screenshots.title", "Screenshots"),
+                            count
+                        )),
+                        make_font(28.0),
+                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                        text_shadow_default(),
+                    ));
+                    title_col.spawn((
+                        Text::new(dir_display),
+                        make_font(12.0),
+                        TextColor(palette::TEXT_MUTED),
+                    ));
+                });
 
-                        hdr.spawn(Node {
-                            flex_direction: FlexDirection::Row,
-                            column_gap: Val::Px(10.0),
-                            align_items: AlignItems::Center,
-                            ..default()
-                        })
-                        .with_children(|btns| {
-                            if count > 0 {
-                                let sel_all_lbl = if all_selected {
-                                    t("menu.screenshots.clear_selection", "Clear Selection")
-                                } else {
-                                    t("menu.screenshots.select_all", "Select All")
-                                };
-                                btns.spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    ScreenshotsAction::SelectAllToggle,
-                                    ThemedButton::default(),
-                                    Node {
-                                        height: Val::Px(36.0),
-                                        padding: UiRect::axes(Val::Px(14.0), Val::Px(6.0)),
-                                        border: UiRect::all(Val::Px(1.5)),
-                                        border_radius: BorderRadius::all(Val::Px(4.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::BTN_NORMAL_BG),
-                                    BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                ))
-                                .with_children(|b| {
-                                    b.spawn((
-                                        Text::new(sel_all_lbl),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                    ));
-                                });
-                            }
-
-                            if selected_count > 0 {
-                                btns.spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    ScreenshotsAction::DeleteSelected,
-                                    ThemedButton::default(),
-                                    Node {
-                                        height: Val::Px(36.0),
-                                        padding: UiRect::axes(Val::Px(14.0), Val::Px(6.0)),
-                                        border: UiRect::all(Val::Px(1.5)),
-                                        border_radius: BorderRadius::all(Val::Px(4.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(Color::srgba(0.42, 0.14, 0.14, 0.95)),
-                                    BorderColor::all(Color::srgba(0.75, 0.28, 0.28, 0.95)),
-                                ))
-                                .with_children(|b| {
-                                    b.spawn((
-                                        Text::new(format!(
-                                            "{} ({})",
-                                            t("menu.screenshots.delete_selected", "Delete Selected"),
-                                            selected_count
-                                        )),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                    ));
-                                });
-                            }
-
-                            for (action, label) in [
-                                (
-                                    ScreenshotsAction::OpenFolder,
-                                    t("menu.screenshots.open_folder", "Open Folder"),
-                                ),
-                                (
-                                    ScreenshotsAction::Refresh,
-                                    t("menu.screenshots.refresh", "Refresh"),
-                                ),
-                                (ScreenshotsAction::Back, t("common.back", "Back")),
-                            ] {
-                                btns.spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    action,
-                                    ThemedButton::default(),
-                                    Node {
-                                        height: Val::Px(36.0),
-                                        padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
-                                        border: UiRect::all(Val::Px(1.5)),
-                                        border_radius: BorderRadius::all(Val::Px(4.0)),
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::BTN_NORMAL_BG),
-                                    BorderColor::all(palette::BTN_NORMAL_BORDER),
-                                ))
-                                .with_children(|b| {
-                                    b.spawn((
-                                        Text::new(label),
-                                        make_font(14.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                    ));
-                                });
-                            }
-                        });
-                    });
-
-                    // Main scrollable grid or empty state
-                    if state.files.is_empty() {
-                        root.spawn(Node {
-                            flex_grow: 1.0,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            flex_direction: FlexDirection::Column,
-                            row_gap: Val::Px(8.0),
-                            ..default()
-                        })
-                        .with_children(|empty| {
-                            empty.spawn((
-                                Text::new(t("menu.screenshots.empty", "No screenshots taken yet.")),
-                                make_font(18.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                            ));
-                            empty.spawn((
-                                Text::new(t(
-                                    "menu.screenshots.empty_hint",
-                                    "Press F9 during gameplay or in any menu to capture a screenshot.",
-                                )),
-                                make_font(14.0),
-                                TextColor(palette::TEXT_MUTED),
-                            ));
-                        });
-                    } else {
-                        root.spawn((
-                            ScreenshotsScrollContainer,
+                hdr.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    column_gap: Val::Px(10.0),
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|btns| {
+                    let spawn_ribbon_btn = |col: &mut ChildSpawnerCommands,
+                                            action: ScreenshotsAction,
+                                            label: String,
+                                            is_danger: bool| {
+                        let idle_tex = if is_danger {
+                            kit.button_accent.clone()
+                        } else {
+                            kit.button_idle.clone()
+                        };
+                        col.spawn((
+                            Button,
+                            Hovered::default(),
+                            action,
+                            crate::menu::theme::FantasyButtonStyle {
+                                idle_tex: Some(idle_tex.clone()),
+                                hover_tex: kit.hover_frame.clone(),
+                                active: false,
+                                idle_text: palette::TEXT_SILVER_BRIGHT,
+                                hover_text: Color::WHITE,
+                                pressed_text: palette::TEXT_ACCENT,
+                            },
                             Node {
-                                width: Val::Percent(100.0),
-                                flex_grow: 1.0,
-                                overflow: Overflow::scroll_y(),
-                                flex_direction: FlexDirection::Row,
-                                flex_wrap: FlexWrap::Wrap,
-                                align_content: AlignContent::FlexStart,
-                                column_gap: Val::Px(16.0),
-                                row_gap: Val::Px(16.0),
-                                padding: UiRect::all(Val::Px(6.0)),
+                                position_type: PositionType::Relative,
+                                height: Val::Px(40.0),
+                                padding: UiRect::axes(Val::Px(20.0), Val::Px(6.0)),
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
                                 ..default()
                             },
                         ))
-                        .with_children(|grid| {
-                            for (idx, path) in state.files.iter().enumerate() {
-                                let thumb = state.thumbnails.get(idx).cloned().unwrap_or_default();
-                                let fname = path
-                                    .file_name()
-                                    .and_then(|n| n.to_str())
-                                    .unwrap_or("screenshot.png")
-                                    .to_string();
-                                let is_selected = state.selected_indices.contains(&idx);
-
-                                grid.spawn((
-                                    Node {
-                                        width: Val::Px(286.0),
-                                        flex_direction: FlexDirection::Column,
-                                        padding: UiRect::all(Val::Px(8.0)),
-                                        row_gap: Val::Px(6.0),
-                                        border: UiRect::all(Val::Px(if is_selected { 2.0 } else { 1.5 })),
-                                        border_radius: BorderRadius::all(Val::Px(5.0)),
-                                        ..default()
-                                    },
-                                    BackgroundColor(if is_selected {
-                                        palette::BTN_ACTIVE_BG
-                                    } else {
-                                        palette::PANEL_BG
-                                    }),
-                                    BorderColor::all(if is_selected {
-                                        palette::BTN_ACTIVE_BORDER
-                                    } else {
-                                        palette::PANEL_BORDER_SUBTLE
-                                    }),
-                                ))
-                                .with_children(|card| {
-                                    // Thumbnail click target (opens full preview) + overlay select & quick-delete buttons
-                                    card.spawn(Node {
-                                        width: Val::Px(268.0),
-                                        height: Val::Px(150.0),
-                                        ..default()
-                                    })
-                                    .with_children(|thumb_wrap| {
-                                        thumb_wrap.spawn((
-                                            Button,
-                                            Hovered::default(),
-                                            ScreenshotsAction::OpenPreview(idx),
-                                            ImageNode::new(thumb),
-                                            Node {
-                                                width: Val::Percent(100.0),
-                                                height: Val::Percent(100.0),
-                                                ..default()
-                                            },
-                                        ));
-
-                                        // Top-left Select checkbox
-                                        thumb_wrap
-                                            .spawn((
-                                                Button,
-                                                Hovered::default(),
-                                                ScreenshotsAction::ToggleSelect(idx),
-                                                Node {
-                                                    position_type: PositionType::Absolute,
-                                                    top: Val::Px(6.0),
-                                                    left: Val::Px(6.0),
-                                                    width: Val::Px(24.0),
-                                                    height: Val::Px(24.0),
-                                                    border: UiRect::all(Val::Px(1.5)),
-                                                    border_radius: BorderRadius::all(Val::Px(4.0)),
-                                                    justify_content: JustifyContent::Center,
-                                                    align_items: AlignItems::Center,
-                                                    ..default()
-                                                },
-                                                BackgroundColor(if is_selected {
-                                                    palette::BTN_ACTIVE_BORDER
-                                                } else {
-                                                    Color::srgba(0.05, 0.06, 0.08, 0.82)
-                                                }),
-                                                BorderColor::all(if is_selected {
-                                                    palette::TEXT_PRIMARY
-                                                } else {
-                                                    palette::PANEL_BORDER
-                                                }),
-                                            ))
-                                            .with_children(|cb| {
-                                                if is_selected {
-                                                    cb.spawn((
-                                                        Text::new("✓"),
-                                                        make_font(14.0),
-                                                        TextColor(Color::srgb(0.04, 0.05, 0.07)),
-                                                    ));
-                                                }
-                                            });
-
-                                        // Top-right individual quick-delete button (no need to open preview)
-                                        thumb_wrap
-                                            .spawn((
-                                                Button,
-                                                Hovered::default(),
-                                                ScreenshotsAction::DeleteSingle(idx),
-                                                Node {
-                                                    position_type: PositionType::Absolute,
-                                                    top: Val::Px(6.0),
-                                                    right: Val::Px(6.0),
-                                                    width: Val::Px(24.0),
-                                                    height: Val::Px(24.0),
-                                                    border: UiRect::all(Val::Px(1.5)),
-                                                    border_radius: BorderRadius::all(Val::Px(4.0)),
-                                                    justify_content: JustifyContent::Center,
-                                                    align_items: AlignItems::Center,
-                                                    ..default()
-                                                },
-                                                BackgroundColor(Color::srgba(0.32, 0.09, 0.09, 0.86)),
-                                                BorderColor::all(Color::srgba(0.70, 0.25, 0.25, 0.90)),
-                                            ))
-                                            .with_children(|del| {
-                                                del.spawn((
-                                                    Text::new("X"),
-                                                    make_font(12.0),
-                                                    TextColor(palette::TEXT_PRIMARY),
-                                                ));
-                                            });
-                                    });
-
-                                    card.spawn((
-                                        Text::new(fname),
-                                        make_font(12.0),
-                                        TextColor(palette::TEXT_MUTED),
-                                    ));
-                                });
-                            }
+                        .with_children(|b| {
+                            crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                b,
+                                idle_tex,
+                                BorderRect::axes(24.0, 12.0),
+                                Color::WHITE,
+                                true,
+                            );
+                            b.spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                crate::menu::theme::FantasyButtonText,
+                                Text::new(label),
+                                make_font(15.0),
+                                TextColor(palette::TEXT_SILVER_BRIGHT),
+                                text_shadow_default(),
+                                ZIndex(2),
+                            ));
                         });
+                    };
+
+                    if count > 0 {
+                        let sel_all_lbl = if all_selected {
+                            t("menu.screenshots.clear_selection", "Clear Selection")
+                        } else {
+                            t("menu.screenshots.select_all", "Select All")
+                        };
+                        spawn_ribbon_btn(
+                            btns,
+                            ScreenshotsAction::SelectAllToggle,
+                            sel_all_lbl,
+                            false,
+                        );
                     }
 
-                    // Large clean Lightbox preview overlay (no ugly yellow border, cleanly below cursor)
-                    if let Some(sel) = state.preview_idx
-                        && let Some(path) = state.files.get(sel)
-                    {
-                        let full_img = state
-                            .full_preview_handle
-                            .clone()
-                            .or_else(|| state.thumbnails.get(sel).cloned())
-                            .unwrap_or_default();
+                    if selected_count > 0 {
+                        spawn_ribbon_btn(
+                            btns,
+                            ScreenshotsAction::DeleteSelected,
+                            format!(
+                                "{} ({})",
+                                t("menu.screenshots.delete_selected", "Delete Selected"),
+                                selected_count
+                            ),
+                            true,
+                        );
+                    }
+
+                    for (action, label) in [
+                        (
+                            ScreenshotsAction::OpenFolder,
+                            t("menu.screenshots.open_folder", "Open Folder"),
+                        ),
+                        (
+                            ScreenshotsAction::Refresh,
+                            t("menu.screenshots.refresh", "Refresh"),
+                        ),
+                        (ScreenshotsAction::Back, t("common.back", "Back")),
+                    ] {
+                        spawn_ribbon_btn(btns, action, label, false);
+                    }
+                });
+            });
+
+            crate::menu::theme::spawn_divider_h(
+                root,
+                &kit,
+                Val::Percent(100.0),
+                UiRect::bottom(Val::Px(4.0)),
+                Color::WHITE,
+            );
+
+            // Main scrollable grid or empty state
+            if state.files.is_empty() {
+                root.spawn(Node {
+                    flex_grow: 1.0,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(8.0),
+                    ..default()
+                })
+                .with_children(|empty| {
+                    empty.spawn((
+                        Text::new(t("menu.screenshots.empty", "No screenshots taken yet.")),
+                        make_font(18.0),
+                        TextColor(palette::TEXT_PRIMARY),
+                    ));
+                    empty.spawn((
+                        Text::new(t(
+                            "menu.screenshots.empty_hint",
+                            "Press F9 during gameplay or in any menu to capture a screenshot.",
+                        )),
+                        make_font(14.0),
+                        TextColor(palette::TEXT_MUTED),
+                    ));
+                });
+            } else {
+                root.spawn((
+                    ScreenshotsScrollContainer,
+                    Node {
+                        width: Val::Percent(100.0),
+                        flex_grow: 1.0,
+                        overflow: Overflow::scroll_y(),
+                        flex_direction: FlexDirection::Row,
+                        flex_wrap: FlexWrap::Wrap,
+                        align_content: AlignContent::FlexStart,
+                        column_gap: Val::Px(18.0),
+                        row_gap: Val::Px(18.0),
+                        padding: UiRect::all(Val::Px(6.0)),
+                        ..default()
+                    },
+                ))
+                .with_children(|grid| {
+                    for (idx, path) in state.files.iter().enumerate() {
+                        let thumb = state.thumbnails.get(idx).cloned().unwrap_or_default();
                         let fname = path
                             .file_name()
                             .and_then(|n| n.to_str())
                             .unwrap_or("screenshot.png")
                             .to_string();
+                        let is_selected = state.selected_indices.contains(&idx);
 
-                        root.spawn((
-                            ScreenshotsLightboxRoot,
-                            Node {
-                                position_type: PositionType::Absolute,
-                                top: Val::Px(0.0),
-                                left: Val::Px(0.0),
-                                right: Val::Px(0.0),
-                                bottom: Val::Px(0.0),
-                                flex_direction: FlexDirection::Column,
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                padding: UiRect::all(Val::Px(16.0)),
-                                row_gap: Val::Px(10.0),
-                                ..default()
-                            },
-                            BackgroundColor(Color::srgba(0.02, 0.025, 0.038, 0.96)),
-                            ZIndex(60),
-                        ))
-                        .with_children(|lb| {
-                            lb.spawn((
-                                Text::new(format!("{}  ({}/{})", fname, sel + 1, count)),
-                                make_font(15.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                            ));
-                            lb.spawn((
-                                ImageNode::new(full_img),
+                        grid.spawn(Node {
+                            position_type: PositionType::Relative,
+                            width: Val::Px(304.0),
+                            flex_direction: FlexDirection::Column,
+                            padding: UiRect::all(Val::Px(14.0)),
+                            row_gap: Val::Px(8.0),
+                            ..default()
+                        })
+                        .with_children(|card| {
+                            crate::menu::theme::spawn_nine_slice_panel_tinted(
+                                card,
+                                &kit,
+                                if is_selected {
+                                    Color::srgba(1.0, 0.72, 0.72, 1.0)
+                                } else {
+                                    Color::WHITE
+                                },
+                            );
+
+                            // Thumbnail click target (opens full preview) + overlay select & quick-delete buttons
+                            card.spawn((
                                 Node {
-                                    width: Val::Percent(92.0),
-                                    max_height: Val::Percent(84.0),
-                                    aspect_ratio: Some(16.0 / 9.0),
-                                    border: UiRect::all(Val::Px(1.0)),
+                                    width: Val::Px(276.0),
+                                    height: Val::Px(155.0),
                                     ..default()
                                 },
-                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                            ));
-                            lb.spawn(Node {
-                                flex_direction: FlexDirection::Row,
-                                column_gap: Val::Px(12.0),
-                                ..default()
-                            })
-                            .with_children(|bar| {
-                                for (action, label) in [
-                                    (
-                                        ScreenshotsAction::PrevPreview,
-                                        t("menu.screenshots.prev", "< Prev"),
-                                    ),
-                                    (
-                                        ScreenshotsAction::NextPreview,
-                                        t("menu.screenshots.next", "Next >"),
-                                    ),
-                                    (
-                                        ScreenshotsAction::DeletePreview,
-                                        t("menu.screenshots.delete", "Delete"),
-                                    ),
-                                    (
-                                        ScreenshotsAction::ClosePreview,
-                                        t("common.close", "Close"),
-                                    ),
-                                ] {
-                                    bar.spawn((
+                                ZIndex(2),
+                            ))
+                            .with_children(|thumb_wrap| {
+                                thumb_wrap.spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    ScreenshotsAction::OpenPreview(idx),
+                                    ImageNode::new(thumb),
+                                    Node {
+                                        width: Val::Percent(100.0),
+                                        height: Val::Percent(100.0),
+                                        ..default()
+                                    },
+                                ));
+
+                                // Top-left Select checkbox (chamfered square)
+                                let cb_idle = if is_selected {
+                                    kit.button_square_accent.clone()
+                                } else {
+                                    kit.button_square_idle.clone()
+                                };
+                                thumb_wrap
+                                    .spawn((
                                         Button,
                                         Hovered::default(),
-                                        action,
-                                        ThemedButton::default(),
+                                        ScreenshotsAction::ToggleSelect(idx),
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: Some(cb_idle.clone()),
+                                            hover_tex: kit.button_square_hover.clone(),
+                                            active: is_selected,
+                                            idle_text: palette::TEXT_SILVER_BRIGHT,
+                                            hover_text: Color::WHITE,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
                                         Node {
-                                            height: Val::Px(36.0),
-                                            padding: UiRect::axes(Val::Px(16.0), Val::Px(6.0)),
-                                            border: UiRect::all(Val::Px(1.5)),
-                                            border_radius: BorderRadius::all(Val::Px(4.0)),
+                                            position_type: PositionType::Absolute,
+                                            top: Val::Px(6.0),
+                                            left: Val::Px(6.0),
+                                            width: Val::Px(28.0),
+                                            height: Val::Px(28.0),
                                             justify_content: JustifyContent::Center,
                                             align_items: AlignItems::Center,
                                             ..default()
                                         },
-                                        BackgroundColor(palette::BTN_NORMAL_BG),
-                                        BorderColor::all(palette::BTN_NORMAL_BORDER),
                                     ))
-                                    .with_children(|b| {
-                                        b.spawn((
-                                            Text::new(label),
-                                            make_font(14.0),
-                                            TextColor(palette::TEXT_PRIMARY),
+                                    .with_children(|cb| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            cb,
+                                            cb_idle,
+                                            BorderRect::all(12.0),
+                                            Color::WHITE,
+                                            true,
+                                        );
+                                        if is_selected {
+                                            cb.spawn((
+                                                bevy::picking::Pickable::IGNORE,
+                                                ImageNode::new(kit.icon_check.clone()),
+                                                Node {
+                                                    width: Val::Px(16.0),
+                                                    height: Val::Px(16.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(2),
+                                            ));
+                                        }
+                                    });
+
+                                // Top-right individual quick-delete button (chamfered bronze-accent square, crimson on hover)
+                                thumb_wrap
+                                    .spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        ScreenshotsAction::DeleteSingle(idx),
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: Some(kit.button_square_accent.clone()),
+                                            hover_tex: kit.button_square_hover.clone(),
+                                            active: false,
+                                            idle_text: palette::TEXT_SILVER_BRIGHT,
+                                            hover_text: Color::WHITE,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
+                                        Node {
+                                            position_type: PositionType::Absolute,
+                                            top: Val::Px(6.0),
+                                            right: Val::Px(6.0),
+                                            width: Val::Px(28.0),
+                                            height: Val::Px(28.0),
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|del| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            del,
+                                            kit.button_square_accent.clone(),
+                                            BorderRect::all(12.0),
+                                            Color::WHITE,
+                                            true,
+                                        );
+                                        del.spawn((
+                                            bevy::picking::Pickable::IGNORE,
+                                            crate::menu::theme::FantasyButtonText,
+                                            Text::new("X"),
+                                            make_font(13.0),
+                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                            text_shadow_default(),
+                                            ZIndex(2),
                                         ));
                                     });
-                                }
                             });
+
+                            card.spawn((
+                                Text::new(fname),
+                                make_font(12.0),
+                                TextColor(palette::TEXT_MUTED),
+                                ZIndex(2),
+                            ));
                         });
                     }
                 });
+            }
+
+            // Large clean Lightbox preview overlay (cleanly below cursor)
+            if let Some(sel) = state.preview_idx
+                && let Some(path) = state.files.get(sel)
+            {
+                let full_img = state
+                    .full_preview_handle
+                    .clone()
+                    .or_else(|| state.thumbnails.get(sel).cloned())
+                    .unwrap_or_default();
+                let fname = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("screenshot.png")
+                    .to_string();
+
+                root.spawn((
+                    ScreenshotsLightboxRoot,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        top: Val::Px(0.0),
+                        left: Val::Px(0.0),
+                        right: Val::Px(0.0),
+                        bottom: Val::Px(0.0),
+                        flex_direction: FlexDirection::Column,
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        padding: UiRect::all(Val::Px(16.0)),
+                        row_gap: Val::Px(12.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.02, 0.015, 0.025, 0.96)),
+                    ZIndex(60),
+                ))
+                .with_children(|lb| {
+                    lb.spawn((
+                        Text::new(format!("{}  ({}/{})", fname, sel + 1, count)),
+                        make_font(17.0),
+                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                        text_shadow_default(),
+                    ));
+                    lb.spawn((
+                        ImageNode::new(full_img),
+                        Node {
+                            width: Val::Percent(92.0),
+                            max_height: Val::Percent(82.0),
+                            aspect_ratio: Some(16.0 / 9.0),
+                            border: UiRect::all(Val::Px(1.5)),
+                            ..default()
+                        },
+                        BorderColor::all(palette::PANEL_BORDER),
+                    ));
+                    lb.spawn(Node {
+                        flex_direction: FlexDirection::Row,
+                        column_gap: Val::Px(12.0),
+                        ..default()
+                    })
+                    .with_children(|bar| {
+                        for (action, label, is_danger) in [
+                            (
+                                ScreenshotsAction::PrevPreview,
+                                t("menu.screenshots.prev", "< Prev"),
+                                false,
+                            ),
+                            (
+                                ScreenshotsAction::NextPreview,
+                                t("menu.screenshots.next", "Next >"),
+                                false,
+                            ),
+                            (
+                                ScreenshotsAction::DeletePreview,
+                                t("menu.screenshots.delete", "Delete"),
+                                true,
+                            ),
+                            (
+                                ScreenshotsAction::ClosePreview,
+                                t("common.close", "Close"),
+                                false,
+                            ),
+                        ] {
+                            let idle_tex = if is_danger {
+                                kit.button_accent.clone()
+                            } else {
+                                kit.button_idle.clone()
+                            };
+                            bar.spawn((
+                                Button,
+                                Hovered::default(),
+                                action,
+                                crate::menu::theme::FantasyButtonStyle {
+                                    idle_tex: Some(idle_tex.clone()),
+                                    hover_tex: kit.hover_frame.clone(),
+                                    active: false,
+                                    idle_text: palette::TEXT_SILVER_BRIGHT,
+                                    hover_text: Color::WHITE,
+                                    pressed_text: palette::TEXT_ACCENT,
+                                },
+                                Node {
+                                    position_type: PositionType::Relative,
+                                    height: Val::Px(40.0),
+                                    padding: UiRect::axes(Val::Px(22.0), Val::Px(6.0)),
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|b| {
+                                crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                    b,
+                                    idle_tex,
+                                    BorderRect::axes(24.0, 12.0),
+                                    Color::WHITE,
+                                    true,
+                                );
+                                b.spawn((
+                                    bevy::picking::Pickable::IGNORE,
+                                    crate::menu::theme::FantasyButtonText,
+                                    Text::new(label),
+                                    make_font(15.0),
+                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                    text_shadow_default(),
+                                    ZIndex(2),
+                                ));
+                            });
+                        }
+                    });
+                });
+            }
         });
 }
 
