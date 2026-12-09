@@ -73,14 +73,14 @@ impl DebugHudSettings {
                 self.prev_mode = DebugHudMode::Extended;
             }
             DebugHudMode::Extended => {
-                self.mode = DebugHudMode::Minimal;
-                self.prev_mode = DebugHudMode::Minimal;
+                self.mode = DebugHudMode::FpsOnly;
+                self.prev_mode = DebugHudMode::FpsOnly;
             }
             DebugHudMode::Hidden => {
                 self.mode = if self.prev_mode != DebugHudMode::Hidden {
                     self.prev_mode
                 } else {
-                    DebugHudMode::Minimal
+                    DebugHudMode::FpsOnly
                 };
             }
         }
@@ -122,19 +122,28 @@ fn spawn_dev_stats(mut commands: Commands, app_font: Option<Res<super::AppFont>>
             font_size: FontSize::Px(16.0),
             ..default()
         },
-        TextColor(Color::WHITE),
+        TextColor(Color::srgb(0.90, 0.91, 0.94)),
         super::text_shadow_default(),
         Node {
             position_type: PositionType::Absolute,
             top: px(12),
             left: px(12),
-            padding: UiRect::axes(px(8), px(6)),
-            border: UiRect::all(px(1)),
-            border_radius: BorderRadius::all(px(4.0)),
+            padding: UiRect::axes(px(10.0), px(6.0)),
+            border: UiRect {
+                left: px(2.0),
+                right: px(1.0),
+                top: px(1.0),
+                bottom: px(1.0),
+            },
             ..default()
         },
-        BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.12)),
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.55)),
+        BorderColor {
+            left: Color::srgba(0.62, 0.12, 0.16, 0.90),
+            right: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            top: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
+        },
+        BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.78)),
         ZIndex(200),
         Visibility::Visible,
         DevStatsText,
@@ -144,6 +153,7 @@ fn spawn_dev_stats(mut commands: Commands, app_font: Option<Res<super::AppFont>>
 fn handle_debug_hud_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     mut settings: ResMut<DebugHudSettings>,
+    mut local_config: Option<ResMut<super::LocalConfig>>,
 ) {
     let shift_held = keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
 
@@ -152,6 +162,12 @@ fn handle_debug_hud_input(
             settings.toggle_hidden();
         } else {
             settings.toggle_mode();
+        }
+        if let Some(ref mut cfg) = local_config
+            && cfg.fps_hud_mode != settings.mode
+        {
+            cfg.fps_hud_mode = settings.mode;
+            let _ = cfg.save();
         }
     }
 }
@@ -263,13 +279,23 @@ fn update_dev_stats(
 
     match mode {
         DebugHudMode::FpsOnly => {
-            *bg_color = BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.50));
-            *border_color = BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.14));
-            text.0 = format!("FPS: {fps:.0}");
+            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.78));
+            *border_color = BorderColor {
+                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
+                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            };
+            text.0 = format!("FPS: {fps:.0} ({frame_time:.2} ms)");
         }
         DebugHudMode::Minimal => {
-            *bg_color = BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.55));
-            *border_color = BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.10));
+            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.78));
+            *border_color = BorderColor {
+                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
+                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            };
 
             let loaded_chunks = world.iter_chunks().count();
             let mesh_vertices = chunk_meshes.total_vertices();
@@ -302,8 +328,13 @@ fn update_dev_stats(
             );
         }
         DebugHudMode::Extended => {
-            *bg_color = BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.72));
-            *border_color = BorderColor::all(Color::srgba(1.0, 1.0, 1.0, 0.18));
+            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.86));
+            *border_color = BorderColor {
+                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
+                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
+                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            };
 
             let loaded_chunks = world.iter_chunks().count();
             let meshed_chunks = chunk_meshes.len();
@@ -371,15 +402,14 @@ fn update_dev_stats(
             };
 
             let biome_text = if let Some(ref generator) = terrain_generator {
-                let col = generator.sample_column(player_voxel.x, player_voxel.z);
-                let climate = generator.climate.sample(
-                    player_voxel.x as f32,
-                    player_voxel.z as f32,
+                let (_, biome, _, climate) = generator.laboratory_map.sample_column_data(
+                    player_voxel.x,
+                    player_voxel.z,
                     generator.seed,
                 );
                 format!(
                     "{} (Cont: {:.2}, Temp: {:.2}, Hum: {:.2})",
-                    col.biome.name(),
+                    biome.name(),
                     climate.continentalness,
                     climate.temperature,
                     climate.humidity,

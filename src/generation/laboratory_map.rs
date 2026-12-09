@@ -786,7 +786,7 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn laboratory_map_contains_all_78_biomes() {
+    fn laboratory_map_contains_all_26_biomes() {
         let mut seen = HashSet::new();
         for slice in TERRESTRIAL_SLICES {
             for b in slice {

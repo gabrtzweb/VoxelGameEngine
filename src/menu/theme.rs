@@ -149,39 +149,39 @@ impl DarkFantasyUiKit {
     pub fn load(asset_server: &AssetServer) -> Self {
         Self {
             banner_edge_left: asset_server
-                .load("textures/interfaces/dark_fantasy/banner_edge_left.png"),
+                .load("textures/interfaces/containers/banner_edge_left.png"),
             banner_edge_right: asset_server
-                .load("textures/interfaces/dark_fantasy/banner_edge_right.png"),
+                .load("textures/interfaces/containers/banner_edge_right.png"),
             banner_center_tile: asset_server
-                .load("textures/interfaces/dark_fantasy/banner_center_tile.png"),
-            icon_check: asset_server.load("textures/interfaces/dark_fantasy/icon_check.png"),
-            panel_9slice: asset_server.load("textures/interfaces/dark_fantasy/panel_9slice.png"),
+                .load("textures/interfaces/containers/banner_center_tile.png"),
+            icon_check: asset_server.load("textures/interfaces/icons/icon_check.png"),
+            panel_9slice: asset_server.load("textures/interfaces/containers/panel_9slice.png"),
             divider_h_left: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_h_left.png"),
+                .load("textures/interfaces/containers/divider_h_left.png"),
             divider_h_line: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_h_line.png"),
+                .load("textures/interfaces/containers/divider_h_line.png"),
             divider_h_center: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_h_center.png"),
+                .load("textures/interfaces/containers/divider_h_center.png"),
             divider_h_right: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_h_right.png"),
-            divider_v_top: asset_server.load("textures/interfaces/dark_fantasy/divider_v_top.png"),
+                .load("textures/interfaces/containers/divider_h_right.png"),
+            divider_v_top: asset_server.load("textures/interfaces/containers/divider_v_top.png"),
             divider_v_line: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_v_line.png"),
+                .load("textures/interfaces/containers/divider_v_line.png"),
             divider_v_center: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_v_center.png"),
+                .load("textures/interfaces/containers/divider_v_center.png"),
             divider_v_bottom: asset_server
-                .load("textures/interfaces/dark_fantasy/divider_v_bottom.png"),
-            hover_frame: asset_server.load("textures/interfaces/dark_fantasy/menu_hover_frame.png"),
+                .load("textures/interfaces/containers/divider_v_bottom.png"),
+            hover_frame: asset_server.load("textures/interfaces/containers/menu_hover_frame.png"),
             button_idle: asset_server
-                .load("textures/interfaces/dark_fantasy/button_idle_frame.png"),
+                .load("textures/interfaces/containers/button_idle_frame.png"),
             button_accent: asset_server
-                .load("textures/interfaces/dark_fantasy/button_accent_idle.png"),
+                .load("textures/interfaces/containers/button_accent_idle.png"),
             button_square_idle: asset_server
-                .load("textures/interfaces/dark_fantasy/button_square_idle.png"),
+                .load("textures/interfaces/containers/button_square_idle.png"),
             button_square_hover: asset_server
-                .load("textures/interfaces/dark_fantasy/button_square_hover.png"),
+                .load("textures/interfaces/containers/button_square_hover.png"),
             button_square_accent: asset_server
-                .load("textures/interfaces/dark_fantasy/button_square_accent.png"),
+                .load("textures/interfaces/containers/button_square_accent.png"),
         }
     }
 }
@@ -430,7 +430,7 @@ fn spawn_divider_h_inner(
             bevy::picking::Pickable::IGNORE,
             Node {
                 width,
-                height: px(26.0),
+                height: px(25.0),
                 margin,
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
@@ -457,7 +457,7 @@ fn spawn_divider_h_inner(
                 kit.divider_h_left.clone(),
                 Node {
                     width: px(24.0),
-                    height: px(26.0),
+                    height: px(25.0),
                     flex_shrink: 0.0,
                     ..default()
                 },
@@ -467,15 +467,15 @@ fn spawn_divider_h_inner(
                 Node {
                     flex_grow: 1.0,
                     min_width: px(4.0),
-                    height: px(26.0),
+                    height: px(25.0),
                     ..default()
                 },
             );
             spawn_seg(
                 kit.divider_h_center.clone(),
                 Node {
-                    width: px(56.0),
-                    height: px(26.0),
+                    width: px(57.0),
+                    height: px(25.0),
                     flex_shrink: 0.0,
                     ..default()
                 },
@@ -485,7 +485,7 @@ fn spawn_divider_h_inner(
                 Node {
                     flex_grow: 1.0,
                     min_width: px(4.0),
-                    height: px(26.0),
+                    height: px(25.0),
                     ..default()
                 },
             );
@@ -493,7 +493,7 @@ fn spawn_divider_h_inner(
                 kit.divider_h_right.clone(),
                 Node {
                     width: px(24.0),
-                    height: px(26.0),
+                    height: px(25.0),
                     flex_shrink: 0.0,
                     ..default()
                 },
@@ -512,7 +512,7 @@ pub fn spawn_divider_v(
         .spawn((
             bevy::picking::Pickable::IGNORE,
             Node {
-                width: px(12.0),
+                width: px(11.0),
                 height,
                 margin,
                 align_self: AlignSelf::Center,
@@ -529,7 +529,7 @@ pub fn spawn_divider_v(
                 (
                     kit.divider_v_top.clone(),
                     Node {
-                        width: px(12.0),
+                        width: px(11.0),
                         height: px(20.0),
                         flex_shrink: 0.0,
                         ..default()
@@ -538,7 +538,7 @@ pub fn spawn_divider_v(
                 (
                     kit.divider_v_line.clone(),
                     Node {
-                        width: px(12.0),
+                        width: px(11.0),
                         flex_grow: 1.0,
                         min_height: px(4.0),
                         ..default()
@@ -547,8 +547,8 @@ pub fn spawn_divider_v(
                 (
                     kit.divider_v_center.clone(),
                     Node {
-                        width: px(12.0),
-                        height: px(32.0),
+                        width: px(11.0),
+                        height: px(33.0),
                         flex_shrink: 0.0,
                         ..default()
                     },
@@ -556,7 +556,7 @@ pub fn spawn_divider_v(
                 (
                     kit.divider_v_line.clone(),
                     Node {
-                        width: px(12.0),
+                        width: px(11.0),
                         flex_grow: 1.0,
                         min_height: px(4.0),
                         ..default()
@@ -565,7 +565,7 @@ pub fn spawn_divider_v(
                 (
                     kit.divider_v_bottom.clone(),
                     Node {
-                        width: px(12.0),
+                        width: px(11.0),
                         height: px(20.0),
                         flex_shrink: 0.0,
                         ..default()

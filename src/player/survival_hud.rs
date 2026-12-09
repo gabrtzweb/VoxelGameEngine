@@ -2,9 +2,10 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy::{
     asset::RenderAssetUsages,
+    camera::{ClearColorConfig, RenderTarget, visibility::RenderLayers},
     picking::Pickable,
     prelude::*,
-    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages},
 };
 
 use crate::{
@@ -19,24 +20,61 @@ use super::{
 };
 
 const RING_TEX_SIZE: u32 = 64;
-const BASE_RING_DISPLAY_SIZE: f32 = 60.0;
+const BASE_RING_DISPLAY_SIZE: f32 = 62.0;
 const BASE_RING_ICON_SIZE: f32 = 28.0;
-const BASE_HEALTH_WIDTH: f32 = 360.0;
-const BASE_HEALTH_HEIGHT: f32 = 28.0;
-const BASE_STAMINA_WIDTH: f32 = 316.0;
+const BASE_PORTRAIT_SIZE: f32 = 148.0;
+const BASE_PORTRAIT_INNER: f32 = 120.0;
+const BASE_STATUS_SQ_SIZE: f32 = 34.0;
+const BASE_HEALTH_WIDTH: f32 = 340.0;
+const BASE_HEALTH_HEIGHT: f32 = 24.0;
+const BASE_MANA_WIDTH: f32 = 280.0;
+const BASE_MANA_HEIGHT: f32 = 20.0;
+const BASE_STAMINA_WIDTH: f32 = 360.0;
 const BASE_STAMINA_HEIGHT: f32 = 20.0;
-const BASE_CLIMATE_BADGE_SIZE: f32 = 38.0;
-const BASE_CLIMATE_ICON_SIZE: f32 = 22.0;
-const BASE_HUD_LEFT: f32 = 36.0;
-// Hotbar vertical center sits at (270 - 236) * 4 = 136px from bottom;
-// Health (28) + gap (10) + Stamina (20) = 58px -> Stamina bottom at 107px;
-// Climate row below Stamina adds gap (10) + badge (38) = 48px -> root bottom = 59px.
-const BASE_HUD_BOTTOM: f32 = 59.0;
+const BASE_CLIMATE_BADGE_SIZE: f32 = 44.0;
+const BASE_CLIMATE_ICON_SIZE: f32 = 25.0;
+const BASE_HUD_LEFT: f32 = 24.0;
+const BASE_HUD_RIGHT: f32 = 24.0;
+const BASE_HUD_BOTTOM: f32 = 18.0;
+
+#[derive(Resource, Debug, Clone)]
+pub struct PlayerExperience {
+    pub level: u32,
+    pub xp: u32,
+    pub xp_to_next: u32,
+}
+
+impl Default for PlayerExperience {
+    fn default() -> Self {
+        Self {
+            level: 1,
+            xp: 0,
+            xp_to_next: 100,
+        }
+    }
+}
+
+#[derive(Resource)]
+struct PortraitPreviewState {
+    skin_tex: Handle<Image>,
+    frames_remaining: u8,
+}
+
+#[derive(Component)]
+struct PortraitCamera;
+
+#[derive(Component)]
+struct PortraitHeadMesh;
+
+#[derive(Component)]
+struct PortraitTorsoMesh;
 
 #[derive(Resource, Debug, Clone)]
 pub struct PlayerVitals {
     pub health: f32,
     pub max_health: f32,
+    pub mana: f32,
+    pub max_mana: f32,
     pub stamina: f32,
     pub max_stamina: f32,
     pub stamina_regen_delay: f32,
@@ -61,6 +99,8 @@ impl Default for PlayerVitals {
         Self {
             health: 100.0,
             max_health: 100.0,
+            mana: 100.0,
+            max_mana: 100.0,
             stamina: 100.0,
             max_stamina: 100.0,
             stamina_regen_delay: 0.0,
@@ -120,6 +160,18 @@ const TOAST_TOTAL_SECS: f32 = TOAST_HOLD_SECS + TOAST_FADE_SECS;
 struct SurvivalHudRoot;
 
 #[derive(Component)]
+struct SurvivalStatusRightRoot;
+
+#[derive(Component)]
+struct HudPortraitBox;
+
+#[derive(Component)]
+struct HudPortraitViewport;
+
+#[derive(Component)]
+struct HudStatusSquare;
+
+#[derive(Component)]
 struct HudRingColumn;
 
 #[derive(Component)]
@@ -132,6 +184,9 @@ struct HudRingIcon;
 struct HudHealthTrack;
 
 #[derive(Component)]
+struct HudManaTrack;
+
+#[derive(Component)]
 struct HudStaminaTrack;
 
 #[derive(Component)]
@@ -139,6 +194,12 @@ struct HealthBarFill;
 
 #[derive(Component)]
 struct HealthBarText;
+
+#[derive(Component)]
+struct ManaBarFill;
+
+#[derive(Component)]
+struct ManaBarText;
 
 #[derive(Component)]
 struct StaminaBarFill;
@@ -193,11 +254,13 @@ pub struct SurvivalHudPlugin;
 impl Plugin for SurvivalHudPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PlayerVitals>()
+            .init_resource::<PlayerExperience>()
             .init_resource::<GameModeToastState>()
             .add_systems(Startup, spawn_survival_hud_and_toast)
             .add_systems(
                 Update,
                 (
+                    sync_hud_portrait_3d,
                     sync_vitals_with_subrace_and_movement,
                     update_player_temperature,
                     sync_survival_hud_scale,
@@ -330,12 +393,138 @@ fn spawn_ring_node(
         });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_survival_hud_and_toast(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     app_font: Option<Res<AppFont>>,
+    selected_subrace: Option<Res<SelectedSubrace>>,
+    appearance: Option<Res<super::CharacterAppearance>>,
 ) {
+    let subrace = selected_subrace.map_or(super::CharacterSubrace::default(), |s| s.0);
+    let app = appearance.map_or_else(super::CharacterAppearance::default, |a| a.clone());
+
+    // Isolated 3D Head Portrait Camera + RenderTarget on RenderLayers::layer(8)
+    let port_size = Extent3d {
+        width: 128,
+        height: 128,
+        depth_or_array_layers: 1,
+    };
+    let mut portrait_img = Image {
+        data: Some(vec![0u8; (port_size.width * port_size.height * 4) as usize]),
+        ..default()
+    };
+    portrait_img.texture_descriptor.size = port_size;
+    portrait_img.texture_descriptor.dimension = TextureDimension::D2;
+    portrait_img.texture_descriptor.format = TextureFormat::Bgra8UnormSrgb;
+    portrait_img.texture_descriptor.usage =
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
+    let portrait_handle = images.add(portrait_img);
+
+    let portrait_skin_handle =
+        images.add(super::appearance::compose_character_skin_image(&app, subrace));
+    let portrait_mat = materials.add(StandardMaterial {
+        base_color: Color::WHITE,
+        base_color_texture: Some(portrait_skin_handle.clone()),
+        perceptual_roughness: 0.85,
+        reflectance: 0.15,
+        cull_mode: None,
+        ..default()
+    });
+    let px_scale = super::model::PIXEL_SCALE;
+    let portrait_layer = RenderLayers::layer(8);
+
+    commands.spawn((
+        PortraitCamera,
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: 36.0f32.to_radians(),
+            ..default()
+        }),
+        Camera {
+            order: -3,
+            is_active: true,
+            clear_color: ClearColorConfig::Custom(Color::srgba(0.05, 0.04, 0.07, 1.0)),
+            ..default()
+        },
+        RenderTarget::Image(portrait_handle.clone().into()),
+        Transform::from_xyz(0.0, 16.0 * px_scale, 27.5 * px_scale)
+            .looking_at(Vec3::new(0.0, 14.8 * px_scale, 0.0), Vec3::Y),
+        portrait_layer.clone(),
+    ));
+    commands.spawn((
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.95, 0.88),
+            illuminance: 14_500.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(3.0, 5.0, 3.5).looking_at(Vec3::ZERO, Vec3::Y),
+        portrait_layer.clone(),
+    ));
+    commands.spawn((
+        PointLight {
+            color: Color::srgb(0.60, 0.75, 1.0),
+            intensity: 34_000.0,
+            range: 10.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(-3.0, 2.5, -2.0),
+        portrait_layer.clone(),
+    ));
+    commands
+        .spawn((
+            Transform::from_rotation(Quat::from_rotation_y(0.45)),
+            Visibility::Visible,
+            portrait_layer.clone(),
+        ))
+        .with_children(|rig| {
+            rig.spawn((
+                PortraitHeadMesh,
+                Mesh3d(meshes.add(super::model::build_head_mesh(
+                    subrace.rig_race(),
+                    app.hair_style,
+                    app.beard_style,
+                ))),
+                MeshMaterial3d(portrait_mat.clone()),
+                Transform::from_translation(Vec3::new(0.0, 12.0 * px_scale, 0.0)),
+                portrait_layer.clone(),
+            ));
+            rig.spawn((
+                PortraitTorsoMesh,
+                Mesh3d(meshes.add(super::model::build_torso_mesh(
+                    subrace.rig_race(),
+                    app.gender,
+                ))),
+                MeshMaterial3d(portrait_mat.clone()),
+                Transform::from_translation(Vec3::ZERO),
+                portrait_layer.clone(),
+            ));
+            rig.spawn((
+                Mesh3d(meshes.add(super::model::build_left_arm_mesh())),
+                MeshMaterial3d(portrait_mat.clone()),
+                Transform::from_translation(Vec3::new(6.0 * px_scale, 12.0 * px_scale, 0.0))
+                    .with_rotation(Quat::from_rotation_z(0.06)),
+                portrait_layer.clone(),
+            ));
+            rig.spawn((
+                Mesh3d(meshes.add(super::model::build_right_arm_mesh())),
+                MeshMaterial3d(portrait_mat),
+                Transform::from_translation(Vec3::new(-6.0 * px_scale, 12.0 * px_scale, 0.0))
+                    .with_rotation(Quat::from_rotation_z(-0.06)),
+                portrait_layer,
+            ));
+        });
+
+    commands.insert_resource(PortraitPreviewState {
+        skin_tex: portrait_skin_handle,
+        frames_remaining: 4,
+    });
+
     let font_handle = app_font.as_ref().map(|f| f.source());
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -372,8 +561,14 @@ fn spawn_survival_hud_and_toast(
         asset_server.load("textures/interfaces/icons/hud/hud_temp_neutral.png");
     let heat_icon: Handle<Image> =
         asset_server.load("textures/interfaces/icons/hud/hud_temp_heat.png");
+    let bar_frame_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/bar_frame_attached_9slice.png");
+    let portrait_frame_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/portrait_frame.png");
+    let status_sq_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/status_square_slot.png");
 
-    // 1. Bottom-Left Floating Survival Vitals HUD (no container background, aligned with Hotbar & scaled with gui_scale)
+    // 1. Bottom-Left Dark Fantasy Unit Frame: [3 Small Squares] + [Taller 3D Bust Portrait] + [3 Flat-Left Attached Bars]
     commands
         .spawn((
             SurvivalHudRoot,
@@ -383,268 +578,452 @@ fn spawn_survival_hud_and_toast(
                 left: px(BASE_HUD_LEFT),
                 bottom: px(BASE_HUD_BOTTOM),
                 display: Display::Flex,
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::FlexStart,
-                row_gap: px(8.0),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::FlexEnd,
                 ..default()
             },
             Visibility::Hidden,
             ZIndex(90),
         ))
         .with_children(|root| {
-            // Vertical column of circular progress rings above Health (space to the right reserved for buff text)
+            // 3 Small Stacked Status Squares on the far left
             root.spawn((
-                HudRingColumn,
+                Pickable::IGNORE,
+                Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: px(4.0),
+                    margin: UiRect {
+                        right: px(4.0),
+                        bottom: px(4.0),
+                        ..default()
+                    },
+                    ..default()
+                },
+            ))
+            .with_children(|sq_col| {
+                for _ in 0..3 {
+                    sq_col.spawn((
+                        HudStatusSquare,
+                        Pickable::IGNORE,
+                        ImageNode::new(status_sq_tex.clone()),
+                        Node {
+                            width: px(BASE_STATUS_SQ_SIZE),
+                            height: px(BASE_STATUS_SQ_SIZE),
+                            ..default()
+                        },
+                    ));
+                }
+            });
+
+            // Tall Ornate Gothic Portrait Frame + Live 3D Player Bust Viewport (draws in front of bars' left edge)
+            root.spawn((
+                HudPortraitBox,
+                Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Relative,
+                    width: px(BASE_PORTRAIT_SIZE),
+                    height: px(BASE_PORTRAIT_SIZE),
+                    flex_shrink: 0.0,
+                    display: Display::Flex,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                ZIndex(6),
+            ))
+            .with_children(|portrait| {
+                portrait.spawn((
+                    HudPortraitViewport,
+                    Pickable::IGNORE,
+                    ImageNode::new(portrait_handle),
+                    Node {
+                        width: px(BASE_PORTRAIT_INNER),
+                        height: px(BASE_PORTRAIT_INNER),
+                        ..default()
+                    },
+                    ZIndex(1),
+                ));
+                portrait.spawn((
+                    Pickable::IGNORE,
+                    ImageNode::new(portrait_frame_tex),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0.0),
+                        top: px(0.0),
+                        width: percent(100.0),
+                        height: percent(100.0),
+                        ..default()
+                    },
+                    ZIndex(5),
+                ));
+            });
+
+            // Tightly-Stacked Attached Bars emerging from the Portrait's lower right side
+            root.spawn((
                 Pickable::IGNORE,
                 Node {
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::FlexStart,
-                    row_gap: px(7.0),
-                    margin: UiRect::bottom(px(2.0)),
-                    ..default()
-                },
-            ))
-            .with_children(|col| {
-                // Dynamic Oxygen Ring (top of column, visible only when submerged / recovering)
-                col.spawn((
-                    OxygenRingContainer,
-                    Pickable::IGNORE,
-                    Node {
-                        display: Display::None,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
+                    row_gap: px(3.0),
+                    margin: UiRect {
+                        left: px(-8.0),
+                        bottom: px(8.0),
                         ..default()
                     },
-                ))
-                .with_children(|row| {
-                    spawn_ring_node(row, oxy_ring, oxy_icon);
-                });
-
-                spawn_ring_node(col, hunger_ring, hunger_icon);
-                spawn_ring_node(col, thirst_ring, thirst_icon);
-            });
-
-            // Health Bar Row (larger, crisp floating bar)
-            root.spawn((
-                Pickable::IGNORE,
-                Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(10.0),
                     ..default()
                 },
+                ZIndex(2),
             ))
-            .with_children(|row| {
-                row.spawn((
-                    HudHealthTrack,
-                    Pickable::IGNORE,
-                    Node {
-                        width: px(BASE_HEALTH_WIDTH),
-                        height: px(BASE_HEALTH_HEIGHT),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(4.0)),
-                        overflow: Overflow::clip(),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.82)),
-                    BorderColor::all(Color::srgba(0.34, 0.14, 0.16, 0.90)),
-                ))
-                .with_children(|bar| {
-                    bar.spawn((
-                        HealthBarFill,
-                        Pickable::IGNORE,
-                        Node {
-                            width: percent(100.0),
-                            height: percent(100.0),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgb(0.80, 0.20, 0.24)),
-                    ));
-                });
-
-                row.spawn((
-                    HealthBarText,
-                    Pickable::IGNORE,
-                    Text::new("100 / 100"),
-                    make_font(14.0),
-                    TextColor(palette::TEXT_PRIMARY),
-                    text_shadow_default(),
-                ));
-            });
-
-            // Stamina Bar Row
-            root.spawn((
-                Pickable::IGNORE,
-                Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(10.0),
-                    ..default()
-                },
-            ))
-            .with_children(|row| {
-                row.spawn((
-                    HudStaminaTrack,
-                    Pickable::IGNORE,
-                    Node {
-                        width: px(BASE_STAMINA_WIDTH),
-                        height: px(BASE_STAMINA_HEIGHT),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(3.5)),
-                        overflow: Overflow::clip(),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.82)),
-                    BorderColor::all(Color::srgba(0.42, 0.34, 0.14, 0.90)),
-                ))
-                .with_children(|bar| {
-                    bar.spawn((
-                        StaminaBarFill,
-                        Pickable::IGNORE,
-                        Node {
-                            width: percent(100.0),
-                            height: percent(100.0),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgb(0.92, 0.74, 0.22)),
-                    ));
-                });
-
-                row.spawn((
-                    StaminaBarText,
-                    Pickable::IGNORE,
-                    Text::new("100 / 100"),
-                    make_font(12.5),
-                    TextColor(palette::TEXT_MUTED),
-                    text_shadow_default(),
-                ));
-            });
-
-            // Climate State Badges Row (Cold / Neutral / Heat) below Stamina
-            root.spawn((
-                HudClimateRow,
-                Pickable::IGNORE,
-                Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(10.0),
-                    ..default()
-                },
-            ))
-            .with_children(|row| {
-                for (kind, icon_handle) in [
-                    (ClimateBadgeKind::Cold, cold_icon),
-                    (ClimateBadgeKind::Neutral, neutral_icon),
-                    (ClimateBadgeKind::Heat, heat_icon),
-                ] {
-                    row.spawn((
-                        HudClimateBadge(kind),
-                        Pickable::IGNORE,
-                        Node {
-                            width: px(BASE_CLIMATE_BADGE_SIZE),
-                            height: px(BASE_CLIMATE_BADGE_SIZE),
-                            border: UiRect::all(px(2.0)),
-                            border_radius: BorderRadius::all(px(BASE_CLIMATE_BADGE_SIZE * 0.5)),
-                            display: Display::Flex,
-                            justify_content: JustifyContent::Center,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.58)),
-                        BorderColor::all(Color::srgba(0.22, 0.25, 0.32, 0.55)),
-                    ))
-                    .with_children(|badge| {
-                        badge.spawn((
-                            HudClimateIcon(kind),
+            .with_children(|bars_col| {
+                // Helper closure for Dark Fantasy flat-left attached resource bars
+                let spawn_gothic_bar = |parent: &mut ChildSpawnerCommands,
+                                        width: f32,
+                                        height: f32,
+                                        fill_color: Color,
+                                        text_size: f32,
+                                        text_color: Color,
+                                        spawn_track: &mut dyn FnMut(&mut EntityCommands),
+                                        spawn_fill: &mut dyn FnMut(&mut EntityCommands),
+                                        spawn_text: &mut dyn FnMut(&mut EntityCommands)| {
+                    parent
+                        .spawn((
                             Pickable::IGNORE,
-                            ImageNode {
-                                image: icon_handle,
-                                color: Color::srgba(1.0, 1.0, 1.0, 0.30),
-                                ..default()
-                            },
                             Node {
-                                width: px(BASE_CLIMATE_ICON_SIZE),
-                                height: px(BASE_CLIMATE_ICON_SIZE),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Center,
+                                column_gap: px(8.0),
                                 ..default()
                             },
-                        ));
-                    });
-                }
+                        ))
+                        .with_children(|row| {
+                            let mut track = row.spawn((
+                                Pickable::IGNORE,
+                                Node {
+                                    position_type: PositionType::Relative,
+                                    width: px(width),
+                                    height: px(height),
+                                    ..default()
+                                },
+                            ));
+                            spawn_track(&mut track);
+                            track.with_children(|bar| {
+                                bar.spawn((
+                                    Pickable::IGNORE,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(2.0),
+                                        right: px(10.0),
+                                        top: px(3.0),
+                                        bottom: px(3.0),
+                                        overflow: Overflow::clip(),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba(0.05, 0.04, 0.06, 0.92)),
+                                    ZIndex(1),
+                                ))
+                                .with_children(|slot| {
+                                    let mut fill = slot.spawn((
+                                        Pickable::IGNORE,
+                                        Node {
+                                            position_type: PositionType::Relative,
+                                            width: percent(100.0),
+                                            height: percent(100.0),
+                                            ..default()
+                                        },
+                                        BackgroundColor(fill_color),
+                                    ));
+                                    spawn_fill(&mut fill);
+                                    fill.with_children(|f| {
+                                        f.spawn((
+                                            Pickable::IGNORE,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(0.0),
+                                                right: px(0.0),
+                                                top: px(0.0),
+                                                height: px(2.0),
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+                                        ));
+                                    });
+                                });
 
-                // Warmth / Rested comfort badge (shown when warmed by a lit Campfire)
-                row.spawn((
-                    HudRestedBadge,
+                                bar.spawn((
+                                    Pickable::IGNORE,
+                                    ImageNode {
+                                        image: bar_frame_tex.clone(),
+                                        image_mode: NodeImageMode::Sliced(TextureSlicer {
+                                            border: BorderRect {
+                                                min_inset: Vec2::new(4.0, 4.0),
+                                                max_inset: Vec2::new(16.0, 4.0),
+                                            },
+                                            center_scale_mode: SliceScaleMode::Stretch,
+                                            sides_scale_mode: SliceScaleMode::Stretch,
+                                            max_corner_scale: 1.0,
+                                        }),
+                                        ..default()
+                                    },
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(0.0),
+                                        right: px(0.0),
+                                        top: px(0.0),
+                                        bottom: px(0.0),
+                                        ..default()
+                                    },
+                                    ZIndex(5),
+                                ));
+                            });
+
+                            let mut label = row.spawn((
+                                Pickable::IGNORE,
+                                Text::new("100 / 100"),
+                                make_font(text_size),
+                                TextColor(text_color),
+                                text_shadow_default(),
+                            ));
+                            spawn_text(&mut label);
+                        });
+                };
+
+                // 1. Health Bar Row (Deep Blood Crimson)
+                spawn_gothic_bar(
+                    bars_col,
+                    BASE_HEALTH_WIDTH,
+                    BASE_HEALTH_HEIGHT,
+                    Color::srgb(0.76, 0.14, 0.20),
+                    14.0,
+                    palette::TEXT_PRIMARY,
+                    &mut |e| {
+                        e.insert(HudHealthTrack);
+                    },
+                    &mut |e| {
+                        e.insert(HealthBarFill);
+                    },
+                    &mut |e| {
+                        e.insert(HealthBarText);
+                    },
+                );
+
+                // 2. Mana Bar Row (Arcane Sapphire)
+                spawn_gothic_bar(
+                    bars_col,
+                    BASE_MANA_WIDTH,
+                    BASE_MANA_HEIGHT,
+                    Color::srgb(0.18, 0.44, 0.86),
+                    12.5,
+                    palette::TEXT_MUTED,
+                    &mut |e| {
+                        e.insert(HudManaTrack);
+                    },
+                    &mut |e| {
+                        e.insert(ManaBarFill);
+                    },
+                    &mut |e| {
+                        e.insert(ManaBarText);
+                    },
+                );
+
+                // 3. Stamina Bar Row (Burnished Amber Gold)
+                spawn_gothic_bar(
+                    bars_col,
+                    BASE_STAMINA_WIDTH,
+                    BASE_STAMINA_HEIGHT,
+                    Color::srgb(0.84, 0.66, 0.20),
+                    12.5,
+                    palette::TEXT_MUTED,
+                    &mut |e| {
+                        e.insert(HudStaminaTrack);
+                    },
+                    &mut |e| {
+                        e.insert(StaminaBarFill);
+                    },
+                    &mut |e| {
+                        e.insert(StaminaBarText);
+                    },
+                );
+            });
+        });
+
+    // 1B. Bottom-Right Climate, Comfort & Survival Status Cluster (aligned flush with hotbar at right edge)
+    commands
+        .spawn((
+            SurvivalStatusRightRoot,
+            Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(BASE_HUD_RIGHT),
+                bottom: px(BASE_HUD_BOTTOM),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexEnd,
+                row_gap: px(8.0),
+                ..default()
+            },
+            Visibility::Hidden,
+            ZIndex(90),
+        ))
+        .with_children(|right_root| {
+            // Top Row: Oxygen (dynamic) + Hunger + Thirst rings side by side
+            right_root
+                .spawn((
+                    HudRingColumn,
                     Pickable::IGNORE,
                     Node {
-                        display: Display::None,
+                        display: Display::Flex,
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Center,
-                        padding: UiRect::axes(px(8.0), px(4.0)),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(4.0)),
+                        column_gap: px(8.0),
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.08, 0.22, 0.14, 0.88)),
-                    BorderColor::all(Color::srgba(0.38, 0.84, 0.52, 0.90)),
                 ))
-                .with_children(|pill| {
-                    pill.spawn((
-                        HudRestedText,
-                        Pickable::IGNORE,
-                        Text::new("Rested 3:00"),
-                        make_font(11.5),
-                        TextColor(Color::srgb(0.68, 0.98, 0.76)),
-                        text_shadow_default(),
-                    ));
-                });
-
-                // 3 Enshrouded-style Active Food/Drink Buff Pills
-                for idx in 0..crate::gameplay::consumables::MAX_ACTIVE_FOOD_BUFFS {
-                    row.spawn((
-                        HudFoodBuffSlot(idx),
+                .with_children(|col| {
+                    col.spawn((
+                        OxygenRingContainer,
                         Pickable::IGNORE,
                         Node {
                             display: Display::None,
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
-                            column_gap: px(5.0),
-                            padding: UiRect::axes(px(6.0), px(3.0)),
+                            ..default()
+                        },
+                    ))
+                    .with_children(|row| {
+                        spawn_ring_node(row, oxy_ring, oxy_icon);
+                    });
+
+                    spawn_ring_node(col, hunger_ring, hunger_icon);
+                    spawn_ring_node(col, thirst_ring, thirst_icon);
+                });
+
+            // Bottom Row: Active Food Buffs + Rested Comfort + Cold/Neutral/Heat Climate badges
+            right_root
+                .spawn((
+                    HudClimateRow,
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(8.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|row| {
+                    // Active Food/Drink Buff Pills
+                    for idx in 0..crate::gameplay::consumables::MAX_ACTIVE_FOOD_BUFFS {
+                        row.spawn((
+                            HudFoodBuffSlot(idx),
+                            Pickable::IGNORE,
+                            Node {
+                                display: Display::None,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Center,
+                                column_gap: px(5.0),
+                                padding: UiRect::axes(px(6.0), px(3.0)),
+                                border: UiRect::all(px(1.5)),
+                                border_radius: BorderRadius::all(px(4.0)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(0.08, 0.09, 0.13, 0.88)),
+                            BorderColor::all(Color::srgba(0.76, 0.62, 0.28, 0.90)),
+                        ))
+                        .with_children(|pill| {
+                            pill.spawn((
+                                HudFoodBuffIcon(idx),
+                                Pickable::IGNORE,
+                                ImageNode::default(),
+                                Node {
+                                    width: px(18.0),
+                                    height: px(18.0),
+                                    ..default()
+                                },
+                            ));
+                            pill.spawn((
+                                HudFoodBuffTimer(idx),
+                                Pickable::IGNORE,
+                                Text::new("0:00"),
+                                make_font(11.0),
+                                TextColor(palette::TEXT_PRIMARY),
+                                text_shadow_default(),
+                            ));
+                        });
+                    }
+
+                    // Warmth / Rested comfort badge
+                    row.spawn((
+                        HudRestedBadge,
+                        Pickable::IGNORE,
+                        Node {
+                            display: Display::None,
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            padding: UiRect::axes(px(8.0), px(4.0)),
                             border: UiRect::all(px(1.5)),
                             border_radius: BorderRadius::all(px(4.0)),
                             ..default()
                         },
-                        BackgroundColor(Color::srgba(0.08, 0.09, 0.13, 0.88)),
-                        BorderColor::all(Color::srgba(0.76, 0.62, 0.28, 0.90)),
+                        BackgroundColor(Color::srgba(0.08, 0.22, 0.14, 0.88)),
+                        BorderColor::all(Color::srgba(0.38, 0.84, 0.52, 0.90)),
                     ))
                     .with_children(|pill| {
                         pill.spawn((
-                            HudFoodBuffIcon(idx),
+                            HudRestedText,
                             Pickable::IGNORE,
-                            ImageNode::default(),
-                            Node {
-                                width: px(18.0),
-                                height: px(18.0),
-                                ..default()
-                            },
-                        ));
-                        pill.spawn((
-                            HudFoodBuffTimer(idx),
-                            Pickable::IGNORE,
-                            Text::new("0:00"),
-                            make_font(11.0),
-                            TextColor(palette::TEXT_PRIMARY),
+                            Text::new("Rested 3:00"),
+                            make_font(11.5),
+                            TextColor(Color::srgb(0.68, 0.98, 0.76)),
                             text_shadow_default(),
                         ));
                     });
-                }
-            });
+
+                    for (kind, icon_handle) in [
+                        (ClimateBadgeKind::Cold, cold_icon),
+                        (ClimateBadgeKind::Neutral, neutral_icon),
+                        (ClimateBadgeKind::Heat, heat_icon),
+                    ] {
+                        row.spawn((
+                            HudClimateBadge(kind),
+                            Pickable::IGNORE,
+                            Node {
+                                width: px(BASE_CLIMATE_BADGE_SIZE),
+                                height: px(BASE_CLIMATE_BADGE_SIZE),
+                                border: UiRect::all(px(2.0)),
+                                border_radius: BorderRadius::all(px(BASE_CLIMATE_BADGE_SIZE * 0.5)),
+                                display: Display::Flex,
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.58)),
+                            BorderColor::all(Color::srgba(0.22, 0.25, 0.32, 0.55)),
+                        ))
+                        .with_children(|badge| {
+                            badge.spawn((
+                                HudClimateIcon(kind),
+                                Pickable::IGNORE,
+                                ImageNode {
+                                    image: icon_handle,
+                                    color: Color::srgba(1.0, 1.0, 1.0, 0.30),
+                                    ..default()
+                                },
+                                Node {
+                                    width: px(BASE_CLIMATE_ICON_SIZE),
+                                    height: px(BASE_CLIMATE_ICON_SIZE),
+                                    ..default()
+                                },
+                            ));
+                        });
+                    }
+                });
         });
 
-    // 2. Screen-Center Game Mode Switch Toast Pill (Dark Iron UI style)
+    // 2. Screen-Center Game Mode Switch Toast Pill (Dark Fantasy Obsidian/Silver/Crimson style)
     commands
         .spawn((
             GameModeToastRoot,
@@ -669,24 +1048,28 @@ fn spawn_survival_hud_and_toast(
                     GameModeToastPill,
                     Pickable::IGNORE,
                     Node {
-                        padding: UiRect::axes(px(24.0), px(12.0)),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(6.0)),
+                        padding: UiRect::axes(px(28.0), px(12.0)),
+                        border: UiRect {
+                            left: px(2.0),
+                            right: px(2.0),
+                            top: px(1.0),
+                            bottom: px(1.0),
+                        },
                         display: Display::Flex,
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.07, 0.08, 0.11, 0.0)),
-                    BorderColor::all(Color::srgba(0.28, 0.31, 0.38, 0.0)),
+                    BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.0)),
+                    BorderColor::all(Color::srgba(0.54, 0.56, 0.64, 0.0)),
                 ))
                 .with_children(|toast| {
                     toast.spawn((
                         GameModeToastText,
                         Pickable::IGNORE,
                         Text::new(""),
-                        make_font(16.0),
-                        TextColor(Color::srgba(0.92, 0.93, 0.96, 0.0)),
+                        make_font(18.0),
+                        TextColor(Color::srgba(0.95, 0.96, 0.98, 0.0)),
                         text_shadow_default(),
                     ));
                 });
@@ -776,6 +1159,8 @@ fn sync_vitals_with_subrace_and_movement(
     if !vitals.initialized {
         vitals.max_health = target_max_hp;
         vitals.health = target_max_hp;
+        vitals.max_mana = 100.0;
+        vitals.mana = 100.0;
         vitals.max_stamina = target_max_stam;
         vitals.stamina = target_max_stam;
         vitals.max_oxygen = target_max_oxy;
@@ -934,6 +1319,11 @@ fn sync_vitals_with_subrace_and_movement(
             vitals.health = (vitals.health + hp_regen * dt).min(vitals.max_health);
         }
 
+        if vitals.health > 0.0 && vitals.mana < vitals.max_mana {
+            let mana_regen = if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 };
+            vitals.mana = (vitals.mana + mana_regen * dt).min(vitals.max_mana);
+        }
+
         // 4. Death & Respawn at world spawn
         if vitals.health <= 0.0 {
             if let Some(ref mut j) = journal {
@@ -958,6 +1348,7 @@ fn sync_vitals_with_subrace_and_movement(
             vitals.max_health = attrs.max_health as f32;
             vitals.max_stamina = attrs.max_stamina as f32;
             vitals.health = vitals.max_health;
+            vitals.mana = vitals.max_mana;
             vitals.stamina = vitals.max_stamina;
             vitals.oxygen = vitals.max_oxygen;
             vitals.stamina_exhausted = false;
@@ -1131,6 +1522,60 @@ fn update_player_temperature(
     }
 }
 
+fn sync_hud_portrait_3d(
+    mut portrait: ResMut<PortraitPreviewState>,
+    selected_subrace: Option<Res<SelectedSubrace>>,
+    appearance: Option<Res<super::CharacterAppearance>>,
+    menu_state: Option<Res<State<MenuState>>>,
+    mut last_menu: Local<Option<MenuState>>,
+    mut initialized: Local<bool>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut head_q: Query<&mut Mesh3d, (With<PortraitHeadMesh>, Without<PortraitTorsoMesh>)>,
+    mut torso_q: Query<&mut Mesh3d, (With<PortraitTorsoMesh>, Without<PortraitHeadMesh>)>,
+    mut cam_q: Query<&mut Camera, With<PortraitCamera>>,
+) {
+    let cur_menu = menu_state.as_ref().map(|s| *s.get());
+    let menu_returned = cur_menu == Some(MenuState::None) && *last_menu != Some(MenuState::None);
+    *last_menu = cur_menu;
+
+    let sub_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
+    let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
+
+    if !*initialized || sub_changed || app_changed || menu_returned {
+        *initialized = true;
+        let subrace = selected_subrace.map_or(super::CharacterSubrace::default(), |s| s.0);
+        let app = appearance.map_or_else(super::CharacterAppearance::default, |a| a.clone());
+
+        if let Some(mut img) = images.get_mut(&portrait.skin_tex) {
+            img.data = Some(super::appearance::compose_character_skin_bytes(&app, subrace));
+        }
+        let next_head = super::model::build_head_mesh(
+            subrace.rig_race(),
+            app.hair_style,
+            app.beard_style,
+        );
+        for mut mesh3d in &mut head_q {
+            mesh3d.0 = meshes.add(next_head.clone());
+        }
+        let next_torso = super::model::build_torso_mesh(subrace.rig_race(), app.gender);
+        for mut mesh3d in &mut torso_q {
+            mesh3d.0 = meshes.add(next_torso.clone());
+        }
+        portrait.frames_remaining = 3;
+    }
+
+    let active = portrait.frames_remaining > 0;
+    if active {
+        portrait.frames_remaining -= 1;
+    }
+    for mut cam in &mut cam_q {
+        if cam.is_active != active {
+            cam.is_active = active;
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_survival_hud_ui(
     time: Res<Time>,
@@ -1140,37 +1585,78 @@ fn update_survival_hud_ui(
     inspector: Option<Res<InspectorInteraction>>,
     mut rings: ResMut<VitalRingTextures>,
     mut images: ResMut<Assets<Image>>,
-    mut root_q: Query<&mut Visibility, With<SurvivalHudRoot>>,
-    mut hp_fill_q: Query<
-        &mut Node,
-        (
-            With<HealthBarFill>,
-            Without<StaminaBarFill>,
-            Without<OxygenRingContainer>,
-        ),
+    mut root_q: Query<
+        &mut Visibility,
+        Or<(With<SurvivalHudRoot>, With<SurvivalStatusRightRoot>)>,
     >,
-    mut stam_fill_q: Query<
-        &mut Node,
-        (
-            With<StaminaBarFill>,
-            Without<HealthBarFill>,
-            Without<OxygenRingContainer>,
-        ),
-    >,
-    mut oxy_cont_q: Query<
-        &mut Node,
-        (
-            With<OxygenRingContainer>,
-            Without<HealthBarFill>,
-            Without<StaminaBarFill>,
-        ),
-    >,
-    mut hp_text_q: Query<&mut Text, (With<HealthBarText>, Without<StaminaBarText>)>,
-    mut stam_text_q: Query<&mut Text, (With<StaminaBarText>, Without<HealthBarText>)>,
+    (mut hp_fill_q, mut mana_fill_q, mut stam_fill_q, mut oxy_cont_q): (
+        Query<
+            &mut Node,
+            (
+                With<HealthBarFill>,
+                Without<ManaBarFill>,
+                Without<StaminaBarFill>,
+                Without<OxygenRingContainer>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<ManaBarFill>,
+                Without<HealthBarFill>,
+                Without<StaminaBarFill>,
+                Without<OxygenRingContainer>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<StaminaBarFill>,
+                Without<HealthBarFill>,
+                Without<ManaBarFill>,
+                Without<OxygenRingContainer>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<OxygenRingContainer>,
+                Without<HealthBarFill>,
+                Without<ManaBarFill>,
+                Without<StaminaBarFill>,
+            ),
+        >,
+    ),
+    (mut hp_text_q, mut mana_text_q, mut stam_text_q): (
+        Query<
+            &mut Text,
+            (
+                With<HealthBarText>,
+                Without<ManaBarText>,
+                Without<StaminaBarText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<ManaBarText>,
+                Without<HealthBarText>,
+                Without<StaminaBarText>,
+            ),
+        >,
+        Query<
+            &mut Text,
+            (
+                With<StaminaBarText>,
+                Without<HealthBarText>,
+                Without<ManaBarText>,
+            ),
+        >,
+    ),
     mut climate_badge_q: Query<(&HudClimateBadge, &mut BackgroundColor, &mut BorderColor)>,
     mut climate_icon_q: Query<(&HudClimateIcon, &mut ImageNode)>,
 ) {
-    let show = *game_mode == GameMode::Survival
+    let show = matches!(*game_mode, GameMode::Survival | GameMode::Creative)
         && !free_cam.is_some_and(|fc| fc.0)
         && menu_state.is_none_or(|s| *s.get() == MenuState::None)
         && !inspector.is_some_and(|i| i.active);
@@ -1191,11 +1677,15 @@ fn update_survival_hud_ui(
     }
 
     let hp_pct = ((vitals.health / vitals.max_health.max(1.0)) * 100.0).clamp(0.0, 100.0);
+    let mana_pct = ((vitals.mana / vitals.max_mana.max(1.0)) * 100.0).clamp(0.0, 100.0);
     let stam_pct = ((vitals.stamina / vitals.max_stamina.max(1.0)) * 100.0).clamp(0.0, 100.0);
     let oxy_pct = ((vitals.oxygen / vitals.max_oxygen.max(1.0)) * 100.0).clamp(0.0, 100.0);
 
     for mut n in &mut hp_fill_q {
         n.width = percent(hp_pct);
+    }
+    for mut n in &mut mana_fill_q {
+        n.width = percent(mana_pct);
     }
     for mut n in &mut stam_fill_q {
         n.width = percent(stam_pct);
@@ -1333,6 +1823,17 @@ fn update_survival_hud_ui(
         }
     }
 
+    let mana_str = format!(
+        "{} / {}",
+        vitals.mana.round() as u32,
+        vitals.max_mana.round() as u32
+    );
+    for mut t in &mut mana_text_q {
+        if t.0 != mana_str {
+            t.0 = mana_str.clone();
+        }
+    }
+
     let stam_str = format!(
         "{} / {}",
         vitals.stamina.round() as u32,
@@ -1458,20 +1959,36 @@ fn update_mining_progress_bar(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_game_mode_toast(
     time: Res<Time>,
     game_mode: Res<GameMode>,
     loc: Option<Res<Localization>>,
+    menu_state: Option<Res<State<MenuState>>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     mut state: ResMut<GameModeToastState>,
     mut root_q: Query<&mut Visibility, With<GameModeToastRoot>>,
     mut pill_q: Query<(&mut BackgroundColor, &mut BorderColor), With<GameModeToastPill>>,
     mut text_q: Query<(&mut Text, &mut TextColor), With<GameModeToastText>>,
 ) {
+    let is_playing = world_session.as_ref().is_some_and(|s| s.is_active)
+        && menu_state.as_ref().is_some_and(|s| *s.get() == MenuState::None);
+
     if let Some(custom) = state.pending_custom_message.take() {
         state.timer = TOAST_TOTAL_SECS;
         for (mut txt, _) in &mut text_q {
             txt.0 = custom.clone();
         }
+    } else if !is_playing {
+        // Silently track initial/menu game-mode transitions so entering a world never triggers a toast
+        state.last_mode = Some(*game_mode);
+        state.timer = 0.0;
+        for mut vis in &mut root_q {
+            if *vis != Visibility::Hidden {
+                *vis = Visibility::Hidden;
+            }
+        }
+        return;
     } else if state.last_mode.is_none() {
         state.last_mode = Some(*game_mode);
         return;
@@ -1511,146 +2028,324 @@ fn update_game_mode_toast(
         *vis = Visibility::Visible;
     }
     for (mut bg, mut border) in &mut pill_q {
-        bg.0 = Color::srgba(0.07, 0.08, 0.11, 0.92 * alpha);
-        *border = BorderColor::all(Color::srgba(0.28, 0.31, 0.38, 0.92 * alpha));
+        bg.0 = Color::srgba(0.045, 0.04, 0.065, 0.90 * alpha);
+        *border = BorderColor {
+            left: Color::srgba(0.78, 0.18, 0.24, 0.95 * alpha),
+            right: Color::srgba(0.78, 0.18, 0.24, 0.95 * alpha),
+            top: Color::srgba(0.54, 0.56, 0.64, 0.80 * alpha),
+            bottom: Color::srgba(0.54, 0.56, 0.64, 0.80 * alpha),
+        };
     }
     for (_, mut col) in &mut text_q {
-        col.0 = Color::srgba(0.92, 0.93, 0.96, alpha);
+        col.0 = Color::srgba(0.95, 0.96, 0.98, alpha);
     }
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+#[allow(clippy::type_complexity)]
 fn sync_survival_hud_scale(
     game_settings: Option<Res<crate::menu::GameSettings>>,
     mut last_scale: Local<Option<u32>>,
-    mut root_q: Query<
-        &mut Node,
-        (
-            With<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut ring_col_q: Query<
-        &mut Node,
-        (
-            With<HudRingColumn>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut ring_box_q: Query<
-        &mut Node,
-        (
-            With<HudRingBox>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut ring_icon_q: Query<
-        &mut Node,
-        (
-            With<HudRingIcon>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut hp_track_q: Query<
-        &mut Node,
-        (
-            With<HudHealthTrack>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut stam_track_q: Query<
-        &mut Node,
-        (
-            With<HudStaminaTrack>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut climate_row_q: Query<
-        &mut Node,
-        (
-            With<HudClimateRow>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateBadge>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut climate_badge_q: Query<
-        &mut Node,
-        (
-            With<HudClimateBadge>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateIcon>,
-        ),
-    >,
-    mut climate_icon_q: Query<
-        &mut Node,
-        (
-            With<HudClimateIcon>,
-            Without<SurvivalHudRoot>,
-            Without<HudRingColumn>,
-            Without<HudRingBox>,
-            Without<HudRingIcon>,
-            Without<HudHealthTrack>,
-            Without<HudStaminaTrack>,
-            Without<HudClimateRow>,
-            Without<HudClimateBadge>,
-        ),
-    >,
-    mut hp_font_q: Query<&mut TextFont, (With<HealthBarText>, Without<StaminaBarText>)>,
-    mut stam_font_q: Query<&mut TextFont, (With<StaminaBarText>, Without<HealthBarText>)>,
+    (mut root_q, mut right_root_q, mut portrait_q, mut portrait_inner_q, mut status_sq_q): (
+        Query<
+            &mut Node,
+            (
+                With<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<SurvivalStatusRightRoot>,
+                Without<SurvivalHudRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudPortraitBox>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudPortraitViewport>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudStatusSquare>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+    ),
+    (mut ring_col_q, mut ring_box_q, mut ring_icon_q): (
+        Query<
+            &mut Node,
+            (
+                With<HudRingColumn>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudRingBox>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudRingIcon>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+    ),
+    (mut hp_track_q, mut mana_track_q, mut stam_track_q): (
+        Query<
+            &mut Node,
+            (
+                With<HudHealthTrack>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudManaTrack>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudStaminaTrack>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+    ),
+    (mut climate_row_q, mut climate_badge_q, mut climate_icon_q): (
+        Query<
+            &mut Node,
+            (
+                With<HudClimateRow>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateBadge>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudClimateBadge>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateIcon>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<HudClimateIcon>,
+                Without<SurvivalHudRoot>,
+                Without<SurvivalStatusRightRoot>,
+                Without<HudPortraitBox>,
+                Without<HudPortraitViewport>,
+                Without<HudStatusSquare>,
+                Without<HudRingColumn>,
+                Without<HudRingBox>,
+                Without<HudRingIcon>,
+                Without<HudHealthTrack>,
+                Without<HudManaTrack>,
+                Without<HudStaminaTrack>,
+                Without<HudClimateRow>,
+                Without<HudClimateBadge>,
+            ),
+        >,
+    ),
+    (mut hp_font_q, mut mana_font_q, mut stam_font_q): (
+        Query<
+            &mut TextFont,
+            (
+                With<HealthBarText>,
+                Without<ManaBarText>,
+                Without<StaminaBarText>,
+            ),
+        >,
+        Query<
+            &mut TextFont,
+            (
+                With<ManaBarText>,
+                Without<HealthBarText>,
+                Without<StaminaBarText>,
+            ),
+        >,
+        Query<
+            &mut TextFont,
+            (
+                With<StaminaBarText>,
+                Without<HealthBarText>,
+                Without<ManaBarText>,
+            ),
+        >,
+    ),
 ) {
     let Some(settings) = game_settings else {
         return;
@@ -1665,10 +2360,26 @@ fn sync_survival_hud_scale(
     for mut n in &mut root_q {
         n.left = px(BASE_HUD_LEFT * factor);
         n.bottom = px(BASE_HUD_BOTTOM * factor);
-        n.row_gap = px(10.0 * factor);
+    }
+    for mut n in &mut right_root_q {
+        n.right = px(BASE_HUD_RIGHT * factor);
+        n.bottom = px(BASE_HUD_BOTTOM * factor);
+        n.row_gap = px(8.0 * factor);
+    }
+    for mut n in &mut portrait_q {
+        n.width = px(BASE_PORTRAIT_SIZE * factor);
+        n.height = px(BASE_PORTRAIT_SIZE * factor);
+    }
+    for mut n in &mut portrait_inner_q {
+        n.width = px(BASE_PORTRAIT_INNER * factor);
+        n.height = px(BASE_PORTRAIT_INNER * factor);
+    }
+    for mut n in &mut status_sq_q {
+        n.width = px(BASE_STATUS_SQ_SIZE * factor);
+        n.height = px(BASE_STATUS_SQ_SIZE * factor);
     }
     for mut n in &mut ring_col_q {
-        n.row_gap = px(8.0 * factor);
+        n.column_gap = px(8.0 * factor);
     }
     for mut n in &mut ring_box_q {
         n.width = px(BASE_RING_DISPLAY_SIZE * factor);
@@ -1682,12 +2393,16 @@ fn sync_survival_hud_scale(
         n.width = px(BASE_HEALTH_WIDTH * factor);
         n.height = px(BASE_HEALTH_HEIGHT * factor);
     }
+    for mut n in &mut mana_track_q {
+        n.width = px(BASE_MANA_WIDTH * factor);
+        n.height = px(BASE_MANA_HEIGHT * factor);
+    }
     for mut n in &mut stam_track_q {
         n.width = px(BASE_STAMINA_WIDTH * factor);
         n.height = px(BASE_STAMINA_HEIGHT * factor);
     }
     for mut n in &mut climate_row_q {
-        n.column_gap = px(10.0 * factor);
+        n.column_gap = px(8.0 * factor);
     }
     let badge_size = BASE_CLIMATE_BADGE_SIZE * factor;
     for mut n in &mut climate_badge_q {
@@ -1700,9 +2415,12 @@ fn sync_survival_hud_scale(
         n.height = px(BASE_CLIMATE_ICON_SIZE * factor);
     }
     for mut tf in &mut hp_font_q {
-        tf.font_size = FontSize::Px((19.0 * factor).max(12.0));
+        tf.font_size = FontSize::Px((18.0 * factor).max(12.0));
+    }
+    for mut tf in &mut mana_font_q {
+        tf.font_size = FontSize::Px((15.5 * factor).max(11.0));
     }
     for mut tf in &mut stam_font_q {
-        tf.font_size = FontSize::Px((16.5 * factor).max(11.0));
+        tf.font_size = FontSize::Px((15.5 * factor).max(11.0));
     }
 }

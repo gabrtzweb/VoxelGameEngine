@@ -2,7 +2,7 @@ use bevy::{picking::Pickable, prelude::*};
 
 use super::controls::{ControlSettings, InputAction, InputBinding};
 
-const TILEMAP_PATH: &str = "textures/interfaces/atlases/inputs_tilemap.png";
+const TILEMAP_PATH: &str = "textures/interfaces/icons/inputs_tilemap.png";
 const TILEMAP_COLS: u32 = 34;
 const TILEMAP_ROWS: u32 = 24;
 const TILE_SIZE: u32 = 16;

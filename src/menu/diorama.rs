@@ -342,7 +342,7 @@ fn save_diorama_from_world(world: &VoxelWorld, data: &mut MenuDioramaData) -> Re
 fn build_default_campfire_diorama() -> MenuDioramaData {
     let lab = Arc::new(LaboratoryWorldMap::new());
     let terrain_gen = TerrainGenerator {
-        laboratory_map: Some(lab.clone()),
+        laboratory_map: lab.clone(),
         ..Default::default()
     };
 

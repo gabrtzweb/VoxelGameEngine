@@ -106,7 +106,7 @@ impl CharacterRace {
     }
 
     pub fn icon_asset_path(&self) -> String {
-        format!("textures/interfaces/icons/race_{}.png", self.id())
+        format!("textures/interfaces/icons/races/race_{}.png", self.id())
     }
 
     /// Physical proportions and silhouette scaling per race.
@@ -409,7 +409,18 @@ impl CharacterSubrace {
     }
 
     pub fn icon_asset_path(&self) -> String {
-        format!("textures/interfaces/icons/subrace_{}.png", self.id())
+        let filename = match self {
+            Self::Nordling => "origin_human_nordling",
+            Self::Sunlander => "origin_human_sunlander",
+            Self::CoastalHuman => "origin_human_coastal",
+            Self::WoodElf => "origin_elf_wood",
+            Self::DarkElf => "origin_elf_dark",
+            Self::HighElf => "origin_elf_high",
+            Self::MountainDwarf => "origin_dwarf_mountain",
+            Self::DeepDwarf => "origin_dwarf_deep",
+            Self::HillDwarf => "origin_dwarf_hill",
+        };
+        format!("textures/interfaces/icons/races/{filename}.png")
     }
 
     pub fn attributes(&self) -> RaceAttributes {

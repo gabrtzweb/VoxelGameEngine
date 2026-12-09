@@ -71,11 +71,8 @@ pub struct BiomeDiscoveryBannerState {
 #[derive(Component)]
 struct BiomeDiscoveryBannerRoot;
 
-#[derive(Component)]
-struct BiomeDiscoveryBannerTopLine;
-
-#[derive(Component)]
-struct BiomeDiscoveryBannerBotLine;
+#[derive(Component, Clone, Copy)]
+struct BiomeDiscoveryBannerDivider;
 
 #[derive(Component)]
 struct BiomeDiscoveryBannerEyebrow;
@@ -1727,21 +1724,12 @@ fn spawn_journal_menu(
                                                 } else {
                                                     Color::srgba(0.62, 0.66, 0.74, 0.58)
                                                 };
-                                                let swatch_col = match kind {
-                                                    crate::entities::MobKind::Enemy(sr) => {
-                                                        let r = crate::entities::skin::enemy_skin_ramp(
-                                                            sr, 0,
-                                                        );
-                                                        Color::srgb_u8(
-                                                            r.mid[0], r.mid[1], r.mid[2],
-                                                        )
-                                                    }
-                                                    crate::entities::MobKind::Animal(_) => {
-                                                        Color::srgb(0.46, 0.68, 0.48)
-                                                    }
-                                                    crate::entities::MobKind::Npc(_) => {
-                                                        Color::srgb(0.46, 0.72, 0.94)
-                                                    }
+                                                let icon_handle: Handle<Image> =
+                                                    asset_server.load(kind.icon_asset_path());
+                                                let icon_tint = if is_disc {
+                                                    Color::WHITE
+                                                } else {
+                                                    Color::srgba(0.32, 0.34, 0.40, 0.65)
                                                 };
 
                                                 let mut indicator_entity = Entity::PLACEHOLDER;
@@ -1795,22 +1783,19 @@ fn spawn_journal_menu(
                                                             })
                                                             .with_children(|left| {
                                                                 left.spawn((
-                                                                    Node {
-                                                                        width: px(24.0),
-                                                                        height: px(24.0),
-                                                                        border: UiRect::all(px(
-                                                                            1.0,
-                                                                        )),
-                                                                        border_radius:
-                                                                            BorderRadius::all(px(
-                                                                                4.0,
-                                                                            )),
+                                                                    ImageNode {
+                                                                        image: icon_handle,
+                                                                        color: icon_tint,
+                                                                        image_mode:
+                                                                            NodeImageMode::Stretch,
                                                                         ..default()
                                                                     },
-                                                                    BackgroundColor(swatch_col),
-                                                                    BorderColor::all(
-                                                                        palette::PANEL_BORDER_SUBTLE,
-                                                                    ),
+                                                                    Node {
+                                                                        width: px(36.0),
+                                                                        height: px(36.0),
+                                                                        flex_shrink: 0.0,
+                                                                        ..default()
+                                                                    },
                                                                 ));
                                                                 left.spawn((
                                                                     Text::new(m_name),
@@ -3162,6 +3147,7 @@ fn update_journal_almanac(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_biome_discovery_banner(
     mut commands: Commands,
+    asset_server: Res<AssetServer>,
     time: Res<Time>,
     menu_state: Option<Res<State<MenuState>>>,
     world_session: Option<Res<WorldSession>>,
@@ -3169,21 +3155,16 @@ fn update_biome_discovery_banner(
     app_font: Option<Res<AppFont>>,
     progress: Res<JournalProgress>,
     mut banner: ResMut<BiomeDiscoveryBannerState>,
+    mut grace_timer: Local<f32>,
+    mut was_playing: Local<bool>,
     mut root_q: Query<
-        (&mut Node, &mut BackgroundColor),
+        &mut Node,
         (
             With<BiomeDiscoveryBannerRoot>,
-            Without<BiomeDiscoveryBannerTopLine>,
-            Without<BiomeDiscoveryBannerBotLine>,
+            Without<BiomeDiscoveryBannerDivider>,
         ),
     >,
-    mut line_q: Query<
-        &mut BackgroundColor,
-        Or<(
-            With<BiomeDiscoveryBannerTopLine>,
-            With<BiomeDiscoveryBannerBotLine>,
-        )>,
-    >,
+    mut div_q: Query<&mut ImageNode, With<BiomeDiscoveryBannerDivider>>,
     mut eyebrow_q: Query<
         (&mut Text, &mut TextColor),
         (
@@ -3215,6 +3196,7 @@ fn update_biome_discovery_banner(
             .is_some_and(|s| *s.get() == MenuState::None);
 
     if root_q.is_empty() {
+        let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
         let font = app_font.map(|f| f.source());
         let mk = |sz: f32| {
             let mut tf = TextFont {
@@ -3232,92 +3214,84 @@ fn update_biome_discovery_banner(
                 Pickable::IGNORE,
                 Node {
                     position_type: PositionType::Absolute,
-                    top: px(MENU_BAR_HEIGHT + 24.0),
                     left: px(0.0),
                     right: px(0.0),
-                    margin: UiRect::horizontal(Val::Auto),
-                    width: px(420.0),
-                    padding: UiRect::axes(px(24.0), px(12.0)),
+                    top: px(0.0),
+                    bottom: px(0.0),
                     display: Display::None,
                     flex_direction: FlexDirection::Column,
+                    justify_content: JustifyContent::Center,
                     align_items: AlignItems::Center,
                     row_gap: px(4.0),
-                    border_radius: BorderRadius::all(px(6.0)),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.07, 0.08, 0.10, 0.0)),
-                ZIndex(90),
+                ZIndex(210),
             ))
             .with_children(|p| {
-                p.spawn((
-                    BiomeDiscoveryBannerTopLine,
-                    Pickable::IGNORE,
-                    Node {
-                        width: percent(100.0),
-                        height: px(1.5),
-                        margin: UiRect::bottom(px(3.0)),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
-                ));
                 p.spawn((
                     BiomeDiscoveryBannerEyebrow,
                     Pickable::IGNORE,
                     Text::new(""),
-                    mk(11.0),
-                    TextColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
+                    mk(14.0),
+                    TextColor(Color::srgba(0.90, 0.27, 0.32, 0.0)),
                     text_shadow_default(),
                 ));
                 p.spawn((
                     BiomeDiscoveryBannerTitle,
                     Pickable::IGNORE,
                     Text::new(""),
-                    mk(22.0),
-                    TextColor(Color::srgba(0.96, 0.96, 0.94, 0.0)),
+                    mk(38.0),
+                    TextColor(Color::srgba(0.95, 0.96, 0.98, 0.0)),
                     text_shadow_default(),
                 ));
+                crate::menu::theme::spawn_divider_h_tagged(
+                    p,
+                    &kit,
+                    px(340.0),
+                    UiRect::vertical(px(2.0)),
+                    Color::srgba(1.0, 1.0, 1.0, 0.0),
+                    BiomeDiscoveryBannerDivider,
+                );
                 p.spawn((
                     BiomeDiscoveryBannerCount,
                     Pickable::IGNORE,
                     Text::new(""),
-                    mk(11.0),
-                    TextColor(Color::srgba(0.74, 0.78, 0.84, 0.0)),
+                    mk(15.0),
+                    TextColor(Color::srgba(0.76, 0.78, 0.84, 0.0)),
                     text_shadow_default(),
-                ));
-                p.spawn((
-                    BiomeDiscoveryBannerBotLine,
-                    Pickable::IGNORE,
-                    Node {
-                        width: percent(100.0),
-                        height: px(1.5),
-                        margin: UiRect::top(px(3.0)),
-                        ..default()
-                    },
-                    BackgroundColor(Color::srgba(0.95, 0.78, 0.36, 0.0)),
                 ));
             });
         return;
     }
 
     if !is_playing {
-        for (mut node, _) in &mut root_q {
+        *was_playing = false;
+        for mut node in &mut root_q {
             node.display = Display::None;
         }
         return;
+    }
+
+    if !*was_playing {
+        *was_playing = true;
+        *grace_timer = 3.5;
+    } else if *grace_timer > 0.0 {
+        *grace_timer = (*grace_timer - time.delta_secs()).max(0.0);
     }
 
     const FADE_IN: f32 = 0.45;
     const HOLD_END: f32 = 3.25;
     const TOTAL_DUR: f32 = 4.10;
 
-    if banner.active.is_none()
+    if *grace_timer <= 0.0
+        && banner.active.is_none()
         && let Some(next_b) = banner.pending.take()
     {
         banner.active = Some((next_b, 0.0));
     }
 
     let Some((biome, mut elapsed)) = banner.active else {
-        for (mut node, _) in &mut root_q {
+        for mut node in &mut root_q {
             node.display = Display::None;
         }
         return;
@@ -3326,7 +3300,7 @@ fn update_biome_discovery_banner(
     elapsed += time.delta_secs();
     if elapsed >= TOTAL_DUR {
         banner.active = banner.pending.take().map(|b| (b, 0.0));
-        for (mut node, _) in &mut root_q {
+        for mut node in &mut root_q {
             node.display = Display::None;
         }
         return;
@@ -3353,29 +3327,28 @@ fn update_biome_discovery_banner(
         BiomeType::ALL.len()
     );
 
-    for (mut node, mut bg) in &mut root_q {
+    for mut node in &mut root_q {
         node.display = Display::Flex;
-        bg.0 = Color::srgba(0.07, 0.08, 0.10, 0.84 * alpha);
     }
-    for mut line_bg in &mut line_q {
-        line_bg.0 = Color::srgba(0.95, 0.78, 0.36, 0.85 * alpha);
+    for mut img in &mut div_q {
+        img.color = Color::srgba(1.0, 1.0, 1.0, alpha);
     }
     for (mut txt, mut col) in &mut eyebrow_q {
         if txt.0 != eyebrow_txt {
             txt.0 = eyebrow_txt.to_string();
         }
-        col.0 = Color::srgba(0.95, 0.78, 0.36, alpha);
+        col.0 = Color::srgba(0.90, 0.27, 0.32, alpha);
     }
     for (mut txt, mut col) in &mut title_q {
         if txt.0 != biome_name {
             txt.0 = biome_name.clone();
         }
-        col.0 = Color::srgba(0.96, 0.96, 0.94, alpha);
+        col.0 = Color::srgba(0.95, 0.96, 0.98, alpha);
     }
     for (mut txt, mut col) in &mut count_q {
         if txt.0 != count_txt {
             txt.0 = count_txt.clone();
         }
-        col.0 = Color::srgba(0.74, 0.78, 0.84, alpha);
+        col.0 = Color::srgba(0.76, 0.78, 0.84, alpha);
     }
 }

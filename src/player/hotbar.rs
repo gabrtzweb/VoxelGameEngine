@@ -8,22 +8,21 @@ use crate::world::Voxel;
 
 pub const HOTBAR_SLOT_COUNT: usize = 9;
 
-pub const HOTBAR_SLOT_SIZE: f32 = 60.0;
-pub const HOTBAR_ICON_SIZE: f32 = 52.0;
-pub const HOTBAR_SLOT_GAP: f32 = 8.0;
-pub const HOTBAR_OFFHAND_GAP: f32 = 26.0;
-pub const HOTBAR_BOTTOM_MARGIN: f32 = 24.0;
+pub const HOTBAR_SLOT_SIZE: f32 = 74.0;
+pub const HOTBAR_ICON_SIZE: f32 = 54.0;
+pub const HOTBAR_SLOT_GAP: f32 = 1.0;
+pub const HOTBAR_OFFHAND_GAP: f32 = 14.0;
+pub const HOTBAR_BOTTOM_MARGIN: f32 = 18.0;
 pub const KEY_BADGE_HEIGHT: f32 = 20.0;
 pub const KEY_BADGE_MIN_WIDTH: f32 = 20.0;
+const HOTBAR_PRIMARY_WIDTH: f32 = HOTBAR_SLOT_COUNT as f32 * HOTBAR_SLOT_SIZE
+    + (HOTBAR_SLOT_COUNT - 1) as f32 * HOTBAR_SLOT_GAP;
 
-const SLOT_BG_NORMAL: Color = Color::srgba(0.08, 0.09, 0.11, 0.56);
-const SLOT_BG_SELECTED: Color = Color::srgba(0.16, 0.22, 0.28, 0.68);
-const SLOT_BORDER_NORMAL: Color = Color::srgba(0.72, 0.74, 0.76, 0.38);
-const SLOT_BORDER_SELECTED: Color = Color::srgba(0.96, 0.95, 0.90, 0.96);
-const KEY_BADGE_BG_NORMAL: Color = Color::srgba(0.88, 0.88, 0.86, 0.95);
-const KEY_BADGE_BG_SELECTED: Color = Color::srgba(0.98, 0.97, 0.94, 1.0);
-const KEY_BADGE_BORDER: Color = Color::srgba(0.10, 0.11, 0.13, 0.85);
-const KEY_BADGE_TEXT: Color = Color::srgb(0.10, 0.11, 0.13);
+const KEY_BADGE_BG_NORMAL: Color = Color::srgba(0.07, 0.06, 0.09, 0.94);
+const KEY_BADGE_BG_SELECTED: Color = Color::srgba(0.50, 0.09, 0.14, 0.98);
+const KEY_BADGE_BORDER_NORMAL: Color = Color::srgba(0.45, 0.47, 0.52, 0.90);
+const KEY_BADGE_BORDER_SELECTED: Color = Color::srgba(0.92, 0.93, 0.96, 1.0);
+const KEY_BADGE_TEXT: Color = Color::srgb(0.92, 0.93, 0.96);
 
 const HOTBAR_INPUT_ACTIONS: [crate::core::InputAction; HOTBAR_SLOT_COUNT] = [
     crate::core::InputAction::Hotbar1,
@@ -121,6 +120,17 @@ pub struct HotbarSlotUi {
 }
 
 #[derive(Component)]
+struct HotbarSlotFrame {
+    index: usize,
+}
+
+#[derive(Resource)]
+struct HotbarSlotTextures {
+    normal: Handle<Image>,
+    selected: Handle<Image>,
+}
+
+#[derive(Component)]
 pub struct HotbarSlotIcon {
     pub index: usize,
 }
@@ -176,6 +186,15 @@ pub struct HotbarTooltipText;
 #[derive(Component)]
 pub struct HotbarRoot;
 
+#[derive(Component)]
+struct HotbarLevelText;
+
+#[derive(Component)]
+struct HotbarXpText;
+
+#[derive(Component)]
+struct HotbarXpFill;
+
 pub struct HotbarPlugin;
 
 impl Plugin for HotbarPlugin {
@@ -191,6 +210,7 @@ impl Plugin for HotbarPlugin {
                 (
                     handle_hotbar_input,
                     sync_hotbar_ui,
+                    sync_hotbar_xp_ui,
                     update_hotbar_tooltip,
                     manage_hotbar_visibility,
                 )
@@ -222,25 +242,26 @@ fn short_binding_label(binding: crate::core::InputBinding) -> String {
     }
 }
 
-fn hotbar_slot_visuals(selected: bool) -> (f32, Color, Color, Color) {
-    if selected {
-        (
-            2.5,
-            SLOT_BG_SELECTED,
-            SLOT_BORDER_SELECTED,
-            KEY_BADGE_BG_SELECTED,
-        )
-    } else {
-        (1.5, SLOT_BG_NORMAL, SLOT_BORDER_NORMAL, KEY_BADGE_BG_NORMAL)
-    }
-}
-
 fn setup_hotbar_ui(
     mut commands: Commands,
     icons: Res<BlockIcons>,
+    asset_server: Res<AssetServer>,
     app_font: Option<Res<AppFont>>,
     control_settings: Option<Res<crate::core::ControlSettings>>,
 ) {
+    let slot_normal_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/slot_frame.png");
+    let slot_selected_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/slot_selected.png");
+    let level_diamond_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/level_diamond.png");
+    let xp_frame_tex: Handle<Image> =
+        asset_server.load("textures/interfaces/containers/xp_bar_frame_9slice.png");
+    commands.insert_resource(HotbarSlotTextures {
+        normal: slot_normal_tex.clone(),
+        selected: slot_selected_tex.clone(),
+    });
+
     let initial_hotbar = Hotbar::default();
     let font_handle = app_font.as_ref().map(|f| f.source());
 
@@ -256,10 +277,20 @@ fn setup_hotbar_ui(
         font_size: FontSize::Px(12.0),
         ..default()
     };
+    let mut level_font = TextFont {
+        font_size: FontSize::Px(17.0),
+        ..default()
+    };
+    let mut xp_font = TextFont {
+        font_size: FontSize::Px(14.0),
+        ..default()
+    };
     if let Some(ref font) = font_handle {
         tooltip_font.font = font.clone();
         count_font.font = font.clone();
         badge_font.font = font.clone();
+        level_font.font = font.clone();
+        xp_font.font = font.clone();
     }
 
     commands
@@ -273,15 +304,15 @@ fn setup_hotbar_ui(
                 display: Display::Flex,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                row_gap: px(10.0),
+                row_gap: px(6.0),
                 ..default()
             },
             ZIndex(150),
         ))
         .with_children(|root| {
-            // Held item name tooltip centered above the hotbar
+            // Held item name tooltip centered above the XP bar & hotbar
             root.spawn(Node {
-                height: px(24.0),
+                height: px(22.0),
                 display: Display::Flex,
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
@@ -299,11 +330,11 @@ fn setup_hotbar_ui(
                 ));
             });
 
-            // Transparent slots row (detached slots, no bar background)
+            // Bottom Cluster: [Left Spacer] + [Primary 9 Slots with Overlapping Diamond & XP Bar] + [Off-Hand]
             root.spawn(Node {
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
+                align_items: AlignItems::FlexEnd,
                 ..default()
             })
             .with_children(|row| {
@@ -314,111 +345,341 @@ fn setup_hotbar_ui(
                     ..default()
                 });
 
-                // 9 Primary Hotbar Slots
+                // Center Primary Column: XP bar tucks cleanly BEHIND the corner Level Diamond straddling Slot 1
                 row.spawn(Node {
+                    position_type: PositionType::Relative,
+                    width: px(HOTBAR_PRIMARY_WIDTH),
                     display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    column_gap: px(HOTBAR_SLOT_GAP),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Stretch,
+                    row_gap: px(8.0),
                     ..default()
                 })
-                .with_children(|primary| {
-                    for index in 0..HOTBAR_SLOT_COUNT {
-                        let initial_voxel = initial_hotbar.slots[index];
-                        let icon_handle = initial_voxel
-                            .map(|v| icons.get(v))
-                            .unwrap_or_else(|| icons.get(Voxel::Limestone));
-                        let icon_visibility = if initial_voxel.is_some() {
-                            Visibility::Inherited
-                        } else {
-                            Visibility::Hidden
-                        };
-                        let init_count = initial_hotbar.counts[index];
-                        let count_str = if init_count > 1 {
-                            format!("{}", init_count)
-                        } else {
-                            String::new()
-                        };
-                        let key_str = control_settings.as_ref().map_or_else(
-                            || format!("{}", index + 1),
-                            |c| short_binding_label(c.get_binding(HOTBAR_INPUT_ACTIONS[index])),
-                        );
-                        let (border_w, bg_color, border_color, badge_bg) =
-                            hotbar_slot_visuals(index == initial_hotbar.active_slot);
-
-                        primary
-                            .spawn((
-                                HotbarSlotUi { index },
+                .with_children(|primary_wrap| {
+                    // XP Numeric Counter + Segmented Bar (with left V-notch hugging Level Diamond)
+                    primary_wrap
+                        .spawn(Node {
+                            width: percent(100.0),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::FlexStart,
+                            row_gap: px(2.0),
+                            ..default()
+                        })
+                        .with_children(|xp_col| {
+                            xp_col.spawn((
+                                HotbarXpText,
+                                Text::new("0 / 100"),
+                                xp_font,
+                                TextColor(Color::srgba(0.90, 0.91, 0.94, 0.96)),
+                                text_shadow_default(),
                                 Node {
-                                    position_type: PositionType::Relative,
-                                    width: px(HOTBAR_SLOT_SIZE),
-                                    height: px(HOTBAR_SLOT_SIZE),
-                                    display: Display::Flex,
-                                    justify_content: JustifyContent::Center,
-                                    align_items: AlignItems::Center,
-                                    border: UiRect::all(px(border_w)),
-                                    border_radius: BorderRadius::all(px(2.0)),
+                                    margin: UiRect::left(px(20.0)),
                                     ..default()
                                 },
-                                BackgroundColor(bg_color),
-                                BorderColor::all(border_color),
-                            ))
-                            .with_children(|slot| {
-                                slot.spawn((
-                                    HotbarSlotIcon { index },
-                                    ImageNode {
-                                        image: icon_handle,
-                                        ..default()
-                                    },
-                                    Node {
-                                        width: px(HOTBAR_ICON_SIZE),
-                                        height: px(HOTBAR_ICON_SIZE),
-                                        ..default()
-                                    },
-                                    icon_visibility,
-                                ));
+                                ZIndex(12),
+                            ));
 
-                                slot.spawn((
-                                    HotbarSlotCount { index },
-                                    Text::new(count_str),
-                                    count_font.clone(),
-                                    TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
-                                    text_shadow_default(),
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        bottom: px(5.0),
-                                        right: px(5.0),
-                                        ..default()
-                                    },
-                                    ZIndex(11),
-                                ));
+                            xp_col
+                                .spawn(Node {
+                                    position_type: PositionType::Relative,
+                                    width: percent(100.0),
+                                    height: px(15.0),
+                                    ..default()
+                                })
+                                .with_children(|xp_row| {
+                                    // Overlapping Level Diamond centered on XP bar axis, spaced cleanly away from Slot 1
+                                    xp_row
+                                        .spawn((
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(-30.0),
+                                                top: px(-15.0),
+                                                width: px(45.0),
+                                                height: px(45.0),
+                                                display: Display::Flex,
+                                                justify_content: JustifyContent::Center,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                            ZIndex(20),
+                                        ))
+                                        .with_children(|diamond| {
+                                            diamond.spawn((
+                                                ImageNode::new(level_diamond_tex),
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(0.0),
+                                                    top: px(0.0),
+                                                    width: px(45.0),
+                                                    height: px(45.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(20),
+                                            ));
+                                            diamond.spawn((
+                                                HotbarLevelText,
+                                                Text::new("1"),
+                                                level_font,
+                                                TextColor(Color::srgb(0.95, 0.95, 0.97)),
+                                                text_shadow_default(),
+                                                ZIndex(22),
+                                            ));
+                                        });
 
-                                slot.spawn((
-                                    HotbarSlotKeyBadge { index },
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        bottom: px(-10.0),
-                                        min_width: px(KEY_BADGE_MIN_WIDTH),
-                                        height: px(KEY_BADGE_HEIGHT),
-                                        padding: UiRect::axes(px(4.0), px(0.0)),
-                                        border: UiRect::all(px(1.0)),
-                                        border_radius: BorderRadius::all(px(2.0)),
-                                        display: Display::Flex,
-                                        justify_content: JustifyContent::Center,
-                                        align_items: AlignItems::Center,
-                                        ..default()
+                                    xp_row
+                                        .spawn((
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(7.0),
+                                                right: px(0.0),
+                                                top: px(0.0),
+                                                height: px(15.0),
+                                                ..default()
+                                            },
+                                            ZIndex(5),
+                                        ))
+                                        .with_children(|bar| {
+                                            // Recessed interior XP bar slot (tucked behind solid left collar & right spearhead wall)
+                                            bar.spawn((
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(7.0),
+                                                    right: px(8.0),
+                                                    top: px(3.0),
+                                                    bottom: px(3.0),
+                                                    overflow: Overflow::clip(),
+                                                    ..default()
+                                                },
+                                                BackgroundColor(Color::srgba(
+                                                    0.05, 0.04, 0.07, 0.94,
+                                                )),
+                                                ZIndex(1),
+                                            ))
+                                            .with_children(|track| {
+                                                track
+                                                    .spawn((
+                                                        HotbarXpFill,
+                                                        Node {
+                                                            position_type: PositionType::Relative,
+                                                            width: percent(0.0),
+                                                            height: percent(100.0),
+                                                            ..default()
+                                                        },
+                                                        BackgroundColor(Color::srgb(
+                                                            0.86, 0.68, 0.22,
+                                                        )),
+                                                    ))
+                                                    .with_children(|fill| {
+                                                        fill.spawn((
+                                                            Node {
+                                                                position_type:
+                                                                    PositionType::Absolute,
+                                                                left: px(0.0),
+                                                                right: px(0.0),
+                                                                top: px(0.0),
+                                                                height: px(2.0),
+                                                                ..default()
+                                                            },
+                                                            BackgroundColor(Color::srgba(
+                                                                1.0, 1.0, 1.0, 0.24,
+                                                            )),
+                                                        ));
+                                                    });
+                                            });
+
+                                            // 9 subtle vertical segment notches across XP bar
+                                            bar.spawn(Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(10.0),
+                                                right: px(10.0),
+                                                top: px(3.0),
+                                                bottom: px(3.0),
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Row,
+                                                justify_content: JustifyContent::SpaceEvenly,
+                                                ..default()
+                                            })
+                                            .with_children(|ticks| {
+                                                for _ in 0..9 {
+                                                    ticks.spawn((
+                                                        Node {
+                                                            width: px(1.0),
+                                                            height: percent(100.0),
+                                                            ..default()
+                                                        },
+                                                        BackgroundColor(Color::srgba(
+                                                            0.04, 0.03, 0.05, 0.78,
+                                                        )),
+                                                        ZIndex(3),
+                                                    ));
+                                                }
+                                            });
+
+                                            // Dark Fantasy 9-sliced XP frame overlay with V-notch hugging the diamond
+                                            bar.spawn((
+                                                ImageNode {
+                                                    image: xp_frame_tex,
+                                                    image_mode: NodeImageMode::Sliced(
+                                                        TextureSlicer {
+                                                            border: BorderRect::axes(16.0, 4.0),
+                                                            center_scale_mode:
+                                                                SliceScaleMode::Stretch,
+                                                            sides_scale_mode:
+                                                                SliceScaleMode::Stretch,
+                                                            max_corner_scale: 1.0,
+                                                        },
+                                                    ),
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(0.0),
+                                                    right: px(0.0),
+                                                    top: px(0.0),
+                                                    bottom: px(0.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(5),
+                                            ));
+                                        });
+                                });
+                        });
+
+                    // 9 Primary Hotbar Slots
+                    primary_wrap
+                        .spawn((
+                            Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                column_gap: px(HOTBAR_SLOT_GAP),
+                                ..default()
+                            },
+                            ZIndex(10),
+                        ))
+                        .with_children(|primary| {
+                            for index in 0..HOTBAR_SLOT_COUNT {
+                                let initial_voxel = initial_hotbar.slots[index];
+                                let icon_handle = initial_voxel
+                                    .map(|v| icons.get(v))
+                                    .unwrap_or_else(|| icons.get(Voxel::Limestone));
+                                let icon_visibility = if initial_voxel.is_some() {
+                                    Visibility::Inherited
+                                } else {
+                                    Visibility::Hidden
+                                };
+                                let init_count = initial_hotbar.counts[index];
+                                let count_str = if init_count > 1 {
+                                    format!("{}", init_count)
+                                } else {
+                                    String::new()
+                                };
+                                let key_str = control_settings.as_ref().map_or_else(
+                                    || format!("{}", index + 1),
+                                    |c| {
+                                        short_binding_label(
+                                            c.get_binding(HOTBAR_INPUT_ACTIONS[index]),
+                                        )
                                     },
-                                    BackgroundColor(badge_bg),
-                                    BorderColor::all(KEY_BADGE_BORDER),
-                                    ZIndex(15),
-                                ))
-                                .with_child((
-                                    HotbarSlotKeyLabel { index },
-                                    Text::new(key_str),
-                                    badge_font.clone(),
-                                    TextColor(KEY_BADGE_TEXT),
-                                ));
-                            });
-                    }
+                                );
+                                let is_selected = index == initial_hotbar.active_slot;
+                                let frame_tex = if is_selected {
+                                    slot_selected_tex.clone()
+                                } else {
+                                    slot_normal_tex.clone()
+                                };
+                                let (badge_bg, badge_border) = if is_selected {
+                                    (KEY_BADGE_BG_SELECTED, KEY_BADGE_BORDER_SELECTED)
+                                } else {
+                                    (KEY_BADGE_BG_NORMAL, KEY_BADGE_BORDER_NORMAL)
+                                };
+
+                                primary
+                                    .spawn((
+                                        HotbarSlotUi { index },
+                                        Node {
+                                            position_type: PositionType::Relative,
+                                            width: px(HOTBAR_SLOT_SIZE),
+                                            height: px(HOTBAR_SLOT_SIZE),
+                                            display: Display::Flex,
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|slot| {
+                                        slot.spawn((
+                                            HotbarSlotFrame { index },
+                                            ImageNode::new(frame_tex),
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(0.0),
+                                                top: px(0.0),
+                                                width: px(HOTBAR_SLOT_SIZE),
+                                                height: px(HOTBAR_SLOT_SIZE),
+                                                ..default()
+                                            },
+                                            ZIndex(1),
+                                        ));
+
+                                        slot.spawn((
+                                            HotbarSlotIcon { index },
+                                            ImageNode {
+                                                image: icon_handle,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(HOTBAR_ICON_SIZE),
+                                                height: px(HOTBAR_ICON_SIZE),
+                                                ..default()
+                                            },
+                                            icon_visibility,
+                                            ZIndex(5),
+                                        ));
+
+                                        slot.spawn((
+                                            HotbarSlotCount { index },
+                                            Text::new(count_str),
+                                            count_font.clone(),
+                                            TextColor(Color::srgba(1.0, 1.0, 1.0, 0.96)),
+                                            text_shadow_default(),
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                bottom: px(6.0),
+                                                right: px(7.0),
+                                                ..default()
+                                            },
+                                            ZIndex(11),
+                                        ));
+
+                                        slot.spawn((
+                                            HotbarSlotKeyBadge { index },
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                bottom: px(-10.0),
+                                                min_width: px(KEY_BADGE_MIN_WIDTH),
+                                                height: px(KEY_BADGE_HEIGHT),
+                                                padding: UiRect::axes(px(4.0), px(0.0)),
+                                                border: UiRect::all(px(1.0)),
+                                                border_radius: BorderRadius::all(px(2.0)),
+                                                display: Display::Flex,
+                                                justify_content: JustifyContent::Center,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(badge_bg),
+                                            BorderColor::all(badge_border),
+                                            ZIndex(15),
+                                        ))
+                                        .with_child((
+                                            HotbarSlotKeyLabel { index },
+                                            Text::new(key_str),
+                                            badge_font.clone(),
+                                            TextColor(KEY_BADGE_TEXT),
+                                        ));
+                                    });
+                            }
+                        });
                 });
 
                 // Separated Off-Hand Slot with dynamic SwapHands keybind badge
@@ -426,23 +687,29 @@ fn setup_hotbar_ui(
                     || "E".to_string(),
                     |c| short_binding_label(c.get_binding(crate::core::InputAction::SwapHands)),
                 );
-                row.spawn((
-                    Node {
-                        position_type: PositionType::Relative,
-                        margin: UiRect::left(px(HOTBAR_OFFHAND_GAP)),
-                        width: px(HOTBAR_SLOT_SIZE),
-                        height: px(HOTBAR_SLOT_SIZE),
-                        display: Display::Flex,
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(2.0)),
-                        ..default()
-                    },
-                    BackgroundColor(SLOT_BG_NORMAL),
-                    BorderColor::all(SLOT_BORDER_NORMAL),
-                ))
+                row.spawn(Node {
+                    position_type: PositionType::Relative,
+                    margin: UiRect::left(px(HOTBAR_OFFHAND_GAP)),
+                    width: px(HOTBAR_SLOT_SIZE),
+                    height: px(HOTBAR_SLOT_SIZE),
+                    display: Display::Flex,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
                 .with_children(|slot| {
+                    slot.spawn((
+                        ImageNode::new(slot_normal_tex),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            top: px(0.0),
+                            width: px(HOTBAR_SLOT_SIZE),
+                            height: px(HOTBAR_SLOT_SIZE),
+                            ..default()
+                        },
+                        ZIndex(1),
+                    ));
                     slot.spawn((
                         HotbarOffhandIcon,
                         ImageNode::default(),
@@ -452,6 +719,7 @@ fn setup_hotbar_ui(
                             ..default()
                         },
                         Visibility::Hidden,
+                        ZIndex(5),
                     ));
                     slot.spawn((
                         HotbarOffhandCount,
@@ -461,8 +729,8 @@ fn setup_hotbar_ui(
                         text_shadow_default(),
                         Node {
                             position_type: PositionType::Absolute,
-                            bottom: px(5.0),
-                            right: px(5.0),
+                            bottom: px(6.0),
+                            right: px(7.0),
                             ..default()
                         },
                         ZIndex(11),
@@ -482,7 +750,7 @@ fn setup_hotbar_ui(
                             ..default()
                         },
                         BackgroundColor(KEY_BADGE_BG_NORMAL),
-                        BorderColor::all(KEY_BADGE_BORDER),
+                        BorderColor::all(KEY_BADGE_BORDER_NORMAL),
                         ZIndex(15),
                     ))
                     .with_child((
@@ -613,23 +881,16 @@ fn sync_hotbar_ui(
     player_inventory: Option<Res<PlayerInventory>>,
     control_settings: Option<Res<crate::core::ControlSettings>>,
     icons: Res<BlockIcons>,
+    slot_textures: Option<Res<HotbarSlotTextures>>,
     mut keybinds_synced: Local<bool>,
-    mut slot_style_query: Query<
-        (
-            &HotbarSlotUi,
-            &mut Node,
-            &mut BackgroundColor,
-            &mut BorderColor,
-        ),
-        Without<HotbarSlotKeyBadge>,
+    mut frame_query: Query<
+        (&HotbarSlotFrame, &mut ImageNode),
+        (Without<HotbarSlotIcon>, Without<HotbarOffhandIcon>),
     >,
-    mut badge_bg_query: Query<
-        (&HotbarSlotKeyBadge, &mut BackgroundColor),
-        Without<HotbarSlotUi>,
-    >,
+    mut badge_bg_query: Query<(&HotbarSlotKeyBadge, &mut BackgroundColor, &mut BorderColor)>,
     mut icon_query: Query<
         (&HotbarSlotIcon, &mut ImageNode, &mut Visibility),
-        Without<HotbarOffhandIcon>,
+        (Without<HotbarOffhandIcon>, Without<HotbarSlotFrame>),
     >,
     mut count_query: Query<
         (&HotbarSlotCount, &mut Text),
@@ -667,31 +928,41 @@ fn sync_hotbar_ui(
     >,
     mut offhand_query: Query<
         (&mut ImageNode, &mut Visibility),
-        (With<HotbarOffhandIcon>, Without<HotbarSlotIcon>),
+        (
+            With<HotbarOffhandIcon>,
+            Without<HotbarSlotIcon>,
+            Without<HotbarSlotFrame>,
+        ),
     >,
 ) {
     let active_idx = hotbar.active_slot % HOTBAR_SLOT_COUNT;
 
-    for (slot_ui, mut node, mut bg, mut border_color) in &mut slot_style_query {
-        let (border_w, target_bg, target_border, _) =
-            hotbar_slot_visuals(slot_ui.index == active_idx);
-        let expected_border = UiRect::all(px(border_w));
-        if node.border != expected_border {
-            node.border = expected_border;
+    if let Some(ref texs) = slot_textures {
+        for (frame, mut img_node) in &mut frame_query {
+            let target = if frame.index == active_idx {
+                &texs.selected
+            } else {
+                &texs.normal
+            };
+            if img_node.image != *target {
+                img_node.image = target.clone();
+            }
         }
+    }
+
+    for (badge, mut bg, mut border_color) in &mut badge_bg_query {
+        let is_selected = badge.index == active_idx;
+        let (target_bg, target_border) = if is_selected {
+            (KEY_BADGE_BG_SELECTED, KEY_BADGE_BORDER_SELECTED)
+        } else {
+            (KEY_BADGE_BG_NORMAL, KEY_BADGE_BORDER_NORMAL)
+        };
         if bg.0 != target_bg {
             bg.0 = target_bg;
         }
         let target_bc = BorderColor::all(target_border);
         if *border_color != target_bc {
             *border_color = target_bc;
-        }
-    }
-
-    for (badge, mut bg) in &mut badge_bg_query {
-        let (_, _, _, target_bg) = hotbar_slot_visuals(badge.index == active_idx);
-        if bg.0 != target_bg {
-            bg.0 = target_bg;
         }
     }
 
@@ -772,6 +1043,39 @@ fn sync_hotbar_ui(
                 txt.0 = slot_label;
             }
         }
+    }
+}
+
+fn sync_hotbar_xp_ui(
+    xp_state: Option<Res<super::PlayerExperience>>,
+    mut level_q: Query<&mut Text, (With<HotbarLevelText>, Without<HotbarXpText>)>,
+    mut xp_text_q: Query<&mut Text, (With<HotbarXpText>, Without<HotbarLevelText>)>,
+    mut xp_fill_q: Query<&mut Node, With<HotbarXpFill>>,
+) {
+    let Some(xp) = xp_state else {
+        return;
+    };
+    if !xp.is_changed() {
+        return;
+    }
+
+    let lvl_str = format!("{}", xp.level.max(1));
+    for mut t in &mut level_q {
+        if t.0 != lvl_str {
+            t.0 = lvl_str.clone();
+        }
+    }
+
+    let xp_str = format!("{} / {}", xp.xp, xp.xp_to_next.max(1));
+    for mut t in &mut xp_text_q {
+        if t.0 != xp_str {
+            t.0 = xp_str.clone();
+        }
+    }
+
+    let pct = ((xp.xp as f32 / xp.xp_to_next.max(1) as f32) * 100.0).clamp(0.0, 100.0);
+    for mut node in &mut xp_fill_q {
+        node.width = percent(pct);
     }
 }
 

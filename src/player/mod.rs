@@ -124,7 +124,7 @@ impl Plugin for PlayerPlugin {
     }
 }
 
-pub use survival_hud::{GameModeToastState, PlayerVitals};
+pub use survival_hud::{GameModeToastState, PlayerExperience, PlayerVitals};
 
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct WorldSpawnPoint(pub Vec3);
@@ -185,13 +185,7 @@ fn enforce_bounded_world_limits(
     let Some(ref terrain_gen) = terrain_generator else {
         return;
     };
-    let Some((half_w, half_h)) = terrain_gen
-        .laboratory_map
-        .as_ref()
-        .map(|l| l.half_extents())
-    else {
-        return;
-    };
+    let (half_w, half_h) = terrain_gen.laboratory_map.half_extents();
 
     if *warn_cooldown > 0.0 {
         *warn_cooldown = (*warn_cooldown - time.delta_secs()).max(0.0);

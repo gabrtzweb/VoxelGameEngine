@@ -7,7 +7,7 @@ pub mod ores;
 pub mod strata;
 pub mod trees;
 
-pub use biome::{BiomeType, ClimateGenerator, sample_blended_biome_color, set_active_lab_tint_map};
+pub use biome::{BiomeType, sample_blended_biome_color};
 pub use flora::populate_chunk_flora;
 pub use generator::TerrainGenerator;
 pub use inspector::TerrainInspectorPlugin;

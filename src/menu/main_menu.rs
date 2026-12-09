@@ -39,7 +39,6 @@ pub enum MainMenuPhase {
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SelectedWorldMode {
     #[default]
-    Sandbox,
     Laboratory,
 }
 
@@ -73,7 +72,6 @@ pub struct MainMenuQuitModal;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainMenuButtonAction {
     NewGame,
-    StartSandbox,
     StartLaboratory,
     BackToActionMenu,
     SelectCharacter,
@@ -316,19 +314,6 @@ fn spawn_main_menu(
         .map_or("Choose how you want to begin your journey", |l| {
             l.t("menu.main.new_game.subtitle")
         });
-    let sbx_title_str = loc
-        .as_ref()
-        .map_or("Sandbox World", |l| l.t("menu.main.mode.sandbox.title"));
-    let sbx_tag_str = loc
-        .as_ref()
-        .map_or("INFINITE PROCEDURAL", |l| l.t("menu.main.mode.sandbox.tag"));
-    let sbx_desc_str = loc.as_ref().map_or(
-        "An infinite procedurally generated world with diverse biomes and total freedom to explore and build.",
-        |l| l.t("menu.main.mode.sandbox.desc"),
-    );
-    let sbx_cta_str = loc
-        .as_ref()
-        .map_or("Start Sandbox  >", |l| l.t("menu.main.mode.sandbox.cta"));
     let lab_title_str = loc
         .as_ref()
         .map_or("Laboratory", |l| l.t("menu.main.mode.laboratory.title"));
@@ -394,7 +379,7 @@ fn spawn_main_menu(
                     height: percent(100.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.16)),
+                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.45)),
                 ZIndex(1),
             ));
 
@@ -719,107 +704,102 @@ fn spawn_main_menu(
                                                 ..default()
                                             })
                                             .with_children(|cards| {
-                                                let modes = [
-                                                    (
-                                                        MainMenuButtonAction::StartLaboratory,
-                                                        lab_tag_str,
-                                                        lab_title_str,
-                                                        lab_desc_str,
-                                                        lab_cta_str,
-                                                        Color::srgb(0.44, 0.92, 0.64),
-                                                    ),
-                                                    (
-                                                        MainMenuButtonAction::StartSandbox,
-                                                        sbx_tag_str,
-                                                        sbx_title_str,
-                                                        sbx_desc_str,
-                                                        sbx_cta_str,
-                                                        Color::srgb(0.42, 0.82, 0.95),
-                                                    ),
-                                                ];
+                                                cards
+                                                    .spawn((
+                                                        Pickable::IGNORE,
+                                                        Node {
+                                                            position_type: PositionType::Relative,
+                                                            width: percent(100.0),
+                                                            padding: UiRect::all(px(24.0)),
+                                                            display: Display::Flex,
+                                                            flex_direction: FlexDirection::Column,
+                                                            align_items: AlignItems::FlexStart,
+                                                            row_gap: px(12.0),
+                                                            ..default()
+                                                        },
+                                                    ))
+                                                    .with_children(|card| {
+                                                        spawn_nine_slice_panel(card, &kit);
 
-                                                for (action, tag, title, desc, cta, tag_color) in
-                                                    modes
-                                                {
-                                                    cards
-                                                        .spawn((
-                                                            Button,
-                                                            Hovered::default(),
-                                                            action,
-                                                            ThemedButton::default(),
+                                                        card.spawn((
+                                                            Pickable::IGNORE,
                                                             Node {
-                                                                width: percent(100.0),
-                                                                padding: UiRect::all(px(20.0)),
-                                                                border: UiRect::all(px(1.5)),
-                                                                border_radius: BorderRadius::all(
-                                                                    px(6.0),
+                                                                padding: UiRect::axes(
+                                                                    px(10.0),
+                                                                    px(4.0),
                                                                 ),
-                                                                display: Display::Flex,
-                                                                flex_direction:
-                                                                    FlexDirection::Column,
-                                                                justify_content:
-                                                                    JustifyContent::SpaceBetween,
-                                                                align_items: AlignItems::FlexStart,
-                                                                row_gap: px(10.0),
+                                                                border: UiRect {
+                                                                    left: px(2.0),
+                                                                    right: px(1.0),
+                                                                    top: px(1.0),
+                                                                    bottom: px(1.0),
+                                                                },
                                                                 ..default()
                                                             },
-                                                            BackgroundColor(palette::BTN_NORMAL_BG),
-                                                            BorderColor::all(
-                                                                palette::BTN_NORMAL_BORDER,
-                                                            ),
+                                                            BackgroundColor(Color::srgba(
+                                                                0.05, 0.04, 0.07, 0.88,
+                                                            )),
+                                                            BorderColor {
+                                                                left: palette::CRIMSON_BORDER,
+                                                                right: palette::PANEL_BORDER_SUBTLE,
+                                                                top: palette::PANEL_BORDER_SUBTLE,
+                                                                bottom:
+                                                                    palette::PANEL_BORDER_SUBTLE,
+                                                            },
+                                                            ZIndex(2),
                                                         ))
-                                                        .with_children(|card| {
-                                                            card.spawn((
-                                                                Pickable::IGNORE,
-                                                                Node {
-                                                                    padding: UiRect::axes(
-                                                                        px(10.0),
-                                                                        px(4.0),
-                                                                    ),
-                                                                    border_radius:
-                                                                        BorderRadius::all(px(4.0)),
-                                                                    ..default()
-                                                                },
-                                                                BackgroundColor(Color::srgba(
-                                                                    0.04, 0.05, 0.08, 0.78,
-                                                                )),
-                                                            ))
-                                                            .with_children(|pill| {
-                                                                pill.spawn((
-                                                                    Pickable::IGNORE,
-                                                                    Text::new(tag),
-                                                                    make_font(11.0),
-                                                                    TextColor(tag_color),
-                                                                ));
-                                                            });
+                                                        .with_child((
+                                                            Pickable::IGNORE,
+                                                            Text::new(lab_tag_str),
+                                                            make_font(11.5),
+                                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                        ));
 
-                                                            card.spawn((
-                                                                Pickable::IGNORE,
-                                                                MainMenuButtonLabel,
-                                                                Text::new(title),
-                                                                make_font(22.0),
-                                                                TextColor(
-                                                                    palette::TEXT_SILVER_BRIGHT,
-                                                                ),
-                                                                text_shadow_default(),
-                                                            ));
+                                                        card.spawn((
+                                                            Pickable::IGNORE,
+                                                            Text::new(lab_title_str),
+                                                            make_font(26.0),
+                                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                            text_shadow_default(),
+                                                            ZIndex(2),
+                                                        ));
 
-                                                            card.spawn((
-                                                                Pickable::IGNORE,
-                                                                Text::new(desc),
-                                                                make_font(13.5),
-                                                                TextColor(palette::TEXT_MUTED),
-                                                            ));
+                                                        spawn_divider_h(
+                                                            card,
+                                                            &kit,
+                                                            percent(100.0),
+                                                            UiRect::vertical(px(2.0)),
+                                                            Color::WHITE,
+                                                        );
 
-                                                            card.spawn((
-                                                                Pickable::IGNORE,
-                                                                Text::new(cta),
-                                                                make_font(15.0),
-                                                                TextColor(palette::TEXT_ACCENT),
-                                                                text_shadow_default(),
-                                                            ));
-                                                        });
-                                                }
+                                                        card.spawn((
+                                                            Pickable::IGNORE,
+                                                            Text::new(lab_desc_str),
+                                                            make_font(14.5),
+                                                            TextColor(palette::TEXT_MUTED),
+                                                            ZIndex(2),
+                                                        ));
+
+                                                        spawn_fantasy_button(
+                                                            card,
+                                                            MainMenuButtonAction::StartLaboratory,
+                                                            lab_cta_str,
+                                                            make_font(17.0),
+                                                            palette::TEXT_SILVER_BRIGHT,
+                                                            kit.button_accent.clone(),
+                                                            kit.hover_frame.clone(),
+                                                            Node {
+                                                                width: percent(100.0),
+                                                                height: px(46.0),
+                                                                margin: UiRect::top(px(6.0)),
+                                                                display: Display::Flex,
+                                                                justify_content:
+                                                                    JustifyContent::Center,
+                                                                align_items: AlignItems::Center,
+                                                                ..default()
+                                                            },
+                                                        );
+                                                    });
                                             });
                                     });
                             });
@@ -1607,54 +1587,6 @@ fn handle_main_menu_action_buttons(
                     };
                     commands.trigger(UiSound::Click);
                 }
-                MainMenuButtonAction::StartSandbox => {
-                    if *phase != MainMenuPhase::NewGameModeSelect
-                        || !character_ready.as_ref().is_some_and(|r| r.0)
-                    {
-                        return;
-                    }
-                    *launch.selected_world_mode = SelectedWorldMode::Sandbox;
-
-                    if let Some(ref mut terrain_gen) = launch.terrain_generator {
-                        terrain_gen.laboratory_map = None;
-                        crate::generation::set_active_lab_tint_map(false);
-                        // Fresh random seed every time a new Sandbox world is created
-                        let nanos = std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .map_or(0u64, |d| d.as_nanos() as u64);
-                        let mut z = nanos.wrapping_add(0x9E37_79B9_7F4A_7C15);
-                        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-                        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-                        terrain_gen.seed = ((z ^ (z >> 31)) as u32).max(1);
-                        terrain_gen.version = terrain_gen.version.wrapping_add(1);
-                        let (sx, sz) = terrain_gen.find_safe_land_spawn(-10, 14);
-                        let col = terrain_gen.sample_column(sx, sz);
-                        let sy = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
-                            * VOXEL_SIZE;
-                        let spawn_pos =
-                            Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
-                        if let Some(ref mut ws) = launch.world_spawn {
-                            ws.0 = spawn_pos;
-                        }
-                        for (mut tf, mut motion) in &mut launch.player_q {
-                            tf.translation = spawn_pos;
-                            motion.velocity = Vec3::ZERO;
-                        }
-                        for mut cam_tf in &mut launch.camera_q {
-                            cam_tf.translation = spawn_pos + Vec3::Y * PLAYER_EYE_HEIGHT;
-                        }
-                    }
-
-                    if let (Some(sub), Some(race)) = (&selected_subrace, selected_race.as_mut()) {
-                        race.0 = sub.0.rig_race();
-                    }
-                    if let Some(ref mut session) = launch.world_session {
-                        session.is_active = true;
-                    }
-                    *phase = MainMenuPhase::ActionMenu;
-                    menu_return_target.0 = MenuState::Pause;
-                    next_state.set(MenuState::Loading);
-                }
                 MainMenuButtonAction::StartLaboratory => {
                     if *phase != MainMenuPhase::NewGameModeSelect
                         || !character_ready.as_ref().is_some_and(|r| r.0)
@@ -1669,8 +1601,7 @@ fn handle_main_menu_action_buttons(
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
                         let lab = crate::generation::LaboratoryWorldMap::new();
                         let (sx, sz) = lab.spawn_world_xz();
-                        terrain_gen.laboratory_map = Some(Arc::new(lab));
-                        crate::generation::set_active_lab_tint_map(true);
+                        terrain_gen.laboratory_map = Arc::new(lab);
                         terrain_gen.version = terrain_gen.version.wrapping_add(1);
 
                         let col = terrain_gen.sample_column(sx, sz);

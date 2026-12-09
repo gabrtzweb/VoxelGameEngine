@@ -2,7 +2,10 @@ use bevy::prelude::*;
 
 use super::{BlockIcons, CurrentTarget, TargetingSet, VoxelTarget};
 use crate::{
-    menu::MenuState,
+    menu::{
+        MenuState,
+        theme::{DarkFantasyUiKit, palette, spawn_nine_slice_panel},
+    },
     world::{BlockShape, Voxel, VoxelAccess, VoxelWorld},
 };
 
@@ -104,17 +107,19 @@ pub fn format_target_hud_title(
 fn setup_target_hud(
     mut commands: Commands,
     icons: Res<BlockIcons>,
+    asset_server: Res<AssetServer>,
     app_font: Option<Res<crate::core::AppFont>>,
     loc: Option<Res<crate::core::Localization>>,
 ) {
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let font_handle = app_font.as_ref().map(|f| f.source());
 
     let mut title_font = TextFont {
-        font_size: FontSize::Px(16.0),
+        font_size: FontSize::Px(17.0),
         ..default()
     };
     let mut subtitle_font = TextFont {
-        font_size: FontSize::Px(14.0),
+        font_size: FontSize::Px(13.5),
         ..default()
     };
     if let Some(ref font) = font_handle {
@@ -143,60 +148,72 @@ fn setup_target_hud(
                 .spawn((
                     TargetHudCard,
                     Node {
+                        position_type: PositionType::Relative,
+                        padding: UiRect::axes(px(22.0), px(12.0)),
                         display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
+                        justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,
-                        column_gap: px(10.0),
-                        padding: UiRect::axes(px(12.0), px(8.0)),
-                        border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(8.0)),
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.06, 0.06, 0.09, 0.88)),
-                    BorderColor::all(Color::srgba(0.28, 0.28, 0.34, 0.85)),
                 ))
                 .with_children(|card| {
-                    // 3D Isometric block icon
+                    spawn_nine_slice_panel(card, &kit);
+
                     card.spawn((
-                        TargetHudIcon,
-                        ImageNode {
-                            image: icons.get(Voxel::Limestone),
-                            ..default()
-                        },
                         Node {
-                            width: px(32.0),
-                            height: px(32.0),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: px(12.0),
                             ..default()
                         },
-                    ));
+                        ZIndex(2),
+                    ))
+                    .with_children(|inner| {
+                        // 3D Isometric block icon
+                        inner.spawn((
+                            TargetHudIcon,
+                            ImageNode {
+                                image: icons.get(Voxel::Limestone),
+                                ..default()
+                            },
+                            Node {
+                                width: px(36.0),
+                                height: px(36.0),
+                                ..default()
+                            },
+                        ));
 
-                    // Title & Mod/Engine subtitle
-                    card.spawn((Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        justify_content: JustifyContent::Center,
-                        row_gap: px(2.0),
-                        ..default()
-                    },))
-                        .with_children(|col| {
-                            col.spawn((
-                                TargetHudTitle,
-                                Text::new(""),
-                                title_font,
-                                TextColor(Color::srgb(0.96, 0.96, 0.98)),
-                                crate::core::text_shadow_default(),
-                            ));
+                        // Title & Mod/Engine subtitle
+                        inner
+                            .spawn(Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                justify_content: JustifyContent::Center,
+                                row_gap: px(2.0),
+                                ..default()
+                            })
+                            .with_children(|col| {
+                                col.spawn((
+                                    TargetHudTitle,
+                                    Text::new(""),
+                                    title_font,
+                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                    crate::core::text_shadow_default(),
+                                ));
 
-                            col.spawn((
-                                TargetHudSubtitle,
-                                Text::new(
-                                    loc.as_ref().map_or("Voxel Engine", |l| l.t("hud.subtitle")),
-                                ),
-                                subtitle_font,
-                                TextColor(Color::srgb(0.42, 0.65, 0.96)),
-                                crate::core::text_shadow_default(),
-                            ));
-                        });
+                                col.spawn((
+                                    TargetHudSubtitle,
+                                    Text::new(
+                                        loc.as_ref()
+                                            .map_or("Voxel Engine", |l| l.t("hud.subtitle")),
+                                    ),
+                                    subtitle_font,
+                                    TextColor(palette::TEXT_ACCENT),
+                                    crate::core::text_shadow_default(),
+                                ));
+                            });
+                    });
                 });
         });
 }
@@ -205,7 +222,7 @@ fn setup_target_hud(
 fn update_target_hud(
     current_target: Res<CurrentTarget>,
     targeted_mob: Option<Res<crate::entities::TargetedMob>>,
-    mob_cache: Option<Res<crate::entities::MobMaterialCache>>,
+    asset_server: Res<AssetServer>,
     world: Res<VoxelWorld>,
     icons: Res<BlockIcons>,
     loc: Option<Res<crate::core::Localization>>,
@@ -236,14 +253,10 @@ fn update_target_hud(
                 *vis = Visibility::Visible;
             }
         }
-        if let Some(portrait) = mob_cache
-            .as_ref()
-            .and_then(|c| c.get_portrait(m.kind, m.skin_variant))
-        {
-            for mut icon in &mut icon_query {
-                if icon.image != portrait {
-                    icon.image = portrait.clone();
-                }
+        let mob_icon: Handle<Image> = asset_server.load(m.kind.icon_asset_path());
+        for mut icon in &mut icon_query {
+            if icon.image != mob_icon {
+                icon.image = mob_icon.clone();
             }
         }
         let title = m.kind.display_name(loc.as_deref());
@@ -274,7 +287,7 @@ fn update_target_hud(
             }
         };
         let subtitle = format!(
-            "{cat_lbl}  •  {:.0} / {:.0} HP",
+            "{cat_lbl}  -  {:.0} / {:.0} HP",
             m.health.ceil().max(0.0),
             m.max_health
         );

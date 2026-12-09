@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use bevy::{prelude::*, tasks::Task};
 
 use crate::{
-    generation::{BiomeType, ClimateGenerator, StrataGenerator, TerrainGenerator},
+    generation::{BiomeType, StrataGenerator, TerrainGenerator},
     meshing::{
         ChunkLod, ChunkMeshRegistry, ChunkMeshingTask, LodMeshRegistry, remove_chunk_render,
         remove_lod_render,
@@ -116,7 +116,6 @@ impl Plugin for ChunkStreamingPlugin {
             .insert_resource(TerrainGenerator::default())
             .register_type::<ChunkStreamingSettings>()
             .register_type::<TerrainGenerator>()
-            .register_type::<ClimateGenerator>()
             .register_type::<StrataGenerator>()
             .register_type::<BiomeType>()
             .add_systems(

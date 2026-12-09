@@ -129,7 +129,12 @@ fn spawn_menu_bar(
                 right: px(0.0),
                 top: px(0.0),
                 height: px(MENU_BAR_HEIGHT),
-                border: UiRect::bottom(px(1.5)),
+                border: UiRect {
+                    top: px(2.0),
+                    bottom: px(1.0),
+                    left: px(0.0),
+                    right: px(0.0),
+                },
                 padding: UiRect::horizontal(px(28.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
@@ -137,8 +142,13 @@ fn spawn_menu_bar(
                 align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(palette::BAR_BG),
-            BorderColor::all(palette::BAR_BORDER),
+            BackgroundColor(Color::srgba(0.035, 0.03, 0.048, 0.96)),
+            BorderColor {
+                top: Color::srgba(0.58, 0.12, 0.16, 0.85),
+                bottom: Color::srgba(0.42, 0.44, 0.50, 0.85),
+                left: Color::NONE,
+                right: Color::NONE,
+            },
             ZIndex(400), // Render above containers (300), below cursor (1000)
         ))
         .with_children(|bar| {
@@ -271,8 +281,8 @@ fn spawn_menu_bar(
                                 tab_btn.spawn((
                                     MenuBarTabLabel { action },
                                     Text::new(label),
-                                    make_tab_font(15.0),
-                                    TextColor(palette::TEXT_MUTED),
+                                    make_tab_font(16.0),
+                                    TextColor(palette::TEXT_NAV_IDLE),
                                     text_shadow_default(),
                                 ));
 
@@ -280,14 +290,13 @@ fn spawn_menu_bar(
                                     MenuBarTabUnderline { action },
                                     Node {
                                         position_type: PositionType::Absolute,
-                                        left: px(6.0),
-                                        right: px(6.0),
-                                        top: px(53.0),
+                                        left: px(4.0),
+                                        right: px(4.0),
+                                        bottom: px(0.0),
                                         height: px(2.5),
-                                        border_radius: BorderRadius::all(px(2.0)),
                                         ..default()
                                     },
-                                    BackgroundColor(palette::ACCENT_LINE),
+                                    BackgroundColor(palette::CRIMSON_BORDER),
                                     Visibility::Hidden,
                                 ));
                             });
@@ -328,16 +337,25 @@ fn spawn_menu_bar(
                 });
             });
 
-            // Right group: [Level]   [Live Clock]   [Coins]   [ESC]
-            bar.spawn(Node {
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(22.0),
-                padding: UiRect::right(px(8.0)),
-                ..default()
-            })
-            .with_children(|status| {
+                // Right group: [Divider]   [Level]   [Live Clock]   [Coins]   [ESC]
+                bar.spawn(Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(22.0),
+                    padding: UiRect::right(px(8.0)),
+                    ..default()
+                })
+                .with_children(|status| {
+                    status.spawn((
+                        Node {
+                            width: px(1.0),
+                            height: px(30.0),
+                            margin: UiRect::right(px(4.0)),
+                            ..default()
+                        },
+                        BackgroundColor(palette::PANEL_BORDER_SUBTLE),
+                    ));
                 // Level badge
                 status
                     .spawn(Node {
@@ -647,11 +665,11 @@ fn update_menu_bar_tab_highlights(
                 }
 
                 color.0 = if is_active {
-                    palette::TEXT_ACCENT
+                    palette::TEXT_SILVER_BRIGHT
                 } else if hovered.get() {
                     palette::TEXT_PRIMARY
                 } else {
-                    palette::TEXT_MUTED
+                    palette::TEXT_NAV_IDLE
                 };
             }
 

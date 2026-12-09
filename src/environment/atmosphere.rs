@@ -102,9 +102,10 @@ pub fn update_atmosphere(
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
     weather: Option<Res<super::weather::WeatherManager>>,
     lightning: Option<Res<super::weather::LightningState>>,
-    (game_settings, sky_palette): (
+    (game_settings, sky_palette, world_session): (
         Option<Res<crate::menu::GameSettings>>,
         Option<Res<super::sky::SkyPaletteState>>,
+        Option<Res<crate::world::WorldSession>>,
     ),
     mut biome_fog: Local<BiomeFogBlend>,
 ) {
@@ -311,10 +312,15 @@ pub fn update_atmosphere(
             computed_exposure = lerp_f32(computed_exposure, 11.0, underground_factor);
         }
 
-        // Racial Cave Vision & Night Clarity (Dark Elf +85%, Deep Dwarf +65%, Mountain Dwarf +45%, etc.)
-        let cave_vision = selected_subrace
-            .as_ref()
-            .map_or(0.0, |s| s.0.attributes().cave_vision_bonus);
+        // Racial Cave Vision & Night Clarity (active in-game only, never on the menu diorama)
+        let in_active_world = world_session.as_ref().is_some_and(|s| s.is_active);
+        let cave_vision = if in_active_world {
+            selected_subrace
+                .as_ref()
+                .map_or(0.0, |s| s.0.attributes().cave_vision_bonus)
+        } else {
+            0.0
+        };
         if cave_vision > 0.01 {
             // Night darkness factor (0.0 at noon, 1.0 at midnight)
             let night_factor = ((1.0 - (computed_brightness / 900.0)).clamp(0.0, 1.0)) * 0.45;

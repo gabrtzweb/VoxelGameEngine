@@ -315,7 +315,9 @@ pub fn update_mob_ai(
                 }
             }
             MobDisposition::Skittish => {
-                if (sees_player && dist_to_player < 8.0) || (hears_player && dist_to_player < 12.0)
+                if *game_mode == GameMode::Survival
+                    && ((sees_player && dist_to_player < 8.0)
+                        || (hears_player && dist_to_player < 12.0))
                 {
                     if ai.state != MobAiState::Flee {
                         ai.state = MobAiState::Flee;

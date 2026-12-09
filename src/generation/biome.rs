@@ -1,9 +1,6 @@
 use bevy::prelude::*;
 
-use crate::{
-    core::noise::{Simd4f, fbm_2d, fbm_2d_x4, gradient_noise_2d_x4},
-    world::Voxel,
-};
+use crate::world::Voxel;
 
 /// 26 streamlined world biomes covering oceans, coasts, temperate, wetlands,
 /// tropical, arid, alpine, polar, volcanic, and geothermal ecosystems.
@@ -664,377 +661,11 @@ pub struct ClimateSample {
     pub biome: BiomeType,
 }
 
-/// Target coordinate in 6D Multi-Noise space (for Sandbox Mode procedural generation).
-struct BiomePoint {
-    biome: BiomeType,
-    c: f32,
-    e: f32,
-    r: f32,
-    t: f32,
-    h: f32,
-    d: f32,
-}
-
-static BIOME_POINTS: &[BiomePoint] = &[
-    // Oceans
-    BiomePoint { biome: BiomeType::WarmOcean,       c: -0.65, e:  0.10, r:  0.00, t:  0.45, h:  0.30, d: 0.0 },
-    BiomePoint { biome: BiomeType::ColdOcean,       c: -0.70, e:  0.00, r:  0.00, t: -0.50, h:  0.25, d: 0.0 },
-    BiomePoint { biome: BiomeType::CoralReefs,      c: -0.38, e:  0.25, r: -0.10, t:  0.72, h:  0.45, d: 0.0 },
-    // Coasts
-    BiomePoint { biome: BiomeType::SandyBeach,      c: -0.14, e:  0.40, r: -0.20, t:  0.35, h:  0.05, d: 0.0 },
-    BiomePoint { biome: BiomeType::GravelBeach,     c: -0.14, e:  0.15, r:  0.05, t: -0.35, h:  0.15, d: 0.0 },
-    BiomePoint { biome: BiomeType::Mudflats,        c: -0.12, e:  0.55, r: -0.30, t:  0.15, h:  0.75, d: 0.0 },
-    // Temperate
-    BiomePoint { biome: BiomeType::Grasslands,      c:  0.22, e:  0.40, r: -0.10, t:  0.10, h: -0.05, d: 0.0 },
-    BiomePoint { biome: BiomeType::FlowerMeadow,    c:  0.24, e:  0.35, r:  0.05, t:  0.18, h:  0.28, d: 0.0 },
-    BiomePoint { biome: BiomeType::VerdantWoods,    c:  0.30, e:  0.15, r:  0.05, t:  0.08, h:  0.42, d: 0.0 },
-    BiomePoint { biome: BiomeType::AutumnForest,    c:  0.32, e:  0.12, r:  0.12, t: -0.12, h:  0.22, d: 0.0 },
-    BiomePoint { biome: BiomeType::SakuraGrove,     c:  0.28, e:  0.25, r:  0.18, t:  0.22, h:  0.48, d: 0.0 },
-    BiomePoint { biome: BiomeType::MistyWoods,      c:  0.38, e: -0.05, r:  0.15, t: -0.18, h:  0.65, d: 0.0 },
-    // Wetlands & Tropical
-    BiomePoint { biome: BiomeType::WillowMarsh,     c:  0.12, e:  0.62, r: -0.35, t:  0.12, h:  0.78, d: 0.0 },
-    BiomePoint { biome: BiomeType::MangroveSwamp,   c:  0.06, e:  0.65, r: -0.35, t:  0.62, h:  0.85, d: 0.0 },
-    BiomePoint { biome: BiomeType::Rainforest,      c:  0.32, e:  0.10, r:  0.10, t:  0.78, h:  0.82, d: 0.0 },
-    BiomePoint { biome: BiomeType::BambooGrove,     c:  0.35, e:  0.18, r:  0.18, t:  0.55, h:  0.68, d: 0.0 },
-    // Arid
-    BiomePoint { biome: BiomeType::Desert,          c:  0.34, e:  0.30, r: -0.15, t:  0.82, h: -0.78, d: 0.0 },
-    BiomePoint { biome: BiomeType::Savanna,         c:  0.28, e:  0.35, r: -0.05, t:  0.62, h: -0.38, d: 0.0 },
-    BiomePoint { biome: BiomeType::Badlands,        c:  0.46, e: -0.25, r:  0.35, t:  0.72, h: -0.68, d: 0.0 },
-    // Mountains
-    BiomePoint { biome: BiomeType::AlpinePeaks,     c:  0.68, e: -0.68, r:  0.75, t: -0.35, h:  0.10, d: 0.0 },
-    BiomePoint { biome: BiomeType::HighlandPlateau, c:  0.55, e: -0.40, r:  0.45, t:  0.05, h:  0.12, d: 0.0 },
-    // Cold & Polar
-    BiomePoint { biome: BiomeType::Taiga,           c:  0.32, e:  0.10, r:  0.10, t: -0.42, h:  0.35, d: 0.0 },
-    BiomePoint { biome: BiomeType::Tundra,          c:  0.28, e:  0.35, r: -0.10, t: -0.68, h: -0.15, d: 0.0 },
-    BiomePoint { biome: BiomeType::Glacier,         c:  0.38, e: -0.15, r:  0.25, t: -0.88, h:  0.30, d: 0.0 },
-    // Volcanic & Geothermal
-    BiomePoint { biome: BiomeType::VolcanicWastes,  c:  0.62, e: -0.52, r:  0.68, t:  0.90, h: -0.55, d: 0.0 },
-    BiomePoint { biome: BiomeType::GeothermalBasin, c:  0.48, e:  0.05, r:  0.22, t:  0.84, h:  0.25, d: 0.0 },
-];
-
-/// Macro 6D climate noise generator.
-#[derive(Debug, Clone, Reflect)]
-pub struct ClimateGenerator {
-    pub continentalness_freq: f32,
-    pub erosion_freq: f32,
-    pub ridges_freq: f32,
-    pub temperature_freq: f32,
-    pub humidity_freq: f32,
-    pub warp_amplitude: f32,
-    pub dither_amplitude: f32,
-}
-
-impl Default for ClimateGenerator {
-    fn default() -> Self {
-        Self {
-            continentalness_freq: 0.0006,
-            erosion_freq: 0.0014,
-            ridges_freq: 0.0018,
-            temperature_freq: 0.0006,
-            humidity_freq: 0.0007,
-            warp_amplitude: 32.0,
-            dither_amplitude: 4.0,
-        }
-    }
-}
-
-impl ClimateGenerator {
-    /// Samples the 6D climate at world coordinates (x, z) with depth d.
-    pub fn sample_at_depth(
-        &self,
-        world_x: f32,
-        world_z: f32,
-        depth: f32,
-        seed: u32,
-    ) -> ClimateSample {
-        let continentalness = fbm_2d(
-            world_x,
-            world_z,
-            self.continentalness_freq,
-            3,
-            0.55,
-            2.0,
-            seed.wrapping_add(10_007),
-        );
-
-        let erosion = fbm_2d(
-            world_x,
-            world_z,
-            self.erosion_freq,
-            3,
-            0.50,
-            2.0,
-            seed.wrapping_add(20_011),
-        );
-
-        let ridges = fbm_2d(
-            world_x,
-            world_z,
-            self.ridges_freq,
-            3,
-            0.50,
-            2.0,
-            seed.wrapping_add(30_013),
-        );
-
-        let temperature = fbm_2d(
-            world_x,
-            world_z,
-            self.temperature_freq,
-            2,
-            0.50,
-            2.0,
-            seed.wrapping_add(40_017),
-        );
-
-        let humidity = fbm_2d(
-            world_x,
-            world_z,
-            self.humidity_freq,
-            2,
-            0.50,
-            2.0,
-            seed.wrapping_add(50_021),
-        );
-
-        let biome = Self::classify_biome(
-            continentalness,
-            erosion,
-            ridges,
-            temperature,
-            humidity,
-            depth,
-        );
-
-        ClimateSample {
-            continentalness,
-            erosion,
-            ridges,
-            temperature,
-            humidity,
-            depth,
-            biome,
-        }
-    }
-
-    /// Samples surface climate (depth = 0.0).
-    pub fn sample(&self, world_x: f32, world_z: f32, seed: u32) -> ClimateSample {
-        self.sample_at_depth(world_x, world_z, 0.0, seed)
-    }
-
-    /// Samples climate with multi-octave domain warping and high-frequency edge dithering.
-    pub fn sample_dithered(&self, world_x: f32, world_z: f32, seed: u32) -> ClimateSample {
-        let warp_x = fbm_2d(
-            world_x,
-            world_z,
-            0.004,
-            2,
-            0.5,
-            2.0,
-            seed.wrapping_add(12_345),
-        ) * self.warp_amplitude;
-        let warp_z = fbm_2d(
-            world_x,
-            world_z,
-            0.004,
-            2,
-            0.5,
-            2.0,
-            seed.wrapping_add(67_890),
-        ) * self.warp_amplitude;
-
-        let dither_x = crate::core::noise::gradient_noise_2d(
-            world_x * 0.16,
-            world_z * 0.16,
-            seed.wrapping_add(88_331),
-        ) * self.dither_amplitude;
-        let dither_z = crate::core::noise::gradient_noise_2d(
-            world_x * 0.16 + 50.0,
-            world_z * 0.16 + 50.0,
-            seed.wrapping_add(99_442),
-        ) * self.dither_amplitude;
-
-        self.sample(
-            world_x + warp_x + dither_x,
-            world_z + warp_z + dither_z,
-            seed,
-        )
-    }
-
-    /// Evaluates 4 climate samples simultaneously using 4-wide SIMD noise.
-    pub fn sample_x4(&self, world_x: Simd4f, world_z: Simd4f, seed: u32) -> [ClimateSample; 4] {
-        let continentalness = fbm_2d_x4(
-            world_x,
-            world_z,
-            self.continentalness_freq,
-            3,
-            0.55,
-            2.0,
-            seed.wrapping_add(10_007),
-        );
-
-        let erosion = fbm_2d_x4(
-            world_x,
-            world_z,
-            self.erosion_freq,
-            3,
-            0.50,
-            2.0,
-            seed.wrapping_add(20_011),
-        );
-
-        let ridges = fbm_2d_x4(
-            world_x,
-            world_z,
-            self.ridges_freq,
-            3,
-            0.50,
-            2.0,
-            seed.wrapping_add(30_013),
-        );
-
-        let temperature = fbm_2d_x4(
-            world_x,
-            world_z,
-            self.temperature_freq,
-            2,
-            0.50,
-            2.0,
-            seed.wrapping_add(40_017),
-        );
-
-        let humidity = fbm_2d_x4(
-            world_x,
-            world_z,
-            self.humidity_freq,
-            2,
-            0.50,
-            2.0,
-            seed.wrapping_add(50_021),
-        );
-
-        std::array::from_fn(|i| {
-            let c = continentalness.0[i];
-            let e = erosion.0[i];
-            let r = ridges.0[i];
-            let t = temperature.0[i];
-            let h = humidity.0[i];
-            let d = 0.0;
-            ClimateSample {
-                continentalness: c,
-                erosion: e,
-                ridges: r,
-                temperature: t,
-                humidity: h,
-                depth: d,
-                biome: Self::classify_biome(c, e, r, t, h, d),
-            }
-        })
-    }
-
-    /// Samples climate for 4 coordinates simultaneously with SIMD domain warping and edge dithering.
-    pub fn sample_dithered_x4(
-        &self,
-        world_x: Simd4f,
-        world_z: Simd4f,
-        seed: u32,
-    ) -> [ClimateSample; 4] {
-        let warp_x = fbm_2d_x4(
-            world_x,
-            world_z,
-            0.004,
-            2,
-            0.5,
-            2.0,
-            seed.wrapping_add(12_345),
-        )
-        .scale(self.warp_amplitude);
-
-        let warp_z = fbm_2d_x4(
-            world_x,
-            world_z,
-            0.004,
-            2,
-            0.5,
-            2.0,
-            seed.wrapping_add(67_890),
-        )
-        .scale(self.warp_amplitude);
-
-        let dither_x = gradient_noise_2d_x4(
-            world_x.scale(0.16),
-            world_z.scale(0.16),
-            seed.wrapping_add(88_331),
-        )
-        .scale(self.dither_amplitude);
-
-        let dither_z = gradient_noise_2d_x4(
-            world_x.scale(0.16).add_scalar(50.0),
-            world_z.scale(0.16).add_scalar(50.0),
-            seed.wrapping_add(99_442),
-        )
-        .scale(self.dither_amplitude);
-
-        self.sample_x4(
-            world_x.add(warp_x).add(dither_x),
-            world_z.add(warp_z).add(dither_z),
-            seed,
-        )
-    }
-
-    /// Classifies the biome using 6D Multi-Noise Voronoi matching with weighted Euclidean distance.
-    #[inline(always)]
-    pub fn classify_biome(c: f32, e: f32, r: f32, t: f32, h: f32, d: f32) -> BiomeType {
-        let mut best_biome = BiomeType::Grasslands;
-        let mut min_dist_sq = f32::MAX;
-
-        // Weights: Temperature (3.6) and humidity (2.2) strictly enforce thermal/climate banding,
-        // preventing hot biomes from ever bordering cold/frozen biomes.
-        const W_C: f32 = 2.0;
-        const W_E: f32 = 1.0;
-        const W_R: f32 = 1.0;
-        const W_T: f32 = 3.6;
-        const W_H: f32 = 2.2;
-        const W_D: f32 = 3.0;
-
-        for point in BIOME_POINTS {
-            let dc = (c - point.c) * W_C;
-            let de = (e - point.e) * W_E;
-            let dr = (r - point.r) * W_R;
-            let dt = (t - point.t) * W_T;
-            let dh = (h - point.h) * W_H;
-            let dd = (d - point.d) * W_D;
-
-            let dist_sq = dc * dc + de * de + dr * dr + dt * dt + dh * dh + dd * dd;
-            if dist_sq < min_dist_sq {
-                min_dist_sq = dist_sq;
-                best_biome = point.biome;
-            }
-        }
-
-        best_biome
-    }
-}
-
-static ACTIVE_LAB_TINT_MODE: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-static ACTIVE_TINT_EPOCH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-
-/// Switches biome tint sampling between Sandbox/Adventure climate noise and the Laboratory disc map,
-/// invalidating thread-local 2x2m tint caches on mode changes.
-pub fn set_active_lab_tint_map(active: bool) {
-    let prev = ACTIVE_LAB_TINT_MODE.swap(active, std::sync::atomic::Ordering::Relaxed);
-    if prev != active {
-        ACTIVE_TINT_EPOCH.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
 #[derive(Clone, Copy)]
 struct TintCacheEntry {
     key_x: i32,
     key_z: i32,
     seed: u32,
-    epoch: u32,
     valid: bool,
     grass: [f32; 4],
     water: [f32; 4],
@@ -1047,7 +678,6 @@ impl Default for TintCacheEntry {
             key_x: i32::MIN,
             key_z: i32::MIN,
             seed: 0,
-            epoch: u32::MAX,
             valid: false,
             grass: [1.0; 4],
             water: [1.0; 4],
@@ -1065,7 +695,7 @@ std::thread_local! {
 }
 
 #[inline]
-fn compute_blended_tints_cell(cx: f32, cz: f32, seed: u32) -> ([f32; 4], [f32; 4], [f32; 4]) {
+fn compute_blended_tints_cell(cx: f32, cz: f32) -> ([f32; 4], [f32; 4], [f32; 4]) {
     const R_INNER: f32 = 5.0;
     const R_DIAG: f32 = 3.5355;
     const R_OUTER: f32 = 10.0;
@@ -1086,72 +716,34 @@ fn compute_blended_tints_cell(cx: f32, cz: f32, seed: u32) -> ([f32; 4], [f32; 4
         }
     };
 
-    if ACTIVE_LAB_TINT_MODE.load(std::sync::atomic::Ordering::Relaxed) {
-        let lab = crate::generation::LaboratoryWorldMap::default();
-        let sample = |px: f32, pz: f32| -> BiomeType {
-            lab.sample_biome(px.round() as i32, pz.round() as i32)
-        };
-        accum(sample(cx, cz), 0.152);
-        for (px, pz) in [
-            (cx + R_INNER, cz),
-            (cx - R_INNER, cz),
-            (cx, cz + R_INNER),
-            (cx, cz - R_INNER),
-        ] {
-            accum(sample(px, pz), 0.092);
-        }
-        for (px, pz) in [
-            (cx + R_DIAG, cz + R_DIAG),
-            (cx - R_DIAG, cz + R_DIAG),
-            (cx + R_DIAG, cz - R_DIAG),
-            (cx - R_DIAG, cz - R_DIAG),
-        ] {
-            accum(sample(px, pz), 0.092);
-        }
-        for (px, pz) in [
-            (cx + R_OUTER, cz),
-            (cx - R_OUTER, cz),
-            (cx, cz + R_OUTER),
-            (cx, cz - R_OUTER),
-        ] {
-            accum(sample(px, pz), 0.028);
-        }
-    } else {
-        let generator = ClimateGenerator::default();
-
-        // Center point (weight 0.152)
-        let center_sample = generator.sample(cx, cz, seed);
-        accum(center_sample.biome, 0.152);
-
-        // 4 inner cardinal points evaluated in 1 SIMD x4 call
-        let inner_samples = generator.sample_x4(
-            Simd4f([cx + R_INNER, cx - R_INNER, cx, cx]),
-            Simd4f([cz, cz, cz + R_INNER, cz - R_INNER]),
-            seed,
-        );
-        for s in inner_samples {
-            accum(s.biome, 0.092);
-        }
-
-        // 4 diagonal points evaluated in 1 SIMD x4 call
-        let diag_samples = generator.sample_x4(
-            Simd4f([cx + R_DIAG, cx - R_DIAG, cx + R_DIAG, cx - R_DIAG]),
-            Simd4f([cz + R_DIAG, cz + R_DIAG, cz - R_DIAG, cz - R_DIAG]),
-            seed,
-        );
-        for s in diag_samples {
-            accum(s.biome, 0.092);
-        }
-
-        // 4 outer cardinal points evaluated in 1 SIMD x4 call
-        let outer_samples = generator.sample_x4(
-            Simd4f([cx + R_OUTER, cx - R_OUTER, cx, cx]),
-            Simd4f([cz, cz, cz + R_OUTER, cz - R_OUTER]),
-            seed,
-        );
-        for s in outer_samples {
-            accum(s.biome, 0.028);
-        }
+    let lab = crate::generation::LaboratoryWorldMap::default();
+    let sample = |px: f32, pz: f32| -> BiomeType {
+        lab.sample_biome(px.round() as i32, pz.round() as i32)
+    };
+    accum(sample(cx, cz), 0.152);
+    for (px, pz) in [
+        (cx + R_INNER, cz),
+        (cx - R_INNER, cz),
+        (cx, cz + R_INNER),
+        (cx, cz - R_INNER),
+    ] {
+        accum(sample(px, pz), 0.092);
+    }
+    for (px, pz) in [
+        (cx + R_DIAG, cz + R_DIAG),
+        (cx - R_DIAG, cz + R_DIAG),
+        (cx + R_DIAG, cz - R_DIAG),
+        (cx - R_DIAG, cz - R_DIAG),
+    ] {
+        accum(sample(px, pz), 0.092);
+    }
+    for (px, pz) in [
+        (cx + R_OUTER, cz),
+        (cx - R_OUTER, cz),
+        (cx, cz + R_OUTER),
+        (cx, cz - R_OUTER),
+    ] {
+        accum(sample(px, pz), 0.028);
     }
 
     let quantize = |arr: [f32; 4]| -> [f32; 4] {
@@ -1191,26 +783,19 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32, seed
         ^ seed) as usize)
         & (TINT_CACHE_SIZE - 1);
 
-    let epoch = ACTIVE_TINT_EPOCH.load(std::sync::atomic::Ordering::Relaxed);
     let (grass, water, foliage) = BLENDED_TINT_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
         let entry = &mut cache[slot_idx];
-        if entry.valid
-            && entry.key_x == key_x
-            && entry.key_z == key_z
-            && entry.seed == seed
-            && entry.epoch == epoch
-        {
+        if entry.valid && entry.key_x == key_x && entry.key_z == key_z && entry.seed == seed {
             (entry.grass, entry.water, entry.foliage)
         } else {
             let cx = (key_x * 2 + 1) as f32;
             let cz = (key_z * 2 + 1) as f32;
-            let (g, w, f) = compute_blended_tints_cell(cx, cz, seed);
+            let (g, w, f) = compute_blended_tints_cell(cx, cz);
             *entry = TintCacheEntry {
                 key_x,
                 key_z,
                 seed,
-                epoch,
                 valid: true,
                 grass: g,
                 water: w,

@@ -316,6 +316,14 @@ impl MobKind {
         matches!(self, Self::Enemy(_))
     }
 
+    pub fn icon_asset_path(self) -> String {
+        match self {
+            Self::Animal(a) => format!("textures/interfaces/icons/mobs/{}.png", a.id()),
+            Self::Enemy(e) => format!("textures/interfaces/icons/mobs/{}.png", e.id()),
+            Self::Npc(s) => s.icon_asset_path(),
+        }
+    }
+
     pub fn spec(self) -> MobSpec {
         match self {
             Self::Animal(AnimalKind::Cow) => MobSpec {

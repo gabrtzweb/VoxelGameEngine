@@ -64,13 +64,13 @@ impl WaypointKind {
 
     pub fn icon_path(self) -> &'static str {
         match self {
-            Self::Target => "textures/interfaces/atlases/decorations/wp_target.png",
-            Self::Home => "textures/interfaces/atlases/decorations/wp_home.png",
-            Self::Mark => "textures/interfaces/atlases/decorations/x_mark.png",
-            Self::Camp => "textures/interfaces/atlases/decorations/wp_camp.png",
-            Self::Mine => "textures/interfaces/atlases/decorations/wp_mine.png",
-            Self::Danger => "textures/interfaces/atlases/decorations/wp_skull.png",
-            Self::Star => "textures/interfaces/atlases/decorations/wp_star.png",
+            Self::Target => "textures/interfaces/icons/decorations/wp_target.png",
+            Self::Home => "textures/interfaces/icons/decorations/wp_home.png",
+            Self::Mark => "textures/interfaces/icons/decorations/x_mark.png",
+            Self::Camp => "textures/interfaces/icons/decorations/wp_camp.png",
+            Self::Mine => "textures/interfaces/icons/decorations/wp_mine.png",
+            Self::Danger => "textures/interfaces/icons/decorations/wp_skull.png",
+            Self::Star => "textures/interfaces/icons/decorations/wp_star.png",
         }
     }
 
@@ -432,7 +432,7 @@ fn setup_world_map_resources(
     let terrain_handle = images.add(terrain_img);
 
     let marker_handle: Handle<Image> =
-        asset_server.load("textures/interfaces/atlases/decorations/marker_red.png");
+        asset_server.load("textures/interfaces/icons/decorations/marker_red.png");
 
     commands.insert_resource(WorldMapState {
         center: Vec2::ZERO,
@@ -474,15 +474,13 @@ fn sync_preloaded_world_map(
         return;
     };
 
-    // Laboratory Mode ALWAYS preloads the full radial disc on `[M]` automatically!
-    let Some(lab_map) = gen_res.laboratory_map.as_ref() else {
-        return;
-    };
+    // Authored Laboratory radial world preloads on `[M]`.
+    let lab_map = &gen_res.laboratory_map;
     let (world_w, world_h) = lab_map.world_dimensions();
     let fp = lab_map.fingerprint();
     let out_w = 1024u32;
     let out_h = 1024u32;
-    let lab_arc = Some(lab_map.clone());
+    let lab_arc = lab_map.clone();
 
     let already_ready = preloaded.data.as_ref().is_some_and(|d| d.fingerprint == fp);
     let already_running = preloaded.in_flight_fingerprint == Some(fp);
@@ -2069,9 +2067,8 @@ fn handle_world_map_input(
     // 3. Mouse Zoom (only when not scrolling sidebar waypoint list)
     let min_zoom = terrain_generator
         .as_deref()
-        .and_then(|g| g.laboratory_map.as_ref())
-        .map_or(0.20, |lab| {
-            let (ww, wh) = lab.world_dimensions();
+        .map_or(0.20, |g| {
+            let (ww, wh) = g.laboratory_map.world_dimensions();
             let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
             let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
             fit_x.min(fit_z).clamp(0.05, 0.20)
@@ -2216,16 +2213,14 @@ fn sync_world_map_terrain(
     } else {
         [1.0, 1.0, 1.0]
     };
-    let lab_map = terrain_generator
-        .as_deref()
-        .and_then(|g| g.laboratory_map.as_ref());
+    let lab_map = terrain_generator.as_deref().map(|g| &g.laboratory_map);
     let lab_bounds = lab_map.map(|l| l.half_extents());
     let preload_spec: Option<(u64, f32, f32)> = lab_map.map(|lab| {
         let (ww, wh) = lab.world_dimensions();
         (lab.fingerprint(), ww, wh)
     });
     let use_atlas_overlay = layers.overlay_mode == MapOverlayMode::Biomes;
-    // Compute a fast 8x8-cell biome overlay grid for Sandbox and Laboratory modes.
+    // Compute a fast 8x8-cell biome overlay grid for the authored world map.
     const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 8;
     const PROC_H: usize = (WORLD_MAP_HEIGHT as usize) / 8;
     let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay {
@@ -2630,19 +2625,13 @@ fn update_world_map_ui(
 
                     let region_suffix = terrain_generator
                         .as_deref()
-                        .and_then(|g| {
+                        .map(|g| {
                             let tr = |key: &str, fallback: &str| -> String {
                                 loc.as_ref()
                                     .map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
                             };
-                            if let Some(lab) = g.laboratory_map.as_ref() {
-                                let biome = lab.sample_biome(cursor_world_x, cursor_world_z);
-                                Some(format!("\n{}", tr(biome.translation_key(), biome.name())))
-                            } else {
-                                let col = g.sample_column(cursor_world_x, cursor_world_z);
-                                let biome = col.biome;
-                                Some(format!("\n{}", tr(biome.translation_key(), biome.name())))
-                            }
+                            let biome = g.laboratory_map.sample_biome(cursor_world_x, cursor_world_z);
+                            format!("\n{}", tr(biome.translation_key(), biome.name()))
                         })
                         .unwrap_or_default();
 
@@ -2693,8 +2682,8 @@ fn update_world_map_ui(
     }
 }
 
-/// Builds a coarse procedural Biome Atlas Overlay grid (`gw x gh`, 8x8 screen px per cell)
-/// for Sandbox (4-wide SIMD climate sampling) and Laboratory worlds.
+/// Builds a coarse Biome Atlas Overlay grid (`gw x gh`, 8x8 screen px per cell)
+/// for the authored Laboratory world map.
 fn build_procedural_overlay_grid(
     generator: &crate::generation::TerrainGenerator,
     center: Vec2,
@@ -2705,58 +2694,21 @@ fn build_procedural_overlay_grid(
     gw: usize,
     gh: usize,
 ) -> Vec<[u8; 3]> {
-    let lab_map = generator.laboratory_map.as_ref();
+    let lab = &generator.laboratory_map;
     let total = gw * gh;
     let mut rgb_out = vec![[34u8, 86, 146]; total];
 
-    if let Some(lab) = lab_map {
-        for gy in 0..gh {
-            let py = (gy * 8 + 4) as f32;
-            let wz = (center.y + (py - half_h) / zoom_y)
-                .clamp(-2_000_000.0, 2_000_000.0)
-                .floor() as i32;
-            for gx in 0..gw {
-                let px = (gx * 8 + 4) as f32;
-                let wx = (center.x + (px - half_w) / zoom_x)
-                    .clamp(-2_000_000.0, 2_000_000.0)
-                    .floor() as i32;
-                rgb_out[gy * gw + gx] = lab.sample_biome(wx, wz).legend_rgb();
-            }
-        }
-        return rgb_out;
-    }
-
-    let step_x = 8.0 / zoom_x;
     for gy in 0..gh {
         let py = (gy * 8 + 4) as f32;
-        let wz = (center.y + (py - half_h) / zoom_y).clamp(-2_000_000.0, 2_000_000.0);
-        let wz4 = crate::core::noise::Simd4f([wz; 4]);
-        let row = gy * gw;
-        let mut gx = 0;
-        while gx + 4 <= gw {
-            let x0 = (center.x + ((gx * 8 + 4) as f32 - half_w) / zoom_x)
-                .clamp(-2_000_000.0, 2_000_000.0);
-            let wx4 = crate::core::noise::Simd4f([
-                x0,
-                x0 + step_x,
-                x0 + step_x * 2.0,
-                x0 + step_x * 3.0,
-            ]);
-            let samples = generator.climate.sample_x4(wx4, wz4, generator.seed);
-            for k in 0..4 {
-                rgb_out[row + gx + k] = samples[k].biome.legend_rgb();
-            }
-            gx += 4;
-        }
-        while gx < gw {
+        let wz = (center.y + (py - half_h) / zoom_y)
+            .clamp(-2_000_000.0, 2_000_000.0)
+            .floor() as i32;
+        for gx in 0..gw {
             let px = (gx * 8 + 4) as f32;
-            let wx = (center.x + (px - half_w) / zoom_x).clamp(-2_000_000.0, 2_000_000.0);
-            rgb_out[row + gx] = generator
-                .climate
-                .sample(wx, wz, generator.seed)
-                .biome
-                .legend_rgb();
-            gx += 1;
+            let wx = (center.x + (px - half_w) / zoom_x)
+                .clamp(-2_000_000.0, 2_000_000.0)
+                .floor() as i32;
+            rgb_out[gy * gw + gx] = lab.sample_biome(wx, wz).legend_rgb();
         }
     }
     rgb_out
