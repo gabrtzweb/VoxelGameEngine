@@ -5,7 +5,14 @@ use crate::{
     player::{CharacterSubrace, SelectedSubrace},
 };
 
-use super::{GameSettings, MenuState, menu_bar::MENU_BAR_HEIGHT, theme::palette};
+use super::{
+    GameSettings, MenuState,
+    menu_bar::MENU_BAR_HEIGHT,
+    theme::{
+        DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg,
+        spawn_nine_slice_card,
+    },
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct SkillDef {
@@ -580,6 +587,7 @@ fn spawn_skills_menu(
         tf
     };
 
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
     let subrace_name = subrace.display_name(loc.as_deref());
     let race_icon = asset_server.load(subrace.icon_asset_path());
@@ -619,25 +627,36 @@ fn spawn_skills_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Left Column: Character & Race Sheet (standardized 310px width)
+            // Left Column: Character & Race Sheet (Dark Fantasy banner + overhanging right ragged edge)
             root.spawn((
                 Node {
+                    position_type: PositionType::Relative,
                     width: px(palette::DRAWER_COL1_WIDTH),
                     min_width: px(palette::DRAWER_COL1_WIDTH),
                     flex_shrink: 0.0,
                     height: percent(100.0),
-                    border: UiRect::right(px(1.5)),
-                    padding: UiRect::all(px(24.0)),
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(14.0),
-                    overflow: Overflow::scroll_y(),
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL1_BG),
-                BorderColor::all(palette::DRAWER_DIVIDER),
+                BackgroundColor(Color::NONE),
+                ZIndex(10),
             ))
-            .with_children(|sheet| {
+            .with_children(|left_col| {
+                spawn_left_docked_banner_overhang_bg(left_col, &kit);
+                left_col
+                    .spawn((
+                        Node {
+                            width: percent(100.0),
+                            height: percent(100.0),
+                            padding: UiRect::all(px(24.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(14.0),
+                            overflow: Overflow::scroll_y(),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
+                    .with_children(|sheet| {
                 // Player Name, Race Icon & Level Header
                 sheet
                     .spawn(Node {
@@ -711,23 +730,31 @@ fn spawn_skills_menu(
                                 width: percent(100.0),
                                 height: px(6.0),
                                 margin: UiRect::top(px(4.0)),
-                                border_radius: BorderRadius::all(px(3.0)),
+                                border: UiRect::all(px(1.0)),
                                 ..default()
                             },
                             BackgroundColor(palette::SLOT_EMPTY_BG),
+                            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                         ))
                         .with_children(|bar| {
                             bar.spawn((
                                 Node {
                                     width: percent(45.0),
                                     height: percent(100.0),
-                                    border_radius: BorderRadius::all(px(3.0)),
                                     ..default()
                                 },
-                                BackgroundColor(palette::HEALTH_FILL),
+                                BackgroundColor(palette::CRIMSON_BORDER),
                             ));
                         });
                     });
+
+                spawn_divider_h(
+                    sheet,
+                    &kit,
+                    Val::Percent(100.0),
+                    UiRect::vertical(px(4.0)),
+                    Color::WHITE,
+                );
 
                 // Core Attributes
                 sheet
@@ -860,18 +887,21 @@ fn spawn_skills_menu(
 
                         for (k, v) in stats {
                             attrs_node
-                                .spawn(Node {
-                                    width: percent(100.0),
-                                    height: px(28.0),
-                                    padding: UiRect::horizontal(px(10.0)),
-                                    border_radius: BorderRadius::all(px(4.0)),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Row,
-                                    justify_content: JustifyContent::SpaceBetween,
-                                    align_items: AlignItems::Center,
-                                    ..default()
-                                })
-                                .insert(BackgroundColor(palette::PANEL_INNER_BG))
+                                .spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(28.0),
+                                        padding: UiRect::horizontal(px(10.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        align_items: AlignItems::Center,
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::PANEL_INNER_BG),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
                                 .with_children(|row| {
                                     row.spawn((
                                         Text::new(k),
@@ -910,34 +940,32 @@ fn spawn_skills_menu(
                         for (title_key, desc_key) in trait_keys {
                             let title = loc.as_ref().map_or(title_key, |l| l.t(title_key));
                             let desc = loc.as_ref().map_or(desc_key, |l| l.t(desc_key));
-                            tr.spawn((
-                                Node {
-                                    width: percent(100.0),
-                                    padding: UiRect::all(px(12.0)),
-                                    border: UiRect::all(px(1.0)),
-                                    border_radius: BorderRadius::all(px(5.0)),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: px(4.0),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_INNER_BG),
-                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                            ))
+                            tr.spawn(Node {
+                                width: percent(100.0),
+                                padding: UiRect::all(px(12.0)),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(4.0),
+                                ..default()
+                            })
                             .with_children(|card| {
+                                spawn_nine_slice_card(card, &kit);
                                 card.spawn((
                                     Text::new(title),
                                     make_font(14.0),
                                     TextColor(palette::TEXT_ACCENT),
+                                    ZIndex(2),
                                 ));
                                 card.spawn((
                                     Text::new(desc),
                                     make_font(12.0),
                                     TextColor(palette::TEXT_MUTED),
+                                    ZIndex(2),
                                 ));
                             });
                         }
                     });
+                });
             });
 
             // Right Main Panel: Skill Trees
@@ -945,13 +973,14 @@ fn spawn_skills_menu(
                 Node {
                     flex_grow: 1.0,
                     height: percent(100.0),
-                    padding: UiRect::all(px(28.0)),
+                    padding: UiRect::new(px(48.0), px(28.0), px(28.0), px(28.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(22.0),
                     ..default()
                 },
                 BackgroundColor(palette::DRAWER_COL2_BG),
+                ZIndex(1),
             ))
             .with_children(|main| {
                 // Sub-tabs bar + Skill Points counter
@@ -1016,10 +1045,9 @@ fn spawn_skills_menu(
                                             right: px(0.0),
                                             bottom: px(0.0),
                                             height: px(2.5),
-                                            border_radius: BorderRadius::all(px(2.0)),
                                             ..default()
                                         },
-                                        BackgroundColor(palette::ACCENT_LINE),
+                                        BackgroundColor(palette::CRIMSON_BORDER),
                                         if is_active {
                                             Visibility::Visible
                                         } else {
@@ -1062,22 +1090,17 @@ fn spawn_skills_menu(
                             let title = loc.as_ref().map_or(skill.id, |l| l.t(skill.name_key));
                             let desc = loc.as_ref().map_or("", |l| l.t(skill.desc_key));
 
-                            grid.spawn((
-                                Node {
-                                    width: px(310.0),
-                                    padding: UiRect::all(px(14.0)),
-                                    border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(6.0)),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Row,
-                                    align_items: AlignItems::FlexStart,
-                                    column_gap: px(12.0),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_INNER_BG),
-                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                            ))
+                            grid.spawn(Node {
+                                width: px(310.0),
+                                padding: UiRect::all(px(14.0)),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::FlexStart,
+                                column_gap: px(12.0),
+                                ..default()
+                            })
                             .with_children(|card| {
+                                spawn_nine_slice_card(card, &kit);
                                 // Dedicated 16x16 Skill Icon scaled crisply to 40x40
                                 card.spawn((
                                     ImageNode {
@@ -1091,15 +1114,19 @@ fn spawn_skills_menu(
                                         flex_shrink: 0.0,
                                         ..default()
                                     },
+                                    ZIndex(2),
                                 ));
 
-                                card.spawn(Node {
-                                    flex_grow: 1.0,
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: px(6.0),
-                                    ..default()
-                                })
+                                card.spawn((
+                                    Node {
+                                        flex_grow: 1.0,
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(6.0),
+                                        ..default()
+                                    },
+                                    ZIndex(2),
+                                ))
                                 .with_children(|info| {
                                     info.spawn(Node {
                                         width: percent(100.0),
@@ -1117,7 +1144,7 @@ fn spawn_skills_menu(
                                             text_shadow_default(),
                                         ));
                                         top.spawn((
-                                            Text::new(format!("{tier_lbl} {}  ·  0/3", skill.tier)),
+                                            Text::new(format!("{tier_lbl} {}  -  0/3", skill.tier)),
                                             make_font(11.0),
                                             TextColor(palette::TEXT_ACCENT),
                                         ));

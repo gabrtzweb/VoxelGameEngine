@@ -21,8 +21,13 @@ use crate::{
 };
 
 use super::{
-    GameSettings, MenuState, creative_inventory::CreativeCategory, menu_bar::MENU_BAR_HEIGHT,
-    theme::palette,
+    GameSettings, MenuState,
+    creative_inventory::CreativeCategory,
+    menu_bar::MENU_BAR_HEIGHT,
+    theme::{
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_divider_h,
+        spawn_fantasy_ribbon_bg, spawn_left_docked_banner_overhang_bg, spawn_nine_slice_card,
+    },
 };
 
 #[derive(Resource, Default)]
@@ -152,12 +157,6 @@ struct JournalMenuRoot;
 #[derive(Component, Clone, Copy)]
 struct JournalNavButton(JournalTab);
 
-#[derive(Component)]
-struct JournalNavLabel;
-
-#[derive(Component)]
-struct JournalNavAccent;
-
 #[derive(Component, Clone, Copy)]
 struct JournalSection(JournalTab);
 
@@ -256,7 +255,6 @@ fn spawn_journal_search_bar(
                 height: px(34.0),
                 padding: UiRect::axes(px(12.0), px(0.0)),
                 border: UiRect::all(px(1.5)),
-                border_radius: BorderRadius::all(px(6.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
@@ -669,6 +667,7 @@ fn time_icon_for(hour: u32) -> &'static str {
 
 fn spawn_nav_item(
     parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
     tab: JournalTab,
     is_active: bool,
     label: &str,
@@ -680,55 +679,58 @@ fn spawn_nav_item(
             Button,
             Hovered::default(),
             JournalNavButton(tab),
+            FantasyButtonStyle {
+                idle_tex: None,
+                hover_tex: kit.hover_frame.clone(),
+                active: is_active,
+                idle_text: palette::TEXT_PRIMARY,
+                hover_text: palette::TEXT_SILVER_BRIGHT,
+                pressed_text: palette::TEXT_ACCENT,
+            },
             Node {
-                width: percent(100.0),
+                position_type: PositionType::Relative,
+                width: px(palette::DRAWER_COL1_WIDTH - 28.0),
                 height: px(44.0),
-                padding: UiRect::new(px(26.0), px(22.0), px(0.0), px(0.0)),
+                margin: UiRect::horizontal(px(14.0)),
+                padding: UiRect::horizontal(px(16.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::SpaceBetween,
                 ..default()
             },
-            BackgroundColor(if is_active {
-                palette::NAV_ITEM_ACTIVE_BG
-            } else {
-                Color::NONE
-            }),
+            ZIndex(2),
         ))
         .with_children(|btn| {
-            btn.spawn((
-                JournalNavAccent,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(7.0),
-                    bottom: px(7.0),
-                    width: px(3.0),
-                    border_radius: BorderRadius::right(px(2.0)),
-                    ..default()
-                },
-                BackgroundColor(palette::ACCENT_LINE),
-                if is_active {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                },
-            ));
+            spawn_fantasy_ribbon_bg(
+                btn,
+                kit.hover_frame.clone(),
+                BorderRect::axes(24.0, 12.0),
+                Color::WHITE,
+                is_active,
+            );
 
             btn.spawn((
-                JournalNavLabel,
+                bevy::picking::Pickable::IGNORE,
+                FantasyButtonText,
                 Text::new(label),
                 font,
                 TextColor(if is_active {
-                    palette::TEXT_ACCENT
+                    palette::TEXT_SILVER_BRIGHT
                 } else {
                     palette::TEXT_PRIMARY
                 }),
                 text_shadow_default(),
+                ZIndex(2),
             ));
 
-            btn.spawn((Text::new(">"), arrow_font, TextColor(palette::TEXT_MUTED)));
+            btn.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Text::new(">"),
+                arrow_font,
+                TextColor(palette::TEXT_MUTED),
+                ZIndex(2),
+            ));
         });
 }
 
@@ -763,6 +765,7 @@ fn spawn_journal_menu(
             .map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
     };
 
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let dimming_alpha = game_settings
         .as_ref()
         .map_or(0.65, |s| s.background_dimming.alpha());
@@ -814,48 +817,51 @@ fn spawn_journal_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Left Column: Almanac + Compendium Header + Sub-tabs + Statistics
+            // Left Column: Almanac + Compendium Header + Sub-tabs + Statistics (Dark Fantasy banner + right ragged edge)
             root.spawn((
                 Node {
+                    position_type: PositionType::Relative,
                     width: px(palette::DRAWER_COL1_WIDTH),
                     min_width: px(palette::DRAWER_COL1_WIDTH),
                     flex_shrink: 0.0,
                     height: percent(100.0),
-                    border: UiRect::right(px(1.5)),
                     padding: UiRect::vertical(px(20.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(2.0),
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL1_BG),
-                BorderColor::all(palette::DRAWER_DIVIDER),
+                BackgroundColor(Color::NONE),
+                ZIndex(10),
             ))
             .with_children(|nav| {
+                spawn_left_docked_banner_overhang_bg(nav, &kit);
+
                 // Compact World Almanac Card at top
                 nav.spawn((
                     Node {
                         margin: UiRect::new(px(18.0), px(18.0), px(0.0), px(16.0)),
                         padding: UiRect::all(px(12.0)),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(6.0)),
                         display: Display::Flex,
                         flex_direction: FlexDirection::Column,
                         row_gap: px(8.0),
                         ..default()
                     },
-                    BackgroundColor(palette::PANEL_INNER_BG),
-                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                    ZIndex(2),
                 ))
                 .with_children(|almanac| {
+                    spawn_nine_slice_card(almanac, &kit);
                     almanac
-                        .spawn(Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        })
+                        .spawn((
+                            Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                justify_content: JustifyContent::SpaceBetween,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            ZIndex(2),
+                        ))
                         .with_children(|row| {
                             row.spawn((
                                 JournalSeasonText,
@@ -873,13 +879,16 @@ fn spawn_journal_menu(
                         });
 
                     almanac
-                        .spawn(Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        })
+                        .spawn((
+                            Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                justify_content: JustifyContent::SpaceBetween,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            ZIndex(2),
+                        ))
                         .with_children(|row| {
                             row.spawn(Node {
                                 display: Display::Flex,
@@ -948,12 +957,14 @@ fn spawn_journal_menu(
                         margin: UiRect::new(px(26.0), px(22.0), px(4.0), px(6.0)),
                         ..default()
                     },
+                    ZIndex(2),
                 ));
 
                 for tab in JournalTab::COMPENDIUM_TABS {
                     let lbl = t(tab.loc_key(), tab.fallback_label());
                     spawn_nav_item(
                         nav,
+                        &kit,
                         tab,
                         tab == *active_tab,
                         &lbl,
@@ -962,15 +973,14 @@ fn spawn_journal_menu(
                     );
                 }
 
-                // Divider before Statistics
-                nav.spawn((
-                    Node {
-                        height: px(1.0),
-                        margin: UiRect::new(px(20.0), px(20.0), px(12.0), px(10.0)),
-                        ..default()
-                    },
-                    BackgroundColor(palette::DRAWER_DIVIDER),
-                ));
+                // Ornate horizontal divider before Statistics
+                spawn_divider_h(
+                    nav,
+                    &kit,
+                    px(palette::DRAWER_COL1_WIDTH - 48.0),
+                    UiRect::new(px(24.0), px(24.0), px(8.0), px(6.0)),
+                    Color::WHITE,
+                );
 
                 let stats_lbl = t(
                     JournalTab::Statistics.loc_key(),
@@ -978,6 +988,7 @@ fn spawn_journal_menu(
                 );
                 spawn_nav_item(
                     nav,
+                    &kit,
                     JournalTab::Statistics,
                     *active_tab == JournalTab::Statistics,
                     &stats_lbl,
@@ -997,6 +1008,7 @@ fn spawn_journal_menu(
                     ..default()
                 },
                 BackgroundColor(palette::DRAWER_COL2_BG),
+                ZIndex(1),
             ))
             .with_children(|right_wrap| {
                 // Scrollable Journal Content Area
@@ -1007,7 +1019,7 @@ fn spawn_journal_menu(
                         Node {
                             flex_grow: 1.0,
                             height: percent(100.0),
-                            padding: UiRect::new(px(32.0), px(20.0), px(32.0), px(32.0)),
+                            padding: UiRect::new(px(50.0), px(20.0), px(32.0), px(32.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
                             overflow: Overflow::scroll_y(),
@@ -1196,7 +1208,6 @@ fn spawn_journal_menu(
                                                         width: px(235.0),
                                                         padding: UiRect::axes(px(12.0), px(10.0)),
                                                         border: UiRect::all(px(1.5)),
-                                                        border_radius: BorderRadius::all(px(6.0)),
                                                         display: Display::Flex,
                                                         flex_direction: FlexDirection::Row,
                                                         align_items: AlignItems::Center,
@@ -1257,7 +1268,6 @@ fn spawn_journal_menu(
                                         width: percent(100.0),
                                         padding: UiRect::all(px(24.0)),
                                         border: UiRect::all(px(1.0)),
-                                        border_radius: BorderRadius::all(px(6.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::PANEL_INNER_BG),
@@ -1468,7 +1478,6 @@ fn spawn_journal_menu(
                                                         width: px(235.0),
                                                         padding: UiRect::axes(px(12.0), px(10.0)),
                                                         border: UiRect::all(px(1.5)),
-                                                        border_radius: BorderRadius::all(px(6.0)),
                                                         display: Display::Flex,
                                                         flex_direction: FlexDirection::Column,
                                                         row_gap: px(8.0),
@@ -1699,12 +1708,12 @@ fn spawn_journal_menu(
                                                 };
                                                 let stats_text = if spec.attack_damage > 0.0 {
                                                     format!(
-                                                        "{disp_lbl}  ·  HP {:.0}  ·  ATK {:.0}",
+                                                        "{disp_lbl}  -  HP {:.0}  -  ATK {:.0}",
                                                         spec.max_health, spec.attack_damage
                                                     )
                                                 } else {
                                                     format!(
-                                                        "{disp_lbl}  ·  HP {:.0}",
+                                                        "{disp_lbl}  -  HP {:.0}",
                                                         spec.max_health
                                                     )
                                                 };
@@ -1751,9 +1760,6 @@ fn spawn_journal_menu(
                                                                 px(10.0),
                                                             ),
                                                             border: UiRect::all(px(1.5)),
-                                                            border_radius: BorderRadius::all(px(
-                                                                6.0,
-                                                            )),
                                                             display: Display::Flex,
                                                             flex_direction: FlexDirection::Column,
                                                             row_gap: px(8.0),
@@ -1993,7 +1999,6 @@ fn spawn_journal_menu(
                                             width: percent(100.0),
                                             padding: UiRect::all(px(24.0)),
                                             border: UiRect::all(px(1.0)),
-                                            border_radius: BorderRadius::all(px(6.0)),
                                             ..default()
                                         },
                                         BackgroundColor(palette::PANEL_INNER_BG),
@@ -2154,10 +2159,6 @@ fn spawn_journal_menu(
                                                                             px(10.0),
                                                                         ),
                                                                         border: UiRect::all(px(1.5)),
-                                                                        border_radius:
-                                                                            BorderRadius::all(px(
-                                                                                6.0,
-                                                                            )),
                                                                         display: Display::Flex,
                                                                         flex_direction:
                                                                             FlexDirection::Column,
@@ -2296,8 +2297,6 @@ fn spawn_journal_menu(
                                                                         px(10.0),
                                                                     ),
                                                                     border: UiRect::all(px(1.5)),
-                                                                    border_radius:
-                                                                        BorderRadius::all(px(6.0)),
                                                                     display: Display::Flex,
                                                                     flex_direction:
                                                                         FlexDirection::Row,
@@ -2620,7 +2619,6 @@ fn spawn_journal_menu(
                                                         width: px(235.0),
                                                         padding: UiRect::axes(px(12.0), px(10.0)),
                                                         border: UiRect::all(px(1.5)),
-                                                        border_radius: BorderRadius::all(px(6.0)),
                                                         display: Display::Flex,
                                                         flex_direction: FlexDirection::Row,
                                                         align_items: AlignItems::Center,
@@ -2701,7 +2699,6 @@ fn spawn_journal_menu(
                                 right: px(4.0),
                                 top: px(12.0),
                                 height: px(60.0),
-                                border_radius: BorderRadius::all(px(4.0)),
                                 ..default()
                             },
                             BackgroundColor(palette::ACCENT_LINE),
@@ -2740,37 +2737,11 @@ fn handle_journal_nav_clicks(
 
 fn update_journal_tab_view(
     active_tab: Res<JournalTab>,
-    mut nav_query: Query<(&JournalNavButton, &Hovered, &mut BackgroundColor, &Children)>,
-    mut labels_query: Query<&mut TextColor, With<JournalNavLabel>>,
-    mut accents_query: Query<&mut Visibility, With<JournalNavAccent>>,
+    mut nav_query: Query<(&JournalNavButton, &mut FantasyButtonStyle)>,
     mut sections_query: Query<(&JournalSection, &mut Node)>,
 ) {
-    for (nav_btn, hovered, mut bg, children) in &mut nav_query {
-        let is_active = nav_btn.0 == *active_tab;
-        let is_hovered = hovered.get();
-        bg.0 = if is_active {
-            palette::NAV_ITEM_ACTIVE_BG
-        } else if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
-        for child in children.iter() {
-            if let Ok(mut color) = labels_query.get_mut(child) {
-                color.0 = if is_active || is_hovered {
-                    palette::TEXT_ACCENT
-                } else {
-                    palette::TEXT_PRIMARY
-                };
-            }
-            if let Ok(mut vis) = accents_query.get_mut(child) {
-                *vis = if is_active || is_hovered {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-        }
+    for (nav_btn, mut fantasy) in &mut nav_query {
+        fantasy.active = nav_btn.0 == *active_tab;
     }
 
     if !active_tab.is_changed() {
@@ -3156,7 +3127,7 @@ fn update_biome_discovery_banner(
     progress: Res<JournalProgress>,
     mut banner: ResMut<BiomeDiscoveryBannerState>,
     mut grace_timer: Local<f32>,
-    mut was_playing: Local<bool>,
+    mut needs_spawn_delay: Local<bool>,
     mut root_q: Query<
         &mut Node,
         (
@@ -3190,12 +3161,22 @@ fn update_biome_discovery_banner(
         ),
     >,
 ) {
-    let is_playing = world_session.as_ref().is_some_and(|s| s.is_active)
+    let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+    let in_loading = menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() == MenuState::Loading);
+    if !session_active || in_loading {
+        *needs_spawn_delay = true;
+        *grace_timer = 0.0;
+    }
+
+    let is_playing = session_active
         && menu_state
             .as_ref()
             .is_some_and(|s| *s.get() == MenuState::None);
 
     if root_q.is_empty() {
+        *needs_spawn_delay = true;
         let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
         let font = app_font.map(|f| f.source());
         let mk = |sz: f32| {
@@ -3265,26 +3246,30 @@ fn update_biome_discovery_banner(
     }
 
     if !is_playing {
-        *was_playing = false;
         for mut node in &mut root_q {
             node.display = Display::None;
         }
         return;
     }
 
-    if !*was_playing {
-        *was_playing = true;
+    if *needs_spawn_delay {
+        *needs_spawn_delay = false;
         *grace_timer = 3.5;
-    } else if *grace_timer > 0.0 {
+    }
+
+    if *grace_timer > 0.0 {
         *grace_timer = (*grace_timer - time.delta_secs()).max(0.0);
+        for mut node in &mut root_q {
+            node.display = Display::None;
+        }
+        return;
     }
 
     const FADE_IN: f32 = 0.45;
     const HOLD_END: f32 = 3.25;
     const TOTAL_DUR: f32 = 4.10;
 
-    if *grace_timer <= 0.0
-        && banner.active.is_none()
+    if banner.active.is_none()
         && let Some(next_b) = banner.pending.take()
     {
         banner.active = Some((next_b, 0.0));

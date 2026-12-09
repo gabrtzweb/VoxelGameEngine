@@ -43,17 +43,17 @@ Q                 Drop active hotbar item (3D item drop)
 R                 Block shape (Tap: cycle / Hold: 4-slice radial menu; locked on decorative/custom blocks)
 T                 Rotate block shape 90° clockwise (locked on non-rotatable blocks)
 
-ESC               System Menu & 6-Tab Top Bar (Inventory, Skills, Journal, Quests, World Map, System)
+ESC               System Menu & Dark Fantasy 6-Tab Top Bar (Inventory, Skills, Journal, Quests, World Map, System)
 Q / E (in menu)   Cycle between top bar menu tabs
 Tab               Personal Inventory / Creative Catalog
 H                 Skills & Character Sheet (60 skills across 4 general trees + dynamic Racial tree)
 J                 Journal (Live Almanac, Searchable 7-Tab Compendium: 26 Biomes, Bestiary & Races, Flora, Agriculture & Foods, Blocks, Decorations, Items, Statistics)
-K                 Quests & Objectives
+K                 Quests (UI placeholder tab)
 M                 World Map (Full-screen interactive map with right sidebar & Biome Atlas Overlay filters)
 
 F1                Toggle Inspector (bevy_egui: Terrain & World Generation + Entities & Mobs spawner)
 F2                Chunk debug borders
-F3                Toggle HUD (FPS Only / Compact / Full debug)
+F3                Toggle HUD (FPS + Frametime / Compact / Full debug; synced with Settings)
 Shift + F3        Toggle HUD visibility (Show / Hide)
 F4                Cycle Game Mode (Survival / Creative / Spectator)
 F5                First / Third person (3-race / 9-subrace custom voxel character rig, head tracking, 3D held items & animations)
@@ -68,9 +68,7 @@ F9                Capture Screenshot (Clean No-HUD or Full HUD mode in Settings 
 ```text
 assets/
 ├── fonts/
-│   ├── ari-w9500-condensed-bold.ttf
-│   ├── ari-w9500-condensed-display.ttf
-│   └── ari-w9500-condensed.ttf
+│   └── alkhemikal.ttf
 ├── lang/
 │   ├── en_us.json
 │   └── pt_br.json

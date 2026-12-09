@@ -421,6 +421,26 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 ### Phase 20: Multi-World Save Management, Polish & v0.3 Release Prep (Planned)
 
 - [ ] **Multi-World Save-Slot Manager**:
-  - Add a dedicated World Selection & Save Management screen allowing players to create, load, rename, and delete multiple saved worlds cleanly separated by mode (`Laboratory`, `Sandbox`) with world thumbnails, seeds, timestamps, and character links.
+  - Add a dedicated World Selection & Save Management screen allowing players to create, load, rename, and delete multiple saved worlds cleanly separated by mode (`Laboratory`, `Adventure`) with world thumbnails, timestamps, and character links.
 - [ ] **Cross-System Polish & Version 0.3 Wrap-Up**:
   - Final bug-fix sweep, cross-mechanic integration polish, performance verification, and full documentation sync closing the 20-phase Version 0.3 cycle.
+
+---
+
+## Version 0.4 — Dark Fantasy UI, Adventure World & Deep Polish (Early Progress)
+
+### Phase 1: Dark Fantasy UI Overhaul, Asset Architecture & Gameplay Polish (In Progress)
+
+- [x] **Modular Dark Fantasy UI Kit & Typography (`src/menu/theme.rs`, `assets/fonts/alkhemikal.ttf`, `assets/textures/interfaces/`)**:
+  - Replaced legacy sans-serif pixel fonts with the medieval-serif `alkhemikal.ttf` across menus and HUDs, unified the Obsidian / Cold Silver / Crimson palette, organized `assets/textures/interfaces/icons/{races,mobs,decorations,stats}` and `assets/textures/interfaces/containers/`, and recolored UI cursors and `inputs_tilemap.png` to match the theme.
+  - Built crisp true-1x pixel-art modular assets: `banner_center_tile.png` + `banner_edge_left.png` / `banner_edge_right.png`, `panel_9slice.png` & `card_9slice.png`, horizontal/vertical silver-and-crimson dividers, crimson ribbon hover/active button frames, and non-stretching 5-piece modular tab underlines (`tab_underline_{left,line,center,right}.png`).
+- [x] **Main Menu, Character Creator & Expandable Banner Flow (`src/menu/main_menu.rs`, `src/menu/settings.rs`, `src/menu/controls.rs`, `src/menu/race_selection.rs`, `src/menu/screenshots.rs`)**:
+  - Redesigned the Main Menu around a full-height Witcher-3 style torn-edge banner on top of a tightened diorama (`X: -45..=15`) with cascading **New Game**, **Settings**, **Controls**, and **Screenshots** views, fixed 3-slot persistent character selector (non-shifting layout when full), disabled dark-vision lighting shift while on the Main Menu, and updated Race Selection popup & card framing.
+- [x] **Gameplay HUD Overhaul (`src/player/survival_hud.rs`, `src/player/hotbar.rs`, `src/gameplay/target_hud.rs`, `src/map/minimap.rs`, `src/core/dev_stats.rs`)**:
+  - Rebuilt the Survival & Creative HUD (visible in Creative without stat drain): framed 3D player portrait alongside Health / Mana / Stamina bars, reshaped Hotbar with tighter Dark Fantasy slots, integrated XP bar + diamond level badge, right-edge vertically centered Time+Day/Season, Weather & Biome readout, Target HUD powered by dedicated mob icons, delayed 3.5s Biome Discovery banner on world spawn, Creative calm passive wildlife, and `F3` cycling `FPS + ms → Compact → Full` synced with Settings.
+- [x] **In-Game Screens & Loading Screen Redesign (`src/menu/menu_bar.rs`, `src/menu/pause.rs`, `src/menu/skills.rs`, `src/menu/journal.rs`, `src/menu/quests.rs`, `src/menu/loading.rs`, `src/map/world_map.rs`)**:
+  - Updated the top Menu Bar with dark banner backing, text-only tabs, non-stretching crimson underlines, fixed-width clock, and removed coins; cascaded Dark Fantasy banners across Pause, Settings, Controls, Skills, Journal, and Quests (with overhanging torn edges); applied right-docked torn-edge banner sidebar to World Map; redesigned the Loading screen card & tip box; and stripped Quest detail placeholders.
+- [x] **Sandbox / Infinite Procedural Mode Removal**:
+  - Removed infinite random-seed **Sandbox** world generation and menu options so **Laboratory** remains as the inspection showcase while paving the way for the curated 3-continent **Adventure Mode**.
+- [ ] **Inventory & Creative Catalog Visual Rework (`src/menu/creative_inventory.rs`)**:
+  - Increased default inventory scale (`inventory_scale_factor`) and removed legacy rounded borders as step one; a dedicated full visual pass on the 9×4 storage, pocket crafting, equipment silhouettes, and creative catalog layout remains upcoming.

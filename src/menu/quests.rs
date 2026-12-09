@@ -2,7 +2,14 @@ use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
 use crate::core::{AppFont, Localization, text_shadow_default};
 
-use super::{GameSettings, MenuState, menu_bar::MENU_BAR_HEIGHT, theme::palette};
+use super::{
+    GameSettings, MenuState,
+    menu_bar::MENU_BAR_HEIGHT,
+    theme::{
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg,
+        spawn_left_docked_banner_overhang_bg,
+    },
+};
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SelectedQuestIndex(pub usize);
@@ -13,57 +20,10 @@ struct QuestsMenuRoot;
 #[derive(Component, Clone, Copy)]
 struct QuestNavButton(usize);
 
-#[derive(Component)]
-struct QuestNavLabel;
-
-#[derive(Component)]
-struct QuestNavAccent;
-
-#[derive(Component, Clone, Copy)]
-struct QuestDetailCard(usize);
-
-struct QuestEntry {
-    title: &'static str,
-    category: &'static str,
-    description: &'static str,
-    objectives: &'static [&'static str],
-    reward: &'static str,
-}
-
-const SAMPLE_QUESTS: [QuestEntry; 3] = [
-    QuestEntry {
-        title: "menu.quests.q1.title",
-        category: "menu.quests.q1.cat",
-        description: "menu.quests.q1.desc",
-        objectives: &[
-            "menu.quests.q1.obj1",
-            "menu.quests.q1.obj2",
-            "menu.quests.q1.obj3",
-        ],
-        reward: "menu.quests.q1.reward",
-    },
-    QuestEntry {
-        title: "menu.quests.q2.title",
-        category: "menu.quests.q2.cat",
-        description: "menu.quests.q2.desc",
-        objectives: &[
-            "menu.quests.q2.obj1",
-            "menu.quests.q2.obj2",
-            "menu.quests.q2.obj3",
-        ],
-        reward: "menu.quests.q2.reward",
-    },
-    QuestEntry {
-        title: "menu.quests.q3.title",
-        category: "menu.quests.q3.cat",
-        description: "menu.quests.q3.desc",
-        objectives: &[
-            "menu.quests.q3.obj1",
-            "menu.quests.q3.obj2",
-            "menu.quests.q3.obj3",
-        ],
-        reward: "menu.quests.q3.reward",
-    },
+const SAMPLE_QUESTS: [&str; 3] = [
+    "menu.quests.q1.title",
+    "menu.quests.q2.title",
+    "menu.quests.q3.title",
 ];
 
 pub struct QuestsMenuPlugin;
@@ -82,11 +42,13 @@ impl Plugin for QuestsMenuPlugin {
 
 fn spawn_quests_menu(
     mut commands: Commands,
+    asset_server: Res<AssetServer>,
     selected: Res<SelectedQuestIndex>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
     game_settings: Option<Res<GameSettings>>,
 ) {
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let t = |key: &'static str| -> String {
         loc.as_ref()
             .map_or_else(|| key.to_string(), |l| l.t(key).to_string())
@@ -124,28 +86,33 @@ fn spawn_quests_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Left Column: Active Quests List (standardized 310px width)
+            // Left Column: Active Quests List (Dark Fantasy banner + overhanging right ragged edge)
             root.spawn((
                 Node {
+                    position_type: PositionType::Relative,
                     width: px(palette::DRAWER_COL1_WIDTH),
                     min_width: px(palette::DRAWER_COL1_WIDTH),
                     flex_shrink: 0.0,
                     height: percent(100.0),
-                    border: UiRect::right(px(1.5)),
                     padding: UiRect::vertical(px(24.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(4.0),
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL1_BG),
-                BorderColor::all(palette::DRAWER_DIVIDER),
+                BackgroundColor(Color::NONE),
+                ZIndex(10),
             ))
             .with_children(|list| {
-                list.spawn(Node {
-                    padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(12.0)),
-                    ..default()
-                })
+                spawn_left_docked_banner_overhang_bg(list, &kit);
+
+                list.spawn((
+                    Node {
+                        padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(12.0)),
+                        ..default()
+                    },
+                    ZIndex(2),
+                ))
                 .with_children(|hdr| {
                     hdr.spawn((
                         Text::new(t("menu.quests.active_header")),
@@ -154,83 +121,69 @@ fn spawn_quests_menu(
                     ));
                 });
 
-                for (idx, quest) in SAMPLE_QUESTS.iter().enumerate() {
+                for (idx, title_key) in SAMPLE_QUESTS.iter().enumerate() {
                     let is_active = idx == selected.0;
                     list.spawn((
                         Button,
                         Hovered::default(),
                         QuestNavButton(idx),
+                        FantasyButtonStyle {
+                            idle_tex: None,
+                            hover_tex: kit.hover_frame.clone(),
+                            active: is_active,
+                            idle_text: palette::TEXT_PRIMARY,
+                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                            pressed_text: palette::TEXT_ACCENT,
+                        },
                         Node {
-                            width: percent(100.0),
-                            height: px(54.0),
-                            padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(0.0)),
+                            position_type: PositionType::Relative,
+                            width: px(palette::DRAWER_COL1_WIDTH - 28.0),
+                            height: px(46.0),
+                            margin: UiRect::horizontal(px(14.0)),
+                            padding: UiRect::horizontal(px(16.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::SpaceBetween,
                             ..default()
                         },
-                        BackgroundColor(if is_active {
-                            palette::NAV_ITEM_ACTIVE_BG
-                        } else {
-                            Color::NONE
-                        }),
+                        ZIndex(2),
                     ))
                     .with_children(|btn| {
+                        spawn_fantasy_ribbon_bg(
+                            btn,
+                            kit.hover_frame.clone(),
+                            BorderRect::axes(24.0, 12.0),
+                            Color::WHITE,
+                            is_active,
+                        );
+
                         btn.spawn((
-                            QuestNavAccent,
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(0.0),
-                                top: px(8.0),
-                                bottom: px(8.0),
-                                width: px(3.0),
-                                border_radius: BorderRadius::right(px(2.0)),
-                                ..default()
-                            },
-                            BackgroundColor(palette::ACCENT_LINE),
-                            if is_active {
-                                Visibility::Visible
+                            bevy::picking::Pickable::IGNORE,
+                            FantasyButtonText,
+                            Text::new(t(title_key)),
+                            make_font(15.0),
+                            TextColor(if is_active {
+                                palette::TEXT_SILVER_BRIGHT
                             } else {
-                                Visibility::Hidden
-                            },
+                                palette::TEXT_PRIMARY
+                            }),
+                            text_shadow_default(),
+                            ZIndex(2),
                         ));
 
-                        btn.spawn(Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Column,
-                            row_gap: px(2.0),
-                            ..default()
-                        })
-                        .with_children(|col| {
-                            col.spawn((
-                                QuestNavLabel,
-                                Text::new(t(quest.title)),
-                                make_font(15.0),
-                                TextColor(if is_active {
-                                    palette::TEXT_ACCENT
-                                } else {
-                                    palette::TEXT_PRIMARY
-                                }),
-                                text_shadow_default(),
-                            ));
-                            col.spawn((
-                                Text::new(t(quest.category)),
-                                make_font(11.0),
-                                TextColor(palette::TEXT_MUTED),
-                            ));
-                        });
-
                         btn.spawn((
+                            bevy::picking::Pickable::IGNORE,
                             Text::new(">"),
                             make_font(14.0),
                             TextColor(palette::TEXT_MUTED),
+                            ZIndex(2),
                         ));
                     });
                 }
             });
 
-            // Right Main Panel: Selected Quest Details
+            // Right Main Panel: reserved empty backdrop for future quest details
             root.spawn((
                 Node {
                     flex_grow: 1.0,
@@ -241,123 +194,8 @@ fn spawn_quests_menu(
                     ..default()
                 },
                 BackgroundColor(palette::DRAWER_COL2_BG),
-            ))
-            .with_children(|main| {
-                for (idx, quest) in SAMPLE_QUESTS.iter().enumerate() {
-                    main.spawn((
-                        QuestDetailCard(idx),
-                        Node {
-                            width: px(620.0),
-                            display: if idx == selected.0 {
-                                Display::Flex
-                            } else {
-                                Display::None
-                            },
-                            flex_direction: FlexDirection::Column,
-                            row_gap: px(18.0),
-                            ..default()
-                        },
-                    ))
-                    .with_children(|detail| {
-                        detail
-                            .spawn(Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(4.0),
-                                padding: UiRect::bottom(px(14.0)),
-                                border: UiRect::bottom(px(1.0)),
-                                ..default()
-                            })
-                            .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
-                            .with_children(|hdr| {
-                                hdr.spawn((
-                                    Text::new(t(quest.category)),
-                                    make_font(12.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                ));
-                                hdr.spawn((
-                                    Text::new(t(quest.title)),
-                                    make_font(22.0),
-                                    TextColor(palette::TEXT_PRIMARY),
-                                    text_shadow_default(),
-                                ));
-                            });
-
-                        detail.spawn((
-                            Text::new(t(quest.description)),
-                            make_font(14.0),
-                            TextColor(palette::TEXT_MUTED),
-                        ));
-
-                        // Objectives Card
-                        detail
-                            .spawn((
-                                Node {
-                                    width: percent(100.0),
-                                    padding: UiRect::all(px(16.0)),
-                                    border: UiRect::all(px(1.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: px(10.0),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_INNER_BG),
-                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                            ))
-                            .with_children(|obj_box| {
-                                obj_box.spawn((
-                                    Text::new(t("menu.quests.objectives_header")),
-                                    make_font(12.0),
-                                    TextColor(palette::TEXT_MUTED),
-                                ));
-                                for obj_key in quest.objectives {
-                                    let obj_text = t(obj_key);
-                                    let done = obj_text.starts_with("[x]");
-                                    obj_box.spawn((
-                                        Text::new(obj_text),
-                                        make_font(14.0),
-                                        TextColor(if done {
-                                            palette::HEALTH_FILL
-                                        } else {
-                                            palette::TEXT_PRIMARY
-                                        }),
-                                    ));
-                                }
-                            });
-
-                        // Rewards
-                        detail
-                            .spawn((
-                                Node {
-                                    width: percent(100.0),
-                                    padding: UiRect::all(px(14.0)),
-                                    border: UiRect::all(px(1.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Row,
-                                    justify_content: JustifyContent::SpaceBetween,
-                                    align_items: AlignItems::Center,
-                                    ..default()
-                                },
-                                BackgroundColor(palette::PANEL_INNER_BG),
-                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                            ))
-                            .with_children(|rew| {
-                                rew.spawn((
-                                    Text::new(t("menu.quests.rewards_header")),
-                                    make_font(12.0),
-                                    TextColor(palette::TEXT_MUTED),
-                                ));
-                                rew.spawn((
-                                    Text::new(t(quest.reward)),
-                                    make_font(13.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                ));
-                            });
-                    });
-                }
-            });
+                ZIndex(1),
+            ));
         });
 }
 
@@ -384,40 +222,9 @@ fn handle_quest_clicks(
 
 fn update_quest_view(
     selected: Res<SelectedQuestIndex>,
-    mut nav_query: Query<(&QuestNavButton, &Hovered, &mut BackgroundColor, &Children)>,
-    mut accents_query: Query<&mut Visibility, With<QuestNavAccent>>,
-    mut cards_query: Query<(&QuestDetailCard, &mut Node)>,
+    mut nav_query: Query<(&QuestNavButton, &mut FantasyButtonStyle)>,
 ) {
-    for (btn, hovered, mut bg, children) in &mut nav_query {
-        let is_active = btn.0 == selected.0;
-        let is_hovered = hovered.get();
-        bg.0 = if is_active {
-            palette::NAV_ITEM_ACTIVE_BG
-        } else if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
-        for child in children.iter() {
-            if let Ok(mut vis) = accents_query.get_mut(child) {
-                *vis = if is_active || is_hovered {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-        }
-    }
-
-    if !selected.is_changed() {
-        return;
-    }
-
-    for (card, mut node) in &mut cards_query {
-        node.display = if card.0 == selected.0 {
-            Display::Flex
-        } else {
-            Display::None
-        };
+    for (btn, mut fantasy) in &mut nav_query {
+        fantasy.active = btn.0 == selected.0;
     }
 }

@@ -9,7 +9,10 @@ use crate::{
     },
 };
 
-use super::MenuState;
+use super::{
+    MenuState,
+    theme::{DarkFantasyUiKit, palette, spawn_divider_h, spawn_nine_slice_panel},
+};
 
 pub const TOTAL_LOADING_TIPS: usize = 10;
 
@@ -161,6 +164,7 @@ fn spawn_loading_screen(
         .cloned()
         .unwrap_or_else(|| asset_server.load(LOADING_BG_PATHS[bg_idx]));
 
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_font = |size: f32| {
@@ -270,7 +274,7 @@ fn spawn_loading_screen(
                 header.spawn((
                     Text::new(title_str),
                     make_font(60.0),
-                    TextColor(Color::srgb(1.0, 0.88, 0.42)),
+                    TextColor(palette::TEXT_SILVER_BRIGHT),
                     TextShadow {
                         offset: Vec2::new(3.0, 3.0),
                         color: Color::srgba(0.0, 0.0, 0.0, 0.90),
@@ -280,52 +284,63 @@ fn spawn_loading_screen(
                 header.spawn((
                     Text::new(version_str),
                     make_font(17.0),
-                    TextColor(Color::srgba(0.85, 0.89, 0.96, 0.80)),
+                    TextColor(palette::TEXT_ACCENT),
                     text_shadow_default(),
                 ));
             });
 
-            // Center Loading Box Card
+            // Center Loading Box Card (Dark Fantasy 9-slice frame)
             root.spawn((
                 Node {
+                    position_type: PositionType::Relative,
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
                     row_gap: px(14.0),
-                    padding: UiRect::axes(px(40.0), px(28.0)),
-                    border: UiRect::all(px(1.5)),
-                    border_radius: BorderRadius::all(Val::Px(10.0)),
-                    width: px(520.0),
+                    padding: UiRect::axes(px(40.0), px(30.0)),
+                    width: px(540.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.05, 0.07, 0.11, 0.92)),
-                BorderColor::all(Color::srgba(0.40, 0.46, 0.58, 0.45)),
                 ZIndex(10),
             ))
             .with_children(|card| {
+                spawn_nine_slice_panel(card, &kit);
+
                 // Loading Section Title
                 card.spawn((
                     Text::new(loading_header_str),
-                    make_font(20.0),
-                    TextColor(Color::srgb(0.96, 0.97, 1.0)),
+                    make_font(22.0),
+                    TextColor(palette::TEXT_SILVER_BRIGHT),
                     text_shadow_default(),
+                    ZIndex(2),
                 ));
 
+                spawn_divider_h(
+                    card,
+                    &kit,
+                    percent(100.0),
+                    UiRect::vertical(px(2.0)),
+                    Color::WHITE,
+                );
+
                 // Status row: Status message on left, Percentage on right
-                card.spawn((Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::Center,
-                    width: percent(100.0),
-                    ..default()
-                },))
+                card.spawn((
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        justify_content: JustifyContent::SpaceBetween,
+                        align_items: AlignItems::Center,
+                        width: percent(100.0),
+                        ..default()
+                    },
+                    ZIndex(2),
+                ))
                     .with_children(|row| {
                         row.spawn((
                             LoadingStatusText,
                             Text::new(initial_status_str),
                             make_font(15.0),
-                            TextColor(Color::srgb(0.85, 0.90, 0.98)),
+                            TextColor(palette::TEXT_PRIMARY),
                             text_shadow_default(),
                         ));
 
@@ -333,7 +348,7 @@ fn spawn_loading_screen(
                             LoadingPercentText,
                             Text::new("0%"),
                             make_font(16.0),
-                            TextColor(Color::srgb(1.0, 0.88, 0.42)),
+                            TextColor(palette::TEXT_ACCENT),
                             text_shadow_default(),
                         ));
                     });
@@ -343,16 +358,16 @@ fn spawn_loading_screen(
                     Node {
                         width: percent(100.0),
                         height: px(18.0),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(Val::Px(4.0)),
+                        border: UiRect::all(px(1.5)),
                         overflow: Overflow::clip(),
                         display: Display::Flex,
                         justify_content: JustifyContent::FlexStart,
                         align_items: AlignItems::Center,
                         ..default()
                     },
-                    BackgroundColor(Color::srgba(0.02, 0.03, 0.05, 0.95)),
-                    BorderColor::all(Color::srgba(0.38, 0.43, 0.54, 0.65)),
+                    BackgroundColor(palette::SLOT_EMPTY_BG),
+                    BorderColor::all(palette::PANEL_BORDER),
+                    ZIndex(2),
                 ))
                 .with_children(|track| {
                     track.spawn((
@@ -360,10 +375,9 @@ fn spawn_loading_screen(
                         Node {
                             width: percent(0.0),
                             height: percent(100.0),
-                            border_radius: BorderRadius::all(Val::Px(3.0)),
                             ..default()
                         },
-                        BackgroundColor(Color::srgb(0.98, 0.76, 0.22)),
+                        BackgroundColor(palette::CRIMSON_BORDER),
                     ));
                 });
 
@@ -372,8 +386,9 @@ fn spawn_loading_screen(
                     LoadingCounterText,
                     Text::new("0 / 0 chunks"),
                     make_font(13.0),
-                    TextColor(Color::srgba(0.72, 0.78, 0.88, 0.75)),
+                    TextColor(palette::TEXT_MUTED),
                     text_shadow_default(),
+                    ZIndex(2),
                 ));
             });
 
@@ -386,11 +401,12 @@ fn spawn_loading_screen(
                     flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Center,
                     padding: UiRect::axes(px(24.0), px(10.0)),
-                    border_radius: BorderRadius::all(Val::Px(6.0)),
+                    border: UiRect::all(px(1.0)),
                     max_width: px(700.0),
                     ..default()
                 },
-                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.35)),
+                BackgroundColor(palette::PANEL_INNER_BG),
+                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                 ZIndex(10),
             ))
             .with_children(|tip_box| {

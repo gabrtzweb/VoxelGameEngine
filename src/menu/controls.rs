@@ -34,12 +34,6 @@ pub struct ControlsMenuCard;
 struct ControlsDetailPanel;
 
 #[derive(Component)]
-struct ControlsTabLabel;
-
-#[derive(Component)]
-struct ControlsTabAccent;
-
-#[derive(Component)]
 struct MovementSection;
 
 #[derive(Component)]
@@ -187,6 +181,11 @@ fn spawn_controls_menu(
                         } else {
                             UiRect::ZERO
                         },
+                        padding: if is_from_main_menu {
+                            UiRect::ZERO
+                        } else {
+                            UiRect::right(px(32.0))
+                        },
                         display: Display::Flex,
                         flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Stretch,
@@ -196,9 +195,18 @@ fn spawn_controls_menu(
                 .with_children(|drawers| {
                     if is_from_main_menu {
                         crate::menu::theme::spawn_expandable_banner_bg(drawers, &kit);
+                    } else {
+                        crate::menu::theme::spawn_left_docked_banner_bg(drawers, &kit, true);
+                        crate::menu::theme::spawn_divider_v(
+                            drawers,
+                            &kit,
+                            percent(92.0),
+                            UiRect::horizontal(px(2.0)),
+                            Color::WHITE,
+                        );
                     }
 
-                    // Column 2: Witcher 3 Banner Column when opened from Main Menu, or standard Drawer in-game
+                    // Column 2: Witcher 3 Banner Column
                     let banner_col_node = if is_from_main_menu {
                         Node {
                             width: px(384.0),
@@ -219,12 +227,11 @@ fn spawn_controls_menu(
                             min_width: px(palette::DRAWER_COL2_WIDTH),
                             flex_shrink: 0.0,
                             height: percent(100.0),
-                            border: UiRect::right(px(1.5)),
                             padding: UiRect::vertical(px(28.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
                             justify_content: JustifyContent::FlexStart,
-                            align_items: AlignItems::Stretch,
+                            align_items: AlignItems::Center,
                             row_gap: px(4.0),
                             ..default()
                         }
@@ -232,16 +239,8 @@ fn spawn_controls_menu(
                     drawers
                         .spawn((
                             banner_col_node,
-                            BackgroundColor(if is_from_main_menu {
-                                Color::NONE
-                            } else {
-                                palette::DRAWER_COL2_BG
-                            }),
-                            BorderColor::all(if is_from_main_menu {
-                                Color::NONE
-                            } else {
-                                palette::DRAWER_DIVIDER
-                            }),
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
                             ZIndex(2),
                         ))
                         .with_children(|cat_col| {
@@ -389,6 +388,13 @@ fn spawn_controls_menu(
                                         ));
                                     });
                             } else {
+                                let mut nav_font = TextFont {
+                                    font_size: FontSize::Px(16.0),
+                                    ..default()
+                                };
+                                if let Some(ref font) = font_handle {
+                                    nav_font.font = font.clone();
+                                }
                                 for (tab, label_key) in tabs {
                                     cat_col
                                         .spawn((
@@ -396,58 +402,49 @@ fn spawn_controls_menu(
                                             Hovered::default(),
                                             ControlsTabButton(tab),
                                             ControlsAction::SwitchTab(tab),
+                                            crate::menu::theme::FantasyButtonStyle {
+                                                idle_tex: None,
+                                                hover_tex: kit.hover_frame.clone(),
+                                                active: false,
+                                                idle_text: palette::TEXT_PRIMARY,
+                                                hover_text: palette::TEXT_SILVER_BRIGHT,
+                                                pressed_text: palette::TEXT_ACCENT,
+                                            },
                                             Node {
-                                                width: percent(100.0),
+                                                position_type: PositionType::Relative,
+                                                width: px(palette::DRAWER_COL2_WIDTH - 28.0),
                                                 height: px(46.0),
-                                                padding: UiRect::new(
-                                                    px(24.0),
-                                                    px(20.0),
-                                                    px(0.0),
-                                                    px(0.0),
-                                                ),
+                                                padding: UiRect::horizontal(px(16.0)),
                                                 display: Display::Flex,
                                                 flex_direction: FlexDirection::Row,
                                                 justify_content: JustifyContent::SpaceBetween,
                                                 align_items: AlignItems::Center,
                                                 ..default()
                                             },
-                                            BackgroundColor(Color::NONE),
-                                            BorderColor::all(Color::NONE),
                                         ))
                                         .with_children(|btn| {
+                                            crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                btn,
+                                                kit.hover_frame.clone(),
+                                                BorderRect::axes(24.0, 12.0),
+                                                Color::WHITE,
+                                                false,
+                                            );
                                             btn.spawn((
-                                                ControlsTabAccent,
-                                                Node {
-                                                    position_type: PositionType::Absolute,
-                                                    left: px(0.0),
-                                                    top: px(8.0),
-                                                    bottom: px(8.0),
-                                                    width: px(3.0),
-                                                    border_radius: BorderRadius::right(px(2.0)),
-                                                    ..default()
-                                                },
-                                                BackgroundColor(palette::ACCENT_LINE),
-                                                Visibility::Hidden,
-                                            ));
-
-                                            let mut tf = TextFont {
-                                                font_size: FontSize::Px(15.0),
-                                                ..default()
-                                            };
-                                            if let Some(ref font) = font_handle {
-                                                tf.font = font.clone();
-                                            }
-                                            btn.spawn((
-                                                ControlsTabLabel,
+                                                bevy::picking::Pickable::IGNORE,
+                                                crate::menu::theme::FantasyButtonText,
                                                 Text::new(loc.t(label_key)),
-                                                tf.clone(),
+                                                nav_font.clone(),
                                                 TextColor(palette::TEXT_PRIMARY),
                                                 text_shadow_default(),
+                                                ZIndex(2),
                                             ));
                                             btn.spawn((
+                                                bevy::picking::Pickable::IGNORE,
                                                 Text::new(">"),
-                                                tf,
+                                                nav_font.clone(),
                                                 TextColor(palette::TEXT_MUTED),
+                                                ZIndex(2),
                                             ));
                                         });
                                 }
@@ -459,7 +456,8 @@ fn spawn_controls_menu(
 
                                 cat_col
                                     .spawn(Node {
-                                        padding: UiRect::horizontal(px(16.0)),
+                                        width: percent(100.0),
+                                        padding: UiRect::horizontal(px(14.0)),
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Column,
                                         row_gap: px(8.0),
@@ -518,54 +516,29 @@ fn spawn_controls_menu(
                             }
                         });
 
-                    // Column 3: Expandable Banner Cascade Panel (Vertical Divider + Options) in Main Menu, or drawer in-game
-                    let detail_panel_node = if is_from_main_menu {
-                        Node {
-                            height: percent(100.0),
-                            display: Display::None,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Stretch,
-                            ..default()
-                        }
-                    } else {
-                        Node {
-                            width: px(palette::DRAWER_COL3_WIDTH),
-                            height: percent(100.0),
-                            border: UiRect::right(px(1.5)),
-                            padding: UiRect::all(px(24.0)),
-                            display: Display::None,
-                            flex_direction: FlexDirection::Column,
-                            justify_content: JustifyContent::FlexStart,
-                            align_items: AlignItems::Stretch,
-                            ..default()
-                        }
-                    };
+                    // Column 3: Expandable Banner Cascade Panel (Vertical Divider + Options)
                     drawers
                         .spawn((
                             ControlsDetailPanel,
-                            detail_panel_node,
-                            BackgroundColor(if is_from_main_menu {
-                                Color::NONE
-                            } else {
-                                palette::DRAWER_COL3_BG
-                            }),
-                            BorderColor::all(if is_from_main_menu {
-                                Color::NONE
-                            } else {
-                                palette::DRAWER_DIVIDER
-                            }),
+                            Node {
+                                height: percent(100.0),
+                                display: Display::None,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Stretch,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
                             ZIndex(2),
                         ))
                         .with_children(|panel_outer| {
-                            if is_from_main_menu {
-                                crate::menu::theme::spawn_divider_v(
-                                    panel_outer,
-                                    &kit,
-                                    percent(88.0),
-                                    UiRect::horizontal(px(4.0)),
-                                    Color::WHITE,
-                                );
-                            }
+                            crate::menu::theme::spawn_divider_v(
+                                panel_outer,
+                                &kit,
+                                percent(92.0),
+                                UiRect::horizontal(px(4.0)),
+                                Color::WHITE,
+                            );
                             let scroll_node = if is_from_main_menu {
                                 Node {
                                     width: px(540.0),
@@ -580,8 +553,9 @@ fn spawn_controls_menu(
                                 }
                             } else {
                                 Node {
-                                    width: percent(100.0),
+                                    width: px(palette::DRAWER_COL3_WIDTH),
                                     height: percent(100.0),
+                                    padding: UiRect::new(px(16.0), px(20.0), px(28.0), px(28.0)),
                                     display: Display::Flex,
                                     flex_direction: FlexDirection::Column,
                                     justify_content: JustifyContent::FlexStart,
@@ -1196,19 +1170,8 @@ fn update_controls_tab_view(
     detail_open: Res<ControlsDetailOpen>,
     mut tab_buttons_query: Query<(
         &ControlsTabButton,
-        &Hovered,
-        &Children,
-        &mut BackgroundColor,
-        Option<&mut crate::menu::theme::FantasyButtonStyle>,
+        &mut crate::menu::theme::FantasyButtonStyle,
     )>,
-    mut text_color_query: Query<
-        &mut TextColor,
-        (
-            With<ControlsTabLabel>,
-            Without<crate::menu::theme::FantasyButtonText>,
-        ),
-    >,
-    mut accent_query: Query<&mut Visibility, With<ControlsTabAccent>>,
     mut detail_panel_query: Query<
         &mut Node,
         (
@@ -1260,37 +1223,8 @@ fn update_controls_tab_view(
         ),
     >,
 ) {
-    for (tab_btn, hovered, children, mut bg, fantasy_opt) in &mut tab_buttons_query {
-        let is_active = detail_open.0 && tab_btn.0 == *active_tab;
-        if let Some(mut fantasy) = fantasy_opt {
-            fantasy.active = is_active;
-            continue;
-        }
-        let is_hovered = hovered.get();
-        bg.0 = if is_active {
-            palette::NAV_ITEM_ACTIVE_BG
-        } else if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
-        let color = if is_active || is_hovered {
-            palette::TEXT_ACCENT
-        } else {
-            palette::TEXT_PRIMARY
-        };
-        for child in children.iter() {
-            if let Ok(mut text_color) = text_color_query.get_mut(child) {
-                text_color.0 = color;
-            }
-            if let Ok(mut vis) = accent_query.get_mut(child) {
-                *vis = if is_active || is_hovered {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-        }
+    for (tab_btn, mut fantasy) in &mut tab_buttons_query {
+        fantasy.active = detail_open.0 && tab_btn.0 == *active_tab;
     }
 
     if !active_tab.is_changed() && !detail_open.is_changed() {

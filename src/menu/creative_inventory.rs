@@ -737,7 +737,7 @@ impl PocketRecipeStub {
                 format!("{qty}x {name}")
             })
             .collect::<Vec<_>>()
-            .join("  ·  ")
+            .join("  -  ")
     }
 }
 
@@ -1477,9 +1477,13 @@ fn despawn_inventory_menu(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn inventory_scale_factor(gui_scale: u32) -> f32 {
+    ((gui_scale as f32 / 4.0) * 1.25).clamp(0.65, 1.12)
+}
+
 fn build_inventory_ui(
     commands: &mut Commands,
-    _asset_server: &AssetServer,
+    asset_server: &AssetServer,
     hotbar: &Hotbar,
     player_inv: &PlayerInventory,
     icons: &BlockIcons,
@@ -1493,7 +1497,7 @@ fn build_inventory_ui(
     gui_scale: u32,
     dimming_alpha: f32,
 ) {
-    let scale_factor = (gui_scale as f32 / 4.0).clamp(0.5, 1.0);
+    let scale_factor = inventory_scale_factor(gui_scale);
     let make_font = |size: f32| -> TextFont {
         let mut tf = TextFont {
             font_size: FontSize::Px(size),
@@ -1505,7 +1509,8 @@ fn build_inventory_ui(
         tf
     };
 
-    use crate::menu::theme::palette;
+    use crate::menu::theme::{DarkFantasyUiKit, palette, spawn_nine_slice_panel};
+    let kit = DarkFantasyUiKit::load(asset_server);
 
     let title_font = make_font(4.0 * GUI_SCALE);
     let num_font = make_font(3.0 * GUI_SCALE);
@@ -1569,13 +1574,12 @@ fn build_inventory_ui(
                                     top: px(28.0 * GUI_SCALE),
                                     width: px(118.0 * GUI_SCALE),
                                     height: px(224.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
                                     ..default()
                                 },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
+                            ))
+                            .with_children(|panel| {
+                                spawn_nine_slice_panel(panel, &kit);
+                            });
 
                             // Character Header Bar (Player Name - Subrace on a single aligned row, matching Pocket Crafting header height)
                             card.spawn((
@@ -1626,7 +1630,6 @@ fn build_inventory_ui(
                                     width: px(66.0 * GUI_SCALE),
                                     height: px(106.0 * GUI_SCALE),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     align_items: AlignItems::Center,
                                     justify_content: JustifyContent::Center,
@@ -1689,7 +1692,6 @@ fn build_inventory_ui(
                                         align_items: AlignItems::Center,
                                         justify_content: JustifyContent::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SLOT_EMPTY_BG),
@@ -1702,7 +1704,7 @@ fn build_inventory_ui(
                                     let mut ph = slot.spawn((
                                         InventoryMenuEntity,
                                         ImageNode {
-                                            image: _asset_server.load(icon_path),
+                                            image: asset_server.load(icon_path),
                                             ..default()
                                         },
                                         Node {
@@ -1751,7 +1753,6 @@ fn build_inventory_ui(
                                                 width: px(16.0 * GUI_SCALE),
                                                 height: px(16.0 * GUI_SCALE),
                                                 border: UiRect::all(px(2.0)),
-                                                border_radius: BorderRadius::all(px(3.0)),
                                                 ..default()
                                             },
                                             BackgroundColor(palette::SLOT_HOVER_BG),
@@ -1794,7 +1795,6 @@ fn build_inventory_ui(
                                     justify_content: JustifyContent::Center,
                                     align_items: AlignItems::Center,
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(3.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::SLOT_BG),
@@ -1805,7 +1805,7 @@ fn build_inventory_ui(
                                     InventoryMenuEntity,
                                     InventoryOffhandPlaceholder,
                                     ImageNode {
-                                        image: _asset_server
+                                        image: asset_server
                                             .load("textures/interfaces/slots/slot_offhand.png"),
                                         ..default()
                                     },
@@ -1869,7 +1869,6 @@ fn build_inventory_ui(
                                         width: px(16.0 * GUI_SCALE),
                                         height: px(16.0 * GUI_SCALE),
                                         border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SLOT_HOVER_BG),
@@ -1909,7 +1908,6 @@ fn build_inventory_ui(
                                     justify_content: JustifyContent::Center,
                                     align_items: AlignItems::Center,
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(3.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::SLOT_BG),
@@ -1920,7 +1918,7 @@ fn build_inventory_ui(
                                     InventoryMenuEntity,
                                     InventoryUtilityPlaceholder,
                                     ImageNode {
-                                        image: _asset_server
+                                        image: asset_server
                                             .load("textures/interfaces/slots/slot_utility.png"),
                                         ..default()
                                     },
@@ -1959,7 +1957,6 @@ fn build_inventory_ui(
                                         width: px(16.0 * GUI_SCALE),
                                         height: px(16.0 * GUI_SCALE),
                                         border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SLOT_HOVER_BG),
@@ -1980,7 +1977,6 @@ fn build_inventory_ui(
                                     height: px(70.0 * GUI_SCALE),
                                     padding: UiRect::all(px(3.5 * GUI_SCALE)),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     flex_direction: FlexDirection::Column,
                                     justify_content: JustifyContent::SpaceBetween,
@@ -2020,7 +2016,6 @@ fn build_inventory_ui(
                                                     px(2.5 * GUI_SCALE),
                                                 ),
                                                 border: UiRect::all(px(1.0)),
-                                                border_radius: BorderRadius::all(px(3.0)),
                                                 display: Display::Flex,
                                                 flex_direction: FlexDirection::Row,
                                                 align_items: AlignItems::Center,
@@ -2034,7 +2029,7 @@ fn build_inventory_ui(
                                             pill.spawn((
                                                 InventoryMenuEntity,
                                                 ImageNode {
-                                                    image: _asset_server.load(icon_path),
+                                                    image: asset_server.load(icon_path),
                                                     ..default()
                                                 },
                                                 Node {
@@ -2172,13 +2167,12 @@ fn build_inventory_ui(
                                     top: px(28.0 * GUI_SCALE),
                                     width: px(184.0 * GUI_SCALE),
                                     height: px(96.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
                                     ..default()
                                 },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
+                            ))
+                            .with_children(|panel| {
+                                spawn_nine_slice_panel(panel, &kit);
+                            });
 
                             // Pocket Crafting Header
                             card.spawn((
@@ -2246,7 +2240,6 @@ fn build_inventory_ui(
                                         justify_content: JustifyContent::Center,
                                         align_items: AlignItems::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(if is_sel {
@@ -2288,7 +2281,6 @@ fn build_inventory_ui(
                                     height: px(72.0 * GUI_SCALE),
                                     padding: UiRect::all(px(5.0 * GUI_SCALE)),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     flex_direction: FlexDirection::Column,
                                     justify_content: JustifyContent::SpaceBetween,
@@ -2356,7 +2348,6 @@ fn build_inventory_ui(
                                                 flex_grow: grow,
                                                 height: px(11.0 * GUI_SCALE),
                                                 border: UiRect::all(px(1.0)),
-                                                border_radius: BorderRadius::all(px(3.0)),
                                                 display: Display::Flex,
                                                 justify_content: JustifyContent::Center,
                                                 align_items: AlignItems::Center,
@@ -2386,13 +2377,12 @@ fn build_inventory_ui(
                                     top: px(130.0 * GUI_SCALE),
                                     width: px(184.0 * GUI_SCALE),
                                     height: px(122.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
                                     ..default()
                                 },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
+                            ))
+                            .with_children(|panel| {
+                                spawn_nine_slice_panel(panel, &kit);
+                            });
 
                             // Creative Catalog Toggle Button (Creative mode only, docked on top-right edge)
                             if is_creative {
@@ -2411,7 +2401,6 @@ fn build_inventory_ui(
                                         align_items: AlignItems::Center,
                                         justify_content: JustifyContent::Center,
                                         border: UiRect::all(px(2.0)),
-                                        border_radius: BorderRadius::all(px(4.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::TAB_IDLE_BG),
@@ -2520,7 +2509,6 @@ fn build_inventory_ui(
                                         align_items: AlignItems::Center,
                                         justify_content: JustifyContent::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(2.0)),
                                         ..default()
                                     },
                                     BackgroundColor(bg_color),
@@ -2530,7 +2518,7 @@ fn build_inventory_ui(
                                     btn.spawn((
                                         InventoryMenuEntity,
                                         ImageNode {
-                                            image: _asset_server.load(icon_path),
+                                            image: asset_server.load(icon_path),
                                             color: icon_tint,
                                             ..default()
                                         },
@@ -2552,7 +2540,6 @@ fn build_inventory_ui(
                                                 width: px(9.0 * GUI_SCALE),
                                                 height: px(9.0 * GUI_SCALE),
                                                 border: UiRect::all(px(1.5)),
-                                                border_radius: BorderRadius::all(px(2.0)),
                                                 ..default()
                                             },
                                             BackgroundColor(palette::SLOT_HOVER_BG),
@@ -2621,7 +2608,6 @@ fn build_inventory_ui(
                                             justify_content: JustifyContent::Center,
                                             align_items: AlignItems::Center,
                                             border: UiRect::all(px(1.5)),
-                                            border_radius: BorderRadius::all(px(3.0)),
                                             ..default()
                                         },
                                         BackgroundColor(slot_bg),
@@ -2709,7 +2695,6 @@ fn build_inventory_ui(
                                                 width: px(16.0 * GUI_SCALE),
                                                 height: px(16.0 * GUI_SCALE),
                                                 border: UiRect::all(px(2.0)),
-                                                border_radius: BorderRadius::all(px(3.0)),
                                                 ..default()
                                             },
                                             BackgroundColor(palette::SLOT_HOVER_BG),
@@ -2753,7 +2738,6 @@ fn build_inventory_ui(
                                         justify_content: JustifyContent::Center,
                                         align_items: AlignItems::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SLOT_BG),
@@ -2786,7 +2770,6 @@ fn build_inventory_ui(
                                             width: px(16.0 * GUI_SCALE),
                                             height: px(16.0 * GUI_SCALE),
                                             border: UiRect::all(px(2.0)),
-                                            border_radius: BorderRadius::all(px(3.0)),
                                             ..default()
                                         },
                                         BackgroundColor(palette::SLOT_HOVER_BG),
@@ -2851,13 +2834,12 @@ fn build_inventory_ui(
                                     top: px(36.0 * GUI_SCALE),
                                     width: px(184.0 * GUI_SCALE),
                                     height: px(216.0 * GUI_SCALE),
-                                    border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(6.0)),
                                     ..default()
                                 },
-                                BackgroundColor(palette::PANEL_BG),
-                                BorderColor::all(palette::PANEL_BORDER),
-                            ));
+                            ))
+                            .with_children(|panel| {
+                                spawn_nine_slice_panel(panel, &kit);
+                            });
 
                             // Creative Toggle Button (128, 40), 16x16 px (click to collapse)
                             card.spawn((
@@ -2875,7 +2857,6 @@ fn build_inventory_ui(
                                     align_items: AlignItems::Center,
                                     justify_content: JustifyContent::Center,
                                     border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::TAB_ACTIVE_BG),
@@ -2908,7 +2889,6 @@ fn build_inventory_ui(
                                     width: px(20.0 * GUI_SCALE),
                                     height: px(20.0 * GUI_SCALE),
                                     border: UiRect::all(px(2.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::TAB_ACTIVE_BG),
@@ -2936,7 +2916,6 @@ fn build_inventory_ui(
                                         justify_content: JustifyContent::Center,
                                         align_items: AlignItems::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::TAB_IDLE_BG),
@@ -3006,7 +2985,6 @@ fn build_inventory_ui(
                                     padding: UiRect::left(px(2.0 * GUI_SCALE)),
                                     overflow: Overflow::clip(),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(3.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::SLOT_EMPTY_BG),
@@ -3095,7 +3073,6 @@ fn build_inventory_ui(
                                             justify_content: JustifyContent::Center,
                                             align_items: AlignItems::Center,
                                             border: UiRect::all(px(1.5)),
-                                            border_radius: BorderRadius::all(px(3.0)),
                                             ..default()
                                         },
                                         BackgroundColor(palette::SLOT_BG),
@@ -3130,7 +3107,6 @@ fn build_inventory_ui(
                                                 width: px(16.0 * GUI_SCALE),
                                                 height: px(16.0 * GUI_SCALE),
                                                 border: UiRect::all(px(2.0)),
-                                                border_radius: BorderRadius::all(px(3.0)),
                                                 ..default()
                                             },
                                             BackgroundColor(palette::SLOT_HOVER_BG),
@@ -3152,7 +3128,6 @@ fn build_inventory_ui(
                                     width: px(16.0 * GUI_SCALE),
                                     height: px(176.0 * GUI_SCALE),
                                     border: UiRect::all(px(2.0)),
-                                    border_radius: BorderRadius::all(px(5.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::PANEL_BG),
@@ -3182,7 +3157,6 @@ fn build_inventory_ui(
                                     width: px(8.0 * GUI_SCALE),
                                     height: px(track_height),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(3.0)),
                                     ..default()
                                 },
                                 BackgroundColor(palette::SCROLLER_TRACK_BG),
@@ -3201,7 +3175,6 @@ fn build_inventory_ui(
                                         width: px(12.0 * GUI_SCALE),
                                         height: px(thumb_height),
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SCROLLER_THUMB_BG),
@@ -3241,7 +3214,6 @@ fn build_inventory_ui(
                                         justify_content: JustifyContent::Center,
                                         align_items: AlignItems::Center,
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(3.0)),
                                         ..default()
                                     },
                                     BackgroundColor(palette::SLOT_BG),
@@ -3274,7 +3246,6 @@ fn build_inventory_ui(
                                             width: px(16.0 * GUI_SCALE),
                                             height: px(16.0 * GUI_SCALE),
                                             border: UiRect::all(px(2.0)),
-                                            border_radius: BorderRadius::all(px(3.0)),
                                             ..default()
                                         },
                                         BackgroundColor(palette::SLOT_HOVER_BG),
@@ -3340,7 +3311,6 @@ fn build_inventory_ui(
                         top: px(0.0),
                         padding: UiRect::axes(px(8.0), px(4.0)),
                         border: UiRect::all(px(1.5)),
-                        border_radius: BorderRadius::all(px(3.0)),
                         display: Display::Flex,
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Center,

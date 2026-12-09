@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use bevy::{picking::hover::Hovered, ui::Pressed, ui_widgets::Button};
+use bevy::{picking::hover::Hovered, ui_widgets::Button};
 
 use crate::{
     core::{AppFont, Localization, text_shadow_default},
@@ -12,7 +12,14 @@ use crate::{
     world::{VoxelWorld, WorldModificationStore},
 };
 
-use super::{MenuReturnTarget, MenuState, menu_bar::MENU_BAR_HEIGHT, theme::palette};
+use super::{
+    MenuReturnTarget, MenuState,
+    menu_bar::MENU_BAR_HEIGHT,
+    theme::{
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_divider_h,
+        spawn_divider_v, spawn_fantasy_ribbon_bg, spawn_left_docked_banner_bg,
+    },
+};
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PauseSubmenu {
@@ -27,6 +34,9 @@ struct PauseMenuRoot;
 #[derive(Component)]
 struct WorldSessionPanel;
 
+#[derive(Component)]
+struct PauseBannerRightEdge;
+
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 enum PauseMenuAction {
     Resume,
@@ -39,12 +49,6 @@ enum PauseMenuAction {
     Quit,
     ExitGame,
 }
-
-#[derive(Component)]
-struct PauseButtonLabel;
-
-#[derive(Component)]
-struct PauseButtonAccent;
 
 #[derive(Component)]
 struct ToggleUndiscoveredCompendiumButton;
@@ -84,6 +88,7 @@ impl Plugin for PauseMenuPlugin {
 
 fn sync_pause_sidebar_visibility(
     mut commands: Commands,
+    asset_server: Res<AssetServer>,
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     world_session: Option<Res<crate::world::WorldSession>>,
@@ -114,6 +119,7 @@ fn sync_pause_sidebar_visibility(
         *pause_submenu = PauseSubmenu::None;
         spawn_pause_sidebar(
             &mut commands,
+            &asset_server,
             loc.as_deref(),
             app_font.as_ref(),
             game_settings.as_deref(),
@@ -127,11 +133,13 @@ fn sync_pause_sidebar_visibility(
 
 fn spawn_pause_sidebar(
     commands: &mut Commands,
+    asset_server: &AssetServer,
     loc: Option<&Localization>,
     app_font: Option<&Res<AppFont>>,
     game_settings: Option<&crate::menu::GameSettings>,
     game_mode: Option<&crate::player::GameMode>,
 ) {
+    let kit = DarkFantasyUiKit::load(asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_font = |size: f32| {
@@ -166,15 +174,15 @@ fn spawn_pause_sidebar(
             ZIndex(290),
         ))
         .with_children(|backdrop| {
-            // Column 1: Left-Docked Full-Height System Drawer
+            // Column 1: Left-Docked Full-Height System Drawer (Dark Fantasy Banner)
             backdrop
                 .spawn((
                     Node {
+                        position_type: PositionType::Relative,
                         width: px(palette::DRAWER_COL1_WIDTH),
                         min_width: px(palette::DRAWER_COL1_WIDTH),
                         flex_shrink: 0.0,
                         height: percent(100.0),
-                        border: UiRect::right(px(1.5)),
                         padding: UiRect::vertical(px(28.0)),
                         display: Display::Flex,
                         flex_direction: FlexDirection::Column,
@@ -183,10 +191,11 @@ fn spawn_pause_sidebar(
                         row_gap: px(4.0),
                         ..default()
                     },
-                    BackgroundColor(palette::DRAWER_COL1_BG),
-                    BorderColor::all(palette::DRAWER_DIVIDER),
+                    BackgroundColor(Color::NONE),
                 ))
                 .with_children(|sidebar| {
+                    spawn_left_docked_banner_bg(sidebar, &kit, false);
+
                     let resume_lbl = loc.map_or("Resume Game", |l| l.t("menu.pause.resume"));
                     let save_lbl = loc.map_or("Save World", |l| l.t("menu.pause.save_world"));
                     let settings_lbl =
@@ -207,17 +216,16 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::SaveWorld, save_lbl, false),
                         (PauseMenuAction::Restart, restart_lbl, false),
                     ] {
-                        spawn_sidebar_item(sidebar, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
                     }
 
-                    sidebar.spawn((
-                        Node {
-                            height: px(1.0),
-                            margin: UiRect::new(px(24.0), px(24.0), px(12.0), px(12.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::PANEL_BORDER_SUBTLE),
-                    ));
+                    spawn_divider_h(
+                        sidebar,
+                        &kit,
+                        px(palette::DRAWER_COL1_WIDTH - 48.0),
+                        UiRect::new(px(24.0), px(24.0), px(6.0), px(6.0)),
+                        Color::WHITE,
+                    );
 
                     // Block 2: Configuration & Submenus
                     for (action, label, has_submenu) in [
@@ -226,7 +234,7 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::WorldSession, session_lbl, true),
                         (PauseMenuAction::Screenshots, screenshots_lbl, true),
                     ] {
-                        spawn_sidebar_item(sidebar, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
                     }
 
                     // Push Block 3 to the bottom of the full-height sidebar
@@ -235,29 +243,31 @@ fn spawn_pause_sidebar(
                         ..default()
                     });
 
-                    sidebar.spawn((
-                        Node {
-                            height: px(1.0),
-                            margin: UiRect::new(px(24.0), px(24.0), px(10.0), px(10.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::PANEL_BORDER_SUBTLE),
-                    ));
+                    spawn_divider_h(
+                        sidebar,
+                        &kit,
+                        px(palette::DRAWER_COL1_WIDTH - 48.0),
+                        UiRect::new(px(24.0), px(24.0), px(4.0), px(4.0)),
+                        Color::WHITE,
+                    );
 
                     // Block 3: Destructive / Exit actions anchored at footer
                     for (action, label, has_submenu) in [
                         (PauseMenuAction::Quit, quit_lbl, false),
                         (PauseMenuAction::ExitGame, exit_lbl, false),
                     ] {
-                        spawn_sidebar_item(sidebar, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
                     }
 
                     // Subtle version footer
                     sidebar
-                        .spawn(Node {
-                            padding: UiRect::new(px(26.0), px(24.0), px(12.0), px(0.0)),
-                            ..default()
-                        })
+                        .spawn((
+                            Node {
+                                padding: UiRect::new(px(26.0), px(24.0), px(12.0), px(0.0)),
+                                ..default()
+                            },
+                            ZIndex(2),
+                        ))
                         .with_children(|foot| {
                             foot.spawn((
                                 Text::new("v0.3.0"),
@@ -267,28 +277,48 @@ fn spawn_pause_sidebar(
                         });
                 });
 
-            // Column 2: World & Session Submenu Drawer (placeholder multiplayer/session options)
+            // Column 2: World & Session Submenu Drawer
             backdrop
                 .spawn((
                     WorldSessionPanel,
                     Node {
-                        width: px(palette::DRAWER_COL2_WIDTH),
-                        min_width: px(palette::DRAWER_COL2_WIDTH),
+                        position_type: PositionType::Relative,
+                        width: px(palette::DRAWER_COL2_WIDTH + 15.0),
+                        min_width: px(palette::DRAWER_COL2_WIDTH + 15.0),
                         flex_shrink: 0.0,
                         height: percent(100.0),
-                        border: UiRect::right(px(1.5)),
-                        padding: UiRect::vertical(px(28.0)),
                         display: Display::None,
-                        flex_direction: FlexDirection::Column,
-                        justify_content: JustifyContent::FlexStart,
+                        flex_direction: FlexDirection::Row,
                         align_items: AlignItems::Stretch,
-                        row_gap: px(4.0),
                         ..default()
                     },
-                    BackgroundColor(palette::DRAWER_COL2_BG),
-                    BorderColor::all(palette::DRAWER_DIVIDER),
+                    BackgroundColor(Color::NONE),
                 ))
-                .with_children(|panel| {
+                .with_children(|panel_outer| {
+                    spawn_left_docked_banner_bg(panel_outer, &kit, false);
+                    spawn_divider_v(
+                        panel_outer,
+                        &kit,
+                        percent(92.0),
+                        UiRect::horizontal(px(2.0)),
+                        Color::WHITE,
+                    );
+                    panel_outer
+                        .spawn((
+                            Node {
+                                flex_grow: 1.0,
+                                height: percent(100.0),
+                                padding: UiRect::vertical(px(28.0)),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                justify_content: JustifyContent::FlexStart,
+                                align_items: AlignItems::Stretch,
+                                row_gap: px(4.0),
+                                ..default()
+                            },
+                            ZIndex(2),
+                        ))
+                        .with_children(|panel| {
                     let show_undiscovered = game_settings
                         .is_some_and(|s| s.show_undiscovered_compendium);
                     let compendium_toggle_lbl = loc.map_or("Show Undiscovered Compendium", |l| {
@@ -306,10 +336,20 @@ fn spawn_pause_sidebar(
                             Button,
                             Hovered::default(),
                             ToggleUndiscoveredCompendiumButton,
+                            FantasyButtonStyle {
+                                idle_tex: None,
+                                hover_tex: kit.hover_frame.clone(),
+                                active: false,
+                                idle_text: palette::TEXT_PRIMARY,
+                                hover_text: palette::TEXT_SILVER_BRIGHT,
+                                pressed_text: palette::TEXT_ACCENT,
+                            },
                             Node {
-                                width: percent(100.0),
+                                position_type: PositionType::Relative,
+                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
                                 height: px(46.0),
-                                padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(0.0)),
+                                margin: UiRect::horizontal(px(12.0)),
+                                padding: UiRect::horizontal(px(14.0)),
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Row,
                                 align_items: AlignItems::Center,
@@ -317,16 +357,26 @@ fn spawn_pause_sidebar(
                                 column_gap: px(12.0),
                                 ..default()
                             },
-                            BackgroundColor(Color::NONE),
                         ))
                         .with_children(|row| {
+                            spawn_fantasy_ribbon_bg(
+                                row,
+                                kit.hover_frame.clone(),
+                                BorderRect::axes(24.0, 12.0),
+                                Color::WHITE,
+                                false,
+                            );
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                FantasyButtonText,
                                 Text::new(compendium_toggle_lbl),
                                 make_font(15.0),
                                 TextColor(palette::TEXT_PRIMARY),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
                                 ToggleUndiscoveredCompendiumBadge,
                                 Text::new(badge_str),
                                 make_font(14.0),
@@ -336,6 +386,7 @@ fn spawn_pause_sidebar(
                                     palette::TEXT_MUTED
                                 }),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                         });
 
@@ -355,10 +406,20 @@ fn spawn_pause_sidebar(
                             Button,
                             Hovered::default(),
                             TogglePreloadWorldMapButton,
+                            FantasyButtonStyle {
+                                idle_tex: None,
+                                hover_tex: kit.hover_frame.clone(),
+                                active: false,
+                                idle_text: palette::TEXT_PRIMARY,
+                                hover_text: palette::TEXT_SILVER_BRIGHT,
+                                pressed_text: palette::TEXT_ACCENT,
+                            },
                             Node {
-                                width: percent(100.0),
+                                position_type: PositionType::Relative,
+                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
                                 height: px(46.0),
-                                padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(0.0)),
+                                margin: UiRect::horizontal(px(12.0)),
+                                padding: UiRect::horizontal(px(14.0)),
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Row,
                                 align_items: AlignItems::Center,
@@ -366,16 +427,26 @@ fn spawn_pause_sidebar(
                                 column_gap: px(12.0),
                                 ..default()
                             },
-                            BackgroundColor(Color::NONE),
                         ))
                         .with_children(|row| {
+                            spawn_fantasy_ribbon_bg(
+                                row,
+                                kit.hover_frame.clone(),
+                                BorderRect::axes(24.0, 12.0),
+                                Color::WHITE,
+                                false,
+                            );
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                FantasyButtonText,
                                 Text::new(preload_toggle_lbl),
                                 make_font(15.0),
                                 TextColor(palette::TEXT_PRIMARY),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
                                 TogglePreloadWorldMapBadge,
                                 Text::new(preload_badge_str),
                                 make_font(14.0),
@@ -385,6 +456,7 @@ fn spawn_pause_sidebar(
                                     palette::TEXT_MUTED
                                 }),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                         });
 
@@ -398,10 +470,20 @@ fn spawn_pause_sidebar(
                             Button,
                             Hovered::default(),
                             CycleGameModeButton,
+                            FantasyButtonStyle {
+                                idle_tex: None,
+                                hover_tex: kit.hover_frame.clone(),
+                                active: false,
+                                idle_text: palette::TEXT_PRIMARY,
+                                hover_text: palette::TEXT_SILVER_BRIGHT,
+                                pressed_text: palette::TEXT_ACCENT,
+                            },
                             Node {
-                                width: percent(100.0),
+                                position_type: PositionType::Relative,
+                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
                                 height: px(46.0),
-                                padding: UiRect::new(px(24.0), px(20.0), px(0.0), px(0.0)),
+                                margin: UiRect::horizontal(px(12.0)),
+                                padding: UiRect::horizontal(px(14.0)),
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Row,
                                 align_items: AlignItems::Center,
@@ -409,29 +491,62 @@ fn spawn_pause_sidebar(
                                 column_gap: px(12.0),
                                 ..default()
                             },
-                            BackgroundColor(Color::NONE),
                         ))
                         .with_children(|row| {
+                            spawn_fantasy_ribbon_bg(
+                                row,
+                                kit.hover_frame.clone(),
+                                BorderRect::axes(24.0, 12.0),
+                                Color::WHITE,
+                                false,
+                            );
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                FantasyButtonText,
                                 Text::new(gm_lbl),
                                 make_font(15.0),
                                 TextColor(palette::TEXT_PRIMARY),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                             row.spawn((
+                                bevy::picking::Pickable::IGNORE,
                                 CycleGameModeBadge,
                                 Text::new(gm_badge_str),
                                 make_font(14.0),
                                 TextColor(palette::TEXT_ACCENT),
                                 text_shadow_default(),
+                                ZIndex(2),
                             ));
                         });
+                        });
                 });
+
+            // Ragged banner right edge when Pause / WorldSession is rightmost visible drawer
+            backdrop.spawn((
+                PauseBannerRightEdge,
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_edge_right.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(32.0),
+                    min_width: px(32.0),
+                    flex_shrink: 0.0,
+                    height: percent(100.0),
+                    margin: UiRect::left(px(-2.0)),
+                    display: Display::Flex,
+                    ..default()
+                },
+            ));
         });
 }
 
 fn spawn_sidebar_item(
     parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
     action: PauseMenuAction,
     label: &str,
     has_submenu: bool,
@@ -442,48 +557,54 @@ fn spawn_sidebar_item(
             Button,
             Hovered::default(),
             action,
+            FantasyButtonStyle {
+                idle_tex: None,
+                hover_tex: kit.hover_frame.clone(),
+                active: false,
+                idle_text: palette::TEXT_PRIMARY,
+                hover_text: palette::TEXT_SILVER_BRIGHT,
+                pressed_text: palette::TEXT_ACCENT,
+            },
             Node {
-                width: percent(100.0),
-                height: px(48.0),
-                padding: UiRect::new(px(26.0), px(22.0), px(0.0), px(0.0)),
+                position_type: PositionType::Relative,
+                width: px(palette::DRAWER_COL1_WIDTH - 28.0),
+                height: px(46.0),
+                margin: UiRect::horizontal(px(14.0)),
+                padding: UiRect::horizontal(px(16.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::SpaceBetween,
                 ..default()
             },
-            BackgroundColor(Color::NONE),
+            ZIndex(2),
         ))
         .with_children(|btn| {
-            // Left gold accent bar (visible on active / hovered)
-            btn.spawn((
-                PauseButtonAccent,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(8.0),
-                    bottom: px(8.0),
-                    width: px(3.0),
-                    border_radius: BorderRadius::right(px(2.0)),
-                    ..default()
-                },
-                BackgroundColor(palette::ACCENT_LINE),
-                Visibility::Hidden,
-            ));
+            spawn_fantasy_ribbon_bg(
+                btn,
+                kit.hover_frame.clone(),
+                BorderRect::axes(24.0, 12.0),
+                Color::WHITE,
+                false,
+            );
 
             btn.spawn((
-                PauseButtonLabel,
+                bevy::picking::Pickable::IGNORE,
+                FantasyButtonText,
                 Text::new(label),
                 make_font(16.0),
                 TextColor(palette::TEXT_PRIMARY),
                 text_shadow_default(),
+                ZIndex(2),
             ));
 
             if has_submenu {
                 btn.spawn((
+                    bevy::picking::Pickable::IGNORE,
                     Text::new(">"),
                     make_font(15.0),
                     TextColor(palette::TEXT_MUTED),
+                    ZIndex(2),
                 ));
             }
         });
@@ -492,15 +613,28 @@ fn spawn_sidebar_item(
 fn sync_world_session_panel(
     pause_submenu: Res<PauseSubmenu>,
     menu_state: Res<State<MenuState>>,
-    mut panel_query: Query<&mut Node, With<WorldSessionPanel>>,
+    mut panel_query: Query<&mut Node, (With<WorldSessionPanel>, Without<PauseBannerRightEdge>)>,
+    mut edge_query: Query<&mut Node, (With<PauseBannerRightEdge>, Without<WorldSessionPanel>)>,
 ) {
     if !pause_submenu.is_changed() && !menu_state.is_changed() {
         return;
     }
-    let show =
+    let show_session =
         *menu_state.get() == MenuState::Pause && *pause_submenu == PauseSubmenu::WorldSession;
     for mut node in &mut panel_query {
-        node.display = if show { Display::Flex } else { Display::None };
+        node.display = if show_session {
+            Display::Flex
+        } else {
+            Display::None
+        };
+    }
+    let show_edge = *menu_state.get() == MenuState::Pause;
+    for mut node in &mut edge_query {
+        node.display = if show_edge {
+            Display::Flex
+        } else {
+            Display::None
+        };
     }
 }
 
@@ -510,7 +644,7 @@ fn handle_session_compendium_toggle(
     mut game_settings: Option<ResMut<crate::menu::GameSettings>>,
     mut local_config: Option<ResMut<crate::core::LocalConfig>>,
     mut compendium_btn_q: Query<
-        (&Hovered, Has<Pressed>, &mut BackgroundColor),
+        &Hovered,
         (
             With<Button>,
             With<ToggleUndiscoveredCompendiumButton>,
@@ -518,7 +652,7 @@ fn handle_session_compendium_toggle(
         ),
     >,
     mut preload_btn_q: Query<
-        (&Hovered, Has<Pressed>, &mut BackgroundColor),
+        &Hovered,
         (
             With<Button>,
             With<TogglePreloadWorldMapButton>,
@@ -547,26 +681,14 @@ fn handle_session_compendium_toggle(
     let clicked = mouse.just_pressed(MouseButton::Left);
     let mut toggled = false;
 
-    for (hovered, is_pressed, mut bg) in &mut compendium_btn_q {
-        let is_hovered = hovered.get() || is_pressed;
-        bg.0 = if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
+    for hovered in &mut compendium_btn_q {
         if clicked && hovered.get() {
             settings.show_undiscovered_compendium = !settings.show_undiscovered_compendium;
             toggled = true;
         }
     }
 
-    for (hovered, is_pressed, mut bg) in &mut preload_btn_q {
-        let is_hovered = hovered.get() || is_pressed;
-        bg.0 = if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
+    for hovered in &mut preload_btn_q {
         if clicked && hovered.get() {
             settings.preload_full_world_map = !settings.preload_full_world_map;
             toggled = true;
@@ -610,7 +732,7 @@ fn handle_session_game_mode_cycle(
     loc: Option<Res<Localization>>,
     mut game_mode: Option<ResMut<crate::player::GameMode>>,
     mut player_motion_q: Query<&mut crate::player::PlayerMotion, With<crate::player::Player>>,
-    mut btn_q: Query<(&Hovered, Has<Pressed>, &mut BackgroundColor), (With<Button>, With<CycleGameModeButton>)>,
+    mut btn_q: Query<&Hovered, (With<Button>, With<CycleGameModeButton>)>,
     mut badge_q: Query<&mut Text, With<CycleGameModeBadge>>,
 ) {
     let Some(ref mut gm) = game_mode else {
@@ -619,12 +741,7 @@ fn handle_session_game_mode_cycle(
     let clicked = mouse.just_pressed(MouseButton::Left);
     let mut changed = false;
 
-    for (hovered, is_pressed, mut bg) in &mut btn_q {
-        bg.0 = if hovered.get() || is_pressed {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
+    for hovered in &mut btn_q {
         if clicked && hovered.get() {
             **gm = match **gm {
                 crate::player::GameMode::Survival => crate::player::GameMode::Creative,
@@ -659,21 +776,10 @@ fn handle_session_game_mode_cycle(
 fn update_pause_button_hover(
     menu_state: Res<State<MenuState>>,
     pause_submenu: Res<PauseSubmenu>,
-    mut buttons_query: Query<
-        (
-            &Hovered,
-            Has<Pressed>,
-            &PauseMenuAction,
-            &mut BackgroundColor,
-            &Children,
-        ),
-        With<Button>,
-    >,
-    mut labels_query: Query<&mut TextColor, With<PauseButtonLabel>>,
-    mut accents_query: Query<&mut Visibility, With<PauseButtonAccent>>,
+    mut buttons_query: Query<(&PauseMenuAction, &mut FantasyButtonStyle), With<Button>>,
 ) {
     let current = *menu_state.get();
-    for (hovered, is_pressed, action, mut bg, children) in &mut buttons_query {
+    for (action, mut fantasy) in &mut buttons_query {
         let is_selected_submenu = matches!(
             (action, current),
             (PauseMenuAction::Settings, MenuState::Settings)
@@ -681,32 +787,7 @@ fn update_pause_button_hover(
         ) || (*action == PauseMenuAction::WorldSession
             && current == MenuState::Pause
             && *pause_submenu == PauseSubmenu::WorldSession);
-        let is_hovered = hovered.get() || is_pressed;
-
-        bg.0 = if is_selected_submenu {
-            palette::NAV_ITEM_ACTIVE_BG
-        } else if is_hovered {
-            palette::NAV_ITEM_HOVER_BG
-        } else {
-            Color::NONE
-        };
-
-        for child in children.iter() {
-            if let Ok(mut text_color) = labels_query.get_mut(child) {
-                text_color.0 = if is_selected_submenu || is_hovered {
-                    palette::TEXT_ACCENT
-                } else {
-                    palette::TEXT_PRIMARY
-                };
-            }
-            if let Ok(mut vis) = accents_query.get_mut(child) {
-                *vis = if is_selected_submenu || is_hovered {
-                    Visibility::Visible
-                } else {
-                    Visibility::Hidden
-                };
-            }
-        }
+        fantasy.active = is_selected_submenu;
     }
 }
 

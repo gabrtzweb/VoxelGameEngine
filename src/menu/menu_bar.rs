@@ -107,6 +107,7 @@ fn spawn_menu_bar(
     input_prompts: Option<&InputPromptAtlas>,
     controls: Option<&ControlSettings>,
 ) {
+    let kit = crate::menu::theme::DarkFantasyUiKit::load(asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_tab_font = |size: f32| {
@@ -129,12 +130,7 @@ fn spawn_menu_bar(
                 right: px(0.0),
                 top: px(0.0),
                 height: px(MENU_BAR_HEIGHT),
-                border: UiRect {
-                    top: px(2.0),
-                    bottom: px(1.0),
-                    left: px(0.0),
-                    right: px(0.0),
-                },
+                border: UiRect::bottom(px(1.0)),
                 padding: UiRect::horizontal(px(28.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
@@ -142,26 +138,47 @@ fn spawn_menu_bar(
                 align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.035, 0.03, 0.048, 0.96)),
-            BorderColor {
-                top: Color::srgba(0.58, 0.12, 0.16, 0.85),
-                bottom: Color::srgba(0.42, 0.44, 0.50, 0.85),
-                left: Color::NONE,
-                right: Color::NONE,
-            },
+            BackgroundColor(Color::srgba(0.022, 0.018, 0.028, 1.0)),
+            BorderColor::all(Color::srgba(0.42, 0.44, 0.50, 0.75)),
             ZIndex(400), // Render above containers (300), below cursor (1000)
         ))
         .with_children(|bar| {
-            // Left group: [Q]  (INVENTORY   SKILLS   JOURNAL & QUESTS   WORLD MAP   SYSTEM)  [E]
-            bar.spawn(Node {
-                height: percent(100.0),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(24.0),
-                padding: UiRect::left(px(28.0)),
-                ..default()
-            })
+            // Tiled Dark Fantasy banner cloth background (flat top/bottom borders)
+            bar.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_center_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    ..default()
+                },
+                ZIndex(0),
+            ));
+
+            // Left group: [Q]  (INVENTORY   SKILLS   JOURNAL   QUESTS   WORLD MAP   SYSTEM)  [E]
+            bar.spawn((
+                Node {
+                    height: percent(100.0),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(24.0),
+                    padding: UiRect::left(px(28.0)),
+                    ..default()
+                },
+                ZIndex(2),
+            ))
             .with_children(|nav| {
                 // [Q] Dynamic Keycap Navigation Button (follows MenuTabPrev keybind)
                 nav.spawn((
@@ -204,39 +221,15 @@ fn spawn_menu_bar(
                 let tab_sys = loc.map_or("SYSTEM", |l| l.t("menu.bar.system"));
 
                 let tabs = [
-                    (
-                        MenuBarAction::TabInventory,
-                        tab_inv,
-                        "textures/interfaces/icons/menu_inventory.png",
-                    ),
-                    (
-                        MenuBarAction::TabSkills,
-                        tab_skills,
-                        "textures/interfaces/icons/menu_skills.png",
-                    ),
-                    (
-                        MenuBarAction::TabJournal,
-                        tab_journal,
-                        "textures/interfaces/icons/menu_journal.png",
-                    ),
-                    (
-                        MenuBarAction::TabQuests,
-                        tab_quests,
-                        "textures/interfaces/icons/menu_quests.png",
-                    ),
-                    (
-                        MenuBarAction::TabWorldMap,
-                        tab_map,
-                        "textures/interfaces/icons/menu_map.png",
-                    ),
-                    (
-                        MenuBarAction::TabSettings,
-                        tab_sys,
-                        "textures/interfaces/icons/menu_system.png",
-                    ),
+                    (MenuBarAction::TabInventory, tab_inv),
+                    (MenuBarAction::TabSkills, tab_skills),
+                    (MenuBarAction::TabJournal, tab_journal),
+                    (MenuBarAction::TabQuests, tab_quests),
+                    (MenuBarAction::TabWorldMap, tab_map),
+                    (MenuBarAction::TabSettings, tab_sys),
                 ];
 
-                // Inner row holding the 6 tabs with icon + label
+                // Inner row holding the 6 text-only tabs
                 nav.spawn(Node {
                     height: percent(100.0),
                     display: Display::Flex,
@@ -246,8 +239,7 @@ fn spawn_menu_bar(
                     ..default()
                 })
                 .with_children(|tabs_row| {
-                    for (action, label, icon_path) in tabs {
-                        let icon_handle = asset_server.load(icon_path);
+                    for (action, label) in tabs {
                         tabs_row
                             .spawn((
                                 Button,
@@ -260,24 +252,11 @@ fn spawn_menu_bar(
                                     flex_direction: FlexDirection::Row,
                                     align_items: AlignItems::Center,
                                     justify_content: JustifyContent::Center,
-                                    column_gap: px(8.0),
                                     ..default()
                                 },
                                 BackgroundColor(Color::NONE),
                             ))
                             .with_children(|tab_btn| {
-                                tab_btn.spawn((
-                                    ImageNode {
-                                        image: icon_handle,
-                                        ..default()
-                                    },
-                                    Node {
-                                        width: px(18.0),
-                                        height: px(18.0),
-                                        ..default()
-                                    },
-                                ));
-
                                 tab_btn.spawn((
                                     MenuBarTabLabel { action },
                                     Text::new(label),
@@ -286,19 +265,11 @@ fn spawn_menu_bar(
                                     text_shadow_default(),
                                 ));
 
-                                tab_btn.spawn((
+                                crate::menu::theme::spawn_tab_underline(
+                                    tab_btn,
+                                    &kit,
                                     MenuBarTabUnderline { action },
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        left: px(4.0),
-                                        right: px(4.0),
-                                        bottom: px(0.0),
-                                        height: px(2.5),
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::CRIMSON_BORDER),
-                                    Visibility::Hidden,
-                                ));
+                                );
                             });
                     }
                 });
@@ -337,15 +308,18 @@ fn spawn_menu_bar(
                 });
             });
 
-                // Right group: [Divider]   [Level]   [Live Clock]   [Coins]   [ESC]
-                bar.spawn(Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(22.0),
-                    padding: UiRect::right(px(8.0)),
-                    ..default()
-                })
+                // Right group: [Divider]   [Level]   [Live Clock]   [ESC]
+                bar.spawn((
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(22.0),
+                        padding: UiRect::right(px(8.0)),
+                        ..default()
+                    },
+                    ZIndex(2),
+                ))
                 .with_children(|status| {
                     status.spawn((
                         Node {
@@ -413,35 +387,11 @@ fn spawn_menu_bar(
                             make_tab_font(14.0),
                             TextColor(palette::TEXT_PRIMARY),
                             text_shadow_default(),
-                        ));
-                    });
-
-                // Gold Coins badge
-                status
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(6.0),
-                        ..default()
-                    })
-                    .with_children(|coins| {
-                        coins.spawn((
-                            ImageNode {
-                                image: asset_server.load("textures/interfaces/icons/ui_coin.png"),
-                                ..default()
-                            },
                             Node {
-                                width: px(18.0),
-                                height: px(18.0),
+                                width: px(54.0),
+                                flex_shrink: 0.0,
                                 ..default()
                             },
-                        ));
-                        coins.spawn((
-                            Text::new("0"),
-                            make_tab_font(14.0),
-                            TextColor(palette::TEXT_ACCENT),
-                            text_shadow_default(),
                         ));
                     });
 

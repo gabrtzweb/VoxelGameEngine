@@ -38,9 +38,6 @@ pub struct MinimapBiomeText;
 pub struct MinimapWeatherText;
 
 #[derive(Component)]
-pub struct MinimapDateText;
-
-#[derive(Component)]
 pub struct MinimapTimeText;
 
 #[derive(Component)]
@@ -121,8 +118,7 @@ fn setup_minimap(
     });
 
     // 3. Spawn Dark Fantasy Minimap HUD in top-right corner:
-    //    Left column: icon+text readout (Season/Day, Time, Weather, Biome)
-    //    Right column: spiked 216x216 minimap + clean Coordinates footer underneath
+    //    Spiked 216x216 minimap + clean Coordinates footer underneath
     commands
         .spawn((
             MinimapRoot,
@@ -131,146 +127,14 @@ fn setup_minimap(
                 top: px(18.0),
                 right: px(18.0),
                 display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::FlexStart,
-                column_gap: px(14.0),
-                ..default()
-            },
-            ZIndex(150),
-        ))
-        .with_children(|root| {
-            // Left Readout Column (Season/Day + Time, Weather, Biome with pixel-art icons)
-            root.spawn(Node {
-                display: Display::Flex,
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::FlexEnd,
-                row_gap: px(6.0),
-                margin: UiRect::top(px(6.0)),
-                ..default()
-            })
-            .with_children(|info| {
-                let info_color = Color::srgb(0.95, 0.96, 0.98);
-                info.spawn((
-                    MinimapDateText,
-                    Text::new("Spring - Day 1"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(14.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.90, 0.32, 0.36)),
-                    crate::core::text_shadow_default(),
-                ));
-
-                // Time row
-                info.spawn(Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(6.0),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        MinimapTimeText,
-                        Text::new("06:00"),
-                        TextFont {
-                            font: font_handle.clone(),
-                            font_size: FontSize::Px(14.0),
-                            ..default()
-                        },
-                        TextColor(info_color),
-                        crate::core::text_shadow_default(),
-                    ));
-                    row.spawn((
-                        MinimapTimeIcon,
-                        ImageNode::new(
-                            asset_server.load("textures/interfaces/icons/time_morning.png"),
-                        ),
-                        Node {
-                            width: px(18.0),
-                            height: px(18.0),
-                            ..default()
-                        },
-                    ));
-                });
-
-                // Weather row
-                info.spawn(Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(6.0),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        MinimapWeatherText,
-                        Text::new("Clear Sky"),
-                        TextFont {
-                            font: font_handle.clone(),
-                            font_size: FontSize::Px(14.0),
-                            ..default()
-                        },
-                        TextColor(info_color),
-                        crate::core::text_shadow_default(),
-                    ));
-                    row.spawn((
-                        MinimapWeatherIcon,
-                        ImageNode::new(
-                            asset_server.load("textures/interfaces/icons/weather_clear.png"),
-                        ),
-                        Node {
-                            width: px(18.0),
-                            height: px(18.0),
-                            ..default()
-                        },
-                    ));
-                });
-
-                // Biome row
-                info.spawn(Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(6.0),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        MinimapBiomeText,
-                        Text::new("Grasslands"),
-                        TextFont {
-                            font: font_handle.clone(),
-                            font_size: FontSize::Px(14.0),
-                            ..default()
-                        },
-                        TextColor(info_color),
-                        crate::core::text_shadow_default(),
-                    ));
-                    row.spawn((
-                        MinimapBiomeIcon,
-                        ImageNode::new(
-                            asset_server.load("textures/interfaces/icons/biomes/biome_grasslands.png"),
-                        ),
-                        Node {
-                            width: px(18.0),
-                            height: px(18.0),
-                            ..default()
-                        },
-                    ));
-                });
-            });
-
-            // Right Minimap Column: [216x216 Spiked Frame] + [Coordinates Footer]
-            root.spawn(Node {
-                display: Display::Flex,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 row_gap: px(10.0),
                 ..default()
-            })
-            .with_children(|map_col| {
+            },
+            ZIndex(150),
+        ))
+        .with_children(|map_col| {
                 // Outer Dark Fantasy forged spiked frame container (216x216 wrapping 192x192 viewport)
                 map_col
                     .spawn(Node {
@@ -429,12 +293,133 @@ fn setup_minimap(
                     MinimapCoordsText,
                     Text::new("XYZ: 0, 0, 0"),
                     TextFont {
-                        font: font_handle,
+                        font: font_handle.clone(),
                         font_size: FontSize::Px(14.0),
                         ..default()
                     },
                     TextColor(Color::srgb(0.95, 0.96, 0.98)),
                     crate::core::text_shadow_default(),
+                ));
+            });
+
+    // 4. Spawn Right-Docked Vertically Centered Environment Strip (Time+Day/Season, Weather, Biome)
+    //    Right-aligned text with 18x18 icons on the right edge, matching the user's HUD mockup.
+    commands
+        .spawn((
+            MinimapRoot,
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(18.0),
+                top: px(0.0),
+                bottom: px(0.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Column,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::FlexEnd,
+                row_gap: px(8.0),
+                ..default()
+            },
+            ZIndex(150),
+        ))
+        .with_children(|info| {
+            let info_color = Color::srgb(0.95, 0.96, 0.98);
+
+            // 1. Time + Day + Season row
+            info.spawn(Node {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::FlexEnd,
+                column_gap: px(8.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn((
+                    MinimapTimeText,
+                    Text::new("06:00 - Day 1, Spring"),
+                    TextFont {
+                        font: font_handle.clone(),
+                        font_size: FontSize::Px(14.0),
+                        ..default()
+                    },
+                    TextColor(info_color),
+                    crate::core::text_shadow_default(),
+                ));
+                row.spawn((
+                    MinimapTimeIcon,
+                    ImageNode::new(asset_server.load("textures/interfaces/icons/time_morning.png")),
+                    Node {
+                        width: px(18.0),
+                        height: px(18.0),
+                        ..default()
+                    },
+                ));
+            });
+
+            // 2. Weather row
+            info.spawn(Node {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::FlexEnd,
+                column_gap: px(8.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn((
+                    MinimapWeatherText,
+                    Text::new("Clear Sky"),
+                    TextFont {
+                        font: font_handle.clone(),
+                        font_size: FontSize::Px(14.0),
+                        ..default()
+                    },
+                    TextColor(info_color),
+                    crate::core::text_shadow_default(),
+                ));
+                row.spawn((
+                    MinimapWeatherIcon,
+                    ImageNode::new(asset_server.load("textures/interfaces/icons/weather_clear.png")),
+                    Node {
+                        width: px(18.0),
+                        height: px(18.0),
+                        ..default()
+                    },
+                ));
+            });
+
+            // 3. Biome row
+            info.spawn(Node {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::FlexEnd,
+                column_gap: px(8.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn((
+                    MinimapBiomeText,
+                    Text::new("Grasslands"),
+                    TextFont {
+                        font: font_handle,
+                        font_size: FontSize::Px(14.0),
+                        ..default()
+                    },
+                    TextColor(info_color),
+                    crate::core::text_shadow_default(),
+                ));
+                row.spawn((
+                    MinimapBiomeIcon,
+                    ImageNode::new(
+                        asset_server.load("textures/interfaces/icons/biomes/biome_grasslands.png"),
+                    ),
+                    Node {
+                        width: px(18.0),
+                        height: px(18.0),
+                        ..default()
+                    },
                 ));
             });
         });
@@ -594,7 +579,6 @@ fn update_minimap_ui(
                 With<MinimapCoordsText>,
                 Without<MinimapBiomeText>,
                 Without<MinimapWeatherText>,
-                Without<MinimapDateText>,
                 Without<MinimapTimeText>,
             ),
         >,
@@ -604,7 +588,6 @@ fn update_minimap_ui(
                 With<MinimapBiomeText>,
                 Without<MinimapCoordsText>,
                 Without<MinimapWeatherText>,
-                Without<MinimapDateText>,
                 Without<MinimapTimeText>,
             ),
         >,
@@ -614,17 +597,6 @@ fn update_minimap_ui(
                 With<MinimapWeatherText>,
                 Without<MinimapCoordsText>,
                 Without<MinimapBiomeText>,
-                Without<MinimapDateText>,
-                Without<MinimapTimeText>,
-            ),
-        >,
-        Query<
-            &mut Text,
-            (
-                With<MinimapDateText>,
-                Without<MinimapCoordsText>,
-                Without<MinimapBiomeText>,
-                Without<MinimapWeatherText>,
                 Without<MinimapTimeText>,
             ),
         >,
@@ -635,7 +607,6 @@ fn update_minimap_ui(
                 Without<MinimapCoordsText>,
                 Without<MinimapBiomeText>,
                 Without<MinimapWeatherText>,
-                Without<MinimapDateText>,
             ),
         >,
     ),
@@ -682,13 +653,7 @@ fn update_minimap_ui(
         return;
     };
 
-    let (
-        mut coords_query,
-        mut biome_query,
-        mut weather_query,
-        mut date_query,
-        mut time_query,
-    ) = texts;
+    let (mut coords_query, mut biome_query, mut weather_query, mut time_query) = texts;
     let (mut biome_icon_q, mut weather_icon_q, mut time_icon_q) = icons;
     let (terrain_generator, environment, weather, loc, asset_server) = resources;
 
@@ -817,15 +782,10 @@ fn update_minimap_ui(
     } else {
         "Day"
     };
-    let date_str = format!("{season_display} - {day_word} {day}");
-    for mut text in &mut date_query {
-        if **text != date_str {
-            **text = date_str.clone();
-        }
-    }
+    let time_full_str = format!("{time_str} - {day_word} {day}, {season_display}");
     for mut text in &mut time_query {
-        if **text != time_str {
-            **text = time_str.clone();
+        if **text != time_full_str {
+            **text = time_full_str.clone();
         }
     }
     let time_icon_path = match h {

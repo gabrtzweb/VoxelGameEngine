@@ -22,7 +22,14 @@ use crate::{
         spawn_input_prompt, text_shadow_default,
     },
     environment::EnvironmentState,
-    menu::{CursorMode, MenuState, ThemedButton, menu_bar::MENU_BAR_HEIGHT, theme::palette},
+    menu::{
+        CursorMode, MenuState, ThemedButton,
+        menu_bar::MENU_BAR_HEIGHT,
+        theme::{
+            DarkFantasyUiKit, palette, spawn_nine_slice_card,
+            spawn_right_docked_banner_overhang_bg,
+        },
+    },
     player::{GameMode, Player, PlayerCamera, PlayerMotion},
     world::{VOXEL_SIZE, Voxel},
 };
@@ -592,6 +599,7 @@ fn spawn_world_map_ui(
     input_prompts: Option<Res<InputPromptAtlas>>,
     controls: Option<Res<ControlSettings>>,
 ) {
+    let kit = DarkFantasyUiKit::load(&asset_server);
     let font_handle = app_font.as_ref().map(|f| f.source()).unwrap_or_default();
     let make_font = |size: f32| TextFont {
         font: font_handle.clone(),
@@ -749,19 +757,16 @@ fn spawn_world_map_ui(
                             left: px(0.0),
                             top: px(0.0),
                             width: px(220.0),
-                            padding: UiRect::all(px(8.0)),
-                            border: UiRect::all(px(1.5)),
-                            border_radius: BorderRadius::all(px(6.0)),
+                            padding: UiRect::all(px(10.0)),
                             display: Display::None,
                             flex_direction: FlexDirection::Column,
                             row_gap: px(5.0),
                             ..default()
                         },
-                        BackgroundColor(palette::DRAWER_COL1_BG),
-                        BorderColor::all(palette::ACCENT_LINE),
                         ZIndex(60),
                     ))
                     .with_children(|ctx| {
+                        spawn_nine_slice_card(ctx, &kit);
                         ctx.spawn((
                             MapContextMenuCoordsText,
                             Pickable::IGNORE,
@@ -772,6 +777,7 @@ fn spawn_world_map_ui(
                                 margin: UiRect::axes(px(6.0), px(2.0)),
                                 ..default()
                             },
+                            ZIndex(2),
                         ));
 
                         let ctx_actions: Vec<(MapContextAction, String, Color)> = if is_creative {
@@ -819,7 +825,6 @@ fn spawn_world_map_ui(
                                     height: px(32.0),
                                     padding: UiRect::horizontal(px(10.0)),
                                     border: UiRect::all(px(1.0)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     align_items: AlignItems::Center,
                                     justify_content: JustifyContent::FlexStart,
@@ -827,6 +832,7 @@ fn spawn_world_map_ui(
                                 },
                                 BackgroundColor(theme.normal_bg),
                                 BorderColor::all(theme.normal_border),
+                                ZIndex(2),
                             ))
                             .with_children(|btn| {
                                 btn.spawn((
@@ -853,7 +859,6 @@ fn spawn_world_map_ui(
                             left: px(18.0),
                             bottom: px(14.0),
                             padding: UiRect::axes(px(12.0), px(6.0)),
-                            border_radius: BorderRadius::all(px(4.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
@@ -918,33 +923,37 @@ fn spawn_world_map_ui(
                     });
             });
 
-            // Right-Docked Full-Height Map Sidebar (standardized 310px width)
+            // Right-Docked Full-Height Map Sidebar (Dark Fantasy banner + left ragged edge)
             root.spawn((
                 Node {
+                    position_type: PositionType::Relative,
                     width: px(palette::DRAWER_COL1_WIDTH),
                     min_width: px(palette::DRAWER_COL1_WIDTH),
                     flex_shrink: 0.0,
                     height: percent(100.0),
-                    border: UiRect::left(px(1.5)),
                     padding: UiRect::all(px(20.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(14.0),
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL1_BG),
-                BorderColor::all(palette::DRAWER_DIVIDER),
+                BackgroundColor(Color::NONE),
                 ZIndex(10),
             ))
             .with_children(|sidebar| {
+                spawn_right_docked_banner_overhang_bg(sidebar, &kit);
+
                 // Quick Actions
                 sidebar
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(8.0),
-                        ..default()
-                    })
+                    .spawn((
+                        Node {
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(8.0),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
                     .with_children(|actions| {
                         actions.spawn((
                             Text::new(t("map.tools", "MAP TOOLS").to_uppercase()),
@@ -966,7 +975,6 @@ fn spawn_world_map_ui(
                                     width: percent(100.0),
                                     height: px(36.0),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     justify_content: JustifyContent::Center,
                                     align_items: AlignItems::Center,
@@ -995,7 +1003,6 @@ fn spawn_world_map_ui(
                                     width: percent(100.0),
                                     height: px(34.0),
                                     border: UiRect::all(px(1.5)),
-                                    border_radius: BorderRadius::all(px(4.0)),
                                     display: Display::Flex,
                                     justify_content: JustifyContent::Center,
                                     align_items: AlignItems::Center,
@@ -1015,12 +1022,15 @@ fn spawn_world_map_ui(
 
                 // Waypoint Icon Picker Row (7 icon types)
                 sidebar
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(6.0),
-                        ..default()
-                    })
+                    .spawn((
+                        Node {
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(6.0),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
                     .with_children(|picker_sec| {
                         picker_sec.spawn((
                             Text::new(t("map.waypoint_icon", "WAYPOINT ICON").to_uppercase()),
@@ -1049,7 +1059,6 @@ fn spawn_world_map_ui(
                                             width: px(34.0),
                                             height: px(34.0),
                                             border: UiRect::all(px(1.5)),
-                                            border_radius: BorderRadius::all(px(4.0)),
                                             display: Display::Flex,
                                             align_items: AlignItems::Center,
                                             justify_content: JustifyContent::Center,
@@ -1087,15 +1096,18 @@ fn spawn_world_map_ui(
 
                 // Waypoints List (dynamic & scrollable)
                 sidebar
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(6.0),
-                        flex_grow: 1.0,
-                        min_height: px(120.0),
-                        max_height: px(280.0),
-                        ..default()
-                    })
+                    .spawn((
+                        Node {
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(6.0),
+                            flex_grow: 1.0,
+                            min_height: px(120.0),
+                            max_height: px(280.0),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
                     .with_children(|wps| {
                         wps.spawn((
                             Text::new(t("map.waypoints", "WAYPOINTS").to_uppercase()),
@@ -1127,12 +1139,15 @@ fn spawn_world_map_ui(
 
                 // Functional Map Layers & Filters (docked above coordinates box)
                 sidebar
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(6.0),
-                        ..default()
-                    })
+                    .spawn((
+                        Node {
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(6.0),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
                     .with_children(|layer_sec| {
                         layer_sec.spawn((
                             Text::new(t("map.layers", "LAYERS & FILTERS").to_uppercase()),
@@ -1156,7 +1171,6 @@ fn spawn_world_map_ui(
                                         height: px(32.0),
                                         padding: UiRect::horizontal(px(10.0)),
                                         border: UiRect::all(px(1.5)),
-                                        border_radius: BorderRadius::all(px(4.0)),
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Row,
                                         justify_content: JustifyContent::SpaceBetween,
@@ -1226,7 +1240,6 @@ fn spawn_world_map_ui(
                                         height: px(30.0),
                                         padding: UiRect::horizontal(px(10.0)),
                                         border: UiRect::all(px(1.0)),
-                                        border_radius: BorderRadius::all(px(4.0)),
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Row,
                                         justify_content: JustifyContent::SpaceBetween,
@@ -1270,7 +1283,6 @@ fn spawn_world_map_ui(
                             flex_shrink: 0.0,
                             padding: UiRect::all(px(12.0)),
                             border: UiRect::all(px(1.0)),
-                            border_radius: BorderRadius::all(px(5.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
                             row_gap: px(6.0),
@@ -1279,6 +1291,7 @@ fn spawn_world_map_ui(
                         },
                         BackgroundColor(palette::PANEL_INNER_BG),
                         BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                        ZIndex(2),
                     ))
                     .with_children(|coords| {
                         coords.spawn((
@@ -1419,7 +1432,6 @@ fn rebuild_waypoint_ui_if_dirty(
                         flex_shrink: 0.0,
                         padding: UiRect::axes(px(8.0), px(6.0)),
                         border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(4.0)),
                         display: Display::Flex,
                         flex_direction: FlexDirection::Row,
                         justify_content: JustifyContent::SpaceBetween,
@@ -1504,7 +1516,6 @@ fn rebuild_waypoint_ui_if_dirty(
                         Node {
                             width: px(20.0),
                             height: px(20.0),
-                            border_radius: BorderRadius::all(px(3.0)),
                             display: Display::Flex,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::Center,
@@ -1537,7 +1548,6 @@ fn rebuild_waypoint_ui_if_dirty(
                         Node {
                             width: px(20.0),
                             height: px(20.0),
-                            border_radius: BorderRadius::all(px(3.0)),
                             display: Display::Flex,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::Center,

@@ -127,8 +127,13 @@ pub struct DarkFantasyUiKit {
     pub banner_edge_left: Handle<Image>,
     pub banner_edge_right: Handle<Image>,
     pub banner_center_tile: Handle<Image>,
+    pub tab_underline_left: Handle<Image>,
+    pub tab_underline_line: Handle<Image>,
+    pub tab_underline_center: Handle<Image>,
+    pub tab_underline_right: Handle<Image>,
     pub icon_check: Handle<Image>,
     pub panel_9slice: Handle<Image>,
+    pub card_9slice: Handle<Image>,
     pub divider_h_left: Handle<Image>,
     pub divider_h_line: Handle<Image>,
     pub divider_h_center: Handle<Image>,
@@ -154,8 +159,17 @@ impl DarkFantasyUiKit {
                 .load("textures/interfaces/containers/banner_edge_right.png"),
             banner_center_tile: asset_server
                 .load("textures/interfaces/containers/banner_center_tile.png"),
+            tab_underline_left: asset_server
+                .load("textures/interfaces/containers/tab_underline_left.png"),
+            tab_underline_line: asset_server
+                .load("textures/interfaces/containers/tab_underline_line.png"),
+            tab_underline_center: asset_server
+                .load("textures/interfaces/containers/tab_underline_center.png"),
+            tab_underline_right: asset_server
+                .load("textures/interfaces/containers/tab_underline_right.png"),
             icon_check: asset_server.load("textures/interfaces/icons/icon_check.png"),
             panel_9slice: asset_server.load("textures/interfaces/containers/panel_9slice.png"),
+            card_9slice: asset_server.load("textures/interfaces/containers/card_9slice.png"),
             divider_h_left: asset_server
                 .load("textures/interfaces/containers/divider_h_left.png"),
             divider_h_line: asset_server
@@ -322,8 +336,314 @@ pub fn spawn_expandable_banner_bg(parent: &mut ChildSpawnerCommands, kit: &DarkF
         });
 }
 
+/// Left-docked full-height dark cloth banner flush to the screen left edge,
+/// with optional ragged right edge.
+pub fn spawn_left_docked_banner_bg(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    with_right_edge: bool,
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(0.0),
+                right: px(0.0),
+                bottom: px(0.0),
+                ..default()
+            },
+            ZIndex(0),
+        ))
+        .with_children(|wrap| {
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_center_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(if with_right_edge { 30.0 } else { 0.0 }),
+                    bottom: px(0.0),
+                    ..default()
+                },
+                ZIndex(0),
+            ));
+            if with_right_edge {
+                wrap.spawn((
+                    bevy::picking::Pickable::IGNORE,
+                    ImageNode {
+                        image: kit.banner_edge_right.clone(),
+                        image_mode: NodeImageMode::Stretch,
+                        ..default()
+                    },
+                    Node {
+                        position_type: PositionType::Absolute,
+                        right: px(0.0),
+                        top: px(0.0),
+                        bottom: px(0.0),
+                        width: px(32.0),
+                        ..default()
+                    },
+                    ZIndex(1),
+                ));
+            }
+        });
+}
+
+/// Left-docked banner whose ragged right edge overhangs 30px over the adjacent right panel.
+pub fn spawn_left_docked_banner_overhang_bg(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(0.0),
+                right: px(0.0),
+                bottom: px(0.0),
+                ..default()
+            },
+            ZIndex(0),
+        ))
+        .with_children(|wrap| {
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_center_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    ..default()
+                },
+                ZIndex(0),
+            ));
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_edge_right.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    right: px(-30.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(32.0),
+                    ..default()
+                },
+                ZIndex(1),
+            ));
+        });
+}
+
+/// Right-docked banner whose ragged left edge overhangs 30px over the viewport on its left.
+pub fn spawn_right_docked_banner_overhang_bg(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(0.0),
+                right: px(0.0),
+                bottom: px(0.0),
+                ..default()
+            },
+            ZIndex(0),
+        ))
+        .with_children(|wrap| {
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_center_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    ..default()
+                },
+                ZIndex(0),
+            ));
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.banner_edge_left.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(-30.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(32.0),
+                    ..default()
+                },
+                ZIndex(1),
+            ));
+        });
+}
+
+/// Non-stretching modular 5-piece crimson tab underline placed beneath active menu bar tabs.
+pub fn spawn_tab_underline<M: Component>(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    marker: M,
+) {
+    parent
+        .spawn((
+            marker,
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                right: px(0.0),
+                bottom: px(12.0),
+                height: px(9.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            Visibility::Hidden,
+        ))
+        .with_children(|row| {
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.tab_underline_left.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(16.0),
+                    height: px(9.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.tab_underline_line.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(2.0),
+                    height: px(9.0),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.tab_underline_center.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(9.0),
+                    height: px(9.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.tab_underline_line.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(2.0),
+                    height: px(9.0),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.tab_underline_right.clone(),
+                    image_mode: NodeImageMode::Stretch,
+                    ..default()
+                },
+                Node {
+                    width: px(16.0),
+                    height: px(9.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+        });
+}
+
 pub fn spawn_nine_slice_panel(parent: &mut ChildSpawnerCommands, kit: &DarkFantasyUiKit) {
     spawn_nine_slice_panel_tinted(parent, kit, Color::WHITE);
+}
+
+pub fn spawn_nine_slice_card(parent: &mut ChildSpawnerCommands, kit: &DarkFantasyUiKit) {
+    parent.spawn((
+        bevy::picking::Pickable::IGNORE,
+        ImageNode {
+            image: kit.card_9slice.clone(),
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect::all(12.0),
+                center_scale_mode: SliceScaleMode::Stretch,
+                sides_scale_mode: SliceScaleMode::Stretch,
+                max_corner_scale: 1.0,
+            }),
+            ..default()
+        },
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
+            right: px(0.0),
+            bottom: px(0.0),
+            ..default()
+        },
+        ZIndex(0),
+    ));
 }
 
 pub fn spawn_nine_slice_panel_tinted(
