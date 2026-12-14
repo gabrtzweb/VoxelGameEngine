@@ -147,8 +147,7 @@ pub fn dynamic_fps_input_tracker(
 pub fn dynamic_fps_state_update(
     settings: Res<DynamicFpsSettings>,
     window_query: Query<&Window, With<PrimaryWindow>>,
-    menu_state: Option<Res<State<crate::menu::MenuState>>>,
-    menu_return: Option<Res<crate::menu::MenuReturnTarget>>,
+    bridge: Option<Res<super::CoreRuntimeBridge>>,
     mut state: ResMut<DynamicFpsState>,
 ) {
     let now = Instant::now();
@@ -195,15 +194,7 @@ pub fn dynamic_fps_state_update(
 
     // Cap main menu flow at 120 FPS even when Dynamic FPS is disabled / target_fps is Unlocked,
     // preventing empty menu screens from spinning at thousands of FPS and exhausting Bevy change ticks.
-    let in_main_menu_flow = menu_state.as_ref().is_some_and(|ms| match ms.get() {
-        crate::menu::MenuState::MainMenu | crate::menu::MenuState::RaceSelection => true,
-        crate::menu::MenuState::Settings
-        | crate::menu::MenuState::Controls
-        | crate::menu::MenuState::Screenshots => menu_return
-            .as_ref()
-            .is_some_and(|ret| ret.0 == crate::menu::MenuState::MainMenu),
-        _ => false,
-    });
+    let in_main_menu_flow = bridge.is_some_and(|b| b.is_main_menu_flow);
     if in_main_menu_flow {
         state.target_fps = Some(state.target_fps.map_or(120, |fps| fps.min(120)));
     }

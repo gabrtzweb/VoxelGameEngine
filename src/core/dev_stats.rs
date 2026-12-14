@@ -1,18 +1,21 @@
+#[cfg(feature = "dev-tools")]
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
-    prelude::*,
     text::FontSize,
 };
+use bevy::prelude::*;
 
+#[cfg(feature = "dev-tools")]
 use crate::{
     environment::EnvironmentState,
     gameplay::CurrentTarget,
     generation::TerrainGenerator,
     meshing::{ChunkMeshRegistry, LodMeshRegistry},
-    player::{GameMode, Player, PlayerCamera, PlayerMotion},
+    player::{GameMode, Player, PlayerMotion},
     world::{CHUNK_VOLUME, VOXEL_SIZE, VoxelWorld},
 };
 
+#[cfg(feature = "dev-tools")]
 const STATS_UPDATE_INTERVAL: f32 = 0.25;
 
 #[derive(
@@ -100,11 +103,14 @@ impl DebugHudSettings {
     }
 }
 
+#[cfg(feature = "dev-tools")]
 #[derive(Component)]
 struct DevStatsText;
 
+#[cfg(feature = "dev-tools")]
 pub struct DevStatsPlugin;
 
+#[cfg(feature = "dev-tools")]
 impl Plugin for DevStatsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DebugHudSettings>()
@@ -113,6 +119,7 @@ impl Plugin for DevStatsPlugin {
     }
 }
 
+#[cfg(feature = "dev-tools")]
 fn spawn_dev_stats(mut commands: Commands, app_font: Option<Res<super::AppFont>>) {
     let font_source = app_font.as_ref().map(|f| f.source()).unwrap_or_default();
     commands.spawn((
@@ -150,6 +157,7 @@ fn spawn_dev_stats(mut commands: Commands, app_font: Option<Res<super::AppFont>>
     ));
 }
 
+#[cfg(feature = "dev-tools")]
 fn handle_debug_hud_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     mut settings: ResMut<DebugHudSettings>,
@@ -172,6 +180,7 @@ fn handle_debug_hud_input(
     }
 }
 
+#[cfg(feature = "dev-tools")]
 fn update_dev_stats(
     hud_settings: Res<DebugHudSettings>,
     diagnostics: Res<DiagnosticsStore>,
@@ -182,13 +191,13 @@ fn update_dev_stats(
     game_mode: Res<GameMode>,
     environment: Option<Res<EnvironmentState>>,
     player: Single<(&Transform, &PlayerMotion), With<Player>>,
-    camera: Single<&Transform, (With<Camera3d>, With<PlayerCamera>, Without<Player>)>,
+    camera: Single<&Transform, (With<Camera3d>, With<super::MainRenderCamera>, Without<Player>)>,
     current_target: Res<CurrentTarget>,
     terrain_generator: Option<Res<TerrainGenerator>>,
-    (dynamic_fps, culling_state, menu_state): (
+    (dynamic_fps, culling_state, bridge): (
         Option<Res<super::DynamicFpsState>>,
         Option<Res<crate::meshing::CaveCullingState>>,
-        Option<Res<State<crate::menu::MenuState>>>,
+        Option<Res<super::CoreRuntimeBridge>>,
     ),
     (weather, wind): (
         Option<Res<crate::environment::weather::WeatherManager>>,
@@ -212,9 +221,7 @@ fn update_dev_stats(
 ) {
     let (mut text, mut visibility, mut bg_color, mut border_color) = text_query.into_inner();
 
-    let is_in_menu = menu_state
-        .as_ref()
-        .is_some_and(|s| *s.get() != crate::menu::MenuState::None);
+    let is_in_menu = bridge.as_ref().is_some_and(|b| b.is_menu_open);
 
     let mode = hud_settings.mode;
     let mode_changed = *last_mode != Some(mode);
@@ -379,9 +386,7 @@ fn update_dev_stats(
             let direction_text = format!("{cardinal} ({angle_deg:.1}°)");
 
             let env_text = if let Some(ref env) = environment {
-                let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
-                let h = hours.floor() as u32;
-                let m = ((hours - hours.floor()) * 60.0).floor() as u32;
+                let (h, m) = crate::environment::time::clock_hour_minute(env.time_of_day);
                 format!(
                     "{:?} ({h:02}:{m:02}), Day {} (M{}, Y{}, {}, Day {}/84), Moon: {}",
                     env.phase,

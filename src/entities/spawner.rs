@@ -1,22 +1,30 @@
 use bevy::prelude::*;
+#[cfg(feature = "dev-tools")]
 use bevy_egui::{EguiContexts, EguiPrimaryContextPass, egui};
 
+#[cfg(feature = "dev-tools")]
 use crate::{
     core::Localization,
+    player::{InspectorInteraction, PlayerCamera},
+};
+use crate::{
     generation::TerrainGenerator,
     menu::MenuState,
-    player::{InspectorInteraction, Player, PlayerCamera},
+    player::Player,
     world::{VOXEL_SIZE, Voxel, VoxelWorld, WorldSession},
 };
 
+#[cfg(feature = "dev-tools")]
+use super::{
+    skin::export_all_entity_uv_pngs,
+    species::{AnimalKind, EnemySubrace},
+};
 use super::{
     ai::MobDebugSettings,
     physics::Mob,
     rig::spawn_mob_entity,
-    skin::{MobMaterialCache, export_all_entity_uv_pngs},
-    species::{
-        AnimalKind, EnemySubrace, MobKind, pick_biome_animal, pick_biome_enemy, pick_biome_fish,
-    },
+    skin::MobMaterialCache,
+    species::{MobKind, pick_biome_animal, pick_biome_enemy, pick_biome_fish},
 };
 
 const MAX_ACTIVE_ANIMALS: usize = 16;
@@ -241,6 +249,8 @@ pub fn update_natural_mob_spawner(
 }
 
 /// F1 Developer Inspector window for fast testing of all 7 animals and all 9 enemy subraces.
+#[allow(clippy::too_many_arguments)]
+#[cfg(feature = "dev-tools")]
 #[allow(clippy::too_many_arguments)]
 pub fn entities_inspector_ui(
     mut commands: Commands,
@@ -547,6 +557,7 @@ pub fn entities_inspector_ui(
         });
 }
 
+#[cfg(feature = "dev-tools")]
 pub fn register_entities_inspector(app: &mut App) {
     app.add_systems(
         EguiPrimaryContextPass,

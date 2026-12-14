@@ -36,12 +36,11 @@ impl Plugin for UiAudioPlugin {
 fn handle_play_ui_sound(
     trigger: On<UiSound>,
     cache: Res<UiAudioCache>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
     audio_settings: Option<Res<crate::audio::AudioSettings>>,
     mut commands: Commands,
 ) {
     let UiSound::Click = *trigger.event();
-    let ui_vol = game_settings.as_deref().map_or(0.8, |s| s.ui_volume);
+    let ui_vol = audio_settings.as_deref().map_or(0.8, |s| s.ui_volume);
     let master_vol = audio_settings
         .as_deref()
         .map_or(0.85, |s| s.effective_master());

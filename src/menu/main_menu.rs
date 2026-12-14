@@ -20,7 +20,7 @@ use crate::{
 };
 
 use super::{
-    GameSettings, MenuReturnTarget, MenuState, ThemedButton,
+    MenuReturnTarget, MenuState, ThemedButton,
     theme::{
         DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette,
         spawn_banner_header, spawn_divider_h, spawn_divider_h_tagged, spawn_divider_v,
@@ -261,17 +261,15 @@ fn spawn_disabled_fantasy_button(
 fn spawn_main_menu(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
-    _game_settings: Option<Res<GameSettings>>,
     phase: Res<MainMenuPhase>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     _appearance: Option<Res<crate::player::CharacterAppearance>>,
     roster: Option<Res<crate::player::CharacterRoster>>,
     character_ready: Option<Res<CharacterReady>>,
 ) {
-    let kit = DarkFantasyUiKit::load(&asset_server);
-
     let font_handle = app_font.map(|f| f.source());
 
     let make_font = |size: f32| {
@@ -1759,9 +1757,9 @@ fn refresh_main_menu_on_roster_change(
     mut commands: Commands,
     root_q: Query<Entity, With<MainMenuRoot>>,
     asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
-    game_settings: Option<Res<GameSettings>>,
     phase: Res<MainMenuPhase>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<crate::player::CharacterAppearance>>,
@@ -1777,9 +1775,9 @@ fn refresh_main_menu_on_roster_change(
     spawn_main_menu(
         commands,
         asset_server,
+        kit,
         app_font,
         loc,
-        game_settings,
         phase,
         selected_subrace,
         appearance,

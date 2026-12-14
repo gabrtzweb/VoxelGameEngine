@@ -1,6 +1,6 @@
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 
-use crate::{menu::GameSettings, world::VoxelWorld};
+use crate::world::VoxelWorld;
 
 use super::{
     CharacterRace, GameMode, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, Player, PlayerEnvironmentStatus,
@@ -152,7 +152,7 @@ pub fn creative_movement(
     ),
     inspector_interaction: Res<InspectorInteraction>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
-    game_settings: Res<GameSettings>,
+    local_config: Res<crate::core::LocalConfig>,
     world: Res<VoxelWorld>,
     player: Single<(&mut Transform, &mut PlayerMotion), With<Player>>,
     camera: Single<
@@ -329,7 +329,7 @@ pub fn creative_movement(
     let (yaw, _, _) = camera_transform.rotation.to_euler(EulerRot::YXZ);
 
     let free_orbit_active =
-        camera_controller.is_third_person() && game_settings.third_person_free_orbit;
+        camera_controller.is_third_person() && local_config.third_person_free_orbit;
     if !free_orbit_active {
         motion.facing_yaw = yaw;
     }
@@ -485,7 +485,7 @@ pub fn creative_movement(
     let horiz_speed = motion.velocity.x.hypot(motion.velocity.z);
     let is_moving = horiz_speed > 0.1;
 
-    if motion.grounded && !motion.flying && is_moving && game_settings.view_bobbing {
+    if motion.grounded && !motion.flying && is_moving && local_config.view_bobbing {
         let bob_frequency = if is_fast { 14.0 } else { 10.0 };
         motion.bob_timer += delta_seconds * bob_frequency;
 
@@ -526,7 +526,7 @@ pub fn creative_movement(
 
     let is_sprinting = is_fast && (is_moving || motion.flying);
 
-    let mut target_fov = game_settings.fov_degrees;
+    let mut target_fov = local_config.fov_degrees;
     if is_zooming {
         if zoom_just_pressed {
             camera_controller.zoom_factor = 0.35;
@@ -538,8 +538,8 @@ pub fn creative_movement(
                 (camera_controller.zoom_factor - scroll * 0.05).clamp(0.05, 0.85);
         }
 
-        target_fov = (game_settings.fov_degrees * camera_controller.zoom_factor).clamp(4.0, 85.0);
-    } else if is_sprinting && game_settings.dynamic_fov_enabled {
+        target_fov = (local_config.fov_degrees * camera_controller.zoom_factor).clamp(4.0, 85.0);
+    } else if is_sprinting && local_config.dynamic_fov_enabled {
         target_fov += 8.0;
     }
 
@@ -572,9 +572,9 @@ pub fn creative_movement(
     }
 
     if camera_controller.is_third_person() {
-        let max_dist = game_settings.third_person_distance.clamp(2.5, 8.0);
-        let pivot = if game_settings.third_person_over_shoulder {
-            let shoulder_sign = if game_settings.left_handed { -1.0 } else { 1.0 };
+        let max_dist = local_config.third_person_distance.clamp(2.5, 8.0);
+        let pivot = if local_config.third_person_over_shoulder {
+            let shoulder_sign = if local_config.left_handed { -1.0 } else { 1.0 };
             eye_position + camera_right * (0.55 * shoulder_sign) - Vec3::Y * 0.12
         } else {
             eye_position
@@ -585,8 +585,8 @@ pub fn creative_movement(
             resolve_third_person_camera_distance(&world, pivot, camera_forward, max_dist)
         };
         let target_pos = pivot - camera_forward * actual_distance;
-        camera_transform.translation = if game_settings.camera_smoothing > 0 {
-            let speed = match game_settings.camera_smoothing {
+        camera_transform.translation = if local_config.camera_smoothing > 0 {
+            let speed = match local_config.camera_smoothing {
                 1 => 22.0,
                 2 => 14.0,
                 _ => 8.0,

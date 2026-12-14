@@ -7,8 +7,8 @@ use bevy::{
 };
 
 use crate::{
+    core::LocalConfig,
     gameplay::RadialMenuState,
-    menu::GameSettings,
     world::{VOXEL_SIZE, Voxel, VoxelWorld},
 };
 
@@ -128,7 +128,7 @@ pub fn camera_look(
     inspector_interaction: Res<InspectorInteraction>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     radial_menu_state: Option<Res<RadialMenuState>>,
-    game_settings: Res<GameSettings>,
+    local_config: Res<LocalConfig>,
     control_settings: Option<Res<crate::core::ControlSettings>>,
     camera: Single<(&mut Transform, &mut PlayerCamera), With<Camera3d>>,
 ) {
@@ -151,7 +151,7 @@ pub fn camera_look(
         .as_ref()
         .map_or((1.0, false), |c| (c.mouse_sensitivity, c.invert_mouse_y));
 
-    let zoom_factor = (camera.current_fov_degrees / game_settings.fov_degrees).clamp(0.05, 1.2);
+    let zoom_factor = (camera.current_fov_degrees / local_config.fov_degrees).clamp(0.05, 1.2);
     let effective_sensitivity = camera.sensitivity * sensitivity_mult * zoom_factor;
 
     camera.yaw -= delta.x * effective_sensitivity;

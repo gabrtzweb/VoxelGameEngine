@@ -107,11 +107,19 @@ pub fn format_target_hud_title(
 fn setup_target_hud(
     mut commands: Commands,
     icons: Res<BlockIcons>,
+    ui_kit: Option<Res<crate::menu::theme::DarkFantasyUiKit>>,
     asset_server: Res<AssetServer>,
     app_font: Option<Res<crate::core::AppFont>>,
     loc: Option<Res<crate::core::Localization>>,
 ) {
-    let kit = DarkFantasyUiKit::load(&asset_server);
+    let fallback_kit;
+    let kit = match ui_kit.as_deref() {
+        Some(k) => k,
+        None => {
+            fallback_kit = DarkFantasyUiKit::load(&asset_server);
+            &fallback_kit
+        }
+    };
     let font_handle = app_font.as_ref().map(|f| f.source());
 
     let mut title_font = TextFont {
@@ -286,23 +294,24 @@ fn update_target_hud(
                 text.0 = title.clone();
             }
         }
-        let is_pt = loc
-            .as_deref()
-            .is_some_and(|l| l.active_locale.code().starts_with("pt"));
+        let loc_ref = loc.as_deref();
         let (cat_lbl, sub_color) = if m.kind.is_npc() {
-            ("NPC", Color::srgb(0.46, 0.78, 0.98))
+            (
+                loc_ref.map_or("NPC", |l| l.t("hud.target.npc")),
+                Color::srgb(0.46, 0.78, 0.98),
+            )
         } else {
             match m.kind.spec().disposition {
                 crate::entities::MobDisposition::Hostile => (
-                    if is_pt { "Inimigo" } else { "Hostile" },
+                    loc_ref.map_or("Hostile", |l| l.t("hud.target.hostile")),
                     Color::srgb(0.94, 0.42, 0.38),
                 ),
                 crate::entities::MobDisposition::Neutral => (
-                    if is_pt { "Neutro" } else { "Neutral" },
+                    loc_ref.map_or("Neutral", |l| l.t("hud.target.neutral")),
                     Color::srgb(0.95, 0.78, 0.36),
                 ),
                 _ => (
-                    if is_pt { "Fauna" } else { "Wildlife" },
+                    loc_ref.map_or("Wildlife", |l| l.t("hud.target.wildlife")),
                     Color::srgb(0.48, 0.86, 0.56),
                 ),
             }

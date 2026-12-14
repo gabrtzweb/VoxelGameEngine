@@ -77,31 +77,31 @@ impl EnemySubrace {
         }
     }
 
-    pub fn display_name(self, is_pt: bool) -> &'static str {
-        if is_pt {
-            match self {
-                Self::PlainsOrc => "Orc das Planícies",
-                Self::AshOrc => "Orc das Cinzas",
-                Self::SteppeOrc => "Orc das Estepes",
-                Self::ForestGoblin => "Goblin da Floresta",
-                Self::CaveGoblin => "Goblin das Cavernas",
-                Self::SwampGoblin => "Goblin do Brejo",
-                Self::IceTroll => "Troll do Gelo",
-                Self::RockTroll => "Troll da Rocha",
-                Self::DeepTroll => "Troll das Profundezas",
-            }
-        } else {
-            match self {
-                Self::PlainsOrc => "Plains Orc",
-                Self::AshOrc => "Ash Orc",
-                Self::SteppeOrc => "Steppe Orc",
-                Self::ForestGoblin => "Forest Goblin",
-                Self::CaveGoblin => "Cave Goblin",
-                Self::SwampGoblin => "Swamp Goblin",
-                Self::IceTroll => "Ice Troll",
-                Self::RockTroll => "Rock Troll",
-                Self::DeepTroll => "Deep Troll",
-            }
+    pub const fn loc_key(self) -> &'static str {
+        match self {
+            Self::PlainsOrc => "mob.orc_plains",
+            Self::AshOrc => "mob.orc_ash",
+            Self::SteppeOrc => "mob.orc_steppe",
+            Self::ForestGoblin => "mob.goblin_forest",
+            Self::CaveGoblin => "mob.goblin_cave",
+            Self::SwampGoblin => "mob.goblin_swamp",
+            Self::IceTroll => "mob.troll_ice",
+            Self::RockTroll => "mob.troll_rock",
+            Self::DeepTroll => "mob.troll_deep",
+        }
+    }
+
+    pub const fn english_name(self) -> &'static str {
+        match self {
+            Self::PlainsOrc => "Plains Orc",
+            Self::AshOrc => "Ash Orc",
+            Self::SteppeOrc => "Steppe Orc",
+            Self::ForestGoblin => "Forest Goblin",
+            Self::CaveGoblin => "Cave Goblin",
+            Self::SwampGoblin => "Swamp Goblin",
+            Self::IceTroll => "Ice Troll",
+            Self::RockTroll => "Rock Troll",
+            Self::DeepTroll => "Deep Troll",
         }
     }
 }
@@ -182,47 +182,47 @@ impl AnimalKind {
         }
     }
 
-    pub fn display_name(self, is_pt: bool) -> &'static str {
-        if is_pt {
-            match self {
-                Self::Cow => "Vaca",
-                Self::Pig => "Porco",
-                Self::Sheep => "Ovelha",
-                Self::Chicken => "Galinha",
-                Self::Rabbit => "Coelho",
-                Self::Deer => "Cervo",
-                Self::Wolf => "Lobo",
-                Self::Bear => "Urso",
-                Self::Fox => "Raposa",
-                Self::Boar => "Javali",
-                Self::Goat => "Cabra",
-                Self::Cod => "Bacalhau",
-                Self::Salmon => "Salmão",
-                Self::TropicalFish => "Peixe Tropical",
-                Self::Pufferfish => "Baiacu",
-                Self::Songbird => "Pássaro Canoro",
-                Self::Owl => "Coruja",
-            }
-        } else {
-            match self {
-                Self::Cow => "Cow",
-                Self::Pig => "Pig",
-                Self::Sheep => "Sheep",
-                Self::Chicken => "Chicken",
-                Self::Rabbit => "Rabbit",
-                Self::Deer => "Deer",
-                Self::Wolf => "Wolf",
-                Self::Bear => "Bear",
-                Self::Fox => "Fox",
-                Self::Boar => "Boar",
-                Self::Goat => "Goat",
-                Self::Cod => "Cod",
-                Self::Salmon => "Salmon",
-                Self::TropicalFish => "Tropical Fish",
-                Self::Pufferfish => "Pufferfish",
-                Self::Songbird => "Songbird",
-                Self::Owl => "Owl",
-            }
+    pub const fn loc_key(self) -> &'static str {
+        match self {
+            Self::Cow => "mob.cow",
+            Self::Pig => "mob.pig",
+            Self::Sheep => "mob.sheep",
+            Self::Chicken => "mob.chicken",
+            Self::Rabbit => "mob.rabbit",
+            Self::Deer => "mob.deer",
+            Self::Wolf => "mob.wolf",
+            Self::Bear => "mob.bear",
+            Self::Fox => "mob.fox",
+            Self::Boar => "mob.boar",
+            Self::Goat => "mob.goat",
+            Self::Cod => "mob.cod",
+            Self::Salmon => "mob.salmon",
+            Self::TropicalFish => "mob.tropical_fish",
+            Self::Pufferfish => "mob.pufferfish",
+            Self::Songbird => "mob.songbird",
+            Self::Owl => "mob.owl",
+        }
+    }
+
+    pub const fn english_name(self) -> &'static str {
+        match self {
+            Self::Cow => "Cow",
+            Self::Pig => "Pig",
+            Self::Sheep => "Sheep",
+            Self::Chicken => "Chicken",
+            Self::Rabbit => "Rabbit",
+            Self::Deer => "Deer",
+            Self::Wolf => "Wolf",
+            Self::Bear => "Bear",
+            Self::Fox => "Fox",
+            Self::Boar => "Boar",
+            Self::Goat => "Goat",
+            Self::Cod => "Cod",
+            Self::Salmon => "Salmon",
+            Self::TropicalFish => "Tropical Fish",
+            Self::Pufferfish => "Pufferfish",
+            Self::Songbird => "Songbird",
+            Self::Owl => "Owl",
         }
     }
 }
@@ -304,10 +304,13 @@ impl MobKind {
     }
 
     pub fn display_name(self, loc: Option<&Localization>) -> String {
-        let is_pt = loc.is_some_and(|l| l.active_locale.code().starts_with("pt"));
         match self {
-            Self::Animal(a) => a.display_name(is_pt).to_string(),
-            Self::Enemy(e) => e.display_name(is_pt).to_string(),
+            Self::Animal(a) => loc
+                .map_or(a.english_name(), |l| l.t(a.loc_key()))
+                .to_string(),
+            Self::Enemy(e) => loc
+                .map_or(e.english_name(), |l| l.t(e.loc_key()))
+                .to_string(),
             Self::Npc(s) => s.display_name(loc).to_string(),
         }
     }

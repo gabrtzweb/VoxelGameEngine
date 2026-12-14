@@ -6,7 +6,7 @@ use crate::{
         AppFont, ControlSettings, InputAction, InputBinding, LocalConfig, Localization,
         text_shadow_default,
     },
-    menu::{GameSettings, MenuReturnTarget, MenuState, theme::palette},
+    menu::{MenuReturnTarget, MenuState, theme::palette},
 };
 
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,13 +98,12 @@ impl Plugin for ControlsMenuPlugin {
 fn spawn_controls_menu(
     mut commands: Commands,
     controls: Res<ControlSettings>,
-    _game_settings: Res<GameSettings>,
     active_tab: Res<ControlsTab>,
     mut detail_open: ResMut<ControlsDetailOpen>,
     rebind_state: Res<RebindState>,
     loc: Res<Localization>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     menu_return_target: Res<MenuReturnTarget>,
 ) {
     use crate::menu::menu_bar::MENU_BAR_HEIGHT;
@@ -120,7 +119,6 @@ fn spawn_controls_menu(
         header_font.font = font.clone();
     }
 
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
     let is_from_main_menu = menu_return_target.0 == MenuState::MainMenu;
     let top_offset = if is_from_main_menu {
         0.0

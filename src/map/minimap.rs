@@ -702,48 +702,12 @@ fn update_minimap_ui(
     let weather_type = weather
         .as_ref()
         .map_or(crate::environment::weather::WeatherType::Clear, |w| w.target);
-    let (weather_name, weather_key, weather_icon_path) = match weather_type {
-        crate::environment::weather::WeatherType::Clear => (
-            "Clear Sky",
-            "weather.clear_sky",
-            "textures/interfaces/icons/weather_clear.png",
-        ),
-        crate::environment::weather::WeatherType::Rain => (
-            "Rain",
-            "weather.rain",
-            "textures/interfaces/icons/weather_raining.png",
-        ),
-        crate::environment::weather::WeatherType::HeavyRain => (
-            "Heavy Rain",
-            "weather.heavy_rain",
-            "textures/interfaces/icons/weather_heavy_rain.png",
-        ),
-        crate::environment::weather::WeatherType::Thunderstorm => (
-            "Thunderstorm",
-            "weather.thunderstorm",
-            "textures/interfaces/icons/weather_thunder.png",
-        ),
-        crate::environment::weather::WeatherType::Snow => (
-            "Snow",
-            "weather.snow",
-            "textures/interfaces/icons/weather_snow.png",
-        ),
-        crate::environment::weather::WeatherType::Blizzard => (
-            "Blizzard",
-            "weather.blizzard",
-            "textures/interfaces/icons/weather_blizzard.png",
-        ),
-        crate::environment::weather::WeatherType::DustStorm => (
-            "Dust Storm",
-            "weather.dust_storm",
-            "textures/interfaces/icons/weather_dust_storm.png",
-        ),
-    };
+    let weather_icon_path = weather_type.icon_path();
     if last_texts.2 != Some((weather_type, locale_key)) {
         last_texts.2 = Some((weather_type, locale_key));
         let weather_str = loc
             .as_deref()
-            .map_or(weather_name, |l| l.t(weather_key));
+            .map_or(weather_type.name(), |l| l.t(weather_type.loc_key()));
         for mut text in &mut weather_query {
             if **text != weather_str {
                 **text = weather_str.to_string();
@@ -759,9 +723,7 @@ fn update_minimap_ui(
     }
 
     let (day, h, m, season) = if let Some(ref env) = environment {
-        let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
-        let h = hours.floor() as u32;
-        let m = ((hours - hours.floor()) * 60.0).floor() as u32;
+        let (h, m) = crate::environment::time::clock_hour_minute(env.time_of_day);
         (env.day_of_season(), h, m, env.season())
     } else {
         (1, 6, 0, crate::environment::time::Season::Spring)
@@ -778,11 +740,7 @@ fn update_minimap_ui(
         let season_display = loc
             .as_deref()
             .map_or_else(|| season.name(), |l| l.t(season_key));
-        let day_word = if locale_key.code().starts_with("pt") {
-            "Dia"
-        } else {
-            "Day"
-        };
+        let day_word = loc.as_deref().map_or("Day", |l| l.t("journal.day"));
         let time_full_str = format!("{h:02}:{m:02} - {day_word} {day}, {season_display}");
         for mut text in &mut time_query {
             if **text != time_full_str {

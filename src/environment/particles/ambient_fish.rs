@@ -60,16 +60,12 @@ pub struct AmbientFishPool {
 impl AmbientFishPool {
     #[inline]
     fn next_u32(&mut self) -> u32 {
-        self.rng = self
-            .rng
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        (self.rng >> 32) as u32
+        crate::core::FastRng::step_u32(&mut self.rng)
     }
 
     #[inline]
     fn next_f32(&mut self) -> f32 {
-        (self.next_u32() & 0x00FF_FFFF) as f32 / 16_777_216.0
+        crate::core::FastRng::step_f32(&mut self.rng)
     }
 
     /// Returns the first dead slot so living fish are never abruptly overwritten mid-swim.

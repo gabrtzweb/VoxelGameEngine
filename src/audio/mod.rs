@@ -12,7 +12,7 @@ use bevy::prelude::*;
 
 pub use ambience::AmbientAudioPlugin;
 pub use block_audio::BlockAudioPlugin;
-pub use footsteps::FootstepAudioPlugin;
+pub use footsteps::{FootstepAudioPlugin, FootstepVfxEvent};
 pub use material::SoundMaterial;
 pub use music::GameplayMusicPlugin;
 pub use settings::AudioSettings;
@@ -51,14 +51,11 @@ impl Plugin for EngineAudioPlugin {
 /// window loses focus and `mute_on_unfocus` is enabled in Audio Settings.
 fn sync_mute_on_unfocus(
     window_q: Query<&Window, With<bevy::window::PrimaryWindow>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
     mut audio_settings: ResMut<AudioSettings>,
     mut global_volume: ResMut<GlobalVolume>,
     mut was_muted: Local<bool>,
 ) {
-    let mute_enabled = game_settings
-        .as_deref()
-        .is_some_and(|s| s.mute_on_unfocus);
+    let mute_enabled = audio_settings.mute_on_unfocus;
     let is_focused = window_q.single().map_or(true, |w| w.focused);
     let should_mute = mute_enabled && !is_focused;
 

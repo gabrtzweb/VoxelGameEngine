@@ -11,6 +11,7 @@ pub mod race_selection;
 pub mod screenshots;
 pub mod settings;
 pub mod skills;
+pub mod text_input;
 pub mod theme;
 
 pub use theme::ThemedButton;
@@ -48,6 +49,59 @@ pub enum MenuState {
     Screenshots,
 }
 
+impl MenuState {
+    #[inline]
+    pub const fn is_in_game_menu(self) -> bool {
+        !matches!(
+            self,
+            Self::None | Self::MainMenu | Self::RaceSelection | Self::Loading
+        )
+    }
+
+    #[inline]
+    pub const fn is_system_menu(self) -> bool {
+        matches!(
+            self,
+            Self::Pause | Self::Settings | Self::Controls | Self::Screenshots
+        )
+    }
+
+    #[inline]
+    pub const fn pauses_simulation(self, pause_mode: MenuPauseMode) -> bool {
+        match self {
+            Self::Loading => true,
+            Self::None | Self::MainMenu | Self::RaceSelection => false,
+            Self::Pause | Self::Settings | Self::Controls | Self::Screenshots => {
+                matches!(
+                    pause_mode,
+                    MenuPauseMode::SystemOnly | MenuPauseMode::AllMenus
+                )
+            }
+            Self::Inventory
+            | Self::Skills
+            | Self::Quests
+            | Self::WorldMap
+            | Self::Journal => matches!(pause_mode, MenuPauseMode::AllMenus),
+        }
+    }
+
+    #[inline]
+    pub const fn shows_menu_bar(self, in_active_session: bool) -> bool {
+        in_active_session && self.is_in_game_menu()
+    }
+
+    #[inline]
+    pub const fn is_main_menu_flow(self, return_target: MenuState) -> bool {
+        match self {
+            Self::MainMenu | Self::RaceSelection => true,
+            Self::Settings | Self::Controls | Self::Screenshots => {
+                matches!(return_target, Self::MainMenu)
+            }
+            _ => false,
+        }
+    }
+}
+
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MenuReturnTarget(pub MenuState);
 
@@ -57,166 +111,10 @@ impl Default for MenuReturnTarget {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Reflect)]
-pub enum ScreenMode {
-    #[default]
-    Windowed,
-    ExclusiveFullscreen,
-    BorderlessFullscreen,
-}
-
-impl ScreenMode {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Windowed => "Windowed",
-            Self::ExclusiveFullscreen => "Exclusive Fullscreen",
-            Self::BorderlessFullscreen => "Borderless Fullscreen",
-        }
-    }
-
-    pub fn to_window_mode(self) -> bevy::window::WindowMode {
-        self.to_window_mode_with_resolution([0, 0], None)
-    }
-
-    pub fn to_window_mode_with_resolution(
-        self,
-        res: [u32; 2],
-        monitor: Option<&bevy::window::Monitor>,
-    ) -> bevy::window::WindowMode {
-        match self {
-            Self::Windowed => bevy::window::WindowMode::Windowed,
-            Self::ExclusiveFullscreen => {
-                if let Some(mon) = monitor {
-                    let native = mon.physical_size();
-                    let target = if res[0] > 0 && res[1] > 0 {
-                        UVec2::new(res[0], res[1])
-                    } else {
-                        native
-                    };
-                    // At native resolution, use Independent Flip (BorderlessFullscreen underneath)
-                    // so Vulkan maintains full 180Hz+ refresh rate and 250+ FPS without driver
-                    // exclusive-mode throttling, while `manage_fullscreen_unfocus_minimize` gives
-                    // true Exclusive Fullscreen Alt+Tab minimize behavior!
-                    if target == native {
-                        return bevy::window::WindowMode::BorderlessFullscreen(
-                            bevy::window::MonitorSelection::Primary,
-                        );
-                    }
-                    // For lower non-native resolutions, pick the highest refresh rate & bit depth.
-                    let selection = mon
-                        .video_modes
-                        .iter()
-                        .filter(|vm| vm.physical_size == target)
-                        .max_by_key(|vm| (vm.refresh_rate_millihertz, vm.bit_depth))
-                        .copied()
-                        .map_or(
-                            bevy::window::VideoModeSelection::Current,
-                            bevy::window::VideoModeSelection::Specific,
-                        );
-                    bevy::window::WindowMode::Fullscreen(
-                        bevy::window::MonitorSelection::Primary,
-                        selection,
-                    )
-                } else {
-                    bevy::window::WindowMode::BorderlessFullscreen(
-                        bevy::window::MonitorSelection::Primary,
-                    )
-                }
-            }
-            Self::BorderlessFullscreen => bevy::window::WindowMode::BorderlessFullscreen(
-                bevy::window::MonitorSelection::Primary,
-            ),
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::Windowed => Self::ExclusiveFullscreen,
-            Self::ExclusiveFullscreen => Self::BorderlessFullscreen,
-            Self::BorderlessFullscreen => Self::Windowed,
-        }
-    }
-
-    pub fn prev(self) -> Self {
-        match self {
-            Self::Windowed => Self::BorderlessFullscreen,
-            Self::ExclusiveFullscreen => Self::Windowed,
-            Self::BorderlessFullscreen => Self::ExclusiveFullscreen,
-        }
-    }
-}
-
-pub use crate::core::config::{BackgroundDimming, MenuBlurIntensity, MenuPauseMode};
+pub use crate::core::config::{BackgroundDimming, MenuBlurIntensity, MenuPauseMode, ScreenMode};
 
 #[derive(Component)]
 pub struct MenuBackdrop;
-
-#[derive(Resource, Debug, Clone)]
-pub struct GameSettings {
-    pub fov_degrees: f32,
-    pub dynamic_fov_enabled: bool,
-    pub fog_enabled: bool,
-    pub atmospheric_fog_enabled: bool,
-    pub view_bobbing: bool,
-    pub leaf_culling: bool,
-    pub connected_textures: bool,
-    pub menu_pause_mode: MenuPauseMode,
-    pub mouse_lock_borderless: bool,
-    pub camera_smoothing: u32,
-    pub third_person_distance: f32,
-    pub third_person_over_shoulder: bool,
-    pub third_person_free_orbit: bool,
-    pub ui_volume: f32,
-    pub mute_on_unfocus: bool,
-    pub auto_save_minutes: u32,
-    pub high_contrast_crosshair: bool,
-    pub dynamic_crosshair: bool,
-    pub left_handed: bool,
-    pub subtitles_enabled: bool,
-    pub screen_mode: ScreenMode,
-    pub fullscreen_resolution: [u32; 2],
-    pub vsync_enabled: bool,
-    pub dynamic_fps_enabled: bool,
-    pub menu_blur_intensity: MenuBlurIntensity,
-    pub background_dimming: BackgroundDimming,
-    pub show_undiscovered_compendium: bool,
-    pub preload_full_world_map: bool,
-}
-
-impl Default for GameSettings {
-    fn default() -> Self {
-        Self {
-            fov_degrees: 90.0,
-            dynamic_fov_enabled: true,
-            fog_enabled: false,
-            atmospheric_fog_enabled: true,
-            view_bobbing: true,
-            leaf_culling: false,
-            connected_textures: true,
-            menu_pause_mode: MenuPauseMode::SystemOnly,
-            mouse_lock_borderless: true,
-            camera_smoothing: 0,
-            third_person_distance: 3.5,
-            third_person_over_shoulder: false,
-            third_person_free_orbit: false,
-            ui_volume: 0.8,
-            mute_on_unfocus: false,
-            auto_save_minutes: 10,
-            high_contrast_crosshair: false,
-            dynamic_crosshair: false,
-            left_handed: false,
-            subtitles_enabled: false,
-            screen_mode: ScreenMode::Windowed,
-            fullscreen_resolution: [0, 0],
-            vsync_enabled: false,
-            dynamic_fps_enabled: true,
-            menu_blur_intensity: MenuBlurIntensity::High,
-            background_dimming: BackgroundDimming::Dark,
-            show_undiscovered_compendium: false,
-            preload_full_world_map: false,
-        }
-    }
-}
 
 #[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct HeldInventoryItem {
@@ -311,7 +209,8 @@ impl Plugin for MenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_state::<MenuState>()
             .init_resource::<MenuReturnTarget>()
-            .init_resource::<GameSettings>()
+            .init_resource::<crate::core::CoreRuntimeBridge>()
+            .init_resource::<theme::DarkFantasyUiKit>()
             .init_resource::<HeldInventoryItem>()
             .init_resource::<CursorMode>()
             .init_resource::<BusyCursorAnimation>()
@@ -346,8 +245,28 @@ impl Plugin for MenuPlugin {
                     update_menu_backdrop_color,
                     apply_startup_fullscreen_mode,
                     manage_fullscreen_unfocus_minimize,
+                    sync_core_runtime_bridge,
                 ),
             );
+    }
+}
+
+fn sync_core_runtime_bridge(
+    menu_state: Res<State<MenuState>>,
+    menu_return: Res<MenuReturnTarget>,
+    inspector: Option<Res<InspectorInteraction>>,
+    mut bridge: ResMut<crate::core::CoreRuntimeBridge>,
+) {
+    let current = *menu_state.get();
+    let is_inspector_open = inspector.as_ref().is_some_and(|i| i.active);
+    let next = crate::core::CoreRuntimeBridge {
+        is_gameplay: current == MenuState::None && !is_inspector_open,
+        is_menu_open: current != MenuState::None,
+        is_main_menu_flow: current.is_main_menu_flow(menu_return.0),
+        is_inspector_open,
+    };
+    if *bridge != next {
+        *bridge = next;
     }
 }
 
@@ -652,10 +571,10 @@ fn handle_menu_key_inputs(
 fn manage_cursor_grab_mode(
     menu_state: Res<State<MenuState>>,
     inspector: Res<InspectorInteraction>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     cursor_options: Option<Single<&mut CursorOptions>>,
 ) {
-    let settings_changed = game_settings.as_ref().is_some_and(|s| s.is_changed());
+    let settings_changed = local_config.as_ref().is_some_and(|s| s.is_changed());
     if !menu_state.is_changed() && !inspector.is_changed() && !settings_changed {
         return;
     }
@@ -665,8 +584,8 @@ fn manage_cursor_grab_mode(
     };
     let mut cursor_options = cursor_options.into_inner();
 
-    let unlock_borderless = game_settings.as_ref().is_some_and(|s| {
-        s.screen_mode == ScreenMode::BorderlessFullscreen && !s.mouse_lock_borderless
+    let unlock_borderless = local_config.as_ref().is_some_and(|s| {
+        s.screen_mode_enum() == ScreenMode::BorderlessFullscreen && !s.mouse_lock_borderless
     });
 
     let (target_visible, target_grab) = if *menu_state.get() != MenuState::None {
@@ -821,10 +740,10 @@ fn manage_menu_blur(
     menu_state: Res<State<MenuState>>,
     main_menu_phase: Option<Res<main_menu::MainMenuPhase>>,
     world_session: Option<Res<crate::world::WorldSession>>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     camera_query: Query<Entity, (With<Camera3d>, With<PlayerCamera>)>,
 ) {
-    let settings_changed = game_settings.as_ref().is_some_and(|s| s.is_changed());
+    let settings_changed = local_config.as_ref().is_some_and(|s| s.is_changed());
     let phase_changed = main_menu_phase.as_ref().is_some_and(|p| p.is_changed());
     let session_changed = world_session.as_ref().is_some_and(|s| s.is_changed());
     if !menu_state.is_changed() && !settings_changed && !phase_changed && !session_changed {
@@ -853,7 +772,7 @@ fn manage_menu_blur(
             _ => MenuBlurIntensity::Low,
         }
     } else {
-        game_settings
+        local_config
             .as_ref()
             .map_or(MenuBlurIntensity::High, |s| s.menu_blur_intensity)
     };
@@ -876,13 +795,13 @@ fn manage_menu_blur(
 }
 
 fn update_menu_backdrop_color(
-    game_settings: Res<GameSettings>,
+    local_config: Res<crate::core::LocalConfig>,
     mut backdrop_query: Query<&mut BackgroundColor, With<MenuBackdrop>>,
 ) {
-    if !game_settings.is_changed() {
+    if !local_config.is_changed() {
         return;
     }
-    let alpha = game_settings.background_dimming.alpha();
+    let alpha = local_config.background_dimming.alpha();
     for mut bg in &mut backdrop_query {
         bg.0 = Color::srgba(0.0, 0.0, 0.0, alpha);
     }
@@ -891,10 +810,10 @@ fn update_menu_backdrop_color(
 fn manage_menu_time_pause(
     menu_state: Res<State<MenuState>>,
     world_session: Option<Res<crate::world::WorldSession>>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     mut virtual_time: ResMut<Time<Virtual>>,
 ) {
-    let settings_changed = game_settings.as_ref().is_some_and(|s| s.is_changed());
+    let settings_changed = local_config.as_ref().is_some_and(|s| s.is_changed());
     let session_changed = world_session.as_ref().is_some_and(|s| s.is_changed());
     if !menu_state.is_changed() && !settings_changed && !session_changed {
         return;
@@ -911,32 +830,14 @@ fn manage_menu_time_pause(
         return;
     }
 
-    let pause_mode = game_settings
+    let pause_mode = local_config
         .as_ref()
         .map_or(MenuPauseMode::SystemOnly, |s| s.menu_pause_mode);
 
-    match state {
-        MenuState::Loading => {
-            virtual_time.pause();
-        }
-        MenuState::MainMenu | MenuState::RaceSelection | MenuState::None => {
-            virtual_time.unpause();
-        }
-        MenuState::Pause
-        | MenuState::Settings
-        | MenuState::Controls
-        | MenuState::Screenshots => match pause_mode {
-            MenuPauseMode::SystemOnly | MenuPauseMode::AllMenus => virtual_time.pause(),
-            MenuPauseMode::Never => virtual_time.unpause(),
-        },
-        MenuState::Inventory
-        | MenuState::Skills
-        | MenuState::Quests
-        | MenuState::WorldMap
-        | MenuState::Journal => match pause_mode {
-            MenuPauseMode::AllMenus => virtual_time.pause(),
-            MenuPauseMode::SystemOnly | MenuPauseMode::Never => virtual_time.unpause(),
-        },
+    if state.pauses_simulation(pause_mode) {
+        virtual_time.pause();
+    } else {
+        virtual_time.unpause();
     }
 }
 
@@ -945,17 +846,18 @@ type CameraProjectionQuery<'w, 's> =
 
 fn apply_startup_fullscreen_mode(
     mut applied: Local<bool>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     mut window_q: Query<&mut Window, With<PrimaryWindow>>,
     monitor_q: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
 ) {
     if *applied {
         return;
     }
-    let Some(settings) = game_settings else {
+    let Some(cfg) = local_config else {
         return;
     };
-    if settings.screen_mode != ScreenMode::ExclusiveFullscreen {
+    let screen_mode = cfg.screen_mode_enum();
+    if screen_mode != ScreenMode::ExclusiveFullscreen {
         *applied = true;
         return;
     }
@@ -963,9 +865,7 @@ fn apply_startup_fullscreen_mode(
         return;
     };
     if let Ok(mut window) = window_q.single_mut() {
-        window.mode = settings
-            .screen_mode
-            .to_window_mode_with_resolution(settings.fullscreen_resolution, Some(monitor));
+        window.mode = screen_mode.to_window_mode_with_resolution(cfg.fullscreen_resolution, Some(monitor));
         *applied = true;
     }
 }
@@ -974,16 +874,16 @@ fn apply_startup_fullscreen_mode(
 /// in Exclusive Fullscreen mode, matching standard PC game fullscreen behavior.
 fn manage_fullscreen_unfocus_minimize(
     mut was_focused: Local<bool>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     mut window_q: Query<&mut Window, With<PrimaryWindow>>,
 ) {
     let Ok(mut window) = window_q.single_mut() else {
         return;
     };
     let focused = window.focused;
-    let is_exclusive = game_settings
+    let is_exclusive = local_config
         .as_deref()
-        .is_some_and(|s| s.screen_mode == ScreenMode::ExclusiveFullscreen);
+        .is_some_and(|s| s.screen_mode_enum() == ScreenMode::ExclusiveFullscreen);
 
     if *was_focused && !focused && is_exclusive {
         window.set_minimized(true);
@@ -991,7 +891,7 @@ fn manage_fullscreen_unfocus_minimize(
     *was_focused = focused;
 }
 
-fn sync_camera_fov(settings: Res<GameSettings>, camera_projection: CameraProjectionQuery) {
+fn sync_camera_fov(settings: Res<crate::core::LocalConfig>, camera_projection: CameraProjectionQuery) {
     if !settings.is_changed() {
         return;
     }

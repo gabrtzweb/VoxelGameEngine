@@ -69,6 +69,7 @@ fn sync_menu_bar_visibility(
     world_session: Option<Res<crate::world::WorldSession>>,
     menu_bar_query: Query<Entity, With<MenuBarRoot>>,
     asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<crate::core::Localization>>,
     input_prompts: Option<Res<InputPromptAtlas>>,
@@ -78,17 +79,14 @@ fn sync_menu_bar_visibility(
         || menu_return_target.0 != MenuState::MainMenu,
         |s| s.is_active,
     );
-    let is_in_menu = in_active_session
-        && *menu_state.get() != MenuState::None
-        && *menu_state.get() != MenuState::MainMenu
-        && *menu_state.get() != MenuState::RaceSelection
-        && *menu_state.get() != MenuState::Loading;
+    let is_in_menu = menu_state.get().shows_menu_bar(in_active_session);
     let existing = menu_bar_query.iter().next();
 
     if is_in_menu && existing.is_none() {
         spawn_menu_bar(
             &mut commands,
             &asset_server,
+            &kit,
             app_font.as_ref(),
             loc.as_deref(),
             input_prompts.as_deref(),
@@ -102,12 +100,12 @@ fn sync_menu_bar_visibility(
 fn spawn_menu_bar(
     commands: &mut Commands,
     asset_server: &AssetServer,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
     app_font: Option<&Res<AppFont>>,
     loc: Option<&crate::core::Localization>,
     input_prompts: Option<&InputPromptAtlas>,
     controls: Option<&ControlSettings>,
 ) {
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_tab_font = |size: f32| {
@@ -618,12 +616,10 @@ fn update_menu_bar_clock(
     let Some(env) = env_state else {
         return;
     };
-    let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
-    let hour = hours.floor() as u32;
-    let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
+    let (hour, minute) = crate::environment::time::clock_hour_minute(env.time_of_day);
     if last_clock.0 != Some((hour, minute)) || clock_text_q.iter().any(|t| t.0.is_empty()) {
         last_clock.0 = Some((hour, minute));
-        let time_str = format!("{:02}:{:02}", hour, minute);
+        let time_str = crate::environment::time::format_game_clock(env.time_of_day);
         for mut t in &mut clock_text_q {
             if t.0 != time_str {
                 t.0 = time_str.clone();
@@ -631,12 +627,7 @@ fn update_menu_bar_clock(
         }
     }
 
-    let icon_path = match hour {
-        5..=10 => "textures/interfaces/icons/time_morning.png",
-        11..=16 => "textures/interfaces/icons/time_noon.png",
-        17..=20 => "textures/interfaces/icons/time_evening.png",
-        _ => "textures/interfaces/icons/time_night.png",
-    };
+    let icon_path = crate::environment::time::time_icon_for_hour(hour);
     if last_clock.1 != Some(icon_path) {
         last_clock.1 = Some(icon_path);
         let handle = asset_server.load(icon_path);

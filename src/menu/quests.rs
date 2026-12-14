@@ -3,7 +3,7 @@ use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 use crate::core::{AppFont, Localization, text_shadow_default};
 
 use super::{
-    GameSettings, MenuState,
+    MenuState,
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
         DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg,
@@ -42,13 +42,13 @@ impl Plugin for QuestsMenuPlugin {
 
 fn spawn_quests_menu(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     selected: Res<SelectedQuestIndex>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
 ) {
-    let kit = DarkFantasyUiKit::load(&asset_server);
+    let kit = &*kit;
     let t = |key: &'static str| -> String {
         loc.as_ref()
             .map_or_else(|| key.to_string(), |l| l.t(key).to_string())
@@ -65,7 +65,7 @@ fn spawn_quests_menu(
         tf
     };
 
-    let dimming_alpha = game_settings.map_or(0.65, |s| s.background_dimming.alpha());
+    let dimming_alpha = local_config.map_or(0.65, |s| s.background_dimming.alpha());
 
     commands
         .spawn((

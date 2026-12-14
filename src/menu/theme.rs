@@ -122,7 +122,7 @@ impl ThemedButton {
 }
 
 /// Shared modular Hi-Bit pixel art texture handles for the Dark Fantasy UI kit.
-#[derive(Clone)]
+#[derive(Resource, Clone)]
 pub struct DarkFantasyUiKit {
     pub banner_edge_left: Handle<Image>,
     pub banner_edge_right: Handle<Image>,
@@ -198,6 +198,25 @@ impl DarkFantasyUiKit {
                 .load("textures/interfaces/containers/button_square_accent.png"),
         }
     }
+}
+
+impl FromWorld for DarkFantasyUiKit {
+    fn from_world(world: &mut World) -> Self {
+        Self::load(world.resource::<AssetServer>())
+    }
+}
+
+/// Builds a `TextFont` using the shared `FontSource` when loaded.
+#[inline]
+pub fn ui_text_font(font_handle: Option<&crate::core::FontSource>, size: f32) -> TextFont {
+    let mut tf = TextFont {
+        font_size: FontSize::Px(size),
+        ..default()
+    };
+    if let Some(f) = font_handle {
+        tf.font = f.clone();
+    }
+    tf
 }
 
 /// Unified Dark Fantasy textured button state driven globally by `update_fantasy_buttons`.
@@ -914,16 +933,6 @@ pub fn spawn_banner_header(
 ) {
     let title_str = loc.map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
     let version_str = loc.map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
-    let make_tf = |sz: f32| {
-        let mut tf = TextFont {
-            font_size: FontSize::Px(sz),
-            ..default()
-        };
-        if let Some(f) = font_handle {
-            tf.font = f.clone();
-        }
-        tf
-    };
 
     parent
         .spawn(Node {
@@ -939,7 +948,7 @@ pub fn spawn_banner_header(
                 bevy::picking::Pickable::IGNORE,
                 Text::new(title_str),
                 TextLayout::justify(Justify::Center),
-                make_tf(50.0),
+                ui_text_font(font_handle, 50.0),
                 TextColor(palette::TEXT_SILVER_BRIGHT),
                 TextShadow {
                     offset: Vec2::new(3.0, 3.0),
@@ -950,7 +959,7 @@ pub fn spawn_banner_header(
                 bevy::picking::Pickable::IGNORE,
                 Text::new(version_str),
                 TextLayout::justify(Justify::Center),
-                make_tf(15.0),
+                ui_text_font(font_handle, 15.0),
                 TextColor(palette::TEXT_ACCENT),
                 crate::core::text_shadow_default(),
             ));

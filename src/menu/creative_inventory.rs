@@ -1481,6 +1481,7 @@ fn sync_inventory_character_panel(
 fn spawn_inventory_menu(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     hotbar: Res<Hotbar>,
     player_inv: Res<PlayerInventory>,
     icons: Res<BlockIcons>,
@@ -1492,7 +1493,7 @@ fn spawn_inventory_menu(
     search_query: Res<CreativeSearchQuery>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<crate::core::Localization>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
 ) {
     let is_creative = game_mode.is_none_or(|m| *m == crate::player::GameMode::Creative);
     if !is_creative {
@@ -1504,12 +1505,13 @@ fn spawn_inventory_menu(
         *last_was_creative = Some(true);
     }
     // Otherwise in Creative mode, preserve whichever tab (Creative or Player) the user last left open!
-    let dimming_alpha = game_settings
+    let dimming_alpha = local_config
         .as_ref()
         .map_or(0.75, |s| s.background_dimming.alpha());
     build_inventory_ui(
         &mut commands,
         &asset_server,
+        &kit,
         &hotbar,
         &player_inv,
         &icons,
@@ -1561,6 +1563,7 @@ const INVENTORY_SCALE_FACTOR: f32 = 0.9375;
 fn build_inventory_ui(
     commands: &mut Commands,
     asset_server: &AssetServer,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
     hotbar: &Hotbar,
     player_inv: &PlayerInventory,
     icons: &BlockIcons,
@@ -1585,8 +1588,7 @@ fn build_inventory_ui(
         tf
     };
 
-    use crate::menu::theme::{DarkFantasyUiKit, palette, spawn_nine_slice_panel};
-    let kit = DarkFantasyUiKit::load(asset_server);
+    use crate::menu::theme::{palette, spawn_nine_slice_panel};
 
     let title_font = make_font(4.0 * GUI_SCALE);
     let num_font = make_font(3.0 * GUI_SCALE);
@@ -3407,30 +3409,33 @@ fn build_inventory_ui(
         });
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn handle_creative_toggle_interaction(
     mouse: Res<ButtonInput<MouseButton>>,
     mut tab_state: ResMut<InventoryTab>,
     game_mode: Option<Res<crate::player::GameMode>>,
     mut commands: Commands,
     query: Query<Entity, With<InventoryMenuRoot>>,
-    asset_server: Res<AssetServer>,
+    (asset_server, kit, app_font, loc, local_config): (
+        Res<AssetServer>,
+        Res<crate::menu::theme::DarkFantasyUiKit>,
+        Option<Res<AppFont>>,
+        Option<Res<crate::core::Localization>>,
+        Option<Res<crate::core::LocalConfig>>,
+    ),
     hotbar: Res<Hotbar>,
     player_inv: Res<PlayerInventory>,
     icons: Res<BlockIcons>,
     active_cat: Res<ActiveCreativeCategory>,
     scroll_state: Res<InventoryScrollState>,
     mut search_query: ResMut<CreativeSearchQuery>,
-    app_font: Option<Res<AppFont>>,
-    loc: Option<Res<crate::core::Localization>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
     toggle_query: Query<(&Hovered, Has<Pressed>), With<InventoryToggleTabButton>>,
 ) {
     let is_creative = game_mode.is_none_or(|m| *m == crate::player::GameMode::Creative);
     if !is_creative {
         return;
     }
-    let dimming_alpha = game_settings
+    let dimming_alpha = local_config
         .as_ref()
         .map_or(0.75, |s| s.background_dimming.alpha());
     for (hovered, _is_pressed) in &toggle_query {
@@ -3448,6 +3453,7 @@ fn handle_creative_toggle_interaction(
             build_inventory_ui(
                 &mut commands,
                 &asset_server,
+                &kit,
                 &hotbar,
                 &player_inv,
                 &icons,
@@ -3465,28 +3471,32 @@ fn handle_creative_toggle_interaction(
     }
 }
 
+#[allow(clippy::type_complexity)]
 fn handle_category_tab_interaction(
     mouse: Res<ButtonInput<MouseButton>>,
     mut active_cat: ResMut<ActiveCreativeCategory>,
     mut scroll_state: ResMut<InventoryScrollState>,
     mut commands: Commands,
     query: Query<Entity, With<InventoryMenuRoot>>,
-    asset_server: Res<AssetServer>,
+    (asset_server, kit, app_font, loc, local_config): (
+        Res<AssetServer>,
+        Res<crate::menu::theme::DarkFantasyUiKit>,
+        Option<Res<AppFont>>,
+        Option<Res<crate::core::Localization>>,
+        Option<Res<crate::core::LocalConfig>>,
+    ),
     hotbar: Res<Hotbar>,
     player_inv: Res<PlayerInventory>,
     icons: Res<BlockIcons>,
     tab_state: Res<InventoryTab>,
     search_query: Res<CreativeSearchQuery>,
-    app_font: Option<Res<AppFont>>,
-    loc: Option<Res<crate::core::Localization>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
     cat_query: Query<(&Hovered, &CategoryTabButton)>,
 ) {
     if !mouse.just_pressed(MouseButton::Left) {
         return;
     }
 
-    let dimming_alpha = game_settings
+    let dimming_alpha = local_config
         .as_ref()
         .map_or(0.75, |s| s.background_dimming.alpha());
     for (hovered, cat_btn) in &cat_query {
@@ -3499,6 +3509,7 @@ fn handle_category_tab_interaction(
             build_inventory_ui(
                 &mut commands,
                 &asset_server,
+                &kit,
                 &hotbar,
                 &player_inv,
                 &icons,
@@ -3573,7 +3584,7 @@ fn handle_inventory_action_buttons(
 }
 
 fn handle_creative_search_input(
-    keyboard: Res<ButtonInput<KeyCode>>,
+    mut key_events: MessageReader<bevy::input::keyboard::KeyboardInput>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut search_query: ResMut<CreativeSearchQuery>,
     mut scroll_state: ResMut<InventoryScrollState>,
@@ -3583,6 +3594,7 @@ fn handle_creative_search_input(
     loc: Option<Res<crate::core::Localization>>,
 ) {
     if *tab_state != InventoryTab::Creative {
+        key_events.clear();
         return;
     }
 
@@ -3604,61 +3616,28 @@ fn handle_creative_search_input(
     }
 
     if search_query.is_focused {
-        for key in keyboard.get_just_pressed() {
-            let ch = match key {
-                KeyCode::KeyA => Some('a'),
-                KeyCode::KeyB => Some('b'),
-                KeyCode::KeyC => Some('c'),
-                KeyCode::KeyD => Some('d'),
-                KeyCode::KeyE => Some('e'),
-                KeyCode::KeyF => Some('f'),
-                KeyCode::KeyG => Some('g'),
-                KeyCode::KeyH => Some('h'),
-                KeyCode::KeyI => Some('i'),
-                KeyCode::KeyJ => Some('j'),
-                KeyCode::KeyK => Some('k'),
-                KeyCode::KeyL => Some('l'),
-                KeyCode::KeyM => Some('m'),
-                KeyCode::KeyN => Some('n'),
-                KeyCode::KeyO => Some('o'),
-                KeyCode::KeyP => Some('p'),
-                KeyCode::KeyQ => Some('q'),
-                KeyCode::KeyR => Some('r'),
-                KeyCode::KeyS => Some('s'),
-                KeyCode::KeyT => Some('t'),
-                KeyCode::KeyU => Some('u'),
-                KeyCode::KeyV => Some('v'),
-                KeyCode::KeyW => Some('w'),
-                KeyCode::KeyX => Some('x'),
-                KeyCode::KeyY => Some('y'),
-                KeyCode::KeyZ => Some('z'),
-                KeyCode::Space => Some(' '),
-                KeyCode::Backspace => {
-                    if !search_query.query.is_empty() {
-                        search_query.query.pop();
-                        search_query.cursor = search_query.query.len();
-                        scroll_state.scroll_row = 0;
-                        query_changed = true;
-                    }
-                    None
+        for ev in key_events.read() {
+            match crate::menu::text_input::apply_keyboard_input(
+                ev,
+                &mut search_query.query,
+                20,
+                false,
+            ) {
+                crate::menu::text_input::TextInputOutcome::Modified => {
+                    search_query.cursor = search_query.query.len();
+                    scroll_state.scroll_row = 0;
+                    query_changed = true;
                 }
-                KeyCode::Escape | KeyCode::Enter => {
+                crate::menu::text_input::TextInputOutcome::Submitted
+                | crate::menu::text_input::TextInputOutcome::Cancelled => {
                     search_query.is_focused = false;
                     focus_changed = true;
-                    None
                 }
-                _ => None,
-            };
-
-            if let Some(c) = ch
-                && search_query.query.len() < 20
-            {
-                search_query.query.push(c);
-                search_query.cursor = search_query.query.len();
-                scroll_state.scroll_row = 0;
-                query_changed = true;
+                crate::menu::text_input::TextInputOutcome::Unchanged => {}
             }
         }
+    } else {
+        key_events.clear();
     }
 
     if focus_changed || query_changed {

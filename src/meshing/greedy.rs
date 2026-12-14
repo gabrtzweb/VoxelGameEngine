@@ -8,9 +8,9 @@ use super::{
     shapes::{is_submerged_fixture, mesh_shaped_voxels},
     textures::VoxelTextureRegistry,
 };
-use crate::{
-    simulation::fluid::{compute_fluid_corner_offsets, water_surface_height_offset},
-    world::{BlockShape, CHUNK_SIZE, CHUNK_VOLUME, Chunk, VOXEL_SIZE, Voxel, VoxelAccess},
+use crate::world::{
+    BlockShape, CHUNK_SIZE, CHUNK_VOLUME, Chunk, VOXEL_SIZE, Voxel, VoxelAccess,
+    compute_fluid_corner_offsets, water_surface_height_offset,
 };
 
 const MASK_SIZE: usize = CHUNK_SIZE * CHUNK_SIZE;

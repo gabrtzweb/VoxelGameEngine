@@ -38,6 +38,7 @@ impl Plugin for EntitiesPlugin {
                 )
                     .chain(),
             );
+        #[cfg(feature = "dev-tools")]
         spawner::register_entities_inspector(app);
     }
 }

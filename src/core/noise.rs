@@ -1,6 +1,54 @@
 //! Fast, deterministic 2D and 3D gradient noise and Fractal Brownian Motion (FBM).
 //! Designed for procedural voxel generation without external dependencies.
 
+/// Fast, deterministic 64-bit LCG PRNG shared across engine audio, particles, and gameplay.
+#[derive(Clone, Copy, Debug)]
+pub struct FastRng(pub u64);
+
+impl FastRng {
+    #[inline]
+    pub const fn new(seed: u64) -> Self {
+        Self(if seed == 0 {
+            0x5851_F42D_4C95_7F2D
+        } else {
+            seed
+        })
+    }
+
+    #[inline]
+    pub fn step_u32(state: &mut u64) -> u32 {
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (*state >> 32) as u32
+    }
+
+    #[inline]
+    pub fn step_f32(state: &mut u64) -> f32 {
+        (Self::step_u32(state) & 0x00FF_FFFF) as f32 / 16_777_216.0
+    }
+
+    #[inline]
+    pub fn next_u32(&mut self) -> u32 {
+        Self::step_u32(&mut self.0)
+    }
+
+    #[inline]
+    pub fn next_f32(&mut self) -> f32 {
+        Self::step_f32(&mut self.0)
+    }
+
+    #[inline]
+    pub fn next_range(&mut self, min: f32, max: f32) -> f32 {
+        min + self.next_f32() * (max - min)
+    }
+
+    #[inline]
+    pub fn next_triangle(&mut self, range: f32) -> f32 {
+        (self.next_f32() - self.next_f32()) * range
+    }
+}
+
 /// Canonical 2D gradient directions (8 uniformly spaced directions).
 const GRADIENTS_2D: [[f32; 2]; 8] = [
     [1.0, 0.0],

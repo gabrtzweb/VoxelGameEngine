@@ -1,6 +1,5 @@
 use bevy::{
     asset::RenderAssetUsages,
-    mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
 
@@ -44,12 +43,7 @@ pub enum LimbRole {
 }
 
 #[derive(Default)]
-struct UvBoxBuilder {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
-}
+struct UvBoxBuilder(crate::meshing::UvBoxBuilder);
 
 impl UvBoxBuilder {
     fn add_box(
@@ -60,108 +54,11 @@ impl UvBoxBuilder {
         uv_other: [f32; 4],
         atlas_size: f32,
     ) {
-        let hx = size.x * 0.5;
-        let hy = size.y * 0.5;
-        let hz = size.z * 0.5;
-        let cx = center.x;
-        let cy = center.y;
-        let cz = center.z;
-
-        let faces: [([f32; 3], [[f32; 3]; 4], [f32; 4]); 6] = [
-            // +Z (Front)
-            (
-                [0.0, 0.0, 1.0],
-                [
-                    [cx - hx, cy - hy, cz + hz],
-                    [cx + hx, cy - hy, cz + hz],
-                    [cx + hx, cy + hy, cz + hz],
-                    [cx - hx, cy + hy, cz + hz],
-                ],
-                uv_front,
-            ),
-            // -Z (Back)
-            (
-                [0.0, 0.0, -1.0],
-                [
-                    [cx + hx, cy - hy, cz - hz],
-                    [cx - hx, cy - hy, cz - hz],
-                    [cx - hx, cy + hy, cz - hz],
-                    [cx + hx, cy + hy, cz - hz],
-                ],
-                uv_other,
-            ),
-            // +X (Right)
-            (
-                [1.0, 0.0, 0.0],
-                [
-                    [cx + hx, cy - hy, cz + hz],
-                    [cx + hx, cy - hy, cz - hz],
-                    [cx + hx, cy + hy, cz - hz],
-                    [cx + hx, cy + hy, cz + hz],
-                ],
-                uv_other,
-            ),
-            // -X (Left)
-            (
-                [-1.0, 0.0, 0.0],
-                [
-                    [cx - hx, cy - hy, cz - hz],
-                    [cx - hx, cy - hy, cz + hz],
-                    [cx - hx, cy + hy, cz + hz],
-                    [cx - hx, cy + hy, cz - hz],
-                ],
-                uv_other,
-            ),
-            // +Y (Top)
-            (
-                [0.0, 1.0, 0.0],
-                [
-                    [cx - hx, cy + hy, cz + hz],
-                    [cx + hx, cy + hy, cz + hz],
-                    [cx + hx, cy + hy, cz - hz],
-                    [cx - hx, cy + hy, cz - hz],
-                ],
-                uv_other,
-            ),
-            // -Y (Bottom)
-            (
-                [0.0, -1.0, 0.0],
-                [
-                    [cx - hx, cy - hy, cz - hz],
-                    [cx + hx, cy - hy, cz - hz],
-                    [cx + hx, cy - hy, cz + hz],
-                    [cx - hx, cy - hy, cz + hz],
-                ],
-                uv_other,
-            ),
-        ];
-
-        for (normal, verts, rect) in faces {
-            let base = self.positions.len() as u32;
-            let u0 = rect[0] / atlas_size;
-            let v0 = rect[1] / atlas_size;
-            let u1 = (rect[0] + rect[2]) / atlas_size;
-            let v1 = (rect[1] + rect[3]) / atlas_size;
-
-            self.positions.extend_from_slice(&verts);
-            self.normals.extend_from_slice(&[normal; 4]);
-            self.uvs
-                .extend_from_slice(&[[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
-            self.indices
-                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-        }
+        self.0.add_box(size, center, uv_front, uv_other, atlas_size);
     }
 
     fn build(self) -> Mesh {
-        let mut mesh = Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::RENDER_WORLD,
-        );
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
-        mesh.insert_indices(Indices::U32(self.indices));
-        mesh
+        self.0.build(RenderAssetUsages::RENDER_WORLD)
     }
 }
 

@@ -4,7 +4,6 @@ use bevy::{
     asset::RenderAssetUsages,
     light::NotShadowCaster,
     prelude::*,
-    render::mesh::{Indices, PrimitiveTopology},
 };
 
 use crate::{
@@ -458,7 +457,7 @@ fn sync_held_item_meshes(
     selected_voxel: Option<Res<SelectedVoxel>>,
     hotbar: Option<Res<Hotbar>>,
     player_inv: Option<Res<super::PlayerInventory>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     chunk_material: Option<Res<ChunkMaterial>>,
     mut item_mesh_cache: Option<ResMut<VoxelItemMeshCache>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -484,7 +483,7 @@ fn sync_held_item_meshes(
         .as_ref()
         .and_then(|inv| inv.offhand_slot)
         .filter(|v| !v.is_empty());
-    let left_handed = game_settings.as_ref().is_some_and(|s| s.left_handed);
+    let left_handed = local_config.as_ref().is_some_and(|s| s.left_handed);
     let current_slot = hotbar.as_ref().map_or(0, |h| h.active_slot);
 
     // Detect slot or main-hand item change to trigger smooth equip raise animation
@@ -582,7 +581,7 @@ pub fn update_player_model(
         selected_race,
         appearance,
         creator_cam,
-        game_settings,
+        local_config,
         free_cam,
         world_session,
         mut diorama_stand_blend,
@@ -590,7 +589,7 @@ pub fn update_player_model(
         Option<Res<SelectedRace>>,
         Option<Res<super::CharacterAppearance>>,
         Option<Res<crate::menu::race_selection::CharacterCreatorCameraState>>,
-        Option<Res<crate::menu::GameSettings>>,
+        Option<Res<crate::core::LocalConfig>>,
         Option<Res<super::FreeCamState>>,
         Option<Res<crate::world::WorldSession>>,
         Local<f32>,
@@ -704,7 +703,7 @@ pub fn update_player_model(
     let should_show_head = is_free_cam || is_third_person;
     let has_right_item = hand_anim.displayed_voxel.is_some();
     let has_left_item = hand_anim.displayed_left_voxel.is_some();
-    let left_handed = game_settings.as_ref().is_some_and(|s| s.left_handed);
+    let left_handed = local_config.as_ref().is_some_and(|s| s.left_handed);
 
     // Cozy seated/standing campfire pose across ALL pre-game diorama menus
     // (MainMenu, RaceSelection, Settings, Controls, Screenshots).
@@ -923,7 +922,7 @@ pub fn update_player_model(
     let h_vel = Vec2::new(motion.velocity.x, motion.velocity.z);
     let h_speed = h_vel.length();
 
-    let free_orbit_enabled = game_settings
+    let free_orbit_enabled = local_config
         .as_ref()
         .is_some_and(|s| s.third_person_free_orbit);
 
@@ -1715,105 +1714,28 @@ impl BoxUvFaces {
 }
 
 #[derive(Default)]
-struct VoxelBoxBuilder {
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
-}
+struct VoxelBoxBuilder(crate::meshing::UvBoxBuilder);
 
 impl VoxelBoxBuilder {
     fn add_box_uv(&mut self, size: Vec3, center: Vec3, faces: BoxUvFaces) {
-        let hx = size.x * 0.5;
-        let hy = size.y * 0.5;
-        let hz = size.z * 0.5;
-
-        let cx = center.x;
-        let cy = center.y;
-        let cz = center.z;
-
-        let x0 = cx - hx;
-        let x1 = cx + hx;
-        let y0 = cy - hy;
-        let y1 = cy + hy;
-        let z0 = cz - hz;
-        let z1 = cz + hz;
-
-        // Front face (+Z)
-        self.push_quad_uv(
-            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
-            [0.0, 0.0, 1.0],
-            faces.front,
+        let to_f32 = |r: [u32; 4]| [r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32];
+        self.0.add_box_per_face(
+            size,
+            center,
+            [
+                to_f32(faces.front),
+                to_f32(faces.back),
+                to_f32(faces.left),
+                to_f32(faces.right),
+                to_f32(faces.top),
+                to_f32(faces.bottom),
+            ],
+            super::appearance::SKIN_ATLAS_SIZE as f32,
         );
-
-        // Back face (-Z)
-        self.push_quad_uv(
-            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
-            [0.0, 0.0, -1.0],
-            faces.back,
-        );
-
-        // Right face (-X, wearer's right)
-        self.push_quad_uv(
-            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
-            [-1.0, 0.0, 0.0],
-            faces.right,
-        );
-
-        // Left face (+X, wearer's left)
-        self.push_quad_uv(
-            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
-            [1.0, 0.0, 0.0],
-            faces.left,
-        );
-
-        // Top face (+Y)
-        self.push_quad_uv(
-            [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
-            [0.0, 1.0, 0.0],
-            faces.top,
-        );
-
-        // Bottom face (-Y)
-        self.push_quad_uv(
-            [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
-            [0.0, -1.0, 0.0],
-            faces.bottom,
-        );
-    }
-
-    fn push_quad_uv(&mut self, vertices: [[f32; 3]; 4], normal: [f32; 3], rect: [u32; 4]) {
-        let base = self.positions.len() as u32;
-        let atlas = super::appearance::SKIN_ATLAS_SIZE as f32;
-        let u0 = rect[0] as f32 / atlas;
-        let v0 = rect[1] as f32 / atlas;
-        let u1 = (rect[0] + rect[2]) as f32 / atlas;
-        let v1 = (rect[1] + rect[3]) as f32 / atlas;
-
-        for v in &vertices {
-            self.positions.push(*v);
-            self.normals.push(normal);
-        }
-
-        // Vertices are ordered bottom-left, bottom-right, top-right, top-left
-        self.uvs.push([u0, v1]);
-        self.uvs.push([u1, v1]);
-        self.uvs.push([u1, v0]);
-        self.uvs.push([u0, v0]);
-
-        self.indices
-            .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
 
     fn build(self) -> Mesh {
-        let mut mesh = Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
-        );
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
-        mesh.insert_indices(Indices::U32(self.indices));
-        mesh
+        self.0
+            .build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
     }
 }

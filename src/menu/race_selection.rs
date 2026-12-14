@@ -1,5 +1,5 @@
 use bevy::{
-    input::keyboard::{Key, KeyboardInput},
+    input::keyboard::KeyboardInput,
     input::mouse::{MouseMotion, MouseScrollUnit, MouseWheel},
     picking::{Pickable, hover::Hovered},
     prelude::*,
@@ -169,19 +169,13 @@ impl Plugin for RaceSelectionMenuPlugin {
 }
 
 fn make_text_font(font_handle: Option<&FontSource>, size: f32) -> TextFont {
-    let mut tf = TextFont {
-        font_size: FontSize::Px(size),
-        ..default()
-    };
-    if let Some(font) = font_handle {
-        tf.font = font.clone();
-    }
-    tf
+    crate::menu::theme::ui_text_font(font_handle, size)
 }
 
 fn spawn_race_selection_menu(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
     input_atlas: Option<Res<crate::core::InputPromptAtlas>>,
@@ -303,6 +297,7 @@ fn spawn_race_selection_menu(
                     name_input.focused,
                     is_editing,
                     &asset_server,
+                    &kit,
                     loc.as_deref(),
                     font_handle.as_ref(),
                     input_atlas.as_deref(),
@@ -310,7 +305,6 @@ fn spawn_race_selection_menu(
             });
 
             // Floating Bottom Footer: Back (bottom-left) & Confirm (bottom-right), center 100% open!
-            let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
             root.spawn(Node {
                 width: percent(100.0),
                 display: Display::Flex,
@@ -386,6 +380,7 @@ fn spawn_three_columns(
     name_focused: bool,
     is_editing: bool,
     asset_server: &AssetServer,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
     loc: Option<&Localization>,
     font_handle: Option<&FontSource>,
     input_atlas: Option<&crate::core::InputPromptAtlas>,
@@ -417,8 +412,6 @@ fn spawn_three_columns(
     };
     let attrs_lbl = loc.map_or("ATTRIBUTES", |l| l.t("menu.race_selection.attributes"));
     let traits_lbl = loc.map_or("RACIAL TRAITS", |l| l.t("menu.race_selection.traits"));
-
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(asset_server);
 
     // LEFT CLUSTER: Main Left Panel (370px, symmetric with Right Panel) + Optional Attached Cascading Sub-Drawer (275px)
     cols.spawn(Node {
@@ -1826,6 +1819,7 @@ fn rebuild_race_selection_columns(
     active_drawer: Res<ActiveCreatorDrawer>,
     name_input: Res<CreatorNameInputState>,
     asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
     input_atlas: Option<Res<crate::core::InputPromptAtlas>>,
@@ -1934,6 +1928,7 @@ fn rebuild_race_selection_columns(
                 name_input.focused,
                 creator_mode.is_editing(),
                 &asset_server,
+                &kit,
                 loc.as_deref(),
                 font_handle.as_ref(),
                 input_atlas.as_deref(),
@@ -1970,7 +1965,7 @@ fn sync_creator_confirm_modal(
     existing_q: Query<Entity, With<CreatorConfirmModalRoot>>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
 ) {
     if !confirm_modal.is_changed() {
         return;
@@ -1985,7 +1980,6 @@ fn sync_creator_confirm_modal(
     }
 
     let font_handle = app_font.as_ref().map(|f| f.source());
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
     let title = loc
         .as_ref()
         .map_or("Finalize Character?", |l| l.t("menu.char_creator.confirm_title"));
@@ -2169,30 +2163,18 @@ fn handle_creator_name_typing(
     }
 
     for ev in key_evr.read() {
-        if !ev.state.is_pressed() {
-            continue;
-        }
-        match &ev.logical_key {
-            Key::Backspace => {
-                appearance.name.pop();
-            }
-            Key::Enter | Key::Escape => {
+        match crate::menu::text_input::apply_filtered_keyboard_input(
+            ev,
+            &mut appearance.name,
+            20,
+            false,
+            false,
+            |ch| ch.is_alphanumeric() || ch == '-' || ch == '\'' || ch == ' ',
+        ) {
+            crate::menu::text_input::TextInputOutcome::Submitted
+            | crate::menu::text_input::TextInputOutcome::Cancelled => {
                 name_input.focused = false;
                 name_input.just_unfocused = true;
-            }
-            Key::Space => {
-                if appearance.name.chars().count() < 20 && !appearance.name.is_empty() {
-                    appearance.name.push(' ');
-                }
-            }
-            Key::Character(s) => {
-                for ch in s.chars() {
-                    if appearance.name.chars().count() < 20
-                        && (ch.is_alphanumeric() || ch == '-' || ch == '\'' || ch == ' ')
-                    {
-                        appearance.name.push(ch);
-                    }
-                }
             }
             _ => {}
         }

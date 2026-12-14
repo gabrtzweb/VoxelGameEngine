@@ -140,6 +140,7 @@ fn spawn_loading_screen(
     bg_cache: Res<LoadingBackgroundCache>,
     purpose: Res<LoadingPurpose>,
     app_font: Option<Res<AppFont>>,
+    kit: Res<DarkFantasyUiKit>,
     loc: Option<Res<Localization>>,
     mut loading_state: ResMut<LoadingState>,
     mut last_bg_idx: Local<Option<usize>>,
@@ -164,7 +165,6 @@ fn spawn_loading_screen(
         .cloned()
         .unwrap_or_else(|| asset_server.load(LOADING_BG_PATHS[bg_idx]));
 
-    let kit = DarkFantasyUiKit::load(&asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_font = |size: f32| {

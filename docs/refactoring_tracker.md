@@ -110,18 +110,18 @@ Plano executivo derivado integralmente dos achados de `docs/architecture_audit.m
 
 ### Lote 4.1 — Infraestrutura Compartilhada de UI e Localização
 
-- [ ] Transformar `DarkFantasyUiKit` em `Resource` único carregado no `Startup` (substituindo 10+ chamadas `load`) e centralizar `make_font` + botões ribbon (`FantasyButtonStyle`).
-- [ ] Criar widget único de input de texto (`KeyboardInput`, unificando `race_selection.rs`, `journal.rs`, `creative_inventory.rs` e `world_map.rs`).
-- [ ] Unificar formatação de relógio/clima/ícones (`minimap.rs`, `menu_bar.rs`, `journal.rs`) e helper centralizado de estados de pausa (`MenuState`).
-- [ ] Migrar todas as strings PT/EN hardcoded para `assets/lang/*.json` (`entities/species.rs`, `gameplay/consumables.rs`, `target_hud.rs`, `radial_menu.rs`, `player/survival_hud.rs`, `menu/*`, `map/minimap.rs`).
+- [x] Transformar `DarkFantasyUiKit` em `Resource` único carregado no `Startup` (substituindo 10+ chamadas `load`) e centralizar `make_font` + botões ribbon (`FantasyButtonStyle`). *(Implementado via `FromWorld` + `ui_text_font` em `src/menu/theme.rs`, registrado no `MenuPlugin` e migrado em 14 módulos).*
+- [x] Criar widget único de input de texto (`KeyboardInput`, unificando `race_selection.rs`, `journal.rs`, `creative_inventory.rs` e `world_map.rs`). *(Helper central `src/menu/text_input.rs` com `TextInputOutcome`, `apply_keyboard_input` e `apply_filtered_keyboard_input`).*
+- [x] Unificar formatação de relógio/clima/ícones (`minimap.rs`, `menu_bar.rs`, `journal.rs`) e helper centralizado de estados de pausa (`MenuState`).
+- [x] Migrar todas as strings PT/EN hardcoded para `assets/lang/*.json` (`entities/species.rs`, `gameplay/consumables.rs`, `target_hud.rs`, `radial_menu.rs`, `player/survival_hud.rs`, `menu/*`, `map/minimap.rs`). *(53 chaves adicionadas em `assets/lang/en_US.json` e `assets/lang/pt_BR.json`).*
 
 ### Lote 4.2 — Infraestrutura de Engine, Config e Limites de Domínio
 
-- [ ] Unificar PRNG/LCG e hashes 2D/3D em `src/core/noise.rs` (eliminando cópias em `player`, `entities`, `meshing`, `generation`, `environment`, `gameplay` e `audio`).
-- [ ] Unificar builders de caixas UV (`UvBoxBuilder`/`VoxelBoxBuilder`/`push_*_box`/`create_cube_mesh`), conversão mundo → voxel, conversão cursor → viewport → mundo (`world_map.rs`), e helpers/listas duplicadas em `world/block/` e `meshing/`.
-- [ ] Unificar `LocalConfig` eliminando `GameSettings` como segunda fonte de verdade; particionar `LocalConfig` por domínio; mover bootstrap de `main.rs` para métodos de `LocalConfig`/`ScreenMode`; organizar plugins em `PluginGroup` + feature flag para `EguiPlugin`/`TerrainInspectorPlugin`/`DevStatsPlugin`.
-- [ ] Resolver inversão de dependência em `src/core/` (desacoplar `dev_stats.rs`, `screenshot.rs`, `window_clip.rs`, `dynamic_fps.rs`, `render_scale.rs`, `localization.rs` de `menu`/`player`/`world`).
-- [ ] Corrigir acoplamentos de domínio: mover VFX de `audio/footsteps.rs` para `environment/particles`, centralizar `ui_volume` em `AudioSettings`, substituir `SoundMaterial::from_voxel` por categoria sem `.label().contains()`, e mover `compute_fluid_corner_offsets` para módulo compartilhado de geometria.
+- [x] Unificar PRNG/LCG e hashes 2D/3D em `src/core/noise.rs` (eliminando cópias em `player`, `entities`, `meshing`, `generation`, `environment`, `gameplay` e `audio`). *(Adicionado `FastRng` em `src/core/noise.rs` e substituídos LCGs duplicados em `audio`, `weather`, `foliage` e 7 módulos de `particles`; hashes específicos de terreno/geração preservados sem alteração de determinismo).*
+- [x] Unificar builders de caixas UV (`UvBoxBuilder`/`VoxelBoxBuilder`/`push_*_box`/`create_cube_mesh`), conversão mundo → voxel, conversão cursor → viewport → mundo (`world_map.rs`), e helpers/listas duplicadas em `world/block/` e `meshing/`. *(`UvBoxBuilder` em `src/meshing/box_builder.rs` para `entities/rig.rs` e `player/model.rs`, `cursor_to_map_coords` em `src/map/world_map.rs` e `src/world/fluid_geom.rs`; refatoração estrutural maior de `world/block/` e `meshing/` segue no Lote 5.2).*
+- [x] Unificar `LocalConfig` eliminando `GameSettings` como segunda fonte de verdade; particionar `LocalConfig` por domínio; mover bootstrap de `main.rs` para métodos de `LocalConfig`/`ScreenMode`; organizar plugins em `PluginGroup` + feature flag para `EguiPlugin`/`TerrainInspectorPlugin`/`DevStatsPlugin`. *(`GameSettings` removido e migrado para `LocalConfig`; `ScreenMode` em `src/core/config.rs`; `VoxelEnginePlugins` em `src/lib.rs` e feature `dev-tools` no `Cargo.toml`; esquema plano do `local_config.json` preservado por retrocompatibilidade).*
+- [x] Resolver inversão de dependência em `src/core/` (desacoplar `dev_stats.rs`, `screenshot.rs`, `window_clip.rs`, `dynamic_fps.rs`, `render_scale.rs`, `localization.rs` de `menu`/`player`/`world`). *(Via `CoreRuntimeBridge` em `src/core/mod.rs`, `MainRenderCamera` em `src/core/render_scale.rs` e trait `LocalizedVoxel` em `src/core/localization.rs`).*
+- [x] Corrigir acoplamentos de domínio: mover VFX de `audio/footsteps.rs` para `environment/particles`, centralizar `ui_volume` em `AudioSettings`, substituir `SoundMaterial::from_voxel` por categoria sem `.label().contains()`, e mover `compute_fluid_corner_offsets` para módulo compartilhado de geometria. *(Também atualizados os testes em `tests/suite/menu.rs` e `tests/suite/ores.rs` e corrigido `SoundMaterial::from_voxel` para `Voxel::GravelSandy`).*
 
 ---
 

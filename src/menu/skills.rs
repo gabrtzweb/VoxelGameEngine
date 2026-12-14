@@ -6,7 +6,7 @@ use crate::{
 };
 
 use super::{
-    GameSettings, MenuState,
+    MenuState,
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
         DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg,
@@ -571,8 +571,9 @@ fn spawn_skills_menu(
     vitals: Option<Res<crate::player::PlayerVitals>>,
     loc: Option<Res<Localization>>,
     asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     appearance: Option<Res<crate::player::CharacterAppearance>>,
 ) {
     let font_handle = app_font.as_ref().map(|f| f.source());
@@ -587,7 +588,6 @@ fn spawn_skills_menu(
         tf
     };
 
-    let kit = DarkFantasyUiKit::load(&asset_server);
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
     let subrace_name = subrace.display_name(loc.as_deref());
     let race_icon = asset_server.load(subrace.icon_asset_path());
@@ -598,7 +598,7 @@ fn spawn_skills_menu(
         .map(|a| a.name.trim().to_string())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| "Adventurer".to_string());
-    let dimming_alpha = game_settings.map_or(0.65, |s| s.background_dimming.alpha());
+    let dimming_alpha = local_config.map_or(0.65, |s| s.background_dimming.alpha());
     let points_lbl = loc
         .as_ref()
         .map_or("Skill Points", |l| l.t("skills.points"));

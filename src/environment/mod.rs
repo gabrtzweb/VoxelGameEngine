@@ -41,6 +41,7 @@ impl Plugin for EnvironmentPlugin {
 
         app.insert_resource(default_state)
             .init_resource::<particles::WorldParticleBurstQueue>()
+            .add_observer(particles::observe_footstep_vfx)
             .add_plugins(weather::WeatherPlugin)
             .add_plugins(foliage::FoliagePlugin)
             .add_plugins(post_process::PostProcessPlugin)

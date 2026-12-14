@@ -1,6 +1,6 @@
 use bevy::{prelude::*, window::PrimaryWindow};
 
-use crate::menu::{GameSettings, MenuState, ScreenMode};
+use crate::core::{CoreRuntimeBridge, LocalConfig, ScreenMode};
 
 #[cfg(target_os = "windows")]
 pub fn confine_mouse_to_window(enable: bool, target_hwnd: Option<*mut core::ffi::c_void>) {
@@ -101,9 +101,8 @@ fn primary_window_hwnd(
 pub fn manage_cursor_confinement(
     window_query: Query<(Entity, &Window), With<PrimaryWindow>>,
     winit_windows: Option<NonSend<bevy::winit::WinitWindows>>,
-    game_settings: Option<Res<GameSettings>>,
-    menu_state: Option<Res<State<MenuState>>>,
-    inspector: Option<Res<crate::player::InspectorInteraction>>,
+    local_config: Option<Res<LocalConfig>>,
+    bridge: Option<Res<CoreRuntimeBridge>>,
     mut resized: MessageReader<bevy::window::WindowResized>,
     mut moved: MessageReader<bevy::window::WindowMoved>,
     mut last_state: Local<Option<(bool, usize, IVec2, UVec2)>>,
@@ -128,19 +127,17 @@ pub fn manage_cursor_confinement(
         return;
     }
 
-    let is_inspector = inspector.as_ref().is_some_and(|i| i.active);
+    let is_inspector = bridge.as_ref().is_some_and(|b| b.is_inspector_open);
 
-    let confine_in_menus = game_settings.as_ref().is_some_and(|s| {
-        s.screen_mode == ScreenMode::ExclusiveFullscreen
-            || (s.screen_mode == ScreenMode::BorderlessFullscreen && s.mouse_lock_borderless)
+    let confine_in_menus = local_config.as_ref().is_some_and(|s| {
+        let mode = s.screen_mode_enum();
+        mode == ScreenMode::ExclusiveFullscreen
+            || (mode == ScreenMode::BorderlessFullscreen && s.mouse_lock_borderless)
     });
 
     // Confine mouse in menus only for Exclusive Fullscreen or Borderless when Mouse Lock is ON.
     // During active gameplay (MenuState::None), always confine so FPS mouse-look doesn't escape.
-    let is_gameplay = menu_state
-        .as_ref()
-        .is_some_and(|m| *m.get() == MenuState::None)
-        && !is_inspector;
+    let is_gameplay = bridge.as_ref().is_some_and(|b| b.is_gameplay);
 
     let enable = (confine_in_menus && !is_inspector) || is_gameplay;
     let hwnd = if enable {

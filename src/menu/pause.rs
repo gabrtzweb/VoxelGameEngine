@@ -95,7 +95,7 @@ impl Plugin for PauseMenuPlugin {
 
 fn sync_pause_sidebar_visibility(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     world_session: Option<Res<crate::world::WorldSession>>,
@@ -103,7 +103,7 @@ fn sync_pause_sidebar_visibility(
     root_query: Query<Entity, With<PauseMenuRoot>>,
     loc: Option<Res<Localization>>,
     app_font: Option<Res<AppFont>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     game_mode: Option<Res<crate::player::GameMode>>,
 ) {
     let in_active_session = world_session.as_ref().map_or_else(
@@ -126,10 +126,10 @@ fn sync_pause_sidebar_visibility(
         *pause_submenu = PauseSubmenu::None;
         spawn_pause_sidebar(
             &mut commands,
-            &asset_server,
+            &kit,
             loc.as_deref(),
             app_font.as_ref(),
-            game_settings.as_deref(),
+            local_config.as_deref(),
             game_mode.as_deref(),
         );
     } else if !should_show && let Some(entity) = existing {
@@ -140,13 +140,12 @@ fn sync_pause_sidebar_visibility(
 
 fn spawn_pause_sidebar(
     commands: &mut Commands,
-    asset_server: &AssetServer,
+    kit: &DarkFantasyUiKit,
     loc: Option<&Localization>,
     app_font: Option<&Res<AppFont>>,
-    game_settings: Option<&crate::menu::GameSettings>,
+    local_config: Option<&crate::core::LocalConfig>,
     game_mode: Option<&crate::player::GameMode>,
 ) {
-    let kit = DarkFantasyUiKit::load(asset_server);
     let font_handle = app_font.map(|f| f.source());
 
     let make_font = |size: f32| {
@@ -160,7 +159,7 @@ fn spawn_pause_sidebar(
         tf
     };
 
-    let dimming_alpha = game_settings.map_or(0.65, |s| s.background_dimming.alpha());
+    let dimming_alpha = local_config.map_or(0.65, |s| s.background_dimming.alpha());
 
     commands
         .spawn((
@@ -326,7 +325,7 @@ fn spawn_pause_sidebar(
                             ZIndex(2),
                         ))
                         .with_children(|panel| {
-                    let show_undiscovered = game_settings
+                    let show_undiscovered = local_config
                         .is_some_and(|s| s.show_undiscovered_compendium);
                     let compendium_toggle_lbl = loc.map_or("Show Undiscovered Compendium", |l| {
                         l.t("menu.session.show_undiscovered_compendium")
@@ -398,7 +397,7 @@ fn spawn_pause_sidebar(
                         });
 
                     // Functional top button 2: Preload Full World Map
-                    let preload_map = game_settings.is_some_and(|s| s.preload_full_world_map);
+                    let preload_map = local_config.is_some_and(|s| s.preload_full_world_map);
                     let preload_toggle_lbl = loc.map_or("Preload Full World Map", |l| {
                         l.t("menu.session.preload_full_world_map")
                     });
@@ -649,7 +648,6 @@ fn sync_world_session_panel(
 fn handle_session_compendium_toggle(
     mouse: Res<ButtonInput<MouseButton>>,
     loc: Option<Res<Localization>>,
-    mut game_settings: Option<ResMut<crate::menu::GameSettings>>,
     mut local_config: Option<ResMut<crate::core::LocalConfig>>,
     mut compendium_btn_q: Query<
         &Hovered,
@@ -682,7 +680,7 @@ fn handle_session_compendium_toggle(
         ),
     >,
 ) {
-    let Some(ref mut settings) = game_settings else {
+    let Some(ref mut cfg) = local_config else {
         return;
     };
 
@@ -691,29 +689,27 @@ fn handle_session_compendium_toggle(
 
     for hovered in &mut compendium_btn_q {
         if clicked && hovered.get() {
-            settings.show_undiscovered_compendium = !settings.show_undiscovered_compendium;
+            cfg.show_undiscovered_compendium = !cfg.show_undiscovered_compendium;
             toggled = true;
         }
     }
 
     for hovered in &mut preload_btn_q {
         if clicked && hovered.get() {
-            settings.preload_full_world_map = !settings.preload_full_world_map;
+            cfg.preload_full_world_map = !cfg.preload_full_world_map;
             toggled = true;
         }
     }
 
-    if toggled && let Some(ref mut cfg) = local_config {
-        cfg.show_undiscovered_compendium = settings.show_undiscovered_compendium;
-        cfg.preload_full_world_map = settings.preload_full_world_map;
+    if toggled {
         cfg.save_debounced();
     }
 
-    if toggled || settings.is_changed() {
+    if toggled || cfg.is_changed() {
         let on_str = loc.as_deref().map_or("ON", |l| l.t("map.state.on"));
         let off_str = loc.as_deref().map_or("OFF", |l| l.t("map.state.off"));
 
-        let comp_enabled = settings.show_undiscovered_compendium;
+        let comp_enabled = cfg.show_undiscovered_compendium;
         for (mut text, mut color) in &mut compendium_badge_q {
             text.0 = if comp_enabled { on_str } else { off_str }.to_string();
             color.0 = if comp_enabled {
@@ -723,7 +719,7 @@ fn handle_session_compendium_toggle(
             };
         }
 
-        let preload_enabled = settings.preload_full_world_map;
+        let preload_enabled = cfg.preload_full_world_map;
         for (mut text, mut color) in &mut preload_badge_q {
             text.0 = if preload_enabled { on_str } else { off_str }.to_string();
             color.0 = if preload_enabled {

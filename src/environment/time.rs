@@ -5,6 +5,33 @@ pub const F6_SCRUB_SPEED: f32 = 0.22;
 /// 08:00 AM (0.00 = 06:00 AM, +2h = 2.0 / 24.0).
 pub const NEW_WORLD_START_TIME: f32 = 2.0 / 24.0;
 
+/// Extracts `(hour, minute)` in 24h game time (`time_of_day = 0.0` is `06:00`).
+#[inline]
+pub fn clock_hour_minute(time_of_day: f32) -> (u32, u32) {
+    let hours = (time_of_day * 24.0 + 6.0).rem_euclid(24.0);
+    let hour = hours.floor() as u32;
+    let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
+    (hour, minute)
+}
+
+/// Formats `time_of_day` as `"HH:MM"`.
+#[inline]
+pub fn format_game_clock(time_of_day: f32) -> String {
+    let (hour, minute) = clock_hour_minute(time_of_day);
+    format!("{hour:02}:{minute:02}")
+}
+
+/// Returns the HUD/Menu clock icon path matching a 24h game hour.
+#[inline]
+pub const fn time_icon_for_hour(hour: u32) -> &'static str {
+    match hour {
+        5..=10 => "textures/interfaces/icons/time_morning.png",
+        11..=16 => "textures/interfaces/icons/time_noon.png",
+        17..=20 => "textures/interfaces/icons/time_evening.png",
+        _ => "textures/interfaces/icons/time_night.png",
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum DayPhase {
     Morning,

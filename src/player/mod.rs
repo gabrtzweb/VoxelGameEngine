@@ -313,6 +313,7 @@ fn spawn_player_and_camera(
         }),
         camera_transform,
         player_camera,
+        crate::core::MainRenderCamera,
         SpatialListener::new(0.45),
     ));
 
@@ -543,7 +544,7 @@ fn update_crosshair_visibility(
     free_cam: Res<FreeCamState>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     inspector: Option<Res<InspectorInteraction>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     current_target: Option<Res<crate::gameplay::CurrentTarget>>,
     mut fade_alpha: Local<f32>,
     mut last_bar_style: Local<Option<(bool, u8, bool)>>,
@@ -560,10 +561,10 @@ fn update_crosshair_visibility(
         || *game_mode == GameMode::Spectator
         || free_cam.0;
 
-    let high_contrast = game_settings
+    let high_contrast = local_config
         .as_ref()
         .is_some_and(|s| s.high_contrast_crosshair);
-    let dynamic = game_settings.as_ref().is_some_and(|s| s.dynamic_crosshair);
+    let dynamic = local_config.as_ref().is_some_and(|s| s.dynamic_crosshair);
     let has_target = current_target.as_ref().is_some_and(|t| t.hit.is_some());
 
     let target_alpha = if hide || (dynamic && !has_target) {

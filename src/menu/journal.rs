@@ -21,7 +21,7 @@ use crate::{
 };
 
 use super::{
-    GameSettings, MenuState,
+    MenuState,
     creative_inventory::CreativeCategory,
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
@@ -651,27 +651,6 @@ fn weather_loc_key(weather_debug: &str) -> &'static str {
     }
 }
 
-fn weather_icon_for(weather_name: &str) -> &'static str {
-    match weather_name {
-        "Rain" => "textures/interfaces/icons/weather_raining.png",
-        "HeavyRain" => "textures/interfaces/icons/weather_heavy_rain.png",
-        "Thunderstorm" => "textures/interfaces/icons/weather_thunder.png",
-        "Snow" => "textures/interfaces/icons/weather_snow.png",
-        "Blizzard" => "textures/interfaces/icons/weather_blizzard.png",
-        "DustStorm" => "textures/interfaces/icons/weather_dust_storm.png",
-        _ => "textures/interfaces/icons/weather_clear.png",
-    }
-}
-
-fn time_icon_for(hour: u32) -> &'static str {
-    match hour {
-        5..=10 => "textures/interfaces/icons/time_morning.png",
-        11..=16 => "textures/interfaces/icons/time_noon.png",
-        17..=20 => "textures/interfaces/icons/time_evening.png",
-        _ => "textures/interfaces/icons/time_night.png",
-    }
-}
-
 fn spawn_nav_item(
     parent: &mut ChildSpawnerCommands,
     kit: &DarkFantasyUiKit,
@@ -751,8 +730,9 @@ fn spawn_journal_menu(
     loc: Option<Res<Localization>>,
     block_icons: Option<Res<BlockIcons>>,
     asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
-    game_settings: Option<Res<GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
 ) {
     let font_handle = app_font.as_ref().map(|f| f.source());
@@ -772,11 +752,10 @@ fn spawn_journal_menu(
             .map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
     };
 
-    let kit = DarkFantasyUiKit::load(&asset_server);
-    let dimming_alpha = game_settings
+    let dimming_alpha = local_config
         .as_ref()
         .map_or(0.65, |s| s.background_dimming.alpha());
-    let show_undiscovered = game_settings
+    let show_undiscovered = local_config
         .as_ref()
         .is_some_and(|s| s.show_undiscovered_compendium);
 
@@ -784,16 +763,15 @@ fn spawn_journal_menu(
     let season_str = t(season_loc_key(day_num), "Spring").to_uppercase();
     let day_lbl = t("journal.day", "Day");
     let time_of_day = env_state.as_ref().map_or(0.25, |e| e.time_of_day);
-    let hours = (time_of_day * 24.0 + 6.0).rem_euclid(24.0);
-    let hour = hours.floor() as u32;
-    let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
-    let time_str = format!("{:02}:{:02}", hour, minute);
-    let time_icon = asset_server.load(time_icon_for(hour));
-    let weather_debug = weather
+    let (hour, minute) = crate::environment::time::clock_hour_minute(time_of_day);
+    let time_str = format!("{hour:02}:{minute:02}");
+    let time_icon = asset_server.load(crate::environment::time::time_icon_for_hour(hour));
+    let weather_type = weather
         .as_ref()
-        .map_or("Clear".to_string(), |w| format!("{:?}", w.current));
+        .map_or(crate::environment::weather::WeatherType::Clear, |w| w.current);
+    let weather_debug = format!("{weather_type:?}");
     let weather_str = t(weather_loc_key(&weather_debug), &weather_debug);
-    let weather_icon = asset_server.load(weather_icon_for(&weather_debug));
+    let weather_icon = asset_server.load(weather_type.icon_path());
 
     let compendium_header = t("journal.compendium", "COMPENDIUM");
     let search_placeholder = t("journal.search.placeholder", "Search compendium...");
@@ -1606,12 +1584,11 @@ fn spawn_journal_menu(
                             });
 
                             // Wildlife & Hostile Creatures Bestiary groups
-                            let is_pt = loc
-                                .as_deref()
-                                .is_some_and(|l| l.active_locale.code().starts_with("pt"));
                             let mob_groups: [(&str, Vec<crate::entities::MobKind>); 2] = [
                                 (
-                                    if is_pt { "FAUNA & ANIMAIS" } else { "WILDLIFE & ANIMALS" },
+                                    loc.as_deref().map_or("WILDLIFE & ANIMALS", |l| {
+                                        l.t("journal.bestiary.wildlife")
+                                    }),
                                     crate::entities::AnimalKind::ALL
                                         .iter()
                                         .copied()
@@ -1619,7 +1596,9 @@ fn spawn_journal_menu(
                                         .collect(),
                                 ),
                                 (
-                                    if is_pt { "INIMIGOS & CRIATURAS" } else { "HOSTILE CREATURES" },
+                                    loc.as_deref().map_or("HOSTILE CREATURES", |l| {
+                                        l.t("journal.bestiary.hostile")
+                                    }),
                                     crate::entities::EnemySubrace::ALL
                                         .iter()
                                         .copied()
@@ -1704,16 +1683,16 @@ fn spawn_journal_menu(
                                                 let spec = kind.spec();
                                                 let disp_lbl = match spec.disposition {
                                                     crate::entities::MobDisposition::Passive => {
-                                                        if is_pt { "Passivo" } else { "Passive" }
+                                                        t("journal.disposition.passive", "Passive")
                                                     }
                                                     crate::entities::MobDisposition::Skittish => {
-                                                        if is_pt { "Arisco" } else { "Skittish" }
+                                                        t("journal.disposition.skittish", "Skittish")
                                                     }
                                                     crate::entities::MobDisposition::Neutral => {
-                                                        if is_pt { "Neutro" } else { "Neutral" }
+                                                        t("journal.disposition.neutral", "Neutral")
                                                     }
                                                     crate::entities::MobDisposition::Hostile => {
-                                                        if is_pt { "Hostil" } else { "Hostile" }
+                                                        t("journal.disposition.hostile", "Hostile")
                                                     }
                                                 };
                                                 let stats_text = if spec.attack_damage > 0.0 {
@@ -2925,27 +2904,10 @@ fn handle_journal_search_input(
 
     if search.is_focused {
         for ev in key_events.read() {
-            if !ev.state.is_pressed() {
-                continue;
-            }
-            match &ev.logical_key {
-                bevy::input::keyboard::Key::Backspace => {
-                    search.query.pop();
-                }
-                bevy::input::keyboard::Key::Enter | bevy::input::keyboard::Key::Escape => {
+            match crate::menu::text_input::apply_keyboard_input(ev, &mut search.query, 28, false) {
+                crate::menu::text_input::TextInputOutcome::Submitted
+                | crate::menu::text_input::TextInputOutcome::Cancelled => {
                     search.is_focused = false;
-                }
-                bevy::input::keyboard::Key::Space => {
-                    if search.query.chars().count() < 28 {
-                        search.query.push(' ');
-                    }
-                }
-                bevy::input::keyboard::Key::Character(s) => {
-                    for ch in s.chars() {
-                        if !ch.is_control() && search.query.chars().count() < 28 {
-                            search.query.push(ch);
-                        }
-                    }
                 }
                 _ => {}
             }
@@ -3085,9 +3047,7 @@ fn update_journal_almanac(
     let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     if let Some(ref env) = env_state {
         let day_num = env.day_count;
-        let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
-        let hour = hours.floor() as u32;
-        let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
+        let (hour, minute) = crate::environment::time::clock_hour_minute(env.time_of_day);
         if *last_env != Some((day_num, hour, minute, locale_key)) {
             *last_env = Some((day_num, hour, minute, locale_key));
             let season_name = loc.as_ref().map_or("SPRING".to_string(), |l| {
@@ -3112,7 +3072,7 @@ fn update_journal_almanac(
                     t.0 = time_str.clone();
                 }
             }
-            let icon_handle = asset_server.load(time_icon_for(hour));
+            let icon_handle = asset_server.load(crate::environment::time::time_icon_for_hour(hour));
             for mut img in &mut time_icon_q {
                 if img.image != icon_handle {
                     img.image = icon_handle.clone();
@@ -3135,7 +3095,7 @@ fn update_journal_almanac(
                 t.0 = weather_str.clone();
             }
         }
-        let icon_handle = asset_server.load(weather_icon_for(&weather_debug));
+        let icon_handle = asset_server.load(w.current.icon_path());
         for mut img in &mut weather_icon_q {
             if img.image != icon_handle {
                 img.image = icon_handle.clone();
@@ -3147,8 +3107,8 @@ fn update_journal_almanac(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_biome_discovery_banner(
     mut commands: Commands,
-    asset_server: Res<AssetServer>,
     time: Res<Time>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     menu_state: Option<Res<State<MenuState>>>,
     world_session: Option<Res<WorldSession>>,
     loc: Option<Res<Localization>>,
@@ -3206,7 +3166,6 @@ fn update_biome_discovery_banner(
 
     if root_q.is_empty() {
         *needs_spawn_delay = true;
-        let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
         let font = app_font.map(|f| f.source());
         let mk = |sz: f32| {
             let mut tf = TextFont {

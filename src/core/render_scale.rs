@@ -12,7 +12,9 @@ use bevy::window::PrimaryWindow;
 
 use crate::core::LocalConfig;
 
-use crate::player::PlayerCamera;
+/// Marker component placed on the primary 3D scene camera managed by render scaling.
+#[derive(Component)]
+pub struct MainRenderCamera;
 
 pub struct RenderScalePlugin;
 
@@ -110,19 +112,25 @@ fn setup_render_scale(
 
     // Persistent 2D UI camera: permanently owns UI rendering at native window resolution.
 
-    commands.spawn((
-        Camera2d,
-        Camera {
-            order: 10,
+    let ui_cam_entity = commands
+        .spawn((
+            Camera2d,
+            Camera {
+                order: 10,
 
-            clear_color: ClearColorConfig::None,
+                clear_color: ClearColorConfig::None,
 
-            ..default()
-        },
-        bevy::ui::IsDefaultUiCamera,
+                ..default()
+            },
+            bevy::ui::IsDefaultUiCamera,
+            RenderScaleUiCamera,
+        ))
+        .id();
+    let _ = ui_cam_entity;
+    #[cfg(feature = "dev-tools")]
+    commands.entity(ui_cam_entity).insert((
         bevy_egui::PrimaryEguiContext,
         bevy_egui::EguiContext::default(),
-        RenderScaleUiCamera,
     ));
 
     // Persistent background node: displays upscaled 3D image when scaling, hidden at 100%.
@@ -159,7 +167,7 @@ fn sync_render_scale(
     mut images: ResMut<Assets<Image>>,
     mut commands: Commands,
     primary_window: Query<&Window, With<PrimaryWindow>>,
-    camera_3d_query: Query<(Entity, Option<&RenderTarget>), (With<Camera3d>, With<PlayerCamera>)>,
+    camera_3d_query: Query<(Entity, Option<&RenderTarget>), (With<Camera3d>, With<MainRenderCamera>)>,
     mut bg_node_query: Query<(&mut Node, &mut ImageNode), With<RenderScaleBackgroundNode>>,
 ) {
     let Ok(window) = primary_window.single() else {

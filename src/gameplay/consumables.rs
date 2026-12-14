@@ -514,33 +514,31 @@ pub fn format_consumable_journal_details(
     loc: Option<&Localization>,
 ) -> Option<String> {
     let spec = consumable_spec(voxel)?;
-    let is_pt = loc.is_some_and(|l| l.active_locale.code().starts_with("pt"));
-
     let mut parts: Vec<String> = Vec::new();
     if spec.hunger.abs() >= 0.5 {
-        let lbl = if is_pt { "Fome" } else { "Hunger" };
+        let lbl = loc.map_or("Hunger", |l| l.t("consumable.hunger"));
         parts.push(format!("{lbl} {:+.0}", spec.hunger));
     }
     if spec.thirst.abs() >= 0.5 {
-        let lbl = if is_pt { "Sede" } else { "Thirst" };
+        let lbl = loc.map_or("Thirst", |l| l.t("consumable.thirst"));
         parts.push(format!("{lbl} {:+.0}", spec.thirst));
     }
     if spec.heal.abs() >= 0.5 {
-        let lbl = if is_pt { "Vida" } else { "Heal" };
+        let lbl = loc.map_or("Heal", |l| l.t("consumable.heal"));
         parts.push(format!("{lbl} {:+.0}", spec.heal));
     }
     if spec.thermal >= 3.0 {
-        parts.push(if is_pt {
-            format!("Aquece (+{:.0}°)", spec.thermal)
-        } else {
-            format!("Warming (+{:.0}°)", spec.thermal)
-        });
+        let val = format!("{:.0}", spec.thermal);
+        parts.push(
+            loc.map(|l| l.t_fmt("consumable.warming", &[&val]))
+                .unwrap_or_else(|| format!("Warming (+{val}°)")),
+        );
     } else if spec.thermal <= -3.0 {
-        parts.push(if is_pt {
-            format!("Refresca ({:.0}°)", spec.thermal)
-        } else {
-            format!("Cooling ({:.0}°)", spec.thermal)
-        });
+        let val = format!("{:.0}", spec.thermal);
+        parts.push(
+            loc.map(|l| l.t_fmt("consumable.cooling", &[&val]))
+                .unwrap_or_else(|| format!("Cooling ({val}°)")),
+        );
     }
 
     let mins = (spec.buff_duration_secs / 60.0).floor() as u32;
@@ -553,48 +551,73 @@ pub fn format_consumable_journal_details(
         format!("{secs}s")
     };
 
+    let fmt_buff = |key: &str, val_str: &str, fallback: String| {
+        loc.map(|l| l.t_fmt(key, &[val_str, &dur]))
+            .unwrap_or(fallback)
+    };
+
     let buff_str = match spec.buff {
         ConsumableBuff::None => None,
-        ConsumableBuff::MaxHealth(v) => Some(if is_pt {
-            format!("+{v:.0} Vida Máx. ({dur})")
-        } else {
-            format!("+{v:.0} Max Health ({dur})")
-        }),
-        ConsumableBuff::MaxStamina(v) => Some(if is_pt {
-            format!("+{v:.0} Estamina Máx. ({dur})")
-        } else {
-            format!("+{v:.0} Max Stamina ({dur})")
-        }),
-        ConsumableBuff::StaminaRegen(v) => Some(if is_pt {
-            format!("+{:.0}% Regen. Estamina ({dur})", v * 100.0)
-        } else {
-            format!("+{:.0}% Stamina Regen ({dur})", v * 100.0)
-        }),
-        ConsumableBuff::MiningSpeed(v) => Some(if is_pt {
-            format!("+{:.0}% Veloc. Mineração ({dur})", v * 100.0)
-        } else {
-            format!("+{:.0}% Mining Speed ({dur})", v * 100.0)
-        }),
-        ConsumableBuff::MoveSpeed(v) => Some(if is_pt {
-            format!("+{:.0}% Veloc. Movimento ({dur})", v * 100.0)
-        } else {
-            format!("+{:.0}% Move Speed ({dur})", v * 100.0)
-        }),
-        ConsumableBuff::ColdResist(v) => Some(if is_pt {
-            format!("+{:.0}% Resist. Frio ({dur})", v * 100.0)
-        } else {
-            format!("+{:.0}% Cold Resist ({dur})", v * 100.0)
-        }),
-        ConsumableBuff::HeatResist(v) => Some(if is_pt {
-            format!("+{:.0}% Resist. Calor ({dur})", v * 100.0)
-        } else {
-            format!("+{:.0}% Heat Resist ({dur})", v * 100.0)
-        }),
-        ConsumableBuff::Poisoned => Some(if is_pt {
-            format!("Envenenamento ({dur})")
-        } else {
-            format!("Food Poisoning ({dur})")
-        }),
+        ConsumableBuff::MaxHealth(v) => {
+            let s = format!("{v:.0}");
+            Some(fmt_buff(
+                "consumable.buff.max_health",
+                &s,
+                format!("+{s} Max Health ({dur})"),
+            ))
+        }
+        ConsumableBuff::MaxStamina(v) => {
+            let s = format!("{v:.0}");
+            Some(fmt_buff(
+                "consumable.buff.max_stamina",
+                &s,
+                format!("+{s} Max Stamina ({dur})"),
+            ))
+        }
+        ConsumableBuff::StaminaRegen(v) => {
+            let s = format!("{:.0}", v * 100.0);
+            Some(fmt_buff(
+                "consumable.buff.stamina_regen",
+                &s,
+                format!("+{s}% Stamina Regen ({dur})"),
+            ))
+        }
+        ConsumableBuff::MiningSpeed(v) => {
+            let s = format!("{:.0}", v * 100.0);
+            Some(fmt_buff(
+                "consumable.buff.mining_speed",
+                &s,
+                format!("+{s}% Mining Speed ({dur})"),
+            ))
+        }
+        ConsumableBuff::MoveSpeed(v) => {
+            let s = format!("{:.0}", v * 100.0);
+            Some(fmt_buff(
+                "consumable.buff.move_speed",
+                &s,
+                format!("+{s}% Move Speed ({dur})"),
+            ))
+        }
+        ConsumableBuff::ColdResist(v) => {
+            let s = format!("{:.0}", v * 100.0);
+            Some(fmt_buff(
+                "consumable.buff.cold_resist",
+                &s,
+                format!("+{s}% Cold Resist ({dur})"),
+            ))
+        }
+        ConsumableBuff::HeatResist(v) => {
+            let s = format!("{:.0}", v * 100.0);
+            Some(fmt_buff(
+                "consumable.buff.heat_resist",
+                &s,
+                format!("+{s}% Heat Resist ({dur})"),
+            ))
+        }
+        ConsumableBuff::Poisoned => Some(
+            loc.map(|l| l.t_fmt("consumable.buff.poisoned", &[&dur]))
+                .unwrap_or_else(|| format!("Food Poisoning ({dur})")),
+        ),
     };
 
     let mut line = parts.join("  •  ");
@@ -602,7 +625,8 @@ pub fn format_consumable_journal_details(
         if !line.is_empty() {
             line.push('\n');
         }
-        line.push_str("Buff: ");
+        line.push_str(loc.map_or("Buff", |l| l.t("consumable.buff_prefix")));
+        line.push_str(": ");
         line.push_str(&b);
     }
     Some(line)

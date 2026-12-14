@@ -1,10 +1,32 @@
 use crate::{
     audio::{PlaySfxEvent, material::SoundMaterial},
-    environment::WorldParticleBurstQueue,
     player::{Player, PlayerEnvironmentStatus, PlayerMotion, PlayerStance},
     world::{VOXEL_SIZE, Voxel, VoxelWorld},
 };
 use bevy::{platform::collections::HashMap, prelude::*};
+
+/// Domain event emitted on footstep/landing/water transitions so `environment` spawns VFX cleanly.
+#[derive(Event, Clone, Copy, Debug)]
+pub enum FootstepVfxEvent {
+    Dust {
+        position: Vec3,
+        count: u8,
+        color: [f32; 3],
+        spread: f32,
+    },
+    Splash {
+        position: Vec3,
+        intensity: f32,
+        water_tint: [f32; 3],
+    },
+    Splash3D {
+        position: Vec3,
+        width: f32,
+        speed: f32,
+        fluid: Voxel,
+        water_tint: [f32; 3],
+    },
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum StepSoundCategory {
@@ -44,11 +66,7 @@ impl Default for FootstepAudioState {
 
 impl FootstepAudioState {
     fn next_float(&mut self) -> f32 {
-        self.rng_state = self
-            .rng_state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.rng_state >> 32) as u32 as f32) / 4294967295.0
+        crate::core::FastRng::step_f32(&mut self.rng_state)
     }
 
     fn get_sound(
@@ -150,7 +168,6 @@ fn update_player_footstep_audio(
     player_query: Query<(&Transform, &PlayerMotion), With<Player>>,
     asset_server: Res<AssetServer>,
     mut state: ResMut<FootstepAudioState>,
-    mut particle_bursts: Option<ResMut<WorldParticleBurstQueue>>,
     mut commands: Commands,
 ) {
     let dt = time.delta_secs();
@@ -188,17 +205,15 @@ fn update_player_footstep_audio(
     // 1. Fluid entry & exit splash detection (supports all 9 liquids!)
     if in_water != state.was_in_water {
         let category = if in_water {
-            if let Some(ref mut bursts) = particle_bursts {
-                let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
-                let surface_y = detect_water_surface_y(&world, transform.translation);
-                bursts.push_splash_3d(
-                    Vec3::new(transform.translation.x, surface_y, transform.translation.z),
-                    0.95,
-                    fall_speed,
-                    active_fluid,
-                    water_tint,
-                );
-            }
+            let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
+            let surface_y = detect_water_surface_y(&world, transform.translation);
+            commands.trigger(FootstepVfxEvent::Splash3D {
+                position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),
+                width: 0.95,
+                speed: fall_speed,
+                fluid: active_fluid,
+                water_tint,
+            });
             StepSoundCategory::SplashEnter
         } else {
             StepSoundCategory::SplashExit
@@ -216,27 +231,23 @@ fn update_player_footstep_audio(
         let mat = SoundMaterial::from_voxel(floor_voxel);
         let fall_severity = ((-state.prev_velocity_y - 2.2) / 8.0).clamp(0.4, 1.0);
         let category = if in_water {
-            if let Some(ref mut bursts) = particle_bursts {
-                let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.55, 2.0);
-                let surface_y = detect_water_surface_y(&world, transform.translation);
-                bursts.push_splash_3d(
-                    Vec3::new(transform.translation.x, surface_y, transform.translation.z),
-                    0.95,
-                    fall_speed,
-                    active_fluid,
-                    water_tint,
-                );
-            }
+            let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.55, 2.0);
+            let surface_y = detect_water_surface_y(&world, transform.translation);
+            commands.trigger(FootstepVfxEvent::Splash3D {
+                position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),
+                width: 0.95,
+                speed: fall_speed,
+                fluid: active_fluid,
+                water_tint,
+            });
             StepSoundCategory::SplashEnter
         } else {
-            if let Some(ref mut bursts) = particle_bursts {
-                bursts.push_dust(
-                    transform.translation,
-                    (6.0 + fall_severity * 5.0).round() as u8,
-                    dust_color_for_voxel(floor_voxel),
-                    0.42,
-                );
-            }
+            commands.trigger(FootstepVfxEvent::Dust {
+                position: transform.translation,
+                count: (6.0 + fall_severity * 5.0).round() as u8,
+                color: dust_color_for_voxel(floor_voxel),
+                spread: 0.42,
+            });
             StepSoundCategory::Land(mat)
         };
 
@@ -297,28 +308,23 @@ fn update_player_footstep_audio(
 
             if in_water && submersion > 0.05 {
                 // Wading in shallow water
-                if let Some(ref mut bursts) = particle_bursts {
-                    bursts.push_splash(
-                        transform.translation + Vec3::new(0.0, 0.15, 0.0),
-                        0.45,
-                        water_tint,
-                    );
-                }
+                commands.trigger(FootstepVfxEvent::Splash {
+                    position: transform.translation + Vec3::new(0.0, 0.15, 0.0),
+                    intensity: 0.45,
+                    water_tint,
+                });
                 if let Some(sound) = state.get_sound(StepSoundCategory::WaterWade, &asset_server) {
                     commands.trigger(PlaySfxEvent::new(sound, 0.48).with_speed(rand_pitch));
                 }
             } else {
                 let floor_voxel = detect_floor_voxel(&world, transform.translation);
-                if !is_crouching
-                    && !is_crawling
-                    && let Some(ref mut bursts) = particle_bursts
-                {
-                    bursts.push_dust(
-                        transform.translation,
-                        if is_running { 4 } else { 2 },
-                        dust_color_for_voxel(floor_voxel),
-                        if is_running { 0.28 } else { 0.16 },
-                    );
+                if !is_crouching && !is_crawling {
+                    commands.trigger(FootstepVfxEvent::Dust {
+                        position: transform.translation,
+                        count: if is_running { 4 } else { 2 },
+                        color: dust_color_for_voxel(floor_voxel),
+                        spread: if is_running { 0.28 } else { 0.16 },
+                    });
                 }
                 let mat = SoundMaterial::from_voxel(floor_voxel);
                 let category = if is_running {

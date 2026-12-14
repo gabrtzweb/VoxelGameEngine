@@ -1,10 +1,91 @@
-use bevy::prelude::{MessageReader, Resource};
+use bevy::prelude::{MessageReader, Reflect, Resource, UVec2};
 use bevy::render::settings::Backends;
+use bevy::window::{Monitor, MonitorSelection, PresentMode, VideoModeSelection, WindowMode};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Reflect)]
+pub enum ScreenMode {
+    #[default]
+    Windowed,
+    ExclusiveFullscreen,
+    BorderlessFullscreen,
+}
+
+impl ScreenMode {
+    pub fn from_config_str(s: &str) -> Self {
+        match s.to_lowercase().trim() {
+            "borderless" | "borderlessfullscreen" | "borderless fullscreen" => {
+                Self::BorderlessFullscreen
+            }
+            "fullscreen" | "exclusivefullscreen" | "exclusive fullscreen" => {
+                Self::ExclusiveFullscreen
+            }
+            _ => Self::Windowed,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Windowed => "Windowed",
+            Self::ExclusiveFullscreen => "Exclusive Fullscreen",
+            Self::BorderlessFullscreen => "Borderless Fullscreen",
+        }
+    }
+
+    pub fn to_window_mode(self) -> WindowMode {
+        self.to_window_mode_with_resolution([0, 0], None)
+    }
+
+    pub fn to_window_mode_with_resolution(self, res: [u32; 2], monitor: Option<&Monitor>) -> WindowMode {
+        match self {
+            Self::Windowed => WindowMode::Windowed,
+            Self::ExclusiveFullscreen => {
+                if let Some(mon) = monitor {
+                    let native = mon.physical_size();
+                    let target = if res[0] > 0 && res[1] > 0 {
+                        UVec2::new(res[0], res[1])
+                    } else {
+                        native
+                    };
+                    if target == native {
+                        return WindowMode::BorderlessFullscreen(MonitorSelection::Primary);
+                    }
+                    let selection = mon
+                        .video_modes
+                        .iter()
+                        .filter(|vm| vm.physical_size == target)
+                        .max_by_key(|vm| (vm.refresh_rate_millihertz, vm.bit_depth))
+                        .copied()
+                        .map_or(VideoModeSelection::Current, VideoModeSelection::Specific);
+                    WindowMode::Fullscreen(MonitorSelection::Primary, selection)
+                } else {
+                    WindowMode::BorderlessFullscreen(MonitorSelection::Primary)
+                }
+            }
+            Self::BorderlessFullscreen => WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Windowed => Self::ExclusiveFullscreen,
+            Self::ExclusiveFullscreen => Self::BorderlessFullscreen,
+            Self::BorderlessFullscreen => Self::Windowed,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Windowed => Self::BorderlessFullscreen,
+            Self::ExclusiveFullscreen => Self::Windowed,
+            Self::BorderlessFullscreen => Self::ExclusiveFullscreen,
+        }
+    }
+}
 
 fn pending_config_save() -> &'static Mutex<Option<(String, Instant)>> {
     static SLOT: OnceLock<Mutex<Option<(String, Instant)>>> = OnceLock::new();
@@ -1106,6 +1187,34 @@ impl LocalConfig {
             "gl" | "opengl" => Backends::GL,
             "metal" => Backends::METAL,
             _ => Backends::from_env().unwrap_or(Backends::PRIMARY),
+        }
+    }
+
+    #[inline]
+    pub fn screen_mode_enum(&self) -> ScreenMode {
+        ScreenMode::from_config_str(&self.screen_mode)
+    }
+
+    #[inline]
+    pub fn set_screen_mode(&mut self, mode: ScreenMode) {
+        self.screen_mode = mode.label().to_lowercase();
+    }
+
+    #[inline]
+    pub fn present_mode(&self) -> PresentMode {
+        if self.vsync_enabled {
+            PresentMode::AutoVsync
+        } else {
+            PresentMode::AutoNoVsync
+        }
+    }
+
+    /// Resolves frame-0 window mode so Exclusive Fullscreen starts as Borderless before monitor enumeration.
+    #[inline]
+    pub fn initial_window_mode(&self) -> WindowMode {
+        match self.screen_mode_enum() {
+            ScreenMode::ExclusiveFullscreen => WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
+            other => other.to_window_mode(),
         }
     }
 }

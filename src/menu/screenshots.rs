@@ -263,7 +263,7 @@ fn rebuild_screenshots_ui_if_needed(
     mut state: ResMut<ScreenshotsGalleryState>,
     roots: Query<Entity, With<ScreenshotsMenuRoot>>,
     return_target: Res<MenuReturnTarget>,
-    asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
 ) {
@@ -296,8 +296,6 @@ fn rebuild_screenshots_ui_if_needed(
     let count = state.files.len();
     let selected_count = state.selected_indices.len();
     let all_selected = count > 0 && selected_count == count;
-
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
 
     // ZIndex(40) keeps the entire gallery cleanly BELOW the custom cursor (GlobalZIndex(10000))!
     commands

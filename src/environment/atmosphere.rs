@@ -102,8 +102,8 @@ pub fn update_atmosphere(
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
     weather: Option<Res<super::weather::WeatherManager>>,
     lightning: Option<Res<super::weather::LightningState>>,
-    (game_settings, sky_palette, world_session): (
-        Option<Res<crate::menu::GameSettings>>,
+    (local_config, sky_palette, world_session): (
+        Option<Res<crate::core::LocalConfig>>,
         Option<Res<super::sky::SkyPaletteState>>,
         Option<Res<crate::world::WorldSession>>,
     ),
@@ -330,9 +330,9 @@ pub fn update_atmosphere(
         }
 
         // Match horizon fog cleanly to the Sky Dome middle horizon color, then tint smoothly by biome when Atmospheric Fog is active
-        let atm_fog_enabled = game_settings
+        let atm_fog_enabled = local_config
             .as_ref()
-            .is_none_or(|gs| gs.atmospheric_fog_enabled);
+            .is_none_or(|cfg| cfg.atmospheric_fog_enabled);
         let mut fog_lin = if let Some(ref sp) = sky_palette {
             let sky_horizon = lerp_linear_rgba(
                 sp.middle_color,
@@ -410,7 +410,7 @@ pub fn update_atmosphere(
 pub fn sync_fog_distance(
     time: Res<Time>,
     settings: Res<ChunkStreamingSettings>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     camera: Single<(&mut DistanceFog, &GlobalTransform), (With<Camera3d>, With<PlayerCamera>)>,
     env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
     weather: Option<Res<super::weather::WeatherManager>>,
@@ -418,9 +418,9 @@ pub fn sync_fog_distance(
 ) {
     let (mut fog, cam_tf) = camera.into_inner();
 
-    let atm_fog_enabled = game_settings
+    let atm_fog_enabled = local_config
         .as_ref()
-        .is_none_or(|gs| gs.atmospheric_fog_enabled);
+        .is_none_or(|cfg| cfg.atmospheric_fog_enabled);
 
     let camera_fluid = env_status.as_ref().and_then(|s| s.camera_fluid);
     let is_underwater = camera_fluid.is_some_and(crate::world::Voxel::is_water);

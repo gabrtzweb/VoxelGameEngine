@@ -7,12 +7,9 @@ use bevy::{
     text::FontSize,
 };
 
-use crate::{
-    core::{
-        AppFont, ControlSettings, FontSource, InputAction, LocalConfig, Localization,
-        text_shadow_default,
-    },
-    menu::{MenuState, theme::palette},
+use crate::core::{
+    AppFont, ControlSettings, CoreRuntimeBridge, FontSource, InputAction, LocalConfig,
+    Localization, text_shadow_default,
 };
 
 /// Resolves the external screenshots directory (`Pictures/VoxelEngine`) and creates it if needed.
@@ -166,7 +163,7 @@ fn handle_screenshot_capture(
     mouse: Res<ButtonInput<MouseButton>>,
     controls: Res<ControlSettings>,
     local_config: Option<Res<LocalConfig>>,
-    menu_state: Option<Res<State<MenuState>>>,
+    bridge: Option<Res<CoreRuntimeBridge>>,
     mut state: ResMut<ScreenshotCaptureState>,
     mut root_ui_query: Query<
         (&mut Visibility, &mut Node),
@@ -191,9 +188,7 @@ fn handle_screenshot_capture(
             }
 
             let path = next_screenshot_path();
-            let in_gameplay = menu_state
-                .as_ref()
-                .is_some_and(|s| *s.get() == MenuState::None);
+            let in_gameplay = bridge.as_ref().is_some_and(|b| !b.is_menu_open);
             let mode = local_config
                 .as_ref()
                 .map_or(crate::core::ScreenshotMode::Clean, |c| c.screenshot_mode);
@@ -371,7 +366,7 @@ fn spawn_screenshot_toast(
                         ..default()
                     },
                     BackgroundColor(Color::srgba(0.06, 0.07, 0.095, 0.92)),
-                    BorderColor::all(palette::PANEL_BORDER),
+                    BorderColor::all(Color::srgba(0.62, 0.65, 0.70, 0.92)),
                 ))
                 .with_children(|pill| {
                     pill.spawn((
@@ -381,7 +376,7 @@ fn spawn_screenshot_toast(
                             font_size: FontSize::Px(15.0),
                             ..default()
                         },
-                        TextColor(palette::ACCENT_LINE),
+                        TextColor(Color::srgb(0.84, 0.20, 0.25)),
                         text_shadow_default(),
                     ));
                     pill.spawn((
@@ -391,7 +386,7 @@ fn spawn_screenshot_toast(
                             font_size: FontSize::Px(12.0),
                             ..default()
                         },
-                        TextColor(palette::TEXT_MUTED),
+                        TextColor(Color::srgb(0.58, 0.59, 0.63)),
                     ));
                 });
         });

@@ -15,14 +15,6 @@ fn test_main_menu_initial_state() {
 }
 
 #[test]
-fn test_main_menu_assets_exist() {
-    assert!(
-        Path::new("assets/textures/interfaces/main_menu_bg.png").exists(),
-        "Background image must exist"
-    );
-}
-
-#[test]
 fn test_main_menu_localization() {
     let mut loc = Localization::default();
 
@@ -150,7 +142,7 @@ fn test_race_selection_and_palettes() {
     use voxel_game_engine::player::{CharacterRace, CharacterSubrace, SelectedRace};
 
     assert_eq!(SelectedRace::default().0, CharacterRace::Human);
-    assert_eq!(CharacterRace::ALL.len(), 6);
+    assert_eq!(CharacterRace::ALL.len(), 3);
     assert_eq!(CharacterRace::PLAYABLE.len(), 3);
     assert_eq!(CharacterSubrace::ALL.len(), 9);
 

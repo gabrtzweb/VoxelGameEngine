@@ -65,60 +65,138 @@ impl SoundMaterial {
             return Self::Grass;
         }
 
-        let name = voxel.label();
+        if matches!(
+            voxel,
+            Voxel::GravelDirty | Voxel::GravelSandy | Voxel::GravelSnowy
+        ) {
+            return Self::Gravel;
+        }
 
-        if name.contains("Log")
-            || name.contains("Planks")
-            || name.contains("Wood")
-            || name.contains("Bamboo")
-            || name.contains("Stick")
-            || name.contains("Dam")
-        {
+        if matches!(
+            voxel,
+            Voxel::AcaciaLog
+                | Voxel::BirchLog
+                | Voxel::CherryLog
+                | Voxel::MahoganyLog
+                | Voxel::MangroveLog
+                | Voxel::MapleLog
+                | Voxel::OakLog
+                | Voxel::PalmLog
+                | Voxel::PineLog
+                | Voxel::WillowLog
+                | Voxel::YewLog
+                | Voxel::TreeCharredLog
+                | Voxel::TreeCharredLogLit
+                | Voxel::AcaciaPlanks
+                | Voxel::BambooPlanks
+                | Voxel::BirchPlanks
+                | Voxel::CherryPlanks
+                | Voxel::MahoganyPlanks
+                | Voxel::MangrovePlanks
+                | Voxel::MaplePlanks
+                | Voxel::OakPlanks
+                | Voxel::PalmPlanks
+                | Voxel::PinePlanks
+                | Voxel::WillowPlanks
+                | Voxel::YewPlanks
+                | Voxel::TreeCharredPlanks
+                | Voxel::TreeCharredPlanksLit
+                | Voxel::AcaciaWood
+                | Voxel::BirchWood
+                | Voxel::CherryWood
+                | Voxel::MahoganyWood
+                | Voxel::MangroveWood
+                | Voxel::MapleWood
+                | Voxel::OakWood
+                | Voxel::PalmWood
+                | Voxel::PineWood
+                | Voxel::WillowWood
+                | Voxel::YewWood
+                | Voxel::BambooStalk
+                | Voxel::StickPile
+                | Voxel::TreeCharredBark
+                | Voxel::TreeCharredBarkLit
+                | Voxel::Campfire
+        ) {
             return Self::Wood;
         }
 
-        if name.contains("Glass")
-            || name.contains("Crystal")
-            || name.contains("Lamp")
-            || voxel.id().starts_with("crystal_")
+        if voxel.is_crystal_solid_block_const()
+            || matches!(
+                voxel,
+                Voxel::CrystalAmethystCluster
+                    | Voxel::CrystalAmethystGlinted
+                    | Voxel::CrystalAquamarineCluster
+                    | Voxel::CrystalAquamarineGlinted
+                    | Voxel::CrystalCitrineCluster
+                    | Voxel::CrystalCitrineGlinted
+                    | Voxel::EmitLampBlue
+                    | Voxel::EmitLampGreen
+                    | Voxel::EmitLampRed
+                    | Voxel::EmitLampWarm
+                    | Voxel::EmitLampBlueOff
+                    | Voxel::EmitLampGreenOff
+                    | Voxel::EmitLampRedOff
+                    | Voxel::EmitLampWarmOff
+            )
         {
             return Self::Glass;
         }
 
-        if name.contains("Snow") || name.contains("Ice") || name.contains("Frost") {
+        if matches!(
+            voxel,
+            Voxel::SnowBlock
+                | Voxel::PathSnowy
+                | Voxel::FrostIce
+                | Voxel::FrostIcePacked
+                | Voxel::FrostBlueIce
+                | Voxel::SpeleothemBlueIce
+        ) {
             return Self::Snow;
         }
 
-        if name.contains("Sand") {
+        if matches!(
+            voxel,
+            Voxel::SandCommon
+                | Voxel::SandDune
+                | Voxel::SandRed
+                | Voxel::SandWhite
+                | Voxel::PathSandy
+                | Voxel::SeagrassSand
+        ) {
             return Self::Sand;
         }
 
-        if name.contains("Gravel") {
-            return Self::Gravel;
-        }
-
-        if name.contains("Mud") {
+        if matches!(voxel, Voxel::Mud) {
             return Self::Mud;
         }
 
-        if name.contains("Slate") || name.contains("Shingles") {
+        if matches!(voxel, Voxel::Shingles) {
             return Self::Slate;
         }
 
-        if name.contains("Dirt")
-            || name.contains("Coarse")
-            || name.contains("Rooted")
-            || name.contains("Mulch")
-            || name.contains("Tilled")
-            || name.contains("Loam")
-            || name.contains("Peat")
-            || name.contains("Silt")
-            || name.contains("Laterite")
-            || name.contains("Caliche")
-            || name.contains("Clay")
-            || name.contains("Ash")
-            || name.contains("PathDirty")
-        {
+        if matches!(
+            voxel,
+            Voxel::CalicheCoarse
+                | Voxel::CalicheDirt
+                | Voxel::LateriteCoarse
+                | Voxel::LateriteDirt
+                | Voxel::LoamCoarse
+                | Voxel::LoamDirt
+                | Voxel::LoamTilled
+                | Voxel::PeatCoarse
+                | Voxel::PeatDirt
+                | Voxel::PeatTilled
+                | Voxel::PermafrostCoarse
+                | Voxel::PermafrostDirt
+                | Voxel::SiltCoarse
+                | Voxel::SiltDirt
+                | Voxel::SiltTilled
+                | Voxel::Mulch
+                | Voxel::PathDirty
+                | Voxel::ClayBlue
+                | Voxel::ClayRed
+        ) {
             return Self::Dirt;
         }
 

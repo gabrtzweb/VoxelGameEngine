@@ -1,29 +1,13 @@
 use bevy::{
-    diagnostic::FrameTimeDiagnosticsPlugin,
     prelude::*,
-    window::{MonitorSelection, PresentMode, PrimaryWindow, WindowPosition},
+    window::{MonitorSelection, PrimaryWindow, WindowPosition},
     winit::WinitWindows,
 };
 
-use bevy_egui::EguiPlugin;
-
 use voxel_game_engine::{
-    audio::EngineAudioPlugin,
-    core::{
-        AdaptiveUiPlugin, DevStatsPlugin, DynamicFpsPlugin, DynamicFpsSettings, FontPlugin,
-        InputPromptsPlugin, LocalConfig, LocalizationPlugin, RenderScalePlugin, WindowAspectPlugin,
-        WindowClipPlugin,
-    },
-    entities::EntitiesPlugin,
-    environment::EnvironmentPlugin,
-    gameplay::GameplayPlugin,
-    generation::TerrainInspectorPlugin,
-    map::MapPlugin,
-    menu::{GameSettings, MenuPlugin, ScreenMode},
-    meshing::MeshingPlugin,
-    player::PlayerPlugin,
-    simulation::SimulationPlugin,
-    world::{ChunkStreamingSettings, WorldPlugin},
+    VoxelEnginePlugins,
+    core::{DynamicFpsSettings, LocalConfig},
+    world::ChunkStreamingSettings,
 };
 
 #[cfg(target_os = "windows")]
@@ -82,35 +66,8 @@ fn main() {
     let local_config = LocalConfig::load_or_default();
 
     let backends = local_config.resolve_backends();
-
-    let present_mode = if local_config.vsync_enabled {
-        PresentMode::AutoVsync
-    } else {
-        PresentMode::AutoNoVsync
-    };
-
-    let screen_mode = match local_config.screen_mode.to_lowercase().as_str() {
-        "borderless" | "borderlessfullscreen" | "borderless fullscreen" => {
-            ScreenMode::BorderlessFullscreen
-        }
-
-        "fullscreen" | "exclusivefullscreen" | "exclusive fullscreen" => {
-            ScreenMode::ExclusiveFullscreen
-        }
-
-        _ => ScreenMode::Windowed,
-    };
-
-    // For Exclusive Fullscreen, initialize as BorderlessFullscreen on frame 0 so `winit` does
-    // not emit a "Could not find valid fullscreen video mode for Primary Current" warning before
-    // monitor video modes are enumerated; `apply_startup_fullscreen_mode` immediately switches
-    // to the exact `VideoModeSelection::Specific` on frame 1.
-    let window_mode = match screen_mode {
-        ScreenMode::ExclusiveFullscreen => {
-            bevy::window::WindowMode::BorderlessFullscreen(bevy::window::MonitorSelection::Primary)
-        }
-        other => other.to_window_mode(),
-    };
+    let present_mode = local_config.present_mode();
+    let window_mode = local_config.initial_window_mode();
 
     let mesh_budget = local_config.mesh_upload_budget.max(1);
 
@@ -137,58 +94,6 @@ fn main() {
         overlay_mode: Default::default(),
     };
 
-    let game_settings = GameSettings {
-        fov_degrees: local_config.fov_degrees,
-
-        dynamic_fov_enabled: local_config.dynamic_fov_enabled,
-
-        fog_enabled: local_config.fog_enabled,
-        atmospheric_fog_enabled: local_config.atmospheric_fog_enabled,
-
-        view_bobbing: local_config.view_bobbing,
-
-        leaf_culling: local_config.leaf_culling,
-
-        connected_textures: local_config.connected_textures,
-
-        menu_pause_mode: local_config.menu_pause_mode,
-
-        mouse_lock_borderless: local_config.mouse_lock_borderless,
-
-        camera_smoothing: local_config.camera_smoothing,
-
-        third_person_distance: local_config.third_person_distance,
-        third_person_over_shoulder: local_config.third_person_over_shoulder,
-        third_person_free_orbit: local_config.third_person_free_orbit,
-
-        ui_volume: local_config.ui_volume,
-
-        mute_on_unfocus: local_config.mute_on_unfocus,
-
-        auto_save_minutes: local_config.auto_save_minutes,
-
-        high_contrast_crosshair: local_config.high_contrast_crosshair,
-
-        dynamic_crosshair: local_config.dynamic_crosshair,
-        left_handed: local_config.left_handed,
-
-        subtitles_enabled: local_config.subtitles_enabled,
-
-        screen_mode,
-        fullscreen_resolution: local_config.fullscreen_resolution,
-
-        vsync_enabled: local_config.vsync_enabled,
-
-        dynamic_fps_enabled: local_config.dynamic_fps_enabled,
-
-        menu_blur_intensity: local_config.menu_blur_intensity,
-
-        background_dimming: local_config.background_dimming,
-
-        show_undiscovered_compendium: local_config.show_undiscovered_compendium,
-        preload_full_world_map: local_config.preload_full_world_map,
-    };
-
     let dynamic_fps_settings = DynamicFpsSettings {
         enabled: local_config.dynamic_fps_enabled,
 
@@ -202,7 +107,6 @@ fn main() {
     App::new()
         .insert_resource(local_config)
         .insert_resource(chunk_settings)
-        .insert_resource(game_settings)
         .insert_resource(map_layers)
         .insert_resource(dynamic_fps_settings)
         .insert_resource(control_settings)
@@ -256,34 +160,7 @@ fn main() {
                     ..default()
                 }),
         )
-        .add_plugins(FontPlugin)
-        .add_plugins(InputPromptsPlugin)
-        .add_plugins(LocalizationPlugin)
-        .add_plugins(AdaptiveUiPlugin)
-        .add_plugins(WindowAspectPlugin)
-        .add_plugins(WindowClipPlugin)
-        .add_plugins(RenderScalePlugin)
-        .add_plugins(FrameTimeDiagnosticsPlugin::default())
-        .insert_resource(bevy_egui::EguiGlobalSettings {
-            auto_create_primary_context: false,
-
-            ..default()
-        })
-        .add_plugins(EguiPlugin::default())
-        .add_plugins(TerrainInspectorPlugin)
-        .add_plugins(EnvironmentPlugin)
-        .add_plugins(PlayerPlugin)
-        .add_plugins(WorldPlugin)
-        .add_plugins(MeshingPlugin)
-        .add_plugins(SimulationPlugin)
-        .add_plugins(GameplayPlugin)
-        .add_plugins(EntitiesPlugin)
-        .add_plugins(DevStatsPlugin)
-        .add_plugins(DynamicFpsPlugin)
-        .add_plugins(voxel_game_engine::core::ScreenshotPlugin)
-        .add_plugins(EngineAudioPlugin)
-        .add_plugins(MapPlugin)
-        .add_plugins(MenuPlugin)
+        .add_plugins(VoxelEnginePlugins)
         .add_systems(Update, set_window_icons)
         .run();
 }

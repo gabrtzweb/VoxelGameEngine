@@ -2,8 +2,7 @@ use bevy::{
     asset::RenderAssetUsages,
     image::ImageSampler,
     input::{
-        ButtonState,
-        keyboard::{Key, KeyboardInput},
+        keyboard::KeyboardInput,
         mouse::AccumulatedMouseScroll,
     },
     math::Rot2,
@@ -460,11 +459,11 @@ fn setup_world_map_resources(
 }
 
 fn sync_preloaded_world_map(
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     mut preloaded: ResMut<PreloadedWorldMap>,
 ) {
-    let preload_enabled = game_settings
+    let preload_enabled = local_config
         .as_deref()
         .is_some_and(|s| s.preload_full_world_map);
     if !preload_enabled {
@@ -601,12 +600,12 @@ fn spawn_world_map_ui(
     game_mode: Option<Res<GameMode>>,
     player_query: Query<&Transform, With<Player>>,
     asset_server: Res<AssetServer>,
+    kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<Localization>>,
     input_prompts: Option<Res<InputPromptAtlas>>,
     controls: Option<Res<ControlSettings>>,
 ) {
-    let kit = DarkFantasyUiKit::load(&asset_server);
     let font_handle = app_font.as_ref().map(|f| f.source()).unwrap_or_default();
     let make_font = |size: f32| TextFont {
         font: font_handle.clone(),
@@ -1932,38 +1931,15 @@ fn handle_waypoint_rename_typing(
     let mut stop_editing = false;
 
     for ev in key_events.read() {
-        if ev.state != ButtonState::Pressed {
-            continue;
+        let mut outcome = crate::menu::text_input::TextInputOutcome::Unchanged;
+        if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id) {
+            outcome = crate::menu::text_input::apply_keyboard_input(ev, &mut wp.name, 20, false);
         }
-        match &ev.logical_key {
-            Key::Enter | Key::Escape => {
-                stop_editing = true;
-            }
-            Key::Backspace => {
-                if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id) {
-                    wp.name.pop();
-                    changed = true;
-                }
-            }
-            Key::Space => {
-                if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id)
-                    && wp.name.chars().count() < 20
-                {
-                    wp.name.push(' ');
-                    changed = true;
-                }
-            }
-            Key::Character(s) => {
-                if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id) {
-                    for ch in s.chars() {
-                        if !ch.is_control() && wp.name.chars().count() < 20 {
-                            wp.name.push(ch);
-                            changed = true;
-                        }
-                    }
-                }
-            }
-            _ => {}
+        match outcome {
+            crate::menu::text_input::TextInputOutcome::Modified => changed = true,
+            crate::menu::text_input::TextInputOutcome::Submitted
+            | crate::menu::text_input::TextInputOutcome::Cancelled => stop_editing = true,
+            crate::menu::text_input::TextInputOutcome::Unchanged => {}
         }
     }
 
@@ -1993,6 +1969,42 @@ fn handle_waypoint_rename_typing(
             }
         }
     }
+}
+
+fn cursor_to_map_coords(
+    cursor: Vec2,
+    win_scale: f32,
+    vp_tf: &UiGlobalTransform,
+    vp_node: &ComputedNode,
+    map_state: &WorldMapState,
+) -> Option<(Vec2, Vec2, i32, i32)> {
+    let inv = vp_node.inverse_scale_factor();
+    let ui_cursor = cursor * win_scale * inv;
+    let vp_size = vp_node.size() * inv;
+    let vp_pos = vp_tf.translation * inv - vp_size * 0.5;
+    let in_x = ui_cursor.x - vp_pos.x;
+    let in_y = ui_cursor.y - vp_pos.y;
+    if in_x < 0.0 || in_x > vp_size.x || in_y < 0.0 || in_y > vp_size.y {
+        return None;
+    }
+
+    let half_w = (WORLD_MAP_WIDTH as f32) * 0.5;
+    let half_h = (WORLD_MAP_HEIGHT as f32) * 0.5;
+    let tex_aspect = (WORLD_MAP_WIDTH as f32) / (WORLD_MAP_HEIGHT as f32);
+    let vp_aspect = vp_size.x / vp_size.y.max(1.0);
+    let aspect_scale_x = (vp_aspect / tex_aspect).clamp(0.25, 4.0);
+    let safe_zoom = if map_state.zoom.is_finite() {
+        map_state.zoom.max(0.02)
+    } else {
+        1.0
+    };
+    let zoom_x = safe_zoom / aspect_scale_x;
+
+    let tex_x = in_x / (vp_size.x / WORLD_MAP_WIDTH as f32);
+    let tex_y = in_y / (vp_size.y / WORLD_MAP_HEIGHT as f32);
+    let wx = (map_state.center.x + (tex_x - half_w) / zoom_x).floor() as i32;
+    let wz = (map_state.center.y + (tex_y - half_h) / safe_zoom).floor() as i32;
+    Some((Vec2::new(in_x, in_y), vp_size, wx, wz))
 }
 
 fn handle_world_map_input(
@@ -2032,35 +2044,12 @@ fn handle_world_map_input(
         }
         if mouse_button.just_pressed(MouseButton::Left)
             && let (Some(cursor), Ok((vp_tf, vp_node))) = (cursor_pos, viewport_query.single())
+            && let Some((_, _, wx, wz)) =
+                cursor_to_map_coords(cursor, win_scale, vp_tf, vp_node, &map_state)
         {
-            let inv = vp_node.inverse_scale_factor();
-            let ui_cursor = cursor * win_scale * inv;
-            let vp_size = vp_node.size() * inv;
-            let vp_pos = vp_tf.translation * inv - vp_size * 0.5;
-            let in_x = ui_cursor.x - vp_pos.x;
-            let in_y = ui_cursor.y - vp_pos.y;
-            if in_x >= 0.0 && in_x <= vp_size.x && in_y >= 0.0 && in_y <= vp_size.y {
-                let half_w = (WORLD_MAP_WIDTH as f32) * 0.5;
-                let half_h = (WORLD_MAP_HEIGHT as f32) * 0.5;
-                let tex_aspect = (WORLD_MAP_WIDTH as f32) / (WORLD_MAP_HEIGHT as f32);
-                let vp_aspect = vp_size.x / vp_size.y.max(1.0);
-                let aspect_scale_x = (vp_aspect / tex_aspect).clamp(0.25, 4.0);
-                let safe_zoom = if map_state.zoom.is_finite() {
-                    map_state.zoom.max(0.02)
-                } else {
-                    1.0
-                };
-                let zoom_x = safe_zoom / aspect_scale_x;
-
-                let tex_x = in_x / (vp_size.x / WORLD_MAP_WIDTH as f32);
-                let tex_y = in_y / (vp_size.y / WORLD_MAP_HEIGHT as f32);
-                let wx = (map_state.center.x + (tex_x - half_w) / zoom_x).floor() as i32;
-                let wz = (map_state.center.y + (tex_y - half_h) / safe_zoom).floor() as i32;
-
-                waypoints.add(loc.as_deref(), wx, wz);
-                waypoints.placing_mode = false;
-                return;
-            }
+            waypoints.add(loc.as_deref(), wx, wz);
+            waypoints.placing_mode = false;
+            return;
         }
     }
 
@@ -2083,40 +2072,17 @@ fn handle_world_map_input(
     // Right-click inside viewport opens context menu at exact UI-scaled cursor coordinate
     if mouse_button.just_pressed(MouseButton::Right)
         && let (Some(cursor), Ok((vp_tf, vp_node))) = (cursor_pos, viewport_query.single())
+        && let Some((in_vp, vp_size, wx, wz)) =
+            cursor_to_map_coords(cursor, win_scale, vp_tf, vp_node, &map_state)
     {
-        let inv = vp_node.inverse_scale_factor();
-        let ui_cursor = cursor * win_scale * inv;
-        let vp_size = vp_node.size() * inv;
-        let vp_pos = vp_tf.translation * inv - vp_size * 0.5;
-        let in_x = ui_cursor.x - vp_pos.x;
-        let in_y = ui_cursor.y - vp_pos.y;
-        if in_x >= 0.0 && in_x <= vp_size.x && in_y >= 0.0 && in_y <= vp_size.y {
-            let half_w = (WORLD_MAP_WIDTH as f32) * 0.5;
-            let half_h = (WORLD_MAP_HEIGHT as f32) * 0.5;
-            let tex_aspect = (WORLD_MAP_WIDTH as f32) / (WORLD_MAP_HEIGHT as f32);
-            let vp_aspect = vp_size.x / vp_size.y.max(1.0);
-            let aspect_scale_x = (vp_aspect / tex_aspect).clamp(0.25, 4.0);
-            let safe_zoom = if map_state.zoom.is_finite() {
-                map_state.zoom.max(0.02)
-            } else {
-                1.0
-            };
-            let zoom_x = safe_zoom / aspect_scale_x;
-
-            let tex_x = in_x / (vp_size.x / WORLD_MAP_WIDTH as f32);
-            let tex_y = in_y / (vp_size.y / WORLD_MAP_HEIGHT as f32);
-            let wx = (map_state.center.x + (tex_x - half_w) / zoom_x).floor() as i32;
-            let wz = (map_state.center.y + (tex_y - half_h) / safe_zoom).floor() as i32;
-
-            ctx_menu.open = true;
-            ctx_menu.viewport_pos = Vec2::new(
-                in_x.clamp(8.0, (vp_size.x - 230.0).max(8.0)),
-                in_y.clamp(8.0, (vp_size.y - 160.0).max(8.0)),
-            );
-            ctx_menu.world_x = wx;
-            ctx_menu.world_z = wz;
-            return;
-        }
+        ctx_menu.open = true;
+        ctx_menu.viewport_pos = Vec2::new(
+            in_vp.x.clamp(8.0, (vp_size.x - 230.0).max(8.0)),
+            in_vp.y.clamp(8.0, (vp_size.y - 160.0).max(8.0)),
+        );
+        ctx_menu.world_x = wx;
+        ctx_menu.world_z = wz;
+        return;
     }
 
     // Pause keyboard panning/centering while renaming a waypoint
@@ -2223,7 +2189,7 @@ fn sync_world_map_terrain(
     layers: Res<WorldMapLayers>,
     env_state: Option<Res<EnvironmentState>>,
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
-    game_settings: Option<Res<crate::menu::GameSettings>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     preloaded_map: Res<PreloadedWorldMap>,
     mut map_state: ResMut<WorldMapState>,
     mut images: ResMut<Assets<Image>>,
@@ -2244,7 +2210,7 @@ fn sync_world_map_terrain(
         -1
     };
 
-    let preload_enabled = game_settings
+    let preload_enabled = local_config
         .as_deref()
         .is_some_and(|s| s.preload_full_world_map);
     let center_dist = (map_state.center - map_state.last_drawn_center).length();

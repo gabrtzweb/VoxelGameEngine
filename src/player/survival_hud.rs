@@ -1943,7 +1943,7 @@ fn sync_survival_buffs_hud(
     >,
     mut icon_q: Query<(&HudFoodBuffIcon, &mut ImageNode)>,
     mut timer_q: Query<(&HudFoodBuffTimer, &mut Text), Without<HudRestedText>>,
-    mut last_rested: Local<Option<(u32, bool)>>,
+    mut last_rested: Local<Option<(u32, crate::core::Locale)>>,
     mut last_slot_secs: Local<[Option<u32>; 8]>,
 ) {
     let rested_active = vitals.rested_timer > 0.5;
@@ -1958,11 +1958,11 @@ fn sync_survival_buffs_hud(
         }
     }
     if rested_active {
-        let is_pt = loc.is_some_and(|l| l.active_locale.code().starts_with("pt"));
+        let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
         let rested_secs = vitals.rested_timer.max(0.0).ceil() as u32;
-        if *last_rested != Some((rested_secs, is_pt)) {
-            *last_rested = Some((rested_secs, is_pt));
-            let label = if is_pt { "Descansado" } else { "Rested" };
+        if *last_rested != Some((rested_secs, locale_key)) {
+            *last_rested = Some((rested_secs, locale_key));
+            let label = loc.as_deref().map_or("Rested", |l| l.t("hud.buff.rested"));
             let rested_str = format!("{label} {}", format_buff_timer(vitals.rested_timer));
             for mut text in &mut rested_text_q {
                 if text.0 != rested_str {

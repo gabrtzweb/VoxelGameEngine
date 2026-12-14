@@ -40,13 +40,23 @@ fn test_subterranean_strata_depths() {
 fn test_surface_crust_mother_rocks() {
     let strata = StrataGenerator::default();
 
-    // 1. Taiga (Permafrost subsoil -> must yield Andesite mother rock in 4-8 block surface crust, never Slate!)
+    // 1. Tundra (Permafrost subsoil -> must yield Andesite mother rock in 4-8 block surface crust)
+    let tundra = BiomeType::Tundra.config();
+    let tundra_crust = strata.solid_voxel_at(0, 50, 0, 6, &tundra, 12345);
+    assert_eq!(
+        tundra_crust,
+        Voxel::Andesite,
+        "Tundra permafrost surface crust must yield Andesite, got {:?}",
+        tundra_crust
+    );
+
+    // 1b. Taiga (Silt subsoil -> must yield Limestone mother rock in 4-8 block surface crust)
     let taiga = BiomeType::Taiga.config();
     let taiga_crust = strata.solid_voxel_at(0, 50, 0, 6, &taiga, 12345);
     assert_eq!(
         taiga_crust,
-        Voxel::Andesite,
-        "Taiga permafrost surface crust must yield Andesite, got {:?}",
+        Voxel::Limestone,
+        "Taiga silt surface crust must yield Limestone, got {:?}",
         taiga_crust
     );
 
@@ -60,24 +70,24 @@ fn test_surface_crust_mother_rocks() {
         plains_crust
     );
 
-    // 3. Savanna (Laterite soil -> Basalt mother rock)
-    let savanna = BiomeType::Savanna.config();
-    let savanna_crust = strata.solid_voxel_at(0, 50, 0, 6, &savanna, 12345);
+    // 3. Rainforest (Laterite soil -> Basalt mother rock)
+    let rainforest = BiomeType::Rainforest.config();
+    let rainforest_crust = strata.solid_voxel_at(0, 50, 0, 6, &rainforest, 12345);
     assert_eq!(
-        savanna_crust,
+        rainforest_crust,
         Voxel::Basalt,
-        "Savanna laterite surface crust must yield Basalt, got {:?}",
-        savanna_crust
+        "Rainforest laterite surface crust must yield Basalt, got {:?}",
+        rainforest_crust
     );
 
-    // 4. Desert (Sand subsoil -> Argillite mother rock below subsoil depth)
-    let desert = BiomeType::Desert.config();
-    let desert_crust = strata.solid_voxel_at(0, 50, 0, desert.subsoil_depth + 1, &desert, 12345);
+    // 4. MangroveSwamp (Peat subsoil -> Argillite mother rock below subsoil depth)
+    let swamp = BiomeType::MangroveSwamp.config();
+    let swamp_crust = strata.solid_voxel_at(0, 50, 0, swamp.subsoil_depth + 2, &swamp, 12345);
     assert_eq!(
-        desert_crust,
+        swamp_crust,
         Voxel::Argillite,
-        "Desert sand surface crust must yield Argillite, got {:?}",
-        desert_crust
+        "MangroveSwamp peat surface crust must yield Argillite, got {:?}",
+        swamp_crust
     );
 }
 
@@ -100,9 +110,10 @@ fn test_lava_basin_generation_and_opaque_fluid_properties() {
     assert!(Voxel::LiquidWater.is_fluid_transparent());
     assert!(Voxel::LiquidSpringWater.is_fluid_transparent());
 
-    // 2. Opaque fluid face culling: solid rock behind/beneath opaque lava culls its face
-    assert!(!should_render_face(Voxel::Granite, Voxel::LiquidLava));
-    // But solid rock beneath transparent water renders its face
+    // 2. Fluid face culling: solid rock adjacent to all fluids (including opaque lava)
+    // still renders its face because Smooth Flow lowers fluid surfaces by 0.10m, exposing the rim.
+    assert!(should_render_face(Voxel::Granite, Voxel::LiquidLava));
+    // Solid rock beneath transparent water renders its face as well
     assert!(should_render_face(Voxel::Granite, Voxel::LiquidWater));
 
     // 3. Submerged rubble / pebble face culling: water does not render an artificial face against rubble

@@ -21,11 +21,7 @@ impl BlockSoundCache {
         if self.rng_state == 0 {
             self.rng_state = 0x5851_F42D_4C95_7F2D;
         }
-        self.rng_state = self
-            .rng_state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.rng_state >> 32) as u32 as f32) / 4294967295.0
+        crate::core::FastRng::step_f32(&mut self.rng_state)
     }
 
     fn get_or_load(

@@ -33,6 +33,7 @@ pub fn spawn_radial_menu(
     commands: &mut Commands,
     selected_shape: BlockShape,
     font_handle: Option<&crate::core::FontSource>,
+    loc: Option<&crate::core::Localization>,
 ) {
     let shapes = BlockShape::shapable();
 
@@ -121,19 +122,23 @@ pub fn spawn_radial_menu(
                         RadialMenuTitleText,
                     ));
 
+                    let orient_count = selected_shape.orientation_count().to_string();
+                    let orient_txt = loc
+                        .map(|l| l.t_fmt("radial.orientations", &[&orient_count]))
+                        .unwrap_or_else(|| format!("{orient_count} Orientations"));
                     card.spawn((
-                        Text::new(format!(
-                            "{} Orientations",
-                            selected_shape.orientation_count()
-                        )),
+                        Text::new(orient_txt),
                         subtitle_font,
                         TextColor(Color::srgb(0.75, 0.8, 0.9)),
                         crate::core::text_shadow_default(),
                         RadialMenuSubtitleText,
                     ));
 
+                    let tip_txt = loc.map_or("Hold R + Move Mouse\nPress T to Rotate", |l| {
+                        l.t("radial.tip")
+                    });
                     card.spawn((
-                        Text::new("Hold R + Move Mouse\nPress T to Rotate"),
+                        Text::new(tip_txt),
                         tip_font,
                         TextColor(Color::srgba(0.6, 0.8, 1.0, 0.7)),
                         crate::core::text_shadow_default(),
@@ -203,6 +208,7 @@ pub fn spawn_radial_menu(
 
 pub fn update_radial_menu_ui(
     radial_state: Res<RadialMenuState>,
+    loc: Option<Res<crate::core::Localization>>,
     mut slice_query: Query<(&RadialMenuSlice, &mut BackgroundColor, &mut BorderColor)>,
     mut title_query: Query<&mut Text, (With<RadialMenuTitleText>, Without<RadialMenuSubtitleText>)>,
     mut sub_query: Query<&mut Text, (With<RadialMenuSubtitleText>, Without<RadialMenuTitleText>)>,
@@ -239,10 +245,12 @@ pub fn update_radial_menu_ui(
         text.0 = radial_state.selected_shape.name().to_string();
     }
 
+    let orient_count = radial_state.selected_shape.orientation_count().to_string();
+    let orient_txt = loc
+        .as_deref()
+        .map(|l| l.t_fmt("radial.orientations", &[&orient_count]))
+        .unwrap_or_else(|| format!("{orient_count} Orientations"));
     for mut text in &mut sub_query {
-        text.0 = format!(
-            "{} Orientations",
-            radial_state.selected_shape.orientation_count()
-        );
+        text.0 = orient_txt.clone();
     }
 }

@@ -51,6 +51,7 @@ fn handle_block_shaping(
     menu_state: Option<Res<State<MenuState>>>,
     radial_root_query: Query<Entity, With<RadialMenuRoot>>,
     app_font: Option<Res<crate::core::AppFont>>,
+    loc: Option<Res<crate::core::Localization>>,
 ) {
     if menu_state
         .as_ref()
@@ -119,6 +120,7 @@ fn handle_block_shaping(
                 &mut commands,
                 radial_state.selected_shape,
                 font_handle.as_ref(),
+                loc.as_deref(),
             );
         }
 

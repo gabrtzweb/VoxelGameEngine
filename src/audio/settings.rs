@@ -15,6 +15,10 @@ pub struct AudioSettings {
     pub music_volume: f32,
     /// Ambient biome background murmurs and nature loops [0.0..=1.0].
     pub ambient_volume: f32,
+    /// User interface click and interaction feedback volume [0.0..=1.0].
+    pub ui_volume: f32,
+    /// Automatically mute audio when the game window loses focus.
+    pub mute_on_unfocus: bool,
     /// Runtime mute flag managed by `sync_mute_on_unfocus` when window loses focus.
     #[reflect(ignore)]
     pub unfocused_muted: bool,
@@ -28,6 +32,8 @@ impl Default for AudioSettings {
             sfx_volume: 0.85,
             music_volume: 0.50,
             ambient_volume: 0.65,
+            ui_volume: 0.8,
+            mute_on_unfocus: false,
             unfocused_muted: false,
         }
     }
@@ -41,6 +47,8 @@ impl AudioSettings {
             sfx_volume: config.sfx_volume,
             music_volume: config.music_volume,
             ambient_volume: config.ambient_volume,
+            ui_volume: config.ui_volume,
+            mute_on_unfocus: config.mute_on_unfocus,
             unfocused_muted: false,
         }
     }

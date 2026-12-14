@@ -160,12 +160,20 @@ impl Localization {
         out.push_str(&template[last..]);
         out
     }
+}
 
-    /// Translates a voxel block label (`"block.<id>"`), falling back to voxel.label().
+/// Decoupled trait implemented by block/voxel types for localized display lookups.
+pub trait LocalizedVoxel: Copy {
+    fn block_id(self) -> &'static str;
+    fn fallback_label(self) -> &'static str;
+}
+
+impl Localization {
+    /// Translates a voxel block label (`"block.<id>"`), falling back to `voxel.fallback_label()`.
     #[inline]
-    pub fn t_block(&self, voxel: crate::world::Voxel) -> &str {
+    pub fn t_block<V: LocalizedVoxel>(&self, voxel: V) -> &str {
         const PREFIX: &[u8] = b"block.";
-        let id = voxel.id().as_bytes();
+        let id = voxel.block_id().as_bytes();
         let total = PREFIX.len() + id.len();
         let mut stack_buf = [0u8; 64];
         if total <= stack_buf.len() {
@@ -177,16 +185,16 @@ impl Localization {
                 } else if let Some(val) = self.fallback.get(key) {
                     return val.as_str();
                 }
-                return voxel.label();
+                return voxel.fallback_label();
             }
         }
-        let key = format!("block.{}", voxel.id());
+        let key = format!("block.{}", voxel.block_id());
         if let Some(val) = self.translations.get(&key) {
             val.as_str()
         } else if let Some(val) = self.fallback.get(&key) {
             val.as_str()
         } else {
-            voxel.label()
+            voxel.fallback_label()
         }
     }
 }

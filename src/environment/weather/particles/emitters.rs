@@ -39,13 +39,12 @@ impl Default for WeatherRng {
 impl WeatherRng {
     #[inline]
     pub fn next_u32(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1);
-        (self.0 >> 32) as u32
+        crate::core::FastRng::step_u32(&mut self.0)
     }
 
     #[inline]
     pub fn next_f32(&mut self) -> f32 {
-        (self.next_u32() & 0x00FFFFFF) as f32 / 16777216.0
+        crate::core::FastRng::step_f32(&mut self.0)
     }
 
     /// Generates triangular distribution between -range and +range centered at 0.

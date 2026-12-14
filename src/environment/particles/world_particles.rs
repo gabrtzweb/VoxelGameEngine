@@ -185,6 +185,32 @@ impl WorldParticleBurstQueue {
     }
 }
 
+pub fn observe_footstep_vfx(
+    trigger: On<crate::audio::FootstepVfxEvent>,
+    mut bursts: ResMut<WorldParticleBurstQueue>,
+) {
+    match *trigger.event() {
+        crate::audio::FootstepVfxEvent::Dust {
+            position,
+            count,
+            color,
+            spread,
+        } => bursts.push_dust(position, count, color, spread),
+        crate::audio::FootstepVfxEvent::Splash {
+            position,
+            intensity,
+            water_tint,
+        } => bursts.push_splash(position, intensity, water_tint),
+        crate::audio::FootstepVfxEvent::Splash3D {
+            position,
+            width,
+            speed,
+            fluid,
+            water_tint,
+        } => bursts.push_splash_3d(position, width, speed, fluid, water_tint),
+    }
+}
+
 #[derive(Component)]
 pub struct WorldParticleBatchMesh;
 
@@ -258,16 +284,12 @@ pub struct WorldParticlePool {
 impl WorldParticlePool {
     #[inline]
     fn next_u32(&mut self) -> u32 {
-        self.rng = self
-            .rng
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        (self.rng >> 32) as u32
+        crate::core::FastRng::step_u32(&mut self.rng)
     }
 
     #[inline]
     fn next_f32(&mut self) -> f32 {
-        (self.next_u32() & 0x00FF_FFFF) as f32 / 16_777_216.0
+        crate::core::FastRng::step_f32(&mut self.rng)
     }
 
     #[inline]

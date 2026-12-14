@@ -1,4 +1,5 @@
 pub mod async_mesher;
+pub mod box_builder;
 pub mod culling;
 pub mod greedy;
 pub mod lod;
@@ -7,6 +8,7 @@ pub mod shapes;
 pub mod textures;
 
 pub use async_mesher::ChunkMeshingTask;
+pub use box_builder::UvBoxBuilder;
 #[allow(unused_imports)]
 pub use culling::{CaveCullingState, ChunkCoordinate, SubterraneanChunkMesh};
 #[allow(unused_imports)]

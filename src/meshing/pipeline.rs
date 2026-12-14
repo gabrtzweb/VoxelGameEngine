@@ -795,8 +795,7 @@ pub fn sync_voxel_shader_settings(
         Option<Res<crate::environment::WeatherManager>>,
         Option<Res<crate::environment::sky::SkyPaletteState>>,
     ),
-    (game_settings, streaming, env_status): (
-        Option<Res<crate::menu::GameSettings>>,
+    (streaming, env_status): (
         Option<Res<crate::world::streaming::ChunkStreamingSettings>>,
         Option<Res<crate::player::PlayerEnvironmentStatus>>,
     ),
@@ -904,7 +903,7 @@ pub fn sync_voxel_shader_settings(
         }
     };
 
-    let border_fog_enabled = game_settings.as_ref().is_none_or(|gs| gs.fog_enabled);
+    let border_fog_enabled = local_config.as_ref().is_none_or(|cfg| cfg.fog_enabled);
     let in_fluid = env_status.as_ref().is_some_and(|s| s.camera_fluid.is_some());
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
     let border_fog_weight = if border_fog_enabled && !in_fluid {

@@ -14,20 +14,32 @@ pub mod window_aspect;
 pub mod window_clip;
 
 pub use config::{
-    AntiAliasingMode, CloudQuality, CoatedTextureMode, LocalConfig, ScreenshotMode, ShadowQuality,
-    TargetFpsLimit,
+    AntiAliasingMode, CloudQuality, CoatedTextureMode, LocalConfig, ScreenMode, ScreenshotMode,
+    ShadowQuality, TargetFpsLimit,
 };
 pub use controls::{ActionCategory, ControlSettings, InputAction, InputBinding};
-pub use dev_stats::{DebugHudMode, DebugHudSettings, DevStatsPlugin};
+#[cfg(feature = "dev-tools")]
+pub use dev_stats::DevStatsPlugin;
+pub use dev_stats::{DebugHudMode, DebugHudSettings};
 pub use dynamic_fps::{DynamicFpsPlugin, DynamicFpsSettings, DynamicFpsState};
 pub use font::{AppFont, FontPlugin, FontSource, text_shadow_default};
 pub use input_prompts::{
     DynamicInputPrompt, InputPromptAtlas, InputPromptDevice, InputPromptStyle, InputPromptTiles,
     InputPromptsPlugin, spawn_input_prompt,
 };
-pub use localization::{Locale, Localization, LocalizationPlugin};
-pub use render_scale::{RenderScalePlugin, RenderScaleState, RenderScaleUiCamera};
+pub use localization::{Locale, Localization, LocalizationPlugin, LocalizedVoxel};
+pub use noise::FastRng;
+pub use render_scale::{MainRenderCamera, RenderScalePlugin, RenderScaleState, RenderScaleUiCamera};
 pub use screenshot::ScreenshotPlugin;
 pub use ui_scale::AdaptiveUiPlugin;
 pub use window_aspect::{WindowAspectPlugin, WindowAspectState};
 pub use window_clip::WindowClipPlugin;
+
+/// Decoupled UI/runtime state flags synced from menu and player interaction systems.
+#[derive(bevy::prelude::Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CoreRuntimeBridge {
+    pub is_gameplay: bool,
+    pub is_menu_open: bool,
+    pub is_main_menu_flow: bool,
+    pub is_inspector_open: bool,
+}

@@ -16,8 +16,7 @@ use crate::{
 };
 
 use super::{
-    BackgroundDimming, GameSettings, MenuBlurIntensity, MenuPauseMode, MenuReturnTarget, MenuState,
-    ScreenMode,
+    BackgroundDimming, MenuBlurIntensity, MenuPauseMode, MenuReturnTarget, MenuState, ScreenMode,
 };
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -500,14 +499,13 @@ impl Plugin for SettingsMenuPlugin {
 fn spawn_settings_menu(
     mut commands: Commands,
     chunk_settings: Res<ChunkStreamingSettings>,
-    game_settings: Res<GameSettings>,
     local_config: Res<LocalConfig>,
     audio_settings: Res<AudioSettings>,
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
     loc: Res<Localization>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     menu_return_target: Res<MenuReturnTarget>,
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
 ) {
@@ -515,9 +513,9 @@ fn spawn_settings_menu(
     let render_dist = chunk_settings.render_distance;
     let lod_dist = chunk_settings.lod_render_distance;
     let sim_dist = chunk_settings.simulation_distance;
-    let fov = game_settings.fov_degrees as i32;
-    let fog_enabled = game_settings.fog_enabled;
-    let atmospheric_fog_enabled = game_settings.atmospheric_fog_enabled;
+    let fov = local_config.fov_degrees as i32;
+    let fog_enabled = local_config.fog_enabled;
+    let atmospheric_fog_enabled = local_config.atmospheric_fog_enabled;
     let time_paused = local_config.is_time_paused;
     let font_handle = app_font.as_ref().map(|f| f.source());
 
@@ -532,7 +530,6 @@ fn spawn_settings_menu(
     }
 
     let is_from_main_menu = menu_return_target.0 == MenuState::MainMenu;
-    let kit = crate::menu::theme::DarkFantasyUiKit::load(&asset_server);
     let top_offset = if is_from_main_menu {
         0.0
     } else {
@@ -961,7 +958,7 @@ fn spawn_settings_menu(
                                 spawn_stepper_row(
                                     col_acc,
                                     loc.t("menu.settings.menu_blur"),
-                                    format_blur(game_settings.menu_blur_intensity, &loc),
+                                    format_blur(local_config.menu_blur_intensity, &loc),
                                     SettingsAction::DecMenuBlur,
                                     SettingsAction::IncMenuBlur,
                                     MenuBlurLabel,
@@ -972,7 +969,7 @@ fn spawn_settings_menu(
                                 spawn_stepper_row(
                                     col_acc,
                                     loc.t("menu.settings.background_dimming"),
-                                    format_dimming(game_settings.background_dimming, &loc),
+                                    format_dimming(local_config.background_dimming, &loc),
                                     SettingsAction::DecBackgroundDimming,
                                     SettingsAction::IncBackgroundDimming,
                                     BackgroundDimmingLabel,
@@ -1017,7 +1014,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.high_contrast_crosshair"),
-                                        if game_settings.high_contrast_crosshair {
+                                        if local_config.high_contrast_crosshair {
                                             loc.t("common.enabled")
                                         } else {
                                             loc.t("common.disabled")
@@ -1034,7 +1031,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.dynamic_crosshair"),
-                                        if game_settings.dynamic_crosshair {
+                                        if local_config.dynamic_crosshair {
                                             loc.t("common.enabled")
                                         } else {
                                             loc.t("common.disabled")
@@ -1051,7 +1048,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.main_hand"),
-                                        if game_settings.left_handed {
+                                        if local_config.left_handed {
                                             loc.t("menu.settings.hand_left")
                                         } else {
                                             loc.t("menu.settings.hand_right")
@@ -1090,10 +1087,11 @@ fn spawn_settings_menu(
                                         ..default()
                                     })
                                     .with_children(|col_disp| {
+                                        let current_screen_mode = local_config.screen_mode_enum();
                                         spawn_stepper_row(
                                             col_disp,
                                             loc.t("menu.settings.screen_mode"),
-                                            format_screen_mode(game_settings.screen_mode, &loc),
+                                            format_screen_mode(current_screen_mode, &loc),
                                             SettingsAction::DecScreenMode,
                                             SettingsAction::IncScreenMode,
                                             ScreenModeLabel,
@@ -1107,7 +1105,7 @@ fn spawn_settings_menu(
                                                 FullscreenResolutionRow,
                                                 Node {
                                                     width: percent(100.0),
-                                                    display: if game_settings.screen_mode
+                                                    display: if current_screen_mode
                                                         == ScreenMode::ExclusiveFullscreen
                                                     {
                                                         Display::Flex
@@ -1122,7 +1120,7 @@ fn spawn_settings_menu(
                                                     wrap,
                                                     loc.t("menu.settings.fullscreen_resolution"),
                                                     format_fullscreen_resolution(
-                                                        game_settings.fullscreen_resolution,
+                                                        local_config.fullscreen_resolution,
                                                         primary_monitor,
                                                         &loc,
                                                     ),
@@ -1140,7 +1138,7 @@ fn spawn_settings_menu(
                                                 BorderlessMouseLockRow,
                                                 Node {
                                                     width: percent(100.0),
-                                                    display: if game_settings.screen_mode
+                                                    display: if current_screen_mode
                                                         == ScreenMode::BorderlessFullscreen
                                                     {
                                                         Display::Flex
@@ -1159,7 +1157,7 @@ fn spawn_settings_menu(
                                                         loc.t(
                                                             "menu.settings.mouse_lock_borderless"
                                                         ),
-                                                        if game_settings.mouse_lock_borderless {
+                                                        if local_config.mouse_lock_borderless {
                                                             loc.t("common.enabled")
                                                         } else {
                                                             loc.t("common.disabled")
@@ -1188,7 +1186,7 @@ fn spawn_settings_menu(
                                             format!(
                                                 "{}: {}",
                                                 loc.t("menu.settings.vsync"),
-                                                if game_settings.vsync_enabled {
+                                                if local_config.vsync_enabled {
                                                     loc.t("common.enabled")
                                                 } else {
                                                     loc.t("common.disabled")
@@ -1205,7 +1203,7 @@ fn spawn_settings_menu(
                                             format!(
                                                 "{}: {}",
                                                 loc.t("menu.settings.dynamic_fps"),
-                                                if game_settings.dynamic_fps_enabled {
+                                                if local_config.dynamic_fps_enabled {
                                                     loc.t("common.enabled")
                                                 } else {
                                                     loc.t("common.disabled")
@@ -1517,7 +1515,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_world_extra,
                                             loc.t("menu.settings.menu_pause"),
-                                            format_menu_pause(game_settings.menu_pause_mode, &loc),
+                                            format_menu_pause(local_config.menu_pause_mode, &loc),
                                             SettingsAction::DecMenuPause,
                                             SettingsAction::IncMenuPause,
                                             MenuPauseLabel,
@@ -1529,7 +1527,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_world_extra,
                                             loc.t("menu.settings.auto_save"),
-                                            format_auto_save(game_settings.auto_save_minutes, &loc),
+                                            format_auto_save(local_config.auto_save_minutes, &loc),
                                             SettingsAction::DecAutoSave,
                                             SettingsAction::IncAutoSave,
                                             AutoSaveLabel,
@@ -1575,7 +1573,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.fov_effects"),
-                                        if game_settings.dynamic_fov_enabled {
+                                        if local_config.dynamic_fov_enabled {
                                             loc.t("common.normal")
                                         } else {
                                             loc.t("common.reduced")
@@ -1593,7 +1591,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.view_bobbing"),
-                                        if game_settings.view_bobbing {
+                                        if local_config.view_bobbing {
                                             loc.t("common.enabled")
                                         } else {
                                             loc.t("common.disabled")
@@ -1608,7 +1606,7 @@ fn spawn_settings_menu(
                                 spawn_stepper_row(
                                     col_cam,
                                     loc.t("menu.settings.camera_smoothing"),
-                                    format_camera_smoothing(game_settings.camera_smoothing, &loc),
+                                    format_camera_smoothing(local_config.camera_smoothing, &loc),
                                     SettingsAction::DecCameraSmoothing,
                                     SettingsAction::IncCameraSmoothing,
                                     CameraSmoothingLabel,
@@ -1620,7 +1618,7 @@ fn spawn_settings_menu(
                                 spawn_stepper_row(
                                     col_cam,
                                     loc.t("menu.settings.third_person_dist"),
-                                    format!("{:.1}m", game_settings.third_person_distance),
+                                    format!("{:.1}m", local_config.third_person_distance),
                                     SettingsAction::DecThirdPersonDist,
                                     SettingsAction::IncThirdPersonDist,
                                     ThirdPersonDistLabel,
@@ -1635,7 +1633,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.third_person_style"),
-                                        if game_settings.third_person_over_shoulder {
+                                        if local_config.third_person_over_shoulder {
                                             loc.t("menu.settings.third_person_shoulder")
                                         } else {
                                             loc.t("menu.settings.third_person_centered")
@@ -1653,7 +1651,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.third_person_free_orbit"),
-                                        if game_settings.third_person_free_orbit {
+                                        if local_config.third_person_free_orbit {
                                             loc.t("common.enabled")
                                         } else {
                                             loc.t("common.disabled")
@@ -2011,7 +2009,7 @@ fn spawn_settings_menu(
                                 spawn_stepper_row(
                                     col_audio,
                                     loc.t("menu.settings.ui_vol"),
-                                    crate::core::config::format_volume(game_settings.ui_volume),
+                                    crate::core::config::format_volume(local_config.ui_volume),
                                     SettingsAction::DecUiVol,
                                     SettingsAction::IncUiVol,
                                     UiVolLabel,
@@ -2025,7 +2023,7 @@ fn spawn_settings_menu(
                                     format!(
                                         "{}: {}",
                                         loc.t("menu.settings.mute_on_unfocus"),
-                                        if game_settings.mute_on_unfocus {
+                                        if local_config.mute_on_unfocus {
                                             loc.t("common.enabled")
                                         } else {
                                             loc.t("common.disabled")
@@ -2282,7 +2280,6 @@ fn handle_settings_buttons(
     interaction_query: Query<(&Hovered, &SettingsAction), With<Button>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut chunk_settings: ResMut<ChunkStreamingSettings>,
-    mut game_settings: ResMut<GameSettings>,
     mut local_config: ResMut<LocalConfig>,
     mut audio_settings: ResMut<AudioSettings>,
     mut settings_tab: ResMut<SettingsTab>,
@@ -2448,81 +2445,75 @@ fn handle_settings_buttons(
                         (local_config.cloud_render_distance + 8).min(128);
                 }
                 SettingsAction::ToggleDynamicFov => {
-                    game_settings.dynamic_fov_enabled = !game_settings.dynamic_fov_enabled;
+                    local_config.dynamic_fov_enabled = !local_config.dynamic_fov_enabled;
                 }
                 SettingsAction::DecScreenMode => {
-                    game_settings.screen_mode = game_settings.screen_mode.prev();
+                    let next_mode = local_config.screen_mode_enum().prev();
+                    local_config.set_screen_mode(next_mode);
                     if let Ok(mut window) = window_query.single_mut() {
-                        window.mode = game_settings.screen_mode.to_window_mode_with_resolution(
-                            game_settings.fullscreen_resolution,
+                        window.mode = next_mode.to_window_mode_with_resolution(
+                            local_config.fullscreen_resolution,
                             primary_monitor,
                         );
                     }
                 }
                 SettingsAction::IncScreenMode => {
-                    game_settings.screen_mode = game_settings.screen_mode.next();
+                    let next_mode = local_config.screen_mode_enum().next();
+                    local_config.set_screen_mode(next_mode);
                     if let Ok(mut window) = window_query.single_mut() {
-                        window.mode = game_settings.screen_mode.to_window_mode_with_resolution(
-                            game_settings.fullscreen_resolution,
+                        window.mode = next_mode.to_window_mode_with_resolution(
+                            local_config.fullscreen_resolution,
                             primary_monitor,
                         );
                     }
                 }
                 SettingsAction::DecFullscreenRes => {
                     let list = available_fullscreen_resolutions(primary_monitor);
-                    let cur = if game_settings.fullscreen_resolution[0] > 0 {
+                    let cur = if local_config.fullscreen_resolution[0] > 0 {
                         list.iter()
-                            .position(|&r| r == game_settings.fullscreen_resolution)
+                            .position(|&r| r == local_config.fullscreen_resolution)
                             .unwrap_or(list.len().saturating_sub(1))
                     } else {
                         list.len().saturating_sub(1)
                     };
                     let next = list[(cur + list.len() - 1) % list.len()];
-                    game_settings.fullscreen_resolution = next;
                     local_config.fullscreen_resolution = next;
-                    if game_settings.screen_mode == ScreenMode::ExclusiveFullscreen
+                    let screen_mode = local_config.screen_mode_enum();
+                    if screen_mode == ScreenMode::ExclusiveFullscreen
                         && let Ok(mut window) = window_query.single_mut()
                     {
-                        window.mode = game_settings
-                            .screen_mode
-                            .to_window_mode_with_resolution(next, primary_monitor);
+                        window.mode = screen_mode.to_window_mode_with_resolution(next, primary_monitor);
                     }
                 }
                 SettingsAction::IncFullscreenRes => {
                     let list = available_fullscreen_resolutions(primary_monitor);
-                    let cur = if game_settings.fullscreen_resolution[0] > 0 {
+                    let cur = if local_config.fullscreen_resolution[0] > 0 {
                         list.iter()
-                            .position(|&r| r == game_settings.fullscreen_resolution)
+                            .position(|&r| r == local_config.fullscreen_resolution)
                             .unwrap_or(list.len().saturating_sub(1))
                     } else {
                         list.len().saturating_sub(1)
                     };
                     let next = list[(cur + 1) % list.len()];
-                    game_settings.fullscreen_resolution = next;
                     local_config.fullscreen_resolution = next;
-                    if game_settings.screen_mode == ScreenMode::ExclusiveFullscreen
+                    let screen_mode = local_config.screen_mode_enum();
+                    if screen_mode == ScreenMode::ExclusiveFullscreen
                         && let Ok(mut window) = window_query.single_mut()
                     {
-                        window.mode = game_settings
-                            .screen_mode
-                            .to_window_mode_with_resolution(next, primary_monitor);
+                        window.mode = screen_mode.to_window_mode_with_resolution(next, primary_monitor);
                     }
                 }
                 SettingsAction::DecMenuBlur => {
-                    game_settings.menu_blur_intensity = game_settings.menu_blur_intensity.prev();
-                    local_config.menu_blur_intensity = game_settings.menu_blur_intensity;
+                    local_config.menu_blur_intensity = local_config.menu_blur_intensity.prev();
                 }
                 SettingsAction::IncMenuBlur => {
-                    game_settings.menu_blur_intensity = game_settings.menu_blur_intensity.next();
-                    local_config.menu_blur_intensity = game_settings.menu_blur_intensity;
+                    local_config.menu_blur_intensity = local_config.menu_blur_intensity.next();
                 }
                 SettingsAction::DecBackgroundDimming => {
-                    game_settings.background_dimming = game_settings.background_dimming.prev();
-                    local_config.background_dimming = game_settings.background_dimming;
+                    local_config.background_dimming = local_config.background_dimming.prev();
                 }
                 SettingsAction::IncBackgroundDimming => {
-                    game_settings.background_dimming = game_settings.background_dimming.next();
-                    local_config.background_dimming = game_settings.background_dimming;
+                    local_config.background_dimming = local_config.background_dimming.next();
                 }
                 SettingsAction::DecRenderDistance => {
                     chunk_settings.render_distance = (chunk_settings.render_distance - 1).max(2);
@@ -2547,19 +2538,19 @@ fn handle_settings_buttons(
                         (chunk_settings.simulation_distance + 1).min(8);
                 }
                 SettingsAction::DecFov => {
-                    game_settings.fov_degrees = (game_settings.fov_degrees - 5.0).max(60.0);
+                    local_config.fov_degrees = (local_config.fov_degrees - 5.0).max(60.0);
                 }
                 SettingsAction::IncFov => {
-                    game_settings.fov_degrees = (game_settings.fov_degrees + 5.0).min(110.0);
+                    local_config.fov_degrees = (local_config.fov_degrees + 5.0).min(110.0);
                 }
                 SettingsAction::ToggleFog => {
-                    game_settings.fog_enabled = !game_settings.fog_enabled;
+                    local_config.fog_enabled = !local_config.fog_enabled;
                 }
                 SettingsAction::ToggleAtmosphericFog => {
-                    game_settings.atmospheric_fog_enabled = !game_settings.atmospheric_fog_enabled;
+                    local_config.atmospheric_fog_enabled = !local_config.atmospheric_fog_enabled;
                 }
                 SettingsAction::ToggleViewBobbing => {
-                    game_settings.view_bobbing = !game_settings.view_bobbing;
+                    local_config.view_bobbing = !local_config.view_bobbing;
                 }
                 SettingsAction::ToggleProceduralGrass => {
                     local_config.grass_enabled = !local_config.grass_enabled;
@@ -2612,19 +2603,15 @@ fn handle_settings_buttons(
                     }
                 }
                 SettingsAction::ToggleVsync => {
-                    game_settings.vsync_enabled = !game_settings.vsync_enabled;
+                    local_config.vsync_enabled = !local_config.vsync_enabled;
                     if let Ok(mut window) = window_query.single_mut() {
-                        window.present_mode = if game_settings.vsync_enabled {
-                            bevy::window::PresentMode::AutoVsync
-                        } else {
-                            bevy::window::PresentMode::AutoNoVsync
-                        };
+                        window.present_mode = local_config.present_mode();
                     }
                 }
                 SettingsAction::ToggleDynamicFps => {
-                    game_settings.dynamic_fps_enabled = !game_settings.dynamic_fps_enabled;
+                    local_config.dynamic_fps_enabled = !local_config.dynamic_fps_enabled;
                     if let Some(ref mut dyn_fps) = dynamic_fps_settings {
-                        dyn_fps.enabled = game_settings.dynamic_fps_enabled;
+                        dyn_fps.enabled = local_config.dynamic_fps_enabled;
                     }
                 }
                 SettingsAction::ToggleTimePause => {
@@ -2645,13 +2632,12 @@ fn handle_settings_buttons(
                     local_config.waving_foliage = !local_config.waving_foliage;
                 }
                 SettingsAction::ToggleLeafCulling => {
-                    game_settings.leaf_culling = !game_settings.leaf_culling;
-                    local_config.leaf_culling = game_settings.leaf_culling;
+                    local_config.leaf_culling = !local_config.leaf_culling;
                     if let Some(ref mut reg) = texture_registry {
-                        reg.leaf_culling = game_settings.leaf_culling;
+                        reg.leaf_culling = local_config.leaf_culling;
                     }
                     if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.leaf_culling = game_settings.leaf_culling;
+                        mat.texture_registry.leaf_culling = local_config.leaf_culling;
                     }
                     if let Some(ref world) = world
                         && let Some(ref mut queues) = streaming_queues
@@ -2662,13 +2648,12 @@ fn handle_settings_buttons(
                     }
                 }
                 SettingsAction::ToggleConnectedTextures => {
-                    game_settings.connected_textures = !game_settings.connected_textures;
-                    local_config.connected_textures = game_settings.connected_textures;
+                    local_config.connected_textures = !local_config.connected_textures;
                     if let Some(ref mut reg) = texture_registry {
-                        reg.connected_textures = game_settings.connected_textures;
+                        reg.connected_textures = local_config.connected_textures;
                     }
                     if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.connected_textures = game_settings.connected_textures;
+                        mat.texture_registry.connected_textures = local_config.connected_textures;
                     }
                     if let Some(ref world) = world
                         && let Some(ref mut queues) = streaming_queues
@@ -2679,75 +2664,63 @@ fn handle_settings_buttons(
                     }
                 }
                 SettingsAction::DecMenuPause => {
-                    game_settings.menu_pause_mode = game_settings.menu_pause_mode.prev();
-                    local_config.menu_pause_mode = game_settings.menu_pause_mode;
+                    local_config.menu_pause_mode = local_config.menu_pause_mode.prev();
                 }
                 SettingsAction::IncMenuPause => {
-                    game_settings.menu_pause_mode = game_settings.menu_pause_mode.next();
-                    local_config.menu_pause_mode = game_settings.menu_pause_mode;
+                    local_config.menu_pause_mode = local_config.menu_pause_mode.next();
                 }
                 SettingsAction::ToggleMouseLockBorderless => {
-                    game_settings.mouse_lock_borderless = !game_settings.mouse_lock_borderless;
-                    local_config.mouse_lock_borderless = game_settings.mouse_lock_borderless;
+                    local_config.mouse_lock_borderless = !local_config.mouse_lock_borderless;
                 }
                 SettingsAction::DecAutoSave => {
                     let steps = [0u32, 5, 10, 15];
                     let idx = steps
                         .iter()
-                        .position(|&m| m == game_settings.auto_save_minutes)
+                        .position(|&m| m == local_config.auto_save_minutes)
                         .unwrap_or(2);
-                    game_settings.auto_save_minutes = steps[(idx + steps.len() - 1) % steps.len()];
-                    local_config.auto_save_minutes = game_settings.auto_save_minutes;
+                    local_config.auto_save_minutes = steps[(idx + steps.len() - 1) % steps.len()];
                 }
                 SettingsAction::IncAutoSave => {
                     let steps = [0u32, 5, 10, 15];
                     let idx = steps
                         .iter()
-                        .position(|&m| m == game_settings.auto_save_minutes)
+                        .position(|&m| m == local_config.auto_save_minutes)
                         .unwrap_or(2);
-                    game_settings.auto_save_minutes = steps[(idx + 1) % steps.len()];
-                    local_config.auto_save_minutes = game_settings.auto_save_minutes;
+                    local_config.auto_save_minutes = steps[(idx + 1) % steps.len()];
                 }
                 SettingsAction::DecCameraSmoothing => {
-                    game_settings.camera_smoothing =
-                        game_settings.camera_smoothing.saturating_sub(1);
-                    local_config.camera_smoothing = game_settings.camera_smoothing;
+                    local_config.camera_smoothing =
+                        local_config.camera_smoothing.saturating_sub(1);
                 }
                 SettingsAction::IncCameraSmoothing => {
-                    game_settings.camera_smoothing = (game_settings.camera_smoothing + 1).min(3);
-                    local_config.camera_smoothing = game_settings.camera_smoothing;
+                    local_config.camera_smoothing = (local_config.camera_smoothing + 1).min(3);
                 }
                 SettingsAction::DecThirdPersonDist => {
-                    game_settings.third_person_distance =
-                        (game_settings.third_person_distance - 0.5).clamp(2.5, 8.0);
-                    local_config.third_person_distance = game_settings.third_person_distance;
+                    local_config.third_person_distance =
+                        (local_config.third_person_distance - 0.5).clamp(2.5, 8.0);
                 }
                 SettingsAction::IncThirdPersonDist => {
-                    game_settings.third_person_distance =
-                        (game_settings.third_person_distance + 0.5).clamp(2.5, 8.0);
-                    local_config.third_person_distance = game_settings.third_person_distance;
+                    local_config.third_person_distance =
+                        (local_config.third_person_distance + 0.5).clamp(2.5, 8.0);
                 }
                 SettingsAction::ToggleThirdPersonShoulder => {
-                    game_settings.third_person_over_shoulder =
-                        !game_settings.third_person_over_shoulder;
                     local_config.third_person_over_shoulder =
-                        game_settings.third_person_over_shoulder;
+                        !local_config.third_person_over_shoulder;
                 }
                 SettingsAction::ToggleThirdPersonFreeOrbit => {
-                    game_settings.third_person_free_orbit = !game_settings.third_person_free_orbit;
-                    local_config.third_person_free_orbit = game_settings.third_person_free_orbit;
+                    local_config.third_person_free_orbit = !local_config.third_person_free_orbit;
                 }
                 SettingsAction::DecUiVol => {
-                    game_settings.ui_volume = (game_settings.ui_volume - 0.05).clamp(0.0, 1.0);
-                    local_config.ui_volume = game_settings.ui_volume;
+                    local_config.ui_volume = (local_config.ui_volume - 0.05).clamp(0.0, 1.0);
+                    audio_settings.ui_volume = local_config.ui_volume;
                 }
                 SettingsAction::IncUiVol => {
-                    game_settings.ui_volume = (game_settings.ui_volume + 0.05).clamp(0.0, 1.0);
-                    local_config.ui_volume = game_settings.ui_volume;
+                    local_config.ui_volume = (local_config.ui_volume + 0.05).clamp(0.0, 1.0);
+                    audio_settings.ui_volume = local_config.ui_volume;
                 }
                 SettingsAction::ToggleMuteUnfocus => {
-                    game_settings.mute_on_unfocus = !game_settings.mute_on_unfocus;
-                    local_config.mute_on_unfocus = game_settings.mute_on_unfocus;
+                    local_config.mute_on_unfocus = !local_config.mute_on_unfocus;
+                    audio_settings.mute_on_unfocus = local_config.mute_on_unfocus;
                 }
                 SettingsAction::DecFpsHud => {
                     local_config.fps_hud_mode = local_config.fps_hud_mode.prev();
@@ -2765,16 +2738,13 @@ fn handle_settings_buttons(
                     local_config.screenshot_mode = local_config.screenshot_mode.toggle();
                 }
                 SettingsAction::ToggleHighContrastCrosshair => {
-                    game_settings.high_contrast_crosshair = !game_settings.high_contrast_crosshair;
-                    local_config.high_contrast_crosshair = game_settings.high_contrast_crosshair;
+                    local_config.high_contrast_crosshair = !local_config.high_contrast_crosshair;
                 }
                 SettingsAction::ToggleDynamicCrosshair => {
-                    game_settings.dynamic_crosshair = !game_settings.dynamic_crosshair;
-                    local_config.dynamic_crosshair = game_settings.dynamic_crosshair;
+                    local_config.dynamic_crosshair = !local_config.dynamic_crosshair;
                 }
                 SettingsAction::ToggleMainHand => {
-                    game_settings.left_handed = !game_settings.left_handed;
-                    local_config.left_handed = game_settings.left_handed;
+                    local_config.left_handed = !local_config.left_handed;
                 }
                 SettingsAction::TogglePixelatedShadows => {
                     local_config.pixelated_shadows = !local_config.pixelated_shadows;
@@ -2817,17 +2787,6 @@ fn handle_settings_buttons(
                 local_config.lod_render_distance = chunk_settings.lod_render_distance;
                 local_config.simulation_distance = chunk_settings.simulation_distance;
                 local_config.mesh_upload_budget = chunk_settings.mesh_upload_budget;
-                local_config.fov_degrees = game_settings.fov_degrees;
-                local_config.fog_enabled = game_settings.fog_enabled;
-                local_config.atmospheric_fog_enabled = game_settings.atmospheric_fog_enabled;
-                local_config.view_bobbing = game_settings.view_bobbing;
-                local_config.leaf_culling = game_settings.leaf_culling;
-                local_config.vsync_enabled = game_settings.vsync_enabled;
-                local_config.dynamic_fps_enabled = game_settings.dynamic_fps_enabled;
-                local_config.dynamic_fov_enabled = game_settings.dynamic_fov_enabled;
-                local_config.menu_blur_intensity = game_settings.menu_blur_intensity;
-                local_config.background_dimming = game_settings.background_dimming;
-                local_config.screen_mode = game_settings.screen_mode.label().to_lowercase();
                 local_config.save_debounced();
             }
         }
@@ -2839,13 +2798,12 @@ fn handle_language_changed(
     mut commands: Commands,
     query: Query<Entity, With<SettingsMenuRoot>>,
     chunk_settings: Res<ChunkStreamingSettings>,
-    game_settings: Res<GameSettings>,
     local_config: Res<LocalConfig>,
     audio_settings: Res<AudioSettings>,
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
     app_font: Option<Res<AppFont>>,
-    asset_server: Res<AssetServer>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     menu_return_target: Res<MenuReturnTarget>,
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
 ) {
@@ -2858,14 +2816,13 @@ fn handle_language_changed(
     spawn_settings_menu(
         commands,
         chunk_settings,
-        game_settings,
         local_config,
         audio_settings,
         settings_tab,
         detail_open,
         loc,
         app_font,
-        asset_server,
+        kit,
         menu_return_target,
         monitor_query,
     );
@@ -2873,7 +2830,6 @@ fn handle_language_changed(
 
 fn update_settings_labels(
     chunk_settings: Res<ChunkStreamingSettings>,
-    game_settings: Res<GameSettings>,
     local_config: Res<LocalConfig>,
     loc: Res<Localization>,
     env_state: Option<Res<EnvironmentState>>,
@@ -2976,11 +2932,10 @@ fn update_settings_labels(
     >,
 ) {
     let chunk_changed = chunk_settings.is_changed();
-    let game_changed = game_settings.is_changed();
     let config_changed = local_config.is_changed();
     let env_changed = env_state.as_ref().is_some_and(|e| e.is_changed());
 
-    if !chunk_changed && !game_changed && !config_changed && !env_changed {
+    if !chunk_changed && !config_changed && !env_changed {
         return;
     }
 
@@ -3115,7 +3070,75 @@ fn update_settings_labels(
                     }
                 );
             } else if menu_pause.is_some() {
-                text.0 = format_menu_pause(game_settings.menu_pause_mode, &loc);
+                text.0 = format_menu_pause(local_config.menu_pause_mode, &loc);
+            } else if menu_blur.is_some() {
+                text.0 = format_blur(local_config.menu_blur_intensity, &loc);
+            } else if background_dimming.is_some() {
+                text.0 = format_dimming(local_config.background_dimming, &loc);
+            } else if screen_mode.is_some() {
+                text.0 = format_screen_mode(local_config.screen_mode_enum(), &loc);
+            } else if fov.is_some() {
+                text.0 = format!("{}°", local_config.fov_degrees as i32);
+            } else if dynamic_fov.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.fov_effects"),
+                    if local_config.dynamic_fov_enabled {
+                        loc.t("common.normal")
+                    } else {
+                        loc.t("common.reduced")
+                    }
+                );
+            } else if fog.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.fog"),
+                    if local_config.fog_enabled {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
+            } else if atmospheric_fog.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.atmospheric_fog"),
+                    if local_config.atmospheric_fog_enabled {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
+            } else if bobbing.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.view_bobbing"),
+                    if local_config.view_bobbing {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
+            } else if vsync.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.vsync"),
+                    if local_config.vsync_enabled {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
+            } else if dyn_fps.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.dynamic_fps"),
+                    if local_config.dynamic_fps_enabled {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
             } else if pixelated_shadows.is_some() {
                 text.0 = format!(
                     "{}: {}",
@@ -3191,77 +3214,6 @@ fn update_settings_labels(
                     "{}: {}",
                     loc.t("menu.settings.rain_puddles"),
                     if local_config.rain_puddles {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            }
-        }
-        if game_changed {
-            if menu_blur.is_some() {
-                text.0 = format_blur(game_settings.menu_blur_intensity, &loc);
-            } else if background_dimming.is_some() {
-                text.0 = format_dimming(game_settings.background_dimming, &loc);
-            } else if screen_mode.is_some() {
-                text.0 = format_screen_mode(game_settings.screen_mode, &loc);
-            } else if fov.is_some() {
-                text.0 = format!("{}°", game_settings.fov_degrees as i32);
-            } else if dynamic_fov.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.fov_effects"),
-                    if game_settings.dynamic_fov_enabled {
-                        loc.t("common.normal")
-                    } else {
-                        loc.t("common.reduced")
-                    }
-                );
-            } else if fog.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.fog"),
-                    if game_settings.fog_enabled {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            } else if atmospheric_fog.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.atmospheric_fog"),
-                    if game_settings.atmospheric_fog_enabled {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            } else if bobbing.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.view_bobbing"),
-                    if game_settings.view_bobbing {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            } else if vsync.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.vsync"),
-                    if game_settings.vsync_enabled {
-                        loc.t("common.enabled")
-                    } else {
-                        loc.t("common.disabled")
-                    }
-                );
-            } else if dyn_fps.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.dynamic_fps"),
-                    if game_settings.dynamic_fps_enabled {
                         loc.t("common.enabled")
                     } else {
                         loc.t("common.disabled")
@@ -3410,7 +3362,6 @@ fn update_settings_tab_view(
 }
 
 fn update_extended_settings_labels(
-    game_settings: Res<GameSettings>,
     local_config: Res<LocalConfig>,
     loc: Res<Localization>,
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
@@ -3460,12 +3411,13 @@ fn update_extended_settings_labels(
         )>,
     >,
 ) {
-    if !game_settings.is_changed() && !local_config.is_changed() && !loc.is_changed() {
+    if !local_config.is_changed() && !loc.is_changed() {
         return;
     }
 
     let primary_monitor = monitor_query.iter().next();
-    let is_borderless = game_settings.screen_mode == ScreenMode::BorderlessFullscreen;
+    let current_screen_mode = local_config.screen_mode_enum();
+    let is_borderless = current_screen_mode == ScreenMode::BorderlessFullscreen;
     for mut node in &mut borderless_row_q {
         node.display = if is_borderless {
             Display::Flex
@@ -3473,7 +3425,7 @@ fn update_extended_settings_labels(
             Display::None
         };
     }
-    let is_exclusive = game_settings.screen_mode == ScreenMode::ExclusiveFullscreen;
+    let is_exclusive = current_screen_mode == ScreenMode::ExclusiveFullscreen;
     for mut node in &mut fullscreen_res_row_q {
         node.display = if is_exclusive {
             Display::Flex
@@ -3506,7 +3458,7 @@ fn update_extended_settings_labels(
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.mouse_lock_borderless"),
-                if game_settings.mouse_lock_borderless {
+                if local_config.mouse_lock_borderless {
                     loc.t("common.enabled")
                 } else {
                     loc.t("common.disabled")
@@ -3514,21 +3466,21 @@ fn update_extended_settings_labels(
             );
         } else if fullscreen_res.is_some() {
             text.0 = format_fullscreen_resolution(
-                game_settings.fullscreen_resolution,
+                local_config.fullscreen_resolution,
                 primary_monitor,
                 &loc,
             );
         } else if auto_save.is_some() {
-            text.0 = format_auto_save(game_settings.auto_save_minutes, &loc);
+            text.0 = format_auto_save(local_config.auto_save_minutes, &loc);
         } else if cam_smooth.is_some() {
-            text.0 = format_camera_smoothing(game_settings.camera_smoothing, &loc);
+            text.0 = format_camera_smoothing(local_config.camera_smoothing, &loc);
         } else if tp_dist.is_some() {
-            text.0 = format!("{:.1}m", game_settings.third_person_distance);
+            text.0 = format!("{:.1}m", local_config.third_person_distance);
         } else if tp_shoulder.is_some() {
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.third_person_style"),
-                if game_settings.third_person_over_shoulder {
+                if local_config.third_person_over_shoulder {
                     loc.t("menu.settings.third_person_shoulder")
                 } else {
                     loc.t("menu.settings.third_person_centered")
@@ -3538,19 +3490,19 @@ fn update_extended_settings_labels(
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.third_person_free_orbit"),
-                if game_settings.third_person_free_orbit {
+                if local_config.third_person_free_orbit {
                     loc.t("common.enabled")
                 } else {
                     loc.t("common.disabled")
                 }
             );
         } else if ui_vol.is_some() {
-            text.0 = crate::core::config::format_volume(game_settings.ui_volume);
+            text.0 = crate::core::config::format_volume(local_config.ui_volume);
         } else if mute_unfocus.is_some() {
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.mute_on_unfocus"),
-                if game_settings.mute_on_unfocus {
+                if local_config.mute_on_unfocus {
                     loc.t("common.enabled")
                 } else {
                     loc.t("common.disabled")
@@ -3571,7 +3523,7 @@ fn update_extended_settings_labels(
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.high_contrast_crosshair"),
-                if game_settings.high_contrast_crosshair {
+                if local_config.high_contrast_crosshair {
                     loc.t("common.enabled")
                 } else {
                     loc.t("common.disabled")
@@ -3581,7 +3533,7 @@ fn update_extended_settings_labels(
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.dynamic_crosshair"),
-                if game_settings.dynamic_crosshair {
+                if local_config.dynamic_crosshair {
                     loc.t("common.enabled")
                 } else {
                     loc.t("common.disabled")
@@ -3591,7 +3543,7 @@ fn update_extended_settings_labels(
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.main_hand"),
-                if game_settings.left_handed {
+                if local_config.left_handed {
                     loc.t("menu.settings.hand_left")
                 } else {
                     loc.t("menu.settings.hand_right")
