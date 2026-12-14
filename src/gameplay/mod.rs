@@ -1,6 +1,7 @@
 pub mod consumables;
 pub mod crops;
 pub mod debug;
+pub mod drops;
 pub mod feedback;
 pub mod icon;
 pub mod interaction;

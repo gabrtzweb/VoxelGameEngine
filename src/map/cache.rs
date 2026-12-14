@@ -190,7 +190,7 @@ pub fn generate_lod_map_chunk(
 
     // 2. Stamp procedural tree canopies onto the LOD map tile (with 4-block overhang margin)
     const MARGIN: i32 = 4;
-    let lod_trees = crate::generation::trees::sample_lod_trees_in_region(
+    let lod_trees = crate::generation::features::sample_lod_trees_in_region(
         chunk_origin_x - MARGIN,
         chunk_origin_z - MARGIN,
         chunk_origin_x + chunk_size - 1 + MARGIN,

@@ -1,0 +1,452 @@
+use super::*;
+use bevy::{
+    picking::hover::Hovered, prelude::*, window::PrimaryWindow,
+};
+
+use crate::{
+    gameplay::BlockIcons,
+    player::hotbar::Hotbar,
+    player::inventory::PlayerInventory,
+    world::Voxel,
+};
+
+
+
+#[allow(clippy::type_complexity)]
+pub(super) fn sync_inventory_hotbar_icons(
+    hotbar: Res<Hotbar>,
+    player_inv: Res<PlayerInventory>,
+    icons: Res<BlockIcons>,
+    mut hotbar_icons: Query<(&InventoryHotbarSlotIcon, &mut ImageNode, &mut Visibility)>,
+    mut hotbar_counts: Query<
+        (&InventoryHotbarSlotCount, &mut Text),
+        (
+            Without<PlayerStorageSlotCount>,
+            Without<InventoryOffhandCount>,
+        ),
+    >,
+    mut storage_icons: Query<
+        (&PlayerStorageSlotIcon, &mut ImageNode, &mut Visibility),
+        Without<InventoryHotbarSlotIcon>,
+    >,
+    mut storage_counts: Query<
+        (&PlayerStorageSlotCount, &mut Text),
+        (
+            Without<InventoryHotbarSlotCount>,
+            Without<InventoryOffhandCount>,
+        ),
+    >,
+    mut offhand_counts: Query<
+        &mut Text,
+        (
+            With<InventoryOffhandCount>,
+            Without<InventoryHotbarSlotCount>,
+            Without<PlayerStorageSlotCount>,
+        ),
+    >,
+    mut offhand_icons: Query<
+        (&mut ImageNode, &mut Visibility),
+        (
+            With<InventoryOffhandIcon>,
+            Without<InventoryHotbarSlotIcon>,
+            Without<PlayerStorageSlotIcon>,
+        ),
+    >,
+    mut utility_icons: Query<
+        (&mut ImageNode, &mut Visibility),
+        (
+            With<InventoryUtilityIcon>,
+            Without<InventoryHotbarSlotIcon>,
+            Without<PlayerStorageSlotIcon>,
+            Without<InventoryOffhandIcon>,
+            Without<InventoryOffhandPlaceholder>,
+            Without<InventoryUtilityPlaceholder>,
+        ),
+    >,
+    (mut offhand_placeholders, mut utility_placeholders, mut accessory_icons, mut accessory_placeholders): (
+        Query<
+            &mut Visibility,
+            (
+                With<InventoryOffhandPlaceholder>,
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryIcon>,
+                Without<InventoryAccessoryPlaceholder>,
+            ),
+        >,
+        Query<
+            &mut Visibility,
+            (
+                With<InventoryUtilityPlaceholder>,
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+                Without<InventoryAccessoryIcon>,
+                Without<InventoryAccessoryPlaceholder>,
+            ),
+        >,
+        Query<
+            (&InventoryAccessoryIcon, &mut ImageNode, &mut Visibility),
+            (
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+                Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryPlaceholder>,
+            ),
+        >,
+        Query<
+            (&InventoryAccessoryPlaceholder, &mut Visibility),
+            (
+                Without<InventoryHotbarSlotIcon>,
+                Without<PlayerStorageSlotIcon>,
+                Without<InventoryOffhandIcon>,
+                Without<InventoryUtilityIcon>,
+                Without<InventoryOffhandPlaceholder>,
+                Without<InventoryUtilityPlaceholder>,
+                Without<InventoryAccessoryIcon>,
+            ),
+        >,
+    ),
+) {
+    if hotbar.is_changed() {
+        for (icon, mut img, mut vis) in &mut hotbar_icons {
+            if let Some(voxel) = hotbar.slots[icon.index] {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for (cnt_ui, mut txt) in &mut hotbar_counts {
+            let count = if hotbar.slots[cnt_ui.index].is_some() {
+                hotbar.counts[cnt_ui.index]
+            } else {
+                0
+            };
+            let next = if count > 1 {
+                format!("{}", count)
+            } else {
+                String::new()
+            };
+            if txt.0 != next {
+                txt.0 = next;
+            }
+        }
+    }
+
+    if player_inv.is_changed() {
+        for (icon, mut img, mut vis) in &mut storage_icons {
+            if let Some(voxel) = player_inv.slots.get(icon.slot_index).copied().flatten() {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for (cnt_ui, mut txt) in &mut storage_counts {
+            let count = if player_inv
+                .slots
+                .get(cnt_ui.slot_index)
+                .copied()
+                .flatten()
+                .is_some()
+            {
+                player_inv.counts[cnt_ui.slot_index]
+            } else {
+                0
+            };
+            let next = if count > 1 {
+                format!("{}", count)
+            } else {
+                String::new()
+            };
+            if txt.0 != next {
+                txt.0 = next;
+            }
+        }
+
+        for (mut img, mut vis) in &mut offhand_icons {
+            if let Some(voxel) = player_inv.offhand_slot {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for mut ph_vis in &mut offhand_placeholders {
+            *ph_vis = if player_inv.offhand_slot.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
+        for mut txt in &mut offhand_counts {
+            let cnt = if player_inv.offhand_slot.is_some() {
+                player_inv.offhand_count
+            } else {
+                0
+            };
+            let next = if cnt > 1 {
+                format!("{}", cnt)
+            } else {
+                String::new()
+            };
+            if txt.0 != next {
+                txt.0 = next;
+            }
+        }
+
+        for (mut img, mut vis) in &mut utility_icons {
+            if let Some(voxel) = player_inv.utility_slot {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for mut ph_vis in &mut utility_placeholders {
+            *ph_vis = if player_inv.utility_slot.is_some() {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
+        for (acc_icon, mut img, mut vis) in &mut accessory_icons {
+            let slot_voxel = match acc_icon.0 {
+                AccessorySlotKind::Necklace => player_inv.necklace_slot,
+                AccessorySlotKind::Ring => player_inv.ring_slot,
+            };
+            if let Some(voxel) = slot_voxel {
+                img.image = icons.get(voxel);
+                *vis = Visibility::Visible;
+            } else {
+                *vis = Visibility::Hidden;
+            }
+        }
+        for (acc_ph, mut vis) in &mut accessory_placeholders {
+            let occupied = match acc_ph.0 {
+                AccessorySlotKind::Necklace => player_inv.necklace_slot.is_some(),
+                AccessorySlotKind::Ring => player_inv.ring_slot.is_some(),
+            };
+            *vis = if occupied {
+                Visibility::Hidden
+            } else {
+                Visibility::Visible
+            };
+        }
+    }
+}
+
+pub(super) fn update_inventory_tooltip(
+    window_query: Query<&Window, With<PrimaryWindow>>,
+    hotbar: Res<Hotbar>,
+    player_inv: Res<PlayerInventory>,
+    storage_query: Query<(&Hovered, &PlayerStorageSlot)>,
+    hotbar_query: Query<(&Hovered, &InventoryHotbarSlot)>,
+    catalog_query: Query<(&Hovered, &InventoryCatalogSlot)>,
+    (offhand_query, utility_query, equip_slot_query): (
+        Query<&Hovered, With<InventoryOffhandSlot>>,
+        Query<&Hovered, With<InventoryUtilitySlot>>,
+        Query<(&Hovered, &InventoryEquipSlotTooltip)>,
+    ),
+    action_btn_query: Query<(&Hovered, &InventoryAction)>,
+    cat_tab_query: Query<(&Hovered, &CategoryTabButton)>,
+    toggle_tab_query: Query<&Hovered, With<InventoryToggleTabButton>>,
+    tab_state: Res<InventoryTab>,
+    ui_scale: Option<Res<bevy::ui::UiScale>>,
+    loc: Option<Res<crate::core::Localization>>,
+    mut tooltip_box: Query<(&mut Node, &mut Visibility), With<InventoryTooltipBox>>,
+    mut tooltip_text: Query<&mut Text, With<InventoryTooltipText>>,
+) {
+    let Ok((mut box_node, mut box_vis)) = tooltip_box.single_mut() else {
+        return;
+    };
+    let Ok(mut text) = tooltip_text.single_mut() else {
+        return;
+    };
+    let Ok(window) = window_query.single() else {
+        return;
+    };
+
+    let mut hovered_text: Option<String> = None;
+
+    let get_label = |v: Voxel| {
+        if let Some(ref l) = loc {
+            l.t_block(v).to_string()
+        } else {
+            v.label().to_string()
+        }
+    };
+
+    for (hovered, slot) in &storage_query {
+        if hovered.get() {
+            if let Some(voxel) = player_inv.slots.get(slot.slot_index).copied().flatten() {
+                hovered_text = Some(get_label(voxel));
+            }
+            break;
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, slot) in &hotbar_query {
+            if hovered.get() {
+                if let Some(voxel) = hotbar.slots.get(slot.index).copied().flatten() {
+                    hovered_text = Some(get_label(voxel));
+                }
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, slot) in &catalog_query {
+            if hovered.get() {
+                if let Some(voxel) = slot.voxel {
+                    hovered_text = Some(get_label(voxel));
+                }
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for hovered in &offhand_query {
+            if hovered.get() {
+                hovered_text = Some(if let Some(voxel) = player_inv.offhand_slot {
+                    get_label(voxel)
+                } else {
+                    loc.as_ref()
+                        .map_or("Off-Hand", |l| l.t("inventory.slot.offhand"))
+                        .to_string()
+                });
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for hovered in &utility_query {
+            if hovered.get() {
+                hovered_text = Some(if let Some(voxel) = player_inv.utility_slot {
+                    get_label(voxel)
+                } else {
+                    loc.as_ref()
+                        .map_or("Utility", |l| l.t("inventory.slot.utility"))
+                        .to_string()
+                });
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, slot_tip) in &equip_slot_query {
+            if hovered.get() {
+                let equipped = match slot_tip.loc_key {
+                    "inventory.slot.necklace" => player_inv.necklace_slot,
+                    "inventory.slot.ring" => player_inv.ring_slot,
+                    _ => None,
+                };
+                hovered_text = Some(if let Some(voxel) = equipped {
+                    get_label(voxel)
+                } else {
+                    loc.as_ref()
+                        .map_or(slot_tip.fallback, |l| l.t(slot_tip.loc_key))
+                        .to_string()
+                });
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, cat_btn) in &cat_tab_query {
+            if hovered.get() {
+                hovered_text = Some(if let Some(ref l) = loc {
+                    l.t(cat_btn.category.translation_key()).to_string()
+                } else {
+                    cat_btn.category.title().to_string()
+                });
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for hovered in &toggle_tab_query {
+            if hovered.get() {
+                let key = if *tab_state == InventoryTab::Player {
+                    "inventory.tab.creative"
+                } else {
+                    "inventory.tab.player"
+                };
+                let fallback = if *tab_state == InventoryTab::Player {
+                    "Creative Inventory"
+                } else {
+                    "Survival Inventory"
+                };
+                hovered_text = Some(loc.as_ref().map_or(fallback, |l| l.t(key)).to_string());
+                break;
+            }
+        }
+    }
+
+    if hovered_text.is_none() {
+        for (hovered, action) in &action_btn_query {
+            if hovered.get() {
+                hovered_text = Some(match action {
+                    InventoryAction::Sort => loc
+                        .as_ref()
+                        .map_or("Sort Alphabetically (A-Z)", |l| l.t("inventory.action.sort"))
+                        .to_string(),
+                    InventoryAction::Lock => loc
+                        .as_ref()
+                        .map_or("Lock Slots", |l| l.t("inventory.action.lock"))
+                        .to_string(),
+                    InventoryAction::TransferUp => loc
+                        .as_ref()
+                        .map_or("Deposit All to Container (Unavailable)", |l| {
+                            l.t("inventory.action.transfer_up")
+                        })
+                        .to_string(),
+                    InventoryAction::TransferDown => loc
+                        .as_ref()
+                        .map_or("Take All from Container (Unavailable)", |l| {
+                            l.t("inventory.action.transfer_down")
+                        })
+                        .to_string(),
+                });
+                break;
+            }
+        }
+    }
+
+    if let (Some(label), Some(cursor_pos)) = (hovered_text, window.cursor_position()) {
+        let scale = ui_scale.map_or(1.0, |s| s.0);
+        if text.0 != label {
+            text.0 = label;
+        }
+        let next_left = px((cursor_pos.x / scale) + 16.0);
+        let next_top = px((cursor_pos.y / scale) - 12.0);
+        if box_node.left != next_left {
+            box_node.left = next_left;
+        }
+        if box_node.top != next_top {
+            box_node.top = next_top;
+        }
+        if *box_vis != Visibility::Visible {
+            *box_vis = Visibility::Visible;
+        }
+    } else if *box_vis != Visibility::Hidden {
+        *box_vis = Visibility::Hidden;
+    }
+}
+

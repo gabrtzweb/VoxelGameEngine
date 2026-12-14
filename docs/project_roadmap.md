@@ -96,7 +96,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 | **10** | **[Quests, Objectives & Progression Engine](#phase-10-quests-objectives--progression-engine-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, XP/leveling, skill point spending, and rewards |
 | **11** | **[Subterranean World, Caves & Underground Biomes Refactor](#phase-11-subterranean-world-caves--underground-biomes-refactor-planned)** | **Planned** | Ground-up redesign of subterranean caverns, underground biomes, surface cave entrances, crystal geodes, speleothems, subterranean fluids, and depth-based ore progression (legacy caves removed; world below surface is currently 100% solid rock & ores) |
 | **12** | **[Dual-Mode World Architecture, Discovery & Weather](#phase-12-dual-mode-world-architecture-discovery--weather-completed)** | **Completed** | Dual-Mode (`Laboratory` radial `2,880×2,880` 26-biome atlas + infinite procedural `Sandbox` with random seeds, elevated lakes & stepped rivers), World Map Biome Overlay, async Laboratory Map Preload, HUD Biome Discovery Banner, and per-biome automatic weather rules *(legacy Adventure Mode archived externally to focus on Sandbox + Laboratory)* |
-| **13** | **[Lore, Worldbuilding & Regional Identity](#phase-13-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official world naming, continents/regions lore, named landmarks, ancient ruins, trade routes, and faction territories |
+| **13** | **[Architecture Audit, Codebase Cleanup & Modular Refactor](#phase-13-architecture-audit-codebase-cleanup--modular-refactor-completed)** | **Completed** | Dead code & legacy system removal (`Sandbox`, `PerformancePreset`, `GrassStyle`, `gui_scale`, FSR 1.0), lifecycle/persistence fixes (`fps_hud_mode`, `TimeFlow`, `MenuPauseMode::Never`, `SoundMaterial`), UI/HUD dirty-checking & hot-path optimization, `LocalConfig`/`CoreRuntimeBridge`/`VoxelEnginePlugins` + `dev-tools` flag, and full monolith modularization (`generation/features/`, `menu/inventory/`, `player/hud/`, `meshing/`, `entities/`, `environment/`, `gameplay/`, `map/`, `menu/`) |
 | **14** | **[Cross-System Revisions, Bug Fixes & Content Polish](#phase-14-cross-system-revisions-bug-fixes--content-polish-completed)** | **Completed** | Display/Fullscreen/Mouse-Lock fixes, Audio Mute-on-Unfocus & UI volume tuning, Movement input lock in all menus, `Crawl` keybind, Creative Inventory localized search & family sorting, 7-tab Journal Compendium, Free Cam (`F8`) vs Spectator (`F4`), Tracy optimization pass, and expanded item/block catalog (`913` active voxels) |
 | **15** | **[Visual Overhaul: Lighting, Skybox, Atmospheric Fog & Shaders](#phase-15-visual-overhaul--lighting-skybox-atmospheric-fog--shaders-completed)** | **Completed** | High-contrast lighting (warm sun vs cool ambient), `TonyMcMapface` tonemapping + `ColorGrading` vibrance & HDR Bloom tuning, 3-zone procedural Sky Dome, altitude-aware & per-biome `Atmospheric Fog` separate from `Chunk Border Fog`, sky-reflective Fresnel water with active organic foam/caustics/sun speculars, grass depth gradient + foliage SSS + procedural cloud shadows |
 | **16** | **[Water, Underwater & Multi-Liquid Visual Overhaul](#phase-16-water-underwater--multi-liquid-visual-overhaul-completed)** | **Completed** | Rain Puddles & pixel-art ripples on puddles and all liquids, 16×16 pixel-art projected underwater caustics, 3D world-anchored underwater god rays & depth-aware fog, universal 3D hollow-prism fluid splashes (`fluid_splash*.png`), animated surface fluid bubbles (`fluid_bubble*.png`), embers, underwater dust, night shooting stars, dedicated Sandstorm/Blizzard sprites, recolored violet-black Tar, fluid culling fixes, and bespoke physics & submersion visuals across all 9 engine liquids |
@@ -313,12 +313,18 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 13: Lore, Worldbuilding & Regional Identity (Planned)
+### Phase 13: Architecture Audit, Codebase Cleanup & Modular Refactor (Completed)
 
-- [ ] **Official World Naming & Geography Lore**:
-  - Replace generic placeholder names (Western/Central/Eastern Continents, Southern/Volcano Archipelagos, 12 Official Regions) with official lore names, history, and flavor descriptions across `assets/lang/en_us.json`, `assets/lang/pt_br.json`, World Map tooltips, Discovery Banners, and the Journal.
-- [ ] **Landmarks, Ruins & Cultural Identity**:
-  - Define named points of interest (POIs), ancient ruins, trade routes, faction territories, and regional storytelling hooks tied directly to the Adventure Mode continents and regions.
+- [x] **Dead Code Removal & Legacy System Cleanup**:
+  - Purged unused structs, resources, functions, obsolete shaders/modes (including infinite-seed Sandbox / PerformancePreset / GrassStyle / `gui_scale` / FSR 1.0 remnants, duplicate `simulation/crops.rs`, and coarse slab fallen logs), leaving a lean, warning-free codebase.
+- [x] **World Lifecycle, Input & Persistence Fixes (`src/menu/`, `src/core/`, `src/audio/`)**:
+  - Fixed world-return cleanup (diorama reload, queues/caches/lights reset), enforced `MenuPauseMode::Never` across settings, set default world spawn clock to `08:00` with `TimeFlow::Running` persisted cleanly, restored persistent `fps_hud_mode` initialization (`DebugHudSettings::from_mode`), and fixed `SoundMaterial::from_voxel` matching (`Voxel::GravelSandy`).
+- [x] **Hot-Path Allocation & Frame-Budget Optimization**:
+  - Replaced per-frame UI/HUD text reformatting and unconditional material/style writes with dirty-checked synchronization across menus, HUDs, audio ambience/weather loops (`<= 0.0001` pause), `fluid.rs` scratch reuse, and `lighting.rs` palette early-exits.
+- [x] **Shared Engine Infrastructure, Config Unification & Domain Decoupling (`src/core/`, `src/lib.rs`, `Cargo.toml`)**:
+  - Converted `DarkFantasyUiKit` into a `Resource`, unified text input (`src/menu/text_input.rs`), centralized clock/weather/pause helpers, migrated 53 hardcoded strings to `assets/lang/`, unified `FastRng` (`src/core/noise.rs`) and `UvBoxBuilder` (`src/meshing/box_builder.rs`), eliminated `GameSettings` in favor of `LocalConfig`, decoupled `src/core/` via `CoreRuntimeBridge` / `MainRenderCamera` / `LocalizedVoxel`, isolated footstep VFX via `FootstepVfxEvent`, assembled `VoxelEnginePlugins` (`PluginGroup`), and gated `bevy_egui` inspectors + `DevStatsPlugin` behind the default-on `dev-tools` Cargo feature flag.
+- [x] **Monolithic File Modularization & Module Renames**:
+  - Renamed and split misleading or oversized files into domain submodules across `src/generation/` (`trees.rs` → `features/`, `flora/`, `generator/`), `src/meshing/` (`shapes/fixtures/`, `shapes/helpers.rs`, `greedy/`, `lod/`, `pipeline/`), `src/player/` (`survival_hud.rs` → `hud/`, `model/`, `hotbar/`), `src/entities/` (`inspector.rs`, `rig/`, `skin/`), `src/environment/` (`particles/world_particles/`, `clouds/`), `src/gameplay/` (`interaction/`, `icon/`, `consumables/`, `drops.rs`), `src/map/world_map/`, and `src/menu/` (`creative_inventory.rs` → `inventory/`, `settings/`, `journal/`, `race_selection/`, `main_menu/`, `controls/`, `diorama/`, `skills/`).
 
 ---
 
@@ -400,7 +406,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 ### Phase 18: Crafting, Workbenches & Containers (Planned)
 
 - [ ] **Functional Pocket Crafting & Recipe Engine**:
-  - Power the Hytale-inspired 3×3 **Pocket Crafting** panel already built in `src/menu/creative_inventory.rs` (`Craft`, `x10`, `All`) with live ingredient checks, stack consumption, output placement, and unlockable recipe tiers.
+  - Power the Hytale-inspired 3×3 **Pocket Crafting** panel already built in `src/menu/inventory/` (`Craft`, `x10`, `All`) with live ingredient checks, stack consumption, output placement, and unlockable recipe tiers.
 - [ ] **Crafting Stations & Placeable Containers**:
   - Introduce interactive stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil) and placeable **Chests / Storage Containers** with dual-pane container UI activating the inventory's **Deposit All** and **Take All** transfer buttons.
 
@@ -408,7 +414,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ### Phase 19: Equipment, Armor, Farming & Consumables (In Progress)
 
-- [x] **Accessory Slots, Jewelry & Consumable Item Catalog (`src/player/inventory.rs`, `src/menu/creative_inventory.rs`, `assets/textures/items/`)**:
+- [x] **Accessory Slots, Jewelry & Consumable Item Catalog (`src/player/inventory.rs`, `src/menu/inventory/`, `assets/textures/items/`)**:
   - Activated the Character Panel **Utility** (`EquipQuiver`), **Ring**, and **Necklace** equipment slots with live icons, dynamic silhouette hiding, and tooltips, alongside 32 ingot-matched rings & necklaces (4 metal bases + 12 gem/crystal pairings each).
   - Added 66 pixel-art consumable & kitchen items (`CraftBowl`, `CraftGlassBottle`, 10 drinks, and 54 foods/dishes), `WildSweetBerries`/`WildBlueBerries` bushes, and survival leaf apple/stick drops.
 - [ ] **Armor, Stat Bonuses & Visual 3D Gear**:
@@ -436,11 +442,20 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Built crisp true-1x pixel-art modular assets: `banner_center_tile.png` + `banner_edge_left.png` / `banner_edge_right.png`, `panel_9slice.png` & `card_9slice.png`, horizontal/vertical silver-and-crimson dividers, crimson ribbon hover/active button frames, and non-stretching 5-piece modular tab underlines (`tab_underline_{left,line,center,right}.png`).
 - [x] **Main Menu, Character Creator & Expandable Banner Flow (`src/menu/main_menu.rs`, `src/menu/settings.rs`, `src/menu/controls.rs`, `src/menu/race_selection.rs`, `src/menu/screenshots.rs`)**:
   - Redesigned the Main Menu around a full-height Witcher-3 style torn-edge banner on top of a tightened diorama (`X: -45..=15`) with cascading **New Game**, **Settings**, **Controls**, and **Screenshots** views, fixed 3-slot persistent character selector (non-shifting layout when full), disabled dark-vision lighting shift while on the Main Menu, and updated Race Selection popup & card framing.
-- [x] **Gameplay HUD Overhaul (`src/player/survival_hud.rs`, `src/player/hotbar.rs`, `src/gameplay/target_hud.rs`, `src/map/minimap.rs`, `src/core/dev_stats.rs`)**:
+- [x] **Gameplay HUD Overhaul (`src/player/hud/`, `src/player/hotbar/`, `src/gameplay/target_hud.rs`, `src/map/minimap.rs`, `src/core/dev_stats.rs`)**:
   - Rebuilt the Survival & Creative HUD (visible in Creative without stat drain): framed 3D player portrait alongside Health / Mana / Stamina bars, reshaped Hotbar with tighter Dark Fantasy slots, integrated XP bar + diamond level badge, right-edge vertically centered Time+Day/Season, Weather & Biome readout, Target HUD powered by dedicated mob icons, delayed 3.5s Biome Discovery banner on world spawn, Creative calm passive wildlife, and `F3` cycling `FPS + ms → Compact → Full` synced with Settings.
-- [x] **In-Game Screens & Loading Screen Redesign (`src/menu/menu_bar.rs`, `src/menu/pause.rs`, `src/menu/skills.rs`, `src/menu/journal.rs`, `src/menu/quests.rs`, `src/menu/loading.rs`, `src/map/world_map.rs`)**:
+- [x] **In-Game Screens & Loading Screen Redesign (`src/menu/menu_bar.rs`, `src/menu/pause.rs`, `src/menu/skills/`, `src/menu/journal/`, `src/menu/quests.rs`, `src/menu/loading.rs`, `src/map/world_map/`)**:
   - Updated the top Menu Bar with dark banner backing, text-only tabs, non-stretching crimson underlines, fixed-width clock, and removed coins; cascaded Dark Fantasy banners across Pause, Settings, Controls, Skills, Journal, and Quests (with overhanging torn edges); applied right-docked torn-edge banner sidebar to World Map; redesigned the Loading screen card & tip box; and stripped Quest detail placeholders.
 - [x] **Sandbox / Infinite Procedural Mode Removal**:
   - Removed infinite random-seed **Sandbox** world generation and menu options so **Laboratory** remains as the inspection showcase while paving the way for the curated 3-continent **Adventure Mode**.
-- [ ] **Inventory & Creative Catalog Visual Rework (`src/menu/creative_inventory.rs`)**:
+- [ ] **Inventory & Creative Catalog Visual Rework (`src/menu/inventory/`)**:
   - Increased default inventory scale (`inventory_scale_factor`) and removed legacy rounded borders as step one; a dedicated full visual pass on the 9×4 storage, pocket crafting, equipment silhouettes, and creative catalog layout remains upcoming.
+
+---
+
+### Phase 2: Lore, Worldbuilding & Regional Identity (Planned)
+
+- [ ] **Official World Naming & Geography Lore**:
+  - Replace generic placeholder names (Western/Central/Eastern Continents, Southern/Volcano Archipelagos, 12 Official Regions) with official lore names, history, and flavor descriptions across `assets/lang/en_us.json`, `assets/lang/pt_br.json`, World Map tooltips, Discovery Banners, and the Journal.
+- [ ] **Landmarks, Ruins & Cultural Identity**:
+  - Define named points of interest (POIs), ancient ruins, trade routes, faction territories, and regional storytelling hooks tied directly to the Adventure Mode continents and regions.

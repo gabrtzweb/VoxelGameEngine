@@ -1,5 +1,6 @@
 use voxel_game_engine::core::{
-    AntiAliasingMode, CloudQuality, LocalConfig, ShadowQuality, TargetFpsLimit,
+    AntiAliasingMode, CloudQuality, DebugHudMode, DebugHudSettings, LocalConfig, ShadowQuality,
+    TargetFpsLimit,
 };
 
 #[test]
@@ -173,4 +174,15 @@ fn test_render_scale_ui_camera_properties() {
         ClearColorConfig::None => {}
         _ => panic!("UI Camera must have ClearColorConfig::None to preserve 3D render"),
     }
+}
+
+#[test]
+fn test_debug_hud_settings_from_mode() {
+    let fps_only = DebugHudSettings::from_mode(DebugHudMode::FpsOnly);
+    assert_eq!(fps_only.mode, DebugHudMode::FpsOnly);
+    assert_eq!(fps_only.prev_mode, DebugHudMode::FpsOnly);
+
+    let hidden = DebugHudSettings::from_mode(DebugHudMode::Hidden);
+    assert_eq!(hidden.mode, DebugHudMode::Hidden);
+    assert_eq!(hidden.prev_mode, DebugHudMode::Minimal);
 }

@@ -1,5 +1,7 @@
 pub mod ai;
 pub mod combat;
+#[cfg(feature = "dev-tools")]
+pub mod inspector;
 pub mod physics;
 pub mod rig;
 pub mod skin;
@@ -39,6 +41,6 @@ impl Plugin for EntitiesPlugin {
                     .chain(),
             );
         #[cfg(feature = "dev-tools")]
-        spawner::register_entities_inspector(app);
+        inspector::register_entities_inspector(app);
     }
 }

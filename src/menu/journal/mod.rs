@@ -1,0 +1,737 @@
+pub mod interactions;
+pub mod ui;
+use interactions::*;
+use ui::*;
+use std::collections::HashSet;
+
+use bevy::{
+    picking::hover::Hovered,
+    prelude::*,
+    ui_widgets::Button,
+};
+
+use crate::{
+    core::text_shadow_default,
+    gameplay::{
+        feedback::{BlockBreakEvent, BlockPlaceEvent},
+        item_drops::SpawnItemDropEvent,
+    },
+    generation::BiomeType,
+    player::{Player, PlayerEnvironmentStatus, PlayerInventory, PlayerMotion, hotbar::Hotbar},
+    world::{Voxel, WorldSession},
+};
+
+use super::{
+    MenuState,
+    inventory::CreativeCategory,
+    theme::{
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette,
+        spawn_fantasy_ribbon_bg,
+    },
+};
+
+
+#[derive(Resource, Default)]
+pub struct JournalProgress {
+    pub time_played_secs: f32,
+    pub blocks_placed: u64,
+    pub blocks_broken: u64,
+    pub ores_mined: u64,
+    pub timber_chopped: u64,
+    pub crops_harvested: u64,
+    pub items_dropped: u64,
+    pub distance_traveled: f32,
+    pub distance_swum: f32,
+    pub jumps_performed: u64,
+    pub deaths: u64,
+    pub damage_taken: f32,
+    pub max_altitude: Option<i32>,
+    pub min_altitude: Option<i32>,
+    pub(super) was_grounded: bool,
+    pub(super) last_player_pos: Option<Vec3>,
+    pub discovered_biomes: HashSet<BiomeType>,
+    pub discovered_voxels: HashSet<Voxel>,
+    pub discovered_mobs: HashSet<String>,
+}
+
+impl JournalProgress {
+    pub(super) fn record_voxel(&mut self, voxel: Voxel) {
+        if voxel != Voxel::Air {
+            self.discovered_voxels.insert(voxel);
+        }
+    }
+
+    pub fn record_mob(&mut self, mob_id: &str) {
+        if !self.discovered_mobs.contains(mob_id) {
+            self.discovered_mobs.insert(mob_id.to_string());
+        }
+    }
+}
+
+#[derive(Resource, Default)]
+pub struct BiomeDiscoveryBannerState {
+    pub active: Option<(BiomeType, f32)>,
+    pub pending: Option<BiomeType>,
+}
+
+#[derive(Component)]
+pub(super) struct BiomeDiscoveryBannerRoot;
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct BiomeDiscoveryBannerDivider;
+
+#[derive(Component)]
+pub(super) struct BiomeDiscoveryBannerEyebrow;
+
+#[derive(Component)]
+pub(super) struct BiomeDiscoveryBannerTitle;
+
+#[derive(Component)]
+pub(super) struct BiomeDiscoveryBannerCount;
+
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum JournalTab {
+    #[default]
+    Biomes,
+    Bestiary,
+    Flora,
+    Agriculture,
+    Blocks,
+    Decorations,
+    Items,
+    Statistics,
+}
+
+impl JournalTab {
+    pub(super) const COMPENDIUM_TABS: [Self; 7] = [
+        Self::Biomes,
+        Self::Bestiary,
+        Self::Flora,
+        Self::Agriculture,
+        Self::Blocks,
+        Self::Decorations,
+        Self::Items,
+    ];
+
+    pub(super) fn loc_key(self) -> &'static str {
+        match self {
+            Self::Biomes => "journal.tab.biomes",
+            Self::Bestiary => "journal.tab.bestiary",
+            Self::Flora => "journal.tab.flora",
+            Self::Agriculture => "journal.tab.agriculture",
+            Self::Blocks => "journal.tab.blocks",
+            Self::Decorations => "journal.tab.decorations",
+            Self::Items => "journal.tab.items",
+            Self::Statistics => "journal.tab.statistics",
+        }
+    }
+
+    pub(super) fn fallback_label(self) -> &'static str {
+        match self {
+            Self::Biomes => "Biomes & Regions",
+            Self::Bestiary => "Bestiary & Races",
+            Self::Flora => "Flora & Nature",
+            Self::Agriculture => "Food & Agriculture",
+            Self::Blocks => "Blocks & Minerals",
+            Self::Decorations => "Decorations & Utility",
+            Self::Items => "Items & Equipment",
+            Self::Statistics => "Statistics",
+        }
+    }
+}
+
+pub(super) const BIOME_CATEGORY_ORDER: [&str; 9] = [
+    "journal.biome_cat.oceans",
+    "journal.biome_cat.coasts",
+    "journal.biome_cat.temperate",
+    "journal.biome_cat.wetlands",
+    "journal.biome_cat.tropical",
+    "journal.biome_cat.arid",
+    "journal.biome_cat.mountains",
+    "journal.biome_cat.cold",
+    "journal.biome_cat.volcanic",
+];
+
+#[derive(Component)]
+pub(super) struct JournalMenuRoot;
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalNavButton(pub(super) JournalTab);
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalSection(pub(super) JournalTab);
+
+#[derive(Component)]
+pub(super) struct JournalSeasonText;
+
+#[derive(Component)]
+pub(super) struct JournalDayText;
+
+#[derive(Component)]
+pub(super) struct JournalTimeText;
+
+#[derive(Component)]
+pub(super) struct JournalTimeIcon;
+
+#[derive(Component)]
+pub(super) struct JournalWeatherText;
+
+#[derive(Component)]
+pub(super) struct JournalWeatherIcon;
+
+#[derive(Component)]
+pub(super) struct JournalScrollArea;
+
+#[derive(Component)]
+pub(super) struct JournalScrollbarTrack;
+
+#[derive(Component)]
+pub(super) struct JournalScrollbarThumb;
+
+#[derive(Component)]
+pub(super) struct CompendiumExpandCard {
+    pub(super) desc_entity: Entity,
+    pub(super) indicator_entity: Entity,
+}
+
+#[derive(Component)]
+pub(super) struct CompendiumExpandDesc;
+
+#[derive(Component)]
+pub(super) struct CompendiumExpandIndicator;
+
+#[derive(Resource, Default)]
+pub struct JournalSearchQuery {
+    pub query: String,
+    pub is_focused: bool,
+}
+
+#[derive(Component)]
+pub(super) struct JournalSearchBox(pub(super) JournalTab);
+
+#[derive(Component)]
+pub(super) struct JournalSearchText(pub(super) JournalTab);
+
+#[derive(Component)]
+pub(super) struct JournalCategoryContainer(pub(super) JournalTab);
+
+#[derive(Component)]
+pub(super) struct JournalSearchableCard {
+    pub(super) tab: JournalTab,
+    pub(super) norm_name: String,
+    pub(super) cat_entity: Entity,
+}
+
+pub(super) const SUBTLE_EXPAND_COLOR: Color = Color::srgba(0.62, 0.66, 0.74, 0.28);
+
+pub(super) fn normalize_journal_search(s: &str) -> String {
+    s.chars()
+        .flat_map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => ['a', '\0'],
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => ['e', '\0'],
+            'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => ['i', '\0'],
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => ['o', '\0'],
+            'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => ['u', '\0'],
+            'ç' | 'Ç' => ['c', '\0'],
+            'ñ' | 'Ñ' => ['n', '\0'],
+            other => [other.to_ascii_lowercase(), '\0'],
+        })
+        .filter(|&c| c != '\0')
+        .collect()
+}
+
+pub(super) fn spawn_journal_search_bar(
+    parent: &mut ChildSpawnerCommands,
+    tab: JournalTab,
+    placeholder: &str,
+    make_font: &impl Fn(f32) -> TextFont,
+) {
+    parent
+        .spawn((
+            Button,
+            Hovered::default(),
+            JournalSearchBox(tab),
+            Node {
+                width: px(320.0),
+                height: px(34.0),
+                padding: UiRect::axes(px(12.0), px(0.0)),
+                border: UiRect::all(px(1.5)),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.85)),
+            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+        ))
+        .with_children(|box_node| {
+            box_node.spawn((
+                JournalSearchText(tab),
+                Text::new(placeholder.to_string()),
+                make_font(12.5),
+                TextColor(Color::srgba(0.60, 0.64, 0.72, 0.60)),
+            ));
+        });
+}
+
+#[derive(Resource, Default)]
+pub(super) struct JournalScrollDrag {
+    pub(super) dragging: bool,
+}
+
+pub struct JournalMenuPlugin;
+
+impl Plugin for JournalMenuPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<JournalTab>()
+            .init_resource::<JournalProgress>()
+            .init_resource::<JournalScrollDrag>()
+            .init_resource::<JournalSearchQuery>()
+            .init_resource::<BiomeDiscoveryBannerState>()
+            .add_observer(on_journal_block_break)
+            .add_observer(on_journal_block_place)
+            .add_observer(on_journal_item_drop)
+            .add_systems(OnEnter(MenuState::Journal), spawn_journal_menu)
+            .add_systems(OnExit(MenuState::Journal), despawn_journal_menu)
+            .add_systems(Update, (track_journal_progress, update_biome_discovery_banner))
+            .add_systems(
+                Update,
+                (
+                    handle_journal_nav_clicks,
+                    update_journal_tab_view,
+                    handle_journal_search_input,
+                    apply_journal_search_filter,
+                    handle_journal_scroll_and_scrollbar,
+                    handle_compendium_card_expand,
+                    update_journal_almanac,
+                )
+                    .run_if(in_state(MenuState::Journal)),
+            );
+    }
+}
+
+pub(super) fn on_journal_block_break(trigger: On<BlockBreakEvent>, mut progress: ResMut<JournalProgress>) {
+    let voxel = trigger.event().voxel;
+    if voxel == Voxel::Air {
+        return;
+    }
+    progress.blocks_broken += 1;
+    progress.record_voxel(voxel);
+    if CreativeCategory::Ores.matches(voxel) {
+        progress.ores_mined += 1;
+    }
+    if CreativeCategory::Trees.matches(voxel) {
+        progress.timber_chopped += 1;
+    }
+    if CreativeCategory::Vegetation.matches(voxel) {
+        progress.crops_harvested += 1;
+    }
+}
+
+pub(super) fn on_journal_block_place(trigger: On<BlockPlaceEvent>, mut progress: ResMut<JournalProgress>) {
+    let voxel = trigger.event().voxel;
+    if voxel == Voxel::Air {
+        return;
+    }
+    progress.blocks_placed += 1;
+    progress.record_voxel(voxel);
+}
+
+pub(super) fn on_journal_item_drop(trigger: On<SpawnItemDropEvent>, mut progress: ResMut<JournalProgress>) {
+    let voxel = trigger.event().voxel;
+    if voxel == Voxel::Air || voxel.is_fluid() {
+        return;
+    }
+    progress.items_dropped += 1;
+    progress.record_voxel(voxel);
+}
+
+pub(super) fn track_journal_progress(
+    time: Res<Time>,
+    world_session: Option<Res<WorldSession>>,
+    menu_state: Option<Res<State<MenuState>>>,
+    player_q: Query<(&Transform, &PlayerMotion), With<Player>>,
+    env_status: Option<Res<PlayerEnvironmentStatus>>,
+    hotbar: Option<Res<Hotbar>>,
+    inventory: Option<Res<PlayerInventory>>,
+    mut progress: ResMut<JournalProgress>,
+    mut banner: ResMut<BiomeDiscoveryBannerState>,
+) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active) {
+        progress.last_player_pos = None;
+        banner.active = None;
+        banner.pending = None;
+        return;
+    }
+    if menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != MenuState::None)
+    {
+        return;
+    }
+
+    progress.time_played_secs += time.delta_secs();
+
+    let in_water = env_status.as_ref().is_some_and(|e| e.submersion > 0.25);
+
+    if let Ok((tf, motion)) = player_q.single() {
+        let pos = tf.translation;
+        let y_int = pos.y.round() as i32;
+        progress.max_altitude = Some(progress.max_altitude.map_or(y_int, |m| m.max(y_int)));
+        progress.min_altitude = Some(progress.min_altitude.map_or(y_int, |m| m.min(y_int)));
+
+        if progress.was_grounded && !motion.grounded && !motion.flying && motion.velocity.y > 2.0 {
+            progress.jumps_performed += 1;
+        }
+        progress.was_grounded = motion.grounded;
+
+        if let Some(prev) = progress.last_player_pos {
+            let delta = Vec2::new(pos.x - prev.x, pos.z - prev.z).length();
+            if delta > 0.001 && delta < 10.0 {
+                if in_water {
+                    progress.distance_swum += delta;
+                } else {
+                    progress.distance_traveled += delta;
+                }
+            }
+        }
+        progress.last_player_pos = Some(pos);
+    }
+
+    if let Some(env) = env_status
+        && progress.discovered_biomes.insert(env.current_biome)
+    {
+        if banner.active.is_some() {
+            banner.pending = Some(env.current_biome);
+        } else {
+            banner.active = Some((env.current_biome, 0.0));
+        }
+    }
+
+    if let Some(hb) = hotbar
+        && (hb.is_changed() || progress.discovered_voxels.is_empty())
+    {
+        for voxel in hb.slots.into_iter().flatten() {
+            progress.record_voxel(voxel);
+        }
+    }
+
+    if let Some(inv) = inventory
+        && inv.is_changed()
+    {
+        for voxel in inv.slots.into_iter().flatten() {
+            progress.record_voxel(voxel);
+        }
+        if let Some(v) = inv.offhand_slot {
+            progress.record_voxel(v);
+        }
+        if let Some(v) = inv.utility_slot {
+            progress.record_voxel(v);
+        }
+    }
+}
+
+pub(super) fn format_duration(secs: f32) -> String {
+    let total = secs as u64;
+    let hours = total / 3600;
+    let mins = (total % 3600) / 60;
+    let rem_secs = total % 60;
+    if hours > 0 {
+        format!("{hours:02}h {mins:02}m")
+    } else if mins > 0 {
+        format!("{mins}m {rem_secs:02}s")
+    } else {
+        format!("{rem_secs}s")
+    }
+}
+
+pub(super) fn voxel_matches_journal_tab(tab: JournalTab, voxel: Voxel) -> bool {
+    voxel_journal_subcategory(tab, voxel).is_some()
+}
+
+pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
+    let id = voxel.id();
+    let tex = voxel.texture_name().unwrap_or("");
+
+    // 1. Food & Agriculture (seeds, drinks, foods/ingredients, wild crops)
+    if id.ends_with("_seeds") {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.seeds"));
+    }
+    if id.starts_with("drink_") {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.drinks"));
+    }
+    if id.starts_with("food_")
+        || matches!(
+            voxel,
+            Voxel::ItemWheat
+                | Voxel::ItemBarley
+                | Voxel::ItemRice
+                | Voxel::ItemCarrot
+                | Voxel::ItemPotato
+                | Voxel::ItemBeetroot
+                | Voxel::ItemOnion
+                | Voxel::ItemGarlicBulb
+                | Voxel::ItemCabbage
+                | Voxel::ItemLettuce
+                | Voxel::ItemTomato
+                | Voxel::ItemMelonSlice
+                | Voxel::ItemPumpkinSlice
+                | Voxel::ItemSugar
+                | Voxel::ItemCocoaBeans
+                | Voxel::ItemCoconut
+        )
+    {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.foods"));
+    }
+    if id.starts_with("wild_")
+        || matches!(
+            voxel,
+            Voxel::MelonBlock
+                | Voxel::PumpkinBlock
+                | Voxel::ItemSugarCane
+                | Voxel::DropRicePanicle
+        )
+    {
+        return Some((JournalTab::Agriculture, "journal.agri_cat.crops"));
+    }
+
+    // 2. Items & Equipment (pure items: tools, buckets, jewelry, gear, craft materials, world drops)
+    if id.starts_with("tool_") {
+        return Some((JournalTab::Items, "journal.items_cat.tools"));
+    }
+    if voxel.is_ring() {
+        return Some((JournalTab::Items, "journal.items_cat.jewelry"));
+    }
+    if id.starts_with("equip_") {
+        return Some((JournalTab::Items, "journal.items_cat.accessories"));
+    }
+    if id.starts_with("craft_")
+        || matches!(
+            voxel,
+            Voxel::ItemFlintShard | Voxel::ItemPlantString | Voxel::ItemBoneMeal
+        )
+    {
+        return Some((JournalTab::Items, "journal.items_cat.crafting"));
+    }
+    if id.starts_with("drop_") || matches!(voxel, Voxel::ItemPlantFiber | Voxel::ItemStick) {
+        return Some((JournalTab::Items, "journal.items_cat.drops"));
+    }
+
+    // 3. Decorations & Utility (lighting, fire, containers, crafted building blocks)
+    if tex.starts_with("emit_")
+        || matches!(
+            voxel,
+            Voxel::Campfire | Voxel::CampfireUnlit | Voxel::Candle | Voxel::CandleLit | Voxel::ElementFire
+        )
+    {
+        return Some((JournalTab::Decorations, "journal.deco_cat.lighting"));
+    }
+    if tex.starts_with("util_") {
+        return Some((JournalTab::Decorations, "journal.deco_cat.storage"));
+    }
+    if tex.starts_with("deco_") && !id.starts_with("path_") {
+        return Some((JournalTab::Decorations, "journal.deco_cat.building"));
+    }
+
+    // 4. Blocks & Minerals (ice & liquids, ores/gems/crystals, timber, soils, rocks)
+    if tex.starts_with("frost_") || tex.starts_with("liquid_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.liquids"));
+    }
+    if id.starts_with("ore_") || id.starts_with("gem_") || id.starts_with("crystal_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.ores"));
+    }
+    if tex.starts_with("tree_") || id == "stick_pile" {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.timber"));
+    }
+    if (tex.starts_with("soil_") && !id.ends_with("_burrow")) || id.starts_with("path_") {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.soils"));
+    }
+    if tex.starts_with("rock_")
+        || tex.starts_with("cave_")
+        || id.starts_with("pebble_")
+        || id.starts_with("dripstone_")
+        || id.starts_with("speleothem_")
+        || id.starts_with("fossil_")
+    {
+        return Some((JournalTab::Blocks, "journal.blocks_cat.rocks"));
+    }
+
+    // 5. Flora & Nature (organics, mushrooms, aquatic flora, wild vegetation & flowers)
+    if tex.starts_with("bio_")
+        || tex.starts_with("organic_")
+        || tex.starts_with("nest_")
+        || id.ends_with("_burrow")
+    {
+        return Some((JournalTab::Flora, "journal.flora_cat.organics"));
+    }
+    if tex.starts_with("fungi_") || id.contains("fungi") || id.contains("mushroom") {
+        return Some((JournalTab::Flora, "journal.flora_cat.mushrooms"));
+    }
+    if tex.starts_with("aqua_")
+        || id.contains("coral")
+        || id.contains("kelp")
+        || id.contains("seagrass")
+        || id.contains("algae")
+    {
+        return Some((JournalTab::Flora, "journal.flora_cat.aquatic"));
+    }
+    if tex.starts_with("vege_") || tex.starts_with("flower_") || id.starts_with("moss_") {
+        return Some((JournalTab::Flora, "journal.flora_cat.plants"));
+    }
+
+    None
+}
+
+pub(super) fn voxel_journal_subcategory(tab: JournalTab, voxel: Voxel) -> Option<&'static str> {
+    classify_journal_voxel(voxel).and_then(|(t, sub)| (t == tab).then_some(sub))
+}
+
+pub(super) fn journal_subcategories_for(tab: JournalTab) -> &'static [(&'static str, &'static str)] {
+    match tab {
+        JournalTab::Flora => &[
+            ("journal.flora_cat.plants", "Wild Flora & Flowers"),
+            ("journal.flora_cat.mushrooms", "Fungi & Mushrooms"),
+            ("journal.flora_cat.aquatic", "Aquatic Flora & Corals"),
+            ("journal.flora_cat.organics", "Organics & Nests"),
+        ],
+        JournalTab::Agriculture => &[
+            ("journal.agri_cat.crops", "Crops & Wild Plants"),
+            ("journal.agri_cat.seeds", "Seeds"),
+            ("journal.agri_cat.foods", "Food & Ingredients"),
+            ("journal.agri_cat.drinks", "Drinks"),
+        ],
+        JournalTab::Blocks => &[
+            ("journal.blocks_cat.rocks", "Rocks & Stone"),
+            ("journal.blocks_cat.soils", "Soils & Sands"),
+            ("journal.blocks_cat.ores", "Ores, Gems & Crystals"),
+            ("journal.blocks_cat.timber", "Logs & Timber"),
+            ("journal.blocks_cat.liquids", "Ice & Liquids"),
+        ],
+        JournalTab::Decorations => &[
+            ("journal.deco_cat.lighting", "Lighting & Fire"),
+            ("journal.deco_cat.storage", "Storage & Utility"),
+            ("journal.deco_cat.building", "Building & Decorations"),
+        ],
+        JournalTab::Items => &[
+            ("journal.items_cat.tools", "Tools & Buckets"),
+            ("journal.items_cat.jewelry", "Rings & Necklaces"),
+            ("journal.items_cat.accessories", "Accessories & Gear"),
+            ("journal.items_cat.crafting", "Crafting Materials"),
+            ("journal.items_cat.drops", "World & Creature Drops"),
+        ],
+        _ => &[],
+    }
+}
+
+pub(super) fn format_distance(meters: f32) -> String {
+    if meters >= 1000.0 {
+        format!("{:.2} km", meters / 1000.0)
+    } else {
+        format!("{} m", meters.round() as u64)
+    }
+}
+
+pub(super) fn season_loc_key(day_num: u32) -> &'static str {
+    match (day_num.saturating_sub(1) / 30) % 4 {
+        0 => "journal.season.spring",
+        1 => "journal.season.summer",
+        2 => "journal.season.autumn",
+        _ => "journal.season.winter",
+    }
+}
+
+pub(super) fn weather_loc_key(weather_debug: &str) -> &'static str {
+    match weather_debug {
+        "Rain" => "journal.weather.rain",
+        "HeavyRain" => "journal.weather.heavy_rain",
+        "Thunderstorm" => "journal.weather.thunderstorm",
+        "Snow" => "journal.weather.snow",
+        "Blizzard" => "journal.weather.blizzard",
+        "DustStorm" => "journal.weather.dust_storm",
+        _ => "journal.weather.clear",
+    }
+}
+
+pub(super) fn spawn_nav_item(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+    tab: JournalTab,
+    is_active: bool,
+    label: &str,
+    font: TextFont,
+    arrow_font: TextFont,
+) {
+    parent
+        .spawn((
+            Button,
+            Hovered::default(),
+            JournalNavButton(tab),
+            FantasyButtonStyle {
+                idle_tex: None,
+                hover_tex: kit.hover_frame.clone(),
+                active: is_active,
+                idle_text: palette::TEXT_PRIMARY,
+                hover_text: palette::TEXT_SILVER_BRIGHT,
+                pressed_text: palette::TEXT_ACCENT,
+            },
+            Node {
+                position_type: PositionType::Relative,
+                width: px(palette::DRAWER_COL1_WIDTH - 28.0),
+                height: px(44.0),
+                margin: UiRect::horizontal(px(14.0)),
+                padding: UiRect::horizontal(px(16.0)),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
+                ..default()
+            },
+            ZIndex(2),
+        ))
+        .with_children(|btn| {
+            spawn_fantasy_ribbon_bg(
+                btn,
+                kit.hover_frame.clone(),
+                BorderRect::axes(24.0, 12.0),
+                Color::WHITE,
+                is_active,
+            );
+
+            btn.spawn((
+                bevy::picking::Pickable::IGNORE,
+                FantasyButtonText,
+                Text::new(label),
+                font,
+                TextColor(if is_active {
+                    palette::TEXT_SILVER_BRIGHT
+                } else {
+                    palette::TEXT_PRIMARY
+                }),
+                text_shadow_default(),
+                ZIndex(2),
+            ));
+
+            btn.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Text::new(">"),
+                arrow_font,
+                TextColor(palette::TEXT_MUTED),
+                ZIndex(2),
+            ));
+        });
+}
+
+
+pub(super) fn despawn_journal_menu(
+    mut commands: Commands,
+    query: Query<Entity, With<JournalMenuRoot>>,
+    mut search: ResMut<JournalSearchQuery>,
+) {
+    search.query.clear();
+    search.is_focused = false;
+    for entity in &query {
+        commands.entity(entity).despawn();
+    }
+}
+
+

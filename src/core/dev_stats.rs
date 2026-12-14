@@ -57,14 +57,20 @@ pub struct DebugHudSettings {
 
 impl Default for DebugHudSettings {
     fn default() -> Self {
-        Self {
-            mode: DebugHudMode::Minimal,
-            prev_mode: DebugHudMode::Minimal,
-        }
+        Self::from_mode(DebugHudMode::Minimal)
     }
 }
 
 impl DebugHudSettings {
+    pub fn from_mode(mode: DebugHudMode) -> Self {
+        let prev_mode = if mode == DebugHudMode::Hidden {
+            DebugHudMode::Minimal
+        } else {
+            mode
+        };
+        Self { mode, prev_mode }
+    }
+
     pub fn toggle_mode(&mut self) {
         match self.mode {
             DebugHudMode::FpsOnly => {
@@ -113,7 +119,12 @@ pub struct DevStatsPlugin;
 #[cfg(feature = "dev-tools")]
 impl Plugin for DevStatsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<DebugHudSettings>()
+        let initial_mode = app
+            .world()
+            .get_resource::<super::LocalConfig>()
+            .map_or(DebugHudMode::Minimal, |cfg| cfg.fps_hud_mode);
+
+        app.insert_resource(DebugHudSettings::from_mode(initial_mode))
             .add_systems(Startup, spawn_dev_stats)
             .add_systems(Update, (handle_debug_hud_input, update_dev_stats).chain());
     }

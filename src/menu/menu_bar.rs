@@ -5,7 +5,7 @@ use crate::{
         AppFont, ControlSettings, DynamicInputPrompt, InputAction, InputPromptAtlas,
         spawn_input_prompt, text_shadow_default,
     },
-    menu::creative_inventory::CreativeSearchQuery,
+    menu::inventory::CreativeSearchQuery,
 };
 
 use super::{MenuReturnTarget, MenuState, theme::palette};

@@ -41,7 +41,11 @@ struct DevToolsPlugin;
 #[cfg(not(feature = "dev-tools"))]
 impl Plugin for DevToolsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<core::DebugHudSettings>();
+        let initial_mode = app
+            .world()
+            .get_resource::<core::LocalConfig>()
+            .map_or(core::DebugHudMode::Minimal, |cfg| cfg.fps_hud_mode);
+        app.insert_resource(core::DebugHudSettings::from_mode(initial_mode));
     }
 }
 

@@ -1,0 +1,1194 @@
+use super::smooth_in_out_alpha;
+use super::*;
+use std::f32::consts::TAU;
+
+use bevy::prelude::*;
+
+use super::super::fluid_splashes::{WaterSplash3DPool, fluid_splash_palette};
+use crate::{
+    environment::{
+        DayPhase, EnvironmentState,
+        weather::{WeatherManager, WindState},
+    },
+    generation::BiomeType,
+    player::{PlayerCamera, PlayerEnvironmentStatus},
+    simulation::VoxelLightRegistry,
+    world::{Voxel, storage::VoxelWorld},
+};
+
+
+/// Emits, simulates, and renders all batched world particles (bubbles, footstep dust,
+/// blinking fireflies, pollen, water splashes, and campfire smoke) in a single draw call.
+#[allow(clippy::too_many_arguments)]
+pub fn update_world_particles(
+    time: Res<Time>,
+    voxel_world: Res<VoxelWorld>,
+    wind: Option<Res<WindState>>,
+    weather: Option<Res<WeatherManager>>,
+    env_state: Option<Res<EnvironmentState>>,
+    env_status: Option<Res<PlayerEnvironmentStatus>>,
+    light_registry: Option<Res<VoxelLightRegistry>>,
+    mut burst_queue: ResMut<WorldParticleBurstQueue>,
+    mut pool: Option<ResMut<WorldParticlePool>>,
+    mut splash_3d_pool: Option<ResMut<WaterSplash3DPool>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>, Without<WorldParticleBatchMesh>)>,
+    mut batch_query: Query<(&mut Transform, &mut Visibility), With<WorldParticleBatchMesh>>,
+) {
+    let Some(ref mut pool) = pool else {
+        burst_queue.bursts.clear();
+        return;
+    };
+    let Ok(cam_transform) = camera_query.single() else {
+        burst_queue.bursts.clear();
+        return;
+    };
+    let Ok((mut batch_tf, mut batch_vis)) = batch_query.single_mut() else {
+        burst_queue.bursts.clear();
+        return;
+    };
+
+    let dt = time.delta_secs().min(0.1);
+    if dt <= 0.0 {
+        return;
+    }
+
+    let cam_pos = cam_transform.translation;
+    batch_tf.translation = cam_pos;
+    if pool.has_last_cam && (cam_pos - pool.last_cam_pos).length_squared() > 4096.0 {
+        pool.clear();
+    }
+    pool.last_cam_pos = cam_pos;
+    pool.has_last_cam = true;
+
+    let wind_vec = wind.as_ref().map_or(Vec3::ZERO, |w| w.current_wind);
+    let time_of_day = env_state.as_ref().map_or(0.5, |e| e.time_of_day);
+    let day_phase = DayPhase::from_time(time_of_day);
+    let day_light = {
+        let sun = ((time_of_day - 0.25) * TAU).sin().clamp(-1.0, 1.0);
+        0.28 + 0.72 * ((sun + 0.25) / 1.25).clamp(0.0, 1.0)
+    };
+
+    let status = env_status.as_deref().copied().unwrap_or_default();
+    let is_stormy = weather.as_ref().is_some_and(|w| {
+        w.rain_intensity > 0.25 || w.snow_intensity > 0.20 || w.dust_intensity > 0.20
+    });
+
+    // -------------------------------------------------------------
+    // 1. Drain Footstep Dust & Water Entry / Item Splash Bursts
+    // -------------------------------------------------------------
+    for burst in burst_queue.bursts.drain(..) {
+        match burst {
+            WorldParticleBurst::FootstepDust {
+                position,
+                count,
+                color,
+                spread,
+            } => {
+                let is_landing = count >= 5 || spread >= 0.28;
+                let cloud_prob = if is_landing { 0.75 } else { 0.45 };
+                for _ in 0..count {
+                    let use_cloud = pool.next_f32() < cloud_prob;
+                    let jx = (pool.next_f32() - 0.5) * spread * 2.0;
+                    let jz = (pool.next_f32() - 0.5) * spread * 2.0;
+                    let jy = 0.05 + pool.next_f32() * 0.08;
+                    let vx = jx * 1.4 + (pool.next_f32() - 0.5) * 0.45 + wind_vec.x * 0.08;
+                    let vz = jz * 1.4 + (pool.next_f32() - 0.5) * 0.45 + wind_vec.z * 0.08;
+                    let vy = if use_cloud {
+                        0.28 + pool.next_f32() * 0.42
+                    } else {
+                        0.35 + pool.next_f32() * 0.55
+                    };
+                    let max_age = if use_cloud {
+                        0.55 + pool.next_f32() * 0.28
+                    } else {
+                        0.45 + pool.next_f32() * 0.22
+                    };
+                    let size = if use_cloud {
+                        0.56 + pool.next_f32() * 0.26
+                    } else {
+                        0.42 + pool.next_f32() * 0.20
+                    };
+                    let rot = pool.next_f32() * TAU;
+                    let spin = (pool.next_f32() - 0.5) * 2.5;
+                    let shade = 0.90 + pool.next_f32() * 0.16;
+
+                    pool.spawn(WorldParticle {
+                        kind: WorldParticleKind::FootstepDust,
+                        position: position + Vec3::new(jx, jy, jz),
+                        velocity: Vec3::new(vx, vy, vz),
+                        size,
+                        grow_rate: if use_cloud { 0.48 } else { 0.35 },
+                        rotation: rot,
+                        spin,
+                        color: [color[0] * shade, color[1] * shade, color[2] * shade],
+                        base_alpha: if use_cloud { 0.74 } else { 0.78 },
+                        phase: 0.0,
+                        freq: 0.0,
+                        base_sprite_idx: if use_cloud {
+                            SPRITE_DUST_CLOUD_START
+                        } else {
+                            SPRITE_DUST_START
+                        },
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    });
+                }
+            }
+            WorldParticleBurst::Splash {
+                position,
+                intensity,
+                water_tint,
+            } => {
+                let clamped = intensity.clamp(0.35, 1.8);
+                let count = ((6.0 + clamped * 5.0).round() as usize).clamp(4, 18);
+                for _ in 0..count {
+                    let angle = pool.next_f32() * TAU;
+                    let radial = (0.7 + pool.next_f32() * 1.5) * clamped.sqrt();
+                    let vy = (1.6 + pool.next_f32() * 2.3) * clamped.clamp(0.55, 1.35);
+                    let ox = angle.cos() * (0.08 + pool.next_f32() * 0.22);
+                    let oz = angle.sin() * (0.08 + pool.next_f32() * 0.22);
+                    let variant = SPRITE_SPLASH_START + (pool.next_u32() as usize % 3);
+                    let size = 0.38 + pool.next_f32() * 0.20;
+                    let max_age = 0.45 + pool.next_f32() * 0.40;
+                    let tint = [
+                        water_tint[0] * 0.45 + 0.55,
+                        water_tint[1] * 0.45 + 0.55,
+                        water_tint[2] * 0.35 + 0.65,
+                    ];
+
+                    let rot = pool.next_f32() * TAU;
+                    let spin = (pool.next_f32() - 0.5) * 4.0;
+                    let particle = WorldParticle {
+                        kind: WorldParticleKind::WaterSplash,
+                        position: position + Vec3::new(ox, 0.05, oz),
+                        velocity: Vec3::new(angle.cos() * radial, vy, angle.sin() * radial),
+                        size,
+                        grow_rate: 0.0,
+                        rotation: rot,
+                        spin,
+                        color: tint,
+                        base_alpha: 0.92,
+                        phase: 0.0,
+                        freq: 0.0,
+                        base_sprite_idx: variant,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    };
+                    pool.spawn(particle);
+                }
+            }
+            WorldParticleBurst::Splash3D {
+                position,
+                width,
+                speed,
+                fluid,
+                water_tint,
+            } => {
+                let clamped_speed = speed.clamp(0.25, 2.0);
+                let clamped_width = width.clamp(0.30, 1.80);
+                let height = clamped_speed * 0.5 + clamped_width / 3.0;
+                let (curtain_tint, foam_tint, ring_tint, ring_alpha, is_emissive) =
+                    fluid_splash_palette(fluid, water_tint);
+
+                // Spawn 3D hollow-prism fluid splash wave(s)
+                if let Some(ref mut sp) = splash_3d_pool {
+                    sp.spawn_wave(
+                        position,
+                        clamped_width,
+                        height,
+                        curtain_tint,
+                        foam_tint,
+                        ring_tint,
+                        ring_alpha,
+                        is_emissive,
+                        0.0,
+                    );
+                    // Medium/strong falls trigger a taller, narrower second central plume 0.36s later
+                    if clamped_speed > 0.50 {
+                        sp.spawn_wave(
+                            position,
+                            clamped_width * 0.66,
+                            height * 2.0,
+                            curtain_tint,
+                            foam_tint,
+                            ring_tint,
+                            ring_alpha,
+                            is_emissive,
+                            0.36,
+                        );
+                    }
+                }
+
+                // Crisp pixel droplets arcing upward from the splash rim, tinted to match the fluid
+                let droplet_count = ((8.0 + clamped_speed * 10.0).round() as usize).clamp(6, 26);
+                let droplet_col = [
+                    foam_tint[0].min(1.0),
+                    foam_tint[1].min(1.0),
+                    foam_tint[2].min(1.0),
+                ];
+                for _ in 0..droplet_count {
+                    let angle = pool.next_f32() * TAU;
+                    let rim = clamped_width * (0.25 + pool.next_f32() * 0.35);
+                    let radial = (0.55 + pool.next_f32() * 1.35) * (0.65 + clamped_speed * 0.45);
+                    let vy = (2.2 + pool.next_f32() * 2.8) * (0.60 + clamped_speed * 0.55);
+                    let variant = SPRITE_SPLASH_START + (pool.next_u32() as usize % 3);
+                    let size = 0.14 + pool.next_f32() * 0.10;
+                    let max_age = 0.45 + pool.next_f32() * 0.45;
+                    let rot = pool.next_f32() * TAU;
+                    let spin = (pool.next_f32() - 0.5) * 4.0;
+                    let particle = WorldParticle {
+                        kind: WorldParticleKind::WaterSplash,
+                        position: position + Vec3::new(angle.cos() * rim, 0.12, angle.sin() * rim),
+                        velocity: Vec3::new(angle.cos() * radial, vy, angle.sin() * radial),
+                        size,
+                        grow_rate: 0.0,
+                        rotation: rot,
+                        spin,
+                        color: droplet_col,
+                        base_alpha: 0.92,
+                        phase: 0.0,
+                        freq: 0.0,
+                        base_sprite_idx: variant,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    };
+                    pool.spawn(particle);
+                }
+
+                // Underwater air bubbles bursting beneath the water surface on plunge (clear water only)
+                if fluid.is_water() {
+                    let bubble_count =
+                        ((10.0 + clamped_speed * 10.0).round() as usize).clamp(8, 24);
+                    for _ in 0..bubble_count {
+                        let angle = pool.next_f32() * TAU;
+                        let rad = clamped_width * (0.10 + pool.next_f32() * 0.55);
+                        let plunge_depth = 0.25 + pool.next_f32() * (0.65 + clamped_speed * 0.55);
+                        let spawn_pos = Vec3::new(
+                            position.x + angle.cos() * rad,
+                            position.y - plunge_depth,
+                            position.z + angle.sin() * rad,
+                        );
+                        if voxel_world
+                            .get_voxel(spawn_pos.floor().as_ivec3())
+                            .is_some_and(Voxel::is_water)
+                        {
+                            let b_variant = SPRITE_BUBBLE_START + (pool.next_u32() as usize % 3);
+                            let b_size = 0.08 + pool.next_f32() * 0.07;
+                            let b_max_age = 1.4 + pool.next_f32() * 1.4;
+                            let b_phase = pool.next_f32() * TAU;
+                            let b_freq = 2.6 + pool.next_f32() * 2.4;
+                            let bubble = WorldParticle {
+                                kind: WorldParticleKind::Bubble,
+                                position: spawn_pos,
+                                velocity: Vec3::new(
+                                    angle.cos() * (0.25 + pool.next_f32() * 0.35),
+                                    0.75 + pool.next_f32() * 0.85,
+                                    angle.sin() * (0.25 + pool.next_f32() * 0.35),
+                                ),
+                                size: b_size,
+                                grow_rate: 0.015,
+                                rotation: 0.0,
+                                spin: 0.0,
+                                color: [0.85, 0.96, 1.0],
+                                base_alpha: 0.90,
+                                phase: b_phase,
+                                freq: b_freq,
+                                base_sprite_idx: b_variant,
+                                age: 0.0,
+                                max_age: b_max_age,
+                                alive: true,
+                            };
+                            pool.spawn(bubble);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 2. Active Block Emitters via VoxelLightRegistry:
+    //    - Lit Campfires -> Rising Smoke (NEVER torches)
+    //    - Submerged GeothermalVents & Magma -> Rising Bubbles
+    // -------------------------------------------------------------
+    if let Some(ref registry) = light_registry {
+        let max_dist_sq = 48.0 * 48.0;
+        for (&pos, state) in &registry.entries {
+            let center = pos.as_vec3() + Vec3::splat(0.5);
+            if (center - cam_pos).length_squared() > max_dist_sq {
+                continue;
+            }
+
+            if state.voxel == Voxel::Campfire {
+                let spawn_prob = (4.2 * dt).min(1.0);
+                if pool.next_f32() < spawn_prob {
+                    let use_small = pool.next_f32() < 0.45;
+                    let ox = (pool.next_f32() - 0.5) * 0.34;
+                    let oz = (pool.next_f32() - 0.5) * 0.34;
+                    // Also spawn rising glowing embers alongside campfire smoke
+                    if pool.next_f32() < 0.55 {
+                        let ev = SPRITE_EMBER_START + (pool.next_u32() as usize % 3);
+                        let e_size = 0.08 + pool.next_f32() * 0.06;
+                        let e_age = 1.4 + pool.next_f32() * 1.4;
+                        let e_phase = pool.next_f32() * TAU;
+                        let e_freq = 2.0 + pool.next_f32() * 2.0;
+                        let ember = WorldParticle {
+                            kind: WorldParticleKind::Ember,
+                            position: center + Vec3::new(ox, 0.22, oz),
+                            velocity: Vec3::new(
+                                (pool.next_f32() - 0.5) * 0.35,
+                                0.85 + pool.next_f32() * 0.75,
+                                (pool.next_f32() - 0.5) * 0.35,
+                            ),
+                            size: e_size,
+                            grow_rate: -0.025,
+                            rotation: 0.0,
+                            spin: 0.0,
+                            color: [1.55, 0.92, 0.32],
+                            base_alpha: 1.0,
+                            phase: e_phase,
+                            freq: e_freq,
+                            base_sprite_idx: ev,
+                            age: 0.0,
+                            max_age: e_age,
+                            alive: true,
+                        };
+                        pool.spawn(ember);
+                    }
+                    let vx = wind_vec.x * 0.14 + (pool.next_f32() - 0.5) * 0.14;
+                    let vz = wind_vec.z * 0.14 + (pool.next_f32() - 0.5) * 0.14;
+                    let vy = if use_small {
+                        0.92 + pool.next_f32() * 0.40
+                    } else {
+                        0.78 + pool.next_f32() * 0.36
+                    };
+                    let size = if use_small {
+                        0.32 + pool.next_f32() * 0.16
+                    } else {
+                        0.52 + pool.next_f32() * 0.22
+                    };
+                    let max_age = if use_small {
+                        3.4 + pool.next_f32() * 1.6
+                    } else {
+                        5.8 + pool.next_f32() * 2.6
+                    };
+                    let shade = 0.88 + pool.next_f32() * 0.12;
+                    let variant_offset = pool.next_u32() as usize % 2;
+                    let group_start = if use_small {
+                        SPRITE_SMOKE_SMALL_START
+                    } else {
+                        SPRITE_SMOKE_START
+                    };
+
+                    let rot = pool.next_f32() * TAU;
+                    let spin = (pool.next_f32() - 0.5) * 0.45;
+                    let phase = pool.next_f32() * TAU;
+                    let freq = 1.2 + pool.next_f32() * 0.6;
+                    let particle = WorldParticle {
+                        kind: WorldParticleKind::CampfireSmoke,
+                        position: Vec3::new(
+                            pos.x as f32 + 0.5 + ox,
+                            pos.y as f32 + 0.72,
+                            pos.z as f32 + 0.5 + oz,
+                        ),
+                        velocity: Vec3::new(vx, vy, vz),
+                        size,
+                        grow_rate: if use_small { 0.10 } else { 0.14 },
+                        rotation: rot,
+                        spin,
+                        color: [0.76 * shade, 0.74 * shade, 0.72 * shade],
+                        base_alpha: if use_small { 0.66 } else { 0.72 },
+                        phase,
+                        freq,
+                        base_sprite_idx: group_start + variant_offset,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    };
+                    pool.spawn(particle);
+                }
+            } else if matches!(state.voxel, Voxel::GeothermalVent | Voxel::Magma)
+                && voxel_world
+                    .get_voxel(pos + IVec3::Y)
+                    .is_some_and(Voxel::is_water)
+            {
+                let rate = if state.voxel == Voxel::GeothermalVent {
+                    5.5
+                } else {
+                    2.8
+                };
+                if pool.next_f32() < (rate * dt).min(1.0) {
+                    let speed_mult = if state.voxel == Voxel::GeothermalVent {
+                        1.15
+                    } else {
+                        0.95
+                    };
+                    spawn_bubble_at(pool, pos, speed_mult);
+                    if pool.next_f32() < 0.42 {
+                        spawn_steam_at(pool, pos);
+                    }
+                }
+            }
+        }
+    }
+
+    // Extra lightweight underwater probes so dense hydrothermal/magma clusters beyond
+    // per-chunk point-light cap also emit rising bubbles.
+    if status.is_camera_in_water || cam_pos.y <= 24.0 {
+        for _ in 0..16 {
+            let ox = ((pool.next_f32() - 0.5) * 34.0).round() as i32;
+            let oz = ((pool.next_f32() - 0.5) * 34.0).round() as i32;
+            let oy = (-14.0 + pool.next_f32() * 20.0).round() as i32;
+            let pos = IVec3::new(
+                cam_pos.x.floor() as i32 + ox,
+                cam_pos.y.floor() as i32 + oy,
+                cam_pos.z.floor() as i32 + oz,
+            );
+            if let Some(v) = voxel_world.get_voxel(pos)
+                && matches!(v, Voxel::GeothermalVent | Voxel::Magma)
+                && voxel_world
+                    .get_voxel(pos + IVec3::Y)
+                    .is_some_and(Voxel::is_water)
+                && pool.next_f32() < 0.45
+            {
+                spawn_bubble_at(pool, pos, 1.0);
+                if pool.next_f32() < 0.35 {
+                    spawn_steam_at(pool, pos);
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 3. Blinking Fireflies (Evening & Night in Forest / Swamp Biomes)
+    // -------------------------------------------------------------
+    let is_firefly_time = matches!(day_phase, DayPhase::Evening | DayPhase::Night);
+    if is_firefly_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+        let firefly_rate = match status.current_biome {
+            BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => 7.5,
+            BiomeType::VerdantWoods
+            | BiomeType::AutumnForest
+            | BiomeType::MistyWoods
+            | BiomeType::Grasslands
+            | BiomeType::FlowerMeadow
+            | BiomeType::SakuraGrove
+            | BiomeType::Rainforest
+            | BiomeType::BambooGrove
+            | BiomeType::Taiga => 4.0,
+            _ => 0.0,
+        };
+
+        if firefly_rate > 0.0 && pool.next_f32() < (firefly_rate * dt).min(1.0) {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 44.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 44.0).floor() as i32;
+            let scan_top = (cam_pos.y + 8.0).floor() as i32;
+            let scan_bot = (cam_pos.y - 10.0).floor() as i32;
+
+            for y in (scan_bot..=scan_top).rev() {
+                let ground_pos = IVec3::new(wx, y, wz);
+                if let Some(v) = voxel_world.get_voxel(ground_pos)
+                    && v.is_collidable()
+                    && !v.is_leaves()
+                    && voxel_world.get_voxel(ground_pos + IVec3::Y) == Some(Voxel::Air)
+                {
+                    let spawn_pos = Vec3::new(
+                        wx as f32 + 0.5 + (pool.next_f32() - 0.5) * 0.6,
+                        y as f32 + 1.3 + pool.next_f32() * 2.5,
+                        wz as f32 + 0.5 + (pool.next_f32() - 0.5) * 0.6,
+                    );
+                    let variant = SPRITE_FIREFLY_START + (pool.next_u32() as usize % 3);
+                    let warm_mix = pool.next_f32();
+                    let tint = [
+                        0.82 + 0.18 * warm_mix,
+                        0.98 - 0.08 * warm_mix,
+                        0.28 + 0.08 * (1.0 - warm_mix),
+                    ];
+                    let vel = Vec3::new(
+                        (pool.next_f32() - 0.5) * 0.35,
+                        (pool.next_f32() - 0.5) * 0.14,
+                        (pool.next_f32() - 0.5) * 0.35,
+                    );
+                    let size = 0.38 + pool.next_f32() * 0.14;
+                    let phase = pool.next_f32() * TAU;
+                    let freq = 1.4 + pool.next_f32() * 1.4;
+                    let max_age = 8.0 + pool.next_f32() * 6.0;
+                    let particle = WorldParticle {
+                        kind: WorldParticleKind::Firefly,
+                        position: spawn_pos,
+                        velocity: vel,
+                        size,
+                        grow_rate: 0.0,
+                        rotation: 0.0,
+                        spin: 0.0,
+                        color: tint,
+                        base_alpha: 1.0,
+                        phase,
+                        freq,
+                        base_sprite_idx: variant,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    };
+                    pool.spawn(particle);
+                    break;
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 4. Daytime Ambient Pollen (Morning & Noon in Floral / Lush Biomes)
+    // -------------------------------------------------------------
+    let is_pollen_time = matches!(day_phase, DayPhase::Morning | DayPhase::Noon);
+    if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+        let pollen_rate = match status.current_biome {
+            BiomeType::FlowerMeadow | BiomeType::Grasslands | BiomeType::SakuraGrove => 9.0,
+            BiomeType::VerdantWoods
+            | BiomeType::AutumnForest
+            | BiomeType::MistyWoods
+            | BiomeType::Rainforest
+            | BiomeType::BambooGrove
+            | BiomeType::MangroveSwamp
+            | BiomeType::WillowMarsh => 4.8,
+            _ => 0.0,
+        };
+
+        if pollen_rate > 0.0 && pool.next_f32() < (pollen_rate * dt).min(1.0) {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 38.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 38.0).floor() as i32;
+            let wy = (cam_pos.y - 1.5 + pool.next_f32() * 6.5).floor() as i32;
+            let spawn_voxel = IVec3::new(wx, wy, wz);
+
+            if voxel_world.get_voxel(spawn_voxel) == Some(Voxel::Air) {
+                let has_ground_below = (1..=8).any(|dy| {
+                    voxel_world
+                        .get_voxel(spawn_voxel - IVec3::Y * dy)
+                        .is_some_and(Voxel::is_collidable)
+                });
+                if has_ground_below {
+                    let variant = SPRITE_POLLEN_START + (pool.next_u32() as usize % 3);
+                    let pos = Vec3::new(
+                        wx as f32 + pool.next_f32(),
+                        wy as f32 + pool.next_f32(),
+                        wz as f32 + pool.next_f32(),
+                    );
+                    let vel = Vec3::new(
+                        wind_vec.x * 0.24 + (pool.next_f32() - 0.5) * 0.22,
+                        (pool.next_f32() - 0.45) * 0.14,
+                        wind_vec.z * 0.24 + (pool.next_f32() - 0.5) * 0.22,
+                    );
+                    let size = 0.34 + pool.next_f32() * 0.14;
+                    let phase = pool.next_f32() * TAU;
+                    let freq = 1.5 + pool.next_f32() * 1.2;
+                    let max_age = 6.0 + pool.next_f32() * 4.0;
+                    let particle = WorldParticle {
+                        kind: WorldParticleKind::Pollen,
+                        position: pos,
+                        velocity: vel,
+                        size,
+                        grow_rate: 0.0,
+                        rotation: 0.0,
+                        spin: 0.0,
+                        color: [1.0, 0.98, 0.85],
+                        base_alpha: 0.82,
+                        phase,
+                        freq,
+                        base_sprite_idx: variant,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    };
+                    pool.spawn(particle);
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 5. Daytime Butterflies (Floral Meadows, Sakura, Lavender & Lush Forests)
+    // -------------------------------------------------------------
+    if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+        let butterfly_rate = match status.current_biome {
+            BiomeType::FlowerMeadow | BiomeType::SakuraGrove | BiomeType::Grasslands => 1.65,
+            BiomeType::VerdantWoods
+            | BiomeType::AutumnForest
+            | BiomeType::BambooGrove
+            | BiomeType::Rainforest
+            | BiomeType::SandyBeach
+            | BiomeType::WillowMarsh => 0.75,
+            _ => 0.0,
+        };
+
+        if butterfly_rate > 0.0 && pool.next_f32() < (butterfly_rate * dt).min(1.0) {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 30.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 30.0).floor() as i32;
+            let base_y = cam_pos.y.floor() as i32;
+            for wy in (base_y - 4..=base_y + 5).rev() {
+                let here = IVec3::new(wx, wy, wz);
+                let below = IVec3::new(wx, wy - 1, wz);
+                if voxel_world.get_voxel(here) == Some(Voxel::Air)
+                    && voxel_world
+                        .get_voxel(below)
+                        .is_some_and(Voxel::is_collidable)
+                {
+                    let variant = SPRITE_BUTTERFLY_START + (pool.next_u32() as usize % 3) * 3;
+                    let spawn_pos = Vec3::new(
+                        wx as f32 + pool.next_f32(),
+                        wy as f32 + 0.65 + pool.next_f32() * 1.4,
+                        wz as f32 + pool.next_f32(),
+                    );
+                    let heading = pool.next_f32() * TAU;
+                    let spd = 0.45 + pool.next_f32() * 0.45;
+                    let vel = Vec3::new(
+                        heading.cos() * spd,
+                        (pool.next_f32() - 0.5) * 0.25,
+                        heading.sin() * spd,
+                    );
+                    let size = 0.23 + pool.next_f32() * 0.07;
+                    let phase = pool.next_f32() * TAU;
+                    let freq = 2.6 + pool.next_f32() * 1.6;
+                    let max_age = 10.0 + pool.next_f32() * 6.0;
+                    pool.spawn(WorldParticle {
+                        kind: WorldParticleKind::Butterfly,
+                        position: spawn_pos,
+                        velocity: vel,
+                        size,
+                        grow_rate: 0.0,
+                        rotation: 0.0,
+                        spin: 0.0,
+                        color: [1.0, 1.0, 1.0],
+                        base_alpha: 1.0,
+                        phase,
+                        freq,
+                        base_sprite_idx: variant,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 6. Rain Drop Ground Splashes (on sky-exposed blocks during Rain/Storm)
+    // -------------------------------------------------------------
+    let rain_intensity = weather.as_ref().map_or(0.0, |w| w.rain_intensity);
+    if rain_intensity > 0.12 && !status.is_underground && !status.is_camera_in_water {
+        let attempts = ((rain_intensity * 95.0 * dt).round() as usize).clamp(1, 14);
+        let base_y = cam_pos.y.floor() as i32;
+        for _ in 0..attempts {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 24.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 24.0).floor() as i32;
+            for wy in (base_y - 6..=base_y + 8).rev() {
+                let here = IVec3::new(wx, wy, wz);
+                let below = IVec3::new(wx, wy - 1, wz);
+                if voxel_world.get_voxel(here) == Some(Voxel::Air)
+                    && let Some(ground) = voxel_world.get_voxel(below)
+                    && (ground.is_collidable() || ground.is_fluid())
+                {
+                    // Quick sky-exposure check so rain splashes don't spawn under roofs/trees
+                    let sheltered = (1..=12).any(|dy| {
+                        voxel_world
+                            .get_voxel(here + IVec3::Y * dy)
+                            .is_some_and(Voxel::is_collidable)
+                    });
+                    if !sheltered {
+                        let variant = SPRITE_RAIN_DROP_START + (pool.next_u32() as usize % 3);
+                        let surface_y_offset = if ground.is_fluid() { -0.08 } else { 0.04 };
+                        let spawn_pos = Vec3::new(
+                            wx as f32 + pool.next_f32(),
+                            wy as f32 + surface_y_offset,
+                            wz as f32 + pool.next_f32(),
+                        );
+                        let vx = (pool.next_f32() - 0.5) * 0.45;
+                        let vz = (pool.next_f32() - 0.5) * 0.45;
+                        let vy = 0.55 + pool.next_f32() * 0.55;
+                        let size = 0.16 + pool.next_f32() * 0.09;
+                        let max_age = 0.22 + pool.next_f32() * 0.14;
+                        pool.spawn(WorldParticle {
+                            kind: WorldParticleKind::RainDrop,
+                            position: spawn_pos,
+                            velocity: Vec3::new(vx, vy, vz),
+                            size,
+                            grow_rate: 0.22,
+                            rotation: 0.0,
+                            spin: 0.0,
+                            color: [0.85, 0.93, 1.0],
+                            base_alpha: 0.85,
+                            phase: 0.0,
+                            freq: 0.0,
+                            base_sprite_idx: variant,
+                            age: 0.0,
+                            max_age,
+                            alive: true,
+                        });
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 7. Underwater Plankton / Dust Motes (when submerged in water)
+    // -------------------------------------------------------------
+    if status.is_camera_in_water {
+        let uw_attempts = ((65.0 * dt).round() as usize).clamp(2, 10);
+        for _ in 0..uw_attempts {
+            let offset = Vec3::new(
+                (pool.next_f32() - 0.5) * 16.0,
+                (pool.next_f32() - 0.5) * 10.0,
+                (pool.next_f32() - 0.5) * 16.0,
+            );
+            let spawn_pos = cam_pos + offset;
+            if voxel_world
+                .get_voxel(spawn_pos.floor().as_ivec3())
+                .is_some_and(Voxel::is_water)
+            {
+                let variant = SPRITE_UW_DUST_START + (pool.next_u32() as usize % 3);
+                let size = 0.060 + pool.next_f32() * 0.055;
+                let max_age = 3.5 + pool.next_f32() * 3.0;
+                let phase = pool.next_f32() * TAU;
+                let freq = 0.7 + pool.next_f32() * 0.8;
+                let particle = WorldParticle {
+                    kind: WorldParticleKind::UnderwaterDust,
+                    position: spawn_pos,
+                    velocity: Vec3::new(
+                        (pool.next_f32() - 0.5) * 0.14,
+                        (pool.next_f32() - 0.45) * 0.10,
+                        (pool.next_f32() - 0.5) * 0.14,
+                    ),
+                    size,
+                    grow_rate: 0.0,
+                    rotation: 0.0,
+                    spin: 0.0,
+                    color: [0.70, 0.94, 1.0],
+                    base_alpha: 0.60,
+                    phase,
+                    freq,
+                    base_sprite_idx: variant,
+                    age: 0.0,
+                    max_age,
+                    alive: true,
+                };
+                pool.spawn(particle);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 8. Rising Embers above exposed Lava / CoreMagma / Molten
+    // -------------------------------------------------------------
+    if !status.is_camera_in_water {
+        let base_y = cam_pos.y.floor() as i32;
+        for _ in 0..26 {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 28.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 28.0).floor() as i32;
+            let wy = base_y + (pool.next_u32() % 15) as i32 - 7;
+            let check = IVec3::new(wx, wy, wz);
+            if matches!(
+                voxel_world.get_voxel(check),
+                Some(Voxel::LiquidLava | Voxel::LiquidCoreMagma | Voxel::LiquidMolten)
+            ) && voxel_world.get_voxel(check + IVec3::Y) == Some(Voxel::Air)
+            {
+                let variant = SPRITE_EMBER_START + (pool.next_u32() as usize % 3);
+                let size = 0.09 + pool.next_f32() * 0.07;
+                let max_age = 1.6 + pool.next_f32() * 1.8;
+                let phase = pool.next_f32() * TAU;
+                let freq = 1.8 + pool.next_f32() * 2.0;
+                let ox = 0.15 + pool.next_f32() * 0.70;
+                let oz = 0.15 + pool.next_f32() * 0.70;
+                let ember = WorldParticle {
+                    kind: WorldParticleKind::Ember,
+                    position: Vec3::new(wx as f32 + ox, wy as f32 + 0.95, wz as f32 + oz),
+                    velocity: Vec3::new(
+                        (pool.next_f32() - 0.5) * 0.35,
+                        0.80 + pool.next_f32() * 0.90,
+                        (pool.next_f32() - 0.5) * 0.35,
+                    ),
+                    size,
+                    grow_rate: -0.02,
+                    rotation: 0.0,
+                    spin: 0.0,
+                    color: [2.0, 1.05, 0.30],
+                    base_alpha: 1.0,
+                    phase,
+                    freq,
+                    base_sprite_idx: variant,
+                    age: 0.0,
+                    max_age,
+                    alive: true,
+                };
+                pool.spawn(ember);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 5. Simulate All Active Particles & Build Single Batched Mesh
+    // -------------------------------------------------------------
+    let cam_right = *cam_transform.right();
+    let cam_up = *cam_transform.up();
+    let uv_rects = pool.uv_rects;
+
+    let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) else {
+        return;
+    };
+    let super::super::ParticleMeshBuffers {
+        mut positions,
+        mut normals,
+        mut uvs,
+        mut colors,
+        mut indices,
+    } = super::super::take_particle_mesh_buffers(&mut mesh);
+    let mut cursor_v = 0u32;
+
+    for p in pool.particles.iter_mut() {
+        if !p.alive {
+            continue;
+        }
+
+        p.age += dt;
+        if p.age >= p.max_age {
+            p.alive = false;
+            continue;
+        }
+
+        match p.kind {
+            WorldParticleKind::Bubble => {
+                let wobble_x = (p.age * p.freq + p.phase).sin() * 0.22;
+                let wobble_z = (p.age * p.freq * 0.87 + p.phase + 1.1).cos() * 0.22;
+                let next_pos = p.position + Vec3::new(wobble_x, p.velocity.y, wobble_z) * dt;
+                let check_iv = next_pos.floor().as_ivec3();
+                if let Some(v) = voxel_world.get_voxel(check_iv)
+                    && v.is_water()
+                {
+                    p.position = next_pos;
+                } else {
+                    // Convert to animated bubble pop right at the water surface
+                    p.kind = WorldParticleKind::BubblePop;
+                    p.position = Vec3::new(next_pos.x, check_iv.y as f32 - 0.06, next_pos.z);
+                    p.velocity = Vec3::ZERO;
+                    p.size = 0.40;
+                    p.age = 0.0;
+                    p.max_age = 0.24;
+                    p.base_sprite_idx = SPRITE_BUBBLE_POP_START;
+                }
+            }
+            WorldParticleKind::BubblePop => {
+                // Stationary surface pop animation (3 frames)
+            }
+            WorldParticleKind::FootstepDust => {
+                p.velocity.x *= (1.0 - 4.0 * dt).max(0.0);
+                p.velocity.z *= (1.0 - 4.0 * dt).max(0.0);
+                p.velocity.y -= 0.45 * dt;
+                p.position += p.velocity * dt;
+                p.size += p.grow_rate * dt;
+                p.rotation += p.spin * dt;
+            }
+            WorldParticleKind::Firefly => {
+                let wander_x = (p.age * 0.7 + p.phase).sin() * 0.42;
+                let wander_y = (p.age * 1.1 + p.phase * 1.7).cos() * 0.16;
+                let wander_z = (p.age * 0.63 + p.phase * 2.3).cos() * 0.42;
+                let next_pos = p.position
+                    + (p.velocity + Vec3::new(wander_x, wander_y, wander_z) + wind_vec * 0.08) * dt;
+                let iv = next_pos.floor().as_ivec3();
+                if voxel_world
+                    .get_voxel(iv)
+                    .is_some_and(|v| v.is_collidable() || v.is_water())
+                {
+                    p.velocity = -p.velocity;
+                } else {
+                    p.position = next_pos;
+                }
+            }
+            WorldParticleKind::Pollen => {
+                let drift_x = (p.age * p.freq + p.phase).sin() * 0.18;
+                let drift_y = (p.age * p.freq * 0.8 + p.phase).cos() * 0.10;
+                let drift_z = (p.age * p.freq * 0.9 + p.phase + 1.4).sin() * 0.18;
+                p.position += (p.velocity + Vec3::new(drift_x, drift_y, drift_z)) * dt;
+            }
+            WorldParticleKind::CampfireSmoke => {
+                let sway_x = (p.age * p.freq + p.phase).sin() * 0.16;
+                let sway_z = (p.age * p.freq * 0.85 + p.phase + 1.2).cos() * 0.16;
+                let next_pos = p.position
+                    + Vec3::new(
+                        p.velocity.x + wind_vec.x * 0.16 + sway_x,
+                        p.velocity.y,
+                        p.velocity.z + wind_vec.z * 0.16 + sway_z,
+                    ) * dt;
+                if voxel_world
+                    .get_voxel(next_pos.floor().as_ivec3())
+                    .is_some_and(Voxel::is_solid_opaque)
+                {
+                    p.alive = false;
+                    continue;
+                }
+                p.position = next_pos;
+                p.size += p.grow_rate * dt;
+                p.rotation += p.spin * dt;
+            }
+            WorldParticleKind::WaterSplash => {
+                p.velocity.y -= 11.5 * dt;
+                p.position += p.velocity * dt;
+                p.rotation += p.spin * dt;
+            }
+            WorldParticleKind::RainDrop => {
+                p.velocity.y -= 6.8 * dt;
+                p.position += p.velocity * dt;
+                p.size += p.grow_rate * dt;
+            }
+            WorldParticleKind::Ember => {
+                let swirl_x = (p.age * p.freq + p.phase).sin() * 0.32;
+                let swirl_z = (p.age * p.freq * 0.9 + p.phase + 1.5).cos() * 0.32;
+                p.position += Vec3::new(
+                    p.velocity.x + swirl_x + wind_vec.x * 0.18,
+                    p.velocity.y,
+                    p.velocity.z + swirl_z + wind_vec.z * 0.18,
+                ) * dt;
+                p.size = (p.size + p.grow_rate * dt).max(0.03);
+            }
+            WorldParticleKind::UnderwaterDust => {
+                let drift_x = (p.age * p.freq + p.phase).sin() * 0.12;
+                let drift_y = (p.age * p.freq * 0.7 + p.phase).cos() * 0.08;
+                let drift_z = (p.age * p.freq * 0.85 + p.phase + 1.1).cos() * 0.12;
+                let next_pos = p.position + (p.velocity + Vec3::new(drift_x, drift_y, drift_z)) * dt;
+                if !voxel_world
+                    .get_voxel(next_pos.floor().as_ivec3())
+                    .is_some_and(Voxel::is_water)
+                {
+                    p.alive = false;
+                    continue;
+                }
+                p.position = next_pos;
+            }
+            WorldParticleKind::Butterfly => {
+                // Organic fluttering wander with gentle vertical bobbing
+                let turn = (p.age * p.freq * 0.45 + p.phase).sin() * 1.4 * dt;
+                let (s, c) = turn.sin_cos();
+                let vx = p.velocity.x * c - p.velocity.z * s;
+                let vz = p.velocity.x * s + p.velocity.z * c;
+                p.velocity.x = vx;
+                p.velocity.z = vz;
+                let bob_y = (p.age * p.freq + p.phase).sin() * 0.55;
+                let next_pos = p.position + Vec3::new(p.velocity.x, bob_y, p.velocity.z) * dt;
+                let vox = IVec3::new(
+                    next_pos.x.floor() as i32,
+                    next_pos.y.floor() as i32,
+                    next_pos.z.floor() as i32,
+                );
+                if voxel_world.get_voxel(vox).is_some_and(Voxel::is_collidable) {
+                    p.velocity.x = -p.velocity.x;
+                    p.velocity.z = -p.velocity.z;
+                    p.position.y += 0.35 * dt;
+                } else {
+                    p.position = next_pos;
+                }
+            }
+        }
+
+        let progress = (p.age / p.max_age).clamp(0.0, 1.0);
+        let sprite_idx = match p.kind {
+            WorldParticleKind::BubblePop => {
+                SPRITE_BUBBLE_POP_START + ((progress * 3.0).floor() as usize).min(2)
+            }
+            WorldParticleKind::FootstepDust => {
+                p.base_sprite_idx + ((progress * 6.0).floor() as usize).min(5)
+            }
+            WorldParticleKind::Butterfly => {
+                let flap_frame = ((p.age * 7.5 + p.phase) as usize) % 3;
+                p.base_sprite_idx + flap_frame
+            }
+            WorldParticleKind::CampfireSmoke => {
+                if p.base_sprite_idx >= SPRITE_STEAM_START {
+                    p.base_sprite_idx
+                } else {
+                    let group_start = if p.base_sprite_idx >= SPRITE_SMOKE_SMALL_START {
+                        SPRITE_SMOKE_SMALL_START
+                    } else {
+                        SPRITE_SMOKE_START
+                    };
+                    let local =
+                        (p.base_sprite_idx - group_start) + ((progress * 4.0).floor() as usize);
+                    group_start + local.min(5)
+                }
+            }
+            _ => p.base_sprite_idx,
+        };
+
+        let (rgb, alpha) = match p.kind {
+            WorldParticleKind::Bubble => {
+                let light = (0.35 + 0.65 * day_light).min(1.0);
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.12, 0.4);
+                (
+                    [p.color[0] * light, p.color[1] * light, p.color[2] * light],
+                    a,
+                )
+            }
+            WorldParticleKind::BubblePop => {
+                let light = (0.35 + 0.65 * day_light).min(1.0);
+                let a = 1.0 - progress * 0.35;
+                (
+                    [p.color[0] * light, p.color[1] * light, p.color[2] * light],
+                    a,
+                )
+            }
+            WorldParticleKind::FootstepDust => {
+                let t = 1.0 - progress;
+                let a = p.base_alpha * (t * t * (3.0 - 2.0 * t));
+                (
+                    [
+                        p.color[0] * day_light,
+                        p.color[1] * day_light,
+                        p.color[2] * day_light,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::Firefly => {
+                // Pulsing emissive blink glow — never dimmed by night `day_light`!
+                let blink = (0.5 + 0.5 * (p.age * p.freq + p.phase).sin()).powf(2.2);
+                let glow = 0.25 + 1.35 * blink;
+                let fade = smooth_in_out_alpha(p.age, p.max_age, 0.9, 1.4);
+                let a = fade * (0.20 + 0.80 * blink);
+                ([p.color[0] * glow, p.color[1] * glow, p.color[2] * glow], a)
+            }
+            WorldParticleKind::Pollen => {
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.8, 1.4);
+                (
+                    [
+                        p.color[0] * day_light,
+                        p.color[1] * day_light,
+                        p.color[2] * day_light,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::CampfireSmoke => {
+                let smoke_light = 0.42 + 0.58 * day_light;
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.25, 2.4);
+                (
+                    [
+                        p.color[0] * smoke_light,
+                        p.color[1] * smoke_light,
+                        p.color[2] * smoke_light,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::WaterSplash => {
+                let a = p.base_alpha * (1.0 - progress * progress);
+                (
+                    [
+                        p.color[0] * day_light,
+                        p.color[1] * day_light,
+                        p.color[2] * day_light,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::RainDrop => {
+                let a = p.base_alpha * (1.0 - progress);
+                (
+                    [
+                        p.color[0] * (0.45 + 0.55 * day_light),
+                        p.color[1] * (0.45 + 0.55 * day_light),
+                        p.color[2] * (0.45 + 0.55 * day_light),
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::Butterfly => {
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.7, 1.4);
+                (
+                    [
+                        p.color[0] * day_light,
+                        p.color[1] * day_light,
+                        p.color[2] * day_light,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::Ember => {
+                let flicker = 0.78 + 0.35 * (p.age * 9.0 + p.phase).sin();
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.15, 0.75);
+                (
+                    [
+                        p.color[0] * flicker,
+                        p.color[1] * flicker,
+                        p.color[2] * flicker,
+                    ],
+                    a,
+                )
+            }
+            WorldParticleKind::UnderwaterDust => {
+                let uw_light = 0.25 + 0.75 * day_light;
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.6, 1.0);
+                (
+                    [
+                        p.color[0] * uw_light,
+                        p.color[1] * uw_light,
+                        p.color[2] * uw_light,
+                    ],
+                    a,
+                )
+            }
+        };
+
+        if alpha <= 0.01 {
+            continue;
+        }
+
+        let half = p.size * 0.5;
+        let (sin_r, cos_r) = p.rotation.sin_cos();
+        let rot_r = (cam_right * cos_r + cam_up * sin_r) * half;
+        let rot_u = (-cam_right * sin_r + cam_up * cos_r) * half;
+
+        let rel_pos = p.position - cam_pos;
+        let c0 = rel_pos - rot_r - rot_u;
+        let c1 = rel_pos + rot_r - rot_u;
+        let c2 = rel_pos + rot_r + rot_u;
+        let c3 = rel_pos - rot_r + rot_u;
+
+        let uv = uv_rects[sprite_idx];
+        let col = [rgb[0], rgb[1], rgb[2], alpha];
+
+        positions.extend_from_slice(&[c0.to_array(), c1.to_array(), c2.to_array(), c3.to_array()]);
+        normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 4]);
+        uvs.extend_from_slice(&[
+            [uv[0], uv[3]],
+            [uv[2], uv[3]],
+            [uv[2], uv[1]],
+            [uv[0], uv[1]],
+        ]);
+        colors.extend_from_slice(&[col; 4]);
+        indices.extend_from_slice(&[
+            cursor_v,
+            cursor_v + 1,
+            cursor_v + 2,
+            cursor_v,
+            cursor_v + 2,
+            cursor_v + 3,
+        ]);
+        cursor_v += 4;
+    }
+
+    super::super::commit_particle_mesh_buffers(
+        &mut mesh,
+        &mut batch_vis,
+        super::super::ParticleMeshBuffers {
+            positions,
+            normals,
+            uvs,
+            colors,
+            indices,
+        },
+    );
+}
+

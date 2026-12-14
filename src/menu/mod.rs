@@ -1,6 +1,6 @@
 pub mod controls;
-pub mod creative_inventory;
 pub mod diorama;
+pub mod inventory;
 pub mod journal;
 pub mod loading;
 pub mod main_menu;
@@ -222,7 +222,7 @@ impl Plugin for MenuPlugin {
                 pause::PauseMenuPlugin,
                 settings::SettingsMenuPlugin,
                 controls::ControlsMenuPlugin,
-                creative_inventory::InventoryMenuPlugin,
+                inventory::InventoryMenuPlugin,
                 skills::SkillsMenuPlugin,
                 quests::QuestsMenuPlugin,
                 journal::JournalMenuPlugin,
@@ -424,7 +424,7 @@ fn handle_menu_key_inputs(
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     mut next_state: ResMut<NextState<MenuState>>,
-    search_query: Option<Res<crate::menu::creative_inventory::CreativeSearchQuery>>,
+    search_query: Option<Res<crate::menu::inventory::CreativeSearchQuery>>,
     mut journal_search: Option<ResMut<crate::menu::journal::JournalSearchQuery>>,
     mut settings_detail: Option<ResMut<settings::SettingsDetailOpen>>,
     mut controls_detail: Option<ResMut<controls::ControlsDetailOpen>>,

@@ -141,13 +141,9 @@ impl ConnectedCategory {
             return true;
         }
 
-        // Check category-specific connections
-        let id = voxel.id_str();
+        // Category-specific non-solid connections (dedicated glass/fence/wall/bars block variants are not present yet)
         match self {
-            Self::GlassPane => id.contains("glass"),
-            Self::Fence => id.contains("fence") || id.contains("gate"),
-            Self::Wall => id.contains("wall"),
-            Self::IronBars => id.contains("bar"),
+            Self::GlassPane | Self::Fence | Self::Wall | Self::IronBars => false,
         }
     }
 

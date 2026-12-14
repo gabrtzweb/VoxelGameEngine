@@ -9,9 +9,9 @@ pub mod inventory;
 pub mod model;
 pub mod movement;
 pub mod race;
+pub mod hud;
 pub mod spectator;
 pub mod state;
-pub mod survival_hud;
 pub mod water;
 
 use bevy::{
@@ -87,7 +87,7 @@ impl Plugin for PlayerPlugin {
             .init_resource::<FreeCamState>()
             .add_plugins(hotbar::HotbarPlugin)
             .add_plugins(model::PlayerModelPlugin)
-            .add_plugins(survival_hud::SurvivalHudPlugin)
+            .add_plugins(hud::SurvivalHudPlugin)
             .configure_sets(Update, PlayerSet::Movement)
             .add_systems(
                 Startup,
@@ -124,7 +124,7 @@ impl Plugin for PlayerPlugin {
     }
 }
 
-pub use survival_hud::{GameModeToastState, PlayerExperience, PlayerVitals};
+pub use hud::{GameModeToastState, PlayerExperience, PlayerVitals};
 
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct WorldSpawnPoint(pub Vec3);

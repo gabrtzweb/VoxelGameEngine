@@ -1,0 +1,444 @@
+use bevy::prelude::*;
+
+use crate::world::{
+        BlockShape, Voxel, VoxelWorld, WorldModificationStore,
+    };
+
+
+pub fn remove_voxel(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    world_voxel: IVec3,
+) -> bool {
+    let Some(current_voxel) = world.get_voxel(world_voxel) else {
+        return false;
+    };
+
+    if current_voxel.is_empty() || current_voxel.is_fluid() || current_voxel.is_unbreakable() {
+        return false;
+    }
+
+    let is_submerged_fixture = (current_voxel.is_rubble()
+        || current_voxel.is_pebble()
+        || current_voxel.is_marine_flora()
+        || current_voxel.is_coral_fan())
+        && (world
+            .get_voxel(world_voxel + IVec3::Y)
+            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
+            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                .into_iter()
+                .any(|off| {
+                    world
+                        .get_voxel(world_voxel + off)
+                        .is_some_and(Voxel::is_water)
+                }));
+
+    let replacement = if current_voxel == Voxel::WaterOccupied || is_submerged_fixture {
+        Voxel::LiquidWater
+    } else {
+        Voxel::Air
+    };
+
+    world.set_voxel(world_voxel, replacement);
+    world.set_fluid_level(world_voxel, 0);
+    world.set_shape(world_voxel, BlockShape::Full, 0);
+    world.set_extra_slab(world_voxel, None);
+    modifications.record(world_voxel, replacement);
+    modifications.record_fluid_level(world_voxel, 0);
+    modifications.record_shape(world_voxel, BlockShape::Full, 0);
+    modifications.record_extra_slab(world_voxel, None);
+
+    let reverted = crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
+    let _ = reverted;
+
+    true
+}
+
+pub(super) fn remove_voxel_collecting(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    world_voxel: IVec3,
+    extra_edited: &mut Vec<IVec3>,
+) -> Option<(Voxel, u8)> {
+    let prev_voxel = world.get_voxel(world_voxel)?;
+    let (_, prev_orient) = world.get_shape(world_voxel);
+    let is_submerged_fixture = (prev_voxel.is_rubble()
+        || prev_voxel.is_pebble()
+        || prev_voxel.is_marine_flora()
+        || prev_voxel.is_coral_fan())
+        && (world
+            .get_voxel(world_voxel + IVec3::Y)
+            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
+            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                .into_iter()
+                .any(|off| {
+                    world
+                        .get_voxel(world_voxel + off)
+                        .is_some_and(Voxel::is_water)
+                }));
+    if prev_voxel.is_empty() || prev_voxel.is_fluid() || prev_voxel.is_unbreakable() {
+        return None;
+    }
+    let replacement = if prev_voxel == Voxel::WaterOccupied || is_submerged_fixture {
+        Voxel::LiquidWater
+    } else {
+        Voxel::Air
+    };
+    world.set_voxel(world_voxel, replacement);
+    world.set_fluid_level(world_voxel, 0);
+    world.set_shape(world_voxel, BlockShape::Full, 0);
+    world.set_extra_slab(world_voxel, None);
+    modifications.record(world_voxel, replacement);
+    modifications.record_fluid_level(world_voxel, 0);
+    modifications.record_shape(world_voxel, BlockShape::Full, 0);
+    modifications.record_extra_slab(world_voxel, None);
+
+    extra_edited.extend(
+        crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel),
+    );
+    Some((prev_voxel, prev_orient))
+}
+
+pub fn place_voxel(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    world_voxel: IVec3,
+    voxel: Voxel,
+) -> bool {
+    let Some(current_voxel) = world.get_voxel(world_voxel) else {
+        return false;
+    };
+
+    if !current_voxel.is_empty() && !current_voxel.is_fluid() {
+        return false;
+    }
+
+    let final_voxel = if current_voxel.is_water() && voxel == Voxel::Occupied {
+        Voxel::WaterOccupied
+    } else {
+        voxel
+    };
+
+    let def_shape = final_voxel.default_shape();
+    world.set_voxel(world_voxel, final_voxel);
+    world.set_fluid_level(world_voxel, 0);
+    world.set_shape(world_voxel, def_shape, 0);
+    world.set_extra_slab(world_voxel, None);
+    modifications.record(world_voxel, final_voxel);
+    modifications.record_fluid_level(world_voxel, 0);
+    modifications.record_shape(world_voxel, def_shape, 0);
+    modifications.record_extra_slab(world_voxel, None);
+
+    let _ = crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
+
+    true
+}
+
+pub fn remove_block(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    block_pos: IVec3,
+) -> Vec<IVec3> {
+    let mut edited = Vec::new();
+    let _ = remove_block_detailed(world, modifications, block_pos, &mut edited);
+    edited
+}
+
+pub(super) fn remove_block_detailed(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    block_pos: IVec3,
+    edited_out: &mut Vec<IVec3>,
+) -> Vec<(IVec3, Voxel, u8)> {
+    let mut extra_reverted = Vec::new();
+    let Some((target_voxel, target_orient)) =
+        remove_voxel_collecting(world, modifications, block_pos, &mut extra_reverted)
+    else {
+        return Vec::new();
+    };
+
+    let mut broken = vec![(block_pos, target_voxel, target_orient)];
+    edited_out.push(block_pos);
+    edited_out.extend(extra_reverted);
+
+    let push_removed = |world: &mut VoxelWorld,
+                            modifications: &mut WorldModificationStore,
+                            pos: IVec3,
+                            broken: &mut Vec<(IVec3, Voxel, u8)>,
+                            edited_out: &mut Vec<IVec3>|
+     -> bool {
+        let mut extra = Vec::new();
+        if let Some((pv, po)) = remove_voxel_collecting(world, modifications, pos, &mut extra) {
+            edited_out.push(pos);
+            edited_out.extend(extra);
+            broken.push((pos, pv, po));
+            true
+        } else {
+            false
+        }
+    };
+
+    // If breaking the top half of a double-tall plant, also break the bottom partner
+    if target_voxel.is_double_tall_top() {
+        let bottom_pos = block_pos - IVec3::Y;
+        if let Some(bv) = world.get_voxel(bottom_pos)
+            && target_voxel.double_tall_bottom_partner() == Some(bv)
+        {
+            push_removed(world, modifications, bottom_pos, &mut broken, edited_out);
+        }
+    }
+
+    // 1. Blocks resting on top of this block (and cascading upwards for stacks like bamboo)
+    let mut check_pos = block_pos + IVec3::Y;
+    while let Some(v) = world.get_voxel(check_pos) {
+        if v.requires_floor_support() {
+            if push_removed(world, modifications, check_pos, &mut broken, edited_out) {
+                check_pos += IVec3::Y;
+            } else {
+                break;
+            }
+        } else if v.is_torch() {
+            let (s, o) = world.get_shape(check_pos);
+            if s == BlockShape::Torch && o == 0 {
+                push_removed(world, modifications, check_pos, &mut broken, edited_out);
+            }
+            break;
+        } else if v.is_bamboo() {
+            if push_removed(world, modifications, check_pos, &mut broken, edited_out) {
+                check_pos += IVec3::Y;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Kelp cascading upwards
+    let mut kelp_up_pos = block_pos + IVec3::Y;
+    while let Some(v) = world.get_voxel(kelp_up_pos) {
+        if v == Voxel::Kelp
+            || v == Voxel::KelpPlant
+            || v == Voxel::BullKelp
+            || v == Voxel::BullKelpPlant
+        {
+            if push_removed(world, modifications, kelp_up_pos, &mut broken, edited_out) {
+                kelp_up_pos += IVec3::Y;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // If block directly below this was a kelp plant, it is now the top tip
+    let kelp_below_pos = block_pos - IVec3::Y;
+    if let Some(v) = world.get_voxel(kelp_below_pos) {
+        if v == Voxel::KelpPlant {
+            world.set_voxel(kelp_below_pos, Voxel::Kelp);
+            modifications.record(kelp_below_pos, Voxel::Kelp);
+            edited_out.push(kelp_below_pos);
+        } else if v == Voxel::BullKelpPlant {
+            world.set_voxel(kelp_below_pos, Voxel::BullKelp);
+            modifications.record(kelp_below_pos, Voxel::BullKelp);
+            edited_out.push(kelp_below_pos);
+        }
+    }
+
+    // Cave vines hanging below this block (cascade downwards)
+    let mut vine_down_pos = block_pos - IVec3::Y;
+    while let Some(v) = world.get_voxel(vine_down_pos) {
+        if v == Voxel::VegeCaveVines || v == Voxel::VegeCaveVinesPlant {
+            if push_removed(world, modifications, vine_down_pos, &mut broken, edited_out) {
+                vine_down_pos -= IVec3::Y;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Speleothems cascading downwards (hanging stalactites losing support)
+    let mut speleo_down_pos = block_pos - IVec3::Y;
+    while let Some(v) = world.get_voxel(speleo_down_pos) {
+        if v.is_speleothem() {
+            let has_floor_support = {
+                let mut check = speleo_down_pos - IVec3::Y;
+                let mut supported = false;
+                while let Some(nv) = world.get_voxel(check) {
+                    if nv == v {
+                        check -= IVec3::Y;
+                    } else {
+                        supported = nv.is_solid_opaque();
+                        break;
+                    }
+                }
+                supported
+            };
+            if !has_floor_support
+                && push_removed(
+                    world,
+                    modifications,
+                    speleo_down_pos,
+                    &mut broken,
+                    edited_out,
+                )
+            {
+                speleo_down_pos -= IVec3::Y;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // Speleothems cascading upwards (standing stalagmites losing support)
+    let mut speleo_up_pos = block_pos + IVec3::Y;
+    while let Some(v) = world.get_voxel(speleo_up_pos) {
+        if v.is_speleothem() {
+            let has_ceil_support = {
+                let mut check = speleo_up_pos + IVec3::Y;
+                let mut supported = false;
+                while let Some(nv) = world.get_voxel(check) {
+                    if nv == v {
+                        check += IVec3::Y;
+                    } else {
+                        supported = nv.is_solid_opaque();
+                        break;
+                    }
+                }
+                supported
+            };
+            if !has_ceil_support
+                && push_removed(world, modifications, speleo_up_pos, &mut broken, edited_out)
+            {
+                speleo_up_pos += IVec3::Y;
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    // If block directly above this was a cave vines plant, it is now the bottom tip
+    let vine_above_pos = block_pos + IVec3::Y;
+    if let Some(Voxel::VegeCaveVinesPlant) = world.get_voxel(vine_above_pos) {
+        world.set_voxel(vine_above_pos, Voxel::VegeCaveVines);
+        modifications.record(vine_above_pos, Voxel::VegeCaveVines);
+        edited_out.push(vine_above_pos);
+    }
+
+    // 2. Wall torches and directional 6-face crystal clusters / coral fans attached to this block:
+    // Above (+Y): floor-mounted crystal cluster or coral fan (orientation 0)
+    let above_pos = block_pos + IVec3::Y;
+    if let Some(v) = world.get_voxel(above_pos)
+        && (v.is_crystal_cluster() || v.is_coral_fan())
+    {
+        let (s, o) = world.get_shape(above_pos);
+        if s == BlockShape::CrossBillboard && o == 0 {
+            push_removed(world, modifications, above_pos, &mut broken, edited_out);
+        }
+    }
+
+    // Below (-Y): ceiling-mounted crystal cluster or coral fan (orientation 1)
+    let below_pos = block_pos - IVec3::Y;
+    if let Some(v) = world.get_voxel(below_pos)
+        && (v.is_crystal_cluster() || v.is_coral_fan())
+    {
+        let (s, o) = world.get_shape(below_pos);
+        if s == BlockShape::CrossBillboard && o == 1 {
+            push_removed(world, modifications, below_pos, &mut broken, edited_out);
+        }
+    }
+
+    // South neighbor (+Z) has torch (orientation 1) or crystal cluster/coral fan (orientation 2)
+    let south_pos = block_pos + IVec3::Z;
+    if let Some(v) = world.get_voxel(south_pos) {
+        let (s, o) = world.get_shape(south_pos);
+        if (v.is_torch() && s == BlockShape::Torch && o == 1)
+            || ((v.is_crystal_cluster() || v.is_coral_fan())
+                && s == BlockShape::CrossBillboard
+                && o == 2)
+        {
+            push_removed(world, modifications, south_pos, &mut broken, edited_out);
+        }
+    }
+
+    // North neighbor (-Z) has torch (orientation 2) or crystal cluster/coral fan (orientation 3)
+    let north_pos = block_pos - IVec3::Z;
+    if let Some(v) = world.get_voxel(north_pos) {
+        let (s, o) = world.get_shape(north_pos);
+        if (v.is_torch() && s == BlockShape::Torch && o == 2)
+            || ((v.is_crystal_cluster() || v.is_coral_fan())
+                && s == BlockShape::CrossBillboard
+                && o == 3)
+        {
+            push_removed(world, modifications, north_pos, &mut broken, edited_out);
+        }
+    }
+
+    // East neighbor (+X) has torch (orientation 3) or crystal cluster/coral fan (orientation 4)
+    let east_pos = block_pos + IVec3::X;
+    if let Some(v) = world.get_voxel(east_pos) {
+        let (s, o) = world.get_shape(east_pos);
+        if (v.is_torch() && s == BlockShape::Torch && o == 3)
+            || ((v.is_crystal_cluster() || v.is_coral_fan())
+                && s == BlockShape::CrossBillboard
+                && o == 4)
+        {
+            push_removed(world, modifications, east_pos, &mut broken, edited_out);
+        }
+    }
+
+    // West neighbor (-X) has torch (orientation 4) or crystal cluster/coral fan (orientation 5)
+    let west_pos = block_pos - IVec3::X;
+    if let Some(v) = world.get_voxel(west_pos) {
+        let (s, o) = world.get_shape(west_pos);
+        if (v.is_torch() && s == BlockShape::Torch && o == 4)
+            || ((v.is_crystal_cluster() || v.is_coral_fan())
+                && s == BlockShape::CrossBillboard
+                && o == 5)
+        {
+            push_removed(world, modifications, west_pos, &mut broken, edited_out);
+        }
+    }
+
+    broken
+}
+
+pub fn place_block(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    block_pos: IVec3,
+    voxel: Voxel,
+) -> Vec<IVec3> {
+    if let Some(top_partner) = voxel.double_tall_top_partner() {
+        let top_pos = block_pos + IVec3::Y;
+        let Some(above_voxel) = world.get_voxel(top_pos) else {
+            return Vec::new();
+        };
+        if !above_voxel.is_empty() && !above_voxel.is_fluid() {
+            return Vec::new();
+        }
+
+        if place_voxel(world, modifications, block_pos, voxel) {
+            if place_voxel(world, modifications, top_pos, top_partner) {
+                return vec![block_pos, top_pos];
+            } else {
+                remove_voxel(world, modifications, block_pos);
+                return Vec::new();
+            }
+        }
+        return Vec::new();
+    }
+
+    if place_voxel(world, modifications, block_pos, voxel) {
+        vec![block_pos]
+    } else {
+        Vec::new()
+    }
+}

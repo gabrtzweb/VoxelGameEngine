@@ -72,6 +72,7 @@ assets/
 ├── lang/
 │   ├── en_us.json
 │   └── pt_br.json
+├── scenes/
 ├── shaders/
 │   ├── grass_blades.wesl
 │   ├── grass_plant.wesl
@@ -81,24 +82,7 @@ assets/
 │   ├── voxel_prepass.wesl
 │   └── voxel_transparent.wesl
 ├── sounds/
-│   ├── ambience/
-│   ├── blocks/
-│   ├── footsteps/
-│   ├── liquids/
-│   ├── music/
-│   ├── ui/
-│   └── weather/
 ├── textures/
-│   ├── blocks/
-│   ├── entities/
-│   ├── environments/
-│   ├── interfaces/
-│   ├── items/
-│   ├── masks/
-│   ├── models/
-│   ├── particles/
-│   └── shaders/
-│       └── foliage/
 └── icon.ico
 
 docs/
@@ -131,20 +115,29 @@ src/
 │   ├── mod.rs
 │   ├── noise.rs
 │   ├── render_scale.rs
-│   ├── screenshots.rs
+│   ├── screenshot.rs
 │   ├── ui_scale.rs
 │   ├── window_aspect.rs
 │   └── window_clip.rs
 ├── entities/
+│   ├── rig/
+│   │   ├── animation.rs
+│   │   ├── builders.rs
+│   │   └── mod.rs
+│   ├── skin/
+│   │   ├── mod.rs
+│   │   └── procedural.rs
 │   ├── ai.rs
 │   ├── combat.rs
+│   ├── inspector.rs
 │   ├── mod.rs
 │   ├── physics.rs
-│   ├── rig.rs
-│   ├── skin.rs
 │   ├── spawner.rs
 │   └── species.rs
 ├── environment/
+│   ├── clouds/
+│   │   ├── mesh.rs
+│   │   └── mod.rs
 │   ├── foliage/
 │   │   ├── config.rs
 │   │   ├── generator.rs
@@ -153,6 +146,19 @@ src/
 │   │   ├── particles.rs
 │   │   ├── trail.rs
 │   │   └── uniforms.rs
+│   ├── particles/
+│   │   ├── world_particles/
+│   │   │   ├── mod.rs
+│   │   │   ├── setup.rs
+│   │   │   └── simulation.rs
+│   │   ├── ambient_fish.rs
+│   │   ├── dragonflies.rs
+│   │   ├── fluid_bubbles.rs
+│   │   ├── fluid_splashes.rs
+│   │   ├── mod.rs
+│   │   ├── shooting_stars.rs
+│   │   ├── water_godrays.rs
+│   │   └── wind_streaks.rs
 │   ├── weather/
 │   │   ├── particles/
 │   │   │   ├── buffer.rs
@@ -163,31 +169,30 @@ src/
 │   │   ├── mod.rs
 │   │   ├── state.rs
 │   │   └── wind.rs
-│   ├── particles/
-│   │   ├── ambient_fish.rs
-│   │   ├── dragonflies.rs
-│   │   ├── fluid_bubbles.rs
-│   │   ├── fluid_splashes.rs
-│   │   ├── mod.rs
-│   │   ├── shooting_stars.rs
-│   │   ├── water_godrays.rs
-│   │   ├── wind_streaks.rs
-│   │   └── world_particles.rs
 │   ├── atmosphere.rs
 │   ├── celestial.rs
-│   ├── clouds.rs
 │   ├── mod.rs
 │   ├── post_process.rs
 │   ├── sky.rs
 │   ├── stars.rs
 │   └── time.rs
 ├── gameplay/
-│   ├── consumables.rs
+│   ├── consumables/
+│   │   ├── catalog.rs
+│   │   ├── mod.rs
+│   │   └── systems.rs
+│   ├── icon/
+│   │   ├── item_paths.rs
+│   │   ├── mod.rs
+│   │   └── render.rs
+│   ├── interaction/
+│   │   ├── edit.rs
+│   │   ├── mod.rs
+│   │   └── world_ops.rs
 │   ├── crops.rs
 │   ├── debug.rs
+│   ├── drops.rs
 │   ├── feedback.rs
-│   ├── icon.rs
-│   ├── interaction.rs
 │   ├── item_drops.rs
 │   ├── mod.rs
 │   ├── radial_menu.rs
@@ -195,68 +200,141 @@ src/
 │   ├── target_hud.rs
 │   └── targeting.rs
 ├── generation/
+│   ├── features/
+│   │   ├── boulders_bushes.rs
+│   │   ├── canopy_extras.rs
+│   │   ├── lod.rs
+│   │   ├── mod.rs
+│   │   ├── mushrooms.rs
+│   │   └── trees.rs
+│   ├── flora/
+│   │   ├── geology_crops.rs
+│   │   ├── marine.rs
+│   │   ├── mod.rs
+│   │   └── surface.rs
+│   ├── generator/
+│   │   ├── chunk_fill.rs
+│   │   ├── column.rs
+│   │   ├── micro_biomes.rs
+│   │   ├── mod.rs
+│   │   └── surface.rs
 │   ├── biome.rs
-│   ├── flora.rs
-│   ├── generator.rs
 │   ├── inspector.rs
 │   ├── laboratory_map.rs
 │   ├── mod.rs
-│   ├── ores.rs
-│   ├── strata.rs
-│   └── trees.rs
+│   └── strata.rs
 ├── map/
+│   ├── world_map/
+│   │   ├── input.rs
+│   │   ├── mod.rs
+│   │   ├── preload.rs
+│   │   ├── render.rs
+│   │   ├── ui.rs
+│   │   └── waypoints.rs
 │   ├── cache.rs
 │   ├── color.rs
 │   ├── minimap.rs
-│   ├── mod.rs
-│   └── world_map.rs
+│   └── mod.rs
 ├── menu/
-│   ├── controls.rs
-│   ├── creative_inventory.rs
-│   ├── journal.rs
+│   ├── controls/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── diorama/
+│   │   ├── mod.rs
+│   │   ├── scene.rs
+│   │   └── update.rs
+│   ├── inventory/
+│   │   ├── catalog.rs
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   ├── tooltip.rs
+│   │   └── ui.rs
+│   ├── journal/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── main_menu/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── race_selection/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── settings/
+│   │   ├── handlers.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── skills/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
 │   ├── loading.rs
-│   ├── main_menu.rs
 │   ├── menu_bar.rs
 │   ├── mod.rs
 │   ├── pause.rs
 │   ├── quests.rs
-│   ├── race_selection.rs
 │   ├── screenshots.rs
-│   ├── settings.rs
-│   ├── skills.rs
+│   ├── text_input.rs
 │   └── theme.rs
 ├── meshing/
-│   ├── shapes/
-│   │   ├── fixtures.rs
+│   ├── greedy/
+│   │   ├── culling_masks.rs
 │   │   ├── mod.rs
+│   │   └── transitions.rs
+│   ├── lod/
+│   │   ├── mod.rs
+│   │   └── terrain.rs
+│   ├── pipeline/
+│   │   ├── mesh_sync.rs
+│   │   ├── mod.rs
+│   │   └── shader_sync.rs
+│   ├── shapes/
+│   │   ├── fixtures/
+│   │   │   ├── flora_crops.rs
+│   │   │   ├── geology.rs
+│   │   │   ├── lighting_craft.rs
+│   │   │   └── mod.rs
+│   │   ├── helpers.rs
+│   │   ├── mod.rs
+│   │   ├── mushroom.rs
 │   │   ├── pillars_walls.rs
 │   │   └── slabs_stairs.rs
 │   ├── async_mesher.rs
+│   ├── box_builder.rs
 │   ├── culling.rs
-│   ├── greedy.rs
-│   ├── lod.rs
 │   ├── mod.rs
-│   ├── pipeline.rs
 │   └── textures.rs
 ├── player/
+│   ├── hotbar/
+│   │   ├── input.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── hud/
+│   │   ├── mod.rs
+│   │   ├── spawn.rs
+│   │   ├── update.rs
+│   │   └── vitals.rs
+│   ├── model/
+│   │   ├── animation.rs
+│   │   ├── box_builder.rs
+│   │   ├── mod.rs
+│   │   └── setup.rs
 │   ├── appearance.rs
 │   ├── camera.rs
 │   ├── collision.rs
 │   ├── controller.rs
 │   ├── dynamic_light.rs
 │   ├── game_mode.rs
-│   ├── hotbar.rs
 │   ├── inventory.rs
 │   ├── mod.rs
-│   ├── model.rs
 │   ├── movement.rs
 │   ├── race.rs
 │   ├── spectator.rs
 │   ├── state.rs
-│   ├── survival_hud.rs
 │   └── water.rs
 ├── simulation/
-│   ├── crops.rs
 │   ├── fluid.rs
 │   ├── lighting.rs
 │   └── mod.rs
@@ -279,6 +357,7 @@ src/
 │   │   └── unloader.rs
 │   ├── cache.rs
 │   ├── chunk.rs
+│   ├── fluid_geom.rs
 │   ├── mod.rs
 │   ├── modifications.rs
 │   └── storage.rs
@@ -294,7 +373,6 @@ tests/
 │   ├── connection.rs
 │   ├── controls.rs
 │   ├── crop_gameplay.rs
-│   ├── crops.rs
 │   ├── culling.rs
 │   ├── foliage.rs
 │   ├── localization.rs
@@ -324,6 +402,12 @@ Release build:
 
 ```bash
 cargo run --release
+```
+
+Release build without dev-tools (`bevy_egui` inspectors & F3 debug stats disabled):
+
+```bash
+cargo run --release --no-default-features
 ```
 
 Run automated test suite:

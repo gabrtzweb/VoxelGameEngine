@@ -1,0 +1,948 @@
+use super::*;
+use bevy::prelude::*;
+use bevy::{picking::hover::Hovered, ui_widgets::Button};
+
+use crate::{
+    core::{
+        AppFont, ControlSettings, InputAction, Localization,
+        text_shadow_default,
+    },
+    menu::{MenuReturnTarget, MenuState, theme::palette},
+};
+
+
+pub(super) fn spawn_controls_menu(
+    mut commands: Commands,
+    controls: Res<ControlSettings>,
+    active_tab: Res<ControlsTab>,
+    mut detail_open: ResMut<ControlsDetailOpen>,
+    rebind_state: Res<RebindState>,
+    loc: Res<Localization>,
+    app_font: Option<Res<AppFont>>,
+    kit: Res<crate::menu::theme::DarkFantasyUiKit>,
+    menu_return_target: Res<MenuReturnTarget>,
+) {
+    use crate::menu::menu_bar::MENU_BAR_HEIGHT;
+
+    detail_open.0 = false;
+    let font_handle = app_font.as_ref().map(|f| f.source());
+
+    let mut header_font = TextFont {
+        font_size: FontSize::Px(13.0),
+        ..default()
+    };
+    if let Some(ref font) = font_handle {
+        header_font.font = font.clone();
+    }
+
+    let is_from_main_menu = menu_return_target.0 == MenuState::MainMenu;
+    let top_offset = if is_from_main_menu {
+        0.0
+    } else {
+        MENU_BAR_HEIGHT
+    };
+    let left_offset = if is_from_main_menu {
+        0.0
+    } else {
+        palette::DRAWER_COL1_WIDTH
+    };
+
+    commands
+        .spawn((
+            ControlsMenuRoot,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(left_offset),
+                top: px(top_offset),
+                right: px(0.0),
+                bottom: px(0.0),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                justify_content: JustifyContent::FlexStart,
+                align_items: AlignItems::Stretch,
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            ZIndex(300),
+        ))
+        .with_children(|backdrop| {
+            if is_from_main_menu {
+                // Live 3D Campfire Diorama shines through with a subtle dark scrim
+                backdrop.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0.0),
+                        top: px(0.0),
+                        width: percent(100.0),
+                        height: percent(100.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.45)),
+                    ZIndex(1),
+                ));
+            }
+
+            backdrop
+                .spawn((
+                    ControlsMenuCard,
+                    ZIndex(10),
+                    Node {
+                        position_type: PositionType::Relative,
+                        height: percent(100.0),
+                        margin: if is_from_main_menu {
+                            UiRect::left(px(54.0))
+                        } else {
+                            UiRect::ZERO
+                        },
+                        padding: if is_from_main_menu {
+                            UiRect::ZERO
+                        } else {
+                            UiRect::right(px(32.0))
+                        },
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Stretch,
+                        ..default()
+                    },
+                ))
+                .with_children(|drawers| {
+                    if is_from_main_menu {
+                        crate::menu::theme::spawn_expandable_banner_bg(drawers, &kit);
+                    } else {
+                        crate::menu::theme::spawn_left_docked_banner_bg(drawers, &kit, true);
+                        crate::menu::theme::spawn_divider_v(
+                            drawers,
+                            &kit,
+                            percent(92.0),
+                            UiRect::horizontal(px(2.0)),
+                            Color::WHITE,
+                        );
+                    }
+
+                    // Column 2: Witcher 3 Banner Column
+                    let banner_col_node = if is_from_main_menu {
+                        Node {
+                            width: px(384.0),
+                            min_width: px(384.0),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            padding: UiRect::new(px(34.0), px(34.0), px(88.0), px(44.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::FlexStart,
+                            align_items: AlignItems::Center,
+                            row_gap: px(6.0),
+                            ..default()
+                        }
+                    } else {
+                        Node {
+                            width: px(palette::DRAWER_COL2_WIDTH),
+                            min_width: px(palette::DRAWER_COL2_WIDTH),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            padding: UiRect::vertical(px(28.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::FlexStart,
+                            align_items: AlignItems::Center,
+                            row_gap: px(4.0),
+                            ..default()
+                        }
+                    };
+                    drawers
+                        .spawn((
+                            banner_col_node,
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
+                            ZIndex(2),
+                        ))
+                        .with_children(|cat_col| {
+                            let tabs = [
+                                (ControlsTab::Movement, "menu.controls.tab_movement"),
+                                (ControlsTab::Gameplay, "menu.controls.tab_gameplay"),
+                                (ControlsTab::Interfaces, "menu.controls.tab_interfaces"),
+                                (ControlsTab::MouseCamera, "menu.controls.tab_mouse"),
+                            ];
+
+                            if is_from_main_menu {
+                                crate::menu::theme::spawn_banner_header(
+                                    cat_col,
+                                    &kit,
+                                    Some(&loc),
+                                    font_handle.as_ref(),
+                                );
+
+                                let mut nav_font = TextFont {
+                                    font_size: FontSize::Px(19.0),
+                                    ..default()
+                                };
+                                if let Some(ref font) = font_handle {
+                                    nav_font.font = font.clone();
+                                }
+
+                                let spawn_banner_nav = |col: &mut ChildSpawnerCommands,
+                                                        action: ControlsAction,
+                                                        label: String,
+                                                        tab_marker: Option<ControlsTab>,
+                                                        idle_col: Color| {
+                                    let mut ec = col.spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        action,
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: None,
+                                            hover_tex: kit.hover_frame.clone(),
+                                            active: false,
+                                            idle_text: idle_col,
+                                            hover_text: palette::TEXT_SILVER_BRIGHT,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
+                                        Node {
+                                            position_type: PositionType::Relative,
+                                            width: px(296.0),
+                                            height: px(48.0),
+                                            display: Display::Flex,
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                    ));
+                                    if let Some(t) = tab_marker {
+                                        ec.insert(ControlsTabButton(t));
+                                    }
+                                    ec.with_children(|btn| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            btn,
+                                            kit.hover_frame.clone(),
+                                            BorderRect::axes(24.0, 12.0),
+                                            Color::WHITE,
+                                            false,
+                                        );
+                                        btn.spawn((
+                                            bevy::picking::Pickable::IGNORE,
+                                            crate::menu::theme::FantasyButtonText,
+                                            Text::new(label),
+                                            nav_font.clone(),
+                                            TextColor(idle_col),
+                                            text_shadow_default(),
+                                            ZIndex(2),
+                                        ));
+                                    });
+                                };
+
+                                spawn_banner_nav(
+                                    cat_col,
+                                    ControlsAction::Back,
+                                    format!("<  {}", loc.t("menu.settings.back")),
+                                    None,
+                                    palette::TEXT_MUTED,
+                                );
+
+                                for (tab, label_key) in tabs {
+                                    spawn_banner_nav(
+                                        cat_col,
+                                        ControlsAction::SwitchTab(tab),
+                                        loc.t(label_key).to_string(),
+                                        Some(tab),
+                                        palette::TEXT_PRIMARY,
+                                    );
+                                }
+
+                                cat_col.spawn(Node {
+                                    flex_grow: 1.0,
+                                    ..default()
+                                });
+
+                                let mut reset_tf = TextFont {
+                                    font_size: FontSize::Px(17.0),
+                                    ..default()
+                                };
+                                if let Some(ref font) = font_handle {
+                                    reset_tf.font = font.clone();
+                                }
+                                cat_col
+                                    .spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        ControlsAction::ResetDefaults,
+                                        crate::menu::theme::FantasyButtonStyle {
+                                            idle_tex: Some(kit.button_accent.clone()),
+                                            hover_tex: kit.hover_frame.clone(),
+                                            active: false,
+                                            idle_text: palette::TEXT_SILVER_BRIGHT,
+                                            hover_text: Color::WHITE,
+                                            pressed_text: palette::TEXT_ACCENT,
+                                        },
+                                        Node {
+                                            position_type: PositionType::Relative,
+                                            width: px(296.0),
+                                            height: px(46.0),
+                                            justify_content: JustifyContent::Center,
+                                            align_items: AlignItems::Center,
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|btn| {
+                                        crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                            btn,
+                                            kit.button_accent.clone(),
+                                            BorderRect::axes(24.0, 12.0),
+                                            Color::WHITE,
+                                            true,
+                                        );
+                                        btn.spawn((
+                                            bevy::picking::Pickable::IGNORE,
+                                            crate::menu::theme::FantasyButtonText,
+                                            Text::new(loc.t("menu.controls.reset_defaults")),
+                                            reset_tf,
+                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                            text_shadow_default(),
+                                            ZIndex(2),
+                                        ));
+                                    });
+                            } else {
+                                let mut nav_font = TextFont {
+                                    font_size: FontSize::Px(16.0),
+                                    ..default()
+                                };
+                                if let Some(ref font) = font_handle {
+                                    nav_font.font = font.clone();
+                                }
+                                for (tab, label_key) in tabs {
+                                    cat_col
+                                        .spawn((
+                                            Button,
+                                            Hovered::default(),
+                                            ControlsTabButton(tab),
+                                            ControlsAction::SwitchTab(tab),
+                                            crate::menu::theme::FantasyButtonStyle {
+                                                idle_tex: None,
+                                                hover_tex: kit.hover_frame.clone(),
+                                                active: false,
+                                                idle_text: palette::TEXT_PRIMARY,
+                                                hover_text: palette::TEXT_SILVER_BRIGHT,
+                                                pressed_text: palette::TEXT_ACCENT,
+                                            },
+                                            Node {
+                                                position_type: PositionType::Relative,
+                                                width: px(palette::DRAWER_COL2_WIDTH - 28.0),
+                                                height: px(46.0),
+                                                padding: UiRect::horizontal(px(16.0)),
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Row,
+                                                justify_content: JustifyContent::SpaceBetween,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                        ))
+                                        .with_children(|btn| {
+                                            crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                btn,
+                                                kit.hover_frame.clone(),
+                                                BorderRect::axes(24.0, 12.0),
+                                                Color::WHITE,
+                                                false,
+                                            );
+                                            btn.spawn((
+                                                bevy::picking::Pickable::IGNORE,
+                                                crate::menu::theme::FantasyButtonText,
+                                                Text::new(loc.t(label_key)),
+                                                nav_font.clone(),
+                                                TextColor(palette::TEXT_PRIMARY),
+                                                text_shadow_default(),
+                                                ZIndex(2),
+                                            ));
+                                            btn.spawn((
+                                                bevy::picking::Pickable::IGNORE,
+                                                Text::new(">"),
+                                                nav_font.clone(),
+                                                TextColor(palette::TEXT_MUTED),
+                                                ZIndex(2),
+                                            ));
+                                        });
+                                }
+
+                                cat_col.spawn(Node {
+                                    flex_grow: 1.0,
+                                    ..default()
+                                });
+
+                                cat_col
+                                    .spawn(Node {
+                                        width: percent(100.0),
+                                        padding: UiRect::horizontal(px(14.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(8.0),
+                                        ..default()
+                                    })
+                                    .with_children(|footer| {
+                                        let mut tf = TextFont {
+                                            font_size: FontSize::Px(15.0),
+                                            ..default()
+                                        };
+                                        if let Some(ref font) = font_handle {
+                                            tf.font = font.clone();
+                                        }
+
+                                        footer
+                                            .spawn((
+                                                Button,
+                                                Hovered::default(),
+                                                ControlsAction::ResetDefaults,
+                                                crate::menu::theme::FantasyButtonStyle {
+                                                    idle_tex: Some(kit.button_accent.clone()),
+                                                    hover_tex: kit.hover_frame.clone(),
+                                                    active: false,
+                                                    idle_text: palette::TEXT_SILVER_BRIGHT,
+                                                    hover_text: Color::WHITE,
+                                                    pressed_text: palette::TEXT_ACCENT,
+                                                },
+                                                Node {
+                                                    position_type: PositionType::Relative,
+                                                    width: percent(100.0),
+                                                    height: px(46.0),
+                                                    justify_content: JustifyContent::Center,
+                                                    align_items: AlignItems::Center,
+                                                    ..default()
+                                                },
+                                            ))
+                                            .with_children(|btn| {
+                                                crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                    btn,
+                                                    kit.button_accent.clone(),
+                                                    BorderRect::axes(24.0, 12.0),
+                                                    Color::WHITE,
+                                                    true,
+                                                );
+                                                btn.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    crate::menu::theme::FantasyButtonText,
+                                                    Text::new(loc.t("menu.controls.reset_defaults")),
+                                                    tf,
+                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                    text_shadow_default(),
+                                                    ZIndex(2),
+                                                ));
+                                            });
+                                    });
+                            }
+                        });
+
+                    // Column 3: Expandable Banner Cascade Panel (Vertical Divider + Options)
+                    drawers
+                        .spawn((
+                            ControlsDetailPanel,
+                            Node {
+                                height: percent(100.0),
+                                display: Display::None,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Stretch,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
+                            ZIndex(2),
+                        ))
+                        .with_children(|panel_outer| {
+                            crate::menu::theme::spawn_divider_v(
+                                panel_outer,
+                                &kit,
+                                percent(92.0),
+                                UiRect::horizontal(px(4.0)),
+                                Color::WHITE,
+                            );
+                            let scroll_node = if is_from_main_menu {
+                                Node {
+                                    width: px(540.0),
+                                    height: percent(100.0),
+                                    padding: UiRect::new(px(16.0), px(48.0), px(56.0), px(40.0)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::FlexStart,
+                                    align_items: AlignItems::Stretch,
+                                    overflow: Overflow::scroll_y(),
+                                    ..default()
+                                }
+                            } else {
+                                Node {
+                                    width: px(palette::DRAWER_COL3_WIDTH),
+                                    height: percent(100.0),
+                                    padding: UiRect::new(px(16.0), px(20.0), px(28.0), px(28.0)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    justify_content: JustifyContent::FlexStart,
+                                    align_items: AlignItems::Stretch,
+                                    overflow: Overflow::scroll_y(),
+                                    ..default()
+                                }
+                            };
+                            panel_outer
+                                .spawn(scroll_node)
+                                .with_children(|sections| {
+                            // 1. Movement section
+                            sections
+                                .spawn((
+                                    MovementSection,
+                                    Node {
+                                        display: if *active_tab == ControlsTab::Movement {
+                                            Display::Flex
+                                        } else {
+                                            Display::None
+                                        },
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(6.0),
+                                        width: percent(100.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|sec| {
+                                    let movement_actions = [
+                                        InputAction::MoveForward,
+                                        InputAction::MoveBackward,
+                                        InputAction::MoveLeft,
+                                        InputAction::MoveRight,
+                                        InputAction::Jump,
+                                        InputAction::Crouch,
+                                        InputAction::Crawl,
+                                        InputAction::Sprint,
+                                    ];
+                                    for action in movement_actions {
+                                        spawn_action_row(
+                                            sec,
+                                            action,
+                                            &controls,
+                                            &rebind_state,
+                                            &loc,
+                                            font_handle.as_ref(),
+                                            &kit,
+                                        );
+                                    }
+                                });
+
+                            // 2. Gameplay section
+                            sections
+                                .spawn((
+                                    GameplaySection,
+                                    Node {
+                                        display: if *active_tab == ControlsTab::Gameplay {
+                                            Display::Flex
+                                        } else {
+                                            Display::None
+                                        },
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(6.0),
+                                        width: percent(100.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|sec| {
+                                    let gameplay_actions = [
+                                        InputAction::PrimaryAction,
+                                        InputAction::SecondaryAction,
+                                        InputAction::PickBlock,
+                                        InputAction::DropItem,
+                                        InputAction::ShapeCycle,
+                                        InputAction::ShapeInvert,
+                                        InputAction::Zoom,
+                                    ];
+                                    for action in gameplay_actions {
+                                        spawn_action_row(
+                                            sec,
+                                            action,
+                                            &controls,
+                                            &rebind_state,
+                                            &loc,
+                                            font_handle.as_ref(),
+                                            &kit,
+                                        );
+                                    }
+                                });
+
+                            // 3. Interfaces section
+                            sections
+                                .spawn((
+                                    InterfacesSection,
+                                    Node {
+                                        display: if *active_tab == ControlsTab::Interfaces {
+                                            Display::Flex
+                                        } else {
+                                            Display::None
+                                        },
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(6.0),
+                                        width: percent(100.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|sec| {
+                                    let interface_actions = [
+                                        InputAction::Inventory,
+                                        InputAction::Skills,
+                                        InputAction::Journal,
+                                        InputAction::Quests,
+                                        InputAction::WorldMap,
+                                        InputAction::MenuTabPrev,
+                                        InputAction::MenuTabNext,
+                                    ];
+                                    for action in interface_actions {
+                                        spawn_action_row(
+                                            sec,
+                                            action,
+                                            &controls,
+                                            &rebind_state,
+                                            &loc,
+                                            font_handle.as_ref(),
+                                            &kit,
+                                        );
+                                    }
+                                });
+
+                            // 4. Mouse & Camera section
+                            sections
+                                .spawn((
+                                    MouseCameraSection,
+                                    Node {
+                                        display: if *active_tab == ControlsTab::MouseCamera {
+                                            Display::Flex
+                                        } else {
+                                            Display::None
+                                        },
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(16.0),
+                                        width: percent(100.0),
+                                        align_items: AlignItems::Center,
+                                        padding: UiRect::top(px(24.0)),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|sec| {
+                                    // Mouse sensitivity stepper row
+                                    sec.spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        align_items: AlignItems::Center,
+                                        width: percent(100.0),
+                                        height: px(40.0),
+                                        padding: UiRect::axes(px(4.0), px(2.0)),
+                                        ..default()
+                                    })
+                                    .with_children(|row| {
+                                        let mut tf = TextFont {
+                                            font_size: FontSize::Px(15.0),
+                                            ..default()
+                                        };
+                                        if let Some(ref f) = font_handle {
+                                            tf.font = f.clone();
+                                        }
+                                        row.spawn((
+                                            Text::new(loc.t("controls.mouse.sensitivity")),
+                                            tf.clone(),
+                                            TextColor(Color::srgb(0.88, 0.90, 0.94)),
+                                            text_shadow_default(),
+                                        ));
+
+                                        // Stepper container: [-] Value [+]
+                                        row.spawn(Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Row,
+                                            align_items: AlignItems::Center,
+                                            column_gap: px(6.0),
+                                            ..default()
+                                        })
+                                        .with_children(
+                                            |st| {
+                                                // Left button
+                                                st.spawn((
+                                                    Button,
+                                                    Hovered::default(),
+                                                    ControlsAction::DecSensitivity,
+                                                    crate::menu::theme::FantasyButtonStyle {
+                                                        idle_tex: Some(kit.button_square_idle.clone()),
+                                                        hover_tex: kit.button_square_hover.clone(),
+                                                        active: false,
+                                                        idle_text: palette::TEXT_SILVER_BRIGHT,
+                                                        hover_text: Color::WHITE,
+                                                        pressed_text: palette::TEXT_ACCENT,
+                                                    },
+                                                    Node {
+                                                        position_type: PositionType::Relative,
+                                                        width: px(36.0),
+                                                        height: px(36.0),
+                                                        justify_content: JustifyContent::Center,
+                                                        align_items: AlignItems::Center,
+                                                        ..default()
+                                                    },
+                                                ))
+                                                .with_children(|b| {
+                                                    crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                        b,
+                                                        kit.button_square_idle.clone(),
+                                                        BorderRect::all(12.0),
+                                                        Color::WHITE,
+                                                        true,
+                                                    );
+                                                    b.spawn((
+                                                        bevy::picking::Pickable::IGNORE,
+                                                        crate::menu::theme::FantasyButtonText,
+                                                        Text::new("-"),
+                                                        tf.clone(),
+                                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                        text_shadow_default(),
+                                                        ZIndex(2),
+                                                    ));
+                                                });
+
+                                                // Label
+                                                st.spawn((
+                                                    MouseSensitivityLabel,
+                                                    Text::new(format!(
+                                                        "{:.1}x",
+                                                        controls.mouse_sensitivity
+                                                    )),
+                                                    tf.clone(),
+                                                    TextColor(Color::srgb(1.0, 0.88, 0.45)),
+                                                    text_shadow_default(),
+                                                    Node {
+                                                        width: px(76.0),
+                                                        justify_content: JustifyContent::Center,
+                                                        align_items: AlignItems::Center,
+                                                        ..default()
+                                                    },
+                                                ));
+
+                                                // Right button
+                                                st.spawn((
+                                                    Button,
+                                                    Hovered::default(),
+                                                    ControlsAction::IncSensitivity,
+                                                    crate::menu::theme::FantasyButtonStyle {
+                                                        idle_tex: Some(kit.button_square_idle.clone()),
+                                                        hover_tex: kit.button_square_hover.clone(),
+                                                        active: false,
+                                                        idle_text: palette::TEXT_SILVER_BRIGHT,
+                                                        hover_text: Color::WHITE,
+                                                        pressed_text: palette::TEXT_ACCENT,
+                                                    },
+                                                    Node {
+                                                        position_type: PositionType::Relative,
+                                                        width: px(36.0),
+                                                        height: px(36.0),
+                                                        justify_content: JustifyContent::Center,
+                                                        align_items: AlignItems::Center,
+                                                        ..default()
+                                                    },
+                                                ))
+                                                .with_children(|b| {
+                                                    crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                        b,
+                                                        kit.button_square_idle.clone(),
+                                                        BorderRect::all(12.0),
+                                                        Color::WHITE,
+                                                        true,
+                                                    );
+                                                    b.spawn((
+                                                        bevy::picking::Pickable::IGNORE,
+                                                        crate::menu::theme::FantasyButtonText,
+                                                        Text::new("+"),
+                                                        tf.clone(),
+                                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                        text_shadow_default(),
+                                                        ZIndex(2),
+                                                    ));
+                                                });
+                                            },
+                                        );
+                                    });
+
+                                    // Invert Y Toggle row
+                                    sec.spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        align_items: AlignItems::Center,
+                                        width: percent(100.0),
+                                        height: px(40.0),
+                                        padding: UiRect::axes(px(4.0), px(2.0)),
+                                        ..default()
+                                    })
+                                    .with_children(|row| {
+                                        let mut tf = TextFont {
+                                            font_size: FontSize::Px(15.0),
+                                            ..default()
+                                        };
+                                        if let Some(ref f) = font_handle {
+                                            tf.font = f.clone();
+                                        }
+                                        row.spawn((
+                                            Text::new(loc.t("controls.mouse.invert_y")),
+                                            tf.clone(),
+                                            TextColor(Color::srgb(0.88, 0.90, 0.94)),
+                                            text_shadow_default(),
+                                        ));
+
+                                        // Toggle button
+                                        row.spawn((
+                                            Button,
+                                            Hovered::default(),
+                                            ControlsAction::ToggleInvertY,
+                                            crate::menu::theme::FantasyButtonStyle {
+                                                idle_tex: Some(kit.button_idle.clone()),
+                                                hover_tex: kit.hover_frame.clone(),
+                                                active: false,
+                                                idle_text: palette::TEXT_SILVER_BRIGHT,
+                                                hover_text: Color::WHITE,
+                                                pressed_text: palette::TEXT_ACCENT,
+                                            },
+                                            Node {
+                                                position_type: PositionType::Relative,
+                                                width: px(152.0),
+                                                height: px(42.0),
+                                                justify_content: JustifyContent::Center,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                        ))
+                                        .with_children(
+                                            |b| {
+                                                crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                                    b,
+                                                    kit.button_idle.clone(),
+                                                    BorderRect::axes(24.0, 12.0),
+                                                    Color::WHITE,
+                                                    true,
+                                                );
+                                                let status_str = if controls.invert_mouse_y {
+                                                    loc.t("common.enabled")
+                                                } else {
+                                                    loc.t("common.disabled")
+                                                };
+                                                b.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    InvertYLabel,
+                                                    Text::new(status_str),
+                                                    tf.clone(),
+                                                    TextColor(if controls.invert_mouse_y {
+                                                        Color::srgb(0.4, 0.9, 0.5)
+                                                    } else {
+                                                        Color::srgb(0.8, 0.8, 0.8)
+                                                    }),
+                                                    text_shadow_default(),
+                                                    ZIndex(2),
+                                                ));
+                                            },
+                                        );
+                                    });
+                                });
+                                });
+                        });
+                });
+        });
+}
+
+pub(super) fn spawn_action_row(
+    parent: &mut ChildSpawnerCommands,
+    action: InputAction,
+    controls: &ControlSettings,
+    rebind_state: &RebindState,
+    loc: &Localization,
+    font: Option<&crate::core::FontSource>,
+    kit: &crate::menu::theme::DarkFantasyUiKit,
+) {
+    let binding = controls.get_binding(action);
+    let is_rebinding = rebind_state.0 == Some(action);
+    let has_conflict = controls.has_conflict(action);
+
+    let display_str = if is_rebinding {
+        format!("> {} <", loc.t("menu.controls.press_key"))
+    } else {
+        let name = binding.display_name(Some(loc));
+        if has_conflict {
+            format!("{name} (!)")
+        } else {
+            name
+        }
+    };
+
+    let btn_text_color = if is_rebinding {
+        Color::srgb(1.0, 0.90, 0.30)
+    } else if has_conflict {
+        Color::srgb(1.0, 0.40, 0.35)
+    } else {
+        Color::srgb(0.85, 0.90, 0.96)
+    };
+
+    let mut tf = TextFont {
+        font_size: FontSize::Px(16.0),
+        ..default()
+    };
+    if let Some(f) = font {
+        tf.font = f.clone();
+    }
+
+    parent
+        .spawn(Node {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::SpaceBetween,
+            align_items: AlignItems::Center,
+            width: percent(100.0),
+            height: px(40.0),
+            padding: UiRect::axes(px(4.0), px(2.0)),
+            ..default()
+        })
+        .with_children(|row| {
+            // Action Label
+            row.spawn((
+                Text::new(loc.t(action.label_key())),
+                tf.clone(),
+                TextColor(Color::srgb(0.85, 0.88, 0.92)),
+                text_shadow_default(),
+            ));
+
+            // Rebind Button
+            row.spawn((
+                Button,
+                Hovered::default(),
+                ActionBindingButton(action),
+                ControlsAction::StartRebind(action),
+                crate::menu::theme::FantasyButtonStyle {
+                    idle_tex: Some(kit.button_idle.clone()),
+                    hover_tex: kit.hover_frame.clone(),
+                    active: false,
+                    idle_text: btn_text_color,
+                    hover_text: Color::WHITE,
+                    pressed_text: palette::TEXT_ACCENT,
+                },
+                Node {
+                    position_type: PositionType::Relative,
+                    width: px(160.0),
+                    height: px(42.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+            ))
+            .with_children(|btn| {
+                crate::menu::theme::spawn_fantasy_ribbon_bg(
+                    btn,
+                    kit.button_idle.clone(),
+                    BorderRect::axes(24.0, 12.0),
+                    Color::WHITE,
+                    true,
+                );
+                btn.spawn((
+                    bevy::picking::Pickable::IGNORE,
+                    ActionBindingLabel(action),
+                    Text::new(display_str),
+                    tf.clone(),
+                    TextColor(btn_text_color),
+                    text_shadow_default(),
+                    ZIndex(2),
+                ));
+            });
+        });
+}
+
+

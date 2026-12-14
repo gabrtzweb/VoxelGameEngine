@@ -1,0 +1,704 @@
+use bevy::prelude::*;
+
+use super::*;
+use crate::{
+    meshing::{
+        greedy::{ChunkMeshes, FaceDirection, MeshBuffers},
+        textures::VoxelTextureRegistry,
+    },
+    generation::TerrainGenerator,
+    world::{CHUNK_SIZE, Voxel},
+};
+
+
+#[allow(clippy::too_many_arguments)]
+fn emit_lod_axis_walls(
+    opaque_buffers: &mut MeshBuffers,
+    dir: FaceDirection,
+    num_cells: i32,
+    stride: i32,
+    sample_offset: i32,
+    skirt_depth: f32,
+    chunk_origin_x: i32,
+    chunk_origin_z: i32,
+    heights: &[i32],
+    materials: &[Voxel],
+    idx: impl Fn(i32, i32) -> usize,
+    textures: &VoxelTextureRegistry,
+) {
+    let is_x_axis = matches!(dir, FaceDirection::NegativeX | FaceDirection::PositiveX);
+    let step_sign: i32 = match dir {
+        FaceDirection::NegativeX | FaceDirection::NegativeZ => -1,
+        FaceDirection::PositiveX | FaceDirection::PositiveZ => 1,
+        _ => return,
+    };
+    let is_boundary = |p: i32| if step_sign < 0 { p == 0 } else { p == num_cells - 1 };
+    let cell_idx = |p: i32, q: i32| if is_x_axis { idx(p, q) } else { idx(q, p) };
+    let neighbor_idx = |p: i32, q: i32| {
+        if is_x_axis {
+            idx(p + step_sign, q)
+        } else {
+            idx(q, p + step_sign)
+        }
+    };
+
+    for p in 0..num_cells {
+        let fixed_coord = if step_sign < 0 {
+            (p * stride) as f32
+        } else {
+            ((p + 1) * stride) as f32
+        };
+
+        let mut q = 0;
+        while q < num_cells {
+            let h_curr = heights[cell_idx(p, q)];
+            let top_y = (h_curr + 1) as f32;
+            let h_neigh = heights[neighbor_idx(p, q)];
+            let bot_y = if is_boundary(p) {
+                ((h_neigh + 1) as f32).min(top_y - skirt_depth)
+            } else {
+                (h_neigh + 1) as f32
+            };
+            if top_y <= bot_y {
+                q += 1;
+                continue;
+            }
+            let voxel = materials[cell_idx(p, q)];
+            let mut run = 1;
+            while q + run < num_cells {
+                let nh = heights[cell_idx(p, q + run)];
+                let ntop = (nh + 1) as f32;
+                let nneigh = heights[neighbor_idx(p, q + run)];
+                let nbot = if is_boundary(p) {
+                    ((nneigh + 1) as f32).min(ntop - skirt_depth)
+                } else {
+                    (nneigh + 1) as f32
+                };
+                if ntop != top_y || nbot != bot_y || materials[cell_idx(p, q + run)] != voxel {
+                    break;
+                }
+                run += 1;
+            }
+
+            let span_a = (q * stride) as f32;
+            let span_b = ((q + run) * stride) as f32;
+            let (world_x, world_z) = if is_x_axis {
+                (
+                    chunk_origin_x + p * stride + sample_offset,
+                    chunk_origin_z + q * stride + sample_offset,
+                )
+            } else {
+                (
+                    chunk_origin_x + q * stride + sample_offset,
+                    chunk_origin_z + p * stride + sample_offset,
+                )
+            };
+
+            let (p0, p1, p2, p3) = match dir {
+                FaceDirection::NegativeX => (
+                    [fixed_coord, bot_y, span_b],
+                    [fixed_coord, top_y, span_b],
+                    [fixed_coord, top_y, span_a],
+                    [fixed_coord, bot_y, span_a],
+                ),
+                FaceDirection::PositiveX => (
+                    [fixed_coord, bot_y, span_a],
+                    [fixed_coord, top_y, span_a],
+                    [fixed_coord, top_y, span_b],
+                    [fixed_coord, bot_y, span_b],
+                ),
+                FaceDirection::NegativeZ => (
+                    [span_a, bot_y, fixed_coord],
+                    [span_a, top_y, fixed_coord],
+                    [span_b, top_y, fixed_coord],
+                    [span_b, bot_y, fixed_coord],
+                ),
+                FaceDirection::PositiveZ => (
+                    [span_b, bot_y, fixed_coord],
+                    [span_b, top_y, fixed_coord],
+                    [span_a, top_y, fixed_coord],
+                    [span_a, bot_y, fixed_coord],
+                ),
+                _ => unreachable!(),
+            };
+
+            push_lod_wall(
+                opaque_buffers,
+                dir,
+                p0,
+                p1,
+                p2,
+                p3,
+                (run * stride) as f32,
+                top_y,
+                bot_y,
+                voxel,
+                textures,
+                IVec3::new(world_x, h_curr, world_z),
+            );
+            q += run;
+        }
+    }
+}
+
+/// Builds 2D greedy-merged cuboid voxel LOD meshes for a column or super-chunk.
+///
+/// `Lod1` keeps crisp 1x1m block resolution matching near chunks; `Lod2` (2x2m) and
+/// `Lod3` (4x4m) cover mid/far horizons in `16x16` cell super-chunks with full 2D greedy merging.
+pub fn build_lod_mesh(
+    chunk_coordinate: IVec2,
+    lod: ChunkLod,
+    generator: &TerrainGenerator,
+    textures: &VoxelTextureRegistry,
+) -> ChunkMeshes {
+    let stride = lod.stride();
+    let region_size = lod.chunk_extent() * CHUNK_SIZE as i32;
+    let num_cells = region_size / stride; // 16x16 cells for Lod1, Lod2, and Lod3
+    let grid_dim = num_cells + 2;
+
+    let chunk_origin_x = chunk_coordinate.x * CHUNK_SIZE as i32;
+    let chunk_origin_z = chunk_coordinate.y * CHUNK_SIZE as i32;
+
+    let total_samples = (grid_dim * grid_dim) as usize;
+    let mut cols = vec![crate::generation::generator::TerrainColumn::default(); total_samples];
+    let mut heights = vec![0i32; total_samples];
+    let mut materials = vec![Voxel::Air; total_samples];
+    let mut water_levels = vec![None; total_samples];
+
+    let idx = |i: i32, j: i32| -> usize { ((i + 1) * grid_dim + (j + 1)) as usize };
+    let sample_offset = if stride > 1 { stride / 2 } else { 0 };
+
+    // 1. Sample column heights and materials across the grid + 1-cell border
+    for i in -1..=num_cells {
+        let world_x = chunk_origin_x + i * stride + sample_offset;
+        for j in -1..=num_cells {
+            let world_z = chunk_origin_z + j * stride + sample_offset;
+            let col = if stride == 1 {
+                generator.sample_column_cached(world_x, world_z)
+            } else {
+                generator.sample_column(world_x, world_z)
+            };
+            let k = idx(i, j);
+            let (eff_height, eff_mat) =
+                generator.lod_surface_height_and_material(world_x, world_z, col);
+            cols[k] = col;
+            heights[k] = eff_height;
+            water_levels[k] = col.water_level;
+            materials[k] = eff_mat;
+        }
+    }
+
+    let mut opaque_buffers = MeshBuffers::with_capacity(if lod == ChunkLod::Lod1 {
+        (num_cells * num_cells * 2) as usize
+    } else {
+        (num_cells * num_cells) as usize
+    });
+    let mut transparent_buffers = MeshBuffers::with_capacity(64);
+
+    let n = num_cells as usize;
+    let mut top_layers = vec![0u16; n * n];
+    let mut top_tints = vec![[1.0f32; 4]; n * n];
+    let mut top_tint_q = vec![[0u8; 3]; n * n];
+
+    for i in 0..num_cells {
+        let world_x = chunk_origin_x + i * stride + sample_offset;
+        for j in 0..num_cells {
+            let world_z = chunk_origin_z + j * stride + sample_offset;
+            let k = idx(i, j);
+            let h_curr = heights[k];
+            let voxel = materials[k];
+            let world_pos = IVec3::new(world_x, h_curr, world_z);
+
+            let layer = textures
+                .get_face_texture_info(voxel, world_pos, FaceDirection::PositiveY)
+                .0;
+            let mut tint = voxel.tint_color_at(world_pos);
+            if h_curr >= 110 {
+                let snow_blend = ((h_curr - 110) as f32 / 16.0).clamp(0.0, 1.0);
+                tint[0] = tint[0] * (1.0 - snow_blend) + 0.95 * snow_blend;
+                tint[1] = tint[1] * (1.0 - snow_blend) + 0.98 * snow_blend;
+                tint[2] = tint[2] * (1.0 - snow_blend) + 1.00 * snow_blend;
+            }
+            tint[3] = 1.0;
+
+            let cell_i = (i as usize) * n + (j as usize);
+            top_layers[cell_i] = layer;
+            top_tints[cell_i] = tint;
+            top_tint_q[cell_i] = [
+                (tint[0] * 64.0).round().clamp(0.0, 255.0) as u8,
+                (tint[1] * 64.0).round().clamp(0.0, 255.0) as u8,
+                (tint[2] * 64.0).round().clamp(0.0, 255.0) as u8,
+            ];
+        }
+    }
+
+    // 2A. 2D Greedy Merge for Top Faces (+Y)
+    let mut visited = vec![false; n * n];
+    for j in 0..num_cells {
+        for i in 0..num_cells {
+            let start_ci = (i as usize) * n + (j as usize);
+            if visited[start_ci] {
+                continue;
+            }
+            let h0 = heights[idx(i, j)];
+            let layer0 = top_layers[start_ci];
+            let tq0 = top_tint_q[start_ci];
+            let tint0 = top_tints[start_ci];
+
+            let mut w = 1i32;
+            while i + w < num_cells {
+                let ci = ((i + w) as usize) * n + (j as usize);
+                if visited[ci]
+                    || heights[idx(i + w, j)] != h0
+                    || top_layers[ci] != layer0
+                    || top_tint_q[ci] != tq0
+                {
+                    break;
+                }
+                w += 1;
+            }
+
+            let mut d = 1i32;
+            'rows: while j + d < num_cells {
+                for di in 0..w {
+                    let ci = ((i + di) as usize) * n + ((j + d) as usize);
+                    if visited[ci]
+                        || heights[idx(i + di, j + d)] != h0
+                        || top_layers[ci] != layer0
+                        || top_tint_q[ci] != tq0
+                    {
+                        break 'rows;
+                    }
+                }
+                d += 1;
+            }
+
+            for di in 0..w {
+                for dj in 0..d {
+                    visited[((i + di) as usize) * n + ((j + dj) as usize)] = true;
+                }
+            }
+
+            let local_x0 = (i * stride) as f32;
+            let local_x1 = ((i + w) * stride) as f32;
+            let local_z0 = (j * stride) as f32;
+            let local_z1 = ((j + d) * stride) as f32;
+            let top_y = (h0 + 1) as f32;
+
+            push_lod_quad(
+                &mut opaque_buffers,
+                FaceDirection::PositiveY,
+                [local_x0, top_y, local_z0],
+                [local_x0, top_y, local_z1],
+                [local_x1, top_y, local_z1],
+                [local_x1, top_y, local_z0],
+                (w * stride) as f32,
+                (d * stride) as f32,
+                layer0 as f32,
+                tint0,
+            );
+        }
+    }
+
+    // 2B. Greedy-Merged Stepped Vertical Side Walls (merges runs sharing top_y, bot_y, material)
+    let skirt_depth = match lod {
+        ChunkLod::Lod0 | ChunkLod::Lod1 => 2.0,
+        ChunkLod::Lod2 => 5.0,
+        ChunkLod::Lod3 => 10.0,
+    };
+
+    for dir in [
+        FaceDirection::NegativeX,
+        FaceDirection::PositiveX,
+        FaceDirection::NegativeZ,
+        FaceDirection::PositiveZ,
+    ] {
+        emit_lod_axis_walls(
+            &mut opaque_buffers,
+            dir,
+            num_cells,
+            stride,
+            sample_offset,
+            skirt_depth,
+            chunk_origin_x,
+            chunk_origin_z,
+            &heights,
+            &materials,
+            idx,
+            textures,
+        );
+    }
+
+    // 2C. 2D Greedy Merge for Water Surface Quads
+    visited.fill(false);
+    for j in 0..num_cells {
+        for i in 0..num_cells {
+            let start_ci = (i as usize) * n + (j as usize);
+            if visited[start_ci] {
+                continue;
+            }
+            let k = idx(i, j);
+            let Some(wl) = water_levels[k] else {
+                visited[start_ci] = true;
+                continue;
+            };
+            if heights[k] >= wl {
+                visited[start_ci] = true;
+                continue;
+            }
+
+            let has_same_water = |ci: i32, cj: i32| -> bool {
+                let ck = idx(ci, cj);
+                water_levels[ck] == Some(wl) && heights[ck] < wl
+            };
+
+            let mut w = 1i32;
+            while i + w < num_cells {
+                let ci = ((i + w) as usize) * n + (j as usize);
+                if visited[ci] || !has_same_water(i + w, j) {
+                    break;
+                }
+                w += 1;
+            }
+
+            let mut d = 1i32;
+            'w_rows: while j + d < num_cells {
+                for di in 0..w {
+                    let ci = ((i + di) as usize) * n + ((j + d) as usize);
+                    if visited[ci] || !has_same_water(i + di, j + d) {
+                        break 'w_rows;
+                    }
+                }
+                d += 1;
+            }
+
+            for di in 0..w {
+                for dj in 0..d {
+                    visited[((i + di) as usize) * n + ((j + dj) as usize)] = true;
+                }
+            }
+
+            let world_x = chunk_origin_x + i * stride + sample_offset;
+            let world_z = chunk_origin_z + j * stride + sample_offset;
+            let water_y = (wl + 1) as f32 - 0.05;
+            let water_layer = textures
+                .get_face_texture_info(
+                    Voxel::LiquidWater,
+                    IVec3::new(world_x, wl, world_z),
+                    FaceDirection::PositiveY,
+                )
+                .0 as f32;
+
+            let local_x0 = (i * stride) as f32;
+            let local_x1 = ((i + w) * stride) as f32;
+            let local_z0 = (j * stride) as f32;
+            let local_z1 = ((j + d) * stride) as f32;
+
+            push_lod_quad(
+                &mut transparent_buffers,
+                FaceDirection::PositiveY,
+                [local_x0, water_y, local_z0],
+                [local_x0, water_y, local_z1],
+                [local_x1, water_y, local_z1],
+                [local_x1, water_y, local_z0],
+                (w * stride) as f32,
+                (d * stride) as f32,
+                water_layer,
+                [0.35, 0.65, 0.92, 1.0],
+            );
+        }
+    }
+
+    // --- D. Distant LOD Trees (zero-noise O(1) lookup from sampled grid + opaque Early-Z proxies) ---
+    let min_wx = chunk_origin_x;
+    let min_wz = chunk_origin_z;
+    let max_wx = chunk_origin_x + region_size - 1;
+    let max_wz = chunk_origin_z + region_size - 1;
+
+    let sample_grid_idx = |wx: i32, wz: i32| -> usize {
+        let gi = ((wx - chunk_origin_x) / stride).clamp(0, num_cells - 1);
+        let gj = ((wz - chunk_origin_z) / stride).clamp(0, num_cells - 1);
+        idx(gi, gj)
+    };
+
+    let lod_trees = crate::generation::features::sample_lod_trees_in_region(
+        min_wx,
+        min_wz,
+        max_wx,
+        max_wz,
+        generator.seed,
+        |wx, wz| cols[sample_grid_idx(wx, wz)],
+        |wx, _wy, wz, _col| {
+            let g = materials[sample_grid_idx(wx, wz)];
+            if g.is_solid_opaque() && !g.is_fluid() && !g.is_empty() {
+                Some(g)
+            } else {
+                None
+            }
+        },
+    );
+
+    let is_lod1 = lod == ChunkLod::Lod1;
+    let is_lod3 = lod == ChunkLod::Lod3;
+
+    // --- D1. Lightweight LOD Surface Flora & Rubble (Lod1 full detail, Lod2 macro cacti/bamboo) ---
+    if is_lod1 || lod == ChunkLod::Lod2 {
+        for i in 0..num_cells {
+            let world_x = chunk_origin_x + i * stride + sample_offset;
+            let lx_center = (i * stride) as f32 + (stride as f32 * 0.5);
+            for j in 0..num_cells {
+                let k = idx(i, j);
+                let col = cols[k];
+                let h_curr = heights[k];
+                // Skip columns covered by 3D rock boulders/overhangs (no surface scatter inside overhang solids)
+                if h_curr > col.terrain_height {
+                    continue;
+                }
+                let ground = materials[k];
+                let world_z = chunk_origin_z + j * stride + sample_offset;
+
+                let Some(prop) = crate::generation::flora::sample_lod_surface_prop(
+                    world_x,
+                    world_z,
+                    ground,
+                    col,
+                    generator.seed,
+                    is_lod1,
+                ) else {
+                    continue;
+                };
+
+                let lz_center = (j * stride) as f32 + (stride as f32 * 0.5);
+                let base_y = (h_curr + 1) as f32;
+                let world_pos = IVec3::new(world_x, h_curr + 1, world_z);
+
+                match prop {
+                    crate::generation::flora::LodFloraKind::RubbleBox(voxel) => {
+                        let layer = textures
+                            .get_face_texture_info(voxel, world_pos, FaceDirection::PositiveY)
+                            .0 as f32;
+                        push_lod_box(
+                            &mut opaque_buffers,
+                            lx_center - 0.28,
+                            base_y,
+                            lz_center - 0.28,
+                            lx_center + 0.28,
+                            base_y + 0.26,
+                            lz_center + 0.28,
+                            layer,
+                            [1.0, 1.0, 1.0, 1.0],
+                            true,
+                        );
+                    }
+                    crate::generation::flora::LodFloraKind::TallBox {
+                        voxel,
+                        height,
+                        half_width,
+                    } => {
+                        let layer = textures
+                            .get_face_texture_info(voxel, world_pos, FaceDirection::PositiveX)
+                            .0 as f32;
+                        let mut tint = voxel.tint_color_at(world_pos);
+                        tint[3] = if voxel == Voxel::BambooLeaves {
+                            2.0
+                        } else {
+                            1.0
+                        };
+                        push_lod_box(
+                            &mut opaque_buffers,
+                            lx_center - half_width,
+                            base_y,
+                            lz_center - half_width,
+                            lx_center + half_width,
+                            base_y + height,
+                            lz_center + half_width,
+                            layer,
+                            tint,
+                            true,
+                        );
+                    }
+                    crate::generation::flora::LodFloraKind::CrossPlant { bot, top } => {
+                        let layer = textures
+                            .get_face_texture_info(bot, world_pos, FaceDirection::PositiveX)
+                            .0 as f32;
+                        let tint = lod_flora_tint(bot, ground, world_pos);
+                        push_lod_cross_billboard(
+                            &mut opaque_buffers,
+                            lx_center,
+                            base_y,
+                            lz_center,
+                            1.0,
+                            layer,
+                            tint,
+                        );
+                        if let Some(top_vox) = top {
+                            let top_pos = world_pos + IVec3::Y;
+                            let top_layer = textures
+                                .get_face_texture_info(top_vox, top_pos, FaceDirection::PositiveX)
+                                .0 as f32;
+                            let top_tint = lod_flora_tint(top_vox, ground, top_pos);
+                            push_lod_cross_billboard(
+                                &mut opaque_buffers,
+                                lx_center,
+                                base_y + 1.0,
+                                lz_center,
+                                1.0,
+                                top_layer,
+                                top_tint,
+                            );
+                        }
+                    }
+                    crate::generation::flora::LodFloraKind::FlatCarpet(voxel) => {
+                        let layer = textures
+                            .get_face_texture_info(voxel, world_pos, FaceDirection::PositiveY)
+                            .0 as f32;
+                        let mut tint = voxel.tint_color_at(world_pos);
+                        tint[3] = 6.0;
+                        push_lod_flat_carpet(
+                            &mut opaque_buffers,
+                            lx_center - 0.5,
+                            base_y,
+                            lz_center - 0.5,
+                            layer,
+                            tint,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    for tree in lod_trees {
+        // In far Lod3 super-chunks (4x4), thin to 50% of trees with wider canopies
+        // to preserve dense horizon silhouettes at half the triangle count.
+        if is_lod3 && ((tree.root_x.div_euclid(7) ^ tree.root_z.div_euclid(7)) & 1) != 0 {
+            continue;
+        }
+
+        let lx = (tree.root_x - chunk_origin_x) as f32 + 0.5;
+        let lz = (tree.root_z - chunk_origin_z) as f32 + 0.5;
+        let base_y = (tree.root_y + 1) as f32;
+        let world_pos = IVec3::new(tree.root_x, tree.root_y + 1, tree.root_z);
+
+        // Trunk cuboid (omit top face when a canopy covers it)
+        let trunk_half = if is_lod3 { 0.75 } else { 0.5 };
+        let trunk_layer = textures
+            .get_face_texture_info(tree.log_voxel, world_pos, FaceDirection::PositiveX)
+            .0 as f32;
+        push_lod_box(
+            &mut opaque_buffers,
+            lx - trunk_half,
+            base_y,
+            lz - trunk_half,
+            lx + trunk_half,
+            base_y + tree.trunk_height,
+            lz + trunk_half,
+            trunk_layer,
+            [1.0, 1.0, 1.0, 1.0],
+            tree.leaf_voxel.is_none(),
+        );
+
+        // Canopy cuboid(s) with solid opaque LOD leaf tag (alpha = 2.0: no discard, no wind sway, full 6-face tint)
+        if let Some(leaf_voxel) = tree.leaf_voxel {
+            let leaf_layer = textures
+                .get_face_texture_info(leaf_voxel, world_pos, FaceDirection::PositiveY)
+                .0 as f32;
+            let mut leaf_tint = leaf_voxel.tint_color_at(world_pos);
+            leaf_tint[3] = 2.0;
+
+            let r_scale = if is_lod3 { 1.3 } else { 1.0 };
+
+            if tree.is_conifer && !is_lod3 {
+                // Two-tiered conical silhouette for Lod1/Lod2 pines/redwoods
+                let r1 = tree.canopy_radius;
+                let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
+                let y_mid = y0 + tree.canopy_height * 0.55;
+                let y_top = base_y + tree.trunk_height + 1.5;
+                push_lod_box(
+                    &mut opaque_buffers,
+                    lx - r1,
+                    y0,
+                    lz - r1,
+                    lx + r1,
+                    y_mid,
+                    lz + r1,
+                    leaf_layer,
+                    leaf_tint,
+                    true,
+                );
+                let r2 = (r1 * 0.58).max(1.2);
+                push_lod_box(
+                    &mut opaque_buffers,
+                    lx - r2,
+                    y_mid,
+                    lz - r2,
+                    lx + r2,
+                    y_top,
+                    lz + r2,
+                    leaf_layer,
+                    leaf_tint,
+                    true,
+                );
+            } else if is_lod1 {
+                // Near 1x1 Lod1 broadleaf/palm trees: crisp 2-layer rounded crown matching LOD0 silhouette
+                let r1 = tree.canopy_radius;
+                let r2 = (r1 * 0.65).max(1.2);
+                let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.45;
+                let y_mid = y0 + tree.canopy_height * 0.72;
+                let y1 = y0 + tree.canopy_height + 0.6;
+                push_lod_box(
+                    &mut opaque_buffers,
+                    lx - r1,
+                    y0,
+                    lz - r1,
+                    lx + r1,
+                    y_mid,
+                    lz + r1,
+                    leaf_layer,
+                    leaf_tint,
+                    true,
+                );
+                push_lod_box(
+                    &mut opaque_buffers,
+                    lx - r2,
+                    y_mid,
+                    lz - r2,
+                    lx + r2,
+                    y1,
+                    lz + r2,
+                    leaf_layer,
+                    leaf_tint,
+                    true,
+                );
+            } else {
+                let r = tree.canopy_radius * r_scale;
+                let y0 = if tree.is_conifer {
+                    base_y + (tree.trunk_height - tree.canopy_height).max(2.5)
+                } else {
+                    base_y + tree.trunk_height - tree.canopy_height * 0.45
+                };
+                let y1 = y0 + tree.canopy_height;
+                push_lod_box(
+                    &mut opaque_buffers,
+                    lx - r,
+                    y0,
+                    lz - r,
+                    lx + r,
+                    y1,
+                    lz + r,
+                    leaf_layer,
+                    leaf_tint,
+                    true,
+                );
+            }
+        }
+    }
+
+    ChunkMeshes {
+        opaque: opaque_buffers.into_mesh(),
+        transparent: transparent_buffers.into_mesh(),
+        grass: None,
+        visibility_mask: (1u64 << 36) - 1,
+    }
+}
+

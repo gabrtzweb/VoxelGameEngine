@@ -502,7 +502,13 @@ impl Voxel {
             return 0.15;
         }
 
-        if self.is_leaves_const() || tex.starts_with("frost_snow") || id.contains("snow") {
+        if self.is_leaves_const()
+            || tex.starts_with("frost_snow")
+            || matches!(
+                self,
+                Voxel::SnowBlock | Voxel::DropSnowPile | Voxel::GravelSnowy | Voxel::PathSnowy
+            )
+        {
             return 0.45;
         }
 
@@ -526,7 +532,7 @@ impl Voxel {
         if id.starts_with("ore_")
             || id.starts_with("gem_")
             || id.starts_with("crystal_")
-            || id.contains("obsidian")
+            || matches!(self, Voxel::Obsidian | Voxel::ObsidianSpike)
         {
             return 3.40;
         }
@@ -571,12 +577,34 @@ impl Voxel {
         let is_soil_like = tex.starts_with("soil_")
             || id.starts_with("path_")
             || id.starts_with("moss_")
-            || id.contains("snow");
+            || matches!(
+                self,
+                Voxel::SnowBlock | Voxel::DropSnowPile | Voxel::GravelSnowy | Voxel::PathSnowy
+            );
         let is_crop_or_leaf = self.is_crop_billboard()
             || self.is_leaves_const()
             || id.starts_with("wild_")
-            || id.contains("melon")
-            || id.contains("pumpkin");
+            || matches!(
+                self,
+                Voxel::MelonBlock
+                    | Voxel::WildMelon
+                    | Voxel::ItemMelonSeeds
+                    | Voxel::ItemMelonSlice
+                    | Voxel::DrinkMelonJuice
+                    | Voxel::CropMelonStemStage0
+                    | Voxel::CropMelonStemStage1
+                    | Voxel::CropMelonStemStage2
+                    | Voxel::CropMelonStemAttached
+                    | Voxel::PumpkinBlock
+                    | Voxel::WildPumpkin
+                    | Voxel::ItemPumpkinSeeds
+                    | Voxel::ItemPumpkinSlice
+                    | Voxel::FoodStuffedPumpkin
+                    | Voxel::CropPumpkinStemStage0
+                    | Voxel::CropPumpkinStemStage1
+                    | Voxel::CropPumpkinStemStage2
+                    | Voxel::CropPumpkinStemAttached
+            );
         let is_organic =
             tex.starts_with("bio_") || tex.starts_with("organic_") || tex.starts_with("nest_");
 
