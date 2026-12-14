@@ -1,6 +1,5 @@
-use std::collections::HashSet;
-
 use bevy::{
+    platform::collections::HashSet,
     prelude::*,
     tasks::{AsyncComputeTaskPool, Task, futures::check_ready},
 };
@@ -68,6 +67,7 @@ pub fn start_meshing_tasks(
     streaming_settings: Option<Res<ChunkStreamingSettings>>,
     streaming_state: Option<Res<ChunkStreamingState>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    mut scratch: Local<(HashSet<IVec3>, Vec<IVec3>)>,
 ) {
     let is_loading = menu_state.is_some_and(|s| *s.get() == crate::menu::MenuState::Loading);
     let max_in_flight = if is_loading {
@@ -92,12 +92,14 @@ pub fn start_meshing_tasks(
         return;
     }
 
-    let in_flight: HashSet<IVec3> = active_tasks.iter().map(|t| t.coordinate).collect();
+    let (in_flight, deferred) = &mut *scratch;
+    in_flight.clear();
+    in_flight.extend(active_tasks.iter().map(|t| t.coordinate));
     let available_slots = (max_in_flight - active_count).min(max_started);
 
     let pool = AsyncComputeTaskPool::get();
     let mut started = 0;
-    let mut deferred = Vec::new();
+    deferred.clear();
 
     while started < available_slots {
         let Some(coordinate) = queues.remesh.pop_front() else {
@@ -166,7 +168,7 @@ pub fn start_meshing_tasks(
         started += 1;
     }
 
-    for coord in deferred.into_iter().rev() {
+    for coord in deferred.drain(..).rev() {
         queues.remesh.push_front(coord);
     }
 }
@@ -188,6 +190,7 @@ pub fn collect_meshing_tasks(
     streaming_queues: Option<Res<ChunkStreamingQueues>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     time: Option<Res<Time>>,
+    mut scratch: Local<(Vec<IVec3>, Vec<IVec2>, HashSet<IVec2>)>,
 ) {
     if material.grass.is_none()
         && let Some(ref grass_h) = grass_handle
@@ -218,8 +221,9 @@ pub fn collect_meshing_tasks(
     let start_time = std::time::Instant::now();
     let max_frame_budget = std::time::Duration::from_micros(2000);
     let mut uploaded = 0;
-    let mut finished_coords: Vec<IVec3> = Vec::new();
-    let mut candidate_lod_columns: Vec<IVec2> = Vec::new();
+    let (finished_coords, candidate_lod_columns, active_meshing_cols) = &mut *scratch;
+    finished_coords.clear();
+    candidate_lod_columns.clear();
 
     for (entity, mut meshing_task) in &mut tasks {
         if uploaded >= upload_budget
@@ -274,20 +278,20 @@ pub fn collect_meshing_tasks(
     // Clean up distant LOD meshes once every desired vertical chunk in that column is generated,
     // not queued for remesh, and has no in-flight meshing task remaining.
     if !candidate_lod_columns.is_empty() {
-        let mut active_meshing_cols: HashSet<IVec2> = HashSet::new();
+        active_meshing_cols.clear();
         for (_, task) in tasks.iter() {
             if !finished_coords.contains(&task.coordinate) {
                 active_meshing_cols.insert(IVec2::new(task.coordinate.x, task.coordinate.z));
             }
         }
-        for column in candidate_lod_columns {
+        for &column in candidate_lod_columns.iter() {
             if is_column_fully_meshed(
                 column,
                 streaming_state.as_deref(),
                 &world,
                 &registry,
                 streaming_queues.as_deref(),
-                Some(&active_meshing_cols),
+                Some(active_meshing_cols),
             ) {
                 remove_lod_render(&mut commands, column, &mut lod_registry, &mut meshes);
             }

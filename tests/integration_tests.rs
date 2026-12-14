@@ -13,9 +13,6 @@ mod connection;
 #[path = "suite/controls.rs"]
 mod controls;
 
-#[path = "suite/crops.rs"]
-mod crops;
-
 #[path = "suite/culling.rs"]
 mod culling;
 

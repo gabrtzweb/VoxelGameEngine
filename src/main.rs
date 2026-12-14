@@ -26,36 +26,56 @@ use voxel_game_engine::{
     world::{ChunkStreamingSettings, WorldPlugin},
 };
 
-use winit::{platform::windows::WindowExtWindows, window::Icon};
+#[cfg(target_os = "windows")]
+use winit::platform::windows::WindowExtWindows;
+use winit::window::Icon;
 
 fn set_window_icons(
-    primary_window: Single<Entity, With<PrimaryWindow>>,
-
+    mut applied: Local<bool>,
+    primary_window: Query<Entity, With<PrimaryWindow>>,
     windows: Option<NonSend<WinitWindows>>,
 ) {
+    if *applied {
+        return;
+    }
+
     let Some(windows) = windows else {
         return;
     };
 
-    let entity = *primary_window;
+    let Ok(entity) = primary_window.single() else {
+        return;
+    };
 
     let Some(window) = windows.get_window(entity) else {
         return;
     };
 
-    let image = image::open("assets/icon.ico")
-        .expect("Failed to load application icon")
-        .into_rgba8();
+    let rgba_img = match image::open("assets/icon.ico") {
+        Ok(img) => img.into_rgba8(),
+        Err(err) => {
+            warn!("Failed to load application icon 'assets/icon.ico': {err}");
+            *applied = true;
+            return;
+        }
+    };
 
-    let (width, height) = image.dimensions();
-
-    let rgba = image.into_raw();
-
-    let icon = Icon::from_rgba(rgba, width, height).expect("Failed to create application icon");
+    let (width, height) = rgba_img.dimensions();
+    let icon = match Icon::from_rgba(rgba_img.into_raw(), width, height) {
+        Ok(icon) => icon,
+        Err(err) => {
+            warn!("Failed to create application icon: {err}");
+            *applied = true;
+            return;
+        }
+    };
 
     window.set_window_icon(Some(icon.clone()));
 
+    #[cfg(target_os = "windows")]
     window.set_taskbar_icon(Some(icon));
+
+    *applied = true;
 }
 
 fn main() {
@@ -161,8 +181,6 @@ fn main() {
 
         dynamic_fps_enabled: local_config.dynamic_fps_enabled,
 
-        gui_scale: 3,
-
         menu_blur_intensity: local_config.menu_blur_intensity,
 
         background_dimming: local_config.background_dimming,
@@ -191,7 +209,7 @@ fn main() {
         .add_plugins(
             DefaultPlugins
                 .set(bevy::log::LogPlugin {
-                    filter: "wgpu=error,naga=warn,bevy_ecs::system::system=error".into(),
+                    filter: "wgpu=error,naga=warn".into(),
                     ..default()
                 })
                 .set(WindowPlugin {
@@ -266,6 +284,6 @@ fn main() {
         .add_plugins(EngineAudioPlugin)
         .add_plugins(MapPlugin)
         .add_plugins(MenuPlugin)
-        .add_systems(Update, set_window_icons.run_if(run_once))
+        .add_systems(Update, set_window_icons)
         .run();
 }

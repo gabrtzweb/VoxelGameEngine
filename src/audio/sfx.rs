@@ -121,7 +121,9 @@ fn handle_play_spatial_sfx(
     commands.spawn((
         AudioPlayer(ev.sound.clone()),
         PlaybackSettings::DESPAWN
+            .with_spatial(true)
             .with_volume(Volume::Linear(final_vol))
             .with_speed(ev.speed.clamp(0.2, 4.0)),
+        Transform::from_translation(ev.position),
     ));
 }

@@ -195,110 +195,6 @@ pub struct ChunkMeshes {
     pub visibility_mask: u64,
 }
 
-/// Bit-packed vertex layout for voxel geometry (Milestone 16.3).
-/// Compresses the legacy 56-byte vertex format down to 16 bytes:
-/// - `pos_and_normal_ao`: local coordinate [0..16] (3 bytes) + face normal (3 bits) & AO (2 bits) in byte 4.
-/// - `uv`: fixed-point packed texture coordinates [0..32.0] into two `u16` values.
-/// - `material_and_flags`: texture array layer (16 bits) + animation/fluid/foliage wind flags (16 bits).
-/// - `color_tint`: 4 bytes RGBA (biome color tint and water absorption factor).
-///
-/// Total: 16 bytes per vertex (~71.4% reduction in VRAM bandwidth and mesh buffer size).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct VoxelVertexPacked {
-    pub pos_and_normal_ao: u32,
-    pub uv: u32,
-    pub material_and_flags: u32,
-    pub color_tint: [u8; 4],
-}
-
-impl VoxelVertexPacked {
-    #[inline(always)]
-    pub fn pack(
-        x: u8,
-        y: u8,
-        z: u8,
-        normal_idx: u8,
-        ao: u8,
-        u: f32,
-        v: f32,
-        texture_layer: u16,
-        flags: u16,
-        color: [f32; 4],
-    ) -> Self {
-        let pos_and_normal_ao = (x as u32)
-            | ((y as u32) << 8)
-            | ((z as u32) << 16)
-            | (((normal_idx & 0x7) as u32 | (((ao & 0x3) as u32) << 3)) << 24);
-
-        let u_fixed = ((u.clamp(0.0, 32.0) * 1024.0) as u32) & 0xFFFF;
-        let v_fixed = ((v.clamp(0.0, 32.0) * 1024.0) as u32) & 0xFFFF;
-        let uv = u_fixed | (v_fixed << 16);
-
-        let material_and_flags = (texture_layer as u32) | ((flags as u32) << 16);
-
-        let color_tint = [
-            (color[0].clamp(0.0, 1.0) * 255.0) as u8,
-            (color[1].clamp(0.0, 1.0) * 255.0) as u8,
-            (color[2].clamp(0.0, 1.0) * 255.0) as u8,
-            (color[3].clamp(0.0, 1.0) * 255.0) as u8,
-        ];
-
-        Self {
-            pos_and_normal_ao,
-            uv,
-            material_and_flags,
-            color_tint,
-        }
-    }
-
-    #[inline(always)]
-    pub fn unpack_position(&self) -> [f32; 3] {
-        [
-            (self.pos_and_normal_ao & 0xFF) as f32,
-            ((self.pos_and_normal_ao >> 8) & 0xFF) as f32,
-            ((self.pos_and_normal_ao >> 16) & 0xFF) as f32,
-        ]
-    }
-
-    #[inline(always)]
-    pub fn unpack_normal_idx(&self) -> u8 {
-        ((self.pos_and_normal_ao >> 24) & 0x7) as u8
-    }
-
-    #[inline(always)]
-    pub fn unpack_ao(&self) -> u8 {
-        ((self.pos_and_normal_ao >> 27) & 0x3) as u8
-    }
-
-    #[inline(always)]
-    pub fn unpack_uv(&self) -> [f32; 2] {
-        let u = (self.uv & 0xFFFF) as f32 / 1024.0;
-        let v = ((self.uv >> 16) & 0xFFFF) as f32 / 1024.0;
-        [u, v]
-    }
-
-    #[inline(always)]
-    pub fn unpack_texture_layer(&self) -> u16 {
-        (self.material_and_flags & 0xFFFF) as u16
-    }
-
-    #[inline(always)]
-    pub fn unpack_flags(&self) -> u16 {
-        ((self.material_and_flags >> 16) & 0xFFFF) as u16
-    }
-
-    #[inline(always)]
-    pub fn unpack_color(&self) -> [f32; 4] {
-        [
-            self.color_tint[0] as f32 / 255.0,
-            self.color_tint[1] as f32 / 255.0,
-            self.color_tint[2] as f32 / 255.0,
-            self.color_tint[3] as f32 / 255.0,
-        ]
-    }
-}
-
 pub struct MesherScratchBuffers {
     pub opaque: MeshBuffers,
     pub transparent: MeshBuffers,
@@ -638,6 +534,34 @@ impl MeshBuffers {
         )
     }
 
+    /// Moves owned geometry buffers out into a `Mesh` without cloning underlying vectors.
+    pub fn take_mesh(&mut self) -> Option<Mesh> {
+        if self.positions.is_empty() {
+            return None;
+        }
+
+        let indices = if self.positions.len() <= 65535 {
+            let u16_indices = Indices::U16(self.indices.iter().map(|&i| i as u16).collect());
+            self.indices.clear();
+            u16_indices
+        } else {
+            Indices::U32(std::mem::take(&mut self.indices))
+        };
+
+        Some(
+            Mesh::new(
+                PrimitiveTopology::TriangleList,
+                RenderAssetUsages::RENDER_WORLD,
+            )
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, std::mem::take(&mut self.positions))
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, std::mem::take(&mut self.normals))
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, std::mem::take(&mut self.uvs))
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, std::mem::take(&mut self.uv_bs))
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, std::mem::take(&mut self.colors))
+            .with_inserted_indices(indices),
+        )
+    }
+
     /// Builds a mesh from the buffers while retaining the underlying buffer allocations for reuse.
     pub fn to_mesh(&self) -> Option<Mesh> {
         if self.positions.is_empty() {
@@ -669,6 +593,44 @@ impl MeshBuffers {
 pub struct SliceBitmask {
     pub opaque: [u16; CHUNK_SIZE],
     pub special: [u16; CHUNK_SIZE],
+}
+
+pub fn extract_all_axis_slices(chunk: &Chunk) -> [[SliceBitmask; CHUNK_SIZE]; 3] {
+    if chunk.is_empty() {
+        return [[SliceBitmask::default(); CHUNK_SIZE]; 3];
+    }
+
+    if chunk.is_fully_solid_opaque() {
+        return [[SliceBitmask {
+            opaque: [0xFFFF; CHUNK_SIZE],
+            special: [0; CHUNK_SIZE],
+        }; CHUNK_SIZE]; 3];
+    }
+
+    let mut axes = [[SliceBitmask::default(); CHUNK_SIZE]; 3];
+    for ly in 0..CHUNK_SIZE {
+        for lz in 0..CHUNK_SIZE {
+            for lx in 0..CHUNK_SIZE {
+                let voxel = chunk.get(lx, ly, lz);
+                if voxel.is_empty()
+                    || chunk.get_shape(lx, ly, lz).0 != BlockShape::Full
+                    || voxel.has_custom_mesh()
+                {
+                    continue;
+                }
+                if voxel.is_solid_opaque() {
+                    axes[0][lx].opaque[ly] |= 1u16 << lz;
+                    axes[1][ly].opaque[lz] |= 1u16 << lx;
+                    axes[2][lz].opaque[ly] |= 1u16 << lx;
+                } else {
+                    axes[0][lx].special[ly] |= 1u16 << lz;
+                    axes[1][ly].special[lz] |= 1u16 << lx;
+                    axes[2][lz].special[ly] |= 1u16 << lx;
+                }
+            }
+        }
+    }
+    axes
 }
 
 pub fn extract_slice_bitmask(
@@ -792,6 +754,8 @@ impl ChunkMesher {
                 grass: ref mut grass_buffers,
             } = *scratch;
 
+        let axis_slices = extract_all_axis_slices(chunk);
+
         for direction in FACE_DIRECTIONS {
             // Optimization for solid chunks: if the chunk is solid opaque and the neighbor
             // in `direction` is also solid opaque, the boundary slice towards it has 0 faces.
@@ -818,9 +782,12 @@ impl ChunkMesher {
                 0..CHUNK_SIZE
             };
 
-            // Pre-extract slice bitmasks for the current chunk along this direction
-            let chunk_slices: [SliceBitmask; CHUNK_SIZE] =
-                std::array::from_fn(|s| extract_slice_bitmask(chunk, direction, s));
+            let axis_idx = match direction {
+                FaceDirection::PositiveX | FaceDirection::NegativeX => 0,
+                FaceDirection::PositiveY | FaceDirection::NegativeY => 1,
+                FaceDirection::PositiveZ | FaceDirection::NegativeZ => 2,
+            };
+            let chunk_slices = &axis_slices[axis_idx];
 
             // Boundary neighbor slice bitmask (from adjacent chunk)
             let neighbor_boundary_slice = {
@@ -1160,12 +1127,16 @@ impl ChunkMesher {
             }
         }
 
-        let visibility_mask = compute_chunk_visibility_mask(chunk);
+        let visibility_mask = if chunk.is_subterranean() {
+            compute_chunk_visibility_mask(chunk)
+        } else {
+            (1u64 << 36) - 1
+        };
 
         ChunkMeshes {
-            opaque: opaque_buffers.to_mesh(),
-            transparent: transparent_buffers.to_mesh(),
-            grass: grass_buffers.to_mesh(),
+            opaque: opaque_buffers.take_mesh(),
+            transparent: transparent_buffers.take_mesh(),
+            grass: grass_buffers.take_mesh(),
             visibility_mask,
         }
         })
@@ -1519,32 +1490,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_voxel_vertex_packed_size_and_roundtrip() {
-        assert_eq!(std::mem::size_of::<VoxelVertexPacked>(), 16);
-
-        let vertex =
-            VoxelVertexPacked::pack(15, 12, 7, 3, 2, 1.5, 2.75, 42, 1, [0.2, 0.4, 0.8, 1.0]);
-
-        let pos = vertex.unpack_position();
-        assert_eq!(pos, [15.0, 12.0, 7.0]);
-        assert_eq!(vertex.unpack_normal_idx(), 3);
-        assert_eq!(vertex.unpack_ao(), 2);
-
-        let uv = vertex.unpack_uv();
-        assert!((uv[0] - 1.5).abs() < 0.005);
-        assert!((uv[1] - 2.75).abs() < 0.005);
-
-        assert_eq!(vertex.unpack_texture_layer(), 42);
-        assert_eq!(vertex.unpack_flags(), 1);
-
-        let color = vertex.unpack_color();
-        assert!((color[0] - 0.2).abs() < 0.01);
-        assert!((color[1] - 0.4).abs() < 0.01);
-        assert!((color[2] - 0.8).abs() < 0.01);
-        assert!((color[3] - 1.0).abs() < 0.01);
-    }
-
-    #[test]
     fn test_mesher_scratch_buffers_reset() {
         let mut scratch = MesherScratchBuffers::new();
         scratch.opaque.positions.push([1.0, 2.0, 3.0]);
@@ -1883,11 +1828,6 @@ pub fn compute_block_transition(
             15 => 8,
             _ => 8,
         };
-
-        // Grass never overlays onto grass
-        if raw_voxel.is_grass_soil() && highest_neighbor.is_grass_soil() {
-            return (0, 0, 0);
-        }
 
         // Grass never overlays onto grass
         if raw_voxel.is_grass_soil() && highest_neighbor.is_grass_soil() {

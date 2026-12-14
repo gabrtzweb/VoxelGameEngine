@@ -2,9 +2,10 @@ use bevy::prelude::*;
 
 use crate::{
     gameplay::SpawnItemDropEvent,
-    menu::MenuState,
+    menu::{MenuState, journal::JournalProgress},
     player::{
-        GameMode, Player, PlayerMotion, PlayerStance, PlayerVitals, SelectedSubrace,
+        CharacterSubrace, GameMode, Player, PlayerMotion, PlayerStance, PlayerVitals,
+        SelectedSubrace,
     },
     world::{VOXEL_SIZE, Voxel, VoxelWorld, WorldSession},
 };
@@ -103,13 +104,50 @@ impl MobAi {
         }
     }
 
-    fn next_rand(&mut self) -> f32 {
+    pub(super) fn next_rand_u32(&mut self) -> u32 {
         self.rng_state = self
             .rng_state
             .wrapping_mul(1_664_525)
             .wrapping_add(1_013_904_223);
-        ((self.rng_state >> 8) as f32) / ((1u32 << 24) as f32)
+        self.rng_state
     }
+
+    fn next_rand(&mut self) -> f32 {
+        ((self.next_rand_u32() >> 8) as f32) / ((1u32 << 24) as f32)
+    }
+}
+
+/// Returns `true` if the segment from `from` to `to` does not cross any opaque/collidable non-foliage voxel.
+pub fn has_voxel_los(world: &VoxelWorld, from: Vec3, to: Vec3) -> bool {
+    let delta = to - from;
+    let dist = delta.length();
+    if dist <= 0.15 {
+        return true;
+    }
+    let dir = delta / dist;
+    let step_len = 0.25 * VOXEL_SIZE;
+    let mut t = 0.20 * VOXEL_SIZE;
+    let mut last_voxel = IVec3::new(i32::MIN, i32::MIN, i32::MIN);
+
+    while t < (dist - 0.15 * VOXEL_SIZE) {
+        let p = from + dir * t;
+        let v_coord = IVec3::new(
+            (p.x / VOXEL_SIZE).floor() as i32,
+            (p.y / VOXEL_SIZE).floor() as i32,
+            (p.z / VOXEL_SIZE).floor() as i32,
+        );
+        if v_coord != last_voxel {
+            last_voxel = v_coord;
+            if let Some(v) = world.get_voxel(v_coord)
+                && (v.is_solid_opaque()
+                    || (v.is_collidable() && !v.is_transparent() && !v.is_leaves()))
+            {
+                return false;
+            }
+        }
+        t += step_len;
+    }
+    true
 }
 
 fn turn_toward(current_yaw: f32, dir_xz: Vec2, dt: f32, turn_rate: f32) -> f32 {
@@ -183,7 +221,8 @@ pub fn update_mob_ai(
     debug: Res<MobDebugSettings>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     mut vitals: Option<ResMut<PlayerVitals>>,
-    player_q: Query<(&Transform, &PlayerMotion), With<Player>>,
+    mut journal: Option<ResMut<JournalProgress>>,
+    mut player_q: Query<(&Transform, &mut PlayerMotion), With<Player>>,
     mut mob_q: Query<(&Transform, &mut Mob, &mut MobPhysics, &mut MobAi), Without<Player>>,
 ) {
     if !world_session.as_ref().is_some_and(|s| s.is_active) {
@@ -209,12 +248,14 @@ pub fn update_mob_ai(
     }
 
     // Compute player stealth & noise radius
-    let player_info = player_q.iter().next().map(|(tf, motion)| {
+    let subrace = selected_subrace
+        .as_ref()
+        .map_or(CharacterSubrace::default(), |s| s.0);
+    let attrs = subrace.attributes();
+    let mut player_entry = player_q.iter_mut().next();
+    let player_info = player_entry.as_ref().map(|(tf, motion)| {
         let speed_xz = Vec2::new(motion.velocity.x, motion.velocity.z).length();
-        let subrace = selected_subrace
-            .as_ref()
-            .map_or(crate::player::CharacterSubrace::default(), |s| s.0);
-        let race_noise = subrace.attributes().footstep_noise_multiplier;
+        let race_noise = attrs.footstep_noise_multiplier;
         let stance_mult = match motion.stance {
             PlayerStance::Standing => {
                 if speed_xz > 6.2 {
@@ -298,7 +339,14 @@ pub fn update_mob_ai(
                 PlayerStance::Crawling => 0.50,
             };
 
-            if dist_to_player <= spec.sight_range * sight_mult && in_fov {
+            if dist_to_player <= spec.sight_range * sight_mult
+                && in_fov
+                && has_voxel_los(
+                    &world,
+                    tf.translation + Vec3::Y * (phys.height * 0.85),
+                    p_pos + Vec3::Y * 1.4,
+                )
+            {
                 sees_player = true;
             }
             if noise_factor > 0.01 && dist_to_player <= spec.hearing_range * noise_factor {
@@ -514,9 +562,28 @@ pub fn update_mob_ai(
                     if can_aggro_player
                         && !ai.attack_did_hit
                         && dist_to_player <= spec.attack_range + 0.65
+                        && has_voxel_los(
+                            &world,
+                            tf.translation + Vec3::Y * (phys.height * 0.85),
+                            player_pos + Vec3::Y * 1.2,
+                        )
                         && let Some(ref mut v) = vitals
                     {
-                        v.health = (v.health - spec.attack_damage).max(0.0);
+                        let defense = attrs.defense as f32;
+                        let mitigated =
+                            (spec.attack_damage * (100.0 / (100.0 + defense * 6.0))).max(1.0);
+                        v.health = (v.health - mitigated).max(0.0);
+                        if let Some(ref mut j) = journal {
+                            j.damage_taken += mitigated;
+                        }
+                        if let Some((_, ref mut p_motion)) = player_entry {
+                            let kb_res = (1.0 - attrs.knockback_resistance).clamp(0.1, 1.0);
+                            let kb_dir = to_player.normalize_or_zero();
+                            p_motion.velocity.x += kb_dir.x * 5.2 * kb_res;
+                            p_motion.velocity.z += kb_dir.y * 5.2 * kb_res;
+                            p_motion.velocity.y = p_motion.velocity.y.max(3.2 * kb_res);
+                            p_motion.grounded = false;
+                        }
                         ai.attack_did_hit = true;
                     }
                     ai.state = MobAiState::AttackCooldown;

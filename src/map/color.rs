@@ -39,7 +39,6 @@ pub fn voxel_map_color_at(voxel: Voxel, water_depth: u8, world_x: i32, world_z: 
             voxel,
             world_x as f32,
             world_z as f32,
-            1337,
         );
         if voxel.is_water() {
             let depth_factor = if water_depth <= 2 {

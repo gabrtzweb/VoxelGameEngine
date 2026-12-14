@@ -41,8 +41,8 @@ use super::{
 
 pub const WORLD_MAP_WIDTH: u32 = 900;
 pub const WORLD_MAP_HEIGHT: u32 = 440;
-pub const WORLD_MAP_VIEWPORT_WIDTH: f32 = 1800.0;
-pub const WORLD_MAP_VIEWPORT_HEIGHT: f32 = 880.0;
+const WORLD_MAP_VIEWPORT_WIDTH: f32 = 1800.0;
+const WORLD_MAP_VIEWPORT_HEIGHT: f32 = 880.0;
 pub const WORLD_MARKER_SIZE: f32 = 28.0;
 const WAYPOINT_PIN_SIZE: f32 = 22.0;
 
@@ -460,9 +460,21 @@ fn setup_world_map_resources(
 }
 
 fn sync_preloaded_world_map(
+    game_settings: Option<Res<crate::menu::GameSettings>>,
     terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     mut preloaded: ResMut<PreloadedWorldMap>,
 ) {
+    let preload_enabled = game_settings
+        .as_deref()
+        .is_some_and(|s| s.preload_full_world_map);
+    if !preload_enabled {
+        if preloaded.in_flight.is_some() {
+            preloaded.in_flight = None;
+            preloaded.in_flight_fingerprint = None;
+        }
+        return;
+    }
+
     // Poll any in-flight background render first
     if let Some(ref mut task) = preloaded.in_flight
         && let Some(buf) = bevy::tasks::block_on(bevy::tasks::poll_once(task))
@@ -487,7 +499,6 @@ fn sync_preloaded_world_map(
     let fp = lab_map.fingerprint();
     let out_w = 1024u32;
     let out_h = 1024u32;
-    let lab_arc = lab_map.clone();
 
     let already_ready = preloaded.data.as_ref().is_some_and(|d| d.fingerprint == fp);
     let already_running = preloaded.in_flight_fingerprint == Some(fp);
@@ -495,13 +506,9 @@ fn sync_preloaded_world_map(
         return;
     }
 
-    let seed = gen_res.seed;
+    let terrain_gen = gen_res.clone();
     let pool = bevy::tasks::AsyncComputeTaskPool::get();
     let task = pool.spawn(async move {
-        let mut terrain_gen = crate::generation::TerrainGenerator::default();
-        terrain_gen.seed = seed;
-        terrain_gen.laboratory_map = lab_arc;
-
         let n = (out_w * out_h) as usize;
         let mut rgb = vec![0u8; n * 3];
         let mut heights = vec![0i16; n];
@@ -1313,6 +1320,12 @@ fn spawn_world_map_ui(
         });
 }
 
+#[derive(Component)]
+struct WaypointLabelText {
+    id: u32,
+    is_pin: bool,
+}
+
 fn rebuild_waypoint_ui_if_dirty(
     mut commands: Commands,
     mut waypoints: ResMut<WorldWaypoints>,
@@ -1384,6 +1397,10 @@ fn rebuild_waypoint_ui_if_dirty(
                     ));
                     pin.spawn((
                         Pickable::IGNORE,
+                        WaypointLabelText {
+                            id: wp.id,
+                            is_pin: true,
+                        },
                         Text::new(wp.name.clone()),
                         make_font(10.0),
                         TextColor(palette::TEXT_PRIMARY),
@@ -1490,6 +1507,10 @@ fn rebuild_waypoint_ui_if_dirty(
                                 ));
                                 left.spawn((
                                     Pickable::IGNORE,
+                                    WaypointLabelText {
+                                        id: wp.id,
+                                        is_pin: false,
+                                    },
                                     Text::new(display_title),
                                     make_font(12.0),
                                     TextColor(if is_editing {
@@ -1622,17 +1643,23 @@ fn handle_world_map_sidebar_buttons(
 
     // 1. Primary action buttons
     for (hovered, is_pressed, action, theme, mut bg, mut border) in &mut buttons_query {
-        let (next_bg, next_border) = theme.colors(hovered.get(), is_pressed);
-        if *action == WorldMapAction::CreateWaypoint && waypoints.placing_mode {
-            bg.0 = Color::srgba(0.32, 0.26, 0.10, 0.92);
-            *border = BorderColor::all(palette::TEXT_ACCENT);
-        } else {
-            bg.0 = next_bg;
-            if *action != WorldMapAction::CreateWaypoint {
-                *border = BorderColor::all(next_border);
+        let (next_bg, next_border_raw) = theme.colors(hovered.get(), is_pressed);
+        let (target_bg, target_border) =
+            if *action == WorldMapAction::CreateWaypoint && waypoints.placing_mode {
+                (
+                    Color::srgba(0.32, 0.26, 0.10, 0.92),
+                    BorderColor::all(palette::TEXT_ACCENT),
+                )
+            } else if *action != WorldMapAction::CreateWaypoint {
+                (next_bg, BorderColor::all(next_border_raw))
             } else {
-                *border = BorderColor::all(palette::ACCENT_LINE);
-            }
+                (next_bg, BorderColor::all(palette::ACCENT_LINE))
+            };
+        if bg.0 != target_bg {
+            bg.0 = target_bg;
+        }
+        if *border != target_border {
+            *border = target_border;
         }
         if hovered.get() && clicked {
             match action {
@@ -1655,16 +1682,22 @@ fn handle_world_map_sidebar_buttons(
             waypoints.selected_kind = picker.0;
         }
         let is_sel = picker.0 == waypoints.selected_kind;
-        bg.0 = if is_sel || hovered.get() {
+        let next_bg = if is_sel || hovered.get() {
             palette::BTN_HOVER_BG
         } else {
             palette::PANEL_INNER_BG
         };
-        *border = BorderColor::all(if is_sel || hovered.get() {
+        let next_border = BorderColor::all(if is_sel || hovered.get() {
             palette::ACCENT_LINE
         } else {
             palette::PANEL_BORDER_SUBTLE
         });
+        if bg.0 != next_bg {
+            bg.0 = next_bg;
+        }
+        if *border != next_border {
+            *border = next_border;
+        }
     }
 
     // 3. Waypoint rename, focus & delete
@@ -1726,7 +1759,7 @@ fn handle_world_map_sidebar_buttons(
             cfg.map_show_chunk_grid = layers.show_chunk_grid;
             cfg.map_follow_day_night = layers.follow_day_night;
             cfg.map_show_elevation = layers.show_elevation;
-            let _ = cfg.save();
+            cfg.save_debounced();
         }
         let on_str = loc.as_ref().map_or("ON", |l| l.t("map.state.on"));
         let off_str = loc.as_ref().map_or("OFF", |l| l.t("map.state.off"));
@@ -1797,9 +1830,14 @@ fn handle_context_menu_buttons(
             if hovered.get() {
                 any_ctx_hovered = true;
             }
-            let (next_bg, next_border) = theme.colors(hovered.get(), is_pressed);
-            bg.0 = next_bg;
-            *border = BorderColor::all(next_border);
+            let (next_bg, next_border_raw) = theme.colors(hovered.get(), is_pressed);
+            let next_border = BorderColor::all(next_border_raw);
+            if bg.0 != next_bg {
+                bg.0 = next_bg;
+            }
+            if *border != next_border {
+                *border = next_border;
+            }
 
             if hovered.get() && clicked {
                 match action {
@@ -1849,16 +1887,27 @@ fn handle_context_menu_buttons(
 
     for mut node in &mut ctx_root_q {
         if ctx_menu.open {
-            node.display = Display::Flex;
-            node.left = px(ctx_menu.viewport_pos.x);
-            node.top = px(ctx_menu.viewport_pos.y);
-        } else {
+            if node.display != Display::Flex {
+                node.display = Display::Flex;
+            }
+            let nl = px(ctx_menu.viewport_pos.x);
+            let nt = px(ctx_menu.viewport_pos.y);
+            if node.left != nl {
+                node.left = nl;
+            }
+            if node.top != nt {
+                node.top = nt;
+            }
+        } else if node.display != Display::None {
             node.display = Display::None;
         }
     }
     if ctx_menu.open {
+        let coord_str = format!("X: {}   Z: {}", ctx_menu.world_x, ctx_menu.world_z);
         for mut txt in &mut ctx_coords_q {
-            txt.0 = format!("X: {}   Z: {}", ctx_menu.world_x, ctx_menu.world_z);
+            if txt.0 != coord_str {
+                txt.0 = coord_str.clone();
+            }
         }
     }
 }
@@ -1872,6 +1921,7 @@ fn despawn_world_map_ui(mut commands: Commands, query: Query<Entity, With<WorldM
 fn handle_waypoint_rename_typing(
     mut key_events: MessageReader<KeyboardInput>,
     mut waypoints: ResMut<WorldWaypoints>,
+    mut wp_labels: Query<(&WaypointLabelText, &mut Text)>,
 ) {
     let Some(edit_id) = waypoints.editing_id else {
         key_events.clear();
@@ -1925,12 +1975,28 @@ fn handle_waypoint_rename_typing(
         }
         waypoints.editing_id = None;
         waypoints.ui_dirty = true;
-    } else if changed {
-        waypoints.ui_dirty = true;
+    } else if changed
+        && let Some(wp) = waypoints.waypoints.iter().find(|w| w.id == edit_id)
+    {
+        let editing_title = format!("{}_", wp.name);
+        for (lbl, mut txt) in &mut wp_labels {
+            if lbl.id != edit_id {
+                continue;
+            }
+            let target = if lbl.is_pin {
+                &wp.name
+            } else {
+                &editing_title
+            };
+            if txt.0 != *target {
+                txt.0 = target.clone();
+            }
+        }
     }
 }
 
 fn handle_world_map_input(
+    time: Res<Time<Real>>,
     mouse_button: Res<ButtonInput<MouseButton>>,
     scroll: Res<AccumulatedMouseScroll>,
     keyboard: Res<ButtonInput<KeyCode>>,
@@ -1979,7 +2045,11 @@ fn handle_world_map_input(
                 let tex_aspect = (WORLD_MAP_WIDTH as f32) / (WORLD_MAP_HEIGHT as f32);
                 let vp_aspect = vp_size.x / vp_size.y.max(1.0);
                 let aspect_scale_x = (vp_aspect / tex_aspect).clamp(0.25, 4.0);
-                let safe_zoom = map_state.zoom.max(0.02);
+                let safe_zoom = if map_state.zoom.is_finite() {
+                    map_state.zoom.max(0.02)
+                } else {
+                    1.0
+                };
                 let zoom_x = safe_zoom / aspect_scale_x;
 
                 let tex_x = in_x / (vp_size.x / WORLD_MAP_WIDTH as f32);
@@ -2026,7 +2096,11 @@ fn handle_world_map_input(
             let tex_aspect = (WORLD_MAP_WIDTH as f32) / (WORLD_MAP_HEIGHT as f32);
             let vp_aspect = vp_size.x / vp_size.y.max(1.0);
             let aspect_scale_x = (vp_aspect / tex_aspect).clamp(0.25, 4.0);
-            let safe_zoom = map_state.zoom.max(0.05);
+            let safe_zoom = if map_state.zoom.is_finite() {
+                map_state.zoom.max(0.02)
+            } else {
+                1.0
+            };
             let zoom_x = safe_zoom / aspect_scale_x;
 
             let tex_x = in_x / (vp_size.x / WORLD_MAP_WIDTH as f32);
@@ -2067,9 +2141,14 @@ fn handle_world_map_input(
         if keyboard.pressed(KeyCode::KeyS) || keyboard.pressed(KeyCode::ArrowDown) {
             pan_dir.y += 1.0;
         }
-        let zoom = map_state.zoom;
+        let safe_zoom = if map_state.zoom.is_finite() {
+            map_state.zoom.max(0.02)
+        } else {
+            1.0
+        };
         if pan_dir != Vec2::ZERO {
-            map_state.center += pan_dir * (4.0 / zoom);
+            let pan_speed = 240.0 * time.delta_secs().min(0.1);
+            map_state.center += pan_dir.normalize() * (pan_speed / safe_zoom);
             ctx_menu.open = false;
         }
     }
@@ -2225,10 +2304,14 @@ fn sync_world_map_terrain(
     };
     let lab_map = terrain_generator.as_deref().map(|g| &g.laboratory_map);
     let lab_bounds = lab_map.map(|l| l.half_extents());
-    let preload_spec: Option<(u64, f32, f32)> = lab_map.map(|lab| {
-        let (ww, wh) = lab.world_dimensions();
-        (lab.fingerprint(), ww, wh)
-    });
+    let preload_spec: Option<(u64, f32, f32)> = if preload_enabled {
+        lab_map.map(|lab| {
+            let (ww, wh) = lab.world_dimensions();
+            (lab.fingerprint(), ww, wh)
+        })
+    } else {
+        None
+    };
     let use_atlas_overlay = layers.overlay_mode == MapOverlayMode::Biomes;
     // Compute a fast 8x8-cell biome overlay grid for the authored world map.
     const PROC_W: usize = (WORLD_MAP_WIDTH as usize) / 8;
@@ -2419,12 +2502,6 @@ fn sync_world_map_terrain(
                 unexplored_color(wx, wz)
             };
 
-            if layers.show_chunk_grid && current_chunk.is_none() && (lx == 0 || lz == 0) {
-                color[0] = color[0].saturating_add(5);
-                color[1] = color[1].saturating_add(6);
-                color[2] = color[2].saturating_add(8);
-            }
-
             // Soft cartographic mist vignette right inside the bounded world border
             if let Some((bw, bh)) = lab_bounds {
                 let edge_dist = (bw as i32 - wx.abs()).min(bh as i32 - wz.abs());
@@ -2484,28 +2561,41 @@ fn update_world_map_ui(
     >,
     mut player_text_query: Query<&mut Text, (With<WorldMapInfoText>, Without<WorldMapCursorText>)>,
     mut cursor_text_query: Query<&mut Text, (With<WorldMapCursorText>, Without<WorldMapInfoText>)>,
+    mut last_map_hud: Local<(
+        Option<(IVec3, crate::core::Locale)>,
+        Option<(i32, i32, u32, crate::core::Locale)>,
+        Option<(u32, crate::core::Locale)>,
+    )>,
 ) {
     let Ok(player_transform) = player_query.single() else {
         return;
     };
+    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
 
     let p = player_transform.translation;
     let px_block = (p.x / VOXEL_SIZE).floor() as i32;
     let py_block = (p.y / VOXEL_SIZE + 0.05).floor() as i32;
     let pz_block = (p.z / VOXEL_SIZE).floor() as i32;
+    let p_block = IVec3::new(px_block, py_block, pz_block);
 
-    for mut text in &mut player_text_query {
-        if let Some(ref l) = loc {
-            **text = l.t_fmt(
+    if last_map_hud.0 != Some((p_block, locale_key)) {
+        last_map_hud.0 = Some((p_block, locale_key));
+        let info_str = if let Some(ref l) = loc {
+            l.t_fmt(
                 "map.player_pos",
                 &[
                     &px_block.to_string(),
                     &py_block.to_string(),
                     &pz_block.to_string(),
                 ],
-            );
+            )
         } else {
-            **text = format!("Player: X: {} Y: {} Z: {}", px_block, py_block, pz_block);
+            format!("Player: X: {} Y: {} Z: {}", px_block, py_block, pz_block)
+        };
+        for mut text in &mut player_text_query {
+            if **text != info_str {
+                **text = info_str.clone();
+            }
         }
     }
 
@@ -2558,16 +2648,28 @@ fn update_world_map_ui(
     };
 
     for (mut node, mut ui_transform, mut vis) in &mut marker_query {
-        node.left = percent(u_pct);
-        node.top = percent(v_pct);
-        ui_transform.translation = Val2::ZERO;
-        ui_transform.scale = Vec2::ONE;
-        ui_transform.rotation = Rot2::radians(-yaw);
-        *vis = if marker_visible {
+        let next_left = percent(u_pct);
+        let next_top = percent(v_pct);
+        if node.left != next_left {
+            node.left = next_left;
+        }
+        if node.top != next_top {
+            node.top = next_top;
+        }
+        let next_rot = Rot2::radians(-yaw);
+        if ui_transform.rotation != next_rot {
+            ui_transform.translation = Val2::ZERO;
+            ui_transform.scale = Vec2::ONE;
+            ui_transform.rotation = next_rot;
+        }
+        let next_vis = if marker_visible {
             Visibility::Visible
         } else {
             Visibility::Hidden
         };
+        if *vis != next_vis {
+            *vis = next_vis;
+        }
     }
 
     // 2. Waypoint Pins (percentage-locked at every zoom)
@@ -2580,10 +2682,18 @@ fn update_world_map_ui(
             && map_y >= 0.0
             && map_y <= WORLD_MAP_HEIGHT as f32;
         if visible {
-            node.left = percent((map_x / (WORLD_MAP_WIDTH as f32)) * 100.0);
-            node.top = percent((map_y / (WORLD_MAP_HEIGHT as f32)) * 100.0);
-            *vis = Visibility::Visible;
-        } else {
+            let nl = percent((map_x / (WORLD_MAP_WIDTH as f32)) * 100.0);
+            let nt = percent((map_y / (WORLD_MAP_HEIGHT as f32)) * 100.0);
+            if node.left != nl {
+                node.left = nl;
+            }
+            if node.top != nt {
+                node.top = nt;
+            }
+            if *vis != Visibility::Visible {
+                *vis = Visibility::Visible;
+            }
+        } else if *vis != Visibility::Hidden {
             *vis = Visibility::Hidden;
         }
     }
@@ -2605,12 +2715,20 @@ fn update_world_map_ui(
                     if waypoints.placing_mode {
                         let icon = asset_server.load(waypoints.selected_kind.icon_path());
                         for (mut g_node, mut g_img, mut g_vis) in &mut ghost_query {
-                            g_node.left = px(in_vp_x);
-                            g_node.top = px(in_vp_y);
+                            let nl = px(in_vp_x);
+                            let nt = px(in_vp_y);
+                            if g_node.left != nl {
+                                g_node.left = nl;
+                            }
+                            if g_node.top != nt {
+                                g_node.top = nt;
+                            }
                             if g_img.image != icon {
                                 g_img.image = icon.clone();
                             }
-                            *g_vis = Visibility::Visible;
+                            if *g_vis != Visibility::Visible {
+                                *g_vis = Visibility::Visible;
+                            }
                         }
                         ghost_shown = true;
                     }
@@ -2633,21 +2751,29 @@ fn update_world_map_ui(
                         0
                     };
 
-                    let region_suffix = terrain_generator
-                        .as_deref()
-                        .map(|g| {
-                            let tr = |key: &str, fallback: &str| -> String {
-                                loc.as_ref()
-                                    .map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
-                            };
-                            let biome = g.laboratory_map.sample_biome(cursor_world_x, cursor_world_z);
-                            format!("\n{}", tr(biome.translation_key(), biome.name()))
-                        })
-                        .unwrap_or_default();
+                    let zoom_q = (safe_zoom * 100.0).round() as u32;
+                    if last_map_hud.1 != Some((cursor_world_x, cursor_world_z, zoom_q, locale_key))
+                    {
+                        last_map_hud.1 =
+                            Some((cursor_world_x, cursor_world_z, zoom_q, locale_key));
+                        last_map_hud.2 = None;
+                        let region_suffix = terrain_generator
+                            .as_deref()
+                            .map(|g| {
+                                let tr = |key: &str, fallback: &str| -> String {
+                                    loc.as_ref().map_or_else(
+                                        || fallback.to_string(),
+                                        |l| l.t(key).to_string(),
+                                    )
+                                };
+                                let biome =
+                                    g.laboratory_map.sample_biome(cursor_world_x, cursor_world_z);
+                                format!("\n{}", tr(biome.translation_key(), biome.name()))
+                            })
+                            .unwrap_or_default();
 
-                    for mut text in &mut cursor_text_query {
-                        if let Some(ref l) = loc {
-                            **text = format!(
+                        let cursor_str = if let Some(ref l) = loc {
+                            format!(
                                 "{}{}",
                                 l.t_fmt(
                                     "map.cursor_pos",
@@ -2658,17 +2784,24 @@ fn update_world_map_ui(
                                     ],
                                 ),
                                 region_suffix
-                            );
+                            )
                         } else {
-                            **text = format!(
+                            format!(
                                 "Cursor: X: {} Z: {} | Zoom: {:.2}x{}",
                                 cursor_world_x, cursor_world_z, safe_zoom, region_suffix
-                            );
+                            )
+                        };
+                        for mut text in &mut cursor_text_query {
+                            if **text != cursor_str {
+                                **text = cursor_str.clone();
+                            }
                         }
                     }
                     if !ghost_shown {
                         for (_, _, mut g_vis) in &mut ghost_query {
-                            *g_vis = Visibility::Hidden;
+                            if *g_vis != Visibility::Hidden {
+                                *g_vis = Visibility::Hidden;
+                            }
                         }
                     }
                     return;
@@ -2679,15 +2812,25 @@ fn update_world_map_ui(
 
     if !ghost_shown {
         for (_, _, mut g_vis) in &mut ghost_query {
-            *g_vis = Visibility::Hidden;
+            if *g_vis != Visibility::Hidden {
+                *g_vis = Visibility::Hidden;
+            }
         }
     }
 
-    for mut text in &mut cursor_text_query {
-        if let Some(ref l) = loc {
-            **text = l.t_fmt("map.zoom", &[&format!("{:.2}", safe_zoom)]);
+    let zoom_q = (safe_zoom * 100.0).round() as u32;
+    if last_map_hud.2 != Some((zoom_q, locale_key)) {
+        last_map_hud.2 = Some((zoom_q, locale_key));
+        last_map_hud.1 = None;
+        let zoom_str = if let Some(ref l) = loc {
+            l.t_fmt("map.zoom", &[&format!("{:.2}", safe_zoom)])
         } else {
-            **text = format!("Zoom: {:.2}x", safe_zoom);
+            format!("Zoom: {:.2}x", safe_zoom)
+        };
+        for mut text in &mut cursor_text_query {
+            if **text != zoom_str {
+                **text = zoom_str.clone();
+            }
         }
     }
 }

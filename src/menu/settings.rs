@@ -1,10 +1,10 @@
 use bevy::prelude::*;
-use bevy::{picking::hover::Hovered, ui::Pressed, ui_widgets::Button};
+use bevy::{picking::hover::Hovered, ui_widgets::Button};
 
 use crate::{
     audio::AudioSettings,
     core::{
-        AppFont, DynamicFpsSettings, LocalConfig, Localization, PerformancePreset,
+        AppFont, DynamicFpsSettings, LocalConfig, Localization,
         config::{
             AntiAliasingMode, CloudQuality, CoatedTextureMode, ShadowQuality, TargetFpsLimit,
         },
@@ -65,12 +65,8 @@ enum SettingsAction {
     IncSfxVol,
     DecAmbientVol,
     IncAmbientVol,
-    DecPreset,
-    IncPreset,
     DecRenderScale,
     IncRenderScale,
-    DecUpscalingFilter,
-    IncUpscalingFilter,
     DecTargetFps,
     IncTargetFps,
     DecMeshUploadBudget,
@@ -102,7 +98,6 @@ enum SettingsAction {
     ToggleAtmosphericFog,
     ToggleViewBobbing,
     ToggleProceduralGrass,
-    CycleGrassStyle,
     DecGrassDensity,
     IncGrassDensity,
     ToggleVsync,
@@ -137,7 +132,6 @@ enum SettingsAction {
     ToggleHighContrastCrosshair,
     ToggleDynamicCrosshair,
     ToggleMainHand,
-    ToggleSubtitles,
     TogglePixelatedShadows,
     ToggleHdrBloom,
     ToggleDynamicLighting,
@@ -232,9 +226,6 @@ struct DynamicCrosshairLabel;
 struct MainHandLabel;
 
 #[derive(Component)]
-struct SubtitlesLabel;
-
-#[derive(Component)]
 struct PixelatedShadowsLabel;
 
 #[derive(Component)]
@@ -242,9 +233,6 @@ struct HdrBloomLabel;
 
 #[derive(Component)]
 struct ProceduralGrassLabel;
-
-#[derive(Component)]
-struct GrassStyleLabel;
 
 #[derive(Component)]
 struct GrassDensityLabel;
@@ -256,13 +244,7 @@ struct MenuBlurLabel;
 struct BackgroundDimmingLabel;
 
 #[derive(Component)]
-struct PresetLabel;
-
-#[derive(Component)]
 struct RenderScaleLabel;
-
-#[derive(Component)]
-struct UpscalingFilterLabel;
 
 #[derive(Component)]
 struct TargetFpsLabel;
@@ -401,17 +383,6 @@ fn format_target_fps(fps: TargetFpsLimit, loc: &Localization) -> String {
     }
 }
 
-fn format_preset(preset: Option<PerformancePreset>, loc: &Localization) -> String {
-    match preset {
-        Some(PerformancePreset::Potato) => loc.t("preset.potato").to_string(),
-        Some(PerformancePreset::Low) => loc.t("preset.low").to_string(),
-        Some(PerformancePreset::Medium) => loc.t("preset.medium").to_string(),
-        Some(PerformancePreset::High) => loc.t("preset.high").to_string(),
-        Some(PerformancePreset::Ultra) => loc.t("preset.ultra").to_string(),
-        None | Some(PerformancePreset::Custom) => loc.t("preset.custom").to_string(),
-    }
-}
-
 fn format_clouds(clouds: CloudQuality, loc: &Localization) -> String {
     match clouds {
         CloudQuality::Off => loc.t("clouds.off").to_string(),
@@ -468,13 +439,6 @@ fn format_grass_density(density: u32, loc: &Localization) -> String {
     }
 }
 
-fn format_grass_style(style: &str, loc: &Localization) -> String {
-    match style {
-        "segmented" | "Segmented" => loc.t("grass.style_segmented").to_string(),
-        _ => loc.t("grass.style_tapered").to_string(),
-    }
-}
-
 fn format_menu_pause(mode: MenuPauseMode, loc: &Localization) -> String {
     match mode {
         MenuPauseMode::SystemOnly => loc.t("menu_pause.system_only").to_string(),
@@ -527,7 +491,6 @@ impl Plugin for SettingsMenuPlugin {
                     update_audio_settings_labels,
                     update_language_label,
                     update_settings_tab_view,
-                    update_settings_card_scale,
                 )
                     .run_if(in_state(MenuState::Settings)),
             );
@@ -543,7 +506,6 @@ fn spawn_settings_menu(
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
     loc: Res<Localization>,
-    env_state: Option<Res<EnvironmentState>>,
     app_font: Option<Res<AppFont>>,
     asset_server: Res<AssetServer>,
     menu_return_target: Res<MenuReturnTarget>,
@@ -556,9 +518,7 @@ fn spawn_settings_menu(
     let fov = game_settings.fov_degrees as i32;
     let fog_enabled = game_settings.fog_enabled;
     let atmospheric_fog_enabled = game_settings.atmospheric_fog_enabled;
-    let time_paused = env_state
-        .as_ref()
-        .map_or(local_config.is_time_paused, |e| e.is_time_paused);
+    let time_paused = local_config.is_time_paused;
     let font_handle = app_font.as_ref().map(|f| f.source());
 
     use crate::menu::{menu_bar::MENU_BAR_HEIGHT, theme::palette};
@@ -1281,18 +1241,6 @@ fn spawn_settings_menu(
                                             &kit,
                                         );
 
-                                        // Upscaling Filter Stepper
-                                        spawn_stepper_row(
-                                            col_left,
-                                            loc.t("menu.settings.upscaling_filter"),
-                                            local_config.upscaling_filter.label().to_string(),
-                                            SettingsAction::DecUpscalingFilter,
-                                            SettingsAction::IncUpscalingFilter,
-                                            UpscalingFilterLabel,
-                                            font_handle.as_ref(),
-                                            &kit,
-                                        );
-
                                         // Anti-Aliasing Stepper
                                         spawn_stepper_row(
                                             col_left,
@@ -1333,7 +1281,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_left,
                                             loc.t("menu.settings.cloud_distance"),
-                                            loc.t_args(
+                                            loc.t_fmt(
                                                 "common.chunks",
                                                 &[&local_config.cloud_render_distance.to_string()],
                                             ),
@@ -1478,7 +1426,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_left,
                                             loc.t("menu.settings.render_distance"),
-                                            loc.t_args(
+                                            loc.t_fmt(
                                                 "common.chunks",
                                                 &[&render_dist.to_string()],
                                             ),
@@ -1496,7 +1444,7 @@ fn spawn_settings_menu(
                                             if lod_dist == 0 {
                                                 loc.t("common.disabled").to_string()
                                             } else {
-                                                loc.t_args(
+                                                loc.t_fmt(
                                                     "common.chunks",
                                                     &[&lod_dist.to_string()],
                                                 )
@@ -1512,7 +1460,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_left,
                                             loc.t("menu.settings.sim_distance"),
-                                            loc.t_args("common.chunks", &[&sim_dist.to_string()]),
+                                            loc.t_fmt("common.chunks", &[&sim_dist.to_string()]),
                                             SettingsAction::DecSimulationDistance,
                                             SettingsAction::IncSimulationDistance,
                                             SimulationDistanceLabel,
@@ -1524,7 +1472,7 @@ fn spawn_settings_menu(
                                         spawn_stepper_row(
                                             col_left,
                                             loc.t("menu.settings.mesh_uploads"),
-                                            loc.t_args(
+                                            loc.t_fmt(
                                                 "common.chunks",
                                                 &[&local_config.mesh_upload_budget.to_string()],
                                             ),
@@ -2331,17 +2279,7 @@ fn despawn_settings_menu(
 }
 
 fn handle_settings_buttons(
-    mut interaction_query: Query<
-        (
-            &Hovered,
-            Has<Pressed>,
-            &SettingsAction,
-            Option<&crate::menu::ThemedButton>,
-            &mut BackgroundColor,
-            &mut BorderColor,
-        ),
-        With<Button>,
-    >,
+    interaction_query: Query<(&Hovered, &SettingsAction), With<Button>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut chunk_settings: ResMut<ChunkStreamingSettings>,
     mut game_settings: ResMut<GameSettings>,
@@ -2370,21 +2308,8 @@ fn handle_settings_buttons(
     let primary_monitor = monitor_query.iter().next();
     let left_clicked = mouse.just_pressed(MouseButton::Left);
 
-    for (hovered, is_pressed, action, theme, mut bg, mut border) in &mut interaction_query {
+    for (hovered, action) in &interaction_query {
         let is_hovered = hovered.get();
-        if let Some(theme) = theme {
-            let (next_bg, next_border) = if let SettingsAction::SwitchTab(tab) = action {
-                if detail_open.0 && *tab == *settings_tab {
-                    (crate::menu::theme::palette::NAV_ITEM_ACTIVE_BG, Color::NONE)
-                } else {
-                    theme.colors(is_hovered, is_pressed)
-                }
-            } else {
-                theme.colors(is_hovered, is_pressed)
-            };
-            bg.0 = next_bg;
-            *border = BorderColor::all(next_border);
-        }
 
         if is_hovered && left_clicked {
             let mut sync_config = true;
@@ -2458,90 +2383,6 @@ fn handle_settings_buttons(
                         crate::core::config::step_volume_up(local_config.ambient_volume);
                     audio_settings.ambient_volume = local_config.ambient_volume;
                 }
-                SettingsAction::DecPreset => {
-                    let current = local_config.preset.unwrap_or(PerformancePreset::Custom);
-                    let prev = current.prev();
-                    local_config.apply_preset(prev);
-                    chunk_settings.render_distance = local_config.render_distance;
-                    chunk_settings.lod_render_distance = local_config.lod_render_distance;
-                    chunk_settings.simulation_distance = local_config.simulation_distance;
-                    chunk_settings.mesh_upload_budget = local_config.mesh_upload_budget;
-                    game_settings.fog_enabled = local_config.fog_enabled;
-                    game_settings.view_bobbing = local_config.view_bobbing;
-                    game_settings.leaf_culling = local_config.leaf_culling;
-                    game_settings.vsync_enabled = local_config.vsync_enabled;
-                    game_settings.dynamic_fps_enabled = local_config.dynamic_fps_enabled;
-                    game_settings.dynamic_fov_enabled = local_config.dynamic_fov_enabled;
-
-                    if let Ok(mut window) = window_query.single_mut() {
-                        window.present_mode = if game_settings.vsync_enabled {
-                            bevy::window::PresentMode::AutoVsync
-                        } else {
-                            bevy::window::PresentMode::AutoNoVsync
-                        };
-                    }
-                    if let Some(ref mut dyn_fps) = dynamic_fps_settings {
-                        dyn_fps.enabled = game_settings.dynamic_fps_enabled;
-                        dyn_fps.active_target_fps = local_config.target_fps.to_fps();
-                    }
-                    if let Some(ref mut reg) = texture_registry {
-                        reg.leaf_culling = game_settings.leaf_culling;
-                    }
-                    if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.leaf_culling = game_settings.leaf_culling;
-                    }
-                    if let Some(ref world) = world
-                        && let Some(ref mut queues) = streaming_queues
-                    {
-                        for (&coord, _) in world.iter_chunks() {
-                            queues.enqueue_remesh(coord);
-                        }
-                    }
-                    let _ = local_config.save();
-                    sync_config = false;
-                }
-                SettingsAction::IncPreset => {
-                    let current = local_config.preset.unwrap_or(PerformancePreset::Custom);
-                    let next = current.next();
-                    local_config.apply_preset(next);
-                    chunk_settings.render_distance = local_config.render_distance;
-                    chunk_settings.lod_render_distance = local_config.lod_render_distance;
-                    chunk_settings.simulation_distance = local_config.simulation_distance;
-                    chunk_settings.mesh_upload_budget = local_config.mesh_upload_budget;
-                    game_settings.fog_enabled = local_config.fog_enabled;
-                    game_settings.view_bobbing = local_config.view_bobbing;
-                    game_settings.leaf_culling = local_config.leaf_culling;
-                    game_settings.vsync_enabled = local_config.vsync_enabled;
-                    game_settings.dynamic_fps_enabled = local_config.dynamic_fps_enabled;
-                    game_settings.dynamic_fov_enabled = local_config.dynamic_fov_enabled;
-
-                    if let Ok(mut window) = window_query.single_mut() {
-                        window.present_mode = if game_settings.vsync_enabled {
-                            bevy::window::PresentMode::AutoVsync
-                        } else {
-                            bevy::window::PresentMode::AutoNoVsync
-                        };
-                    }
-                    if let Some(ref mut dyn_fps) = dynamic_fps_settings {
-                        dyn_fps.enabled = game_settings.dynamic_fps_enabled;
-                        dyn_fps.active_target_fps = local_config.target_fps.to_fps();
-                    }
-                    if let Some(ref mut reg) = texture_registry {
-                        reg.leaf_culling = game_settings.leaf_culling;
-                    }
-                    if let Some(ref mut mat) = chunk_material {
-                        mat.texture_registry.leaf_culling = game_settings.leaf_culling;
-                    }
-                    if let Some(ref world) = world
-                        && let Some(ref mut queues) = streaming_queues
-                    {
-                        for (&coord, _) in world.iter_chunks() {
-                            queues.enqueue_remesh(coord);
-                        }
-                    }
-                    let _ = local_config.save();
-                    sync_config = false;
-                }
                 SettingsAction::DecRenderScale => {
                     local_config.render_scale =
                         crate::core::config::prev_render_scale(local_config.render_scale);
@@ -2549,12 +2390,6 @@ fn handle_settings_buttons(
                 SettingsAction::IncRenderScale => {
                     local_config.render_scale =
                         crate::core::config::next_render_scale(local_config.render_scale);
-                }
-                SettingsAction::DecUpscalingFilter => {
-                    local_config.upscaling_filter = local_config.upscaling_filter.prev();
-                }
-                SettingsAction::IncUpscalingFilter => {
-                    local_config.upscaling_filter = local_config.upscaling_filter.next();
                 }
                 SettingsAction::DecTargetFps => {
                     local_config.target_fps = local_config.target_fps.prev();
@@ -2594,13 +2429,9 @@ fn handle_settings_buttons(
                 }
                 SettingsAction::DecShadowQuality => {
                     local_config.shadow_quality = local_config.shadow_quality.prev();
-                    local_config.shadows_enabled =
-                        local_config.shadow_quality != crate::core::ShadowQuality::Off;
                 }
                 SettingsAction::IncShadowQuality => {
                     local_config.shadow_quality = local_config.shadow_quality.next();
-                    local_config.shadows_enabled =
-                        local_config.shadow_quality != crate::core::ShadowQuality::Off;
                 }
                 SettingsAction::DecCloudQuality => {
                     local_config.cloud_quality = local_config.cloud_quality.prev();
@@ -2746,10 +2577,6 @@ fn handle_settings_buttons(
                         }
                     }
                 }
-                SettingsAction::CycleGrassStyle => {
-                    local_config.grass_style =
-                        crate::core::config::cycle_grass_style(&local_config.grass_style);
-                }
                 SettingsAction::DecGrassDensity => {
                     local_config.grass_density =
                         crate::core::config::prev_grass_density(local_config.grass_density);
@@ -2801,11 +2628,11 @@ fn handle_settings_buttons(
                     }
                 }
                 SettingsAction::ToggleTimePause => {
+                    local_config.is_time_paused = !local_config.is_time_paused;
                     if let Some(ref mut env) = env_state {
-                        env.is_time_paused = !env.is_time_paused;
-                        local_config.is_time_paused = env.is_time_paused;
+                        env.is_time_paused = local_config.is_time_paused;
                     }
-                    let _ = local_config.save();
+                    local_config.save_debounced();
                     sync_config = false;
                 }
                 SettingsAction::DecCoatedTextures => {
@@ -2949,10 +2776,6 @@ fn handle_settings_buttons(
                     game_settings.left_handed = !game_settings.left_handed;
                     local_config.left_handed = game_settings.left_handed;
                 }
-                SettingsAction::ToggleSubtitles => {
-                    game_settings.subtitles_enabled = !game_settings.subtitles_enabled;
-                    local_config.subtitles_enabled = game_settings.subtitles_enabled;
-                }
                 SettingsAction::TogglePixelatedShadows => {
                     local_config.pixelated_shadows = !local_config.pixelated_shadows;
                 }
@@ -2990,7 +2813,6 @@ fn handle_settings_buttons(
             }
 
             if sync_config {
-                local_config.preset = Some(PerformancePreset::Custom);
                 local_config.render_distance = chunk_settings.render_distance;
                 local_config.lod_render_distance = chunk_settings.lod_render_distance;
                 local_config.simulation_distance = chunk_settings.simulation_distance;
@@ -3003,11 +2825,10 @@ fn handle_settings_buttons(
                 local_config.vsync_enabled = game_settings.vsync_enabled;
                 local_config.dynamic_fps_enabled = game_settings.dynamic_fps_enabled;
                 local_config.dynamic_fov_enabled = game_settings.dynamic_fov_enabled;
-                local_config.gui_scale = 3;
                 local_config.menu_blur_intensity = game_settings.menu_blur_intensity;
                 local_config.background_dimming = game_settings.background_dimming;
                 local_config.screen_mode = game_settings.screen_mode.label().to_lowercase();
-                let _ = local_config.save();
+                local_config.save_debounced();
             }
         }
     }
@@ -3023,7 +2844,6 @@ fn handle_language_changed(
     audio_settings: Res<AudioSettings>,
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
-    env_state: Option<Res<EnvironmentState>>,
     app_font: Option<Res<AppFont>>,
     asset_server: Res<AssetServer>,
     menu_return_target: Res<MenuReturnTarget>,
@@ -3044,7 +2864,6 @@ fn handle_language_changed(
         settings_tab,
         detail_open,
         loc,
-        env_state,
         app_font,
         asset_server,
         menu_return_target,
@@ -3058,58 +2877,103 @@ fn update_settings_labels(
     local_config: Res<LocalConfig>,
     loc: Res<Localization>,
     env_state: Option<Res<EnvironmentState>>,
-    mut labels_query: Query<(
-        &mut Text,
+    mut labels_query: Query<
         (
-            Option<&ScreenModeLabel>,
-            Option<&TargetFpsLabel>,
-            Option<&VsyncLabel>,
-            Option<&DynamicFpsLabel>,
-            Option<&RenderDistanceLabel>,
-            Option<&LodDistanceLabel>,
-            Option<&SimulationDistanceLabel>,
-            Option<&MeshUploadBudgetLabel>,
-            Option<&FovLabel>,
-            Option<&DynamicFovLabel>,
-            Option<&ViewBobbingLabel>,
+            &mut Text,
+            (
+                Option<&ScreenModeLabel>,
+                Option<&TargetFpsLabel>,
+                Option<&VsyncLabel>,
+                Option<&DynamicFpsLabel>,
+                Option<&RenderDistanceLabel>,
+                Option<&LodDistanceLabel>,
+                Option<&SimulationDistanceLabel>,
+                Option<&MeshUploadBudgetLabel>,
+                Option<&FovLabel>,
+                Option<&DynamicFovLabel>,
+                Option<&ViewBobbingLabel>,
+            ),
+            (
+                Option<&RenderScaleLabel>,
+                Option<&AntiAliasingLabel>,
+                Option<&ShadowQualityLabel>,
+                Option<&CloudQualityLabel>,
+                Option<&CloudDistanceLabel>,
+                Option<&GodRaysLabel>,
+                Option<&FogLabel>,
+                Option<&AtmosphericFogLabel>,
+                Option<&TransmissionLabel>,
+                Option<&TimePauseLabel>,
+            ),
+            (
+                Option<&MenuBlurLabel>,
+                Option<&BackgroundDimmingLabel>,
+                Option<&ProceduralGrassLabel>,
+                Option<&GrassDensityLabel>,
+            ),
+            (
+                Option<&CoatedTexturesLabel>,
+                Option<&WavingFoliageLabel>,
+                Option<&LeafCullingLabel>,
+                Option<&ConnectedTexturesLabel>,
+                Option<&MenuPauseLabel>,
+                Option<&PixelatedShadowsLabel>,
+                Option<&HdrBloomLabel>,
+                Option<&DynamicLightingLabel>,
+                Option<&WaterReflectionsLabel>,
+                Option<&CloudShadowsLabel>,
+                Option<&FoliageSssLabel>,
+                Option<&AuroraBorealisLabel>,
+                Option<&RainPuddlesLabel>,
+            ),
         ),
-        (
-            Option<&PresetLabel>,
-            Option<&RenderScaleLabel>,
-            Option<&UpscalingFilterLabel>,
-            Option<&AntiAliasingLabel>,
-            Option<&ShadowQualityLabel>,
-            Option<&CloudQualityLabel>,
-            Option<&CloudDistanceLabel>,
-            Option<&GodRaysLabel>,
-            Option<&FogLabel>,
-            Option<&AtmosphericFogLabel>,
-            Option<&TransmissionLabel>,
-            Option<&TimePauseLabel>,
-        ),
-        (
-            Option<&MenuBlurLabel>,
-            Option<&BackgroundDimmingLabel>,
-            Option<&ProceduralGrassLabel>,
-            Option<&GrassStyleLabel>,
-            Option<&GrassDensityLabel>,
-        ),
-        (
-            Option<&CoatedTexturesLabel>,
-            Option<&WavingFoliageLabel>,
-            Option<&LeafCullingLabel>,
-            Option<&ConnectedTexturesLabel>,
-            Option<&MenuPauseLabel>,
-            Option<&PixelatedShadowsLabel>,
-            Option<&HdrBloomLabel>,
-            Option<&DynamicLightingLabel>,
-            Option<&WaterReflectionsLabel>,
-            Option<&CloudShadowsLabel>,
-            Option<&FoliageSssLabel>,
-            Option<&AuroraBorealisLabel>,
-            Option<&RainPuddlesLabel>,
-        ),
-    )>,
+        Or<(
+            Or<(
+                With<ScreenModeLabel>,
+                With<TargetFpsLabel>,
+                With<VsyncLabel>,
+                With<DynamicFpsLabel>,
+                With<RenderDistanceLabel>,
+                With<LodDistanceLabel>,
+                With<SimulationDistanceLabel>,
+                With<MeshUploadBudgetLabel>,
+                With<FovLabel>,
+                With<DynamicFovLabel>,
+                With<ViewBobbingLabel>,
+            )>,
+            Or<(
+                With<RenderScaleLabel>,
+                With<AntiAliasingLabel>,
+                With<ShadowQualityLabel>,
+                With<CloudQualityLabel>,
+                With<CloudDistanceLabel>,
+                With<GodRaysLabel>,
+                With<FogLabel>,
+                With<AtmosphericFogLabel>,
+                With<TransmissionLabel>,
+                With<TimePauseLabel>,
+                With<MenuBlurLabel>,
+                With<BackgroundDimmingLabel>,
+            )>,
+            Or<(
+                With<ProceduralGrassLabel>,
+                With<GrassDensityLabel>,
+                With<CoatedTexturesLabel>,
+                With<WavingFoliageLabel>,
+                With<LeafCullingLabel>,
+                With<ConnectedTexturesLabel>,
+                With<MenuPauseLabel>,
+                With<PixelatedShadowsLabel>,
+                With<HdrBloomLabel>,
+                With<DynamicLightingLabel>,
+                With<WaterReflectionsLabel>,
+                With<CloudShadowsLabel>,
+                With<FoliageSssLabel>,
+                With<AuroraBorealisLabel>,
+                With<RainPuddlesLabel>,
+            )>,
+        )>,
+    >,
 ) {
     let chunk_changed = chunk_settings.is_changed();
     let game_changed = game_settings.is_changed();
@@ -3136,9 +3000,7 @@ fn update_settings_labels(
             bobbing,
         ),
         (
-            preset,
             render_scale,
-            upscaling_filter,
             anti_aliasing,
             shadow_quality,
             cloud_quality,
@@ -3147,9 +3009,9 @@ fn update_settings_labels(
             fog,
             atmospheric_fog,
             transmission,
-                        time_pause,
+            time_pause,
         ),
-        (menu_blur, background_dimming, proc_grass, grass_style, grass_density),
+        (menu_blur, background_dimming, proc_grass, grass_density),
         (
             coated_textures,
             waving_foliage,
@@ -3168,12 +3030,8 @@ fn update_settings_labels(
     ) in &mut labels_query
     {
         if config_changed {
-            if preset.is_some() {
-                text.0 = format_preset(local_config.preset, &loc);
-            } else if render_scale.is_some() {
+            if render_scale.is_some() {
                 text.0 = crate::core::config::format_render_scale(local_config.render_scale);
-            } else if upscaling_filter.is_some() {
-                text.0 = local_config.upscaling_filter.label().to_string();
             } else if target_fps.is_some() {
                 text.0 = format_target_fps(local_config.target_fps, &loc);
             } else if anti_aliasing.is_some() {
@@ -3183,7 +3041,7 @@ fn update_settings_labels(
             } else if cloud_quality.is_some() {
                 text.0 = format_clouds(local_config.cloud_quality, &loc);
             } else if cloud_distance.is_some() {
-                text.0 = loc.t_args(
+                text.0 = loc.t_fmt(
                     "common.chunks",
                     &[&local_config.cloud_render_distance.to_string()],
                 );
@@ -3208,7 +3066,7 @@ fn update_settings_labels(
                     }
                 );
             } else if mesh_uploads.is_some() {
-                text.0 = loc.t_args(
+                text.0 = loc.t_fmt(
                     "common.chunks",
                     &[&local_config.mesh_upload_budget.to_string()],
                 );
@@ -3221,12 +3079,6 @@ fn update_settings_labels(
                     } else {
                         loc.t("common.disabled")
                     }
-                );
-            } else if grass_style.is_some() {
-                text.0 = format!(
-                    "{}: {}",
-                    loc.t("menu.settings.grass_style"),
-                    format_grass_style(&local_config.grass_style, &loc)
                 );
             } else if grass_density.is_some() {
                 text.0 = format_grass_density(local_config.grass_density, &loc);
@@ -3419,7 +3271,7 @@ fn update_settings_labels(
         }
         if chunk_changed {
             if render_dist.is_some() {
-                text.0 = loc.t_args(
+                text.0 = loc.t_fmt(
                     "common.chunks",
                     &[&chunk_settings.render_distance.to_string()],
                 );
@@ -3427,27 +3279,25 @@ fn update_settings_labels(
                 text.0 = if chunk_settings.lod_render_distance == 0 {
                     loc.t("common.disabled").to_string()
                 } else {
-                    loc.t_args(
+                    loc.t_fmt(
                         "common.chunks",
                         &[&chunk_settings.lod_render_distance.to_string()],
                     )
                 };
             } else if sim_dist.is_some() {
-                text.0 = loc.t_args(
+                text.0 = loc.t_fmt(
                     "common.chunks",
                     &[&chunk_settings.simulation_distance.to_string()],
                 );
             } else if mesh_uploads.is_some() {
-                text.0 = loc.t_args(
+                text.0 = loc.t_fmt(
                     "common.chunks",
                     &[&chunk_settings.mesh_upload_budget.to_string()],
                 );
             }
         }
-        if (env_changed || time_pause.is_some()) && time_pause.is_some() {
-            let paused = env_state
-                .as_ref()
-                .map_or(local_config.is_time_paused, |e| e.is_time_paused);
+        if (config_changed || env_changed) && time_pause.is_some() {
+            let paused = local_config.is_time_paused;
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.time_flow"),
@@ -3464,30 +3314,44 @@ fn update_settings_labels(
 fn update_audio_settings_labels(
     audio_settings: Res<AudioSettings>,
     local_config: Res<LocalConfig>,
-    mut volume_query: Query<(
-        &mut Text,
-        Option<&MasterVolLabel>,
-        Option<&MusicVolLabel>,
-        Option<&WeatherVolLabel>,
-        Option<&SfxVolLabel>,
-        Option<&AmbientVolLabel>,
-    )>,
+    mut volume_query: Query<
+        (
+            &mut Text,
+            Option<&MasterVolLabel>,
+            Option<&MusicVolLabel>,
+            Option<&WeatherVolLabel>,
+            Option<&SfxVolLabel>,
+            Option<&AmbientVolLabel>,
+        ),
+        Or<(
+            With<MasterVolLabel>,
+            With<MusicVolLabel>,
+            With<WeatherVolLabel>,
+            With<SfxVolLabel>,
+            With<AmbientVolLabel>,
+        )>,
+    >,
 ) {
     if !audio_settings.is_changed() && !local_config.is_changed() {
         return;
     }
 
     for (mut text, master, music, weather, sfx, ambient) in &mut volume_query {
-        if master.is_some() {
-            text.0 = crate::core::config::format_volume(audio_settings.master_volume);
+        let next = if master.is_some() {
+            crate::core::config::format_volume(audio_settings.master_volume)
         } else if music.is_some() {
-            text.0 = crate::core::config::format_volume(audio_settings.music_volume);
+            crate::core::config::format_volume(audio_settings.music_volume)
         } else if weather.is_some() {
-            text.0 = crate::core::config::format_volume(audio_settings.weather_volume);
+            crate::core::config::format_volume(audio_settings.weather_volume)
         } else if sfx.is_some() {
-            text.0 = crate::core::config::format_volume(audio_settings.sfx_volume);
+            crate::core::config::format_volume(audio_settings.sfx_volume)
         } else if ambient.is_some() {
-            text.0 = crate::core::config::format_volume(audio_settings.ambient_volume);
+            crate::core::config::format_volume(audio_settings.ambient_volume)
+        } else {
+            continue;
+        };
+        if text.0 != next {
+            text.0 = next;
         }
     }
 }
@@ -3496,8 +3360,11 @@ fn update_language_label(loc: Res<Localization>, mut query: Query<&mut Text, Wit
     if !loc.is_changed() {
         return;
     }
+    let next = loc.active_locale.display_name();
     for mut text in &mut query {
-        text.0 = loc.active_locale.display_name().to_string();
+        if text.0 != next {
+            text.0 = next.to_string();
+        }
     }
 }
 
@@ -3508,35 +3375,38 @@ fn update_settings_tab_view(
     mut detail_panel_query: Query<&mut Node, (With<SettingsDetailPanel>, Without<SettingsSection>)>,
     mut sections_query: Query<(&SettingsSection, &mut Node), Without<SettingsDetailPanel>>,
 ) {
-    for (tab_btn, mut fantasy) in &mut tab_buttons_query {
-        fantasy.active = detail_open.0 && tab_btn.0 == *settings_tab;
-    }
-
     if !settings_tab.is_changed() && !detail_open.is_changed() {
         return;
     }
 
+    for (tab_btn, mut fantasy) in &mut tab_buttons_query {
+        let next = detail_open.0 && tab_btn.0 == *settings_tab;
+        if fantasy.active != next {
+            fantasy.active = next;
+        }
+    }
+
     for mut node in &mut detail_panel_query {
-        node.display = if detail_open.0 {
+        let next = if detail_open.0 {
             Display::Flex
         } else {
             Display::None
         };
+        if node.display != next {
+            node.display = next;
+        }
     }
 
     for (sec, mut node) in &mut sections_query {
-        node.display = if sec.0 == *settings_tab {
+        let next = if sec.0 == *settings_tab {
             Display::Flex
         } else {
             Display::None
         };
+        if node.display != next {
+            node.display = next;
+        }
     }
-}
-
-fn update_settings_card_scale(
-    _game_settings: Res<GameSettings>,
-    _card_query: Query<&mut UiTransform, With<SettingsMenuCard>>,
-) {
 }
 
 fn update_extended_settings_labels(
@@ -3552,26 +3422,43 @@ fn update_extended_settings_labels(
         &mut Node,
         (With<FullscreenResolutionRow>, Without<BorderlessMouseLockRow>),
     >,
-    mut labels_q: Query<(
-        &mut Text,
+    mut labels_q: Query<
         (
-            Option<&MouseLockBorderlessLabel>,
-            Option<&FullscreenResolutionLabel>,
-            Option<&AutoSaveLabel>,
-            Option<&CameraSmoothingLabel>,
-            Option<&ThirdPersonDistLabel>,
-            Option<&ThirdPersonShoulderLabel>,
-            Option<&ThirdPersonFreeOrbitLabel>,
-            Option<&UiVolLabel>,
-            Option<&MuteUnfocusLabel>,
-            Option<&FpsHudLabel>,
-            Option<&ScreenshotModeLabel>,
-            Option<&HighContrastCrosshairLabel>,
-            Option<&DynamicCrosshairLabel>,
-            Option<&MainHandLabel>,
-            Option<&SubtitlesLabel>,
+            &mut Text,
+            (
+                Option<&MouseLockBorderlessLabel>,
+                Option<&FullscreenResolutionLabel>,
+                Option<&AutoSaveLabel>,
+                Option<&CameraSmoothingLabel>,
+                Option<&ThirdPersonDistLabel>,
+                Option<&ThirdPersonShoulderLabel>,
+                Option<&ThirdPersonFreeOrbitLabel>,
+                Option<&UiVolLabel>,
+                Option<&MuteUnfocusLabel>,
+                Option<&FpsHudLabel>,
+                Option<&ScreenshotModeLabel>,
+                Option<&HighContrastCrosshairLabel>,
+                Option<&DynamicCrosshairLabel>,
+                Option<&MainHandLabel>,
+            ),
         ),
-    )>,
+        Or<(
+            With<MouseLockBorderlessLabel>,
+            With<FullscreenResolutionLabel>,
+            With<AutoSaveLabel>,
+            With<CameraSmoothingLabel>,
+            With<ThirdPersonDistLabel>,
+            With<ThirdPersonShoulderLabel>,
+            With<ThirdPersonFreeOrbitLabel>,
+            With<UiVolLabel>,
+            With<MuteUnfocusLabel>,
+            With<FpsHudLabel>,
+            With<ScreenshotModeLabel>,
+            With<HighContrastCrosshairLabel>,
+            With<DynamicCrosshairLabel>,
+            With<MainHandLabel>,
+        )>,
+    >,
 ) {
     if !game_settings.is_changed() && !local_config.is_changed() && !loc.is_changed() {
         return;
@@ -3612,7 +3499,6 @@ fn update_extended_settings_labels(
             crosshair,
             dyn_crosshair,
             main_hand,
-            subtitles,
         ),
     ) in &mut labels_q
     {
@@ -3709,16 +3595,6 @@ fn update_extended_settings_labels(
                     loc.t("menu.settings.hand_left")
                 } else {
                     loc.t("menu.settings.hand_right")
-                }
-            );
-        } else if subtitles.is_some() {
-            text.0 = format!(
-                "{}: {}",
-                loc.t("menu.settings.subtitles"),
-                if game_settings.subtitles_enabled {
-                    loc.t("common.enabled")
-                } else {
-                    loc.t("common.disabled")
                 }
             );
         }

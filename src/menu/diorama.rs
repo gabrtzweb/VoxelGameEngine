@@ -12,7 +12,7 @@ use crate::{
         CharacterReady, GameMode, PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerInventory,
         PlayerMotion,
         hotbar::Hotbar,
-        model::{PlayerFirstPersonRig, PlayerModelRoot},
+        model::PlayerModelRoot,
     },
     simulation::{VoxelLightRegistry, lighting::LightState},
     world::{BlockShape, CHUNK_SIZE, Chunk, Voxel, VoxelWorld, WorldSession},
@@ -101,6 +101,13 @@ impl Default for MenuDioramaData {
     }
 }
 
+#[derive(Clone)]
+pub struct DioramaEditorBackup {
+    pub game_mode: Option<GameMode>,
+    pub hotbar: Option<Hotbar>,
+    pub inventory: Option<PlayerInventory>,
+}
+
 #[derive(Resource)]
 pub struct MenuDioramaState {
     pub loaded: bool,
@@ -112,6 +119,7 @@ pub struct MenuDioramaState {
     pub cam_look: Vec3,
     pub cam_initialized: bool,
     pub status_toast: Option<(String, f32)>,
+    pub saved_backup: Option<DioramaEditorBackup>,
 }
 
 impl Default for MenuDioramaState {
@@ -127,6 +135,7 @@ impl Default for MenuDioramaState {
             cam_initialized: false,
             data,
             status_toast: None,
+            saved_backup: None,
         }
     }
 }
@@ -164,7 +173,10 @@ impl Plugin for MenuDioramaPlugin {
                     update_intro_curtain,
                     handle_diorama_editor_controls,
                 )
-                    .chain(),
+                    .chain()
+                    .run_if(|s: Option<Res<WorldSession>>, d: Res<MenuDioramaState>| {
+                        !s.is_some_and(|s| s.is_active) || d.loaded
+                    }),
             );
     }
 }
@@ -650,6 +662,7 @@ fn sync_diorama_lifecycle(
     mut meshes: ResMut<Assets<Mesh>>,
     chunk_material: Option<Res<ChunkMaterial>>,
     mut env_state: Option<ResMut<EnvironmentState>>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
     mut light_registry: Option<ResMut<VoxelLightRegistry>>,
     campfire_lights: Query<Entity, Or<(With<DioramaCampfireLight>, With<DioramaDistantLight>)>>,
     editor_banners: Query<Entity, With<DioramaEditorBanner>>,
@@ -691,8 +704,9 @@ fn sync_diorama_lifecycle(
             diorama.cam_initialized = false;
             if let Some(ref mut env) = env_state {
                 env.day_count = 1;
-                env.time_of_day = 0.20;
-                env.is_time_paused = false;
+                env.time_of_day = crate::environment::time::NEW_WORLD_START_TIME;
+                env.phase = crate::environment::DayPhase::Morning;
+                env.is_time_paused = local_config.as_ref().is_some_and(|c| c.is_time_paused);
             }
         }
         return;
@@ -739,7 +753,6 @@ fn sync_diorama_lifecycle(
                 LightState {
                     entity: cf_entity,
                     voxel: Voxel::Campfire,
-                    count: 1,
                 },
             );
         }
@@ -757,8 +770,8 @@ fn sync_diorama_lifecycle(
 
         if let Some(ref mut env) = env_state {
             env.time_of_day = data.time_of_day;
+            env.phase = crate::environment::DayPhase::from_time(data.time_of_day);
             env.day_count = 16; // Day 16 = Full Moon glowing straight ahead in the West!
-            env.is_time_paused = true;
         }
         diorama.cam_pos = Vec3::from_array(data.camera_splash_pos);
         diorama.cam_look = Vec3::from_array(data.camera_splash_look);
@@ -795,8 +808,7 @@ fn update_diorama_camera_and_lights(
     mut diorama: ResMut<MenuDioramaState>,
     mut camera_q: Query<&mut Transform, (With<PlayerCamera>, Without<Player>, Without<DioramaCampfireLight>)>,
     mut player_q: Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>, Without<DioramaCampfireLight>)>,
-    mut model_vis_q: Query<&mut Visibility, (With<PlayerModelRoot>, Without<PlayerFirstPersonRig>)>,
-    mut fp_vis_q: Query<&mut Visibility, (With<PlayerFirstPersonRig>, Without<PlayerModelRoot>)>,
+    mut model_vis_q: Query<&mut Visibility, With<PlayerModelRoot>>,
     mut fire_light_q: Query<(Entity, &mut PointLight), With<DioramaCampfireLight>>,
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
@@ -893,7 +905,6 @@ fn update_diorama_camera_and_lights(
                                     LightState {
                                         entity,
                                         voxel: Voxel::Campfire,
-                                        count: 1,
                                     },
                                 );
                             }
@@ -987,9 +998,6 @@ fn update_diorama_camera_and_lights(
         } else {
             Visibility::Hidden
         };
-    }
-    for mut vis in &mut fp_vis_q {
-        *vis = Visibility::Hidden;
     }
 }
 
@@ -1094,6 +1102,7 @@ fn handle_diorama_editor_controls(
                 &diorama.data,
             );
         }
+        restore_diorama_player_items(&mut diorama, &mut player_items);
         diorama.editing = false;
         for e in &banners {
             commands.entity(e).despawn();
@@ -1114,6 +1123,7 @@ fn handle_diorama_editor_controls(
                 warn!("Failed to save menu diorama: {err}");
             }
         }
+        restore_diorama_player_items(&mut diorama, &mut player_items);
         diorama.editing = false;
         for e in &banners {
             commands.entity(e).despawn();
@@ -1131,30 +1141,53 @@ fn handle_diorama_editor_controls(
     }
 }
 
+fn restore_diorama_player_items(
+    diorama: &mut MenuDioramaState,
+    player_items: &mut DioramaEditorPlayerItems,
+) {
+    let Some(backup) = diorama.saved_backup.take() else {
+        return;
+    };
+    if let (Some(saved_gm), Some(gm)) = (backup.game_mode, player_items.game_mode.as_deref_mut()) {
+        *gm = saved_gm;
+    }
+    if let (Some(saved_hb), Some(hb)) = (backup.hotbar, player_items.hotbar.as_deref_mut()) {
+        *hb = saved_hb;
+    }
+    if let (Some(saved_inv), Some(inv)) = (backup.inventory, player_items.inventory.as_deref_mut()) {
+        *inv = saved_inv;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn enter_diorama_edit_mode(
     commands: &mut Commands,
     diorama: &mut MenuDioramaState,
     next_state: &mut NextState<MenuState>,
-    game_mode: Option<&mut GameMode>,
-    hotbar: Option<&mut Hotbar>,
-    inventory: Option<&mut PlayerInventory>,
+    mut game_mode: Option<&mut GameMode>,
+    mut hotbar: Option<&mut Hotbar>,
+    mut inventory: Option<&mut PlayerInventory>,
     player_q: &mut Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>)>,
     camera_q: &mut Query<(&Transform, &mut PlayerCamera), Without<Player>>,
     app_font: Option<&AppFont>,
 ) {
+    diorama.saved_backup = Some(DioramaEditorBackup {
+        game_mode: game_mode.as_deref().copied(),
+        hotbar: hotbar.as_deref().cloned(),
+        inventory: inventory.as_deref().cloned(),
+    });
     diorama.editing = true;
-    if let Some(gm) = game_mode {
+    if let Some(gm) = game_mode.as_deref_mut() {
         *gm = GameMode::Creative;
     }
 
     // Clear hotbar & inventory so the editor opens spotless and empty
-    if let Some(hb) = hotbar {
+    if let Some(hb) = hotbar.as_deref_mut() {
         hb.slots.fill(None);
         hb.counts.fill(0);
         hb.active_slot = 0;
     }
-    if let Some(inv) = inventory {
+    if let Some(inv) = inventory.as_deref_mut() {
         inv.slots.fill(None);
         inv.counts.fill(0);
         inv.offhand_slot = None;

@@ -1,60 +1,45 @@
-use bevy::prelude::Resource;
+use bevy::prelude::{MessageReader, Resource};
 use bevy::render::settings::Backends;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+fn pending_config_save() -> &'static Mutex<Option<(String, Instant)>> {
+    static SLOT: OnceLock<Mutex<Option<(String, Instant)>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+/// Flushes debounced `local_config.json` writes off-thread (or synchronously on exit).
+pub fn flush_debounced_config_saves(mut app_exit: MessageReader<bevy::app::AppExit>) {
+    let exiting = !app_exit.is_empty();
+    app_exit.clear();
+    let payload = {
+        let mut slot = pending_config_save()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        match slot.as_ref() {
+            Some((_, ts)) if exiting || ts.elapsed() >= Duration::from_millis(350) => {
+                slot.take().map(|(json, _)| json)
+            }
+            _ => None,
+        }
+    };
+    if let Some(json) = payload {
+        if exiting {
+            let _ = fs::write(CONFIG_PATH, json);
+        } else {
+            bevy::tasks::IoTaskPool::get()
+                .spawn(async move {
+                    let _ = fs::write(CONFIG_PATH, json);
+                })
+                .detach();
+        }
+    }
+}
 
 pub const CONFIG_PATH: &str = "local_config.json";
-
-/// Performance presets tailored for different hardware profiles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PerformancePreset {
-    Custom,
-    Potato,
-    Low,
-    Medium,
-    High,
-    Ultra,
-}
-
-impl PerformancePreset {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Custom => "Custom",
-            Self::Potato => "Potato",
-            Self::Low => "Low",
-            Self::Medium => "Medium",
-            Self::High => "High",
-            Self::Ultra => "Ultra",
-        }
-    }
-
-    pub fn short_name(self) -> &'static str {
-        self.name()
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::Custom => Self::Potato,
-            Self::Potato => Self::Low,
-            Self::Low => Self::Medium,
-            Self::Medium => Self::High,
-            Self::High => Self::Ultra,
-            Self::Ultra => Self::Potato,
-        }
-    }
-
-    pub fn prev(self) -> Self {
-        match self {
-            Self::Custom => Self::Ultra,
-            Self::Potato => Self::Ultra,
-            Self::Low => Self::Potato,
-            Self::Medium => Self::Low,
-            Self::High => Self::Medium,
-            Self::Ultra => Self::High,
-        }
-    }
-}
 
 /// Anti-Aliasing technique for edge smoothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -232,37 +217,6 @@ impl TargetFpsLimit {
             Self::Fps120 => Self::Fps60,
             Self::Fps144 => Self::Fps120,
             Self::Unlocked => Self::Fps144,
-        }
-    }
-}
-
-/// 3D Upscaling reconstruction filter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub enum UpscalingFilter {
-    #[default]
-    Bilinear,
-    Fsr1,
-}
-
-impl UpscalingFilter {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Bilinear => "Bilinear",
-            Self::Fsr1 => "FSR 1.0",
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::Bilinear => Self::Fsr1,
-            Self::Fsr1 => Self::Bilinear,
-        }
-    }
-
-    pub fn prev(self) -> Self {
-        match self {
-            Self::Bilinear => Self::Fsr1,
-            Self::Fsr1 => Self::Bilinear,
         }
     }
 }
@@ -449,10 +403,6 @@ pub struct LocalConfig {
     #[serde(default = "default_backend")]
     pub backend: String,
 
-    /// Active performance preset (if any was selected).
-    #[serde(default)]
-    pub preset: Option<PerformancePreset>,
-
     /// Chunk render distance in full 16m chunks (e.g. 2..=16).
     #[serde(default = "default_render_distance")]
     pub render_distance: i32,
@@ -539,10 +489,6 @@ pub struct LocalConfig {
     #[serde(default = "default_shadow_quality")]
     pub shadow_quality: ShadowQuality,
 
-    /// Whether directional shadows are enabled (kept for compatibility with shadow_quality != Off).
-    #[serde(default = "default_shadows_enabled")]
-    pub shadows_enabled: bool,
-
     /// Cloud rendering fidelity (Off, Fast2D, Fancy3D).
     #[serde(default = "default_cloud_quality")]
     pub cloud_quality: CloudQuality,
@@ -567,10 +513,6 @@ pub struct LocalConfig {
     /// 0.50 = Performance (50%)
     #[serde(default = "default_render_scale")]
     pub render_scale: f32,
-
-    /// 3D Upscaling reconstruction filter (Bilinear or FSR 1.0).
-    #[serde(default = "default_upscaling_filter")]
-    pub upscaling_filter: UpscalingFilter,
 
     /// Whether natural in-game time flow is paused.
     #[serde(default = "default_is_time_paused", alias = "time_paused")]
@@ -600,10 +542,6 @@ pub struct LocalConfig {
     #[serde(default = "default_language")]
     pub language: String,
 
-    /// GUI Scale factor for game interfaces (2x, 3x, 4x).
-    #[serde(default = "default_gui_scale")]
-    pub gui_scale: u32,
-
     /// Background blur intensity applied while in menus.
     #[serde(default = "default_menu_blur_intensity")]
     pub menu_blur_intensity: MenuBlurIntensity,
@@ -627,10 +565,6 @@ pub struct LocalConfig {
     /// Whether procedural foliage / grass blades are enabled.
     #[serde(default = "default_grass_enabled")]
     pub grass_enabled: bool,
-
-    /// Procedural grass visual style: "tapered" or "segmented".
-    #[serde(default = "default_grass_style")]
-    pub grass_style: String,
 
     /// Procedural grass density (blades per block: 16, 32, 48, 64).
     #[serde(default = "default_grass_density")]
@@ -827,10 +761,6 @@ fn default_grass_enabled() -> bool {
     true
 }
 
-fn default_grass_style() -> String {
-    "segmented".to_string()
-}
-
 fn default_grass_density() -> u32 {
     32
 }
@@ -857,10 +787,6 @@ pub fn prev_grass_density(density: u32) -> u32 {
     }
 }
 
-pub fn cycle_grass_style(_style: &str) -> String {
-    "segmented".to_string()
-}
-
 fn default_mouse_sensitivity() -> f32 {
     1.0
 }
@@ -875,10 +801,6 @@ fn default_menu_blur_intensity() -> MenuBlurIntensity {
 
 fn default_background_dimming() -> BackgroundDimming {
     BackgroundDimming::Dark
-}
-
-fn default_gui_scale() -> u32 {
-    3
 }
 
 fn default_backend() -> String {
@@ -958,10 +880,6 @@ fn default_shadow_quality() -> ShadowQuality {
     ShadowQuality::Medium
 }
 
-fn default_shadows_enabled() -> bool {
-    true
-}
-
 fn default_cloud_quality() -> CloudQuality {
     CloudQuality::Fancy3D
 }
@@ -988,10 +906,6 @@ fn default_target_fps() -> TargetFpsLimit {
 
 fn default_mesh_upload_budget() -> usize {
     24
-}
-
-fn default_upscaling_filter() -> UpscalingFilter {
-    UpscalingFilter::Bilinear
 }
 
 fn default_is_time_paused() -> bool {
@@ -1040,7 +954,6 @@ impl Default for LocalConfig {
     fn default() -> Self {
         Self {
             backend: default_backend(),
-            preset: Some(PerformancePreset::Medium),
             render_distance: default_render_distance(),
             lod_render_distance: default_lod_render_distance(),
             simulation_distance: default_simulation_distance(),
@@ -1062,13 +975,11 @@ impl Default for LocalConfig {
             fullscreen_resolution: [0, 0],
             transmission_enabled: default_transmission_enabled(),
             shadow_quality: default_shadow_quality(),
-            shadows_enabled: default_shadows_enabled(),
             cloud_quality: default_cloud_quality(),
             cloud_render_distance: default_cloud_render_distance(),
             anti_aliasing: default_anti_aliasing(),
             god_rays_enabled: default_god_rays_enabled(),
             render_scale: default_render_scale(),
-            upscaling_filter: default_upscaling_filter(),
             is_time_paused: default_is_time_paused(),
             master_volume: default_master_volume(),
             weather_volume: default_weather_volume(),
@@ -1076,14 +987,12 @@ impl Default for LocalConfig {
             music_volume: default_music_volume(),
             ambient_volume: default_ambient_volume(),
             language: default_language(),
-            gui_scale: default_gui_scale(),
             menu_blur_intensity: default_menu_blur_intensity(),
             background_dimming: default_background_dimming(),
             mouse_sensitivity: default_mouse_sensitivity(),
             invert_mouse_y: default_invert_mouse_y(),
             custom_keybindings: std::collections::BTreeMap::new(),
             grass_enabled: default_grass_enabled(),
-            grass_style: default_grass_style(),
             grass_density: default_grass_density(),
             grass_particles: default_grass_particles(),
             coated_textures: default_coated_textures(),
@@ -1161,9 +1070,8 @@ impl LocalConfig {
     pub fn load_or_default() -> Self {
         if Path::new(CONFIG_PATH).exists()
             && let Ok(content) = fs::read_to_string(CONFIG_PATH)
-            && let Ok(mut config) = serde_json::from_str::<LocalConfig>(&content)
+            && let Ok(config) = serde_json::from_str::<LocalConfig>(&content)
         {
-            config.gui_scale = 3;
             return config;
         }
         let default_config = Self::default();
@@ -1177,131 +1085,13 @@ impl LocalConfig {
         fs::write(CONFIG_PATH, serialized)
     }
 
-    /// Applies a predefined performance preset to the configuration.
-    pub fn apply_preset(&mut self, preset: PerformancePreset) {
-        self.preset = Some(preset);
-        match preset {
-            PerformancePreset::Custom => {}
-            PerformancePreset::Potato => {
-                self.render_distance = 2;
-                self.lod_render_distance = 2;
-                self.simulation_distance = 2;
-                self.fog_enabled = false;
-                self.view_bobbing = true;
-                self.vsync_enabled = false;
-                self.dynamic_fps_enabled = true;
-                self.target_fps = TargetFpsLimit::Fps30;
-                self.mesh_upload_budget = 3;
-                self.transmission_enabled = false;
-                self.shadow_quality = ShadowQuality::Off;
-                self.shadows_enabled = false;
-                self.cloud_quality = CloudQuality::Off;
-                self.cloud_render_distance = 24;
-                self.anti_aliasing = AntiAliasingMode::Off;
-                self.god_rays_enabled = false;
-                self.render_scale = 0.50;
-                self.upscaling_filter = UpscalingFilter::Bilinear;
-                self.grass_enabled = false;
-                self.grass_density = 16;
-                self.grass_particles = false;
-                self.leaf_culling = true;
-            }
-            PerformancePreset::Low => {
-                self.render_distance = 4;
-                self.lod_render_distance = 4;
-                self.simulation_distance = 4;
-                self.fog_enabled = false;
-                self.view_bobbing = true;
-                self.vsync_enabled = false;
-                self.dynamic_fps_enabled = true;
-                self.target_fps = TargetFpsLimit::Fps60;
-                self.mesh_upload_budget = 6;
-                self.transmission_enabled = false;
-                self.shadow_quality = ShadowQuality::Off;
-                self.shadows_enabled = false;
-                self.cloud_quality = CloudQuality::Fast2D;
-                self.cloud_render_distance = 32;
-                self.anti_aliasing = AntiAliasingMode::Off;
-                self.god_rays_enabled = false;
-                self.render_scale = 0.75;
-                self.upscaling_filter = UpscalingFilter::Bilinear;
-                self.grass_enabled = false;
-                self.grass_density = 16;
-                self.grass_particles = false;
-                self.leaf_culling = true;
-            }
-            PerformancePreset::Medium => {
-                self.render_distance = 8;
-                self.lod_render_distance = 8;
-                self.simulation_distance = 8;
-                self.fog_enabled = true;
-                self.view_bobbing = true;
-                self.vsync_enabled = false;
-                self.dynamic_fps_enabled = true;
-                self.target_fps = TargetFpsLimit::Fps60;
-                self.mesh_upload_budget = 12;
-                self.transmission_enabled = false;
-                self.shadow_quality = ShadowQuality::Medium;
-                self.shadows_enabled = true;
-                self.cloud_quality = CloudQuality::Fancy3D;
-                self.cloud_render_distance = 48;
-                self.anti_aliasing = AntiAliasingMode::Fxaa;
-                self.god_rays_enabled = true;
-                self.render_scale = 1.00;
-                self.upscaling_filter = UpscalingFilter::Fsr1;
-                self.grass_enabled = true;
-                self.grass_density = 32;
-                self.grass_particles = true;
-                self.leaf_culling = false;
-            }
-            PerformancePreset::High => {
-                self.render_distance = 8;
-                self.lod_render_distance = 16;
-                self.simulation_distance = 8;
-                self.fog_enabled = true;
-                self.view_bobbing = true;
-                self.vsync_enabled = false;
-                self.dynamic_fps_enabled = true;
-                self.target_fps = TargetFpsLimit::Fps144;
-                self.mesh_upload_budget = 24;
-                self.transmission_enabled = true;
-                self.shadow_quality = ShadowQuality::High;
-                self.shadows_enabled = true;
-                self.cloud_quality = CloudQuality::Fancy3D;
-                self.cloud_render_distance = 64;
-                self.anti_aliasing = AntiAliasingMode::Msaa2x;
-                self.god_rays_enabled = true;
-                self.render_scale = 1.00;
-                self.upscaling_filter = UpscalingFilter::Fsr1;
-                self.grass_enabled = true;
-                self.grass_density = 48;
-                self.grass_particles = true;
-                self.leaf_culling = false;
-            }
-            PerformancePreset::Ultra => {
-                self.render_distance = 16;
-                self.lod_render_distance = 32;
-                self.simulation_distance = 16;
-                self.fog_enabled = true;
-                self.view_bobbing = true;
-                self.vsync_enabled = false;
-                self.dynamic_fps_enabled = true;
-                self.target_fps = TargetFpsLimit::Unlocked;
-                self.mesh_upload_budget = 64;
-                self.transmission_enabled = true;
-                self.shadow_quality = ShadowQuality::Ultra;
-                self.shadows_enabled = true;
-                self.cloud_quality = CloudQuality::Fancy3D;
-                self.cloud_render_distance = 96;
-                self.anti_aliasing = AntiAliasingMode::Msaa4x;
-                self.god_rays_enabled = true;
-                self.render_scale = 1.00;
-                self.upscaling_filter = UpscalingFilter::Fsr1;
-                self.grass_enabled = true;
-                self.grass_density = 64;
-                self.grass_particles = true;
-                self.leaf_culling = false;
-            }
+    /// Serializes `self` and schedules a debounced asynchronous disk write (~0.35s).
+    pub fn save_debounced(&self) {
+        if let Ok(serialized) = serde_json::to_string_pretty(self) {
+            let mut slot = pending_config_save()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            *slot = Some((serialized, std::time::Instant::now()));
         }
     }
 

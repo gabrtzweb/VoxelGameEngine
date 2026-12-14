@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use bevy::prelude::*;
+use bevy::{platform::collections::HashMap, prelude::*};
 
 use super::{
     block::{BlockShape, Voxel},
@@ -135,9 +133,20 @@ impl WorldModificationStore {
         self.chunks.clear();
         self.shapes.clear();
         self.extra_slabs.clear();
+        self.fluid_levels.clear();
     }
 
     pub fn modified_chunks(&self) -> Vec<IVec3> {
-        self.chunks.keys().copied().collect()
+        let mut coords: Vec<IVec3> = self
+            .chunks
+            .keys()
+            .chain(self.shapes.keys())
+            .chain(self.extra_slabs.keys())
+            .chain(self.fluid_levels.keys())
+            .copied()
+            .collect();
+        coords.sort_by_key(|c| (c.x, c.y, c.z));
+        coords.dedup();
+        coords
     }
 }

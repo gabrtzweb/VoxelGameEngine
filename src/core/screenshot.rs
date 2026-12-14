@@ -17,12 +17,15 @@ use crate::{
 
 /// Resolves the external screenshots directory (`Pictures/VoxelEngine`) and creates it if needed.
 pub fn screenshots_dir() -> PathBuf {
+    static DIR_ENSURED: std::sync::Once = std::sync::Once::new();
     let base = std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .map(|home| home.join("Pictures").join("VoxelEngine"))
         .unwrap_or_else(|| PathBuf::from("screenshots"));
-    let _ = std::fs::create_dir_all(&base);
+    DIR_ENSURED.call_once(|| {
+        let _ = std::fs::create_dir_all(&base);
+    });
     base
 }
 

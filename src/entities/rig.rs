@@ -205,9 +205,13 @@ pub fn spawn_mob_entity(
         .id();
 
     let mut rig_refs = match kind {
-        MobKind::Enemy(subrace) => build_enemy_rig(commands, meshes, root, mat, subrace.family()),
-        MobKind::Animal(animal) => build_animal_rig(commands, meshes, root, mat, animal),
-        MobKind::Npc(subrace) => build_npc_rig(commands, meshes, root, mat, subrace, skin_variant),
+        MobKind::Enemy(subrace) => {
+            build_enemy_rig(commands, meshes, mat_cache, root, mat, subrace.family())
+        }
+        MobKind::Animal(animal) => build_animal_rig(commands, meshes, mat_cache, root, mat, animal),
+        MobKind::Npc(subrace) => {
+            build_npc_rig(commands, meshes, mat_cache, root, mat, subrace, skin_variant)
+        }
     };
 
     // Subtle floating overhead health bar (hidden until damaged) — reuses shared GPU meshes & materials!
@@ -247,6 +251,7 @@ pub fn spawn_mob_entity(
 fn build_enemy_rig(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
+    mat_cache: &mut MobMaterialCache,
     root: Entity,
     mat: Handle<StandardMaterial>,
     family: EnemyFamily,
@@ -295,111 +300,119 @@ fn build_enemy_rig(
     let head_y = leg_h + torso_h;
     let shoulder_y = leg_h + torso_h * 0.88;
 
-    // Head with family-specific 3D voxel features
-    let mut head_b = UvBoxBuilder::default();
-    head_b.add_box(
-        head_size * scale,
-        Vec3::Y * (head_size.y * 0.5 * scale),
-        face_uv,
-        skin_uv,
-        atlas,
-    );
-    match family {
-        EnemyFamily::Orc => {
-            // Heavy brow + jutting jaw + ivory tusks
+    let [head_mesh, torso_mesh, arm_mesh, leg_mesh] =
+        if let Some(cached) = mat_cache.enemy_meshes.get(&family).cloned() {
+            cached
+        } else {
+            let mut head_b = UvBoxBuilder::default();
             head_b.add_box(
-                Vec3::new(8.8, 1.6, 1.5) * PX * scale,
-                Vec3::new(0.0, 6.2, 4.2) * PX * scale,
-                skin_uv,
+                head_size * scale,
+                Vec3::Y * (head_size.y * 0.5 * scale),
+                face_uv,
                 skin_uv,
                 atlas,
             );
-            head_b.add_box(
-                Vec3::new(8.4, 2.4, 2.0) * PX * scale,
-                Vec3::new(0.0, 1.3, 4.1) * PX * scale,
-                skin_uv,
-                skin_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.1, 2.4, 1.1) * PX * scale,
-                    Vec3::new(sign * 2.4, 2.6, 5.0) * PX * scale,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
+            match family {
+                EnemyFamily::Orc => {
+                    // Heavy brow + jutting jaw + ivory tusks
+                    head_b.add_box(
+                        Vec3::new(8.8, 1.6, 1.5) * PX * scale,
+                        Vec3::new(0.0, 6.2, 4.2) * PX * scale,
+                        skin_uv,
+                        skin_uv,
+                        atlas,
+                    );
+                    head_b.add_box(
+                        Vec3::new(8.4, 2.4, 2.0) * PX * scale,
+                        Vec3::new(0.0, 1.3, 4.1) * PX * scale,
+                        skin_uv,
+                        skin_uv,
+                        atlas,
+                    );
+                    for sign in [-1.0, 1.0] {
+                        head_b.add_box(
+                            Vec3::new(1.1, 2.4, 1.1) * PX * scale,
+                            Vec3::new(sign * 2.4, 2.6, 5.0) * PX * scale,
+                            accent_uv,
+                            accent_uv,
+                            atlas,
+                        );
+                    }
+                }
+                EnemyFamily::Goblin => {
+                    // Long pointed ears + sharp goblin nose
+                    head_b.add_box(
+                        Vec3::new(1.8, 1.8, 2.8) * PX * scale,
+                        Vec3::new(0.0, 3.0, 5.0) * PX * scale,
+                        skin_uv,
+                        skin_uv,
+                        atlas,
+                    );
+                    for sign in [-1.0, 1.0] {
+                        head_b.add_box(
+                            Vec3::new(4.4, 1.6, 1.4) * PX * scale,
+                            Vec3::new(sign * 6.2, 4.4, -0.4) * PX * scale,
+                            skin_uv,
+                            skin_uv,
+                            atlas,
+                        );
+                    }
+                }
+                EnemyFamily::Troll => {
+                    // Massive brow, broad nose, curved tusks & shoulder crest
+                    head_b.add_box(
+                        Vec3::new(9.2, 2.0, 1.8) * PX * scale,
+                        Vec3::new(0.0, 6.5, 4.3) * PX * scale,
+                        skin_uv,
+                        skin_uv,
+                        atlas,
+                    );
+                    head_b.add_box(
+                        Vec3::new(2.4, 2.8, 2.2) * PX * scale,
+                        Vec3::new(0.0, 3.6, 4.8) * PX * scale,
+                        skin_uv,
+                        skin_uv,
+                        atlas,
+                    );
+                    for sign in [-1.0, 1.0] {
+                        head_b.add_box(
+                            Vec3::new(1.3, 3.0, 1.3) * PX * scale,
+                            Vec3::new(sign * 2.6, 2.5, 5.1) * PX * scale,
+                            accent_uv,
+                            accent_uv,
+                            atlas,
+                        );
+                    }
+                }
             }
-        }
-        EnemyFamily::Goblin => {
-            // Long pointed ears + sharp goblin nose
-            head_b.add_box(
-                Vec3::new(1.8, 1.8, 2.8) * PX * scale,
-                Vec3::new(0.0, 3.0, 5.0) * PX * scale,
-                skin_uv,
-                skin_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(4.4, 1.6, 1.4) * PX * scale,
-                    Vec3::new(sign * 6.2, 4.4, -0.4) * PX * scale,
-                    skin_uv,
-                    skin_uv,
-                    atlas,
-                );
-            }
-        }
-        EnemyFamily::Troll => {
-            // Massive brow, broad nose, curved tusks & shoulder crest
-            head_b.add_box(
-                Vec3::new(9.2, 2.0, 1.8) * PX * scale,
-                Vec3::new(0.0, 6.5, 4.3) * PX * scale,
-                skin_uv,
-                skin_uv,
-                atlas,
-            );
-            head_b.add_box(
-                Vec3::new(2.4, 2.8, 2.2) * PX * scale,
-                Vec3::new(0.0, 3.6, 4.8) * PX * scale,
-                skin_uv,
-                skin_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.3, 3.0, 1.3) * PX * scale,
-                    Vec3::new(sign * 2.6, 2.5, 5.1) * PX * scale,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-            }
-        }
-    }
 
-    let head_mesh = meshes.add(head_b.build());
-    let torso_mesh = meshes.add(single_box_mesh(
-        torso_size * scale,
-        Vec3::ZERO,
-        torso_uv,
-        torso_uv,
-        atlas,
-    ));
-    let arm_mesh = meshes.add(single_box_mesh(
-        arm_size * scale,
-        Vec3::new(0.0, -arm_size.y * 0.45 * scale, 0.0),
-        arm_uv,
-        arm_uv,
-        atlas,
-    ));
-    let leg_mesh = meshes.add(single_box_mesh(
-        leg_size * scale,
-        Vec3::new(0.0, -leg_size.y * 0.5 * scale, 0.0),
-        leg_uv,
-        leg_uv,
-        atlas,
-    ));
+            let built = [
+                meshes.add(head_b.build()),
+                meshes.add(single_box_mesh(
+                    torso_size * scale,
+                    Vec3::ZERO,
+                    torso_uv,
+                    torso_uv,
+                    atlas,
+                )),
+                meshes.add(single_box_mesh(
+                    arm_size * scale,
+                    Vec3::new(0.0, -arm_size.y * 0.45 * scale, 0.0),
+                    arm_uv,
+                    arm_uv,
+                    atlas,
+                )),
+                meshes.add(single_box_mesh(
+                    leg_size * scale,
+                    Vec3::new(0.0, -leg_size.y * 0.5 * scale, 0.0),
+                    leg_uv,
+                    leg_uv,
+                    atlas,
+                )),
+            ];
+            mat_cache.enemy_meshes.insert(family, built.clone());
+            built
+        };
 
     let body = commands
         .spawn((
@@ -478,6 +491,7 @@ fn build_enemy_rig(
 fn build_npc_rig(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
+    mat_cache: &mut MobMaterialCache,
     root: Entity,
     mat: Handle<StandardMaterial>,
     subrace: crate::player::CharacterSubrace,
@@ -490,16 +504,33 @@ fn build_npc_rig(
     let gender_sh = app.gender.shoulder_multiplier();
     let s = crate::player::model::PIXEL_SCALE;
 
-    let head_mesh = meshes.add(crate::player::model::build_head_mesh(
-        race,
-        app.hair_style,
-        app.beard_style,
-    ));
-    let torso_mesh = meshes.add(crate::player::model::build_torso_mesh(race, app.gender));
-    let left_arm_mesh = meshes.add(crate::player::model::build_left_arm_mesh());
-    let right_arm_mesh = meshes.add(crate::player::model::build_right_arm_mesh());
-    let left_leg_mesh = meshes.add(crate::player::model::build_left_leg_mesh());
-    let right_leg_mesh = meshes.add(crate::player::model::build_right_leg_mesh());
+    let head_mesh = mat_cache
+        .npc_head_meshes
+        .entry((race, app.hair_style, app.beard_style))
+        .or_insert_with(|| {
+            meshes.add(crate::player::model::build_head_mesh(
+                race,
+                app.hair_style,
+                app.beard_style,
+            ))
+        })
+        .clone();
+    let torso_mesh = mat_cache
+        .npc_torso_meshes
+        .entry((race, app.gender))
+        .or_insert_with(|| meshes.add(crate::player::model::build_torso_mesh(race, app.gender)))
+        .clone();
+    let [left_arm_mesh, right_arm_mesh, left_leg_mesh, right_leg_mesh] = mat_cache
+        .npc_limb_meshes
+        .get_or_insert_with(|| {
+            [
+                meshes.add(crate::player::model::build_left_arm_mesh()),
+                meshes.add(crate::player::model::build_right_arm_mesh()),
+                meshes.add(crate::player::model::build_left_leg_mesh()),
+                meshes.add(crate::player::model::build_right_leg_mesh()),
+            ]
+        })
+        .clone();
 
     let rs = p.root_scale;
     let leg_h = 12.0 * s * p.leg_scale.y * rs.y;
@@ -598,6 +629,7 @@ fn build_npc_rig(
 fn build_animal_rig(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
+    mat_cache: &mut MobMaterialCache,
     root: Entity,
     mat: Handle<StandardMaterial>,
     animal: AnimalKind,
@@ -614,44 +646,51 @@ fn build_animal_rig(
         // Bipedal blocky bird
         let body_y = 0.36;
         let head_y = 0.50;
-        let body_mesh = meshes.add(single_box_mesh(
-            Vec3::new(6.0, 5.5, 8.0) * PX,
-            Vec3::ZERO,
-            body_uv,
-            body_uv,
-            atlas,
-        ));
-        let mut hb = UvBoxBuilder::default();
-        hb.add_box(Vec3::new(4.2, 5.2, 4.2) * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
-        hb.add_box(
-            Vec3::new(2.0, 1.4, 2.2) * PX,
-            Vec3::new(0.0, -0.4, 3.0) * PX,
-            muzzle_uv,
-            muzzle_uv,
-            atlas,
-        );
-        hb.add_box(
-            Vec3::new(1.2, 1.8, 2.4) * PX,
-            Vec3::new(0.0, 3.2, 0.4) * PX,
-            accent_uv,
-            accent_uv,
-            atlas,
-        );
-        let head_mesh = meshes.add(hb.build());
-        let leg_mesh = meshes.add(single_box_mesh(
-            Vec3::new(1.4, 4.2, 1.4) * PX,
-            Vec3::new(0.0, -2.1, 0.0) * PX,
-            leg_uv,
-            leg_uv,
-            atlas,
-        ));
-        let wing_mesh = meshes.add(single_box_mesh(
-            Vec3::new(1.2, 3.6, 5.8) * PX,
-            Vec3::new(0.0, -1.6, 0.0) * PX,
-            fur_uv,
-            fur_uv,
-            atlas,
-        ));
+        let cached = mat_cache.animal_meshes.entry(animal).or_insert_with(|| {
+            let body_mesh = meshes.add(single_box_mesh(
+                Vec3::new(6.0, 5.5, 8.0) * PX,
+                Vec3::ZERO,
+                body_uv,
+                body_uv,
+                atlas,
+            ));
+            let mut hb = UvBoxBuilder::default();
+            hb.add_box(Vec3::new(4.2, 5.2, 4.2) * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
+            hb.add_box(
+                Vec3::new(2.0, 1.4, 2.2) * PX,
+                Vec3::new(0.0, -0.4, 3.0) * PX,
+                muzzle_uv,
+                muzzle_uv,
+                atlas,
+            );
+            hb.add_box(
+                Vec3::new(1.2, 1.8, 2.4) * PX,
+                Vec3::new(0.0, 3.2, 0.4) * PX,
+                accent_uv,
+                accent_uv,
+                atlas,
+            );
+            let head_mesh = meshes.add(hb.build());
+            let leg_mesh = meshes.add(single_box_mesh(
+                Vec3::new(1.4, 4.2, 1.4) * PX,
+                Vec3::new(0.0, -2.1, 0.0) * PX,
+                leg_uv,
+                leg_uv,
+                atlas,
+            ));
+            let wing_mesh = meshes.add(single_box_mesh(
+                Vec3::new(1.2, 3.6, 5.8) * PX,
+                Vec3::new(0.0, -1.6, 0.0) * PX,
+                fur_uv,
+                fur_uv,
+                atlas,
+            ));
+            vec![body_mesh, head_mesh, leg_mesh, wing_mesh]
+        });
+        let body_mesh = cached[0].clone();
+        let head_mesh = cached[1].clone();
+        let leg_mesh = cached[2].clone();
+        let wing_mesh = cached[3].clone();
 
         let body = commands
             .spawn((
@@ -739,50 +778,59 @@ fn build_animal_rig(
             _ => unreachable!(),
         };
         let center_y = body_sz.y * 0.55 * PX;
-        let body_mesh = meshes.add(single_box_mesh(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas));
-        let mut hb = UvBoxBuilder::default();
-        hb.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
-        hb.add_box(
-            Vec3::new(1.2, 1.0, 1.6) * PX,
-            Vec3::new(0.0, -0.3, head_sz.z * 0.5 + 0.6) * PX,
-            muzzle_uv,
-            muzzle_uv,
-            atlas,
-        );
-        if animal == AnimalKind::Owl {
-            // Owl ear tufts
-            for sign in [-1.0, 1.0] {
-                hb.add_box(
-                    Vec3::new(1.2, 1.6, 1.0) * PX,
-                    Vec3::new(sign * 2.0, head_sz.y * 0.5 + 0.6, 0.0) * PX,
-                    fur_uv,
-                    fur_uv,
-                    atlas,
-                );
+        let cached = mat_cache.animal_meshes.entry(animal).or_insert_with(|| {
+            let body_mesh =
+                meshes.add(single_box_mesh(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas));
+            let mut hb = UvBoxBuilder::default();
+            hb.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
+            hb.add_box(
+                Vec3::new(1.2, 1.0, 1.6) * PX,
+                Vec3::new(0.0, -0.3, head_sz.z * 0.5 + 0.6) * PX,
+                muzzle_uv,
+                muzzle_uv,
+                atlas,
+            );
+            if animal == AnimalKind::Owl {
+                // Owl ear tufts
+                for sign in [-1.0, 1.0] {
+                    hb.add_box(
+                        Vec3::new(1.2, 1.6, 1.0) * PX,
+                        Vec3::new(sign * 2.0, head_sz.y * 0.5 + 0.6, 0.0) * PX,
+                        fur_uv,
+                        fur_uv,
+                        atlas,
+                    );
+                }
             }
-        }
-        let head_mesh = meshes.add(hb.build());
-        let l_wing_mesh = meshes.add(single_box_mesh(
-            wing_sz * PX,
-            Vec3::new(-wing_sz.x * 0.5 * PX, 0.0, 0.0),
-            fur_uv,
-            fur_uv,
-            atlas,
-        ));
-        let r_wing_mesh = meshes.add(single_box_mesh(
-            wing_sz * PX,
-            Vec3::new(wing_sz.x * 0.5 * PX, 0.0, 0.0),
-            fur_uv,
-            fur_uv,
-            atlas,
-        ));
-        let tail_mesh = meshes.add(single_box_mesh(
-            tail_sz * PX,
-            Vec3::new(0.0, 0.0, -tail_sz.z * 0.5 * PX),
-            accent_uv,
-            accent_uv,
-            atlas,
-        ));
+            let head_mesh = meshes.add(hb.build());
+            let l_wing_mesh = meshes.add(single_box_mesh(
+                wing_sz * PX,
+                Vec3::new(-wing_sz.x * 0.5 * PX, 0.0, 0.0),
+                fur_uv,
+                fur_uv,
+                atlas,
+            ));
+            let r_wing_mesh = meshes.add(single_box_mesh(
+                wing_sz * PX,
+                Vec3::new(wing_sz.x * 0.5 * PX, 0.0, 0.0),
+                fur_uv,
+                fur_uv,
+                atlas,
+            ));
+            let tail_mesh = meshes.add(single_box_mesh(
+                tail_sz * PX,
+                Vec3::new(0.0, 0.0, -tail_sz.z * 0.5 * PX),
+                accent_uv,
+                accent_uv,
+                atlas,
+            ));
+            vec![body_mesh, head_mesh, l_wing_mesh, r_wing_mesh, tail_mesh]
+        });
+        let body_mesh = cached[0].clone();
+        let head_mesh = cached[1].clone();
+        let l_wing_mesh = cached[2].clone();
+        let r_wing_mesh = cached[3].clone();
+        let tail_mesh = cached[4].clone();
 
         let body = commands
             .spawn((
@@ -869,38 +917,45 @@ fn build_animal_rig(
             _ => unreachable!(),
         };
         let center_y = 0.22;
-        let mut bb = UvBoxBuilder::default();
-        bb.add_box(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas);
-        // Dorsal fin
-        bb.add_box(
-            Vec3::new(0.8, 2.0, body_sz.z * 0.55) * PX,
-            Vec3::new(0.0, (body_sz.y * 0.5 + 0.9) * PX, 0.0),
-            accent_uv,
-            accent_uv,
-            atlas,
-        );
-        let body_mesh = meshes.add(bb.build());
-        let head_mesh = meshes.add(single_box_mesh(
-            head_sz * PX,
-            Vec3::ZERO,
-            face_uv,
-            fur_uv,
-            atlas,
-        ));
-        let tail_mesh = meshes.add(single_box_mesh(
-            tail_sz * PX,
-            Vec3::new(0.0, 0.0, -tail_sz.z * 0.5 * PX),
-            accent_uv,
-            accent_uv,
-            atlas,
-        ));
-        let fin_mesh = meshes.add(single_box_mesh(
-            Vec3::new(2.4, 0.8, 2.2) * PX,
-            Vec3::ZERO,
-            accent_uv,
-            accent_uv,
-            atlas,
-        ));
+        let cached = mat_cache.animal_meshes.entry(animal).or_insert_with(|| {
+            let mut bb = UvBoxBuilder::default();
+            bb.add_box(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas);
+            // Dorsal fin
+            bb.add_box(
+                Vec3::new(0.8, 2.0, body_sz.z * 0.55) * PX,
+                Vec3::new(0.0, (body_sz.y * 0.5 + 0.9) * PX, 0.0),
+                accent_uv,
+                accent_uv,
+                atlas,
+            );
+            let body_mesh = meshes.add(bb.build());
+            let head_mesh = meshes.add(single_box_mesh(
+                head_sz * PX,
+                Vec3::ZERO,
+                face_uv,
+                fur_uv,
+                atlas,
+            ));
+            let tail_mesh = meshes.add(single_box_mesh(
+                tail_sz * PX,
+                Vec3::new(0.0, 0.0, -tail_sz.z * 0.5 * PX),
+                accent_uv,
+                accent_uv,
+                atlas,
+            ));
+            let fin_mesh = meshes.add(single_box_mesh(
+                Vec3::new(2.4, 0.8, 2.2) * PX,
+                Vec3::ZERO,
+                accent_uv,
+                accent_uv,
+                atlas,
+            ));
+            vec![body_mesh, head_mesh, tail_mesh, fin_mesh]
+        });
+        let body_mesh = cached[0].clone();
+        let head_mesh = cached[1].clone();
+        let tail_mesh = cached[2].clone();
+        let fin_mesh = cached[3].clone();
 
         let body = commands
             .spawn((
@@ -1076,23 +1131,24 @@ fn build_animal_rig(
     let body_y = leg_h + body_sz.y * 0.45 * PX;
     let head_y = head_pos.y * PX;
 
-    let mut body_b = UvBoxBuilder::default();
-    body_b.add_box(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas);
-    if animal == AnimalKind::Deer {
-        // Graceful deer neck
-        body_b.add_box(
-            Vec3::new(4.2, 6.8, 4.2) * PX,
-            Vec3::new(0.0, 5.0, 6.8) * PX,
-            fur_uv,
-            fur_uv,
-            atlas,
-        );
-    }
-    let body_mesh = meshes.add(body_b.build());
+    let cached = mat_cache.animal_meshes.entry(animal).or_insert_with(|| {
+        let mut body_b = UvBoxBuilder::default();
+        body_b.add_box(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas);
+        if animal == AnimalKind::Deer {
+            // Graceful deer neck
+            body_b.add_box(
+                Vec3::new(4.2, 6.8, 4.2) * PX,
+                Vec3::new(0.0, 5.0, 6.8) * PX,
+                fur_uv,
+                fur_uv,
+                atlas,
+            );
+        }
+        let body_mesh = meshes.add(body_b.build());
 
-    let mut head_b = UvBoxBuilder::default();
-    head_b.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
-    match animal {
+        let mut head_b = UvBoxBuilder::default();
+        head_b.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
+        match animal {
         AnimalKind::Cow => {
             // Horns + broad snout
             head_b.add_box(
@@ -1261,29 +1317,35 @@ fn build_animal_rig(
             }
         }
         _ => {}
-    }
-    let head_mesh = meshes.add(head_b.build());
+        }
+        let head_mesh = meshes.add(head_b.build());
 
-    let leg_mesh = meshes.add(single_box_mesh(
-        leg_sz * PX,
-        Vec3::new(0.0, -leg_sz.y * 0.5 * PX, 0.0),
-        leg_uv,
-        leg_uv,
-        atlas,
-    ));
+        let leg_mesh = meshes.add(single_box_mesh(
+            leg_sz * PX,
+            Vec3::new(0.0, -leg_sz.y * 0.5 * PX, 0.0),
+            leg_uv,
+            leg_uv,
+            atlas,
+        ));
 
-    let tail_uv = if animal == AnimalKind::Rabbit {
-        accent_uv
-    } else {
-        fur_uv
-    };
-    let tail_mesh = meshes.add(single_box_mesh(
-        tail_sz * PX,
-        Vec3::new(0.0, -tail_sz.y * 0.35 * PX, -tail_sz.z * 0.4 * PX),
-        tail_uv,
-        tail_uv,
-        atlas,
-    ));
+        let tail_uv = if animal == AnimalKind::Rabbit {
+            accent_uv
+        } else {
+            fur_uv
+        };
+        let tail_mesh = meshes.add(single_box_mesh(
+            tail_sz * PX,
+            Vec3::new(0.0, -tail_sz.y * 0.35 * PX, -tail_sz.z * 0.4 * PX),
+            tail_uv,
+            tail_uv,
+            atlas,
+        ));
+        vec![body_mesh, head_mesh, leg_mesh, tail_mesh]
+    });
+    let body_mesh = cached[0].clone();
+    let head_mesh = cached[1].clone();
+    let leg_mesh = cached[2].clone();
+    let tail_mesh = cached[3].clone();
 
     let body = commands
         .spawn((
@@ -1367,6 +1429,7 @@ fn build_animal_rig(
 /// Animates blocky limbs, head grazing/looking, attack windup swings, red hit-flash, and overhead health bars.
 pub fn animate_mob_rigs(
     time: Res<Time>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     camera_q: Query<&GlobalTransform, With<crate::player::PlayerCamera>>,
     mut mob_q: Query<(&Transform, &mut Mob, &MobPhysics, &MobAi, &mut MobRigRefs)>,
     mut part_tf_q: Query<&mut Transform, Without<Mob>>,
@@ -1374,6 +1437,9 @@ pub fn animate_mob_rigs(
     mut vis_q: Query<&mut Visibility>,
 ) {
     let dt = time.delta_secs();
+    if !world_session.as_ref().is_some_and(|s| s.is_active) || dt <= 0.0 {
+        return;
+    }
     let t = time.elapsed_secs();
     let cam_pos = camera_q.iter().next().map(|c| c.translation());
 

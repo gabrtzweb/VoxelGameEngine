@@ -536,23 +536,27 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
 }
 
 /// Checks adjacent neighbors of a removed block. If an adjacent neighbor was an attached cucurbit stem,
-/// it detaches and reverts to mature Stage 2.
+/// it detaches and reverts to mature Stage 2, returning any reverted stem coordinates so callers can remesh them.
 pub fn handle_cucurbit_fruit_harvest(
     world: &mut VoxelWorld,
     modifications: &mut WorldModificationStore,
     pos: IVec3,
-) {
+) -> Vec<IVec3> {
     const OFFSETS: [IVec3; 4] = [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z];
+    let mut reverted = Vec::new();
     for offset in OFFSETS {
         let n_pos = pos + offset;
         if let Some(n_vox) = world.get_voxel(n_pos) {
             if n_vox == Voxel::CropMelonStemAttached {
                 set_block(world, modifications, n_pos, Voxel::CropMelonStemStage2);
+                reverted.push(n_pos);
             } else if n_vox == Voxel::CropPumpkinStemAttached {
                 set_block(world, modifications, n_pos, Voxel::CropPumpkinStemStage2);
+                reverted.push(n_pos);
             }
         }
     }
+    reverted
 }
 
 fn set_block(
@@ -725,33 +729,58 @@ pub fn update_crop_growth(
         *rng = rng
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        let rx = ((*rng >> 32) as i32 % 24) - 12;
+        let rx = (((*rng >> 32) as u32 % 24) as i32) - 12;
         *rng = rng
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        let rz = ((*rng >> 32) as i32 % 24) - 12;
+        let rz = (((*rng >> 32) as u32 % 24) as i32) - 12;
         *rng = rng
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
-        let ry = ((*rng >> 32) as i32 % 8) - 4;
+        let ry = (((*rng >> 32) as u32 % 8) as i32) - 4;
 
         let sample_pos = player_base + IVec3::new(rx, ry, rz);
         if let Some(vox) = world.get_voxel(sample_pos)
-            && vox.is_crop_stage() {
-                // Verify supporting block below is tilled soil
-                let floor_vox = world.get_voxel(sample_pos - IVec3::Y);
-                if floor_vox.is_some_and(is_tilled_soil) {
-                    *rng = rng
-                        .wrapping_mul(6364136223846793005)
-                        .wrapping_add(1442695040888963407);
-                    // 35% chance to advance stage when selected
-                    if (*rng % 100) < 35
-                        && advance_crop(&mut world, &mut modifications, sample_pos) {
-                            edited_voxels.push(sample_pos);
-                            edited_voxels.push(sample_pos + IVec3::Y);
-                        }
+            && vox.is_crop_stage()
+        {
+            let supported = match vox {
+                Voxel::CropCocoaStage0 | Voxel::CropCocoaStage1 => [
+                    sample_pos + IVec3::X,
+                    sample_pos + IVec3::NEG_X,
+                    sample_pos + IVec3::Z,
+                    sample_pos + IVec3::NEG_Z,
+                ]
+                .into_iter()
+                .any(|p| world.get_voxel(p) == Some(Voxel::MahoganyLog)),
+                Voxel::CropCoconutStage0 | Voxel::CropCoconutStage1 => world
+                    .get_voxel(sample_pos + IVec3::Y)
+                    .is_some_and(|v| matches!(v, Voxel::PalmLeaves | Voxel::PalmLog)),
+                _ => world
+                    .get_voxel(sample_pos - IVec3::Y)
+                    .is_some_and(is_tilled_soil),
+            };
+            if supported {
+                *rng = rng
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                // 35% chance to advance stage when selected
+                if (*rng % 100) < 35
+                    && advance_crop(&mut world, &mut modifications, sample_pos)
+                {
+                    edited_voxels.push(sample_pos);
+                    edited_voxels.push(sample_pos + IVec3::Y);
+                    if matches!(
+                        vox,
+                        Voxel::CropMelonStemStage2 | Voxel::CropPumpkinStemStage2
+                    ) {
+                        edited_voxels.push(sample_pos + IVec3::X);
+                        edited_voxels.push(sample_pos + IVec3::NEG_X);
+                        edited_voxels.push(sample_pos + IVec3::Z);
+                        edited_voxels.push(sample_pos + IVec3::NEG_Z);
+                    }
                 }
             }
+        }
     }
 
     if edited_voxels.is_empty() {

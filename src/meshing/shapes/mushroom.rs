@@ -1,6 +1,6 @@
 use bevy::prelude::IVec3;
 
-use super::push_quad_face_with_uvs;
+use super::push_quad_face_uvs;
 use crate::meshing::greedy::MeshBuffers;
 use crate::world::Voxel;
 
@@ -143,7 +143,7 @@ pub fn mesh_mushroom(
         let z1 = fz + rz1 / 16.0;
 
         if let Some(uv) = b.up {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
                 [0.0, 1.0, 0.0],
@@ -154,7 +154,7 @@ pub fn mesh_mushroom(
             );
         }
         if let Some(uv) = b.down {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
                 [0.0, -1.0, 0.0],
@@ -172,7 +172,7 @@ pub fn mesh_mushroom(
 
         // -Z (north)
         if let Some(uv) = north_uv {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
                 [0.0, 0.0, -1.0],
@@ -184,7 +184,7 @@ pub fn mesh_mushroom(
         }
         // +X (east)
         if let Some(uv) = east_uv {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
                 [1.0, 0.0, 0.0],
@@ -196,7 +196,7 @@ pub fn mesh_mushroom(
         }
         // +Z (south)
         if let Some(uv) = south_uv {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
                 [0.0, 0.0, 1.0],
@@ -208,7 +208,7 @@ pub fn mesh_mushroom(
         }
         // -X (west)
         if let Some(uv) = west_uv {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
                 [-1.0, 0.0, 0.0],

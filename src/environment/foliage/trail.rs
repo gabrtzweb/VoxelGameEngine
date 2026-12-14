@@ -109,6 +109,48 @@ impl GrassTrailField {
             }
         }
     }
+
+    /// Shifts the pixel ring when `origin_world_xz` moves by integer world meters so existing
+    /// footprints stay anchored in world space instead of dragging along with the camera.
+    fn shift_origin(&mut self, new_origin: Vec2) {
+        let cell_size = TRAIL_WORLD_SIZE / TRAIL_GRID_SIZE as f32;
+        let dx = ((new_origin.x - self.origin_world_xz.x) / cell_size).round() as isize;
+        let dz = ((new_origin.y - self.origin_world_xz.y) / cell_size).round() as isize;
+        if dx == 0 && dz == 0 {
+            return;
+        }
+        self.origin_world_xz += Vec2::new(dx as f32 * cell_size, dz as f32 * cell_size);
+
+        if dx.unsigned_abs() >= TRAIL_GRID_SIZE || dz.unsigned_abs() >= TRAIL_GRID_SIZE {
+            self.pixels.fill(0);
+            self.active_pixels = 0;
+            return;
+        }
+
+        let mut next_pixels = vec![0u8; TRAIL_GRID_SIZE * TRAIL_GRID_SIZE * 4];
+        let mut active = 0usize;
+        for gz in 0..TRAIL_GRID_SIZE {
+            let src_z = gz as isize + dz;
+            if !(0..TRAIL_GRID_SIZE as isize).contains(&src_z) {
+                continue;
+            }
+            for gx in 0..TRAIL_GRID_SIZE {
+                let src_x = gx as isize + dx;
+                if !(0..TRAIL_GRID_SIZE as isize).contains(&src_x) {
+                    continue;
+                }
+                let dst_idx = (gz * TRAIL_GRID_SIZE + gx) * 4;
+                let src_idx = (src_z as usize * TRAIL_GRID_SIZE + src_x as usize) * 4;
+                let px = &self.pixels[src_idx..src_idx + 4];
+                next_pixels[dst_idx..dst_idx + 4].copy_from_slice(px);
+                if px[2] > 0 {
+                    active += 1;
+                }
+            }
+        }
+        self.pixels = next_pixels;
+        self.active_pixels = active;
+    }
 }
 
 pub fn update_grass_trail_field(
@@ -125,10 +167,15 @@ pub fn update_grass_trail_field(
         .map(|t| t.translation)
         .unwrap_or(Vec3::ZERO);
 
-    // Recenter origin around player camera
+    // Recenter snapped world origin around player camera while preserving existing footprints in world space
     let half_size = TRAIL_WORLD_SIZE * 0.5;
-    trail.origin_world_xz = Vec2::new(player_pos.x - half_size, player_pos.z - half_size);
+    let target_origin = Vec2::new(
+        (player_pos.x - half_size).floor(),
+        (player_pos.z - half_size).floor(),
+    );
+    trail.shift_origin(target_origin);
 
+    let had_active = trail.active_pixels > 0;
     // Decay existing footprint impression (recovery rate ~2.0 seconds)
     trail.decay(dt);
 
@@ -138,15 +185,12 @@ pub fn update_grass_trail_field(
         (move_delta.x * move_delta.x + move_delta.z * move_delta.z).sqrt() / dt.max(0.001);
     trail.last_player_pos = player_pos;
 
-    let had_active = trail.active_pixels > 0;
-    // If player is moving, stamp directional footprint trail; if standing, bend grass under body
+    // Only stamp footprints while the player is actually moving across grass
     if horizontal_speed > 0.05 {
         trail.stamp_entity(player_pos, move_delta, 1.25);
-    } else if had_active || dt > 0.0 {
-        trail.stamp_entity(player_pos, Vec3::new(0.001, 0.0, 0.001), 0.75);
     }
 
-    // Throttle GPU image upload to ~25 Hz and copy in place without cloning Vec when active
+    // Throttle GPU image upload to ~25 Hz and stop uploading once all footprints finish decaying
     trail.upload_timer += dt;
     if (horizontal_speed > 0.05 || trail.active_pixels > 0 || had_active)
         && trail.upload_timer >= 0.04

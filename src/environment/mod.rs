@@ -17,7 +17,7 @@ use atmosphere::{
 };
 use time::{advance_environment_clock, handle_environment_input};
 
-pub use foliage::{FoliagePlugin, GrassConfig, GrassStyle};
+pub use foliage::{FoliagePlugin, GrassConfig};
 pub use particles::{WorldParticleBurst, WorldParticleBurstQueue};
 pub use time::{DayPhase, EnvironmentState};
 pub use weather::{WeatherManager, WeatherPlugin, WeatherType, WindState};
@@ -71,24 +71,28 @@ impl Plugin for EnvironmentPlugin {
             .add_systems(
                 Update,
                 (
-                    handle_environment_input,
-                    advance_environment_clock,
-                    update_atmosphere,
-                    sync_fog_distance,
-                    sync_celestial_system,
-                    celestial::sync_celestial_shadow_quality,
-                    sync_starfield_system,
-                    sync_cloud_system,
-                    particles::update_world_particles,
-                    particles::update_wind_streaks,
-                    particles::update_water_splashes_3d,
-                    particles::update_fluid_bubbles,
-                    particles::update_shooting_stars,
-                    particles::update_water_godrays_3d,
-                    particles::update_ambient_fish,
-                    particles::update_dragonflies,
+                    (
+                        handle_environment_input,
+                        advance_environment_clock,
+                        update_atmosphere,
+                        sync_fog_distance,
+                        sync_celestial_system,
+                        celestial::sync_celestial_shadow_quality,
+                        sync_starfield_system,
+                        sync_cloud_system,
+                    )
+                        .chain(),
+                    (
+                        particles::update_world_particles,
+                        particles::update_wind_streaks,
+                        particles::update_water_splashes_3d,
+                        particles::update_fluid_bubbles,
+                        particles::update_shooting_stars,
+                        particles::update_water_godrays_3d,
+                        particles::update_ambient_fish,
+                        particles::update_dragonflies,
+                    ),
                 )
-                    .chain()
                     .after(crate::player::PlayerSet::Movement),
             );
     }
@@ -176,11 +180,20 @@ fn sync_celestial_system(
     } else {
         1.0
     };
+    // Compute smooth physical celestial occlusion through the voxel world,
+    // skipping expensive raycasts when a body is below the horizon or deep underground.
     let (sun_visibility, moon_visibility) = if let Some(ref w) = world {
-        (
-            post_process::calculate_celestial_visibility(w, camera.translation, sun_dir, 96.0),
-            post_process::calculate_celestial_visibility(w, camera.translation, moon_dir, 96.0),
-        )
+        let sun_vis = if sun_dir.y > -0.20 && underground_factor < 0.50 {
+            post_process::calculate_celestial_visibility(w, camera.translation, sun_dir, 96.0)
+        } else {
+            0.0
+        };
+        let moon_vis = if moon_dir.y > -0.20 && underground_factor < 0.50 {
+            post_process::calculate_celestial_visibility(w, camera.translation, moon_dir, 96.0)
+        } else {
+            0.0
+        };
+        (sun_vis, moon_vis)
     } else {
         (1.0, 1.0)
     };

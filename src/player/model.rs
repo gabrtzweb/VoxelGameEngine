@@ -53,15 +53,6 @@ pub struct PlayerThirdPersonHeldItem;
 #[derive(Component)]
 pub struct PlayerLeftArmHeldItem;
 
-#[derive(Component)]
-pub struct PlayerFirstPersonRig;
-
-#[derive(Component)]
-pub struct PlayerFirstPersonArm;
-
-#[derive(Component)]
-pub struct PlayerFirstPersonHeldItem;
-
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PlayerLimb {
     Head,
@@ -111,14 +102,6 @@ impl Default for PlayerHandAnimState {
             left_mesh_initialized: false,
         }
     }
-}
-
-#[derive(Resource)]
-pub struct PlayerRaceMaterials {
-    pub skin: Handle<StandardMaterial>,
-    pub torso: Handle<StandardMaterial>,
-    pub arms: Handle<StandardMaterial>,
-    pub legs: Handle<StandardMaterial>,
 }
 
 pub struct PlayerModelPlugin;
@@ -221,18 +204,6 @@ pub fn setup_player_model(
         material: char_mat.clone(),
     });
 
-    let skin_mat = char_mat.clone();
-    let torso_mat = char_mat.clone();
-    let arms_mat = char_mat.clone();
-    let legs_mat = char_mat.clone();
-
-    commands.insert_resource(PlayerRaceMaterials {
-        skin: skin_mat.clone(),
-        torso: torso_mat.clone(),
-        arms: arms_mat.clone(),
-        legs: legs_mat.clone(),
-    });
-
     let head_mesh = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
     let torso_mesh = meshes.add(build_torso_mesh(rig_race, app.gender));
     let left_arm_mesh = meshes.add(build_left_arm_mesh());
@@ -285,7 +256,7 @@ pub fn setup_player_model(
     char_warmup_mesh.insert_indices(bevy::mesh::Indices::U32(vec![0, 1, 2]));
     commands.spawn((
         Mesh3d(meshes.add(char_warmup_mesh)),
-        MeshMaterial3d(skin_mat.clone()),
+        MeshMaterial3d(char_mat.clone()),
         NotShadowCaster,
         bevy::camera::visibility::NoFrustumCulling,
         Transform::from_xyz(0.0, -500.0, 0.0),
@@ -308,7 +279,7 @@ pub fn setup_player_model(
             PlayerTorso,
             PlayerLimb::Torso,
             Mesh3d(torso_mesh),
-            MeshMaterial3d(torso_mat),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
@@ -320,7 +291,7 @@ pub fn setup_player_model(
             PlayerHead,
             PlayerLimb::Head,
             Mesh3d(head_mesh),
-            MeshMaterial3d(skin_mat),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Hidden, // Hidden in 1st person, visible in 3rd person
         ))
@@ -333,7 +304,7 @@ pub fn setup_player_model(
             PlayerLimb::LeftArm,
             NotShadowCaster,
             Mesh3d(left_arm_mesh),
-            MeshMaterial3d(arms_mat.clone()),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
@@ -359,7 +330,7 @@ pub fn setup_player_model(
             PlayerLimb::RightArm,
             NotShadowCaster,
             Mesh3d(right_arm_mesh),
-            MeshMaterial3d(arms_mat),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(-6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
@@ -385,7 +356,7 @@ pub fn setup_player_model(
             PlayerLeftLeg,
             PlayerLimb::LeftLeg,
             Mesh3d(left_leg_mesh),
-            MeshMaterial3d(legs_mat.clone()),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
@@ -397,7 +368,7 @@ pub fn setup_player_model(
             PlayerRightLeg,
             PlayerLimb::RightLeg,
             Mesh3d(right_leg_mesh),
-            MeshMaterial3d(legs_mat),
+            MeshMaterial3d(char_mat),
             Transform::from_translation(Vec3::new(-2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
@@ -420,6 +391,8 @@ pub fn sync_player_race_materials(
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<super::CharacterAppearance>>,
     char_mat: Option<Res<super::PlayerCharacterMaterial>>,
+    mut cached_head: Local<Option<(CharacterRace, super::HairStyle, super::BeardStyle)>>,
+    mut cached_torso: Local<Option<(CharacterRace, super::CharacterGender)>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -446,15 +419,35 @@ pub fn sync_player_race_materials(
         }
     }
 
-    if race_changed || subrace_changed || app_changed {
+    let head_key = (rig_race, app.hair_style, app.beard_style);
+    if *cached_head != Some(head_key) {
+        *cached_head = Some(head_key);
         let new_head = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
+        let mut old_handles = Vec::new();
         for mut mesh3d in &mut head_query {
+            old_handles.push(mesh3d.0.id());
             mesh3d.0 = new_head.clone();
         }
+        for old_id in old_handles {
+            if old_id != new_head.id() {
+                meshes.remove(old_id);
+            }
+        }
+    }
 
+    let torso_key = (rig_race, app.gender);
+    if *cached_torso != Some(torso_key) {
+        *cached_torso = Some(torso_key);
         let new_torso = meshes.add(build_torso_mesh(rig_race, app.gender));
+        let mut old_handles = Vec::new();
         for mut mesh3d in &mut torso_query {
+            old_handles.push(mesh3d.0.id());
             mesh3d.0 = new_torso.clone();
+        }
+        for old_id in old_handles {
+            if old_id != new_torso.id() {
+                meshes.remove(old_id);
+            }
         }
     }
 }
@@ -471,19 +464,10 @@ fn sync_held_item_meshes(
     mut meshes: ResMut<Assets<Mesh>>,
     mut std_materials: ResMut<Assets<StandardMaterial>>,
     mut hand_anim: ResMut<PlayerHandAnimState>,
-    mut fp_item_query: Query<
-        (Entity, &mut Mesh3d),
-        (
-            With<PlayerFirstPersonHeldItem>,
-            Without<PlayerThirdPersonHeldItem>,
-            Without<PlayerLeftArmHeldItem>,
-        ),
-    >,
     mut tp_item_query: Query<
         (Entity, &mut Mesh3d),
         (
             With<PlayerThirdPersonHeldItem>,
-            Without<PlayerFirstPersonHeldItem>,
             Without<PlayerLeftArmHeldItem>,
         ),
     >,
@@ -491,7 +475,6 @@ fn sync_held_item_meshes(
         (Entity, &mut Mesh3d),
         (
             With<PlayerLeftArmHeldItem>,
-            Without<PlayerFirstPersonHeldItem>,
             Without<PlayerThirdPersonHeldItem>,
         ),
     >,
@@ -534,13 +517,6 @@ fn sync_held_item_meshes(
                     cache.get_or_create_extruded_held_mesh(voxel, icon_path, &mut meshes)
             {
                 let ext_mat = cache.get_or_create_extruded_material(&mut std_materials);
-                for (entity, mut mesh3d) in &mut fp_item_query {
-                    mesh3d.0 = ext_mesh.clone();
-                    commands
-                        .entity(entity)
-                        .remove::<MeshMaterial3d<OpaqueChunkMaterial>>()
-                        .insert(MeshMaterial3d(ext_mat.clone()));
-                }
                 for (entity, mut mesh3d) in &mut tp_item_query {
                     mesh3d.0 = ext_mesh.clone();
                     commands
@@ -552,14 +528,6 @@ fn sync_held_item_meshes(
                 let mesh_handle =
                     cache.get_or_create_held_mesh(voxel, &mut meshes, &chunk_material);
                 let mat_handle = chunk_material.opaque.clone();
-
-                for (entity, mut mesh3d) in &mut fp_item_query {
-                    mesh3d.0 = mesh_handle.clone();
-                    commands
-                        .entity(entity)
-                        .remove::<MeshMaterial3d<StandardMaterial>>()
-                        .insert(MeshMaterial3d(mat_handle.clone()));
-                }
 
                 for (entity, mut mesh3d) in &mut tp_item_query {
                     mesh3d.0 = mesh_handle.clone();
@@ -638,7 +606,6 @@ pub fn update_player_model(
             Without<Player>,
             Without<Camera3d>,
             Without<PlayerLimb>,
-            Without<PlayerFirstPersonRig>,
         ),
     >,
     mut limbs_query: Query<
@@ -647,59 +614,14 @@ pub fn update_player_model(
             Without<PlayerModelRoot>,
             Without<Player>,
             Without<Camera3d>,
-            Without<PlayerFirstPersonRig>,
-            Without<PlayerFirstPersonArm>,
-            Without<PlayerFirstPersonHeldItem>,
             Without<PlayerThirdPersonHeldItem>,
             Without<PlayerLeftArmHeldItem>,
-        ),
-    >,
-    mut fp_rig_query: Query<
-        (&mut Transform, &mut Visibility),
-        (
-            With<PlayerFirstPersonRig>,
-            Without<PlayerModelRoot>,
-            Without<Player>,
-            Without<Camera3d>,
-            Without<PlayerLimb>,
-            Without<PlayerLeftArmHeldItem>,
-        ),
-    >,
-    mut fp_arm_query: Query<
-        (&mut Transform, &mut Visibility),
-        (
-            With<PlayerFirstPersonArm>,
-            Without<PlayerFirstPersonRig>,
-            Without<PlayerFirstPersonHeldItem>,
-            Without<PlayerThirdPersonHeldItem>,
-            Without<PlayerLeftArmHeldItem>,
-            Without<PlayerLimb>,
-            Without<PlayerModelRoot>,
-            Without<Player>,
-            Without<Camera3d>,
-        ),
-    >,
-    mut fp_item_query: Query<
-        (&mut Transform, &mut Visibility),
-        (
-            With<PlayerFirstPersonHeldItem>,
-            Without<PlayerFirstPersonRig>,
-            Without<PlayerFirstPersonArm>,
-            Without<PlayerThirdPersonHeldItem>,
-            Without<PlayerLeftArmHeldItem>,
-            Without<PlayerLimb>,
-            Without<PlayerModelRoot>,
-            Without<Player>,
-            Without<Camera3d>,
         ),
     >,
     mut tp_item_query: Query<
         (&mut Transform, &mut Visibility),
         (
             With<PlayerThirdPersonHeldItem>,
-            Without<PlayerFirstPersonRig>,
-            Without<PlayerFirstPersonArm>,
-            Without<PlayerFirstPersonHeldItem>,
             Without<PlayerLeftArmHeldItem>,
             Without<PlayerLimb>,
             Without<PlayerModelRoot>,
@@ -711,9 +633,6 @@ pub fn update_player_model(
         (&mut Transform, &mut Visibility),
         (
             With<PlayerLeftArmHeldItem>,
-            Without<PlayerFirstPersonRig>,
-            Without<PlayerFirstPersonArm>,
-            Without<PlayerFirstPersonHeldItem>,
             Without<PlayerThirdPersonHeldItem>,
             Without<PlayerLimb>,
             Without<PlayerModelRoot>,
@@ -827,12 +746,6 @@ pub fn update_player_model(
         root_transform.rotation =
             player_transform.rotation * Quat::from_rotation_y(preview_yaw * s);
 
-        for (_, mut fp_vis) in &mut fp_rig_query {
-            *fp_vis = Visibility::Hidden;
-        }
-        for (_, mut arm_vis) in &mut fp_arm_query {
-            *arm_vis = Visibility::Hidden;
-        }
         for (_, mut tp_vis) in &mut tp_item_query {
             *tp_vis = Visibility::Hidden;
         }
@@ -939,17 +852,6 @@ pub fn update_player_model(
             }
         }
         return;
-    }
-
-    // Unused legacy first-person rig queries remain hidden
-    for (_, mut fp_vis) in &mut fp_rig_query {
-        *fp_vis = Visibility::Hidden;
-    }
-    for (_, mut arm_vis) in &mut fp_arm_query {
-        *arm_vis = Visibility::Hidden;
-    }
-    for (_, mut item_vis) in &mut fp_item_query {
-        *item_vis = Visibility::Hidden;
     }
 
     // Update right-arm held item (visible in both 1st and 3rd person)

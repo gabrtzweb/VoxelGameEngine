@@ -39,6 +39,7 @@ pub struct BlockPlacementPop {
 #[derive(Resource, Default)]
 pub struct FeedbackMeshCache {
     debris_meshes: HashMap<Voxel, Handle<Mesh>>,
+    chip_meshes: HashMap<Voxel, Handle<Mesh>>,
     pop_meshes: HashMap<Voxel, Handle<Mesh>>,
 }
 
@@ -181,7 +182,7 @@ fn create_cube_mesh(
 
     Mesh::new(
         PrimitiveTopology::TriangleList,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::RENDER_WORLD,
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
@@ -521,12 +522,19 @@ fn update_block_break_overlay(
         return;
     };
 
-    let Some(voxel) = world.get_voxel(pos) else {
+    let Some(voxel) = world
+        .get_voxel(pos)
+        .filter(|v| !v.is_empty() && !v.is_fluid())
+    else {
+        chip_tracker.last_target = None;
+        chip_tracker.last_stage = 0;
+        for (_, _, _, mut vis) in &mut overlay_q {
+            if *vis != Visibility::Hidden {
+                *vis = Visibility::Hidden;
+            }
+        }
         return;
     };
-    if voxel.is_empty() || voxel.is_fluid() {
-        return;
-    }
 
     let (shape, orientation) = world.get_shape(pos);
     let (box_a, maybe_box_b) = if let Some((_, extra_orient)) = world.get_extra_slab(pos) {
@@ -552,7 +560,7 @@ fn update_block_break_overlay(
             && !voxel.is_water()
         {
             let chip_mesh = mesh_cache
-                .debris_meshes
+                .chip_meshes
                 .entry(voxel)
                 .or_insert_with(|| meshes.add(create_cube_mesh(0.032, voxel, cm, false)))
                 .clone();

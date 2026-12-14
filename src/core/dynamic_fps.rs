@@ -212,6 +212,29 @@ pub fn dynamic_fps_state_update(
 #[cfg(target_os = "windows")]
 unsafe extern "system" {
     fn timeBeginPeriod(u_period: u32) -> u32;
+    fn timeEndPeriod(u_period: u32) -> u32;
+}
+
+#[derive(Resource)]
+struct WindowsTimerResolutionGuard;
+
+impl WindowsTimerResolutionGuard {
+    fn acquire() -> Self {
+        #[cfg(target_os = "windows")]
+        unsafe {
+            timeBeginPeriod(1);
+        }
+        Self
+    }
+}
+
+impl Drop for WindowsTimerResolutionGuard {
+    fn drop(&mut self) {
+        #[cfg(target_os = "windows")]
+        unsafe {
+            timeEndPeriod(1);
+        }
+    }
 }
 
 /// Precision frame pacer that yields CPU/GPU execution when throttled.
@@ -226,12 +249,25 @@ pub fn dynamic_fps_pacer(mut state: ResMut<DynamicFpsState>) {
         let target_frame_duration = Duration::from_secs_f64(1.0 / target_fps as f64);
         if elapsed < target_frame_duration {
             let remaining = target_frame_duration - elapsed;
-            // Coarse sleep only for the bulk duration, leaving 2ms margin for precision spin-wait
-            if remaining > Duration::from_millis(3) {
-                std::thread::sleep(remaining - Duration::from_millis(2));
-            }
-            while Instant::now().duration_since(state.last_frame_instant) < target_frame_duration {
-                std::hint::spin_loop();
+            let power_saving = matches!(
+                state.state_kind,
+                DynamicFpsStateKind::Idle
+                    | DynamicFpsStateKind::Unfocused
+                    | DynamicFpsStateKind::Battery
+            );
+            if power_saving {
+                // In power-saving modes, avoid burning CPU in the 2ms spin-wait margin.
+                std::thread::sleep(remaining);
+            } else {
+                // Coarse sleep only for the bulk duration, leaving 2ms margin for precision spin-wait
+                if remaining > Duration::from_millis(3) {
+                    std::thread::sleep(remaining - Duration::from_millis(2));
+                }
+                while Instant::now().duration_since(state.last_frame_instant)
+                    < target_frame_duration
+                {
+                    std::hint::spin_loop();
+                }
             }
         }
     }
@@ -243,18 +279,18 @@ pub struct DynamicFpsPlugin;
 
 impl Plugin for DynamicFpsPlugin {
     fn build(&self, app: &mut App) {
-        #[cfg(target_os = "windows")]
-        unsafe {
-            timeBeginPeriod(1);
-        }
-
-        app.init_resource::<DynamicFpsSettings>()
+        app.insert_resource(WindowsTimerResolutionGuard::acquire())
+            .init_resource::<DynamicFpsSettings>()
             .init_resource::<DynamicFpsState>()
             .register_type::<DynamicFpsSettings>()
             .register_type::<DynamicFpsStateKind>()
             .add_systems(
                 PreUpdate,
                 (dynamic_fps_input_tracker, dynamic_fps_state_update).chain(),
+            )
+            .add_systems(
+                Update,
+                crate::core::config::flush_debounced_config_saves,
             )
             .add_systems(PostUpdate, dynamic_fps_pacer);
     }

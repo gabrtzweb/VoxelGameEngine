@@ -7,7 +7,6 @@ build = "build.rs"
 [lib]
 name = "voxel_game_engine"
 path = "src/lib.rs"
-test = false
 
 [[bin]]
 name = "voxel_game_engine"

@@ -597,26 +597,6 @@ impl Voxel {
         NaturalRotationMode::None
     }
 
-    #[allow(clippy::approx_constant)]
-    pub const PAINT_PALETTE: [[f32; 4]; 16] = [
-        [0.220, 0.224, 0.235, 1.0], // 0: Black (#38393C)
-        [0.275, 0.447, 0.722, 1.0], // 1: Blue (#4672B8)
-        [0.510, 0.357, 0.247, 1.0], // 2: Brown (#825B3F)
-        [0.196, 0.278, 0.478, 1.0], // 3: Dark Blue (#32477A)
-        [0.365, 0.384, 0.404, 1.0], // 4: Dark Grey (#5D6267)
-        [0.310, 0.518, 0.267, 1.0], // 5: Green (#4F8444)
-        [0.686, 0.706, 0.722, 1.0], // 6: Light Grey (#AFB4B8)
-        [0.933, 0.725, 0.776, 1.0], // 7: Light Pink (#EEB9C6)
-        [0.502, 0.737, 0.318, 1.0], // 8: Lime (#80BC51)
-        [0.863, 0.506, 0.224, 1.0], // 9: Orange (#DC8139)
-        [0.855, 0.467, 0.584, 1.0], // 10: Pink (#DA7795)
-        [0.525, 0.341, 0.635, 1.0], // 11: Purple (#8657A2)
-        [0.753, 0.267, 0.247, 1.0], // 12: Red (#C0443F)
-        [0.259, 0.635, 0.624, 1.0], // 13: Turquoise (#42A29F)
-        [0.957, 0.953, 0.937, 1.0], // 14: White (#F4F3EF)
-        [0.910, 0.757, 0.275, 1.0], // 15: Yellow (#E8C146)
-    ];
-
     #[inline]
     pub const fn is_painted(self) -> bool {
         self.paint_color().is_some()
@@ -657,7 +637,6 @@ impl Voxel {
             self,
             world_voxel.x as f32,
             world_voxel.z as f32,
-            1337,
         )
     }
 

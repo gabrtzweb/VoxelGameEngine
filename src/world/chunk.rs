@@ -56,6 +56,9 @@ impl ChunkStorage {
         match self {
             Self::Uniform(old_voxel) => {
                 let old = *old_voxel;
+                if old == new_voxel {
+                    return;
+                }
                 let mut palette = [Voxel::Air; 16];
                 palette[0] = old;
                 palette[1] = new_voxel;
@@ -96,16 +99,35 @@ impl ChunkStorage {
                     let mask = 0x0F << shift;
                     *byte = (*byte & !mask) | ((pal_idx & 0x0F) << shift);
                 } else {
-                    // Overflow > 16 materials: promote to Dense
-                    let mut dense = Box::new([Voxel::Air; CHUNK_VOLUME]);
-                    for i in 0..CHUNK_VOLUME {
-                        let packed = indices[i >> 1];
-                        let shift = (i & 1) * 4;
-                        let pal_idx = (packed >> shift) & 0x0F;
-                        dense[i] = palette[pal_idx as usize];
+                    // Check if any existing palette entry now has 0 references before promoting to Dense
+                    let mut counts = [0u16; 16];
+                    for &packed in indices.iter() {
+                        counts[(packed & 0x0F) as usize] += 1;
+                        counts[((packed >> 4) & 0x0F) as usize] += 1;
                     }
-                    dense[index] = new_voxel;
-                    *self = Self::Dense(dense);
+                    let old_byte = indices[index >> 1];
+                    let old_shift = (index & 1) * 4;
+                    let old_idx = ((old_byte >> old_shift) & 0x0F) as usize;
+                    counts[old_idx] = counts[old_idx].saturating_sub(1);
+
+                    if let Some((free_slot, _)) = counts.iter().enumerate().find(|&(_, &c)| c == 0)
+                    {
+                        palette[free_slot] = new_voxel;
+                        let byte = &mut indices[index >> 1];
+                        let mask = 0x0F << old_shift;
+                        *byte = (*byte & !mask) | (((free_slot as u8) & 0x0F) << old_shift);
+                    } else {
+                        // Overflow > 16 distinct active materials: promote to Dense
+                        let mut dense = Box::new([Voxel::Air; CHUNK_VOLUME]);
+                        for i in 0..CHUNK_VOLUME {
+                            let packed = indices[i >> 1];
+                            let shift = (i & 1) * 4;
+                            let pal_idx = (packed >> shift) & 0x0F;
+                            dense[i] = palette[pal_idx as usize];
+                        }
+                        dense[index] = new_voxel;
+                        *self = Self::Dense(dense);
+                    }
                 }
             }
             Self::Dense(voxels) => {
@@ -152,6 +174,36 @@ impl ChunkStorage {
             palette,
             palette_len,
             indices,
+        }
+    }
+
+    /// Fast palette/uniform check returning `(has_point_light_fixture, has_other_emissive)`.
+    pub fn may_have_emissive(&self) -> (bool, bool) {
+        match self {
+            Self::Uniform(v) => (
+                v.is_point_light_fixture(),
+                v.is_light() && !v.is_point_light_fixture(),
+            ),
+            Self::Paletted {
+                palette,
+                palette_len,
+                ..
+            } => {
+                let mut fixture = false;
+                let mut other = false;
+                for &v in &palette[..(*palette_len as usize).min(16)] {
+                    if v.is_point_light_fixture() {
+                        fixture = true;
+                    } else if v.is_light() {
+                        other = true;
+                    }
+                    if fixture && other {
+                        break;
+                    }
+                }
+                (fixture, other)
+            }
+            Self::Dense(_) => (true, true),
         }
     }
 }
@@ -205,6 +257,82 @@ impl Chunk {
 
         Self {
             storage: ChunkStorage::Uniform(voxel),
+            non_air_count,
+            solid_opaque_count,
+            homogeneity,
+            shapes,
+            shape_mask,
+            extra_slabs: HashMap::default(),
+            fluid_levels: HashMap::default(),
+            is_subterranean: false,
+        }
+    }
+
+    /// Constructs a chunk directly from a packed 16-entry palette and 4-bit nibble buffer.
+    pub fn from_paletted(
+        mut palette: [Voxel; 16],
+        palette_len: usize,
+        mut indices: Box<[u8; CHUNK_VOLUME / 2]>,
+    ) -> Self {
+        let len = palette_len.min(16);
+        let mut non_air_count = 0usize;
+        let mut solid_opaque_count = 0usize;
+        let mut shapes = HashMap::default();
+        let mut shape_mask: Option<Box<[u64; 64]>> = None;
+
+        for b in &mut palette[len..] {
+            *b = Voxel::Air;
+        }
+        let non_air_flag: [bool; 16] =
+            std::array::from_fn(|i| i < len && !palette[i].is_empty());
+        let solid_flag: [bool; 16] =
+            std::array::from_fn(|i| i < len && palette[i].is_solid_opaque());
+        let def_shapes: [BlockShape; 16] =
+            std::array::from_fn(|i| if i < len { palette[i].default_shape() } else { BlockShape::Full });
+
+        for i in 0..CHUNK_VOLUME {
+            let packed = indices[i >> 1];
+            let shift = (i & 1) * 4;
+            let mut pal_idx = ((packed >> shift) & 0x0F) as usize;
+            if pal_idx >= len {
+                pal_idx = 0;
+                let mask = 0x0F << shift;
+                indices[i >> 1] &= !mask;
+            }
+            if non_air_flag[pal_idx] {
+                non_air_count += 1;
+                if solid_flag[pal_idx] {
+                    solid_opaque_count += 1;
+                }
+            }
+            let ds = def_shapes[pal_idx];
+            if ds != BlockShape::Full {
+                shapes.insert(i, (ds, 0));
+                let mask = shape_mask.get_or_insert_with(|| Box::new([0u64; 64]));
+                mask[i >> 6] |= 1u64 << (i & 63);
+            }
+        }
+
+        let homogeneity = if non_air_count == 0 {
+            ChunkHomogeneity::Empty
+        } else if solid_opaque_count == CHUNK_VOLUME {
+            ChunkHomogeneity::Solid(palette[0])
+        } else {
+            ChunkHomogeneity::Mixed
+        };
+
+        let storage = if len <= 1 {
+            ChunkStorage::Uniform(palette[0])
+        } else {
+            ChunkStorage::Paletted {
+                palette,
+                palette_len: len as u8,
+                indices,
+            }
+        };
+
+        Self {
+            storage,
             non_air_count,
             solid_opaque_count,
             homogeneity,
@@ -272,6 +400,11 @@ impl Chunk {
     #[inline]
     pub fn is_subterranean(&self) -> bool {
         self.is_subterranean
+    }
+
+    #[inline]
+    pub fn may_have_emissive(&self) -> (bool, bool) {
+        self.storage.may_have_emissive()
     }
 
     #[inline]
@@ -523,6 +656,9 @@ impl Chunk {
     #[inline]
     #[allow(dead_code)]
     pub fn set_shape_raw(&mut self, index: usize, shape: BlockShape, orientation: u8) {
+        if index >= CHUNK_VOLUME {
+            return;
+        }
         self.shapes.insert(index, (shape, orientation));
         let mask = self.shape_mask.get_or_insert_with(|| Box::new([0u64; 64]));
         mask[index >> 6] |= 1u64 << (index & 63);

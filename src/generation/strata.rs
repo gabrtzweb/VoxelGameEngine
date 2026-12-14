@@ -4,25 +4,21 @@ use super::biome::BiomeConfig;
 use crate::{core::noise::gradient_noise_3d, world::Voxel};
 
 /// Generates depth-based geological layers (strata), intrusive rock pockets, and the mantle floor.
-#[derive(Debug, Clone, Reflect)]
+#[derive(Debug, Clone, Copy, Reflect)]
 pub struct StrataGenerator {
-    pub upper_crust_y: i32,
     pub mid_crust_y: i32,
     pub deep_crust_y: i32,
     pub abyssal_crust_y: i32,
     pub bedrock_min_block_y: i32,
-    pub vein_frequency: f32,
 }
 
 impl Default for StrataGenerator {
     fn default() -> Self {
         Self {
-            upper_crust_y: -30,
             mid_crust_y: -110,
             deep_crust_y: -190,
             abyssal_crust_y: -248,
             bedrock_min_block_y: -254,
-            vein_frequency: 0.085,
         }
     }
 }
@@ -279,8 +275,6 @@ impl StrataGenerator {
             );
             if band_noise > 0.38 {
                 Voxel::Andesite
-            } else if band_noise < -0.38 {
-                Voxel::Limestone
             } else {
                 Voxel::Limestone
             }
@@ -288,17 +282,7 @@ impl StrataGenerator {
         // Macro-Estrato 2: Deep Crust (~-110 to ~-190)
         // Dominated by Slate (metamorphic foundation) with intrusive Gabbro massifs
         else if eff_y > self.deep_crust_y as f32 {
-            let gabbro_noise = gradient_noise_3d(
-                bx * 0.024,
-                by * 0.028,
-                bz * 0.024,
-                seed.wrapping_add(88_991),
-            );
-            if gabbro_noise > 0.22 {
-                Voxel::Gabbro
-            } else {
-                Voxel::Gabbro
-            }
+            Voxel::Gabbro
         }
         // Macro-Estrato 3: Abyssal Geothermal Crust (~-190 down to Mantle)
         // Extreme depth: Gabbro, Slate, Volcanic Basalt, Obsidian, and Magma
@@ -315,8 +299,6 @@ impl StrataGenerator {
                 Voxel::Obsidian
             } else if deep_noise > 0.28 {
                 Voxel::Basalt
-            } else if deep_noise < -0.15 {
-                Voxel::Gabbro
             } else {
                 Voxel::Gabbro
             }
@@ -337,15 +319,8 @@ pub fn canyon_strata_voxel(world_y: i32, world_x: i32, world_z: i32, seed: u32) 
     let warp_noise = gradient_noise_3d(bx * 0.04, 0.0, bz * 0.04, seed.wrapping_add(77_123)) * 3.5;
     let layer_coord = ((world_y as f32 + warp_noise) * 0.35).floor() as i32;
     match layer_coord.rem_euclid(14) {
-        0 | 1 => Voxel::ClayRed,
-        2 => Voxel::ClayRed,
         3 | 4 => Voxel::CobbledArgillite,
-        5 => Voxel::ClayRed,
-        6 | 7 => Voxel::ClayRed,
         8 => Voxel::SandCommon,
-        9 => Voxel::ClayRed,
-        10 => Voxel::ClayRed,
-        11 | 12 => Voxel::ClayRed,
         _ => Voxel::ClayRed,
     }
 }

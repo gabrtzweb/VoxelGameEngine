@@ -321,11 +321,21 @@ pub fn sync_celestial_transforms(
 
     // Smoothly fade sun & moon additive glow as player dives deeper underwater (no sudden pop-out)
     let fade = underwater_celestial_fade.clamp(0.0, 1.0);
-    if let Some(mut sun_mat) = materials.get_mut(&celestial_materials.sun) {
-        sun_mat.base_color = Color::LinearRgba(LinearRgba::new(2.6 * fade, 2.2 * fade, 1.45 * fade, 1.0));
+    let target_sun_color = Color::LinearRgba(LinearRgba::new(2.6 * fade, 2.2 * fade, 1.45 * fade, 1.0));
+    if materials
+        .get(&celestial_materials.sun)
+        .is_some_and(|m| m.base_color != target_sun_color)
+        && let Some(mut sun_mat) = materials.get_mut(&celestial_materials.sun)
+    {
+        sun_mat.base_color = target_sun_color;
     }
-    if let Some(mut moon_mat) = materials.get_mut(&celestial_materials.moon) {
-        moon_mat.base_color = Color::LinearRgba(LinearRgba::new(1.35 * fade, 1.45 * fade, 1.65 * fade, 1.0));
+    let target_moon_color = Color::LinearRgba(LinearRgba::new(1.35 * fade, 1.45 * fade, 1.65 * fade, 1.0));
+    if materials
+        .get(&celestial_materials.moon)
+        .is_some_and(|m| m.base_color != target_moon_color)
+        && let Some(mut moon_mat) = materials.get_mut(&celestial_materials.moon)
+    {
+        moon_mat.base_color = target_moon_color;
     }
 
     // Update active moon phase texture if needed.
@@ -436,7 +446,7 @@ fn load_sun_image() -> Image {
             TextureDimension::D2,
             data,
             TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+            RenderAssetUsages::RENDER_WORLD,
         );
         img.sampler = ImageSampler::nearest();
         return img;
@@ -498,7 +508,7 @@ fn load_single_moon_phase(path: &str) -> Image {
             TextureDimension::D2,
             data,
             TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+            RenderAssetUsages::RENDER_WORLD,
         );
         img.sampler = ImageSampler::nearest();
         return img;
@@ -527,7 +537,7 @@ fn solid_color_image(width: u32, height: u32, color: [u8; 4]) -> Image {
         TextureDimension::D2,
         data,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::RENDER_WORLD,
     );
     img.sampler = ImageSampler::nearest();
     img

@@ -191,9 +191,10 @@ impl InputPromptAtlas {
         action: InputAction,
         controls: Option<&ControlSettings>,
     ) -> InputPromptTiles {
-        let binding = controls
-            .map(|c| c.get_binding(action))
-            .unwrap_or_else(|| ControlSettings::default().get_binding(action));
+        let binding = controls.map_or_else(
+            || ControlSettings::default_binding(action),
+            |c| c.get_binding(action),
+        );
         self.tiles_for_binding(binding)
     }
 

@@ -3,7 +3,6 @@ pub mod flora;
 pub mod generator;
 pub mod inspector;
 pub mod laboratory_map;
-pub mod ores;
 pub mod strata;
 pub mod trees;
 

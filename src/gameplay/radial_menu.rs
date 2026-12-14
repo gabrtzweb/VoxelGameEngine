@@ -206,10 +206,17 @@ pub fn update_radial_menu_ui(
     mut slice_query: Query<(&RadialMenuSlice, &mut BackgroundColor, &mut BorderColor)>,
     mut title_query: Query<&mut Text, (With<RadialMenuTitleText>, Without<RadialMenuSubtitleText>)>,
     mut sub_query: Query<&mut Text, (With<RadialMenuSubtitleText>, Without<RadialMenuTitleText>)>,
+    mut last_shape: Local<Option<BlockShape>>,
 ) {
     if !radial_state.is_open {
+        *last_shape = None;
         return;
     }
+
+    if *last_shape == Some(radial_state.selected_shape) {
+        return;
+    }
+    *last_shape = Some(radial_state.selected_shape);
 
     let shapes = BlockShape::shapable();
     let selected_idx = shapes

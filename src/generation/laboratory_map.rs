@@ -336,7 +336,9 @@ impl LaboratoryWorldMap {
 
     #[inline]
     pub fn fingerprint(&self) -> u64 {
-        0x1AB0_7A70_7100_0001u64 ^ ((self.world_radius.to_bits() as u64) << 12)
+        0x1AB0_7A70_7100_0001u64
+            ^ ((self.world_radius.to_bits() as u64) << 12)
+            ^ ((self.sea_level as u32 as u64) << 44)
     }
 
     #[inline]
@@ -613,6 +615,16 @@ impl LaboratoryWorldMap {
     /// Evaluates water surface & flags `(water_level, is_river, is_lake)` in the Laboratory world.
     pub fn sample_water_kind(&self, world_x: i32, world_z: i32, seed: u32) -> Option<(i32, bool, bool)> {
         let pt = self.classify(world_x, world_z);
+        self.water_kind_from_pt(&pt, world_x, world_z, seed)
+    }
+
+    fn water_kind_from_pt(
+        &self,
+        pt: &LabPoint,
+        world_x: i32,
+        world_z: i32,
+        seed: u32,
+    ) -> Option<(i32, bool, bool)> {
         if let Some(wl) = pt.water_level {
             let is_riv = pt.biome == BiomeType::Mudflats;
             return Some((wl, is_riv, !is_riv && wl == self.sea_level));
@@ -684,11 +696,38 @@ impl LaboratoryWorldMap {
         seed: u32,
     ) -> (f32, BiomeType, bool, ClimateSample) {
         let pt = self.classify(world_x, world_z);
+        self.column_data_from_pt(&pt, world_x, world_z, seed)
+    }
+
+    /// Evaluates `classify()` once and returns column data, water kind, and inland bank together.
+    pub fn sample_column_all(
+        &self,
+        world_x: i32,
+        world_z: i32,
+        seed: u32,
+    ) -> (
+        (f32, BiomeType, bool, ClimateSample),
+        Option<(i32, bool, bool)>,
+        Option<(bool, bool, f32)>,
+    ) {
+        let pt = self.classify(world_x, world_z);
+        let col_data = self.column_data_from_pt(&pt, world_x, world_z, seed);
+        let water_kind = self.water_kind_from_pt(&pt, world_x, world_z, seed);
+        (col_data, water_kind, pt.bank)
+    }
+
+    fn column_data_from_pt(
+        &self,
+        pt: &LabPoint,
+        world_x: i32,
+        world_z: i32,
+        seed: u32,
+    ) -> (f32, BiomeType, bool, ClimateSample) {
         let sea_f = self.sea_level as f32;
         let raw_height = if let Some(h) = pt.override_height {
             h
         } else {
-            let mut h = self.blended_terrestrial_height(&pt, world_x, world_z, seed);
+            let mut h = self.blended_terrestrial_height(pt, world_x, world_z, seed);
             if pt.biome == BiomeType::GeothermalBasin && pt.interior_t > 0.14 {
                 let sp = super::generator::sample_geothermal_spring(world_x, world_z, seed);
                 let wl_f = sea_f + 3.4 + sp.terrace_offset * pt.interior_t;
@@ -800,8 +839,6 @@ mod tests {
             seen.insert(o);
             seen.insert(i);
         }
-        seen.insert(BiomeType::Mudflats);
-        seen.insert(BiomeType::Mudflats);
         seen.insert(BiomeType::Mudflats);
 
         for b in BiomeType::ALL {

@@ -1529,6 +1529,8 @@ fn sync_hud_portrait_3d(
     menu_state: Option<Res<State<MenuState>>>,
     mut last_menu: Local<Option<MenuState>>,
     mut initialized: Local<bool>,
+    mut cached_head: Local<Option<(super::CharacterRace, super::HairStyle, super::BeardStyle)>>,
+    mut cached_torso: Local<Option<(super::CharacterRace, super::CharacterGender)>>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut head_q: Query<&mut Mesh3d, (With<PortraitHeadMesh>, Without<PortraitTorsoMesh>)>,
@@ -1542,27 +1544,51 @@ fn sync_hud_portrait_3d(
     let sub_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
     let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
 
-    if !*initialized || sub_changed || app_changed || menu_returned {
+    if !*initialized || sub_changed || app_changed {
         *initialized = true;
         let subrace = selected_subrace.map_or(super::CharacterSubrace::default(), |s| s.0);
         let app = appearance.map_or_else(super::CharacterAppearance::default, |a| a.clone());
+        let rig_race = subrace.rig_race();
 
         if let Some(mut img) = images.get_mut(&portrait.skin_tex) {
             img.data = Some(super::appearance::compose_character_skin_bytes(&app, subrace));
         }
-        let next_head = super::model::build_head_mesh(
-            subrace.rig_race(),
-            app.hair_style,
-            app.beard_style,
-        );
-        for mut mesh3d in &mut head_q {
-            mesh3d.0 = meshes.add(next_head.clone());
+
+        let head_key = (rig_race, app.hair_style, app.beard_style);
+        if *cached_head != Some(head_key) {
+            *cached_head = Some(head_key);
+            let next_head =
+                meshes.add(super::model::build_head_mesh(rig_race, app.hair_style, app.beard_style));
+            let mut old_handles = Vec::new();
+            for mut mesh3d in &mut head_q {
+                old_handles.push(mesh3d.0.id());
+                mesh3d.0 = next_head.clone();
+            }
+            for old_id in old_handles {
+                if old_id != next_head.id() {
+                    meshes.remove(old_id);
+                }
+            }
         }
-        let next_torso = super::model::build_torso_mesh(subrace.rig_race(), app.gender);
-        for mut mesh3d in &mut torso_q {
-            mesh3d.0 = meshes.add(next_torso.clone());
+
+        let torso_key = (rig_race, app.gender);
+        if *cached_torso != Some(torso_key) {
+            *cached_torso = Some(torso_key);
+            let next_torso = meshes.add(super::model::build_torso_mesh(rig_race, app.gender));
+            let mut old_handles = Vec::new();
+            for mut mesh3d in &mut torso_q {
+                old_handles.push(mesh3d.0.id());
+                mesh3d.0 = next_torso.clone();
+            }
+            for old_id in old_handles {
+                if old_id != next_torso.id() {
+                    meshes.remove(old_id);
+                }
+            }
         }
         portrait.frames_remaining = 3;
+    } else if menu_returned {
+        portrait.frames_remaining = portrait.frames_remaining.max(1);
     }
 
     let active = portrait.frames_remaining > 0;
@@ -1655,6 +1681,15 @@ fn update_survival_hud_ui(
     ),
     mut climate_badge_q: Query<(&HudClimateBadge, &mut BackgroundColor, &mut BorderColor)>,
     mut climate_icon_q: Query<(&HudClimateIcon, &mut ImageNode)>,
+    mut last_hud: Local<(
+        Option<(u32, u32)>,
+        Option<(u32, u32)>,
+        Option<(u32, u32)>,
+        Option<ClimateBadgeKind>,
+        u16,
+        u16,
+        u16,
+    )>,
 ) {
     let show = matches!(*game_mode, GameMode::Survival | GameMode::Creative)
         && !free_cam.is_some_and(|fc| fc.0)
@@ -1681,21 +1716,45 @@ fn update_survival_hud_ui(
     let stam_pct = ((vitals.stamina / vitals.max_stamina.max(1.0)) * 100.0).clamp(0.0, 100.0);
     let oxy_pct = ((vitals.oxygen / vitals.max_oxygen.max(1.0)) * 100.0).clamp(0.0, 100.0);
 
-    for mut n in &mut hp_fill_q {
-        n.width = percent(hp_pct);
+    let hp_q = (hp_pct * 10.0).round() as u16;
+    if last_hud.4 != hp_q {
+        last_hud.4 = hp_q;
+        let next = percent(hp_pct);
+        for mut n in &mut hp_fill_q {
+            if n.width != next {
+                n.width = next;
+            }
+        }
     }
-    for mut n in &mut mana_fill_q {
-        n.width = percent(mana_pct);
+    let mana_q = (mana_pct * 10.0).round() as u16;
+    if last_hud.5 != mana_q {
+        last_hud.5 = mana_q;
+        let next = percent(mana_pct);
+        for mut n in &mut mana_fill_q {
+            if n.width != next {
+                n.width = next;
+            }
+        }
     }
-    for mut n in &mut stam_fill_q {
-        n.width = percent(stam_pct);
+    let stam_q = (stam_pct * 10.0).round() as u16;
+    if last_hud.6 != stam_q {
+        last_hud.6 = stam_q;
+        let next = percent(stam_pct);
+        for mut n in &mut stam_fill_q {
+            if n.width != next {
+                n.width = next;
+            }
+        }
     }
+    let oxy_display = if oxy_pct < 99.5 {
+        Display::Flex
+    } else {
+        Display::None
+    };
     for mut n in &mut oxy_cont_q {
-        n.display = if oxy_pct < 99.5 {
-            Display::Flex
-        } else {
-            Display::None
-        };
+        if n.display != oxy_display {
+            n.display = oxy_display;
+        }
     }
 
     // Update circular progress ring textures only when integer percentage changes
@@ -1737,64 +1796,81 @@ fn update_survival_hud_ui(
     } else {
         ClimateBadgeKind::Neutral
     };
-    let elapsed = time.elapsed_secs();
-    let cold_sev = ((30.0 - vitals.temperature) / 30.0).clamp(0.0, 1.0);
-    let heat_sev = ((vitals.temperature - 70.0) / 30.0).clamp(0.0, 1.0);
-    let cold_pulse = 0.5 + 0.5 * (elapsed * (3.2 + cold_sev * 3.8)).sin();
-    let heat_pulse = 0.5 + 0.5 * (elapsed * (3.2 + heat_sev * 3.8)).sin();
+    if last_hud.3 != Some(active_climate) || active_climate != ClimateBadgeKind::Neutral {
+        last_hud.3 = Some(active_climate);
+        let elapsed = time.elapsed_secs();
+        let cold_sev = ((30.0 - vitals.temperature) / 30.0).clamp(0.0, 1.0);
+        let heat_sev = ((vitals.temperature - 70.0) / 30.0).clamp(0.0, 1.0);
+        let cold_pulse = 0.5 + 0.5 * (elapsed * (3.2 + cold_sev * 3.8)).sin();
+        let heat_pulse = 0.5 + 0.5 * (elapsed * (3.2 + heat_sev * 3.8)).sin();
 
-    for (badge, mut bg, mut border) in &mut climate_badge_q {
-        if badge.0 != active_climate {
-            bg.0 = Color::srgba(0.05, 0.06, 0.09, 0.55);
-            *border = BorderColor::all(Color::srgba(0.22, 0.25, 0.32, 0.50));
-            continue;
+        let inactive_bg = Color::srgba(0.05, 0.06, 0.09, 0.55);
+        let inactive_border = BorderColor::all(Color::srgba(0.22, 0.25, 0.32, 0.50));
+        for (badge, mut bg, mut border) in &mut climate_badge_q {
+            if badge.0 != active_climate {
+                if bg.0 != inactive_bg {
+                    bg.0 = inactive_bg;
+                }
+                if *border != inactive_border {
+                    *border = inactive_border;
+                }
+                continue;
+            }
+            match badge.0 {
+                ClimateBadgeKind::Cold => {
+                    bg.0 = Color::srgba(
+                        0.07 + 0.10 * cold_pulse,
+                        0.18 + 0.18 * cold_pulse,
+                        0.28 + 0.22 * cold_pulse,
+                        0.86 + 0.12 * cold_pulse,
+                    );
+                    *border = BorderColor::all(Color::srgba(
+                        0.34 + 0.38 * cold_pulse,
+                        0.78 + 0.20 * cold_pulse,
+                        0.99,
+                        0.76 + 0.24 * cold_pulse,
+                    ));
+                }
+                ClimateBadgeKind::Neutral => {
+                    bg.0 = Color::srgba(0.09, 0.22, 0.16, 0.90);
+                    *border = BorderColor::all(Color::srgba(0.36, 0.84, 0.54, 0.95));
+                }
+                ClimateBadgeKind::Heat => {
+                    bg.0 = Color::srgba(
+                        0.28 + 0.24 * heat_pulse,
+                        0.10 + 0.10 * heat_pulse,
+                        0.05 + 0.04 * heat_pulse,
+                        0.86 + 0.12 * heat_pulse,
+                    );
+                    *border = BorderColor::all(Color::srgba(
+                        0.99,
+                        0.42 + 0.34 * heat_pulse,
+                        0.16 + 0.14 * heat_pulse,
+                        0.76 + 0.24 * heat_pulse,
+                    ));
+                }
+            }
         }
-        match badge.0 {
-            ClimateBadgeKind::Cold => {
-                bg.0 = Color::srgba(
-                    0.07 + 0.10 * cold_pulse,
-                    0.18 + 0.18 * cold_pulse,
-                    0.28 + 0.22 * cold_pulse,
-                    0.86 + 0.12 * cold_pulse,
-                );
-                *border = BorderColor::all(Color::srgba(
-                    0.34 + 0.38 * cold_pulse,
-                    0.78 + 0.20 * cold_pulse,
-                    0.99,
-                    0.76 + 0.24 * cold_pulse,
-                ));
-            }
-            ClimateBadgeKind::Neutral => {
-                bg.0 = Color::srgba(0.09, 0.22, 0.16, 0.90);
-                *border = BorderColor::all(Color::srgba(0.36, 0.84, 0.54, 0.95));
-            }
-            ClimateBadgeKind::Heat => {
-                bg.0 = Color::srgba(
-                    0.28 + 0.24 * heat_pulse,
-                    0.10 + 0.10 * heat_pulse,
-                    0.05 + 0.04 * heat_pulse,
-                    0.86 + 0.12 * heat_pulse,
-                );
-                *border = BorderColor::all(Color::srgba(
-                    0.99,
-                    0.42 + 0.34 * heat_pulse,
-                    0.16 + 0.14 * heat_pulse,
-                    0.76 + 0.24 * heat_pulse,
-                ));
-            }
-        }
-    }
 
-    for (icon, mut img) in &mut climate_icon_q {
-        img.color = if icon.0 != active_climate {
-            Color::srgba(1.0, 1.0, 1.0, 0.28)
-        } else {
-            match icon.0 {
-                ClimateBadgeKind::Cold => Color::srgba(0.92, 0.98, 1.0, 0.82 + 0.18 * cold_pulse),
-                ClimateBadgeKind::Neutral => Color::WHITE,
-                ClimateBadgeKind::Heat => Color::srgba(1.0, 0.95, 0.90, 0.82 + 0.18 * heat_pulse),
+        let inactive_icon = Color::srgba(1.0, 1.0, 1.0, 0.28);
+        for (icon, mut img) in &mut climate_icon_q {
+            let next_col = if icon.0 != active_climate {
+                inactive_icon
+            } else {
+                match icon.0 {
+                    ClimateBadgeKind::Cold => {
+                        Color::srgba(0.92, 0.98, 1.0, 0.82 + 0.18 * cold_pulse)
+                    }
+                    ClimateBadgeKind::Neutral => Color::WHITE,
+                    ClimateBadgeKind::Heat => {
+                        Color::srgba(1.0, 0.95, 0.90, 0.82 + 0.18 * heat_pulse)
+                    }
+                }
+            };
+            if img.color != next_col {
+                img.color = next_col;
             }
-        };
+        }
     }
 
     let oxy_i = oxy_pct.round().clamp(0.0, 100.0) as i32;
@@ -1812,36 +1888,36 @@ fn update_survival_hud_ui(
         }
     }
 
-    let hp_str = format!(
-        "{} / {}",
-        vitals.health.round() as u32,
-        vitals.max_health.round() as u32
-    );
-    for mut t in &mut hp_text_q {
-        if t.0 != hp_str {
-            t.0 = hp_str.clone();
+    let hp_pair = (vitals.health.round() as u32, vitals.max_health.round() as u32);
+    if last_hud.0 != Some(hp_pair) {
+        last_hud.0 = Some(hp_pair);
+        let hp_str = format!("{} / {}", hp_pair.0, hp_pair.1);
+        for mut t in &mut hp_text_q {
+            if t.0 != hp_str {
+                t.0 = hp_str.clone();
+            }
         }
     }
 
-    let mana_str = format!(
-        "{} / {}",
-        vitals.mana.round() as u32,
-        vitals.max_mana.round() as u32
-    );
-    for mut t in &mut mana_text_q {
-        if t.0 != mana_str {
-            t.0 = mana_str.clone();
+    let mana_pair = (vitals.mana.round() as u32, vitals.max_mana.round() as u32);
+    if last_hud.1 != Some(mana_pair) {
+        last_hud.1 = Some(mana_pair);
+        let mana_str = format!("{} / {}", mana_pair.0, mana_pair.1);
+        for mut t in &mut mana_text_q {
+            if t.0 != mana_str {
+                t.0 = mana_str.clone();
+            }
         }
     }
 
-    let stam_str = format!(
-        "{} / {}",
-        vitals.stamina.round() as u32,
-        vitals.max_stamina.round() as u32
-    );
-    for mut t in &mut stam_text_q {
-        if t.0 != stam_str {
-            t.0 = stam_str.clone();
+    let stam_pair = (vitals.stamina.round() as u32, vitals.max_stamina.round() as u32);
+    if last_hud.2 != Some(stam_pair) {
+        last_hud.2 = Some(stam_pair);
+        let stam_str = format!("{} / {}", stam_pair.0, stam_pair.1);
+        for mut t in &mut stam_text_q {
+            if t.0 != stam_str {
+                t.0 = stam_str.clone();
+            }
         }
     }
 }
@@ -1867,6 +1943,8 @@ fn sync_survival_buffs_hud(
     >,
     mut icon_q: Query<(&HudFoodBuffIcon, &mut ImageNode)>,
     mut timer_q: Query<(&HudFoodBuffTimer, &mut Text), Without<HudRestedText>>,
+    mut last_rested: Local<Option<(u32, bool)>>,
+    mut last_slot_secs: Local<[Option<u32>; 8]>,
 ) {
     let rested_active = vitals.rested_timer > 0.5;
     for mut node in &mut rested_badge_q {
@@ -1881,13 +1959,19 @@ fn sync_survival_buffs_hud(
     }
     if rested_active {
         let is_pt = loc.is_some_and(|l| l.active_locale.code().starts_with("pt"));
-        let label = if is_pt { "Descansado" } else { "Rested" };
-        let rested_str = format!("{label} {}", format_buff_timer(vitals.rested_timer));
-        for mut text in &mut rested_text_q {
-            if text.0 != rested_str {
-                text.0 = rested_str.clone();
+        let rested_secs = vitals.rested_timer.max(0.0).ceil() as u32;
+        if *last_rested != Some((rested_secs, is_pt)) {
+            *last_rested = Some((rested_secs, is_pt));
+            let label = if is_pt { "Descansado" } else { "Rested" };
+            let rested_str = format!("{label} {}", format_buff_timer(vitals.rested_timer));
+            for mut text in &mut rested_text_q {
+                if text.0 != rested_str {
+                    text.0 = rested_str.clone();
+                }
             }
         }
+    } else {
+        *last_rested = None;
     }
 
     let active_slots = food_buffs.as_ref().map(|b| b.slots.as_slice()).unwrap_or(&[]);
@@ -1903,7 +1987,10 @@ fn sync_survival_buffs_hud(
                 }
                 _ => Color::srgba(0.90, 0.74, 0.36, 0.72),
             };
-            *border = BorderColor::all(border_color);
+            let next_border = BorderColor::all(border_color);
+            if *border != next_border {
+                *border = next_border;
+            }
         } else if node.display != Display::None {
             node.display = Display::None;
         }
@@ -1922,10 +2009,19 @@ fn sync_survival_buffs_hud(
 
     for (timer_tag, mut text) in &mut timer_q {
         if let Some(active) = active_slots.get(timer_tag.0) {
-            let s = format_buff_timer(active.remaining_secs);
-            if text.0 != s {
-                text.0 = s;
+            let secs = active.remaining_secs.max(0.0).ceil() as u32;
+            let cached = last_slot_secs.get_mut(timer_tag.0);
+            if cached.as_ref().is_none_or(|c| **c != Some(secs)) {
+                if let Some(c) = cached {
+                    *c = Some(secs);
+                }
+                let s = format_buff_timer(active.remaining_secs);
+                if text.0 != s {
+                    text.0 = s;
+                }
             }
+        } else if let Some(c) = last_slot_secs.get_mut(timer_tag.0) {
+            *c = None;
         }
     }
 }
@@ -2044,8 +2140,7 @@ fn update_game_mode_toast(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 #[allow(clippy::type_complexity)]
 fn sync_survival_hud_scale(
-    game_settings: Option<Res<crate::menu::GameSettings>>,
-    mut last_scale: Local<Option<u32>>,
+    mut applied: Local<bool>,
     (mut root_q, mut right_root_q, mut portrait_q, mut portrait_inner_q, mut status_sq_q): (
         Query<
             &mut Node,
@@ -2347,15 +2442,12 @@ fn sync_survival_hud_scale(
         >,
     ),
 ) {
-    let Some(settings) = game_settings else {
-        return;
-    };
-    if *last_scale == Some(settings.gui_scale) {
+    if *applied || root_q.is_empty() {
         return;
     }
-    *last_scale = Some(settings.gui_scale);
+    *applied = true;
 
-    let factor = (settings.gui_scale as f32 / 4.0).clamp(0.5, 1.0);
+    let factor = 0.75;
 
     for mut n in &mut root_q {
         n.left = px(BASE_HUD_LEFT * factor);

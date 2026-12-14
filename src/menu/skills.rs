@@ -597,11 +597,7 @@ fn spawn_skills_menu(
         .as_ref()
         .map(|a| a.name.trim().to_string())
         .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| {
-            std::env::var("USERNAME")
-                .or_else(|_| std::env::var("USER"))
-                .unwrap_or_else(|_| "Adventurer".to_string())
-        });
+        .unwrap_or_else(|| "Adventurer".to_string());
     let dimming_alpha = game_settings.map_or(0.65, |s| s.background_dimming.alpha());
     let points_lbl = loc
         .as_ref()
@@ -1196,20 +1192,26 @@ fn update_skill_tab_view(
         let is_active = tab_btn.0 == *active_tab;
         for child in children.iter() {
             if let Ok(mut color) = labels_query.get_mut(child) {
-                color.0 = if is_active {
+                let next_color = if is_active {
                     palette::TEXT_ACCENT
                 } else if hovered.get() {
                     palette::TEXT_PRIMARY
                 } else {
                     palette::TEXT_MUTED
                 };
+                if color.0 != next_color {
+                    color.0 = next_color;
+                }
             }
             if let Ok(mut vis) = underlines_query.get_mut(child) {
-                *vis = if is_active {
+                let next_vis = if is_active {
                     Visibility::Visible
                 } else {
                     Visibility::Hidden
                 };
+                if *vis != next_vis {
+                    *vis = next_vis;
+                }
             }
         }
     }
@@ -1219,10 +1221,13 @@ fn update_skill_tab_view(
     }
 
     for (sec, mut node) in &mut sections_query {
-        node.display = if sec.0 == *active_tab {
+        let next_display = if sec.0 == *active_tab {
             Display::Flex
         } else {
             Display::None
         };
+        if node.display != next_display {
+            node.display = next_display;
+        }
     }
 }

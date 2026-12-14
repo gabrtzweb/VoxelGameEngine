@@ -1324,11 +1324,16 @@ pub fn update_world_particles(
     let cam_up = *cam_transform.up();
     let uv_rects = pool.uv_rects;
 
-    let mut positions: Vec<[f32; 3]> = Vec::new();
-    let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut uvs: Vec<[f32; 2]> = Vec::new();
-    let mut colors: Vec<[f32; 4]> = Vec::new();
-    let mut indices: Vec<u32> = Vec::new();
+    let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) else {
+        return;
+    };
+    let super::ParticleMeshBuffers {
+        mut positions,
+        mut normals,
+        mut uvs,
+        mut colors,
+        mut indices,
+    } = super::take_particle_mesh_buffers(&mut mesh);
     let mut cursor_v = 0u32;
 
     for p in pool.particles.iter_mut() {
@@ -1401,9 +1406,9 @@ pub fn update_world_particles(
                 let sway_z = (p.age * p.freq * 0.85 + p.phase + 1.2).cos() * 0.16;
                 let next_pos = p.position
                     + Vec3::new(
-                        p.velocity.x + wind_vec.x * 0.16 * dt + sway_x,
+                        p.velocity.x + wind_vec.x * 0.16 + sway_x,
                         p.velocity.y,
-                        p.velocity.z + wind_vec.z * 0.16 * dt + sway_z,
+                        p.velocity.z + wind_vec.z * 0.16 + sway_z,
                     ) * dt;
                 if voxel_world
                     .get_voxel(next_pos.floor().as_ivec3())
@@ -1661,23 +1666,16 @@ pub fn update_world_particles(
         cursor_v += 4;
     }
 
-    if positions.is_empty() {
-        if *batch_vis != Visibility::Hidden {
-            *batch_vis = Visibility::Hidden;
-        }
-        return;
-    }
-
-    if *batch_vis != Visibility::Visible {
-        *batch_vis = Visibility::Visible;
-    }
-
-    if let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-        mesh.insert_indices(Indices::U32(indices));
-    }
+    super::commit_particle_mesh_buffers(
+        &mut mesh,
+        &mut batch_vis,
+        super::ParticleMeshBuffers {
+            positions,
+            normals,
+            uvs,
+            colors,
+            indices,
+        },
+    );
 }
 

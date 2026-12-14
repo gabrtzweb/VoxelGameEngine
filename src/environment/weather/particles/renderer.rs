@@ -2,7 +2,7 @@ use bevy::{
     asset::RenderAssetUsages,
     light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
-    render::mesh::{Indices, PrimitiveTopology},
+    render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
 };
 
 use super::buffer::{MAX_WEATHER_PARTICLES, ParticleRotationMode, WeatherParticlePool};
@@ -54,6 +54,7 @@ pub fn setup_weather_renderer(
         MeshMaterial3d(material_handle),
         NotShadowCaster,
         NotShadowReceiver,
+        bevy::camera::visibility::NoFrustumCulling,
         Transform::default(),
         Visibility::Hidden,
     ));
@@ -105,11 +106,41 @@ pub fn sync_weather_particle_mesh(
     let cam_up = *cam_transform.up();
 
     let estimated_active = pool.active_count.min(MAX_WEATHER_PARTICLES);
-    let mut positions = Vec::with_capacity(estimated_active * 4);
-    let mut normals = Vec::with_capacity(estimated_active * 4);
-    let mut uvs = Vec::with_capacity(estimated_active * 4);
-    let mut colors = Vec::with_capacity(estimated_active * 4);
-    let mut indices = Vec::with_capacity(estimated_active * 6);
+    let mut positions = match mesh.remove_attribute(Mesh::ATTRIBUTE_POSITION) {
+        Some(VertexAttributeValues::Float32x3(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::with_capacity(estimated_active * 4),
+    };
+    let mut normals = match mesh.remove_attribute(Mesh::ATTRIBUTE_NORMAL) {
+        Some(VertexAttributeValues::Float32x3(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::with_capacity(estimated_active * 4),
+    };
+    let mut uvs = match mesh.remove_attribute(Mesh::ATTRIBUTE_UV_0) {
+        Some(VertexAttributeValues::Float32x2(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::with_capacity(estimated_active * 4),
+    };
+    let mut colors = match mesh.remove_attribute(Mesh::ATTRIBUTE_COLOR) {
+        Some(VertexAttributeValues::Float32x4(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::with_capacity(estimated_active * 4),
+    };
+    let mut indices = match mesh.remove_indices() {
+        Some(Indices::U32(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::with_capacity(estimated_active * 6),
+    };
 
     let mut vertex_cursor = 0u32;
 
@@ -253,6 +284,17 @@ pub fn sync_weather_particle_mesh(
         if *batch_vis != Visibility::Hidden {
             *batch_vis = Visibility::Hidden;
         }
+        // Keep dummy degenerate triangle inside Mesh so backing Vec capacities remain pooled
+        positions.extend_from_slice(&[[0.0, 0.0, 0.0]; 3]);
+        normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 3]);
+        uvs.extend_from_slice(&[[0.0, 0.0]; 3]);
+        colors.extend_from_slice(&[[0.0, 0.0, 0.0, 0.0]; 3]);
+        indices.extend_from_slice(&[0, 0, 0]);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+        mesh.insert_indices(Indices::U32(indices));
         return;
     }
 

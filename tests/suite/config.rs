@@ -1,6 +1,5 @@
 use voxel_game_engine::core::{
-    AntiAliasingMode, CloudQuality, LocalConfig, PerformancePreset, ShadowQuality, TargetFpsLimit,
-    UpscalingFilter,
+    AntiAliasingMode, CloudQuality, LocalConfig, ShadowQuality, TargetFpsLimit,
 };
 
 #[test]
@@ -8,114 +7,37 @@ fn test_default_config() {
     let config = LocalConfig::default();
     assert_eq!(config.backend, "auto");
     assert_eq!(config.render_distance, 12);
-    assert_eq!(config.lod_render_distance, 8);
+    assert_eq!(config.lod_render_distance, 52);
     assert_eq!(config.simulation_distance, 8);
     assert!(config.fog_enabled);
-    assert!(!config.transmission_enabled);
-    assert!(config.shadows_enabled);
+    assert!(config.transmission_enabled);
     assert_eq!(config.shadow_quality, ShadowQuality::Medium);
     assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
     assert_eq!(config.anti_aliasing, AntiAliasingMode::Fxaa);
     assert!(config.dynamic_fov_enabled);
     assert!(config.god_rays_enabled);
-    assert_eq!(config.render_scale, 1.0);
-    assert_eq!(config.target_fps, TargetFpsLimit::Fps60);
-    assert_eq!(config.mesh_upload_budget, 12);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Bilinear);
+    assert_eq!(config.render_scale, 0.75);
+    assert_eq!(config.target_fps, TargetFpsLimit::Unlocked);
+    assert_eq!(config.mesh_upload_budget, 24);
     assert!(config.pixelated_shadows);
     assert!(config.hdr_bloom);
     assert!(config.dynamic_lighting);
 }
 
 #[test]
-fn test_presets() {
-    let mut config = LocalConfig::default();
-    config.apply_preset(PerformancePreset::Potato);
-    assert_eq!(config.render_distance, 2);
-    assert_eq!(config.lod_render_distance, 2);
-    assert_eq!(config.simulation_distance, 2);
-    assert!(!config.fog_enabled);
-    assert!(!config.transmission_enabled);
-    assert!(!config.shadows_enabled);
-    assert_eq!(config.shadow_quality, ShadowQuality::Off);
-    assert_eq!(config.cloud_quality, CloudQuality::Off);
-    assert_eq!(config.anti_aliasing, AntiAliasingMode::Off);
-    assert!(!config.god_rays_enabled);
-    assert_eq!(config.render_scale, 0.50);
-    assert_eq!(config.target_fps, TargetFpsLimit::Fps30);
-    assert_eq!(config.mesh_upload_budget, 3);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Bilinear);
-
-    config.apply_preset(PerformancePreset::Low);
-    assert_eq!(config.render_distance, 4);
-    assert_eq!(config.lod_render_distance, 4);
-    assert_eq!(config.simulation_distance, 4);
-    assert!(!config.fog_enabled);
-    assert_eq!(config.shadow_quality, ShadowQuality::Off);
-    assert!(!config.shadows_enabled);
-    assert_eq!(config.cloud_quality, CloudQuality::Fast2D);
-    assert_eq!(config.anti_aliasing, AntiAliasingMode::Off);
-    assert_eq!(config.render_scale, 0.75);
-    assert_eq!(config.target_fps, TargetFpsLimit::Fps60);
-    assert_eq!(config.mesh_upload_budget, 6);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Bilinear);
-
-    config.apply_preset(PerformancePreset::Medium);
-    assert_eq!(config.render_distance, 8);
-    assert_eq!(config.lod_render_distance, 8);
-    assert_eq!(config.simulation_distance, 8);
-    assert!(config.fog_enabled);
-    assert_eq!(config.shadow_quality, ShadowQuality::Medium);
-    assert!(config.shadows_enabled);
-    assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
-    assert_eq!(config.anti_aliasing, AntiAliasingMode::Fxaa);
-    assert_eq!(config.render_scale, 1.00);
-    assert_eq!(config.target_fps, TargetFpsLimit::Fps60);
-    assert_eq!(config.mesh_upload_budget, 12);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Fsr1);
-
-    config.apply_preset(PerformancePreset::High);
-    assert_eq!(config.render_distance, 8);
-    assert_eq!(config.lod_render_distance, 16);
-    assert_eq!(config.simulation_distance, 8);
-    assert!(config.fog_enabled);
-    assert_eq!(config.shadow_quality, ShadowQuality::High);
-    assert!(config.shadows_enabled);
-    assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
-    assert_eq!(config.anti_aliasing, AntiAliasingMode::Msaa2x);
-    assert_eq!(config.render_scale, 1.00);
-    assert_eq!(config.target_fps, TargetFpsLimit::Fps144);
-    assert_eq!(config.mesh_upload_budget, 24);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Fsr1);
-
-    config.apply_preset(PerformancePreset::Ultra);
-    assert_eq!(config.render_distance, 16);
-    assert_eq!(config.lod_render_distance, 32);
-    assert_eq!(config.simulation_distance, 16);
-    assert!(config.fog_enabled);
-    assert!(!config.vsync_enabled);
-    assert!(config.dynamic_fps_enabled);
-    assert!(config.transmission_enabled);
-    assert_eq!(config.shadow_quality, ShadowQuality::Ultra);
-    assert!(config.shadows_enabled);
-    assert_eq!(config.cloud_quality, CloudQuality::Fancy3D);
-    assert_eq!(config.anti_aliasing, AntiAliasingMode::Msaa4x);
-    assert!(config.god_rays_enabled);
-    assert_eq!(config.render_scale, 1.00);
-    assert_eq!(config.target_fps, TargetFpsLimit::Unlocked);
-    assert_eq!(config.mesh_upload_budget, 64);
-    assert_eq!(config.upscaling_filter, UpscalingFilter::Fsr1);
-}
-
-#[test]
 fn test_json_roundtrip() {
     let mut config = LocalConfig::default();
-    config.apply_preset(PerformancePreset::Potato);
+    config.render_distance = 6;
+    config.shadow_quality = ShadowQuality::Off;
+    config.cloud_quality = CloudQuality::Off;
+    config.anti_aliasing = AntiAliasingMode::Off;
+    config.god_rays_enabled = false;
+    config.render_scale = 0.50;
+    config.target_fps = TargetFpsLimit::Fps30;
+    config.mesh_upload_budget = 3;
     let json = serde_json::to_string(&config).expect("Serialize failed");
     let parsed: LocalConfig = serde_json::from_str(&json).expect("Deserialize failed");
-    assert_eq!(parsed.render_distance, 2);
-    assert_eq!(parsed.preset, Some(PerformancePreset::Potato));
-    assert!(!parsed.transmission_enabled);
+    assert_eq!(parsed.render_distance, 6);
     assert_eq!(parsed.shadow_quality, ShadowQuality::Off);
     assert_eq!(parsed.cloud_quality, CloudQuality::Off);
     assert_eq!(parsed.anti_aliasing, AntiAliasingMode::Off);
@@ -124,7 +46,6 @@ fn test_json_roundtrip() {
     assert_eq!(parsed.render_scale, 0.50);
     assert_eq!(parsed.target_fps, TargetFpsLimit::Fps30);
     assert_eq!(parsed.mesh_upload_budget, 3);
-    assert_eq!(parsed.upscaling_filter, UpscalingFilter::Bilinear);
 }
 
 #[test]
@@ -165,11 +86,6 @@ fn test_graphics_enums_navigation() {
     assert_eq!(TargetFpsLimit::from_fps(120), TargetFpsLimit::Fps120);
     assert_eq!(TargetFpsLimit::from_fps(144), TargetFpsLimit::Fps144);
     assert_eq!(TargetFpsLimit::from_fps(999), TargetFpsLimit::Unlocked);
-
-    assert_eq!(UpscalingFilter::Bilinear.next(), UpscalingFilter::Fsr1);
-    assert_eq!(UpscalingFilter::Fsr1.next(), UpscalingFilter::Bilinear);
-    assert_eq!(UpscalingFilter::Bilinear.prev(), UpscalingFilter::Fsr1);
-    assert_eq!(UpscalingFilter::Fsr1.prev(), UpscalingFilter::Bilinear);
 }
 
 #[test]

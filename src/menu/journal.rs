@@ -348,6 +348,7 @@ fn on_journal_item_drop(trigger: On<SpawnItemDropEvent>, mut progress: ResMut<Jo
 fn track_journal_progress(
     time: Res<Time>,
     world_session: Option<Res<WorldSession>>,
+    menu_state: Option<Res<State<MenuState>>>,
     player_q: Query<(&Transform, &PlayerMotion), With<Player>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     hotbar: Option<Res<Hotbar>>,
@@ -359,6 +360,12 @@ fn track_journal_progress(
         progress.last_player_pos = None;
         banner.active = None;
         banner.pending = None;
+        return;
+    }
+    if menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != MenuState::None)
+    {
         return;
     }
 
@@ -491,7 +498,7 @@ fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
     if id.starts_with("tool_") {
         return Some((JournalTab::Items, "journal.items_cat.tools"));
     }
-    if voxel.is_ring() || voxel.is_necklace() {
+    if voxel.is_ring() {
         return Some((JournalTab::Items, "journal.items_cat.jewelry"));
     }
     if id.starts_with("equip_") {
@@ -1337,10 +1344,13 @@ fn spawn_journal_menu(
                                         TextColor(palette::TEXT_ACCENT),
                                         text_shadow_default(),
                                     ));
+                                    let bestiary_discovered = 1 + progress.discovered_mobs.len();
+                                    let bestiary_total = crate::player::CharacterSubrace::ALL.len()
+                                        + crate::entities::AnimalKind::ALL.len()
+                                        + crate::entities::EnemySubrace::ALL.len();
                                     top.spawn((
                                         Text::new(format!(
-                                            "{discovered_lbl}: 1 / {}",
-                                            crate::player::CharacterSubrace::ALL.len()
+                                            "{discovered_lbl}: {bestiary_discovered} / {bestiary_total}"
                                         )),
                                         make_font(13.0),
                                         TextColor(palette::TEXT_ACCENT),
@@ -1897,7 +1907,8 @@ fn spawn_journal_menu(
                                 .iter()
                                 .copied()
                                 .filter(|&v| {
-                                    !v.is_unlit_variant() && voxel_matches_journal_tab(tab, v)
+                                    !v.is_secondary_light_variant()
+                                        && voxel_matches_journal_tab(tab, v)
                                 })
                                 .count();
 
@@ -1907,7 +1918,7 @@ fn spawn_journal_menu(
                                     .copied()
                                     .filter(|&v| {
                                         v != Voxel::Air
-                                            && !v.is_unlit_variant()
+                                            && !v.is_secondary_light_variant()
                                             && voxel_matches_journal_tab(tab, v)
                                     })
                                     .collect()
@@ -1917,7 +1928,8 @@ fn spawn_journal_menu(
                                     .iter()
                                     .copied()
                                     .filter(|&v| {
-                                        !v.is_unlit_variant() && voxel_matches_journal_tab(tab, v)
+                                        !v.is_secondary_light_variant()
+                                        && voxel_matches_journal_tab(tab, v)
                                     })
                                     .collect()
                             };
@@ -1928,7 +1940,7 @@ fn spawn_journal_menu(
                                 .copied()
                                 .filter(|&v| {
                                     v != Voxel::Air
-                                        && !v.is_unlit_variant()
+                                        && !v.is_secondary_light_variant()
                                         && voxel_matches_journal_tab(tab, v)
                                 })
                                 .count();
@@ -2029,7 +2041,7 @@ fn spawn_journal_menu(
                                             .copied()
                                             .filter(|&v| {
                                                 v != Voxel::Air
-                                                    && !v.is_unlit_variant()
+                                                    && !v.is_secondary_light_variant()
                                                     && voxel_matches_journal_tab(tab, v)
                                                     && voxel_journal_subcategory(tab, v)
                                                         == Some(cat_key)
@@ -2040,7 +2052,7 @@ fn spawn_journal_menu(
                                             .iter()
                                             .copied()
                                             .filter(|&v| {
-                                                !v.is_unlit_variant()
+                                                !v.is_secondary_light_variant()
                                                     && voxel_matches_journal_tab(tab, v)
                                                     && voxel_journal_subcategory(tab, v)
                                                         == Some(cat_key)
@@ -2580,6 +2592,8 @@ fn spawn_journal_menu(
                                                 "{}",
                                                 progress.discovered_biomes.len()
                                                     + progress.discovered_voxels.len()
+                                                    + progress.discovered_mobs.len()
+                                                    + 1
                                             ),
                                         ),
                                     ],
@@ -2740,20 +2754,26 @@ fn update_journal_tab_view(
     mut nav_query: Query<(&JournalNavButton, &mut FantasyButtonStyle)>,
     mut sections_query: Query<(&JournalSection, &mut Node)>,
 ) {
-    for (nav_btn, mut fantasy) in &mut nav_query {
-        fantasy.active = nav_btn.0 == *active_tab;
-    }
-
     if !active_tab.is_changed() {
         return;
     }
 
+    for (nav_btn, mut fantasy) in &mut nav_query {
+        let next = nav_btn.0 == *active_tab;
+        if fantasy.active != next {
+            fantasy.active = next;
+        }
+    }
+
     for (sec, mut node) in &mut sections_query {
-        node.display = if sec.0 == *active_tab {
+        let next = if sec.0 == *active_tab {
             Display::Flex
         } else {
             Display::None
         };
+        if node.display != next {
+            node.display = next;
+        }
     }
 }
 
@@ -3059,43 +3079,52 @@ fn update_journal_almanac(
     >,
     mut time_icon_q: Query<&mut ImageNode, (With<JournalTimeIcon>, Without<JournalWeatherIcon>)>,
     mut weather_icon_q: Query<&mut ImageNode, (With<JournalWeatherIcon>, Without<JournalTimeIcon>)>,
+    mut last_env: Local<Option<(u32, u32, u32, crate::core::Locale)>>,
+    mut last_weather: Local<Option<(crate::environment::weather::WeatherType, crate::core::Locale)>>,
 ) {
+    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     if let Some(ref env) = env_state {
         let day_num = env.day_count;
-        let season_name = loc.as_ref().map_or("SPRING".to_string(), |l| {
-            l.t(season_loc_key(day_num)).to_uppercase()
-        });
-        let day_lbl = loc.as_ref().map_or("Day", |l| l.t("journal.day"));
         let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
         let hour = hours.floor() as u32;
         let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
-        let time_str = format!("{:02}:{:02}", hour, minute);
-        let day_str = format!("{day_lbl} {day_num}");
+        if *last_env != Some((day_num, hour, minute, locale_key)) {
+            *last_env = Some((day_num, hour, minute, locale_key));
+            let season_name = loc.as_ref().map_or("SPRING".to_string(), |l| {
+                l.t(season_loc_key(day_num)).to_uppercase()
+            });
+            let day_lbl = loc.as_ref().map_or("Day", |l| l.t("journal.day"));
+            let time_str = format!("{:02}:{:02}", hour, minute);
+            let day_str = format!("{day_lbl} {day_num}");
 
-        for mut t in &mut season_q {
-            if t.0 != season_name {
-                t.0 = season_name.clone();
+            for mut t in &mut season_q {
+                if t.0 != season_name {
+                    t.0 = season_name.clone();
+                }
             }
-        }
-        for mut t in &mut day_q {
-            if t.0 != day_str {
-                t.0 = day_str.clone();
+            for mut t in &mut day_q {
+                if t.0 != day_str {
+                    t.0 = day_str.clone();
+                }
             }
-        }
-        for mut t in &mut time_q {
-            if t.0 != time_str {
-                t.0 = time_str.clone();
+            for mut t in &mut time_q {
+                if t.0 != time_str {
+                    t.0 = time_str.clone();
+                }
             }
-        }
-        let icon_handle = asset_server.load(time_icon_for(hour));
-        for mut img in &mut time_icon_q {
-            if img.image != icon_handle {
-                img.image = icon_handle.clone();
+            let icon_handle = asset_server.load(time_icon_for(hour));
+            for mut img in &mut time_icon_q {
+                if img.image != icon_handle {
+                    img.image = icon_handle.clone();
+                }
             }
         }
     }
 
-    if let Some(ref w) = weather {
+    if let Some(ref w) = weather
+        && *last_weather != Some((w.current, locale_key))
+    {
+        *last_weather = Some((w.current, locale_key));
         let weather_debug = format!("{:?}", w.current);
         let weather_str = loc.as_ref().map_or_else(
             || weather_debug.clone(),

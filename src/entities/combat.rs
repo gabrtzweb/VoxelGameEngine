@@ -5,13 +5,13 @@ use crate::{
     gameplay::{SelectedVoxel, SpawnItemDropEvent},
     menu::{MenuState, journal::JournalProgress},
     player::{
-        GameMode, InspectorInteraction, Player, PlayerCamera, PlayerInventory, hotbar::Hotbar,
+        GameMode, InspectorInteraction, Player, PlayerCamera, hotbar::Hotbar,
     },
-    world::{Voxel, WorldSession},
+    world::{Voxel, VoxelWorld, WorldSession},
 };
 
 use super::{
-    ai::{MobAi, MobAiState},
+    ai::{MobAi, MobAiState, has_voxel_los},
     physics::{Mob, MobPhysics},
     species::{AnimalKind, MobDisposition, MobKind},
 };
@@ -220,13 +220,13 @@ pub fn handle_player_mob_interaction(
     mouse_buttons: Res<ButtonInput<MouseButton>>,
     keyboard_input: Res<ButtonInput<KeyCode>>,
     controls: Res<ControlSettings>,
+    world: Res<VoxelWorld>,
     menu_state: Res<State<MenuState>>,
     world_session: Option<Res<WorldSession>>,
     inspector: Res<InspectorInteraction>,
     game_mode: Res<GameMode>,
     mut selected: ResMut<SelectedVoxel>,
     mut hotbar: Option<ResMut<Hotbar>>,
-    mut player_inv: Option<ResMut<PlayerInventory>>,
     mut journal: Option<ResMut<JournalProgress>>,
     (mut mat_cache, mut meshes, mut materials): (
         ResMut<super::skin::MobMaterialCache>,
@@ -281,6 +281,7 @@ pub fn handle_player_mob_interaction(
         if let Some(t) = ray_aabb_distance(origin, dir, min, max)
             && t <= max_dist
             && best_hit.is_none_or(|(_, best_t)| t < best_t)
+            && has_voxel_los(&world, origin, origin + dir * t)
         {
             best_hit = Some((entity, t));
         }
@@ -309,7 +310,6 @@ pub fn handle_player_mob_interaction(
                     hb.slots[slot] = Some(milk_bucket);
                     hb.counts[slot] = 1;
                 }
-                let _ = &mut player_inv;
                 selected.0 = Some(milk_bucket);
             }
         }
@@ -344,7 +344,7 @@ pub fn handle_player_mob_interaction(
             let base_pos = tf.translation + Vec3::Y * 0.5;
             for &(drop_voxel, min_cnt, max_cnt) in spec.drops {
                 let range = max_cnt.saturating_sub(min_cnt) + 1;
-                let count = min_cnt + (ai.rng_state % range);
+                let count = min_cnt + (ai.next_rand_u32() % range);
                 for i in 0..count {
                     let offset = Vec3::new(((i as f32) - 0.5) * 0.25, 0.2, 0.0);
                     killed_drops.push((drop_voxel, base_pos + offset));
@@ -362,7 +362,9 @@ pub fn handle_player_mob_interaction(
                 MobDisposition::Neutral => {
                     ai.provoked_timer = 22.0;
                     ai.state = MobAiState::Chase;
-                    pack_alert_origin = Some(tf.translation);
+                    if mob.kind == MobKind::Animal(AnimalKind::Wolf) {
+                        pack_alert_origin = Some(tf.translation);
+                    }
                 }
                 MobDisposition::Hostile => {
                     ai.provoked_timer = 18.0;
@@ -395,6 +397,8 @@ pub fn handle_player_mob_interaction(
 
 /// Automatically unlocks nearby mobs in the player's Journal Bestiary when observed closely.
 pub fn discover_nearby_mobs_in_journal(
+    time: Res<Time>,
+    mut check_timer: Local<f32>,
     world_session: Option<Res<WorldSession>>,
     player_q: Query<&Transform, With<Player>>,
     mob_q: Query<(&Transform, &Mob), Without<Player>>,
@@ -403,6 +407,11 @@ pub fn discover_nearby_mobs_in_journal(
     if !world_session.as_ref().is_some_and(|s| s.is_active) {
         return;
     }
+    *check_timer += time.delta_secs();
+    if *check_timer < 0.5 {
+        return;
+    }
+    *check_timer = 0.0;
     let (Some(player_tf), Some(ref mut journal)) = (player_q.iter().next(), journal.as_deref_mut())
     else {
         return;

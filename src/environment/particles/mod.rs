@@ -26,3 +26,85 @@ pub use world_particles::{
 };
 
 pub(crate) use world_particles::smooth_in_out_alpha;
+
+use bevy::{
+    prelude::*,
+    render::mesh::{Indices, VertexAttributeValues},
+};
+
+pub(crate) struct ParticleMeshBuffers {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub colors: Vec<[f32; 4]>,
+    pub indices: Vec<u32>,
+}
+
+#[inline]
+fn take_f32x3_attr(mesh: &mut Mesh, attr: bevy::mesh::MeshVertexAttribute) -> Vec<[f32; 3]> {
+    match mesh.remove_attribute(attr) {
+        Some(VertexAttributeValues::Float32x3(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    }
+}
+
+pub(crate) fn take_particle_mesh_buffers(mesh: &mut Mesh) -> ParticleMeshBuffers {
+    let positions = take_f32x3_attr(mesh, Mesh::ATTRIBUTE_POSITION);
+    let normals = take_f32x3_attr(mesh, Mesh::ATTRIBUTE_NORMAL);
+    let uvs = match mesh.remove_attribute(Mesh::ATTRIBUTE_UV_0) {
+        Some(VertexAttributeValues::Float32x2(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let colors = match mesh.remove_attribute(Mesh::ATTRIBUTE_COLOR) {
+        Some(VertexAttributeValues::Float32x4(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let indices = match mesh.remove_indices() {
+        Some(Indices::U32(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    ParticleMeshBuffers {
+        positions,
+        normals,
+        uvs,
+        colors,
+        indices,
+    }
+}
+
+pub(crate) fn commit_particle_mesh_buffers(
+    mesh: &mut Mesh,
+    batch_vis: &mut Visibility,
+    mut bufs: ParticleMeshBuffers,
+) {
+    if bufs.positions.is_empty() {
+        if *batch_vis != Visibility::Hidden {
+            *batch_vis = Visibility::Hidden;
+        }
+        bufs.positions.extend_from_slice(&[[0.0, 0.0, 0.0]; 3]);
+        bufs.normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 3]);
+        bufs.uvs.extend_from_slice(&[[0.0, 0.0]; 3]);
+        bufs.colors.extend_from_slice(&[[0.0, 0.0, 0.0, 0.0]; 3]);
+        bufs.indices.extend_from_slice(&[0, 0, 0]);
+    } else if *batch_vis != Visibility::Visible {
+        *batch_vis = Visibility::Visible;
+    }
+
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, bufs.positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, bufs.normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, bufs.uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, bufs.colors);
+    mesh.insert_indices(Indices::U32(bufs.indices));
+}

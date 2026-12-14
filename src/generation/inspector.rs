@@ -70,7 +70,6 @@ pub fn terrain_inspector_ui(
                             "Climate: T: {:+.3} | H: {:+.3} | D: {:+.3}",
                             sample.temperature, sample.humidity, sample.depth
                         ));
-                        ui.label("Vegetation: Bypassed during terrain overhaul");
                     }
                     if let Some(ref status) = env_status {
                         ui.label(format!(
@@ -83,7 +82,18 @@ pub fn terrain_inspector_ui(
             egui::CollapsingHeader::new("Geography & Elevation")
                 .default_open(true)
                 .show(ui, |ui| {
-                    world_changed |= ui.add(egui::Slider::new(&mut generator.sea_level, 0..=24).text("Sea Level (voxels)")).changed();
+                    if ui
+                        .add(egui::Slider::new(&mut generator.sea_level, 0..=24).text("Sea Level (voxels)"))
+                        .changed()
+                    {
+                        generator.laboratory_map = std::sync::Arc::new(
+                            super::laboratory_map::LaboratoryWorldMap {
+                                sea_level: generator.sea_level,
+                                world_radius: generator.laboratory_map.world_radius,
+                            },
+                        );
+                        world_changed = true;
+                    }
                 });
 
             egui::CollapsingHeader::new("Strata & Minerals")
@@ -91,16 +101,6 @@ pub fn terrain_inspector_ui(
                 .show(ui, |ui| {
                     world_changed |= ui.add(egui::Slider::new(&mut generator.strata.mid_crust_y, -200..=0).text("Blackstone Level Y")).changed();
                     world_changed |= ui.add(egui::Slider::new(&mut generator.strata.deep_crust_y, -250..=-50).text("Deep Crust Y")).changed();
-                    world_changed |= ui.add(egui::Slider::new(&mut generator.strata.vein_frequency, 0.02..=0.20).text("Vein Freq")).changed();
-                });
-
-            egui::CollapsingHeader::new("Vegetation & Trees")
-                .default_open(true)
-                .show(ui, |ui| {
-                    world_changed |= ui.add(
-                        egui::Slider::new(&mut generator.tree_density, 0.0..=3.0)
-                            .text("Tree Density Multiplier"),
-                    ).changed();
                 });
 
             if world_changed {

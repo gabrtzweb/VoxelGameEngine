@@ -1,6 +1,8 @@
-use std::collections::{HashMap, HashSet};
-
-use bevy::{prelude::*, tasks::Task};
+use bevy::{
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+    tasks::Task,
+};
 
 use crate::{
     generation::{BiomeType, StrataGenerator, TerrainGenerator},
@@ -18,8 +20,8 @@ use crate::{
 
 use super::{loader::*, lod_scheduler::*, planner::*, unloader::*};
 
-pub const DEFAULT_RENDER_DISTANCE: i32 = 8;
-pub const DEFAULT_LOD_RENDER_DISTANCE: i32 = 8;
+pub const DEFAULT_RENDER_DISTANCE: i32 = 12;
+pub const DEFAULT_LOD_RENDER_DISTANCE: i32 = 52;
 pub const DEFAULT_SIMULATION_DISTANCE: i32 = 8;
 
 pub const WORLD_MIN_CHUNK_Y: i32 = -16;
@@ -155,6 +157,7 @@ pub fn handle_terrain_generator_reload(
     mut commands: Commands,
     mut queues: ResMut<ChunkStreamingQueues>,
     mut map_cache: Option<ResMut<crate::map::MapCache>>,
+    mut chunk_cache: Option<ResMut<crate::world::ChunkCache>>,
 ) {
     if generator.version == *last_version {
         return;
@@ -201,11 +204,14 @@ pub fn handle_terrain_generator_reload(
         remove_chunk_lights(&mut commands, coordinate, &mut light_registry);
     }
 
-    // 5. Purge world storage and recorded modifications
+    // 5. Purge world storage, caches, and recorded modifications
     world.clear();
     modifications.clear();
     if let Some(ref mut cache) = map_cache {
         cache.clear();
+    }
+    if let Some(ref mut cc) = chunk_cache {
+        cc.clear();
     }
 
     // 6. Clear streaming queues
@@ -216,11 +222,12 @@ pub fn handle_terrain_generator_reload(
     queues.lod_load.clear();
     queues.lod_unload.clear();
 
-    // 7. Reset player tracking so plan_chunk_streaming immediately queues full reload around player
+    // 7. Reset player tracking and height cache so plan_chunk_streaming queues full reload
     state.last_player_chunk = None;
     state.last_camera_fwd = None;
     state.desired_chunks.clear();
     state.desired_lod_columns.clear();
+    state.column_height_cache.clear();
 }
 
 pub fn neighbors(coordinate: IVec3) -> impl Iterator<Item = IVec3> {

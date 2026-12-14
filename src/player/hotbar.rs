@@ -1083,6 +1083,8 @@ fn update_hotbar_tooltip(
     time: Res<Time>,
     hotbar: Res<Hotbar>,
     keyboard: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    control_settings: Option<Res<crate::core::ControlSettings>>,
     mouse_scroll: Res<AccumulatedMouseScroll>,
     mut tooltip_state: ResMut<HotbarTooltipState>,
     mut tooltip_query: Query<
@@ -1129,10 +1131,19 @@ fn update_hotbar_tooltip(
         KeyCode::Digit9,
     ];
 
-    let explicit_key_press = digit_keys
+    let explicit_key_press = HOTBAR_INPUT_ACTIONS
         .get(active_slot)
-        .is_some_and(|k| keyboard.just_pressed(*k));
-    let explicit_scroll = !keyboard.pressed(KeyCode::KeyZ) && mouse_scroll.delta.y.abs() > 0.05;
+        .is_some_and(|&action| {
+            control_settings.as_ref().map_or_else(
+                || digit_keys.get(active_slot).is_some_and(|k| keyboard.just_pressed(*k)),
+                |c| c.is_action_just_pressed(action, &keyboard, &mouse),
+            )
+        });
+    let zoom_pressed = control_settings.as_ref().map_or_else(
+        || keyboard.pressed(KeyCode::KeyZ),
+        |c| c.is_action_pressed(crate::core::InputAction::Zoom, &keyboard, &mouse),
+    );
+    let explicit_scroll = !zoom_pressed && mouse_scroll.delta.y.abs() > 0.05;
     let slot_changed = active_slot != tooltip_state.last_slot;
     let voxel_changed = current_voxel != tooltip_state.last_voxel;
 
@@ -1160,10 +1171,18 @@ fn update_hotbar_tooltip(
     }
 
     if in_menu || tooltip_state.timer <= 0.0 {
-        *vis = Visibility::Hidden;
-        color.0 = Color::srgba(1.0, 1.0, 1.0, 0.0);
+        if *vis != Visibility::Hidden {
+            *vis = Visibility::Hidden;
+        }
+        let zero = Color::srgba(1.0, 1.0, 1.0, 0.0);
+        if color.0 != zero {
+            color.0 = zero;
+        }
         if let Some(ref mut s) = shadow {
-            s.color = Color::srgba(0.0, 0.0, 0.0, 0.0);
+            let shadow_zero = Color::srgba(0.0, 0.0, 0.0, 0.0);
+            if s.color != shadow_zero {
+                s.color = shadow_zero;
+            }
         }
     } else {
         let alpha = if tooltip_state.timer > TOOLTIP_FADE_SECS {
@@ -1172,11 +1191,19 @@ fn update_hotbar_tooltip(
             (tooltip_state.timer / TOOLTIP_FADE_SECS).clamp(0.0, 1.0)
         };
 
-        color.0 = Color::srgba(1.0, 1.0, 1.0, alpha);
-        if let Some(ref mut s) = shadow {
-            s.color = Color::srgba(0.0, 0.0, 0.0, 0.85 * alpha);
+        let next_col = Color::srgba(1.0, 1.0, 1.0, alpha);
+        if color.0 != next_col {
+            color.0 = next_col;
         }
-        *vis = Visibility::Inherited;
+        if let Some(ref mut s) = shadow {
+            let next_shadow = Color::srgba(0.0, 0.0, 0.0, 0.85 * alpha);
+            if s.color != next_shadow {
+                s.color = next_shadow;
+            }
+        }
+        if *vis != Visibility::Inherited {
+            *vis = Visibility::Inherited;
+        }
     }
 }
 

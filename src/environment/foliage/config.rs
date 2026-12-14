@@ -1,26 +1,12 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default, Reflect)]
-pub enum GrassStyle {
-    #[default]
-    #[serde(alias = "tapered", alias = "Tapered")]
-    Segmented,
-}
-
-impl GrassStyle {
-    pub const fn name(&self) -> &'static str {
-        "Segmented"
-    }
-}
-
 /// Runtime configuration knobs for procedural voxel foliage.
 #[derive(Resource, Reflect, Clone, Debug, Serialize, Deserialize)]
 #[reflect(Resource)]
 pub struct GrassConfig {
     pub enabled: bool,
     pub blades_per_block: u32,
-    pub grass_style: GrassStyle,
     pub blade_height: f32,
     pub height_variation: f32,
     pub blade_width: f32,
@@ -44,7 +30,6 @@ impl Default for GrassConfig {
         Self {
             enabled: true,
             blades_per_block: 64,
-            grass_style: GrassStyle::Segmented,
             blade_height: 0.30,
             height_variation: 1.35,
             blade_width: 0.95,

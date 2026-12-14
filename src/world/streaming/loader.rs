@@ -19,13 +19,68 @@ use crate::{
     },
 };
 
+#[allow(clippy::too_many_arguments)]
+fn finalize_generated_chunk(
+    commands: &mut Commands,
+    coordinate: IVec3,
+    mut chunk: std::sync::Arc<crate::world::chunk::Chunk>,
+    state: &ChunkStreamingState,
+    modifications: &WorldModificationStore,
+    world: &mut VoxelWorld,
+    queues: &mut ChunkStreamingQueues,
+    light_registry: &mut VoxelLightRegistry,
+    map_cache: Option<&mut crate::map::MapCache>,
+) {
+    if !state.desired_chunks.contains(&coordinate) {
+        return;
+    }
+
+    if modifications.has_modifications(coordinate) {
+        modifications.apply_to_chunk(coordinate, std::sync::Arc::make_mut(&mut chunk));
+    }
+    let is_empty = chunk.is_empty();
+    world.insert_chunk_arc(coordinate, chunk);
+
+    if is_empty {
+        return;
+    }
+
+    if let Some(cache) = map_cache
+        && coordinate.y >= -8
+        && coordinate.y <= 14
+    {
+        cache.mark_dirty(IVec2::new(coordinate.x, coordinate.z));
+    }
+
+    sync_chunk_lights(commands, world, coordinate, light_registry);
+
+    queues.enqueue_remesh(coordinate);
+
+    for neighbor in neighbors(coordinate) {
+        if let Some(neighbor_chunk) = world.get_chunk(neighbor)
+            && !neighbor_chunk.is_empty()
+        {
+            queues.enqueue_remesh(neighbor);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn start_generation_tasks(
     mut commands: Commands,
     terrain_generator: Res<TerrainGenerator>,
     active_tasks: Query<&ChunkGenerationTask>,
-    mut queues: ResMut<ChunkStreamingQueues>,
-    mut chunk_cache: Option<ResMut<crate::world::ChunkCache>>,
+    (mut queues, mut chunk_cache, state, modifications, mut world, mut light_registry, mut map_cache): (
+        ResMut<ChunkStreamingQueues>,
+        Option<ResMut<crate::world::ChunkCache>>,
+        Res<ChunkStreamingState>,
+        Res<WorldModificationStore>,
+        ResMut<VoxelWorld>,
+        ResMut<VoxelLightRegistry>,
+        Option<ResMut<crate::map::MapCache>>,
+    ),
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    mut cached_gen: Local<Option<(u32, std::sync::Arc<TerrainGenerator>)>>,
 ) {
     let is_loading = menu_state.is_some_and(|s| *s.get() == crate::menu::MenuState::Loading);
     let max_in_flight = if is_loading {
@@ -45,11 +100,22 @@ pub fn start_generation_tasks(
         return;
     }
 
+    let gen_arc = if let Some((ver, ref arc)) = *cached_gen
+        && ver == terrain_generator.version
+    {
+        arc.clone()
+    } else {
+        let arc = std::sync::Arc::new(terrain_generator.clone());
+        *cached_gen = Some((terrain_generator.version, arc.clone()));
+        arc
+    };
+
     let available_slots = max_in_flight - active_count;
     let tasks_to_start = available_slots.min(max_started);
     let pool = AsyncComputeTaskPool::get();
+    let mut started = 0;
 
-    for _ in 0..tasks_to_start {
+    while started < tasks_to_start {
         let Some(coordinate) = queues.load.pop_front() else {
             break;
         };
@@ -57,17 +123,21 @@ pub fn start_generation_tasks(
         if let Some(ref mut cache) = chunk_cache
             && let Some(cached_chunk_arc) = cache.take(&coordinate)
         {
-            let task = pool.spawn(async move {
-                GeneratedChunk {
-                    coordinate,
-                    chunk: cached_chunk_arc,
-                }
-            });
-            commands.spawn(ChunkGenerationTask { coordinate, task });
+            finalize_generated_chunk(
+                &mut commands,
+                coordinate,
+                cached_chunk_arc,
+                &state,
+                &modifications,
+                &mut world,
+                &mut queues,
+                &mut light_registry,
+                map_cache.as_deref_mut(),
+            );
             continue;
         }
 
-        let generator = terrain_generator.clone();
+        let generator = gen_arc.clone();
 
         let task = pool.spawn(async move {
             let chunk = std::sync::Arc::new(generator.generate_chunk(coordinate));
@@ -75,9 +145,11 @@ pub fn start_generation_tasks(
         });
 
         commands.spawn(ChunkGenerationTask { coordinate, task });
+        started += 1;
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn collect_generation_tasks(
     mut commands: Commands,
     mut tasks: Query<(Entity, &mut ChunkGenerationTask)>,
@@ -97,52 +169,23 @@ pub fn collect_generation_tasks(
         if collected >= max_collect {
             break;
         }
-        let Some(mut generated) = check_ready(&mut generation_task.task) else {
+        let Some(generated) = check_ready(&mut generation_task.task) else {
             continue;
         };
 
         collected += 1;
         commands.entity(entity).despawn();
 
-        if !state.desired_chunks.contains(&generated.coordinate) {
-            continue;
-        }
-
-        if modifications.has_modifications(generated.coordinate) {
-            modifications.apply_to_chunk(
-                generated.coordinate,
-                std::sync::Arc::make_mut(&mut generated.chunk),
-            );
-        }
-        let is_empty = generated.chunk.is_empty();
-        world.insert_chunk_arc(generated.coordinate, generated.chunk);
-
-        if is_empty {
-            continue;
-        }
-
-        if let Some(ref mut cache) = map_cache
-            && generated.coordinate.y >= -8
-            && generated.coordinate.y <= 14
-        {
-            cache.mark_dirty(IVec2::new(generated.coordinate.x, generated.coordinate.z));
-        }
-
-        sync_chunk_lights(
+        finalize_generated_chunk(
             &mut commands,
-            &world,
             generated.coordinate,
+            generated.chunk,
+            &state,
+            &modifications,
+            &mut world,
+            &mut queues,
             &mut light_registry,
+            map_cache.as_deref_mut(),
         );
-
-        queues.enqueue_remesh(generated.coordinate);
-
-        for neighbor in neighbors(generated.coordinate) {
-            if let Some(neighbor_chunk) = world.get_chunk(neighbor)
-                && !neighbor_chunk.is_empty()
-            {
-                queues.enqueue_remesh(neighbor);
-            }
-        }
     }
 }

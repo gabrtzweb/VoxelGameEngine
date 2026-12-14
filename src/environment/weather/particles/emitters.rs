@@ -1,11 +1,11 @@
-use bevy::prelude::*;
+use bevy::{platform::collections::HashMap, prelude::*};
 
 use super::buffer::{
     ParticleFadeMode, ParticleRotationMode, WeatherParticleKind, WeatherParticlePool,
 };
 use crate::{
     environment::weather::{state::WeatherManager, wind::WindState},
-    generation::{TerrainGenerator, biome::BiomeType},
+    generation::biome::BiomeType,
     player::{Player, PlayerCamera, PlayerMotion},
     world::{Voxel, storage::VoxelWorld},
 };
@@ -66,11 +66,30 @@ pub fn find_column_surface_y(
 ) -> Option<i32> {
     for y in (min_y..=start_y).rev() {
         if let Some(voxel) = voxel_world.get_voxel(IVec3::new(wx, y, wz))
-            && voxel != Voxel::Air && !voxel.is_empty() {
-                return Some(y);
-            }
+            && voxel != Voxel::Air
+            && !voxel.is_empty()
+        {
+            return Some(y);
+        }
     }
     None
+}
+
+#[inline]
+fn find_column_surface_y_cached(
+    voxel_world: &VoxelWorld,
+    cache: &mut HashMap<(i32, i32), Option<i32>>,
+    wx: i32,
+    wz: i32,
+    start_y: i32,
+    min_y: i32,
+) -> Option<i32> {
+    if let Some(&hit) = cache.get(&(wx, wz)) {
+        return hit;
+    }
+    let hit = find_column_surface_y(voxel_world, wx, wz, start_y, min_y);
+    cache.insert((wx, wz), hit);
+    hit
 }
 
 /// Emits atmospheric sky particles (rain, snow, dust) and surface phenomena (ripples, splatters, mist, streaks).
@@ -81,11 +100,13 @@ pub fn emit_weather_particles(
     voxel_world: Res<VoxelWorld>,
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     player_query: Query<&PlayerMotion, With<Player>>,
-    terrain_generator: Option<Res<TerrainGenerator>>,
+    env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
     mut pool: ResMut<WeatherParticlePool>,
     mut rng: ResMut<WeatherRng>,
+    mut column_cache: Local<HashMap<(i32, i32), Option<i32>>>,
 ) {
-    let dt = time.delta_secs();
+    let dt = time.delta_secs().min(0.1);
+    let rate_scale = (dt * 60.0).clamp(0.1, 2.5);
     let current_wind = wind.as_ref().map_or(Vec3::ZERO, |w| w.current_wind);
 
     // 1. Advance physics of all existing particles in DOD ring buffer
@@ -95,13 +116,27 @@ pub fn emit_weather_particles(
         return;
     };
 
-    // Early-return during clear, calm weather to avoid per-frame terrain/biome noise sampling
+    let is_env_misty = env_status.as_ref().is_some_and(|s| {
+        matches!(
+            s.current_biome,
+            BiomeType::WillowMarsh
+                | BiomeType::MangroveSwamp
+                | BiomeType::Mudflats
+                | BiomeType::MistyWoods
+                | BiomeType::AlpinePeaks
+                | BiomeType::Rainforest
+                | BiomeType::Taiga
+        )
+    });
+
+    // Early-return during clear, calm non-misty weather to avoid unnecessary sampling
     if w.rain_intensity <= 0.01
         && w.snow_intensity <= 0.01
         && w.dust_intensity <= 0.01
         && w.thunder_intensity <= 0.01
         && w.after_weather_timer <= 0.01
         && current_wind.length_squared() <= 16.0
+        && !is_env_misty
     {
         return;
     }
@@ -128,26 +163,24 @@ pub fn emit_weather_particles(
     let player_vel = player_query.single().map_or(Vec3::ZERO, |m| m.velocity);
     let lead_pos = cam_pos + player_vel * 0.35;
 
-    // Sample local biome climate for water tint & arid effects
-    let (biome_type, _water_color) = if let Some(ref generator) = terrain_generator {
-        let sample = generator.sample_column(lead_pos.x.floor() as i32, lead_pos.z.floor() as i32);
-        (sample.biome, sample.biome.water_color())
-    } else {
-        (BiomeType::default(), [0.80, 0.90, 1.0, 0.65])
-    };
+    // Use already-cached player environment biome rather than re-running terrain noise per frame
+    let biome_type = env_status
+        .as_ref()
+        .map_or(BiomeType::default(), |s| s.current_biome);
+    column_cache.clear();
 
     // User requirement: Weather is universal across biomes (Rain is rain, Snow is snow anywhere)
     let effective_rain = w.rain_intensity;
     let effective_snow = w.snow_intensity;
 
-    let scan_start_y = (cam_pos.y + 36.0).floor() as i32;
-    let scan_min_y = (cam_pos.y - 24.0).floor() as i32;
+    let scan_start_y = (cam_pos.y + 24.0).floor() as i32;
+    let scan_min_y = (cam_pos.y - 12.0).floor() as i32;
 
     // -------------------------------------------------------------
     // 2. Sky FX: Rain / Heavy Rain
     // -------------------------------------------------------------
     if effective_rain > 0.02 {
-        let spawn_count = (effective_rain * 42.0).round() as usize;
+        let spawn_count = (effective_rain * 42.0 * rate_scale).round() as usize;
         let is_heavy = w.thunder_intensity > 0.20 || effective_rain > 0.70;
 
         for _ in 0..spawn_count {
@@ -160,9 +193,14 @@ pub fn emit_weather_particles(
             let candidate_y = lead_pos.y + offset_y;
 
             // Roof / ceiling occlusion: find highest non-air block in this column
-            let (spawn_y, kill_y) = if let Some(roof_block_y) =
-                find_column_surface_y(&voxel_world, wx, wz, scan_start_y, scan_min_y)
-            {
+            let (spawn_y, kill_y) = if let Some(roof_block_y) = find_column_surface_y_cached(
+                &voxel_world,
+                &mut column_cache,
+                wx,
+                wz,
+                scan_start_y,
+                scan_min_y,
+            ) {
                 let roof_top_y = roof_block_y as f32 + 1.0;
                 // If candidate is inside or under the roof / shelter, DO NOT SPAWN!
                 if candidate_y <= roof_top_y + 0.1 {
@@ -214,7 +252,7 @@ pub fn emit_weather_particles(
     // 3. Sky FX: Snow / Blizzard
     // -------------------------------------------------------------
     if effective_snow > 0.02 {
-        let spawn_count = (effective_snow * 36.0).round() as usize;
+        let spawn_count = (effective_snow * 36.0 * rate_scale).round() as usize;
 
         for _ in 0..spawn_count {
             let offset_x = rng.next_triangle(18.0);
@@ -226,9 +264,14 @@ pub fn emit_weather_particles(
             let candidate_y = lead_pos.y + offset_y;
 
             // Roof / ceiling occlusion for snowflakes
-            let (spawn_y, kill_y) = if let Some(roof_block_y) =
-                find_column_surface_y(&voxel_world, wx, wz, scan_start_y, scan_min_y)
-            {
+            let (spawn_y, kill_y) = if let Some(roof_block_y) = find_column_surface_y_cached(
+                &voxel_world,
+                &mut column_cache,
+                wx,
+                wz,
+                scan_start_y,
+                scan_min_y,
+            ) {
                 let roof_top_y = roof_block_y as f32 + 1.0;
                 if candidate_y <= roof_top_y + 0.1 {
                     continue;
@@ -271,7 +314,7 @@ pub fn emit_weather_particles(
 
         // Dedicated swirling Blizzard gusts during heavier snowfall
         if effective_snow > 0.35 {
-            let gust_count = ((effective_snow - 0.30) * 6.0).round() as usize;
+            let gust_count = ((effective_snow - 0.30) * 6.0 * rate_scale).round() as usize;
             for _ in 0..gust_count {
                 let ox = rng.next_triangle(22.0);
                 let oz = rng.next_triangle(22.0);
@@ -279,9 +322,14 @@ pub fn emit_weather_particles(
                 let wx = (lead_pos.x + ox).floor() as i32;
                 let wz = (lead_pos.z + oz).floor() as i32;
                 let cy = lead_pos.y + oy;
-                if let Some(roof_y) =
-                    find_column_surface_y(&voxel_world, wx, wz, scan_start_y, scan_min_y)
-                    && cy <= roof_y as f32 + 1.0
+                if let Some(roof_y) = find_column_surface_y_cached(
+                    &voxel_world,
+                    &mut column_cache,
+                    wx,
+                    wz,
+                    scan_start_y,
+                    scan_min_y,
+                ) && cy <= roof_y as f32 + 1.0
                 {
                     continue;
                 }
@@ -332,7 +380,7 @@ pub fn emit_weather_particles(
     };
 
     if effective_dust > 0.02 {
-        let spawn_count = (effective_dust * 6.0).round() as usize;
+        let spawn_count = (effective_dust * 6.0 * rate_scale).round() as usize;
 
         for _ in 0..spawn_count {
             let offset_x = rng.next_triangle(24.0);
@@ -343,9 +391,14 @@ pub fn emit_weather_particles(
             let wz = (lead_pos.z + offset_z).floor() as i32;
             let candidate_y = lead_pos.y + offset_y;
 
-            if let Some(roof_block_y) =
-                find_column_surface_y(&voxel_world, wx, wz, scan_start_y, scan_min_y)
-                && candidate_y <= roof_block_y as f32 + 1.0 {
+            if let Some(roof_block_y) = find_column_surface_y_cached(
+                &voxel_world,
+                &mut column_cache,
+                wx,
+                wz,
+                scan_start_y,
+                scan_min_y,
+            ) && candidate_y <= roof_block_y as f32 + 1.0 {
                     continue;
                 }
 
@@ -410,7 +463,7 @@ pub fn emit_weather_particles(
     // 5. Surface FX: Water Ripples, Ground Splatters & Thermal Steam
     // -------------------------------------------------------------
     if effective_rain > 0.05 {
-        let sample_attempts = (effective_rain * 15.0).round() as usize;
+        let sample_attempts = (effective_rain * 15.0 * rate_scale).round() as usize;
 
         for _ in 0..sample_attempts {
             let rx = rng.next_triangle(16.0);
@@ -503,7 +556,7 @@ pub fn emit_weather_particles(
     // 6. Surface FX: Vertical Wall Streaks (`streak`) on Impermeable/Solid Faces
     // -------------------------------------------------------------
     if effective_rain > 0.15 {
-        let streak_samples = (effective_rain * 7.0).round() as usize;
+        let streak_samples = (effective_rain * 7.0 * rate_scale).round() as usize;
 
         for _ in 0..streak_samples {
             let rx = rng.next_triangle(12.0);
@@ -583,7 +636,7 @@ pub fn emit_weather_particles(
     // 7. Surface FX: Arid Skittering Sand / Ground Dust
     // -------------------------------------------------------------
     if effective_dust > 0.08 || (is_arid && current_wind.length() > 4.0) {
-        let dust_samples = (effective_dust.max(0.3) * 6.0).round() as usize;
+        let dust_samples = (effective_dust.max(0.3) * 6.0 * rate_scale).round() as usize;
 
         for _ in 0..dust_samples {
             let rx = rng.next_triangle(18.0);

@@ -167,7 +167,7 @@ fn handle_debug_hud_input(
             && cfg.fps_hud_mode != settings.mode
         {
             cfg.fps_hud_mode = settings.mode;
-            let _ = cfg.save();
+            cfg.save_debounced();
         }
     }
 }
@@ -203,9 +203,10 @@ fn update_dev_stats(
         ),
         With<DevStatsText>,
     >,
-    (mut update_timer, mut last_mode, mut fps_history): (
+    (mut update_timer, mut last_mode, mut fps_history, mut sorted_scratch): (
         Local<f32>,
         Local<Option<DebugHudMode>>,
+        Local<std::collections::VecDeque<f32>>,
         Local<Vec<f32>>,
     ),
 ) {
@@ -231,9 +232,9 @@ fn update_dev_stats(
 
     let dt = time.delta_secs();
     if dt > 0.0001 {
-        fps_history.push(dt);
+        fps_history.push_back(dt);
         if fps_history.len() > 120 {
-            fps_history.remove(0);
+            fps_history.pop_front();
         }
     }
 
@@ -254,12 +255,14 @@ fn update_dev_stats(
         .unwrap_or(0.0);
 
     let (min_fps, max_fps, low_1pct) = if !fps_history.is_empty() {
-        let mut sorted = fps_history.clone();
-        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let max_f = 1.0 / sorted[0].max(0.0001);
-        let min_f = 1.0 / sorted[sorted.len() - 1].max(0.0001);
-        let p99_idx = ((sorted.len() as f32 * 0.99).floor() as usize).min(sorted.len() - 1);
-        let low_1p = 1.0 / sorted[p99_idx].max(0.0001);
+        sorted_scratch.clear();
+        sorted_scratch.extend(fps_history.iter().copied());
+        sorted_scratch.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let max_f = 1.0 / sorted_scratch[0].max(0.0001);
+        let min_f = 1.0 / sorted_scratch[sorted_scratch.len() - 1].max(0.0001);
+        let p99_idx =
+            ((sorted_scratch.len() as f32 * 0.99).floor() as usize).min(sorted_scratch.len() - 1);
+        let low_1p = 1.0 / sorted_scratch[p99_idx].max(0.0001);
         (min_f, max_f, low_1p)
     } else {
         (fps as f32, fps as f32, fps as f32)
@@ -277,25 +280,25 @@ fn update_dev_stats(
         "None".to_string()
     };
 
+    if mode_changed {
+        let bg_alpha = match mode {
+            DebugHudMode::Extended => 0.86,
+            _ => 0.78,
+        };
+        *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, bg_alpha));
+        *border_color = BorderColor {
+            left: Color::srgba(0.62, 0.12, 0.16, 0.90),
+            right: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            top: Color::srgba(0.48, 0.46, 0.54, 0.55),
+            bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
+        };
+    }
+
     match mode {
         DebugHudMode::FpsOnly => {
-            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.78));
-            *border_color = BorderColor {
-                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
-                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
-            };
             text.0 = format!("FPS: {fps:.0} ({frame_time:.2} ms)");
         }
         DebugHudMode::Minimal => {
-            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.78));
-            *border_color = BorderColor {
-                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
-                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
-            };
 
             let loaded_chunks = world.iter_chunks().count();
             let mesh_vertices = chunk_meshes.total_vertices();
@@ -328,14 +331,6 @@ fn update_dev_stats(
             );
         }
         DebugHudMode::Extended => {
-            *bg_color = BackgroundColor(Color::srgba(0.045, 0.04, 0.065, 0.86));
-            *border_color = BorderColor {
-                left: Color::srgba(0.62, 0.12, 0.16, 0.90),
-                right: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                top: Color::srgba(0.48, 0.46, 0.54, 0.55),
-                bottom: Color::srgba(0.48, 0.46, 0.54, 0.55),
-            };
-
             let loaded_chunks = world.iter_chunks().count();
             let meshed_chunks = chunk_meshes.len();
             let mesh_vertices = chunk_meshes.total_vertices();

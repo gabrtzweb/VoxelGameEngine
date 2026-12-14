@@ -9,7 +9,6 @@ use bevy::{
 };
 
 use crate::{
-    generation::TerrainGenerator,
     menu::{MenuState, theme::palette},
     player::{Player, PlayerCamera},
     world::{VOXEL_SIZE, Voxel},
@@ -71,9 +70,8 @@ impl Plugin for MinimapPlugin {
         app.add_systems(Startup, setup_minimap).add_systems(
             Update,
             (
-                sync_minimap_terrain,
-                sync_minimap_marker,
-                update_minimap_ui,
+                (sync_minimap_terrain, sync_minimap_marker, update_minimap_ui)
+                    .run_if(in_state(crate::menu::MenuState::None)),
                 manage_minimap_visibility,
             ),
         );
@@ -637,7 +635,7 @@ fn update_minimap_ui(
         >,
     ),
     resources: (
-        Option<Res<TerrainGenerator>>,
+        Option<Res<crate::player::PlayerEnvironmentStatus>>,
         Option<Res<crate::environment::EnvironmentState>>,
         Option<Res<crate::environment::weather::WeatherManager>>,
         Option<Res<crate::core::Localization>>,
@@ -648,6 +646,12 @@ fn update_minimap_ui(
         Option<&'static str>,
         Option<&'static str>,
     )>,
+    mut last_texts: Local<(
+        Option<IVec3>,
+        Option<(crate::generation::BiomeType, crate::core::Locale)>,
+        Option<(crate::environment::weather::WeatherType, crate::core::Locale)>,
+        Option<(u32, u32, u32, crate::environment::time::Season, crate::core::Locale)>,
+    )>,
 ) {
     let Ok(player_transform) = player_query.single() else {
         return;
@@ -655,33 +659,35 @@ fn update_minimap_ui(
 
     let (mut coords_query, mut biome_query, mut weather_query, mut time_query) = texts;
     let (mut biome_icon_q, mut weather_icon_q, mut time_icon_q) = icons;
-    let (terrain_generator, environment, weather, loc, asset_server) = resources;
+    let (env_status, environment, weather, loc, asset_server) = resources;
+    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
 
     let p = player_transform.translation;
     let vx = (p.x / VOXEL_SIZE).floor() as i32;
     let vy = (p.y / VOXEL_SIZE + 0.05).floor() as i32;
     let vz = (p.z / VOXEL_SIZE).floor() as i32;
+    let voxel_pos = IVec3::new(vx, vy, vz);
 
-    let coords_str = format!("XYZ: {vx}, {vy}, {vz}");
-    for mut text in &mut coords_query {
-        if **text != coords_str {
-            **text = coords_str.clone();
+    if last_texts.0 != Some(voxel_pos) {
+        last_texts.0 = Some(voxel_pos);
+        let coords_str = format!("XYZ: {vx}, {vy}, {vz}");
+        for mut text in &mut coords_query {
+            if **text != coords_str {
+                **text = coords_str.clone();
+            }
         }
     }
 
-    let biome = if let Some(ref generator) = terrain_generator {
-        generator.sample_column(vx, vz).biome
-    } else {
-        crate::generation::BiomeType::Grasslands
-    };
-    let biome_str = if let Some(ref l) = loc {
-        l.t(biome.translation_key()).to_string()
-    } else {
-        biome.name().to_string()
-    };
-    for mut text in &mut biome_query {
-        if **text != biome_str {
-            **text = biome_str.clone();
+    let biome = env_status.map_or(crate::generation::BiomeType::Grasslands, |s| s.current_biome);
+    if last_texts.1 != Some((biome, locale_key)) {
+        last_texts.1 = Some((biome, locale_key));
+        let biome_str = loc
+            .as_deref()
+            .map_or_else(|| biome.name(), |l| l.t(biome.translation_key()));
+        for mut text in &mut biome_query {
+            if **text != biome_str {
+                **text = biome_str.to_string();
+            }
         }
     }
     let biome_icon_path = biome.icon_asset_path();
@@ -693,53 +699,55 @@ fn update_minimap_ui(
         }
     }
 
-    let (weather_name, weather_key, weather_icon_path) = if let Some(ref w) = weather {
-        let (key, icon_p) = match w.target {
-            crate::environment::weather::WeatherType::Clear => (
-                "weather.clear_sky",
-                "textures/interfaces/icons/weather_clear.png",
-            ),
-            crate::environment::weather::WeatherType::Rain => (
-                "weather.rain",
-                "textures/interfaces/icons/weather_raining.png",
-            ),
-            crate::environment::weather::WeatherType::HeavyRain => (
-                "weather.heavy_rain",
-                "textures/interfaces/icons/weather_heavy_rain.png",
-            ),
-            crate::environment::weather::WeatherType::Thunderstorm => (
-                "weather.thunderstorm",
-                "textures/interfaces/icons/weather_thunder.png",
-            ),
-            crate::environment::weather::WeatherType::Snow => (
-                "weather.snow",
-                "textures/interfaces/icons/weather_snow.png",
-            ),
-            crate::environment::weather::WeatherType::Blizzard => (
-                "weather.blizzard",
-                "textures/interfaces/icons/weather_blizzard.png",
-            ),
-            crate::environment::weather::WeatherType::DustStorm => (
-                "weather.dust_storm",
-                "textures/interfaces/icons/weather_dust_storm.png",
-            ),
-        };
-        (w.target.name(), key, icon_p)
-    } else {
-        (
+    let weather_type = weather
+        .as_ref()
+        .map_or(crate::environment::weather::WeatherType::Clear, |w| w.target);
+    let (weather_name, weather_key, weather_icon_path) = match weather_type {
+        crate::environment::weather::WeatherType::Clear => (
             "Clear Sky",
             "weather.clear_sky",
             "textures/interfaces/icons/weather_clear.png",
-        )
+        ),
+        crate::environment::weather::WeatherType::Rain => (
+            "Rain",
+            "weather.rain",
+            "textures/interfaces/icons/weather_raining.png",
+        ),
+        crate::environment::weather::WeatherType::HeavyRain => (
+            "Heavy Rain",
+            "weather.heavy_rain",
+            "textures/interfaces/icons/weather_heavy_rain.png",
+        ),
+        crate::environment::weather::WeatherType::Thunderstorm => (
+            "Thunderstorm",
+            "weather.thunderstorm",
+            "textures/interfaces/icons/weather_thunder.png",
+        ),
+        crate::environment::weather::WeatherType::Snow => (
+            "Snow",
+            "weather.snow",
+            "textures/interfaces/icons/weather_snow.png",
+        ),
+        crate::environment::weather::WeatherType::Blizzard => (
+            "Blizzard",
+            "weather.blizzard",
+            "textures/interfaces/icons/weather_blizzard.png",
+        ),
+        crate::environment::weather::WeatherType::DustStorm => (
+            "Dust Storm",
+            "weather.dust_storm",
+            "textures/interfaces/icons/weather_dust_storm.png",
+        ),
     };
-    let weather_str = if let Some(ref l) = loc {
-        l.t(weather_key).to_string()
-    } else {
-        weather_name.to_string()
-    };
-    for mut text in &mut weather_query {
-        if **text != weather_str {
-            **text = weather_str.clone();
+    if last_texts.2 != Some((weather_type, locale_key)) {
+        last_texts.2 = Some((weather_type, locale_key));
+        let weather_str = loc
+            .as_deref()
+            .map_or(weather_name, |l| l.t(weather_key));
+        for mut text in &mut weather_query {
+            if **text != weather_str {
+                **text = weather_str.to_string();
+            }
         }
     }
     if last_icons.1 != Some(weather_icon_path) {
@@ -750,42 +758,36 @@ fn update_minimap_ui(
         }
     }
 
-    let (day, h, time_str, season_key, season_name) = if let Some(ref env) = environment {
+    let (day, h, m, season) = if let Some(ref env) = environment {
         let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
         let h = hours.floor() as u32;
         let m = ((hours - hours.floor()) * 60.0).floor() as u32;
-        let key = match env.season() {
+        (env.day_of_season(), h, m, env.season())
+    } else {
+        (1, 6, 0, crate::environment::time::Season::Spring)
+    };
+
+    if last_texts.3 != Some((day, h, m, season, locale_key)) {
+        last_texts.3 = Some((day, h, m, season, locale_key));
+        let season_key = match season {
             crate::environment::time::Season::Spring => "season.spring",
             crate::environment::time::Season::Summer => "season.summer",
             crate::environment::time::Season::Autumn => "season.autumn",
             crate::environment::time::Season::Winter => "season.winter",
         };
-        (
-            env.day_of_season(),
-            h,
-            format!("{h:02}:{m:02}"),
-            key,
-            env.season().name().to_string(),
-        )
-    } else {
-        (1, 6, "06:00".to_string(), "season.spring", "Spring".to_string())
-    };
-
-    let season_display = loc
-        .as_ref()
-        .map_or_else(|| season_name.clone(), |l| l.t(season_key).to_string());
-    let day_word = if loc
-        .as_ref()
-        .is_some_and(|l| l.active_locale.code().starts_with("pt"))
-    {
-        "Dia"
-    } else {
-        "Day"
-    };
-    let time_full_str = format!("{time_str} - {day_word} {day}, {season_display}");
-    for mut text in &mut time_query {
-        if **text != time_full_str {
-            **text = time_full_str.clone();
+        let season_display = loc
+            .as_deref()
+            .map_or_else(|| season.name(), |l| l.t(season_key));
+        let day_word = if locale_key.code().starts_with("pt") {
+            "Dia"
+        } else {
+            "Day"
+        };
+        let time_full_str = format!("{h:02}:{m:02} - {day_word} {day}, {season_display}");
+        for mut text in &mut time_query {
+            if **text != time_full_str {
+                **text = time_full_str.clone();
+            }
         }
     }
     let time_icon_path = match h {

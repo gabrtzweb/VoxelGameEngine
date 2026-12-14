@@ -142,6 +142,8 @@ fn dust_color_for_voxel(v: Voxel) -> [f32; 3] {
 
 fn update_player_footstep_audio(
     time: Res<Time>,
+    world_session: Option<Res<crate::world::WorldSession>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
     world_res: Option<Res<VoxelWorld>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
@@ -151,17 +153,21 @@ fn update_player_footstep_audio(
     mut particle_bursts: Option<ResMut<WorldParticleBurstQueue>>,
     mut commands: Commands,
 ) {
+    let dt = time.delta_secs();
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+        || dt <= 0.0
+    {
+        return;
+    }
     let Ok((transform, motion)) = player_query.single() else {
         return;
     };
     let Some(world) = world_res else {
         return;
     };
-
-    let dt = time.delta_secs();
-    if dt <= 0.0 {
-        return;
-    }
 
     let noise_mult = selected_subrace
         .as_ref()

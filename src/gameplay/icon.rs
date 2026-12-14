@@ -43,6 +43,9 @@ pub fn update_animated_block_icons(
     mut animated_icons: ResMut<AnimatedBlockIcons>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    if time.delta_secs() <= 0.0 {
+        return;
+    }
     animated_icons.timer.tick(time.delta());
     if !animated_icons.timer.just_finished() {
         return;
@@ -71,7 +74,9 @@ pub fn setup_block_icons(
     mut block_icons: ResMut<BlockIcons>,
     mut animated_icons: ResMut<AnimatedBlockIcons>,
 ) {
-    let null_raw = load_raw_16x16_by_name("null_block", "null_block", [255, 0, 255, 255]);
+    let mut png_cache: HashMap<String, Option<image::RgbaImage>> = HashMap::new();
+    let null_raw =
+        load_raw_16x16_by_name("null_block", "null_block", [255, 0, 255, 255], &mut png_cache);
     let null_icon = render_isometric_block_icon_multi(
         &null_raw,
         &null_raw,
@@ -79,17 +84,15 @@ pub fn setup_block_icons(
         [1.0, 1.0, 1.0, 1.0],
         [1.0, 1.0, 1.0, 1.0],
     );
-    let mut fallback_image = Some(images.add(null_icon));
+    let fallback_image = images.add(null_icon);
     for &voxel in &Voxel::ALL {
         if voxel.is_empty() || voxel == Voxel::Occupied || voxel == Voxel::WaterOccupied {
             continue;
         }
         // Dedicated 2D item icon texture override (e.g. for torches and handheld items)
         if let Some(item_path) = voxel_item_texture_path(voxel)
-            && Path::new(item_path).exists()
-            && let Ok(img) = image::open(item_path)
+            && let Some(rgba) = open_cached_rgba(&mut png_cache, item_path).cloned()
         {
-            let rgba = img.into_rgba8();
             let (src_w, src_h) = rgba.dimensions();
             if src_h > src_w && src_h % src_w == 0 {
                 let frame_count = (src_h / src_w) as usize;
@@ -100,11 +103,8 @@ pub fn setup_block_icons(
                     let frame_canvas = create_item_icon_frame(&frame_rgba);
                     icon_frames.push(frame_canvas);
                 }
-                let first_img = create_icon_image_from_canvas(&icon_frames[0]);
+                let first_img = create_animated_icon_image_from_canvas(&icon_frames[0]);
                 let handle = images.add(first_img);
-                if fallback_image.is_none() {
-                    fallback_image = Some(handle.clone());
-                }
                 block_icons.icons.insert(voxel, handle.clone());
                 animated_icons.entries.push(AnimatedIconEntry {
                     handle,
@@ -115,9 +115,6 @@ pub fn setup_block_icons(
             } else {
                 let icon_image = create_item_icon_image(&rgba);
                 let handle = images.add(icon_image);
-                if fallback_image.is_none() {
-                    fallback_image = Some(handle.clone());
-                }
                 block_icons.icons.insert(voxel, handle);
                 continue;
             }
@@ -127,23 +124,22 @@ pub fn setup_block_icons(
                 "soil_grass_colored",
                 voxel.backup_texture_name(),
                 voxel.fallback_color(),
+                &mut png_cache,
             )
         } else if let Some(side_name) = voxel.side_texture_name() {
             load_raw_16x16_by_name(
                 side_name,
                 voxel.backup_texture_name(),
                 voxel.fallback_color(),
+                &mut png_cache,
             )
         } else {
-            load_voxel_raw_16x16(voxel)
+            load_voxel_raw_16x16(voxel, &mut png_cache)
         };
         let is_grass = voxel.is_grass_soil();
         if let Some(overlay_name) = voxel.overlay_texture_name() {
             let overlay_path = format!("assets/textures/blocks/{overlay_name}.png");
-            if Path::new(&overlay_path).exists()
-                && let Ok(img) = image::open(&overlay_path)
-            {
-                let rgba = img.into_rgba8();
+            if let Some(rgba) = open_cached_rgba(&mut png_cache, &overlay_path) {
                 let tint = if matches!(
                     overlay_name,
                     "soil_grass_side_overlay" | "rock_grass_side_overlay"
@@ -152,7 +148,7 @@ pub fn setup_block_icons(
                 } else {
                     [1.0, 1.0, 1.0, 1.0]
                 };
-                let raw = rgba.into_raw();
+                let raw = rgba.as_raw();
                 for idx in (0..raw_side.len().min(raw.len())).step_by(4) {
                     let ov_a = (raw[idx + 3] as f32) / 255.0;
                     if ov_a > 0.001 {
@@ -183,18 +179,15 @@ pub fn setup_block_icons(
             || voxel == Voxel::VegeCactus
         {
             let side_tint = voxel.tint_color();
-            let all_frames = load_voxel_all_frames_16x16(voxel);
+            let all_frames = load_voxel_all_frames_16x16(voxel, &mut png_cache);
             if let Some(frames_16x16) = all_frames.filter(|f| f.len() > 1) {
                 let mut icon_frames = Vec::with_capacity(frames_16x16.len());
                 for f_data in &frames_16x16 {
                     let canvas = render_flat_frame(f_data, side_tint);
                     icon_frames.push(canvas);
                 }
-                let first_img = create_icon_image_from_canvas(&icon_frames[0]);
+                let first_img = create_animated_icon_image_from_canvas(&icon_frames[0]);
                 let handle = images.add(first_img);
-                if fallback_image.is_none() {
-                    fallback_image = Some(handle.clone());
-                }
                 block_icons.icons.insert(voxel, handle.clone());
                 animated_icons.entries.push(AnimatedIconEntry {
                     handle,
@@ -204,9 +197,6 @@ pub fn setup_block_icons(
             } else {
                 let icon_image = render_flat_block_icon(&raw_side, side_tint);
                 let handle = images.add(icon_image);
-                if fallback_image.is_none() {
-                    fallback_image = Some(handle.clone());
-                }
                 block_icons.icons.insert(voxel, handle);
             }
             continue;
@@ -216,17 +206,15 @@ pub fn setup_block_icons(
                 top_name,
                 voxel.backup_texture_name(),
                 voxel.fallback_color(),
+                &mut png_cache,
             );
             if let Some(overlay_name) = voxel
                 .overlay_texture_name()
                 .filter(|&o| !matches!(o, "soil_grass_side_overlay" | "rock_grass_side_overlay"))
             {
                 let overlay_path = format!("assets/textures/blocks/{overlay_name}.png");
-                if Path::new(&overlay_path).exists()
-                    && let Ok(img) = image::open(&overlay_path)
-                {
-                    let rgba = img.into_rgba8();
-                    let raw = rgba.into_raw();
+                if let Some(rgba) = open_cached_rgba(&mut png_cache, &overlay_path) {
+                    let raw = rgba.as_raw();
                     for idx in (0..top_bytes.len().min(raw.len())).step_by(4) {
                         let ov_a = (raw[idx + 3] as f32) / 255.0;
                         if ov_a > 0.001 {
@@ -254,7 +242,7 @@ pub fn setup_block_icons(
             }
             top_bytes
         } else if voxel.side_texture_name().is_some() {
-            load_voxel_raw_16x16(voxel)
+            load_voxel_raw_16x16(voxel, &mut png_cache)
         } else {
             raw_side.clone()
         };
@@ -273,22 +261,20 @@ pub fn setup_block_icons(
                 front_name,
                 voxel.backup_texture_name(),
                 voxel.fallback_color(),
+                &mut png_cache,
             )
         } else {
             raw_side.clone()
         };
-        let all_frames = load_voxel_all_frames_16x16(voxel);
+        let all_frames = load_voxel_all_frames_16x16(voxel, &mut png_cache);
         if let Some(frames_16x16) = all_frames.filter(|f| f.len() > 1) {
             let mut icon_frames = Vec::with_capacity(frames_16x16.len());
             for f_data in &frames_16x16 {
                 let canvas = render_isometric_frame(f_data, f_data, f_data, side_tint, top_tint);
                 icon_frames.push(canvas);
             }
-            let first_img = create_icon_image_from_canvas(&icon_frames[0]);
+            let first_img = create_animated_icon_image_from_canvas(&icon_frames[0]);
             let handle = images.add(first_img);
-            if fallback_image.is_none() {
-                fallback_image = Some(handle.clone());
-            }
             block_icons.icons.insert(voxel, handle.clone());
             animated_icons.entries.push(AnimatedIconEntry {
                 handle,
@@ -314,29 +300,46 @@ pub fn setup_block_icons(
                 )
             };
             let handle = images.add(icon_image);
-            if fallback_image.is_none() {
-                fallback_image = Some(handle.clone());
-            }
             block_icons.icons.insert(voxel, handle);
         }
     }
-    if let Some(fb) = fallback_image {
-        block_icons.fallback = fb;
-    }
+    block_icons.fallback = fallback_image;
     info!(
         "Generated {} 3D isometric block icons on-the-fly",
         block_icons.icons.len()
     );
 }
-fn load_voxel_raw_16x16(voxel: Voxel) -> Vec<u8> {
+fn open_cached_rgba<'a>(
+    cache: &'a mut HashMap<String, Option<image::RgbaImage>>,
+    path: &str,
+) -> Option<&'a image::RgbaImage> {
+    if !cache.contains_key(path) {
+        let decoded = if Path::new(path).exists() {
+            image::open(path).ok().map(|img| img.into_rgba8())
+        } else {
+            None
+        };
+        cache.insert(path.to_string(), decoded);
+    }
+    cache.get(path).and_then(|o| o.as_ref())
+}
+fn load_voxel_raw_16x16(
+    voxel: Voxel,
+    cache: &mut HashMap<String, Option<image::RgbaImage>>,
+) -> Vec<u8> {
     let backup = voxel.backup_texture_name();
     if let Some(name) = voxel.texture_name() {
-        load_raw_16x16_by_name(name, backup, voxel.fallback_color())
+        load_raw_16x16_by_name(name, backup, voxel.fallback_color(), cache)
     } else {
-        load_raw_16x16_by_name(backup, "null_block", voxel.fallback_color())
+        load_raw_16x16_by_name(backup, "null_block", voxel.fallback_color(), cache)
     }
 }
-fn load_raw_16x16_by_name(name: &str, backup_name: &str, fallback_color: [u8; 4]) -> Vec<u8> {
+fn load_raw_16x16_by_name(
+    name: &str,
+    backup_name: &str,
+    fallback_color: [u8; 4],
+    cache: &mut HashMap<String, Option<image::RgbaImage>>,
+) -> Vec<u8> {
     let candidate_paths = [
         format!("assets/textures/blocks/{name}.png"),
         format!("assets/textures/blocks/{name}0.png"),
@@ -348,10 +351,7 @@ fn load_raw_16x16_by_name(name: &str, backup_name: &str, fallback_color: [u8; 4]
         "assets/textures/blocks/null_block.png".to_string(),
     ];
     for path in &candidate_paths {
-        if Path::new(path).exists()
-            && let Ok(img) = image::open(path)
-        {
-            let rgba = img.into_rgba8();
+        if let Some(rgba) = open_cached_rgba(cache, path) {
             let (w, h) = rgba.dimensions();
             if w >= 16 && h >= 16 {
                 let mut frame = Vec::with_capacity(16 * 16 * 4);
@@ -817,7 +817,10 @@ pub fn render_flat_frame(raw_16x16: &[u8], tint: [f32; 4]) -> Vec<u8> {
     apply_silhouette_outline(&mut canvas);
     canvas
 }
-fn create_icon_image_from_canvas(canvas: &[u8]) -> Image {
+fn create_icon_image_from_canvas_with_usage(
+    canvas: &[u8],
+    usage: RenderAssetUsages,
+) -> Image {
     let mut image = Image::new_fill(
         Extent3d {
             width: ICON_SIZE,
@@ -827,10 +830,19 @@ fn create_icon_image_from_canvas(canvas: &[u8]) -> Image {
         TextureDimension::D2,
         canvas,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        usage,
     );
     image.sampler = ImageSampler::nearest();
     image
+}
+fn create_icon_image_from_canvas(canvas: &[u8]) -> Image {
+    create_icon_image_from_canvas_with_usage(canvas, RenderAssetUsages::RENDER_WORLD)
+}
+fn create_animated_icon_image_from_canvas(canvas: &[u8]) -> Image {
+    create_icon_image_from_canvas_with_usage(
+        canvas,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+    )
 }
 fn apply_silhouette_outline(canvas: &mut [u8]) {
     let original = canvas.to_vec();
@@ -1136,14 +1148,14 @@ fn extract_sub_image(
     }
     sub
 }
-fn load_voxel_all_frames_16x16(voxel: Voxel) -> Option<Vec<Vec<u8>>> {
+fn load_voxel_all_frames_16x16(
+    voxel: Voxel,
+    cache: &mut HashMap<String, Option<image::RgbaImage>>,
+) -> Option<Vec<Vec<u8>>> {
     // 1. Check if voxel has a multi-frame animated overlay (e.g. Onyx and Opal glimmer)
     if let Some(ov_name) = voxel.overlay_texture_name() {
         let ov_path = format!("assets/textures/blocks/{ov_name}.png");
-        if Path::new(&ov_path).exists()
-            && let Ok(ov_img) = image::open(&ov_path)
-        {
-            let ov_rgba = ov_img.into_rgba8();
+        if let Some(ov_rgba) = open_cached_rgba(cache, &ov_path).cloned() {
             let (ov_w, ov_h) = ov_rgba.dimensions();
             if ov_w == 16 && ov_h > 16 && ov_h % 16 == 0 {
                 let frame_count = (ov_h / 16) as usize;
@@ -1152,9 +1164,10 @@ fn load_voxel_all_frames_16x16(voxel: Voxel) -> Option<Vec<Vec<u8>>> {
                         side_name,
                         voxel.backup_texture_name(),
                         voxel.fallback_color(),
+                        cache,
                     )
                 } else {
-                    load_voxel_raw_16x16(voxel)
+                    load_voxel_raw_16x16(voxel, cache)
                 };
                 let mut frames = Vec::with_capacity(frame_count);
                 for f in 0..frame_count {
@@ -1198,11 +1211,14 @@ fn load_voxel_all_frames_16x16(voxel: Voxel) -> Option<Vec<Vec<u8>>> {
         format!("assets/textures/blocks/{name}.png"),
         format!("assets/textures/blocks/{backup}.png"),
     ];
-    let path = candidate_paths
-        .into_iter()
-        .find(|p| Path::new(p).exists())?;
-    let img = image::open(&path).ok()?;
-    let rgba = img.into_rgba8();
+    let mut found_rgba: Option<&image::RgbaImage> = None;
+    for p in &candidate_paths {
+        if open_cached_rgba(cache, p).is_some() {
+            found_rgba = cache.get(p).and_then(|o| o.as_ref());
+            break;
+        }
+    }
+    let rgba = found_rgba?;
     let (w, h) = rgba.dimensions();
     if w == 16 && h > 16 && h % 16 == 0 {
         let count = (h / 16) as usize;

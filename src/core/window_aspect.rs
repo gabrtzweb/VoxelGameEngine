@@ -38,7 +38,12 @@ impl Default for WindowAspectState {
 pub fn enforce_aspect_ratio_16_9(
     mut primary_window: Query<&mut Window, With<PrimaryWindow>>,
     mut state: ResMut<WindowAspectState>,
+    mut resized: MessageReader<bevy::window::WindowResized>,
+    mut last_mode: Local<Option<WindowMode>>,
 ) {
+    let has_resize = !resized.is_empty();
+    resized.clear();
+
     if !state.is_locked {
         return;
     }
@@ -47,11 +52,18 @@ pub fn enforce_aspect_ratio_16_9(
         return;
     };
 
+    let mode_changed = *last_mode != Some(window.mode);
+    *last_mode = Some(window.mode);
+
     // Only enforce 16:9 snapping in Windowed mode.
     // Fullscreen and borderless modes must match the monitor's native display mode.
     if window.mode != WindowMode::Windowed {
         state.last_width = window.width();
         state.last_height = window.height();
+        return;
+    }
+
+    if state.initial_frames == 0 && !has_resize && !mode_changed {
         return;
     }
 

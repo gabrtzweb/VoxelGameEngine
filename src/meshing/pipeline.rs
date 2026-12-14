@@ -167,7 +167,6 @@ impl ChunkRenderData {
 #[derive(Resource, Default)]
 pub struct ChunkMeshRegistry {
     entries: HashMap<IVec3, ChunkRenderData>,
-    columns: HashMap<IVec2, usize>,
     surface_columns: HashMap<IVec2, usize>,
     total_vertices: usize,
     total_triangles: usize,
@@ -210,12 +209,6 @@ impl ChunkMeshRegistry {
             .is_some_and(|d| d.is_subterranean)
     }
 
-    #[allow(dead_code)]
-    #[inline]
-    pub fn has_column_mesh(&self, column: IVec2) -> bool {
-        self.columns.get(&column).is_some_and(|&count| count > 0)
-    }
-
     #[inline]
     pub fn has_column_surface_mesh(&self, column: IVec2) -> bool {
         self.surface_columns
@@ -239,7 +232,6 @@ impl ChunkMeshRegistry {
                 commands.entity(part.entity).despawn();
             }
         }
-        self.columns.clear();
         self.surface_columns.clear();
         self.total_vertices = 0;
         self.total_triangles = 0;
@@ -555,12 +547,6 @@ pub fn apply_chunk_mesh(
     if is_empty {
         if !was_empty {
             registry.entries.remove(&coordinate);
-            if let Some(count) = registry.columns.get_mut(&column) {
-                *count = count.saturating_sub(1);
-                if *count == 0 {
-                    registry.columns.remove(&column);
-                }
-            }
             if !is_subterranean && let Some(count) = registry.surface_columns.get_mut(&column) {
                 *count = count.saturating_sub(1);
                 if *count == 0 {
@@ -571,7 +557,6 @@ pub fn apply_chunk_mesh(
             registry.entries.remove(&coordinate);
         }
     } else if was_empty {
-        *registry.columns.entry(column).or_default() += 1;
         if !is_subterranean {
             *registry.surface_columns.entry(column).or_default() += 1;
         }
@@ -617,9 +602,7 @@ fn sync_render_part<M: Material>(
             } else {
                 entity_cmds.try_remove::<NotShadowCaster>();
             }
-            if !is_subterranean || initial_visibility == Visibility::Inherited {
-                entity_cmds.try_insert(Visibility::Inherited);
-            }
+            entity_cmds.try_insert(initial_visibility);
         }
         meshes.remove(old_id);
         return;
@@ -692,20 +675,13 @@ pub fn remove_chunk_render(
         .saturating_sub(render_data.triangle_count());
 
     let column = IVec2::new(coordinate.x, coordinate.z);
-    if !render_data.is_empty() {
-        if let Some(count) = registry.columns.get_mut(&column) {
-            *count = count.saturating_sub(1);
-            if *count == 0 {
-                registry.columns.remove(&column);
-            }
-        }
-        if !render_data.is_subterranean
-            && let Some(count) = registry.surface_columns.get_mut(&column)
-        {
-            *count = count.saturating_sub(1);
-            if *count == 0 {
-                registry.surface_columns.remove(&column);
-            }
+    if !render_data.is_empty()
+        && !render_data.is_subterranean
+        && let Some(count) = registry.surface_columns.get_mut(&column)
+    {
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            registry.surface_columns.remove(&column);
         }
     }
 

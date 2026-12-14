@@ -313,6 +313,7 @@ fn spawn_player_and_camera(
         }),
         camera_transform,
         player_camera,
+        SpatialListener::new(0.45),
     ));
 
     let transmission_enabled = local_config
@@ -545,6 +546,7 @@ fn update_crosshair_visibility(
     game_settings: Option<Res<crate::menu::GameSettings>>,
     current_target: Option<Res<crate::gameplay::CurrentTarget>>,
     mut fade_alpha: Local<f32>,
+    mut last_bar_style: Local<Option<(bool, u8, bool)>>,
     mut crosshair_query: Query<&mut Visibility, With<CrosshairUi>>,
     mut bars_query: Query<(
         &CrosshairBar,
@@ -592,6 +594,14 @@ fn update_crosshair_visibility(
             *vis = target_vis;
         }
     }
+
+    let alpha_q = (*fade_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+    let bar_style = (high_contrast, alpha_q, show_vis);
+    if *last_bar_style == Some(bar_style) || !show_vis {
+        *last_bar_style = Some(bar_style);
+        return;
+    }
+    *last_bar_style = Some(bar_style);
 
     let (thickness, length, fill, border_px, border_col) = if high_contrast {
         (

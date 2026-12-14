@@ -655,14 +655,14 @@ pub enum Voxel {
     FoodWheatDough = 622,
 }
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=901).
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=622).
     pub const ALL: [Voxel; 620] = generate_all_voxels();
 
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
         if val <= 622 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 901.
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 622.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -680,7 +680,7 @@ impl Voxel {
     }
 
     #[inline(always)]
-    pub const fn is_unlit_variant(self) -> bool {
+    pub const fn is_secondary_light_variant(self) -> bool {
         matches!(
             self,
             Self::EmitLampBlueOff
@@ -821,11 +821,6 @@ impl Voxel {
     pub const fn is_ring(self) -> bool {
         let id = self as u16;
         id >= Self::EquipRingCopper as u16 && id <= Self::EquipRingTopaz as u16
-    }
-
-    #[inline(always)]
-    pub const fn is_necklace(self) -> bool {
-        false
     }
 
     #[inline(always)]
@@ -981,7 +976,7 @@ const fn generate_all_voxels() -> [Voxel; 620] {
     let mut arr = [Voxel::Air; 620];
     let mut i = 0;
     while i < arr.len() {
-        // Active gameplay blocks start at discriminant 3 (indices 3..=657)
+        // Active gameplay blocks start at discriminant 3 (indices 3..=622)
         let id = (i + 3) as u16;
         arr[i] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
         i += 1;

@@ -665,7 +665,6 @@ pub struct ClimateSample {
 struct TintCacheEntry {
     key_x: i32,
     key_z: i32,
-    seed: u32,
     valid: bool,
     grass: [f32; 4],
     water: [f32; 4],
@@ -677,7 +676,6 @@ impl Default for TintCacheEntry {
         Self {
             key_x: i32::MIN,
             key_z: i32::MIN,
-            seed: 0,
             valid: false,
             grass: [1.0; 4],
             water: [1.0; 4],
@@ -760,7 +758,7 @@ fn compute_blended_tints_cell(cx: f32, cz: f32) -> ([f32; 4], [f32; 4], [f32; 4]
 
 /// Smoothly blends biome colors across biome transitions using a 13-point circular Gaussian kernel
 /// quantized into 64 discrete steps, accelerated by a thread-local 2x2m spatial SIMD cache.
-pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32, seed: u32) -> [f32; 4] {
+pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32) -> [f32; 4] {
     if !voxel.is_tinted() {
         return [1.0, 1.0, 1.0, 1.0];
     }
@@ -779,14 +777,13 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32, seed
     let key_x = (world_x.floor() as i32) >> 1;
     let key_z = (world_z.floor() as i32) >> 1;
     let slot_idx = (((key_x as u32).wrapping_mul(73_856_093)
-        ^ (key_z as u32).wrapping_mul(19_349_663)
-        ^ seed) as usize)
+        ^ (key_z as u32).wrapping_mul(19_349_663)) as usize)
         & (TINT_CACHE_SIZE - 1);
 
     let (grass, water, foliage) = BLENDED_TINT_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
         let entry = &mut cache[slot_idx];
-        if entry.valid && entry.key_x == key_x && entry.key_z == key_z && entry.seed == seed {
+        if entry.valid && entry.key_x == key_x && entry.key_z == key_z {
             (entry.grass, entry.water, entry.foliage)
         } else {
             let cx = (key_x * 2 + 1) as f32;
@@ -795,7 +792,6 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32, seed
             *entry = TintCacheEntry {
                 key_x,
                 key_z,
-                seed,
                 valid: true,
                 grass: g,
                 water: w,

@@ -6,7 +6,7 @@ use crate::{
         AppFont, ControlSettings, InputAction, InputBinding, LocalConfig, Localization,
         text_shadow_default,
     },
-    menu::{GameSettings, MenuReturnTarget, MenuState, ThemedButton, theme::palette},
+    menu::{GameSettings, MenuReturnTarget, MenuState, theme::palette},
 };
 
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,6 @@ struct ControlsTabButton(ControlsTab);
 pub enum ControlsAction {
     SwitchTab(ControlsTab),
     StartRebind(InputAction),
-    CancelRebind,
     ResetDefaults,
     Back,
 
@@ -88,9 +87,9 @@ impl Plugin for ControlsMenuPlugin {
                     handle_controls_buttons,
                     capture_rebind_input,
                     update_controls_tab_view,
-                    update_controls_card_scale,
                     update_action_binding_labels,
                 )
+                    .chain()
                     .run_if(in_state(MenuState::Controls)),
             );
     }
@@ -1044,7 +1043,6 @@ fn handle_controls_buttons(
             &Hovered,
             Has<Pressed>,
             &ControlsAction,
-            Option<&ThemedButton>,
             &mut BackgroundColor,
             &mut BorderColor,
         ),
@@ -1065,12 +1063,7 @@ fn handle_controls_buttons(
 
     let left_clicked = mouse.just_pressed(MouseButton::Left);
 
-    for (hovered, is_pressed, action, theme, mut bg, mut border) in &mut buttons_query {
-        if let Some(theme) = theme {
-            let (next_bg, next_border) = theme.colors(hovered.get(), is_pressed);
-            bg.0 = next_bg;
-            *border = BorderColor::all(next_border);
-        }
+    for (hovered, _is_pressed, action, _bg, _border) in &mut buttons_query {
         if hovered.get() && left_clicked {
             match action {
                 ControlsAction::SwitchTab(tab) => {
@@ -1085,13 +1078,10 @@ fn handle_controls_buttons(
                 ControlsAction::StartRebind(act) => {
                     rebind_state.0 = Some(*act);
                 }
-                ControlsAction::CancelRebind => {
-                    rebind_state.0 = None;
-                }
                 ControlsAction::ResetDefaults => {
                     controls.reset_to_defaults();
                     local_config.update_from_control_settings(&controls);
-                    let _ = local_config.save();
+                    local_config.save_debounced();
                     rebind_state.0 = None;
                 }
                 ControlsAction::Back => {
@@ -1103,19 +1093,19 @@ fn handle_controls_buttons(
                         ((controls.mouse_sensitivity * 10.0).round() - 1.0) / 10.0;
                     controls.mouse_sensitivity = controls.mouse_sensitivity.clamp(0.2, 3.0);
                     local_config.update_from_control_settings(&controls);
-                    let _ = local_config.save();
+                    local_config.save_debounced();
                 }
                 ControlsAction::IncSensitivity => {
                     controls.mouse_sensitivity =
                         ((controls.mouse_sensitivity * 10.0).round() + 1.0) / 10.0;
                     controls.mouse_sensitivity = controls.mouse_sensitivity.clamp(0.2, 3.0);
                     local_config.update_from_control_settings(&controls);
-                    let _ = local_config.save();
+                    local_config.save_debounced();
                 }
                 ControlsAction::ToggleInvertY => {
                     controls.invert_mouse_y = !controls.invert_mouse_y;
                     local_config.update_from_control_settings(&controls);
-                    let _ = local_config.save();
+                    local_config.save_debounced();
                 }
             }
         }
@@ -1151,7 +1141,7 @@ fn capture_rebind_input(
         }
         controls.set_binding(action, InputBinding::Key(*key));
         local_config.update_from_control_settings(&controls);
-        let _ = local_config.save();
+        local_config.save_debounced();
         rebind_state.0 = None;
         return;
     }
@@ -1160,7 +1150,7 @@ fn capture_rebind_input(
     if let Some(m) = mouse.get_just_pressed().next() {
         controls.set_binding(action, InputBinding::Mouse(*m));
         local_config.update_from_control_settings(&controls);
-        let _ = local_config.save();
+        local_config.save_debounced();
         rebind_state.0 = None;
     }
 }
@@ -1223,12 +1213,15 @@ fn update_controls_tab_view(
         ),
     >,
 ) {
-    for (tab_btn, mut fantasy) in &mut tab_buttons_query {
-        fantasy.active = detail_open.0 && tab_btn.0 == *active_tab;
-    }
-
     if !active_tab.is_changed() && !detail_open.is_changed() {
         return;
+    }
+
+    for (tab_btn, mut fantasy) in &mut tab_buttons_query {
+        let next = detail_open.0 && tab_btn.0 == *active_tab;
+        if fantasy.active != next {
+            fantasy.active = next;
+        }
     }
 
     for mut n in &mut detail_panel_query {
@@ -1267,12 +1260,6 @@ fn update_controls_tab_view(
             Display::None
         };
     }
-}
-
-fn update_controls_card_scale(
-    _game_settings: Res<GameSettings>,
-    _card_query: Query<&mut UiTransform, With<ControlsMenuCard>>,
-) {
 }
 
 fn update_action_binding_labels(

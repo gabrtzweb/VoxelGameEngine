@@ -128,7 +128,6 @@ fn setup_ambient_audio(mut commands: Commands, asset_server: Res<AssetServer>) {
 
     let swamp_wind = vec![
         asset_server.load("sounds/ambience/forest/normal_wind_swamp.ogg"),
-        asset_server.load("sounds/ambience/additions/insects/insect_long1.ogg"),
     ];
 
     let storm_wind = vec![
@@ -168,11 +167,14 @@ fn setup_ambient_audio(mut commands: Commands, asset_server: Res<AssetServer>) {
 fn update_underwater_loop(
     time: Res<Time>,
     settings: Res<AudioSettings>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     mut state: ResMut<AmbienceState>,
     mut loop_query: Query<&mut AudioSink, With<UnderwaterAudioLoop>>,
 ) {
-    let is_camera_in_water = env_status.as_ref().is_some_and(|s| s.is_camera_in_water);
+    let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+    let is_camera_in_water =
+        session_active && env_status.as_ref().is_some_and(|s| s.is_camera_in_water);
     let master = settings.effective_master() * settings.ambient_volume * 0.50;
 
     let target_vol = if is_camera_in_water {
@@ -192,13 +194,25 @@ fn update_underwater_loop(
         (target_vol - state.current_underwater_vol) * (speed * dt).min(1.0);
 
     for mut sink in &mut loop_query {
-        sink.set_volume(Volume::Linear(state.current_underwater_vol));
+        let vol = state.current_underwater_vol;
+        if vol <= 0.0001 {
+            sink.set_volume(Volume::Linear(0.0));
+            if !sink.is_paused() {
+                sink.pause();
+            }
+        } else {
+            sink.set_volume(Volume::Linear(vol));
+            if sink.is_paused() {
+                sink.play();
+            }
+        }
     }
 }
 
 fn update_ambient_audio(
     time: Res<Time>,
     settings: Res<AudioSettings>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     env_state: Option<Res<EnvironmentState>>,
     assets: Res<AmbienceSoundAssets>,
@@ -206,6 +220,9 @@ fn update_ambient_audio(
     mut commands: Commands,
 ) {
     let dt = time.delta_secs();
+    if !world_session.as_ref().is_some_and(|s| s.is_active) || dt <= 0.0 {
+        return;
+    }
     let master = settings.effective_master() * settings.ambient_volume * 0.50;
     if master <= 0.001 {
         return;

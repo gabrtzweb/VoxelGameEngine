@@ -3,11 +3,9 @@ use bevy::{picking::hover::Hovered, ui_widgets::Button};
 
 use crate::{
     core::{AppFont, Localization, text_shadow_default},
-    environment::EnvironmentState,
-    gameplay::SelectedVoxel,
     generation::TerrainGenerator,
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
-    player::{PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerMotion, hotbar::Hotbar},
+    player::{PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerMotion},
     simulation::{VoxelLightRegistry, sync_chunk_lights},
     world::{VoxelWorld, WorldModificationStore},
 };
@@ -72,15 +70,24 @@ pub struct PauseMenuPlugin;
 
 impl Plugin for PauseMenuPlugin {
     fn build(&self, app: &mut App) {
+        let pause_visible = |state: Res<State<MenuState>>| {
+            matches!(
+                *state.get(),
+                MenuState::Pause | MenuState::Settings | MenuState::Controls
+            )
+        };
         app.init_resource::<PauseSubmenu>().add_systems(
             Update,
             (
                 sync_pause_sidebar_visibility,
-                handle_pause_menu_buttons,
-                update_pause_button_hover,
-                sync_world_session_panel,
-                handle_session_compendium_toggle,
-                handle_session_game_mode_cycle,
+                (
+                    handle_pause_menu_buttons,
+                    update_pause_button_hover,
+                    sync_world_session_panel,
+                    handle_session_compendium_toggle,
+                    handle_session_game_mode_cycle,
+                )
+                    .run_if(pause_visible),
             ),
         );
     }
@@ -613,10 +620,11 @@ fn spawn_sidebar_item(
 fn sync_world_session_panel(
     pause_submenu: Res<PauseSubmenu>,
     menu_state: Res<State<MenuState>>,
+    added_edge: Query<(), Added<PauseBannerRightEdge>>,
     mut panel_query: Query<&mut Node, (With<WorldSessionPanel>, Without<PauseBannerRightEdge>)>,
     mut edge_query: Query<&mut Node, (With<PauseBannerRightEdge>, Without<WorldSessionPanel>)>,
 ) {
-    if !pause_submenu.is_changed() && !menu_state.is_changed() {
+    if !pause_submenu.is_changed() && !menu_state.is_changed() && added_edge.is_empty() {
         return;
     }
     let show_session =
@@ -698,7 +706,7 @@ fn handle_session_compendium_toggle(
     if toggled && let Some(ref mut cfg) = local_config {
         cfg.show_undiscovered_compendium = settings.show_undiscovered_compendium;
         cfg.preload_full_world_map = settings.preload_full_world_map;
-        let _ = cfg.save();
+        cfg.save_debounced();
     }
 
     if toggled || settings.is_changed() {
@@ -787,7 +795,9 @@ fn update_pause_button_hover(
         ) || (*action == PauseMenuAction::WorldSession
             && current == MenuState::Pause
             && *pause_submenu == PauseSubmenu::WorldSession);
-        fantasy.active = is_selected_submenu;
+        if fantasy.active != is_selected_submenu {
+            fantasy.active = is_selected_submenu;
+        }
     }
 }
 
@@ -799,27 +809,12 @@ type PauseRestartParams<'w, 's> = (
     Option<ResMut<'w, ChunkMeshRegistry>>,
     Option<ResMut<'w, Assets<Mesh>>>,
     Option<Res<'w, ChunkMaterial>>,
-    Option<ResMut<'w, Hotbar>>,
-    Option<ResMut<'w, SelectedVoxel>>,
-    Option<ResMut<'w, crate::map::cache::MapCache>>,
-);
-
-type PauseWeatherRestartParams<'w> = (
-    Option<ResMut<'w, crate::environment::weather::WeatherManager>>,
-    Option<ResMut<'w, crate::environment::weather::LightningState>>,
-    Option<ResMut<'w, crate::environment::weather::WindState>>,
-    Option<ResMut<'w, crate::environment::weather::WeatherParticlePool>>,
-    Option<ResMut<'w, crate::audio::weather_audio::PendingThunderQueue>>,
-    Option<ResMut<'w, crate::player::PlayerInventory>>,
+    Option<Res<'w, crate::player::GameMode>>,
     Option<Res<'w, crate::player::WorldSpawnPoint>>,
 );
 
 type PauseSessionParams<'w> = (
-    Option<ResMut<'w, crate::world::WorldSession>>,
     Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,
-    Option<ResMut<'w, crate::meshing::LodMeshRegistry>>,
-    Option<ResMut<'w, crate::world::streaming::ChunkStreamingState>>,
-    Option<ResMut<'w, crate::world::streaming::ChunkStreamingQueues>>,
 );
 
 fn handle_pause_menu_buttons(
@@ -828,7 +823,6 @@ fn handle_pause_menu_buttons(
     menu_state: Res<State<MenuState>>,
     mut next_state: ResMut<NextState<MenuState>>,
     mut menu_return_target: ResMut<MenuReturnTarget>,
-    mut env_state: Option<ResMut<EnvironmentState>>,
     mut player_query: Query<(&mut Transform, &mut PlayerMotion), With<Player>>,
     mut camera_query: Query<(&mut Transform, &mut PlayerCamera), (With<Camera3d>, Without<Player>)>,
     (
@@ -839,26 +833,10 @@ fn handle_pause_menu_buttons(
         mut mesh_registry_query,
         mut meshes_query,
         chunk_material_query,
-        mut hotbar_query,
-        mut selected_voxel_query,
-        mut map_cache_query,
-    ): PauseRestartParams,
-    (
-        mut weather_query,
-        mut lightning_query,
-        mut wind_query,
-        mut particle_pool_query,
-        mut pending_thunder_query,
-        mut player_inv_query,
+        game_mode_query,
         world_spawn_query,
-    ): PauseWeatherRestartParams,
-    (
-        _world_session,
-        mut main_menu_phase,
-        _lod_registry_query,
-        _streaming_state_query,
-        _streaming_queues_query,
-    ): PauseSessionParams,
+    ): PauseRestartParams,
+    (mut main_menu_phase,): PauseSessionParams,
     lightning_entities_query: Query<
         Entity,
         Or<(
@@ -920,39 +898,21 @@ fn handle_pause_menu_buttons(
                     next_state.set(MenuState::Screenshots);
                 }
                 PauseMenuAction::Restart => {
-                    // 1. Reset Environment to default Day 1 Noon
-                    if let Some(ref mut env) = env_state {
-                        **env = EnvironmentState::default();
-                    }
-
-                    // 2. Reset Weather, Lightning, Wind, and clear active particles / pending thunder
-                    if let Some(ref mut weather) = weather_query {
-                        **weather = crate::environment::weather::WeatherManager::default();
-                    }
-                    if let Some(ref mut lightning) = lightning_query {
-                        **lightning = crate::environment::weather::LightningState::default();
-                    }
-                    if let Some(ref mut wind) = wind_query {
-                        **wind = crate::environment::weather::WindState::default();
-                    }
-                    if let Some(ref mut particle_pool) = particle_pool_query {
-                        particle_pool.clear();
-                    }
-                    if let Some(ref mut pending_thunder) = pending_thunder_query {
-                        pending_thunder.0.clear();
-                    }
                     for entity in &lightning_entities_query {
                         commands.entity(entity).despawn();
                     }
 
-                    // 3. Teleport player and camera to active world spawn (respects Adventure Mode chosen spawn!)
+                    // Teleport player and camera to active world spawn (preserving Spectator flight!)
+                    let is_spectator = game_mode_query
+                        .as_deref()
+                        .is_some_and(|gm| *gm == crate::player::GameMode::Spectator);
                     let spawn_pos = world_spawn_query
                         .as_deref()
                         .map_or(Vec3::new(-10.0, 10.38, 14.0), |ws| ws.0);
                     for (mut transform, mut motion) in &mut player_query {
                         transform.translation = spawn_pos;
                         motion.velocity = Vec3::ZERO;
-                        motion.flying = false;
+                        motion.flying = is_spectator;
                     }
 
                     for (mut transform, mut camera) in &mut camera_query {
@@ -964,7 +924,7 @@ fn handle_pause_menu_buttons(
                         *camera = new_pc;
                     }
 
-                    // 4. Reverse world modifications
+                    // Reverse chunk modifications cleanly on loaded chunks
                     if let (
                         Some(ref mut world),
                         Some(ref mut modifications),
@@ -1000,19 +960,10 @@ fn handle_pause_menu_buttons(
                         }
                     }
 
-                    // 5. Reset hotbar, player inventory, and selected voxel
-                    if let Some(ref mut hotbar) = hotbar_query {
-                        **hotbar = Hotbar::default();
-                    }
-                    if let Some(ref mut player_inv) = player_inv_query {
-                        **player_inv = crate::player::PlayerInventory::default();
-                    }
-                    if let Some(ref mut selected) = selected_voxel_query {
-                        selected.0 = None;
-                    }
-                    if let Some(ref mut cache) = map_cache_query {
-                        cache.clear();
-                    }
+                    // Unified teardown resets vitals, queues, waypoints, LOD meshes, caches, weather & inventory
+                    commands.queue(|w: &mut World| {
+                        crate::menu::loading::teardown_world_session(w, false);
+                    });
 
                     info!(
                         "Game restarted: player teleported to spawn, world modifications reversed, day reset to 1, weather reset to Clear Sky"

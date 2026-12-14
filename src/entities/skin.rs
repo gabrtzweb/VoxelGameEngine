@@ -129,11 +129,24 @@ pub struct MobSharedAssets {
     pub spark_mat: Handle<StandardMaterial>,
 }
 
-/// Caches generated `StandardMaterial`s and `16x16` face portraits per `(MobKind, skin_variant)`.
+/// Caches generated `StandardMaterial`s, `16x16` face portraits, and reusable rig GPU meshes.
 #[derive(Resource, Default)]
 pub struct MobMaterialCache {
     materials: HashMap<(MobKind, u8), Handle<StandardMaterial>>,
     portraits: HashMap<(MobKind, u8), Handle<Image>>,
+    pub(crate) enemy_meshes: HashMap<EnemyFamily, [Handle<Mesh>; 4]>,
+    pub(crate) animal_meshes: HashMap<AnimalKind, Vec<Handle<Mesh>>>,
+    pub(crate) npc_limb_meshes: Option<[Handle<Mesh>; 4]>,
+    pub(crate) npc_head_meshes: HashMap<
+        (
+            crate::player::CharacterRace,
+            crate::player::HairStyle,
+            crate::player::BeardStyle,
+        ),
+        Handle<Mesh>,
+    >,
+    pub(crate) npc_torso_meshes:
+        HashMap<(crate::player::CharacterRace, crate::player::CharacterGender), Handle<Mesh>>,
     pub shared: Option<MobSharedAssets>,
 }
 
@@ -1002,6 +1015,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "exports PNGs to workspace assets"]
     fn test_export_entity_uv_pngs() {
         let _written = export_all_entity_uv_pngs(false);
         assert!(Path::new("assets/textures/entities/cow_0.png").exists());

@@ -47,10 +47,22 @@ struct RaycastHit {
 fn update_current_target(
     camera: Single<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
     world: Res<VoxelWorld>,
+    world_session: Option<Res<crate::world::WorldSession>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
     hotbar: Option<Res<crate::player::hotbar::Hotbar>>,
     mut current_target: ResMut<CurrentTarget>,
 ) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+    {
+        if current_target.hit.is_some() {
+            current_target.hit = None;
+        }
+        return;
+    }
     let ray_origin = camera.translation();
     let ray_direction = *camera.forward();
 
@@ -94,7 +106,7 @@ fn update_current_target(
                 hit_voxel: hit.voxel,
                 place_voxel,
                 face_normal: hit.face_normal,
-                block_origin: block_origin_from_voxel(hit.voxel),
+                block_origin: hit.voxel,
             }
         });
 }
@@ -178,10 +190,6 @@ fn draw_box_outline(
     let size = world_max - world_min;
 
     gizmos.cube(Transform::from_translation(center).with_scale(size), color);
-}
-
-pub fn block_origin_from_voxel(voxel: IVec3) -> IVec3 {
-    voxel
 }
 
 fn raycast_world(

@@ -56,8 +56,12 @@ struct ScreenshotsGalleryState {
     selected_indices: HashSet<usize>,
     preview_idx: Option<usize>,
     full_preview_handle: Option<Handle<Image>>,
+    pending_full_preview: Option<(usize, Task<Option<Image>>)>,
     needs_rebuild: bool,
 }
+
+#[derive(Component)]
+struct LightboxPreviewImage;
 
 pub struct ScreenshotsMenuPlugin;
 
@@ -102,18 +106,21 @@ fn decode_image_bytes(path: &std::path::Path, max_dims: Option<(u32, u32)>) -> O
     Some(bevy_img)
 }
 
-fn load_image_as_bevy_handle(
-    path: &std::path::Path,
-    images: &mut Assets<Image>,
-    max_dims: Option<(u32, u32)>,
-) -> Option<Handle<Image>> {
-    decode_image_bytes(path, max_dims).map(|img| images.add(img))
+fn spawn_full_preview_task(state: &mut ScreenshotsGalleryState, idx: usize) {
+    state.preview_idx = Some(idx);
+    state.pending_full_preview = state.files.get(idx).cloned().map(|p| {
+        let task = AsyncComputeTaskPool::get().spawn(async move {
+            decode_image_bytes(&p, Some((1920, 1080)))
+        });
+        (idx, task)
+    });
 }
 
 fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Assets<Image>) {
     if let Some(h) = state.full_preview_handle.take() {
         images.remove(&h);
     }
+    state.pending_full_preview = None;
     state.selected_indices.clear();
     state.pending_thumbs.clear();
     state.files = list_screenshots();
@@ -152,8 +159,7 @@ fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Asse
         if sel >= state.files.len() {
             state.preview_idx = None;
         } else {
-            state.full_preview_handle =
-                load_image_as_bevy_handle(&state.files[sel], images, Some((1920, 1080)));
+            spawn_full_preview_task(state, sel);
         }
     }
     state.needs_rebuild = true;
@@ -162,7 +168,24 @@ fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Asse
 fn poll_pending_thumbnails(
     mut state: ResMut<ScreenshotsGalleryState>,
     mut images: ResMut<Assets<Image>>,
+    mut thumb_imgs: Query<(&ScreenshotsAction, &mut ImageNode), Without<LightboxPreviewImage>>,
+    mut lightbox_imgs: Query<&mut ImageNode, With<LightboxPreviewImage>>,
 ) {
+    if let Some((target_idx, ref mut task)) = state.pending_full_preview
+        && let Some(img_opt) = check_ready(task)
+    {
+        state.pending_full_preview = None;
+        if state.preview_idx == Some(target_idx)
+            && let Some(img) = img_opt
+        {
+            let handle = images.add(img);
+            state.full_preview_handle = Some(handle.clone());
+            for mut img_node in &mut lightbox_imgs {
+                img_node.image = handle.clone();
+            }
+        }
+    }
+
     if state.pending_thumbs.is_empty() {
         return;
     }
@@ -177,18 +200,31 @@ fn poll_pending_thumbnails(
         }
     }
     if !completed.is_empty() {
+        let mut any_missing_widget = false;
         for (path, img_opt) in completed {
             if let Some(img) = img_opt {
                 let handle = images.add(img);
                 state.thumb_cache.insert(path.clone(), handle.clone());
                 if let Some(pos) = state.files.iter().position(|f| f == &path) {
                     if pos < state.thumbnails.len() {
-                        state.thumbnails[pos] = handle;
+                        state.thumbnails[pos] = handle.clone();
+                    }
+                    let mut updated_widget = false;
+                    for (action, mut img_node) in &mut thumb_imgs {
+                        if *action == ScreenshotsAction::OpenPreview(pos) {
+                            img_node.image = handle.clone();
+                            updated_widget = true;
+                        }
+                    }
+                    if !updated_widget {
+                        any_missing_widget = true;
                     }
                 }
             }
         }
-        state.needs_rebuild = true;
+        if any_missing_widget {
+            state.needs_rebuild = true;
+        }
     }
 }
 
@@ -212,6 +248,7 @@ fn exit_screenshots_menu(
     // Keep `thumb_cache` warm across opens so re-opening Screenshots is instant!
     state.thumbnails.clear();
     state.pending_thumbs.clear();
+    state.pending_full_preview = None;
     if let Some(h) = state.full_preview_handle.take() {
         images.remove(&h);
     }
@@ -667,6 +704,7 @@ fn rebuild_screenshots_ui_if_needed(
                         text_shadow_default(),
                     ));
                     lb.spawn((
+                        LightboxPreviewImage,
                         ImageNode::new(full_img),
                         Node {
                             width: Val::Percent(92.0),
@@ -844,9 +882,7 @@ fn handle_screenshots_actions(
                 if let Some(h) = state.full_preview_handle.take() {
                     images.remove(&h);
                 }
-                state.full_preview_handle =
-                    load_image_as_bevy_handle(&state.files[idx], &mut images, Some((1920, 1080)));
-                state.preview_idx = Some(idx);
+                spawn_full_preview_task(&mut state, idx);
                 state.needs_rebuild = true;
             }
         }
@@ -854,6 +890,7 @@ fn handle_screenshots_actions(
             if let Some(h) = state.full_preview_handle.take() {
                 images.remove(&h);
             }
+            state.pending_full_preview = None;
             state.preview_idx = None;
             state.needs_rebuild = true;
         }
@@ -865,12 +902,7 @@ fn handle_screenshots_actions(
                 if let Some(h) = state.full_preview_handle.take() {
                     images.remove(&h);
                 }
-                state.full_preview_handle = load_image_as_bevy_handle(
-                    &state.files[next_idx],
-                    &mut images,
-                    Some((1920, 1080)),
-                );
-                state.preview_idx = Some(next_idx);
+                spawn_full_preview_task(&mut state, next_idx);
                 state.needs_rebuild = true;
             }
         }
@@ -882,12 +914,7 @@ fn handle_screenshots_actions(
                 if let Some(h) = state.full_preview_handle.take() {
                     images.remove(&h);
                 }
-                state.full_preview_handle = load_image_as_bevy_handle(
-                    &state.files[next_idx],
-                    &mut images,
-                    Some((1920, 1080)),
-                );
-                state.preview_idx = Some(next_idx);
+                spawn_full_preview_task(&mut state, next_idx);
                 state.needs_rebuild = true;
             }
         }
@@ -917,6 +944,7 @@ fn handle_screenshots_scroll_and_keys(
             if let Some(h) = state.full_preview_handle.take() {
                 images.remove(&h);
             }
+            state.pending_full_preview = None;
             state.preview_idx = None;
             state.needs_rebuild = true;
         } else {
@@ -932,9 +960,7 @@ fn handle_screenshots_scroll_and_keys(
             if let Some(h) = state.full_preview_handle.take() {
                 images.remove(&h);
             }
-            state.full_preview_handle =
-                load_image_as_bevy_handle(&state.files[next_idx], &mut images, Some((1920, 1080)));
-            state.preview_idx = Some(next_idx);
+            spawn_full_preview_task(&mut state, next_idx);
             state.needs_rebuild = true;
         } else if keyboard.just_pressed(KeyCode::ArrowRight) {
             let sel = state.preview_idx.unwrap_or(0);
@@ -942,9 +968,7 @@ fn handle_screenshots_scroll_and_keys(
             if let Some(h) = state.full_preview_handle.take() {
                 images.remove(&h);
             }
-            state.full_preview_handle =
-                load_image_as_bevy_handle(&state.files[next_idx], &mut images, Some((1920, 1080)));
-            state.preview_idx = Some(next_idx);
+            spawn_full_preview_task(&mut state, next_idx);
             state.needs_rebuild = true;
         }
         return;

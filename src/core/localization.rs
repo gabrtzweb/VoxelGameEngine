@@ -98,7 +98,7 @@ impl Localization {
 
     fn reload_active(&mut self) {
         if self.active_locale == Locale::EnUs {
-            self.translations = self.fallback.clone();
+            self.translations.clear();
         } else {
             self.translations = Self::load_file(self.active_locale.code());
         }
@@ -135,23 +135,51 @@ impl Localization {
 
     /// Formats a template string replacing `{0}`, `{1}`, etc. with corresponding arguments.
     pub fn t_fmt(&self, key: &str, args: &[&str]) -> String {
-        let mut text = self.t(key).to_string();
-        for (i, arg) in args.iter().enumerate() {
-            let placeholder = format!("{{{}}}", i);
-            text = text.replace(&placeholder, arg);
+        let template = self.t(key);
+        let extra: usize = args.iter().map(|a| a.len()).sum();
+        let mut out = String::with_capacity(template.len() + extra);
+        let bytes = template.as_bytes();
+        let mut i = 0;
+        let mut last = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'{'
+                && let Some(close_rel) = bytes[i + 1..].iter().position(|&b| b == b'}')
+                && close_rel > 0
+                && let Ok(idx_str) = std::str::from_utf8(&bytes[i + 1..i + 1 + close_rel])
+                && let Ok(arg_idx) = idx_str.parse::<usize>()
+                && let Some(arg) = args.get(arg_idx)
+            {
+                out.push_str(&template[last..i]);
+                out.push_str(arg);
+                i += 1 + close_rel + 1;
+                last = i;
+                continue;
+            }
+            i += 1;
         }
-        text
-    }
-
-    /// Alias for `t_fmt`.
-    #[inline]
-    pub fn t_args(&self, key: &str, args: &[&str]) -> String {
-        self.t_fmt(key, args)
+        out.push_str(&template[last..]);
+        out
     }
 
     /// Translates a voxel block label (`"block.<id>"`), falling back to voxel.label().
     #[inline]
     pub fn t_block(&self, voxel: crate::world::Voxel) -> &str {
+        const PREFIX: &[u8] = b"block.";
+        let id = voxel.id().as_bytes();
+        let total = PREFIX.len() + id.len();
+        let mut stack_buf = [0u8; 64];
+        if total <= stack_buf.len() {
+            stack_buf[..PREFIX.len()].copy_from_slice(PREFIX);
+            stack_buf[PREFIX.len()..total].copy_from_slice(id);
+            if let Ok(key) = std::str::from_utf8(&stack_buf[..total]) {
+                if let Some(val) = self.translations.get(key) {
+                    return val.as_str();
+                } else if let Some(val) = self.fallback.get(key) {
+                    return val.as_str();
+                }
+                return voxel.label();
+            }
+        }
         let key = format!("block.{}", voxel.id());
         if let Some(val) = self.translations.get(&key) {
             val.as_str()

@@ -341,7 +341,11 @@ impl InputBinding {
                 "Middle" => Some(Self::Mouse(MouseButton::Middle)),
                 "Back" => Some(Self::Mouse(MouseButton::Back)),
                 "Forward" => Some(Self::Mouse(MouseButton::Forward)),
-                _ => None,
+                other => other
+                    .strip_prefix("Other(")
+                    .and_then(|s| s.strip_suffix(')'))
+                    .and_then(|s| s.parse::<u16>().ok())
+                    .map(|n| Self::Mouse(MouseButton::Other(n))),
             },
             _ => None,
         }
@@ -491,6 +495,44 @@ fn parse_key_code(s: &str) -> Option<KeyCode> {
         "F10" => Some(KeyCode::F10),
         "F11" => Some(KeyCode::F11),
         "F12" => Some(KeyCode::F12),
+
+        "Delete" => Some(KeyCode::Delete),
+        "Home" => Some(KeyCode::Home),
+        "End" => Some(KeyCode::End),
+        "PageUp" => Some(KeyCode::PageUp),
+        "PageDown" => Some(KeyCode::PageDown),
+        "Insert" => Some(KeyCode::Insert),
+        "NumLock" => Some(KeyCode::NumLock),
+        "CapsLock" => Some(KeyCode::CapsLock),
+        "PrintScreen" => Some(KeyCode::PrintScreen),
+        "ScrollLock" => Some(KeyCode::ScrollLock),
+        "Pause" => Some(KeyCode::Pause),
+        "Backquote" => Some(KeyCode::Backquote),
+        "Minus" => Some(KeyCode::Minus),
+        "Equal" => Some(KeyCode::Equal),
+        "BracketLeft" => Some(KeyCode::BracketLeft),
+        "BracketRight" => Some(KeyCode::BracketRight),
+        "Backslash" => Some(KeyCode::Backslash),
+        "Semicolon" => Some(KeyCode::Semicolon),
+        "Quote" => Some(KeyCode::Quote),
+        "Comma" => Some(KeyCode::Comma),
+        "Period" => Some(KeyCode::Period),
+        "Slash" => Some(KeyCode::Slash),
+        "Numpad0" => Some(KeyCode::Numpad0),
+        "Numpad1" => Some(KeyCode::Numpad1),
+        "Numpad2" => Some(KeyCode::Numpad2),
+        "Numpad3" => Some(KeyCode::Numpad3),
+        "Numpad4" => Some(KeyCode::Numpad4),
+        "Numpad5" => Some(KeyCode::Numpad5),
+        "Numpad6" => Some(KeyCode::Numpad6),
+        "Numpad7" => Some(KeyCode::Numpad7),
+        "Numpad8" => Some(KeyCode::Numpad8),
+        "Numpad9" => Some(KeyCode::Numpad9),
+        "NumpadAdd" => Some(KeyCode::NumpadAdd),
+        "NumpadSubtract" => Some(KeyCode::NumpadSubtract),
+        "NumpadMultiply" => Some(KeyCode::NumpadMultiply),
+        "NumpadDivide" => Some(KeyCode::NumpadDivide),
+        "NumpadEnter" => Some(KeyCode::NumpadEnter),
         _ => None,
     }
 }
@@ -509,58 +551,10 @@ pub struct ControlSettings {
 
 impl Default for ControlSettings {
     fn default() -> Self {
-        let mut bindings = HashMap::new();
-
-        // Movement
-        bindings.insert(InputAction::MoveForward, InputBinding::Key(KeyCode::KeyW));
-        bindings.insert(InputAction::MoveBackward, InputBinding::Key(KeyCode::KeyS));
-        bindings.insert(InputAction::MoveLeft, InputBinding::Key(KeyCode::KeyA));
-        bindings.insert(InputAction::MoveRight, InputBinding::Key(KeyCode::KeyD));
-        bindings.insert(InputAction::Jump, InputBinding::Key(KeyCode::Space));
-        bindings.insert(InputAction::Crouch, InputBinding::Key(KeyCode::ControlLeft));
-        bindings.insert(InputAction::Crawl, InputBinding::Key(KeyCode::KeyC));
-        bindings.insert(InputAction::Sprint, InputBinding::Key(KeyCode::ShiftLeft));
-
-        // Gameplay
-        bindings.insert(
-            InputAction::PrimaryAction,
-            InputBinding::Mouse(MouseButton::Left),
-        );
-        bindings.insert(
-            InputAction::SecondaryAction,
-            InputBinding::Mouse(MouseButton::Right),
-        );
-        bindings.insert(
-            InputAction::PickBlock,
-            InputBinding::Mouse(MouseButton::Middle),
-        );
-        bindings.insert(InputAction::DropItem, InputBinding::Key(KeyCode::KeyQ));
-        bindings.insert(InputAction::SwapHands, InputBinding::Key(KeyCode::KeyE));
-        bindings.insert(InputAction::ShapeCycle, InputBinding::Key(KeyCode::KeyR));
-        bindings.insert(InputAction::ShapeInvert, InputBinding::Key(KeyCode::KeyT));
-        bindings.insert(InputAction::Zoom, InputBinding::Key(KeyCode::KeyZ));
-
-        // Interfaces
-        bindings.insert(InputAction::Inventory, InputBinding::Key(KeyCode::Tab));
-        bindings.insert(InputAction::Skills, InputBinding::Key(KeyCode::KeyH));
-        bindings.insert(InputAction::Journal, InputBinding::Key(KeyCode::KeyJ));
-        bindings.insert(InputAction::Quests, InputBinding::Key(KeyCode::KeyK));
-        bindings.insert(InputAction::WorldMap, InputBinding::Key(KeyCode::KeyM));
-        bindings.insert(InputAction::MenuTabPrev, InputBinding::Key(KeyCode::KeyQ));
-        bindings.insert(InputAction::MenuTabNext, InputBinding::Key(KeyCode::KeyE));
-        bindings.insert(InputAction::Screenshot, InputBinding::Key(KeyCode::F9));
-
-        // Hotbar
-        bindings.insert(InputAction::Hotbar1, InputBinding::Key(KeyCode::Digit1));
-        bindings.insert(InputAction::Hotbar2, InputBinding::Key(KeyCode::Digit2));
-        bindings.insert(InputAction::Hotbar3, InputBinding::Key(KeyCode::Digit3));
-        bindings.insert(InputAction::Hotbar4, InputBinding::Key(KeyCode::Digit4));
-        bindings.insert(InputAction::Hotbar5, InputBinding::Key(KeyCode::Digit5));
-        bindings.insert(InputAction::Hotbar6, InputBinding::Key(KeyCode::Digit6));
-        bindings.insert(InputAction::Hotbar7, InputBinding::Key(KeyCode::Digit7));
-        bindings.insert(InputAction::Hotbar8, InputBinding::Key(KeyCode::Digit8));
-        bindings.insert(InputAction::Hotbar9, InputBinding::Key(KeyCode::Digit9));
-
+        let mut bindings = HashMap::with_capacity(InputAction::ALL.len());
+        for &action in InputAction::ALL {
+            bindings.insert(action, Self::default_binding(action));
+        }
         Self {
             mouse_sensitivity: 1.0,
             invert_mouse_y: false,
@@ -570,15 +564,59 @@ impl Default for ControlSettings {
 }
 
 impl ControlSettings {
+    /// Zero-allocation lookup of the default binding for any action.
+    #[inline]
+    pub const fn default_binding(action: InputAction) -> InputBinding {
+        match action {
+            // Movement
+            InputAction::MoveForward => InputBinding::Key(KeyCode::KeyW),
+            InputAction::MoveBackward => InputBinding::Key(KeyCode::KeyS),
+            InputAction::MoveLeft => InputBinding::Key(KeyCode::KeyA),
+            InputAction::MoveRight => InputBinding::Key(KeyCode::KeyD),
+            InputAction::Jump => InputBinding::Key(KeyCode::Space),
+            InputAction::Crouch => InputBinding::Key(KeyCode::ControlLeft),
+            InputAction::Crawl => InputBinding::Key(KeyCode::KeyC),
+            InputAction::Sprint => InputBinding::Key(KeyCode::ShiftLeft),
+
+            // Gameplay
+            InputAction::PrimaryAction => InputBinding::Mouse(MouseButton::Left),
+            InputAction::SecondaryAction => InputBinding::Mouse(MouseButton::Right),
+            InputAction::PickBlock => InputBinding::Mouse(MouseButton::Middle),
+            InputAction::DropItem => InputBinding::Key(KeyCode::KeyQ),
+            InputAction::SwapHands => InputBinding::Key(KeyCode::KeyE),
+            InputAction::ShapeCycle => InputBinding::Key(KeyCode::KeyR),
+            InputAction::ShapeInvert => InputBinding::Key(KeyCode::KeyT),
+            InputAction::Zoom => InputBinding::Key(KeyCode::KeyZ),
+
+            // Interfaces
+            InputAction::Inventory => InputBinding::Key(KeyCode::Tab),
+            InputAction::Skills => InputBinding::Key(KeyCode::KeyH),
+            InputAction::Journal => InputBinding::Key(KeyCode::KeyJ),
+            InputAction::Quests => InputBinding::Key(KeyCode::KeyK),
+            InputAction::WorldMap => InputBinding::Key(KeyCode::KeyM),
+            InputAction::MenuTabPrev => InputBinding::Key(KeyCode::KeyQ),
+            InputAction::MenuTabNext => InputBinding::Key(KeyCode::KeyE),
+            InputAction::Screenshot => InputBinding::Key(KeyCode::F9),
+
+            // Hotbar
+            InputAction::Hotbar1 => InputBinding::Key(KeyCode::Digit1),
+            InputAction::Hotbar2 => InputBinding::Key(KeyCode::Digit2),
+            InputAction::Hotbar3 => InputBinding::Key(KeyCode::Digit3),
+            InputAction::Hotbar4 => InputBinding::Key(KeyCode::Digit4),
+            InputAction::Hotbar5 => InputBinding::Key(KeyCode::Digit5),
+            InputAction::Hotbar6 => InputBinding::Key(KeyCode::Digit6),
+            InputAction::Hotbar7 => InputBinding::Key(KeyCode::Digit7),
+            InputAction::Hotbar8 => InputBinding::Key(KeyCode::Digit8),
+            InputAction::Hotbar9 => InputBinding::Key(KeyCode::Digit9),
+        }
+    }
+
     #[inline]
     pub fn get_binding(&self, action: InputAction) -> InputBinding {
-        self.bindings.get(&action).copied().unwrap_or_else(|| {
-            Self::default()
-                .bindings
-                .get(&action)
-                .copied()
-                .unwrap_or(InputBinding::Key(KeyCode::Space))
-        })
+        self.bindings
+            .get(&action)
+            .copied()
+            .unwrap_or_else(|| Self::default_binding(action))
     }
 
     pub fn set_binding(&mut self, action: InputAction, binding: InputBinding) {

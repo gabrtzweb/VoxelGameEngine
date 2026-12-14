@@ -154,7 +154,7 @@ pub fn mesh_shaped_voxels(
         let fx = x as f32;
         let fy = y as f32;
         let fz = z as f32;
-        if voxel.is_basket() || shape == BlockShape::Basket {
+        if shape == BlockShape::Basket {
             mesh_basket(
                 buffers,
                 fx,
@@ -253,6 +253,7 @@ pub fn mesh_shaped_voxels(
         if voxel.is_stick_pile() || shape == BlockShape::StickPile {
             mesh_stick_pile(
                 buffers,
+                world_voxel,
                 fx,
                 fy,
                 fz,
@@ -1084,26 +1085,6 @@ pub fn push_quad_face_uvs(
         base_index + 2,
         base_index + 3,
     ]);
-}
-
-pub fn push_quad_face_with_uvs(
-    buffers: &mut MeshBuffers,
-    vertices: [[f32; 3]; 4],
-    normal: [f32; 3],
-    texture_layer: u16,
-    frame_count: f32,
-    tint_color: [f32; 4],
-    uvs: [[f32; 2]; 4],
-) {
-    push_quad_face_uvs(
-        buffers,
-        vertices,
-        normal,
-        texture_layer,
-        frame_count,
-        tint_color,
-        uvs,
-    );
 }
 
 /// Returns the surrounding fluid voxel if a partial/sub-voxel block (rubble, pebble,

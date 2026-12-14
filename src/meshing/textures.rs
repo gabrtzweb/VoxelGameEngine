@@ -832,7 +832,7 @@ pub fn build_voxel_texture_array_with_resolution(
         TextureDimension::D2,
         raw_layers,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::RENDER_WORLD,
     );
 
     image.sampler = ImageSampler::nearest();
@@ -1124,7 +1124,7 @@ pub fn build_mask_texture_array() -> Image {
         TextureDimension::D2,
         raw_data,
         TextureFormat::Rgba8Unorm,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::RENDER_WORLD,
     );
     image.sampler = ImageSampler::nearest();
     image

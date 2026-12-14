@@ -2,7 +2,7 @@ use std::collections::{HashSet, VecDeque};
 
 use bevy::prelude::*;
 
-use super::lighting::{VoxelLightRegistry, sync_voxel_light};
+use super::lighting::{VoxelLightRegistry, sync_chunk_lava_light, sync_voxel_light};
 use crate::{
     player::Player,
     world::{
@@ -51,6 +51,11 @@ impl FluidUpdateQueue {
         self.enqueue(position + IVec3::Z);
         self.enqueue(position - IVec3::Z);
     }
+
+    pub fn clear(&mut self) {
+        self.queue.clear();
+        self.in_queue.clear();
+    }
 }
 
 #[derive(Resource)]
@@ -77,6 +82,7 @@ impl Plugin for FluidSimulationPlugin {
 
 fn run_fluid_simulation(
     time: Res<Time>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     mut timer: ResMut<FluidTickTimer>,
     mut queue: ResMut<FluidUpdateQueue>,
     mut commands: Commands,
@@ -87,6 +93,10 @@ fn run_fluid_simulation(
     player_query: Query<&Transform, With<Player>>,
     settings: Option<Res<ChunkStreamingSettings>>,
 ) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active) || time.delta_secs() <= 0.0 {
+        return;
+    }
+
     if !timer.0.tick(time.delta()).just_finished() {
         return;
     }
@@ -130,17 +140,22 @@ fn run_fluid_simulation(
         };
 
         if current_voxel.is_fluid() {
-            let changed = process_fluid(
+            process_fluid(
                 &mut world,
                 &mut modifications,
                 &mut queue,
                 pos,
                 current_voxel,
+                &mut edited_voxels,
             );
-            edited_voxels.extend(changed);
         } else if current_voxel == Voxel::Air {
-            let changed = check_infinite_source(&mut world, &mut modifications, &mut queue, pos);
-            edited_voxels.extend(changed);
+            check_infinite_source(
+                &mut world,
+                &mut modifications,
+                &mut queue,
+                pos,
+                &mut edited_voxels,
+            );
         }
 
         updates_this_tick += 1;
@@ -151,10 +166,23 @@ fn run_fluid_simulation(
     }
 
     let mut dirty_chunks = Vec::with_capacity(16);
+    let mut lava_dirty_chunks = Vec::new();
 
     for edited in edited_voxels {
         sync_voxel_light(&mut commands, &world, edited, &mut light_registry);
+        let (owning_chunk, _) = VoxelWorld::world_voxel_to_chunk(edited);
+        if world.get_voxel(edited) == Some(Voxel::LiquidLava)
+            || light_registry.lava_lights.contains_key(&owning_chunk)
+        {
+            lava_dirty_chunks.push(owning_chunk);
+        }
         dirty_chunks.extend(affected_chunks(edited));
+    }
+
+    lava_dirty_chunks.sort_by_key(|chunk| (chunk.x, chunk.y, chunk.z));
+    lava_dirty_chunks.dedup();
+    for chunk_coord in lava_dirty_chunks {
+        sync_chunk_lava_light(&mut commands, &world, chunk_coord, &mut light_registry);
     }
 
     dirty_chunks.sort_by_key(|chunk| (chunk.x, chunk.y, chunk.z));
@@ -178,8 +206,8 @@ fn process_fluid(
     queue: &mut FluidUpdateQueue,
     pos: IVec3,
     current_voxel: Voxel,
-) -> Vec<IVec3> {
-    let mut edited = Vec::with_capacity(5);
+    edited: &mut Vec<IVec3>,
+) {
     let current_level = world.get_fluid_level(pos);
 
     let horizontals = [
@@ -216,7 +244,7 @@ fn process_fluid(
             modifications.record_fluid_level(pos, 0);
             queue.enqueue_with_neighbors(pos);
             edited.push(pos);
-            return edited;
+            return;
         }
     }
 
@@ -235,7 +263,7 @@ fn process_fluid(
             modifications.record_fluid_level(below, 1);
             queue.enqueue_with_neighbors(below);
             edited.push(below);
-            return edited;
+            return;
         } else if voxel_below == Voxel::Occupied && current_voxel.is_water() {
             world.set_voxel(below, Voxel::WaterOccupied);
             world.set_fluid_level(below, 1);
@@ -243,7 +271,7 @@ fn process_fluid(
             modifications.record_fluid_level(below, 1);
             queue.enqueue_with_neighbors(below);
             edited.push(below);
-            return edited;
+            return;
         }
     }
 
@@ -257,12 +285,12 @@ fn process_fluid(
         .is_some_and(|v| !v.is_empty() && !v.is_fluid());
 
     if is_falling_column && !below_is_solid {
-        return edited;
+        return;
     }
 
     // 4. Ground support check:
     if !is_supported_by_ground(world, pos) {
-        return edited;
+        return;
     }
 
     // 5. Horizontal spreading:
@@ -313,8 +341,6 @@ fn process_fluid(
             }
         }
     }
-
-    edited
 }
 
 fn check_infinite_source(
@@ -322,15 +348,14 @@ fn check_infinite_source(
     modifications: &mut WorldModificationStore,
     queue: &mut FluidUpdateQueue,
     pos: IVec3,
-) -> Vec<IVec3> {
-    let mut edited = Vec::with_capacity(1);
-
+    edited: &mut Vec<IVec3>,
+) {
     let below = pos - IVec3::Y;
     let Some(v_below) = world.get_voxel(below) else {
-        return edited;
+        return;
     };
     if v_below.is_empty() {
-        return edited;
+        return;
     }
 
     let horizontals = [
@@ -346,7 +371,7 @@ fn check_infinite_source(
         .iter()
         .any(|&n| world.get_voxel(n) == Some(Voxel::Air))
     {
-        return edited;
+        return;
     }
 
     let source_count = horizontals
@@ -364,8 +389,6 @@ fn check_infinite_source(
         queue.enqueue_with_neighbors(pos);
         edited.push(pos);
     }
-
-    edited
 }
 
 fn is_supported_by_ground(world: &VoxelWorld, pos: IVec3) -> bool {
@@ -383,10 +406,7 @@ fn is_supported_by_ground(world: &VoxelWorld, pos: IVec3) -> bool {
     }
 
     let mut check_pos = below - IVec3::Y;
-    for _ in 0..32 {
-        let Some(v) = world.get_voxel(check_pos) else {
-            return false;
-        };
+    while let Some(v) = world.get_voxel(check_pos) {
         if v.is_empty() {
             return false;
         }

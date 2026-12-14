@@ -293,7 +293,7 @@ fn update_gameplay_music(
         }
 
         // Track finished: clean up and enter organic inter-track pause
-        if is_finished || music_state.play_timer >= music_state.track_estimated_duration {
+        if is_finished {
             if let Some(entity) = music_state.active_entity.take()
                 && let Ok(mut entity_cmds) = commands.get_entity(entity) {
                     entity_cmds.despawn();

@@ -95,8 +95,12 @@ pub fn mesh_slab(
         let mut extra_tint = extra_voxel.tint_color_at(world_voxel);
         extra_tint[3] = if extra_voxel.is_water() {
             1.0
+        } else if extra_voxel == Voxel::LiquidLava {
+            4.0
         } else if extra_voxel.is_fluid() {
             2.0
+        } else if extra_voxel.is_leaves() {
+            3.0
         } else if extra_voxel.is_transparent() {
             0.0
         } else if extra_voxel.is_painted() {

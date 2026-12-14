@@ -83,6 +83,7 @@ struct ActiveCreatorDrawer(Option<CreatorDrawer>);
 #[derive(Resource, Default)]
 struct CreatorNameInputState {
     focused: bool,
+    just_unfocused: bool,
 }
 
 #[derive(Resource, Default)]
@@ -711,8 +712,6 @@ fn spawn_three_columns(
 
             let (bg, border) = if is_selected {
                 (palette::BTN_HOVER_BG, palette::ACCENT_LINE)
-            } else if is_editing {
-                (Color::srgba(0.04, 0.045, 0.065, 0.45), Color::srgba(0.16, 0.18, 0.24, 0.35))
             } else {
                 (palette::PANEL_INNER_BG, palette::PANEL_BORDER_SUBTLE)
             };
@@ -741,11 +740,7 @@ fn spawn_three_columns(
                         Pickable::IGNORE,
                         ImageNode {
                             image: icon,
-                            color: if is_editing && !is_selected {
-                                Color::srgba(1.0, 1.0, 1.0, 0.35)
-                            } else {
-                                Color::WHITE
-                            },
+                            color: Color::WHITE,
                             image_mode: NodeImageMode::Stretch,
                             ..default()
                         },
@@ -764,8 +759,6 @@ fn spawn_three_columns(
                         make_text_font(font_handle, 13.5),
                         TextColor(if is_selected {
                             palette::TEXT_ACCENT
-                        } else if is_editing {
-                            Color::srgba(0.55, 0.58, 0.65, 0.48)
                         } else {
                             palette::TEXT_PRIMARY
                         }),
@@ -1824,7 +1817,7 @@ fn spawn_three_columns(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn rebuild_race_selection_columns(
     mut commands: Commands,
     creator_mode: Res<CharacterCreatorMode>,
@@ -1837,7 +1830,45 @@ fn rebuild_race_selection_columns(
     app_font: Option<Res<AppFont>>,
     input_atlas: Option<Res<crate::core::InputPromptAtlas>>,
     container_query: Query<(Entity, Option<&Children>), With<RaceColumnsContainer>>,
+    added_container_q: Query<Entity, Added<RaceColumnsContainer>>,
+    mut name_box_q: Query<&mut BorderColor, With<CreatorNameInputBox>>,
+    mut name_text_q: Query<(&mut Text, &mut TextColor), With<CreatorNameInputText>>,
+    mut last_structural: Local<
+        Option<(
+            CharacterSubrace,
+            crate::player::CharacterGender,
+            u8,
+            u8,
+            u8,
+            (u8, u8),
+            crate::player::HairStyle,
+            crate::player::BeardStyle,
+            crate::player::BodyBuild,
+            Option<CreatorDrawer>,
+            bool,
+        )>,
+    >,
 ) {
+    let structural = (
+        selected_subrace.0,
+        appearance.gender,
+        appearance.skin_tone,
+        appearance.eye_color,
+        appearance.hair_color,
+        (appearance.outfit_primary, appearance.outfit_secondary),
+        appearance.hair_style,
+        appearance.beard_style,
+        appearance.body_build,
+        active_drawer.0,
+        creator_mode.is_editing(),
+    );
+
+    // OnEnter already spawned `RaceColumnsContainer` with the latest state; record snapshot and skip 1st-frame teardown.
+    if !added_container_q.is_empty() {
+        *last_structural = Some(structural);
+        return;
+    }
+
     if !selected_subrace.is_changed()
         && !appearance.is_changed()
         && !active_drawer.is_changed()
@@ -1846,6 +1877,46 @@ fn rebuild_race_selection_columns(
     {
         return;
     }
+
+    // Fast path: only name or focus changed — update the name input widget in-place without rebuilding all 3 columns.
+    if last_structural.as_ref() == Some(&structural) {
+        let next_border = BorderColor::all(if name_input.focused {
+            palette::ACCENT_LINE
+        } else {
+            palette::PANEL_BORDER_SUBTLE
+        });
+        for mut b in &mut name_box_q {
+            if *b != next_border {
+                *b = next_border;
+            }
+        }
+        let name_ph = loc
+            .as_deref()
+            .map_or("Enter name...", |l| l.t("menu.char_creator.name_placeholder"));
+        let display_name = if name_input.focused {
+            format!("{}|", appearance.name)
+        } else if appearance.name.is_empty() {
+            name_ph.to_string()
+        } else {
+            appearance.name.clone()
+        };
+        let next_color = if appearance.name.is_empty() && !name_input.focused {
+            palette::TEXT_MUTED
+        } else {
+            palette::TEXT_PRIMARY
+        };
+        for (mut txt, mut col) in &mut name_text_q {
+            if txt.0 != display_name {
+                txt.0 = display_name.clone();
+            }
+            if col.0 != next_color {
+                col.0 = next_color;
+            }
+        }
+        return;
+    }
+
+    *last_structural = Some(structural);
 
     let font_handle = app_font.as_ref().map(|f| f.source());
     for (container, children) in &container_query {
@@ -2091,6 +2162,7 @@ fn handle_creator_name_typing(
     mut name_input: ResMut<CreatorNameInputState>,
     mut appearance: ResMut<CharacterAppearance>,
 ) {
+    name_input.just_unfocused = false;
     if !name_input.focused {
         key_evr.clear();
         return;
@@ -2106,9 +2178,10 @@ fn handle_creator_name_typing(
             }
             Key::Enter | Key::Escape => {
                 name_input.focused = false;
+                name_input.just_unfocused = true;
             }
             Key::Space => {
-                if appearance.name.len() < 20 && !appearance.name.is_empty() {
+                if appearance.name.chars().count() < 20 && !appearance.name.is_empty() {
                     appearance.name.push(' ');
                 }
             }
@@ -2308,7 +2381,9 @@ fn handle_race_selection_buttons(
         return;
     }
 
-    if !name_input.focused && escape_pressed {
+    let input_blocked_by_name = name_input.focused || name_input.just_unfocused;
+
+    if !input_blocked_by_name && escape_pressed {
         commands.trigger(UiSound::Click);
         if active_drawer.0.is_some() {
             active_drawer.0 = None;
@@ -2326,7 +2401,7 @@ fn handle_race_selection_buttons(
         return;
     }
 
-    if !name_input.focused && enter_pressed {
+    if !input_blocked_by_name && enter_pressed {
         commands.trigger(UiSound::Click);
         if creator_mode.is_editing() {
             commit_character(
@@ -2507,7 +2582,8 @@ fn handle_race_selection_buttons(
                 s ^= s << 17;
                 s as usize
             };
-            appearance.skin_tone = (next_u() % 3) as u8;
+            let ramp_count = skin_ramps_for_origin(selected_subrace.0).len().max(1);
+            appearance.skin_tone = (next_u() % ramp_count) as u8;
             appearance.body_build = BodyBuild::ALL[next_u() % BodyBuild::ALL.len()];
             appearance.gender = CharacterGender::ALL[next_u() % CharacterGender::ALL.len()];
             appearance.hair_style =

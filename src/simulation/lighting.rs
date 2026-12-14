@@ -12,13 +12,29 @@ const MAX_TORCHES_PER_CHUNK: usize = 16;
 pub struct LightState {
     pub entity: Entity,
     pub voxel: Voxel,
-    pub count: u8,
 }
 
 #[derive(Resource, Default)]
 pub struct VoxelLightRegistry {
     pub entries: HashMap<IVec3, LightState>,
     pub chunk_to_blocks: HashMap<IVec3, Vec<IVec3>>,
+    pub lava_lights: HashMap<IVec3, Entity>,
+}
+
+impl VoxelLightRegistry {
+    pub fn clear(&mut self, commands: &mut Commands) {
+        for (_, state) in self.entries.drain() {
+            if let Ok(mut entity_cmds) = commands.get_entity(state.entity) {
+                entity_cmds.despawn();
+            }
+        }
+        for (_, entity) in self.lava_lights.drain() {
+            if let Ok(mut entity_cmds) = commands.get_entity(entity) {
+                entity_cmds.despawn();
+            }
+        }
+        self.chunk_to_blocks.clear();
+    }
 }
 
 pub fn sync_voxel_light(
@@ -50,19 +66,34 @@ pub fn sync_chunk_lights(
         _ => {}
     }
 
+    let (may_have_fixture, may_have_other_light) = chunk.may_have_emissive();
+    if !may_have_fixture && !may_have_other_light {
+        return;
+    }
+
     let chunk_origin = chunk_coordinate * CHUNK_SIZE as i32;
-    let mut torch_coords = Vec::with_capacity(MAX_TORCHES_PER_CHUNK);
+    let mut torch_coords = Vec::with_capacity(if may_have_fixture {
+        MAX_TORCHES_PER_CHUNK
+    } else {
+        0
+    });
     let mut lava_pos_sum = Vec3::ZERO;
     let mut lava_count = 0usize;
 
-    for y in 0..CHUNK_SIZE {
+    'scan: for y in 0..CHUNK_SIZE {
         for z in 0..CHUNK_SIZE {
             for x in 0..CHUNK_SIZE {
                 let voxel = chunk.get(x, y, z);
-                if voxel.is_point_light_fixture() {
+                if may_have_fixture
+                    && torch_coords.len() < MAX_TORCHES_PER_CHUNK
+                    && voxel.is_point_light_fixture()
+                {
                     let world_voxel = chunk_origin + IVec3::new(x as i32, y as i32, z as i32);
                     torch_coords.push(world_voxel);
-                } else if voxel.is_light() {
+                    if torch_coords.len() >= MAX_TORCHES_PER_CHUNK && !may_have_other_light {
+                        break 'scan;
+                    }
+                } else if may_have_other_light && voxel.is_light() {
                     let world_pos = (chunk_origin + IVec3::new(x as i32, y as i32, z as i32))
                         .as_vec3()
                         + Vec3::splat(0.5);
@@ -82,8 +113,7 @@ pub fn sync_chunk_lights(
     // representative ambient point light at the centroid.
     // Prevents thousands of overlapping GPU lights that blow up cluster buffers and crash drivers.
     if lava_count > 0 {
-        let centroid = lava_pos_sum / lava_count as f32;
-        let pool_key = chunk_origin + IVec3::splat(CHUNK_SIZE as i32 / 2);
+        let centroid = (lava_pos_sum / lava_count as f32) * VOXEL_SIZE;
 
         let entity = commands
             .spawn((
@@ -99,20 +129,67 @@ pub fn sync_chunk_lights(
             ))
             .id();
 
-        registry.entries.insert(
-            pool_key,
-            LightState {
-                entity,
-                voxel: Voxel::LiquidLava,
-                count: 1,
-            },
-        );
+        registry.lava_lights.insert(chunk_coordinate, entity);
+    }
+}
 
-        registry
-            .chunk_to_blocks
-            .entry(chunk_coordinate)
-            .or_default()
-            .push(pool_key);
+pub fn sync_chunk_lava_light(
+    commands: &mut Commands,
+    world: &VoxelWorld,
+    chunk_coordinate: IVec3,
+    registry: &mut VoxelLightRegistry,
+) {
+    if let Some(old_entity) = registry.lava_lights.remove(&chunk_coordinate)
+        && let Ok(mut entity_cmds) = commands.get_entity(old_entity)
+    {
+        entity_cmds.despawn();
+    }
+
+    let Some(chunk) = world.get_chunk(chunk_coordinate) else {
+        return;
+    };
+
+    match chunk.homogeneity() {
+        ChunkHomogeneity::Empty => return,
+        ChunkHomogeneity::Solid(v) if !v.is_light() || v.is_point_light_fixture() => return,
+        _ => {}
+    }
+
+    let chunk_origin = chunk_coordinate * CHUNK_SIZE as i32;
+    let mut lava_pos_sum = Vec3::ZERO;
+    let mut lava_count = 0usize;
+
+    for y in 0..CHUNK_SIZE {
+        for z in 0..CHUNK_SIZE {
+            for x in 0..CHUNK_SIZE {
+                let voxel = chunk.get(x, y, z);
+                if voxel.is_light() && !voxel.is_point_light_fixture() {
+                    let world_pos = (chunk_origin + IVec3::new(x as i32, y as i32, z as i32))
+                        .as_vec3()
+                        + Vec3::splat(0.5);
+                    lava_pos_sum += world_pos;
+                    lava_count += 1;
+                }
+            }
+        }
+    }
+
+    if lava_count > 0 {
+        let centroid = (lava_pos_sum / lava_count as f32) * VOXEL_SIZE;
+        let entity = commands
+            .spawn((
+                PointLight {
+                    color: Color::srgb(1.0, 0.45, 0.15),
+                    intensity: 450_000.0,
+                    range: 18.0,
+                    radius: 2.0,
+                    shadow_maps_enabled: false,
+                    ..default()
+                },
+                Transform::from_translation(centroid),
+            ))
+            .id();
+        registry.lava_lights.insert(chunk_coordinate, entity);
     }
 }
 
@@ -130,6 +207,11 @@ pub fn remove_chunk_lights(
             }
         }
     }
+    if let Some(lava_entity) = registry.lava_lights.remove(&chunk_coordinate)
+        && let Ok(mut entity_cmds) = commands.get_entity(lava_entity)
+    {
+        entity_cmds.despawn();
+    }
 }
 
 fn sync_block_light(
@@ -146,7 +228,9 @@ fn sync_block_light(
             if existing.voxel == voxel {
                 return;
             }
-            commands.entity(existing.entity).despawn();
+            if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
+                entity_cmds.despawn();
+            }
         }
 
         let y_offset = if voxel == Voxel::Campfire {
@@ -183,11 +267,12 @@ fn sync_block_light(
             LightState {
                 entity,
                 voxel,
-                count: 1,
             },
         );
     } else if let Some(existing) = registry.entries.remove(&block_coord) {
-        commands.entity(existing.entity).despawn();
+        if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
+            entity_cmds.despawn();
+        }
         let (chunk_coord, _) = VoxelWorld::world_voxel_to_chunk(block_coord);
         if let Some(blocks) = registry.chunk_to_blocks.get_mut(&chunk_coord) {
             blocks.retain(|&c| c != block_coord);

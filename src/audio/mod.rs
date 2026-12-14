@@ -54,7 +54,6 @@ fn sync_mute_on_unfocus(
     game_settings: Option<Res<crate::menu::GameSettings>>,
     mut audio_settings: ResMut<AudioSettings>,
     mut global_volume: ResMut<GlobalVolume>,
-    mut sinks_q: Query<&mut AudioSink>,
     mut was_muted: Local<bool>,
 ) {
     let mute_enabled = game_settings
@@ -71,19 +70,5 @@ fn sync_mute_on_unfocus(
         } else {
             bevy::audio::Volume::Linear(1.0)
         };
-        for mut sink in &mut sinks_q {
-            if should_mute {
-                sink.mute();
-            } else {
-                sink.unmute();
-            }
-        }
-    } else if should_mute {
-        // Also mute any newly spawned AudioSinks that appear while unfocused
-        for mut sink in &mut sinks_q {
-            if !sink.is_muted() {
-                sink.mute();
-            }
-        }
     }
 }

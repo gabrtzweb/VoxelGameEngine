@@ -225,25 +225,29 @@ impl WeatherParticlePool {
             }
 
             // Physics integration per particle kind
+            let dt = dt.min(0.1);
             match p.kind {
                 WeatherParticleKind::RainDrop | WeatherParticleKind::HeavyRainDrop => {
                     // Rain falls fast downwards with minor wind sway
-                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.85, dt * 1.5);
-                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.85, dt * 1.5);
+                    let t = (dt * 1.5).min(1.0);
+                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.85, t);
+                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.85, t);
                     p.velocity.y -= 12.0 * dt; // gravity
                     p.position += p.velocity * dt;
                 }
                 WeatherParticleKind::SnowflakeA | WeatherParticleKind::SnowflakeB => {
                     // Snow drifts significantly with wind gusts
-                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.95, dt * 2.0);
-                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.95, dt * 2.0);
+                    let t = (dt * 2.0).min(1.0);
+                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.95, t);
+                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.95, t);
                     p.velocity.y = (p.velocity.y - 1.2 * dt).max(-3.5);
                     p.position += p.velocity * dt;
                 }
                 WeatherParticleKind::DustHaze => {
                     // Swirling dust haze blown across ground with gradual expansion
-                    p.velocity.x = p.velocity.x.lerp(wind.x * 1.3, dt * 3.0);
-                    p.velocity.z = p.velocity.z.lerp(wind.z * 1.3, dt * 3.0);
+                    let t = (dt * 3.0).min(1.0);
+                    p.velocity.x = p.velocity.x.lerp(wind.x * 1.3, t);
+                    p.velocity.z = p.velocity.z.lerp(wind.z * 1.3, t);
                     p.position += p.velocity * dt;
                     p.rotation += p.angular_velocity * dt;
                     p.size += Vec2::splat(dt * 0.45);
@@ -266,17 +270,19 @@ impl WeatherParticlePool {
                 }
                 WeatherParticleKind::ThermalSmoke => {
                     // Rising buoyant steam plume with minor drag and wind drift
+                    let t = (dt * 1.5).min(1.0);
                     p.velocity.y = (p.velocity.y - 0.4 * dt).max(0.6);
-                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.4, dt * 1.5);
-                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.4, dt * 1.5);
+                    p.velocity.x = p.velocity.x.lerp(wind.x * 0.4, t);
+                    p.velocity.z = p.velocity.z.lerp(wind.z * 0.4, t);
                     p.position += p.velocity * dt;
                     // Plume expands over time
                     p.size += Vec2::splat(dt * 0.5);
                 }
                 WeatherParticleKind::SkitteringDust => {
                     // Skitters swiftly across ground surface with wind
-                    p.velocity.x = p.velocity.x.lerp(wind.x * 1.6, dt * 3.5);
-                    p.velocity.z = p.velocity.z.lerp(wind.z * 1.6, dt * 3.5);
+                    let t = (dt * 3.5).min(1.0);
+                    p.velocity.x = p.velocity.x.lerp(wind.x * 1.6, t);
+                    p.velocity.z = p.velocity.z.lerp(wind.z * 1.6, t);
                     p.position += p.velocity * dt;
                 }
             }

@@ -10,7 +10,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, T
 
 use bevy::window::PrimaryWindow;
 
-use crate::core::{LocalConfig, UpscalingFilter};
+use crate::core::LocalConfig;
 
 use crate::player::PlayerCamera;
 
@@ -31,15 +31,11 @@ impl Plugin for RenderScalePlugin {
 pub struct RenderScaleState {
     pub scale: f32,
 
-    pub upscaling_filter: UpscalingFilter,
-
     pub target_image: Option<Handle<Image>>,
 
     pub last_window_size: UVec2,
 
     pub last_applied_scale: f32,
-
-    pub last_applied_filter: Option<UpscalingFilter>,
 }
 
 impl Default for RenderScaleState {
@@ -47,15 +43,11 @@ impl Default for RenderScaleState {
         Self {
             scale: 1.0,
 
-            upscaling_filter: UpscalingFilter::Bilinear,
-
             target_image: None,
 
             last_window_size: UVec2::ZERO,
 
             last_applied_scale: -1.0,
-
-            last_applied_filter: None,
         }
     }
 }
@@ -83,15 +75,9 @@ fn setup_render_scale(
 ) {
     let initial_scale = local_config.render_scale.clamp(0.50, 1.00);
 
-    let initial_filter = local_config.upscaling_filter;
-
     state.scale = initial_scale;
 
-    state.upscaling_filter = initial_filter;
-
     state.last_applied_scale = initial_scale;
-
-    state.last_applied_filter = Some(initial_filter);
 
     state.last_window_size = UVec2::ZERO;
 
@@ -141,6 +127,12 @@ fn setup_render_scale(
 
     // Persistent background node: displays upscaled 3D image when scaling, hidden at 100%.
 
+    let initial_display = if initial_scale >= 0.995 {
+        Display::None
+    } else {
+        Display::Flex
+    };
+
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -148,7 +140,7 @@ fn setup_render_scale(
             top: Val::Px(0.0),
             width: Val::Percent(100.0),
             height: Val::Percent(100.0),
-            display: Display::Flex,
+            display: initial_display,
             ..default()
         },
         ImageNode {
@@ -179,9 +171,8 @@ fn sync_render_scale(
     };
 
     let target_scale = local_config.render_scale.clamp(0.50, 1.00);
-    let target_filter = local_config.upscaling_filter;
+    let is_native = target_scale >= 0.995;
     state.scale = target_scale;
-    state.upscaling_filter = target_filter;
 
     let window_w = window.physical_width().max(1);
     let window_h = window.physical_height().max(1);
@@ -192,16 +183,27 @@ fn sync_render_scale(
 
     let scale_changed = (target_scale - state.last_applied_scale).abs() > 0.005;
     let size_changed = current_window_size != state.last_window_size;
-    let filter_changed = state.last_applied_filter != Some(target_filter);
-    let target_needs_update = !matches!(current_target, Some(RenderTarget::Image(_)));
+    let is_offscreen_target = matches!(current_target, Some(RenderTarget::Image(_)));
+    let target_needs_update = if is_native {
+        is_offscreen_target
+    } else {
+        !is_offscreen_target
+    };
 
-    if !scale_changed && !size_changed && !filter_changed && !target_needs_update {
+    if !scale_changed && !size_changed && !target_needs_update {
         return;
     }
 
     state.last_applied_scale = target_scale;
-    state.last_applied_filter = Some(target_filter);
     state.last_window_size = current_window_size;
+
+    if is_native {
+        commands.entity(camera_entity).insert(RenderTarget::default());
+        for (mut node, _) in &mut bg_node_query {
+            node.display = Display::None;
+        }
+        return;
+    }
 
     let image_handle = if let Some(ref handle) = state.target_image {
         if let Some(mut image) = images.get_mut(handle) {
@@ -213,12 +215,7 @@ fn sync_render_scale(
                     depth_or_array_layers: 1,
                 });
             }
-
-            match target_filter {
-                UpscalingFilter::Bilinear | UpscalingFilter::Fsr1 => {
-                    image.sampler = ImageSampler::linear();
-                }
-            }
+            image.sampler = ImageSampler::linear();
         }
         handle.clone()
     } else {

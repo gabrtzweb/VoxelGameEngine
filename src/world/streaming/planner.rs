@@ -1,5 +1,7 @@
-use bevy::prelude::*;
-use std::collections::{HashMap, HashSet};
+use bevy::{
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+};
 
 use crate::{
     generation::TerrainGenerator,
@@ -17,6 +19,7 @@ use crate::{
     },
 };
 
+#[allow(clippy::too_many_arguments)]
 pub fn plan_chunk_streaming(
     player: Single<&Transform, With<Player>>,
     camera: Option<Single<&Transform, (With<Camera3d>, With<crate::player::PlayerCamera>)>>,
@@ -30,6 +33,7 @@ pub fn plan_chunk_streaming(
     lod_tasks: Query<&LodMeshingTask>,
     lod_registry: Res<LodMeshRegistry>,
     mut queues: ResMut<ChunkStreamingQueues>,
+    mut scratch: Local<StreamingPlannerScratch>,
 ) {
     let player_chunk = player_chunk_coordinate(player.translation);
     let current_fwd = camera
@@ -99,7 +103,16 @@ pub fn plan_chunk_streaming(
     state.last_player_chunk = Some(player_chunk);
 
     if state.column_height_cache.len() > 8192 {
-        state.column_height_cache.clear();
+        let keep_r = settings.render_distance + settings.lod_render_distance + 12;
+        state.column_height_cache.retain(|col, _| {
+            (col.x - player_chunk.x)
+                .abs()
+                .max((col.y - player_chunk.z).abs())
+                <= keep_r
+        });
+        if state.column_height_cache.len() > 8192 {
+            state.column_height_cache.clear();
+        }
     }
 
     state.desired_chunks = desired_chunk_coordinates_cached(
@@ -133,28 +146,34 @@ pub fn plan_chunk_streaming(
         }
     }
 
-    let generating_chunks: HashSet<IVec3> = generation_tasks
-        .iter()
-        .map(|task| task.coordinate)
-        .collect();
+    let scratch = &mut *scratch;
+    scratch.generating_chunks.clear();
+    scratch
+        .generating_chunks
+        .extend(generation_tasks.iter().map(|task| task.coordinate));
 
-    let mut chunks_to_load: Vec<IVec3> = state
-        .desired_chunks
-        .iter()
-        .filter(|coordinate| {
-            !world.contains_chunk(**coordinate) && !generating_chunks.contains(coordinate)
-        })
-        .copied()
-        .collect();
+    scratch.chunks_to_load.clear();
+    scratch.chunks_to_load.extend(
+        state
+            .desired_chunks
+            .iter()
+            .filter(|coordinate| {
+                !world.contains_chunk(**coordinate)
+                    && !scratch.generating_chunks.contains(*coordinate)
+            })
+            .copied(),
+    );
 
-    let mut chunks_to_unload: Vec<IVec3> = world
-        .iter_chunks()
-        .map(|(&coordinate, _)| coordinate)
-        .filter(|coord| !state.desired_chunks.contains(coord))
-        .collect();
+    scratch.chunks_to_unload.clear();
+    scratch.chunks_to_unload.extend(
+        world
+            .iter_chunks()
+            .map(|(&coordinate, _)| coordinate)
+            .filter(|coord| !state.desired_chunks.contains(coord)),
+    );
 
     // View-cone forward weighting: chunks in player's forward view cone get up to 2.5x priority
-    chunks_to_load.sort_by_key(|coordinate| {
+    scratch.chunks_to_load.sort_by_key(|coordinate| {
         let delta = *coordinate - player_chunk;
         let dist_sq = (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z) as f32;
         let weight = if dist_sq <= 2.25 || current_fwd == Vec2::ZERO {
@@ -167,15 +186,15 @@ pub fn plan_chunk_streaming(
         (dist_sq * weight * 1000.0) as i64
     });
 
-    chunks_to_unload.sort_by_key(|coordinate| {
+    scratch.chunks_to_unload.sort_by_key(|coordinate| {
         std::cmp::Reverse(chunk_distance_squared(*coordinate, player_chunk))
     });
 
     queues.load.clear();
-    queues.load.extend(chunks_to_load);
+    queues.load.extend(scratch.chunks_to_load.iter().copied());
 
     queues.unload.clear();
-    queues.unload.extend(chunks_to_unload);
+    queues.unload.extend(scratch.chunks_to_unload.iter().copied());
 
     // Dynamic Hierarchical Horizon LOD Column Planning:
     // - Lod1: 1x1m crisp blocks (1x1 chunk) covering near horizon + unmeshed real columns
@@ -184,10 +203,13 @@ pub fn plan_chunk_streaming(
     let mut desired_lod: HashMap<IVec2, ChunkLod> =
         HashMap::with_capacity(state.desired_lod_columns.len().max(256));
 
-    let active_meshing_cols: HashSet<IVec2> = meshing_tasks
-        .iter()
-        .map(|t| IVec2::new(t.coordinate.x, t.coordinate.z))
-        .collect();
+    scratch.active_meshing_cols.clear();
+    if settings.lod_render_distance > 0 {
+        scratch
+            .active_meshing_cols
+            .extend(meshing_tasks.iter().map(|t| IVec2::new(t.coordinate.x, t.coordinate.z)));
+    }
+    let active_meshing_cols = &scratch.active_meshing_cols;
 
     if settings.lod_render_distance > 0 {
         let lod_dist_f = settings.lod_render_distance as f32;
@@ -300,7 +322,7 @@ pub fn plan_chunk_streaming(
     //   preventing transient blue sky holes while flying fast.
     let total_r = settings.render_distance + settings.lod_render_distance;
     let total_r_sq = (total_r * total_r) as f32;
-    let mut lod_to_unload: Vec<IVec2> = Vec::new();
+    scratch.lod_to_unload.clear();
     for coord in lod_registry.iter_coordinates() {
         let Some(current_lod) = lod_registry.get_lod(coord) else {
             continue;
@@ -326,7 +348,7 @@ pub fn plan_chunk_streaming(
                     &world,
                     &mesh_registry,
                     Some(&queues),
-                    Some(&active_meshing_cols),
+                    Some(active_meshing_cols),
                 );
                 let covered_by_new_lod = desired_lod
                     .get(&sub)
@@ -338,28 +360,31 @@ pub fn plan_chunk_streaming(
         }
 
         if !any_in_radius || all_covered {
-            lod_to_unload.push(*coord);
+            scratch.lod_to_unload.push(*coord);
         }
     }
 
     queues.lod_unload.clear();
-    queues.lod_unload.extend(lod_to_unload);
+    queues.lod_unload.extend(scratch.lod_to_unload.iter().copied());
 
     // LOD columns to load
-    let active_lod: HashMap<IVec2, ChunkLod> = lod_tasks
-        .iter()
-        .map(|task| (task.coordinate, task.lod))
-        .collect();
+    scratch.active_lod.clear();
+    scratch
+        .active_lod
+        .extend(lod_tasks.iter().map(|task| (task.coordinate, task.lod)));
 
-    let mut lod_to_load: Vec<(IVec2, ChunkLod)> = desired_lod
-        .iter()
-        .filter(|(coord, lod)| {
-            lod_registry.get_lod(coord) != Some(**lod) && active_lod.get(*coord) != Some(lod)
-        })
-        .map(|(&coord, &lod)| (coord, lod))
-        .collect();
+    scratch.lod_to_load.clear();
+    scratch.lod_to_load.extend(
+        desired_lod
+            .iter()
+            .filter(|(coord, lod)| {
+                lod_registry.get_lod(coord) != Some(**lod)
+                    && scratch.active_lod.get(*coord) != Some(lod)
+            })
+            .map(|(&coord, &lod)| (coord, lod)),
+    );
 
-    lod_to_load.sort_by_key(|(coord, lod)| {
+    scratch.lod_to_load.sort_by_key(|(coord, lod)| {
         let half_ext = (lod.chunk_extent() as f32 - 1.0) * 0.5;
         let offset = Vec2::splat(half_ext);
         let col_f = Vec2::new(coord.x as f32 + offset.x, coord.y as f32 + offset.y);
@@ -377,9 +402,20 @@ pub fn plan_chunk_streaming(
     });
 
     queues.lod_load.clear();
-    queues.lod_load.extend(lod_to_load);
+    queues.lod_load.extend(scratch.lod_to_load.iter().copied());
 
     state.desired_lod_columns = desired_lod;
+}
+
+#[derive(Default)]
+pub struct StreamingPlannerScratch {
+    generating_chunks: HashSet<IVec3>,
+    chunks_to_load: Vec<IVec3>,
+    chunks_to_unload: Vec<IVec3>,
+    active_meshing_cols: HashSet<IVec2>,
+    lod_to_unload: Vec<IVec2>,
+    active_lod: HashMap<IVec2, ChunkLod>,
+    lod_to_load: Vec<(IVec2, ChunkLod)>,
 }
 
 pub fn player_chunk_coordinate(player_position: Vec3) -> IVec3 {

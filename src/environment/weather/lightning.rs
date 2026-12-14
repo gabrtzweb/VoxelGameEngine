@@ -76,6 +76,7 @@ pub fn tick_lightning(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shared_bolt_material: Local<Option<Handle<StandardMaterial>>>,
 ) {
     let dt = time.delta_secs();
 
@@ -140,15 +141,19 @@ pub fn tick_lightning(
     let bolt_mesh = generate_fractal_bolt_mesh(cloud_origin, strike_target, pseudo_rand);
     let mesh_handle = meshes.add(bolt_mesh);
 
-    let bolt_material = materials.add(StandardMaterial {
-        base_color: Color::srgb(2.2, 2.35, 3.0),
-        emissive: LinearRgba::new(2.8, 3.1, 4.4, 1.0),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        double_sided: true,
-        ..default()
-    });
+    let bolt_material = shared_bolt_material
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(2.2, 2.35, 3.0),
+                emissive: LinearRgba::new(2.8, 3.1, 4.4, 1.0),
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                cull_mode: None,
+                double_sided: true,
+                ..default()
+            })
+        })
+        .clone();
 
     commands.spawn((
         LightningBoltEntity {

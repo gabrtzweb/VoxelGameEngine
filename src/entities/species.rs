@@ -678,12 +678,13 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("arctic")
         || name.contains("frozen")
     {
-        return Some(match roll % 5 {
+        return Some(match roll % 6 {
             0 => AnimalKind::Rabbit,
             1 => AnimalKind::Wolf,
             2 => AnimalKind::Bear,
             3 => AnimalKind::Fox,
-            _ => AnimalKind::Deer,
+            4 => AnimalKind::Deer,
+            _ => AnimalKind::Owl,
         });
     }
     if name.contains("desert")
@@ -729,7 +730,7 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("jungle")
         || name.contains("grove")
     {
-        return Some(match roll % 8 {
+        return Some(match roll % 10 {
             0 => AnimalKind::Deer,
             1 => AnimalKind::Wolf,
             2 => AnimalKind::Bear,
@@ -737,11 +738,13 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
             4 => AnimalKind::Boar,
             5 => AnimalKind::Pig,
             6 => AnimalKind::Chicken,
-            _ => AnimalKind::Rabbit,
+            7 => AnimalKind::Rabbit,
+            8 => AnimalKind::Songbird,
+            _ => AnimalKind::Owl,
         });
     }
     // Plains, meadows, savannas
-    Some(match roll % 8 {
+    Some(match roll % 9 {
         0 => AnimalKind::Cow,
         1 => AnimalKind::Sheep,
         2 => AnimalKind::Pig,
@@ -749,7 +752,8 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         4 => AnimalKind::Rabbit,
         5 => AnimalKind::Deer,
         6 => AnimalKind::Goat,
-        _ => AnimalKind::Boar,
+        7 => AnimalKind::Boar,
+        _ => AnimalKind::Songbird,
     })
 }
 

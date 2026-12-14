@@ -81,7 +81,7 @@ pub fn format_target_hud_title(
             |l| l.t_block(extra).to_string(),
         );
         if let Some(l) = loc {
-            return l.t_args("hud.double_slab", &[&voxel_name, &extra_name]);
+            return l.t_fmt("hud.double_slab", &[&voxel_name, &extra_name]);
         }
         return format!("{} / {} Slab", voxel_name, extra_name);
     }
@@ -92,13 +92,13 @@ pub fn format_target_hud_title(
 
     match shape {
         Some((BlockShape::Slab, _)) => loc
-            .map(|l| l.t_args("hud.shape.slab", &[&voxel_name]))
+            .map(|l| l.t_fmt("hud.shape.slab", &[&voxel_name]))
             .unwrap_or_else(|| format!("{} Slab", voxel_name)),
         Some((BlockShape::Stair, _)) => loc
-            .map(|l| l.t_args("hud.shape.stair", &[&voxel_name]))
+            .map(|l| l.t_fmt("hud.shape.stair", &[&voxel_name]))
             .unwrap_or_else(|| format!("{} Stairs", voxel_name)),
         Some((BlockShape::Column, _)) => loc
-            .map(|l| l.t_args("hud.shape.column", &[&voxel_name]))
+            .map(|l| l.t_fmt("hud.shape.column", &[&voxel_name]))
             .unwrap_or_else(|| format!("{} Column", voxel_name)),
         _ => voxel_name,
     }
@@ -234,12 +234,25 @@ fn update_target_hud(
         (&mut Text, &mut TextColor),
         (With<TargetHudSubtitle>, Without<TargetHudTitle>),
     >,
+    mut last_hud_key: Local<
+        Option<(
+            bool,
+            Option<(crate::entities::MobKind, u32, u32)>,
+            Option<(Voxel, Option<(BlockShape, u8)>, Option<Voxel>)>,
+            crate::core::Locale,
+        )>,
+    >,
 ) {
+    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     // Hide HUD if a menu is open
     if menu_state.is_some_and(|s| *s.get() != MenuState::None) {
-        for mut vis in &mut root_query {
-            if *vis != Visibility::Hidden {
-                *vis = Visibility::Hidden;
+        let key = (true, None, None, locale_key);
+        if *last_hud_key != Some(key) {
+            *last_hud_key = Some(key);
+            for mut vis in &mut root_query {
+                if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
             }
         }
         return;
@@ -248,6 +261,14 @@ fn update_target_hud(
     // Priority 1: Targeted Mob (closer than or without a targeted block)
     let mob_hit = targeted_mob.as_ref().and_then(|m| m.hit);
     if let Some(m) = mob_hit {
+        let hp_int = m.health.ceil().max(0.0) as u32;
+        let max_hp_int = m.max_health.round().max(0.0) as u32;
+        let key = (false, Some((m.kind, hp_int, max_hp_int)), None, locale_key);
+        if *last_hud_key == Some(key) {
+            return;
+        }
+        *last_hud_key = Some(key);
+
         for mut vis in &mut root_query {
             if *vis != Visibility::Visible {
                 *vis = Visibility::Visible;
@@ -295,16 +316,22 @@ fn update_target_hud(
             if text.0 != subtitle {
                 text.0 = subtitle.clone();
             }
-            col.0 = sub_color;
+            if col.0 != sub_color {
+                col.0 = sub_color;
+            }
         }
         return;
     }
 
     // Hide HUD if not targeting anything
     let Some(target) = current_target.hit else {
-        for mut vis in &mut root_query {
-            if *vis != Visibility::Hidden {
-                *vis = Visibility::Hidden;
+        let key = (false, None, None, locale_key);
+        if *last_hud_key != Some(key) {
+            *last_hud_key = Some(key);
+            for mut vis in &mut root_query {
+                if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
             }
         }
         return;
@@ -312,13 +339,23 @@ fn update_target_hud(
 
     // Resolve targeted block info
     let Some((voxel, shape, extra_voxel)) = resolve_target_block_info(&*world, target) else {
-        for mut vis in &mut root_query {
-            if *vis != Visibility::Hidden {
-                *vis = Visibility::Hidden;
+        let key = (false, None, None, locale_key);
+        if *last_hud_key != Some(key) {
+            *last_hud_key = Some(key);
+            for mut vis in &mut root_query {
+                if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
             }
         }
         return;
     };
+
+    let key = (false, None, Some((voxel, shape, extra_voxel)), locale_key);
+    if *last_hud_key == Some(key) {
+        return;
+    }
+    *last_hud_key = Some(key);
 
     // Show HUD
     for mut vis in &mut root_query {
@@ -342,11 +379,14 @@ fn update_target_hud(
 
     // Restore block subtitle ("Voxel Engine")
     let block_sub = loc.as_ref().map_or("Voxel Engine", |l| l.t("hud.subtitle"));
+    let sub_blue = Color::srgb(0.42, 0.65, 0.96);
     for (mut text, mut col) in &mut subtitle_query {
         if text.0 != block_sub {
             text.0 = block_sub.to_string();
         }
-        col.0 = Color::srgb(0.42, 0.65, 0.96);
+        if col.0 != sub_blue {
+            col.0 = sub_blue;
+        }
     }
 
     // Update title text

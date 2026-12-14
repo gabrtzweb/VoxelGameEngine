@@ -204,29 +204,45 @@ impl WeatherManager {
 /// System handling F7 hotkey inputs to manually cycle or restore weather states.
 pub fn handle_weather_input(
     keyboard: Res<ButtonInput<KeyCode>>,
+    controls: Option<Res<crate::core::ControlSettings>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     time: Res<Time>,
     mut weather: ResMut<WeatherManager>,
 ) {
     let delta = time.delta_secs();
+    let can_toggle = world_session.as_ref().is_some_and(|s| s.is_active)
+        && !menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+        && !controls.as_ref().is_some_and(|c| {
+            c.bindings
+                .values()
+                .any(|b| *b == crate::core::InputBinding::Key(KeyCode::F7))
+        });
 
-    if keyboard.pressed(KeyCode::F7) {
-        weather.f7_hold_duration += delta;
-    }
-
-    if keyboard.just_released(KeyCode::F7) {
-        let shift_held =
-            keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
-
-        if shift_held {
-            // Shift + F7 toggles back to automatic / dynamic weather
-            weather.restore_automatic_weather();
-        } else if weather.f7_hold_duration <= F7_HOLD_THRESHOLD {
-            // Tap F7: cycle to next weather type
-            weather.cycle_manual_weather();
-        } else {
-            // Long hold (> 0.25s): restore automatic simulation
-            weather.restore_automatic_weather();
+    if can_toggle {
+        if keyboard.pressed(KeyCode::F7) {
+            weather.f7_hold_duration += delta;
         }
+
+        if keyboard.just_released(KeyCode::F7) {
+            let shift_held =
+                keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
+
+            if shift_held {
+                // Shift + F7 toggles back to automatic / dynamic weather
+                weather.restore_automatic_weather();
+            } else if weather.f7_hold_duration <= F7_HOLD_THRESHOLD {
+                // Tap F7: cycle to next weather type
+                weather.cycle_manual_weather();
+            } else {
+                // Long hold (> 0.25s): restore automatic simulation
+                weather.restore_automatic_weather();
+            }
+            weather.f7_hold_duration = 0.0;
+        }
+    } else {
         weather.f7_hold_duration = 0.0;
     }
 
@@ -354,11 +370,15 @@ fn adapt_weather_to_biome(target: WeatherType, biome: BiomeType) -> WeatherType 
 /// Core simulation system advancing weather timers and interpolating intensities.
 pub fn advance_weather_simulation(
     time: Res<Time>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     env_state: Option<Res<EnvironmentState>>,
     player_env: Option<Res<PlayerEnvironmentStatus>>,
     mut weather: ResMut<WeatherManager>,
 ) {
     let delta = time.delta_secs();
+    if !world_session.as_ref().is_some_and(|s| s.is_active) || delta <= 0.0 {
+        return;
+    }
     let current_biome = player_env
         .as_ref()
         .map_or(BiomeType::default(), |e| e.current_biome);
@@ -414,7 +434,7 @@ pub fn advance_weather_simulation(
     let target_snow = weather.target.target_snow_intensity();
     let target_dust = weather.target.target_dust_intensity();
 
-    let lerp_speed = 0.40 * delta;
+    let lerp_speed = (0.40 * delta).min(1.0);
     weather.rain_intensity = weather.rain_intensity.lerp(target_rain, lerp_speed);
     weather.thunder_intensity = weather.thunder_intensity.lerp(target_thunder, lerp_speed);
     weather.snow_intensity = weather.snow_intensity.lerp(target_snow, lerp_speed);

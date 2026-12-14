@@ -10,6 +10,7 @@ pub struct HandheldDynamicLight;
 
 pub fn update_player_dynamic_light(
     mut commands: Commands,
+    time: Res<Time>,
     local_config: Option<Res<LocalConfig>>,
     selected_voxel: Option<Res<SelectedVoxel>>,
     player_inv: Option<Res<crate::player::PlayerInventory>>,
@@ -71,7 +72,8 @@ pub fn update_player_dynamic_light(
 
         if let Ok((_entity, mut light, mut transform)) = light_query.single_mut() {
             // Smoothly track position and update light properties
-            transform.translation = transform.translation.lerp(light_pos, 0.5);
+            let blend = (1.0 - (-24.0 * time.delta_secs()).exp()).clamp(0.0, 1.0);
+            transform.translation = transform.translation.lerp(light_pos, blend);
             light.color = color;
             light.intensity = intensity;
             light.range = range;

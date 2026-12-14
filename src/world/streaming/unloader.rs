@@ -42,6 +42,7 @@ pub fn process_chunk_unloads(
 
         remove_chunk_render(&mut commands, coordinate, &mut registry, &mut meshes);
         queues.remesh_set.remove(&coordinate);
+        queues.remesh.retain(|&c| c != coordinate);
     }
 }
 

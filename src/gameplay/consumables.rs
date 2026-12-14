@@ -4,7 +4,7 @@ use crate::{
     core::{ControlSettings, InputAction, Localization},
     menu::{MenuState, theme::palette},
     player::{GameMode, InspectorInteraction, PlayerInventory, PlayerVitals, hotbar::Hotbar},
-    world::{Voxel, WorldSession},
+    world::{Voxel, VoxelWorld, WorldSession},
 };
 
 use super::SelectedVoxel;
@@ -602,8 +602,7 @@ pub fn format_consumable_journal_details(
         if !line.is_empty() {
             line.push('\n');
         }
-        let prefix = if is_pt { "Buff: " } else { "Buff: " };
-        line.push_str(prefix);
+        line.push_str("Buff: ");
         line.push_str(&b);
     }
     Some(line)
@@ -850,29 +849,66 @@ fn tick_active_food_buffs(
     buffs.slots.retain(|s| s.remaining_secs > 0.0);
 }
 
-#[allow(clippy::too_many_arguments)]
+fn is_plantable_on_target(
+    voxel: Voxel,
+    target: Option<&super::CurrentTarget>,
+    world: Option<&VoxelWorld>,
+) -> bool {
+    let Some(hit) = target.and_then(|t| t.hit) else {
+        return false;
+    };
+    let Some(w) = world else {
+        return false;
+    };
+    let existing = w.get_voxel(hit.hit_voxel);
+    if super::crops::seed_to_crop(voxel).is_some() {
+        return hit.face_normal == IVec3::Y && existing.is_some_and(super::crops::is_tilled_soil);
+    }
+    if voxel == Voxel::ItemCocoaBeans {
+        return hit.face_normal.y == 0 && existing == Some(Voxel::MahoganyLog);
+    }
+    if voxel == Voxel::ItemCoconut {
+        return hit.face_normal == IVec3::NEG_Y
+            && matches!(existing, Some(Voxel::PalmLeaves | Voxel::PalmLog));
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_consumable_eating(
+    mut commands: Commands,
     time: Res<Time>,
-    mouse_buttons: Res<ButtonInput<MouseButton>>,
-    keyboard_input: Res<ButtonInput<KeyCode>>,
-    controls: Res<ControlSettings>,
-    menu_state: Res<State<MenuState>>,
-    world_session: Option<Res<WorldSession>>,
-    inspector: Res<InspectorInteraction>,
-    game_mode: Res<GameMode>,
-    mut selected: ResMut<SelectedVoxel>,
-    mut hotbar: Option<ResMut<Hotbar>>,
-    mut player_inv: Option<ResMut<PlayerInventory>>,
-    mut vitals: Option<ResMut<PlayerVitals>>,
-    mut buffs: ResMut<ActiveConsumableBuffs>,
-    mut consuming: ResMut<ConsumingState>,
+    (mouse_buttons, keyboard_input, controls): (
+        Res<ButtonInput<MouseButton>>,
+        Res<ButtonInput<KeyCode>>,
+        Res<ControlSettings>,
+    ),
+    (menu_state, world_session, inspector, game_mode): (
+        Res<State<MenuState>>,
+        Option<Res<WorldSession>>,
+        Res<InspectorInteraction>,
+        Res<GameMode>,
+    ),
+    (world, current_target): (Option<Res<VoxelWorld>>, Option<Res<super::CurrentTarget>>),
+    player_q: Query<&Transform, With<crate::player::Player>>,
+    (mut selected, mut hotbar, mut player_inv, mut vitals, mut buffs, mut consuming): (
+        ResMut<SelectedVoxel>,
+        Option<ResMut<Hotbar>>,
+        Option<ResMut<PlayerInventory>>,
+        Option<ResMut<PlayerVitals>>,
+        ResMut<ActiveConsumableBuffs>,
+        ResMut<ConsumingState>,
+    ),
 ) {
     if *menu_state.get() != MenuState::None
         || !world_session.as_ref().is_some_and(|s| s.is_active)
         || inspector.active
+        || *game_mode == GameMode::Spectator
     {
-        consuming.active_voxel = None;
-        consuming.progress = 0.0;
+        if consuming.active_voxel.is_some() || consuming.progress != 0.0 {
+            consuming.active_voxel = None;
+            consuming.progress = 0.0;
+        }
         return;
     }
 
@@ -882,8 +918,10 @@ fn update_consumable_eating(
         &mouse_buttons,
     );
     if !rmb_held {
-        consuming.active_voxel = None;
-        consuming.progress = 0.0;
+        if consuming.active_voxel.is_some() || consuming.progress != 0.0 {
+            consuming.active_voxel = None;
+            consuming.progress = 0.0;
+        }
         return;
     }
 
@@ -898,15 +936,27 @@ fn update_consumable_eating(
     };
 
     let Some(voxel) = candidate else {
-        consuming.active_voxel = None;
-        consuming.progress = 0.0;
+        if consuming.active_voxel.is_some() || consuming.progress != 0.0 {
+            consuming.active_voxel = None;
+            consuming.progress = 0.0;
+        }
         return;
     };
     let Some(spec) = consumable_spec(voxel) else {
-        consuming.active_voxel = None;
-        consuming.progress = 0.0;
+        if consuming.active_voxel.is_some() || consuming.progress != 0.0 {
+            consuming.active_voxel = None;
+            consuming.progress = 0.0;
+        }
         return;
     };
+
+    if is_plantable_on_target(voxel, current_target.as_deref(), world.as_deref()) {
+        if consuming.active_voxel.is_some() || consuming.progress != 0.0 {
+            consuming.active_voxel = None;
+            consuming.progress = 0.0;
+        }
+        return;
+    }
 
     if consuming.active_voxel != Some(voxel) || consuming.using_offhand != using_offhand {
         consuming.active_voxel = Some(voxel);
@@ -953,10 +1003,18 @@ fn update_consumable_eating(
                 selected.0 = hb.slots[hb.active_slot];
             }
 
-            if let Some(container) = spec.return_container
-                && let Some(ref mut inv) = player_inv
-            {
-                inv.add_item(container);
+            if let Some(container) = spec.return_container {
+                let stored = player_inv
+                    .as_mut()
+                    .is_some_and(|inv| inv.add_item(container));
+                if !stored && let Some(ptf) = player_q.iter().next() {
+                    commands.trigger(super::SpawnItemDropEvent {
+                        voxel: container,
+                        position: ptf.translation + Vec3::Y * 0.9,
+                        velocity: Vec3::new(0.0, 2.2, 0.0),
+                        pickup_delay: 0.25,
+                    });
+                }
             }
         }
     }

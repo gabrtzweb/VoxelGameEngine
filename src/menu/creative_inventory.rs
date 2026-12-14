@@ -425,7 +425,7 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::KelpPlant
                 || v == Voxel::BullKelpPlant
                 || v.is_crop_stage()
-                || v.is_unlit_variant()
+                || v.is_secondary_light_variant()
             {
                 return None;
             }
@@ -455,6 +455,34 @@ pub fn filtered_creative_blocks(
     }
 
     entries.into_iter().map(|(v, _, _, _)| v).collect()
+}
+
+#[derive(Resource, Default)]
+struct CachedCreativeBlocks {
+    key: Option<(CreativeCategory, String, Option<crate::core::Locale>)>,
+    blocks: Vec<Voxel>,
+    version: u64,
+}
+
+impl CachedCreativeBlocks {
+    fn get_or_update(
+        &mut self,
+        category: CreativeCategory,
+        query: &str,
+        loc: Option<&crate::core::Localization>,
+    ) -> (&[Voxel], u64) {
+        let locale = loc.map(|l| l.active_locale);
+        let matches = self
+            .key
+            .as_ref()
+            .is_some_and(|(c, q, l)| *c == category && q == query && *l == locale);
+        if !matches {
+            self.blocks = filtered_creative_blocks(category, query, loc);
+            self.key = Some((category, query.to_string(), locale));
+            self.version = self.version.wrapping_add(1);
+        }
+        (&self.blocks, self.version)
+    }
 }
 
 pub fn total_filtered_rows(filtered_count: usize) -> usize {
@@ -583,7 +611,7 @@ enum AccessorySlotKind {
 impl AccessorySlotKind {
     fn accepts(self, v: Voxel) -> bool {
         match self {
-            Self::Necklace => v.is_necklace(),
+            Self::Necklace => false,
             Self::Ring => v.is_ring(),
         }
     }
@@ -788,6 +816,7 @@ impl Plugin for InventoryMenuPlugin {
             .init_resource::<InventoryTab>()
             .init_resource::<CreativeSearchQuery>()
             .init_resource::<ActiveCreativeCategory>()
+            .init_resource::<CachedCreativeBlocks>()
             .init_resource::<PocketCraftingState>()
             .add_systems(Startup, setup_inventory_character_preview)
             .add_systems(OnEnter(MenuState::Inventory), spawn_inventory_menu)
@@ -1043,15 +1072,27 @@ fn handle_pocket_crafting_selection(
             newly_selected = Some(btn.0);
         }
         let is_sel = btn.0 == state.selected_idx;
-        if is_sel {
-            bg.0 = crate::menu::theme::palette::BTN_HOVER_BG;
-            *border = BorderColor::all(crate::menu::theme::palette::ACCENT_LINE);
+        let (next_bg, next_border) = if is_sel {
+            (
+                crate::menu::theme::palette::BTN_HOVER_BG,
+                BorderColor::all(crate::menu::theme::palette::ACCENT_LINE),
+            )
         } else if hovered.get() {
-            bg.0 = crate::menu::theme::palette::SLOT_HOVER_BG;
-            *border = BorderColor::all(crate::menu::theme::palette::SLOT_HOVER_BORDER);
+            (
+                crate::menu::theme::palette::SLOT_HOVER_BG,
+                BorderColor::all(crate::menu::theme::palette::SLOT_HOVER_BORDER),
+            )
         } else {
-            bg.0 = crate::menu::theme::palette::SLOT_BG;
-            *border = BorderColor::all(crate::menu::theme::palette::SLOT_BORDER);
+            (
+                crate::menu::theme::palette::SLOT_BG,
+                BorderColor::all(crate::menu::theme::palette::SLOT_BORDER),
+            )
+        };
+        if bg.0 != next_bg {
+            bg.0 = next_bg;
+        }
+        if *border != next_border {
+            *border = next_border;
         }
     }
 
@@ -1080,6 +1121,7 @@ fn sync_inventory_character_panel(
     time: Res<Time<Real>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut motion_evr: MessageReader<bevy::input::mouse::MouseMotion>,
+    tab_state: Res<InventoryTab>,
     (selected_subrace, appearance, char_mat, vitals, loc, ui_scale): (
         Option<Res<crate::player::SelectedSubrace>>,
         Option<Res<crate::player::CharacterAppearance>>,
@@ -1181,8 +1223,25 @@ fn sync_inventory_character_panel(
             ),
         >,
     ),
+    mut last_panel_stats: Local<(
+        Option<(crate::player::CharacterSubrace, crate::core::Locale)>,
+        Option<(i32, i32)>,
+        Option<(i32, i32)>,
+        Option<(u32, i32)>,
+        Option<String>,
+    )>,
 ) {
     use crate::player::model::PIXEL_SCALE;
+
+    if *tab_state != InventoryTab::Player {
+        for mut cam in &mut preview_cam_q {
+            if cam.is_active {
+                cam.is_active = false;
+            }
+        }
+        motion_evr.clear();
+        return;
+    }
 
     let subrace = selected_subrace.map_or(crate::player::CharacterSubrace::default(), |s| s.0);
     let rig_race = subrace.rig_race();
@@ -1340,22 +1399,31 @@ fn sync_inventory_character_panel(
     }
 
     if let Some(ref app) = appearance {
-        let hero_name = if app.name.trim().is_empty() {
-            "ADVENTURER".to_string()
-        } else {
-            app.name.trim().to_uppercase()
-        };
-        for mut txt in &mut name_q {
-            if txt.0 != hero_name {
-                txt.0 = hero_name.clone();
+        let raw_name = app.name.trim();
+        let changed = last_panel_stats.4.as_deref() != Some(raw_name);
+        if changed {
+            last_panel_stats.4 = Some(raw_name.to_string());
+            let hero_name = if raw_name.is_empty() {
+                "ADVENTURER".to_string()
+            } else {
+                raw_name.to_uppercase()
+            };
+            for mut txt in &mut name_q {
+                if txt.0 != hero_name {
+                    txt.0 = hero_name.clone();
+                }
             }
         }
     }
 
-    let sub_name = format!(" - {}", subrace.display_name(loc.as_deref()));
-    for mut txt in &mut sub_q {
-        if txt.0 != sub_name {
-            txt.0 = sub_name.clone();
+    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    if last_panel_stats.0 != Some((subrace, locale_key)) {
+        last_panel_stats.0 = Some((subrace, locale_key));
+        let sub_name = format!(" - {}", subrace.display_name(loc.as_deref()));
+        for mut txt in &mut sub_q {
+            if txt.0 != sub_name {
+                txt.0 = sub_name.clone();
+            }
         }
     }
 
@@ -1369,31 +1437,43 @@ fn sync_inventory_character_panel(
         |v| (v.health, v.max_health, v.stamina, v.max_stamina),
     );
 
-    let hp_str = format!("{}/{}", hp_cur.round() as i32, hp_max.round() as i32);
-    for mut txt in &mut hp_q {
-        if txt.0 != hp_str {
-            txt.0 = hp_str.clone();
+    let hp_pair = (hp_cur.round() as i32, hp_max.round() as i32);
+    if last_panel_stats.1 != Some(hp_pair) {
+        last_panel_stats.1 = Some(hp_pair);
+        let hp_str = format!("{}/{}", hp_pair.0, hp_pair.1);
+        for mut txt in &mut hp_q {
+            if txt.0 != hp_str {
+                txt.0 = hp_str.clone();
+            }
         }
     }
 
-    let stam_str = format!("{}/{}", st_cur.round() as i32, st_max.round() as i32);
-    for mut txt in &mut stam_q {
-        if txt.0 != stam_str {
-            txt.0 = stam_str.clone();
+    let st_pair = (st_cur.round() as i32, st_max.round() as i32);
+    if last_panel_stats.2 != Some(st_pair) {
+        last_panel_stats.2 = Some(st_pair);
+        let stam_str = format!("{}/{}", st_pair.0, st_pair.1);
+        for mut txt in &mut stam_q {
+            if txt.0 != stam_str {
+                txt.0 = stam_str.clone();
+            }
         }
     }
 
-    let def_str = format!("{}", attrs.defense);
-    for mut txt in &mut def_q {
-        if txt.0 != def_str {
-            txt.0 = def_str.clone();
+    let spd_pct = (attrs.move_speed_multiplier * 100.0).round() as i32;
+    if last_panel_stats.3 != Some((attrs.defense, spd_pct)) {
+        last_panel_stats.3 = Some((attrs.defense, spd_pct));
+        let def_str = format!("{}", attrs.defense);
+        for mut txt in &mut def_q {
+            if txt.0 != def_str {
+                txt.0 = def_str.clone();
+            }
         }
-    }
 
-    let spd_str = format!("{}%", (attrs.move_speed_multiplier * 100.0).round() as i32);
-    for mut txt in &mut spd_q {
-        if txt.0 != spd_str {
-            txt.0 = spd_str.clone();
+        let spd_str = format!("{spd_pct}%");
+        for mut txt in &mut spd_q {
+            if txt.0 != spd_str {
+                txt.0 = spd_str.clone();
+            }
         }
     }
 }
@@ -1424,9 +1504,9 @@ fn spawn_inventory_menu(
         *last_was_creative = Some(true);
     }
     // Otherwise in Creative mode, preserve whichever tab (Creative or Player) the user last left open!
-    let (gui_scale, dimming_alpha) = game_settings
+    let dimming_alpha = game_settings
         .as_ref()
-        .map_or((4, 0.75), |s| (s.gui_scale, s.background_dimming.alpha()));
+        .map_or(0.75, |s| s.background_dimming.alpha());
     build_inventory_ui(
         &mut commands,
         &asset_server,
@@ -1440,7 +1520,6 @@ fn spawn_inventory_menu(
         &search_query,
         app_font.as_ref().map(|f| f.source()),
         loc.as_deref(),
-        gui_scale,
         dimming_alpha,
     );
 }
@@ -1476,11 +1555,9 @@ fn despawn_inventory_menu(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn inventory_scale_factor(gui_scale: u32) -> f32 {
-    ((gui_scale as f32 / 4.0) * 1.25).clamp(0.65, 1.12)
-}
+const INVENTORY_SCALE_FACTOR: f32 = 0.9375;
 
+#[allow(clippy::too_many_arguments)]
 fn build_inventory_ui(
     commands: &mut Commands,
     asset_server: &AssetServer,
@@ -1494,10 +1571,9 @@ fn build_inventory_ui(
     search_query: &CreativeSearchQuery,
     font_source: Option<FontSource>,
     loc: Option<&crate::core::Localization>,
-    gui_scale: u32,
     dimming_alpha: f32,
 ) {
-    let scale_factor = inventory_scale_factor(gui_scale);
+    let scale_factor = INVENTORY_SCALE_FACTOR;
     let make_font = |size: f32| -> TextFont {
         let mut tf = TextFont {
             font_size: FontSize::Px(size),
@@ -1560,10 +1636,7 @@ fn build_inventory_ui(
                             //                       2 Bottom Slots (Off-Hand + Utility), Upgraded Stats
                             // ============================================================
                             const RIGHT_SHIFT_X: f32 = 0.0;
-                            let player_name = std::env::var("USERNAME")
-                                .or_else(|_| std::env::var("USER"))
-                                .unwrap_or_else(|_| "ADVENTURER".to_string())
-                                .to_uppercase();
+                            let player_name = "ADVENTURER";
 
                             // ---- LEFT PANEL: Character Sheet, Live 3D Render, 4+4+2 Equipment & Stats (24..142, 28..252) ----
                             card.spawn((
@@ -3357,9 +3430,9 @@ fn handle_creative_toggle_interaction(
     if !is_creative {
         return;
     }
-    let (gui_scale, dimming_alpha) = game_settings
+    let dimming_alpha = game_settings
         .as_ref()
-        .map_or((4, 0.75), |s| (s.gui_scale, s.background_dimming.alpha()));
+        .map_or(0.75, |s| s.background_dimming.alpha());
     for (hovered, _is_pressed) in &toggle_query {
         if mouse.just_pressed(MouseButton::Left) && hovered.get() {
             *tab_state = match *tab_state {
@@ -3385,7 +3458,6 @@ fn handle_creative_toggle_interaction(
                 &search_query,
                 app_font.as_ref().map(|f| f.source()),
                 loc.as_deref(),
-                gui_scale,
                 dimming_alpha,
             );
             break;
@@ -3414,9 +3486,9 @@ fn handle_category_tab_interaction(
         return;
     }
 
-    let (gui_scale, dimming_alpha) = game_settings
+    let dimming_alpha = game_settings
         .as_ref()
-        .map_or((4, 0.75), |s| (s.gui_scale, s.background_dimming.alpha()));
+        .map_or(0.75, |s| s.background_dimming.alpha());
     for (hovered, cat_btn) in &cat_query {
         if hovered.get() && active_cat.0 != cat_btn.category {
             active_cat.0 = cat_btn.category;
@@ -3437,7 +3509,6 @@ fn handle_category_tab_interaction(
                 &search_query,
                 app_font.as_ref().map(|f| f.source()),
                 loc.as_deref(),
-                gui_scale,
                 dimming_alpha,
             );
             break;
@@ -3501,29 +3572,15 @@ fn handle_inventory_action_buttons(
     }
 }
 
-#[derive(bevy::ecs::system::SystemParam)]
-struct RebuildUiParams<'w, 's> {
-    commands: Commands<'w, 's>,
-    query: Query<'w, 's, Entity, With<InventoryMenuRoot>>,
-    asset_server: Res<'w, AssetServer>,
-    hotbar: Res<'w, Hotbar>,
-    player_inv: Res<'w, PlayerInventory>,
-    icons: Res<'w, BlockIcons>,
-    app_font: Option<Res<'w, AppFont>>,
-    loc: Option<Res<'w, crate::core::Localization>>,
-    game_settings: Option<Res<'w, crate::menu::GameSettings>>,
-}
-
 fn handle_creative_search_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut search_query: ResMut<CreativeSearchQuery>,
     mut scroll_state: ResMut<InventoryScrollState>,
     search_bar_query: Query<&Hovered, With<CreativeSearchBar>>,
-    mut text_query: Query<&mut Text, With<CreativeSearchText>>,
+    mut text_query: Query<(&mut Text, &mut TextColor), With<CreativeSearchText>>,
     tab_state: Res<InventoryTab>,
-    active_cat: Res<ActiveCreativeCategory>,
-    mut ui: RebuildUiParams,
+    loc: Option<Res<crate::core::Localization>>,
 ) {
     if *tab_state != InventoryTab::Creative {
         return;
@@ -3605,59 +3662,53 @@ fn handle_creative_search_input(
     }
 
     if focus_changed || query_changed {
-        for mut text in &mut text_query {
-            let placeholder = ui
-                .loc
-                .as_ref()
-                .map_or("Search...", |l| l.t("creative.search_placeholder"));
-            let display_text = if !search_query.is_focused && search_query.query.is_empty() {
-                placeholder.to_string()
-            } else if search_query.is_focused && search_query.query.is_empty() {
-                "|".to_string()
-            } else {
-                search_query.query.clone()
-            };
-            text.0 = display_text;
+        let placeholder = loc
+            .as_deref()
+            .map_or("Search...", |l| l.t("creative.search_placeholder"));
+        let is_empty = search_query.query.is_empty();
+        let display_text = if !search_query.is_focused && is_empty {
+            placeholder.to_string()
+        } else if search_query.is_focused && is_empty {
+            "|".to_string()
+        } else {
+            search_query.query.clone()
+        };
+        let next_col = if !search_query.is_focused && is_empty {
+            Color::srgba(0.65, 0.68, 0.75, 0.60)
+        } else {
+            crate::menu::theme::palette::TEXT_PRIMARY
+        };
+        for (mut text, mut color) in &mut text_query {
+            if text.0 != display_text {
+                text.0 = display_text.clone();
+            }
+            if color.0 != next_col {
+                color.0 = next_col;
+            }
         }
     }
 
     if query_changed {
-        // Rebuild catalog grid slots
-        for entity in &ui.query {
-            ui.commands.entity(entity).despawn();
-        }
-        let gui_scale = ui.game_settings.as_ref().map_or(4, |s| s.gui_scale);
-        let dimming_alpha = ui
-            .game_settings
-            .as_ref()
-            .map_or(0.75, |s| s.background_dimming.alpha());
-        build_inventory_ui(
-            &mut ui.commands,
-            &ui.asset_server,
-            &ui.hotbar,
-            &ui.player_inv,
-            &ui.icons,
-            *tab_state,
-            true,
-            active_cat.0,
-            &scroll_state,
-            &search_query,
-            ui.app_font.as_ref().map(|f| f.source()),
-            ui.loc.as_deref(),
-            gui_scale,
-            dimming_alpha,
-        );
+        scroll_state.scroll_row = 0;
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_inventory_scroll(
-    mouse: Res<ButtonInput<MouseButton>>,
-    mouse_scroll: Res<AccumulatedMouseScroll>,
-    tab_state: Res<InventoryTab>,
-    active_cat: Res<ActiveCreativeCategory>,
-    search_query: Res<CreativeSearchQuery>,
-    mut scroll_state: ResMut<InventoryScrollState>,
-    icons: Res<BlockIcons>,
+    (mouse, mouse_scroll, tab_state, active_cat, search_query): (
+        Res<ButtonInput<MouseButton>>,
+        Res<AccumulatedMouseScroll>,
+        Res<InventoryTab>,
+        Res<ActiveCreativeCategory>,
+        Res<CreativeSearchQuery>,
+    ),
+    (mut scroll_state, mut cached_blocks, icons, ui_scale, loc): (
+        ResMut<InventoryScrollState>,
+        ResMut<CachedCreativeBlocks>,
+        Res<BlockIcons>,
+        Option<Res<bevy::ui::UiScale>>,
+        Option<Res<crate::core::Localization>>,
+    ),
     window_query: Query<&Window, With<PrimaryWindow>>,
     card_query: Query<(&GlobalTransform, &ComputedNode), With<InventoryCard>>,
     track_interaction_query: Query<Has<Pressed>, With<InventoryScrollTrack>>,
@@ -3665,18 +3716,22 @@ fn handle_inventory_scroll(
     mut thumb_node_query: Query<&mut Node, With<InventoryScrollThumb>>,
     mut catalog_slot_query: Query<&mut InventoryCatalogSlot>,
     mut catalog_icon_query: Query<(&InventoryCatalogSlotIcon, &mut ImageNode, &mut Visibility)>,
-    ui_scale: Option<Res<bevy::ui::UiScale>>,
-    loc: Option<Res<crate::core::Localization>>,
+    mut last_sync: Local<(u64, Option<f32>)>,
 ) {
     if *tab_state != InventoryTab::Creative {
         return;
     }
 
     let scale = ui_scale.as_ref().map_or(1.0, |s| s.0);
-    let filtered =
-        filtered_creative_blocks(active_cat.0, &search_query.query, loc.as_deref());
+    let (filtered, filter_ver) =
+        cached_blocks.get_or_update(active_cat.0, &search_query.query, loc.as_deref());
     let max_scroll = max_filtered_scroll(filtered.len());
-    let mut row_changed = false;
+    let mut row_changed = last_sync.0 != filter_ver;
+    last_sync.0 = filter_ver;
+    if scroll_state.scroll_row > max_scroll {
+        scroll_state.scroll_row = max_scroll;
+        row_changed = true;
+    }
 
     let track_height_logical = 164.0 * GUI_SCALE;
     let thumb_height_logical = 16.0 * GUI_SCALE;
@@ -3764,8 +3819,11 @@ fn handle_inventory_scroll(
             let fraction = clamped_y / max_travel_screen;
             let thumb_top_logical = fraction * max_travel_logical;
 
-            for mut thumb_node in &mut thumb_node_query {
-                thumb_node.top = px(thumb_top_logical);
+            if last_sync.1 != Some(thumb_top_logical) {
+                last_sync.1 = Some(thumb_top_logical);
+                for mut thumb_node in &mut thumb_node_query {
+                    thumb_node.top = px(thumb_top_logical);
+                }
             }
 
             let target_row = ((fraction * max_scroll as f32).round() as usize).min(max_scroll);
@@ -3783,8 +3841,11 @@ fn handle_inventory_scroll(
             0.0
         };
 
-        for mut thumb_node in &mut thumb_node_query {
-            thumb_node.top = px(thumb_top_logical);
+        if last_sync.1 != Some(thumb_top_logical) {
+            last_sync.1 = Some(thumb_top_logical);
+            for mut thumb_node in &mut thumb_node_query {
+                thumb_node.top = px(thumb_top_logical);
+            }
         }
     }
 
@@ -3793,15 +3854,23 @@ fn handle_inventory_scroll(
         let cur_row = scroll_state.scroll_row;
         for mut slot in &mut catalog_slot_query {
             let block_idx = cur_row * CATALOG_COLS + slot.slot_index;
-            slot.voxel = filtered.get(block_idx).copied();
+            let next_v = filtered.get(block_idx).copied();
+            if slot.voxel != next_v {
+                slot.voxel = next_v;
+            }
         }
 
         for (icon, mut img, mut vis) in &mut catalog_icon_query {
             let block_idx = cur_row * CATALOG_COLS + icon.slot_index;
             if let Some(&v) = filtered.get(block_idx) {
-                *vis = Visibility::Visible;
-                img.image = icons.get(v);
-            } else {
+                if *vis != Visibility::Visible {
+                    *vis = Visibility::Visible;
+                }
+                let h = icons.get(v);
+                if img.image != h {
+                    img.image = h;
+                }
+            } else if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;
             }
         }
@@ -3954,6 +4023,14 @@ fn handle_inventory_slot_interaction(
     window_query: Query<&Window, With<PrimaryWindow>>,
     card_query: Query<(&GlobalTransform, &ComputedNode), With<InventoryCard>>,
     player_query: Query<&Transform, With<crate::player::Player>>,
+    camera_query: Query<
+        &Transform,
+        (
+            With<Camera3d>,
+            With<crate::player::PlayerCamera>,
+            Without<crate::player::Player>,
+        ),
+    >,
     mut dragged_slots: Local<std::collections::HashSet<(u8, usize)>>,
     slots: SlotInteractionQueries,
 ) {
@@ -4334,8 +4411,9 @@ fn handle_inventory_slot_interaction(
             (window_query.iter().next(), card_query.iter().next())
         && let Some(cursor_pos) = window.cursor_position()
     {
-        let center = transform.translation().truncate();
-        let half = computed.size() * 0.5;
+        let inv = computed.inverse_scale_factor();
+        let center = transform.translation().truncate() * inv;
+        let half = computed.size() * inv * 0.5;
         let card_rect = Rect::from_corners(center - half, center + half);
         if !card_rect.contains(cursor_pos)
             && let Some(discarded) = held_item.voxel.take() {
@@ -4347,10 +4425,20 @@ fn handle_inventory_slot_interaction(
                     .map_or(Vec3::new(0.0, 20.0, 0.0), |t| {
                         t.translation + Vec3::Y * 1.38
                     });
-                for _ in 0..drop_count {
+                let forward_dir = camera_query
+                    .iter()
+                    .next()
+                    .map(|c| {
+                        let fwd = c.forward().as_vec3();
+                        Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z)
+                    })
+                    .unwrap_or(Vec3::NEG_Z);
+                for i in 0..drop_count {
+                    let spread = ((i % 5) as f32 - 2.0) * 0.08;
+                    let side = Vec3::new(-forward_dir.z, 0.0, forward_dir.x);
                     commands.trigger(crate::gameplay::SpawnItemDropEvent {
-                        position: spawn_pos + Vec3::NEG_Z * 0.45,
-                        velocity: Vec3::new(0.0, 1.8, -4.5),
+                        position: spawn_pos + forward_dir * 0.45 + side * spread,
+                        velocity: forward_dir * 4.5 + Vec3::Y * 1.8 + side * (spread * 2.0),
                         voxel: discarded,
                         pickup_delay: 1.5,
                     });
@@ -4778,11 +4866,21 @@ fn update_inventory_tooltip(
 
     if let (Some(label), Some(cursor_pos)) = (hovered_text, window.cursor_position()) {
         let scale = ui_scale.map_or(1.0, |s| s.0);
-        text.0 = label;
-        box_node.left = px((cursor_pos.x / scale) + 16.0);
-        box_node.top = px((cursor_pos.y / scale) - 12.0);
-        *box_vis = Visibility::Visible;
-    } else {
+        if text.0 != label {
+            text.0 = label;
+        }
+        let next_left = px((cursor_pos.x / scale) + 16.0);
+        let next_top = px((cursor_pos.y / scale) - 12.0);
+        if box_node.left != next_left {
+            box_node.left = next_left;
+        }
+        if box_node.top != next_top {
+            box_node.top = next_top;
+        }
+        if *box_vis != Visibility::Visible {
+            *box_vis = Visibility::Visible;
+        }
+    } else if *box_vis != Visibility::Hidden {
         *box_vis = Visibility::Hidden;
     }
 }

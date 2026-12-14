@@ -152,6 +152,7 @@ fn rgba_to_vec4(c: LinearRgba) -> Vec4 {
     Vec4::new(c.red, c.green, c.blue, c.alpha)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sync_sky_dome(
     time: Res<Time>,
     state: Res<EnvironmentState>,
@@ -165,8 +166,19 @@ fn sync_sky_dome(
     env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
     local_config: Option<Res<crate::core::LocalConfig>>,
     mut smoothed_aurora: Local<f32>,
+    mut initialized: Local<bool>,
 ) {
     dome_transform.translation = camera.translation;
+
+    let any_changed = state.is_changed()
+        || weather.as_ref().is_some_and(|w| w.is_changed())
+        || lightning.as_ref().is_some_and(|l| l.is_changed())
+        || env_status.as_ref().is_some_and(|e| e.is_changed())
+        || local_config.as_ref().is_some_and(|c| c.is_changed());
+    if *initialized && time.delta_secs() <= 0.0 && !any_changed {
+        return;
+    }
+    *initialized = true;
 
     // Smoothly blend climate temperature zone (-1.0 Cold, 0.0 Temperate, +1.0 Warm)
     // Gentle ~3-4s glide across biome borders so skybox transitions never snap.

@@ -183,7 +183,7 @@ fn spawn_loading_screen(
         .map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
     let version_str = loc
         .as_ref()
-        .map_or("Alpha 0.1.0", |l| l.t("menu.main.version"));
+        .map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
     let loading_header_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
         "RETURNING TO MAIN MENU..."
     } else {
@@ -448,79 +448,7 @@ fn update_loading_progress(
         if !loading_state.return_cleanup_done && loading_state.elapsed_time >= 0.03 {
             loading_state.return_cleanup_done = true;
             commands.queue(|w: &mut World| {
-                if let Some(mut session) = w.get_resource_mut::<crate::world::WorldSession>() {
-                    session.is_active = false;
-                }
-                if let Some(mut vw) = w.get_resource_mut::<VoxelWorld>() {
-                    vw.clear();
-                }
-                if let Some(mut mods) =
-                    w.get_resource_mut::<crate::world::WorldModificationStore>()
-                {
-                    mods.clear();
-                }
-                if let Some(mut cache) = w.get_resource_mut::<crate::map::cache::MapCache>() {
-                    cache.clear();
-                }
-                // Despawn chunk & LOD render entities
-                let mut cmd_queue = bevy::ecs::world::CommandQueue::default();
-                if let Some(mut mesh_reg) =
-                    w.remove_resource::<crate::meshing::ChunkMeshRegistry>()
-                {
-                    let mut cmds = Commands::new(&mut cmd_queue, w);
-                    mesh_reg.clear(&mut cmds);
-                    cmd_queue.apply(w);
-                    w.insert_resource(mesh_reg);
-                }
-                if let Some(mut lod_reg) =
-                    w.remove_resource::<crate::meshing::LodMeshRegistry>()
-                {
-                    let mut cmds = Commands::new(&mut cmd_queue, w);
-                    lod_reg.clear(&mut cmds);
-                    cmd_queue.apply(w);
-                    w.insert_resource(lod_reg);
-                }
-
-                if let Some(mut st) = w.get_resource_mut::<ChunkStreamingState>() {
-                    *st = ChunkStreamingState::default();
-                }
-                if let Some(mut q) = w.get_resource_mut::<ChunkStreamingQueues>() {
-                    *q = ChunkStreamingQueues::default();
-                }
-                if let Some(mut env) =
-                    w.get_resource_mut::<crate::environment::EnvironmentState>()
-                {
-                    *env = crate::environment::EnvironmentState::default();
-                }
-                if let Some(mut weather) =
-                    w.get_resource_mut::<crate::environment::weather::WeatherManager>()
-                {
-                    *weather = crate::environment::weather::WeatherManager::default();
-                }
-                if let Some(mut lightning) =
-                    w.get_resource_mut::<crate::environment::weather::LightningState>()
-                {
-                    *lightning = crate::environment::weather::LightningState::default();
-                }
-                if let Some(mut wind) =
-                    w.get_resource_mut::<crate::environment::weather::WindState>()
-                {
-                    *wind = crate::environment::weather::WindState::default();
-                }
-                if let Some(mut pool) =
-                    w.get_resource_mut::<crate::environment::particles::WorldParticlePool>()
-                {
-                    pool.clear();
-                }
-                if let Some(mut hb) = w.get_resource_mut::<crate::player::hotbar::Hotbar>() {
-                    *hb = crate::player::hotbar::Hotbar::default();
-                }
-                if let Some(mut inv) = w.get_resource_mut::<crate::player::PlayerInventory>() {
-                    *inv = crate::player::PlayerInventory::default();
-                }
-                if let Some(mut sel) = w.get_resource_mut::<crate::gameplay::SelectedVoxel>() {
-                    sel.0 = None;
-                }
+                teardown_world_session(w, true);
             });
         }
 
@@ -696,5 +624,115 @@ fn check_loading_transition(
                 next_state.set(MenuState::MainMenu);
             }
         }
+    }
+}
+
+/// Centralized session teardown shared when returning to the Main Menu (`deactivate_session = true`)
+/// or restarting the active session (`deactivate_session = false`).
+pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
+    if deactivate_session
+        && let Some(mut session) = w.get_resource_mut::<crate::world::WorldSession>()
+    {
+        session.is_active = false;
+    }
+
+    if deactivate_session {
+        if let Some(mut vw) = w.get_resource_mut::<VoxelWorld>() {
+            vw.clear();
+        }
+        if let Some(mut mods) = w.get_resource_mut::<crate::world::WorldModificationStore>() {
+            mods.clear();
+        }
+    }
+
+    if let Some(mut cache) = w.get_resource_mut::<crate::world::ChunkCache>() {
+        cache.clear();
+    }
+    if let Some(mut fq) = w.get_resource_mut::<crate::simulation::fluid::FluidUpdateQueue>() {
+        fq.clear();
+    }
+    if let Some(mut cache) = w.get_resource_mut::<crate::map::cache::MapCache>() {
+        cache.clear();
+    }
+    if let Some(mut wp) = w.get_resource_mut::<crate::map::world_map::WorldWaypoints>() {
+        wp.waypoints.clear();
+        wp.editing_id = None;
+        wp.placing_mode = false;
+        wp.ui_dirty = true;
+    }
+
+    // Despawn chunk/LOD meshes and lights safely via CommandQueue
+    let mut cmd_queue = bevy::ecs::world::CommandQueue::default();
+    if deactivate_session {
+        if let Some(mut light_reg) = w.remove_resource::<crate::simulation::VoxelLightRegistry>() {
+            let mut cmds = Commands::new(&mut cmd_queue, w);
+            light_reg.clear(&mut cmds);
+            cmd_queue.apply(w);
+            w.insert_resource(light_reg);
+        }
+        if let Some(mut mesh_reg) = w.remove_resource::<crate::meshing::ChunkMeshRegistry>() {
+            let mut cmds = Commands::new(&mut cmd_queue, w);
+            mesh_reg.clear(&mut cmds);
+            cmd_queue.apply(w);
+            w.insert_resource(mesh_reg);
+        }
+    }
+    if let Some(mut lod_reg) = w.remove_resource::<crate::meshing::LodMeshRegistry>() {
+        let mut cmds = Commands::new(&mut cmd_queue, w);
+        lod_reg.clear(&mut cmds);
+        cmd_queue.apply(w);
+        w.insert_resource(lod_reg);
+    }
+
+    if let Some(mut st) = w.get_resource_mut::<ChunkStreamingState>() {
+        *st = ChunkStreamingState::default();
+    }
+    if let Some(mut q) = w.get_resource_mut::<ChunkStreamingQueues>() {
+        *q = ChunkStreamingQueues::default();
+    }
+    let is_paused = w
+        .get_resource::<crate::core::LocalConfig>()
+        .is_some_and(|c| c.is_time_paused);
+    if let Some(mut env) = w.get_resource_mut::<crate::environment::EnvironmentState>() {
+        *env = crate::environment::EnvironmentState {
+            is_time_paused: is_paused,
+            ..Default::default()
+        };
+    }
+    if let Some(mut weather) = w.get_resource_mut::<crate::environment::weather::WeatherManager>() {
+        *weather = crate::environment::weather::WeatherManager::default();
+    }
+    if let Some(mut lightning) = w.get_resource_mut::<crate::environment::weather::LightningState>()
+    {
+        *lightning = crate::environment::weather::LightningState::default();
+    }
+    if let Some(mut wind) = w.get_resource_mut::<crate::environment::weather::WindState>() {
+        *wind = crate::environment::weather::WindState::default();
+    }
+    if let Some(mut pool) =
+        w.get_resource_mut::<crate::environment::weather::WeatherParticlePool>()
+    {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<crate::environment::particles::WorldParticlePool>()
+    {
+        pool.clear();
+    }
+    if let Some(mut thunder) =
+        w.get_resource_mut::<crate::audio::weather_audio::PendingThunderQueue>()
+    {
+        thunder.0.clear();
+    }
+    if let Some(mut vitals) = w.get_resource_mut::<crate::player::PlayerVitals>() {
+        *vitals = crate::player::PlayerVitals::default();
+    }
+    if let Some(mut hb) = w.get_resource_mut::<crate::player::hotbar::Hotbar>() {
+        *hb = crate::player::hotbar::Hotbar::default();
+    }
+    if let Some(mut inv) = w.get_resource_mut::<crate::player::PlayerInventory>() {
+        *inv = crate::player::PlayerInventory::default();
+    }
+    if let Some(mut sel) = w.get_resource_mut::<crate::gameplay::SelectedVoxel>() {
+        sel.0 = None;
     }
 }

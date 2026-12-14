@@ -225,6 +225,9 @@ fn update_quest_view(
     mut nav_query: Query<(&QuestNavButton, &mut FantasyButtonStyle)>,
 ) {
     for (btn, mut fantasy) in &mut nav_query {
-        fantasy.active = btn.0 == selected.0;
+        let next = btn.0 == selected.0;
+        if fantasy.active != next {
+            fantasy.active = next;
+        }
     }
 }

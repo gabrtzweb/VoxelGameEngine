@@ -102,7 +102,11 @@ pub fn sync_starfield(
         let twinkle = 0.80 + 0.20 * (elapsed_secs * FREQS[i] + PHASES[i]).sin();
         let intensity = base_intensity * twinkle;
         let target_color = Color::LinearRgba(LinearRgba::new(intensity, intensity, intensity, 1.0));
-        if let Some(mut mat_mut) = materials.get_mut(&material_handles.0[i]) {
+        if materials
+            .get(&material_handles.0[i])
+            .is_some_and(|m| m.base_color != target_color)
+            && let Some(mut mat_mut) = materials.get_mut(&material_handles.0[i])
+        {
             mat_mut.base_color = target_color;
         }
     }
@@ -216,13 +220,6 @@ fn build_star_group_mesh(stars: &[StarSpec], group_idx: usize) -> Mesh {
     mesh
 }
 
-pub fn generate_star_directions(count: usize) -> Vec<(Vec3, f32)> {
-    generate_star_field_data(count)
-        .into_iter()
-        .map(|s| (s.dir, s.size))
-        .collect()
-}
-
 fn generate_star_texture() -> Image {
     let size = 16;
     let mut data = Vec::with_capacity(size * size * 4);
@@ -250,7 +247,7 @@ fn generate_star_texture() -> Image {
         TextureDimension::D2,
         data,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::RENDER_WORLD,
     );
     img.sampler = ImageSampler::linear();
     img

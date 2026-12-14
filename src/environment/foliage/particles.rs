@@ -6,7 +6,7 @@ use bevy::{
     light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
     render::{
-        mesh::{Indices, PrimitiveTopology},
+        mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
         render_resource::{Extent3d, TextureDimension, TextureFormat},
     },
 };
@@ -24,11 +24,6 @@ pub struct WindBladeParticle {
     pub lifetime_timer: Timer,
     pub roll_speed: f32,
     pub initial_scale: f32,
-}
-
-#[derive(Resource, Default)]
-pub struct WindBladeParticleTimer {
-    pub timer: Timer,
 }
 
 pub fn spawn_wind_blade_particles(
@@ -373,6 +368,7 @@ pub fn setup_falling_leaf_particles(
         MeshMaterial3d(material_handle),
         NotShadowCaster,
         NotShadowReceiver,
+        bevy::camera::visibility::NoFrustumCulling,
         Transform::default(),
         Visibility::Hidden,
     ));
@@ -405,7 +401,7 @@ fn leaf_particle_spec(voxel: Voxel) -> (usize, usize, bool) {
         Voxel::MangroveLeaves => (33, 3, true),
         Voxel::PalmLeaves => (36, 3, false),
         Voxel::WillowLeaves => (42, 3, true),
-        Voxel::YewLeaves => (9, 3, true),
+        Voxel::YewLeaves => (45, 3, true),
         _ => (3, 6, true),
     }
 }
@@ -528,11 +524,44 @@ pub fn update_falling_leaf_particles(
     let cam_right = *cam_transform.right();
     let cam_up = *cam_transform.up();
 
-    let mut positions: Vec<[f32; 3]> = Vec::new();
-    let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut uvs: Vec<[f32; 2]> = Vec::new();
-    let mut colors: Vec<[f32; 4]> = Vec::new();
-    let mut indices: Vec<u32> = Vec::new();
+    let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) else {
+        return;
+    };
+    let mut positions = match mesh.remove_attribute(Mesh::ATTRIBUTE_POSITION) {
+        Some(VertexAttributeValues::Float32x3(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let mut normals = match mesh.remove_attribute(Mesh::ATTRIBUTE_NORMAL) {
+        Some(VertexAttributeValues::Float32x3(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let mut uvs = match mesh.remove_attribute(Mesh::ATTRIBUTE_UV_0) {
+        Some(VertexAttributeValues::Float32x2(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let mut colors = match mesh.remove_attribute(Mesh::ATTRIBUTE_COLOR) {
+        Some(VertexAttributeValues::Float32x4(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let mut indices = match mesh.remove_indices() {
+        Some(Indices::U32(mut v)) => {
+            v.clear();
+            v
+        }
+        _ => Vec::new(),
+    };
     let mut cursor_v = 0u32;
 
     for leaf in pool.leaves.iter_mut() {
@@ -657,6 +686,16 @@ pub fn update_falling_leaf_particles(
         if *batch_vis != Visibility::Hidden {
             *batch_vis = Visibility::Hidden;
         }
+        positions.extend_from_slice(&[[0.0, 0.0, 0.0]; 3]);
+        normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 3]);
+        uvs.extend_from_slice(&[[0.0, 0.0]; 3]);
+        colors.extend_from_slice(&[[0.0, 0.0, 0.0, 0.0]; 3]);
+        indices.extend_from_slice(&[0, 0, 0]);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+        mesh.insert_indices(Indices::U32(indices));
         return;
     }
 
@@ -664,11 +703,9 @@ pub fn update_falling_leaf_particles(
         *batch_vis = Visibility::Visible;
     }
 
-    if let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-        mesh.insert_indices(Indices::U32(indices));
-    }
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
 }

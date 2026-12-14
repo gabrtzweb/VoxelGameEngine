@@ -49,7 +49,7 @@ impl BodyBuild {
 }
 
 /// Tasteful voxel gender expression: subtle 16x16 face nuance + gentle shoulder taper.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 pub enum CharacterGender {
     #[default]
     Masculine,
@@ -221,7 +221,7 @@ pub const OUTFIT_COLORS: [[u8; 3]; 10] = [
 ];
 
 /// 3D Voxel Hairstyle options attached directly to the character's head mesh.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 pub enum HairStyle {
     Bald,
     ShortCropped,
@@ -276,7 +276,7 @@ impl HairStyle {
 }
 
 /// 3D Voxel Beard options (available to all races, including clean-shaven Dwarves!).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 pub enum BeardStyle {
     #[default]
     None,
@@ -345,7 +345,7 @@ pub struct CharacterAppearance {
 impl Default for CharacterAppearance {
     fn default() -> Self {
         Self {
-            name: "Rodrigo".to_string(),
+            name: "Adventurer".to_string(),
             skin_tone: 0,
             body_build: BodyBuild::Standard,
             gender: CharacterGender::Masculine,
@@ -528,7 +528,11 @@ impl CharacterRoster {
 
     pub fn save_to_disk(&self) {
         if let Ok(json) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(CHARACTERS_FILE_PATH, json);
+            bevy::tasks::IoTaskPool::get()
+                .spawn(async move {
+                    let _ = std::fs::write(CHARACTERS_FILE_PATH, json);
+                })
+                .detach();
         }
     }
 

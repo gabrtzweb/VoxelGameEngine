@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use super::{push_quad_face_with_uvs, push_shape_box};
+use super::{push_quad_face_uvs, push_shape_box};
 use crate::{
     meshing::{greedy::MeshBuffers, textures::FaceTextureInfo},
     world::{BlockShape, Voxel, VoxelAccess},
@@ -50,7 +50,7 @@ pub fn mesh_basket(
         let uv_min = 2.0 / 16.0;
         let uv_max = 14.0 / 16.0;
         // Interior floor (+Y, facing up inside cavity)
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [x0, y_floor, z0],
@@ -70,7 +70,7 @@ pub fn mesh_basket(
             ],
         );
         // Interior North wall (at z = z0, facing +Z inside cavity)
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [x1, y_floor, z0],
@@ -85,7 +85,7 @@ pub fn mesh_basket(
             [[uv_max, 1.0], [uv_max, 0.0], [uv_min, 0.0], [uv_min, 1.0]],
         );
         // Interior South wall (at z = z1, facing -Z inside cavity)
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [x0, y_floor, z1],
@@ -100,7 +100,7 @@ pub fn mesh_basket(
             [[uv_min, 1.0], [uv_min, 0.0], [uv_max, 0.0], [uv_max, 1.0]],
         );
         // Interior West wall (at x = x0, facing +X inside cavity)
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [x0, y_floor, z0],
@@ -115,7 +115,7 @@ pub fn mesh_basket(
             [[uv_min, 1.0], [uv_min, 0.0], [uv_max, 0.0], [uv_max, 1.0]],
         );
         // Interior East wall (at x = x1, facing -X inside cavity)
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [x1, y_floor, z1],
@@ -148,7 +148,7 @@ fn push_torch_stick_box(
     let v_min = 0.0;
     let v_max = 14.0 / 16.0;
     // +X face
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, min_z],
@@ -168,7 +168,7 @@ fn push_torch_stick_box(
         ],
     );
     // -X face
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, max_z],
@@ -188,7 +188,7 @@ fn push_torch_stick_box(
         ],
     );
     // +Z face
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, max_z],
@@ -208,7 +208,7 @@ fn push_torch_stick_box(
         ],
     );
     // -Z face
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, min_z],
@@ -228,7 +228,7 @@ fn push_torch_stick_box(
         ],
     );
     // +Y face (top flame cap)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, max_y, min_z],
@@ -248,7 +248,7 @@ fn push_torch_stick_box(
         ],
     );
     // -Y face (bottom base)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, max_z],
@@ -331,7 +331,7 @@ pub fn mesh_torch(
             let y_b1 = fy + 11.0 / 16.0;
             let bx = fx + 0.5;
             // +X side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [bx, y_b0, fz],
@@ -351,7 +351,7 @@ pub fn mesh_torch(
                 ],
             );
             // -X side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [bx, y_b0, z0],
@@ -397,7 +397,7 @@ pub fn mesh_torch(
             let bx = fx + 0.5;
             let wall_z = fz + 1.0;
             // +X side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [bx, y_b0, z1],
@@ -417,7 +417,7 @@ pub fn mesh_torch(
                 ],
             );
             // -X side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [bx, y_b0, wall_z],
@@ -462,7 +462,7 @@ pub fn mesh_torch(
             let y_b1 = fy + 11.0 / 16.0;
             let bz = fz + 0.5;
             // +Z side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x0, y_b0, bz],
@@ -482,7 +482,7 @@ pub fn mesh_torch(
                 ],
             );
             // -Z side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, y_b0, bz],
@@ -528,7 +528,7 @@ pub fn mesh_torch(
             let bz = fz + 0.5;
             let wall_x = fx + 1.0;
             // +Z side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [wall_x, y_b0, bz],
@@ -548,7 +548,7 @@ pub fn mesh_torch(
                 ],
             );
             // -Z side of bracket
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x1, y_b0, bz],
@@ -676,7 +676,7 @@ fn push_pebble_element(
         let v1 = north_uv[1] / 16.0;
         let u2 = north_uv[2] / 16.0;
         let v2 = north_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x0, y0, z0]),
@@ -697,7 +697,7 @@ fn push_pebble_element(
         let v1 = south_uv[1] / 16.0;
         let u2 = south_uv[2] / 16.0;
         let v2 = south_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x1, y0, z1]),
@@ -718,7 +718,7 @@ fn push_pebble_element(
         let v1 = east_uv[1] / 16.0;
         let u2 = east_uv[2] / 16.0;
         let v2 = east_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x1, y0, z0]),
@@ -739,7 +739,7 @@ fn push_pebble_element(
         let v1 = west_uv[1] / 16.0;
         let u2 = west_uv[2] / 16.0;
         let v2 = west_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x0, y0, z1]),
@@ -760,7 +760,7 @@ fn push_pebble_element(
         let v1 = up_uv[1] / 16.0;
         let u2 = up_uv[2] / 16.0;
         let v2 = up_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x0, y1, z0]),
@@ -781,7 +781,7 @@ fn push_pebble_element(
         let v1 = down_uv[1] / 16.0;
         let u2 = down_uv[2] / 16.0;
         let v2 = down_uv[3] / 16.0;
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 rot_vert([x0, y0, z1]),
@@ -845,7 +845,7 @@ pub fn mesh_flat_pad(
             let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
 
             // Top face (+Y)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x0, y_top, z1],
@@ -860,7 +860,7 @@ pub fn mesh_flat_pad(
                 uv_top,
             );
             // Bottom face (-Y)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x0, y_bot, z0],
@@ -889,7 +889,7 @@ pub fn mesh_flat_pad(
                 [u0, v1],
             ];
             // South (+Z)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x0, y_bot, z1],
@@ -904,7 +904,7 @@ pub fn mesh_flat_pad(
                 uv_side_z,
             );
             // North (-Z)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x1, y_bot, z0],
@@ -919,7 +919,7 @@ pub fn mesh_flat_pad(
                 uv_side_z,
             );
             // East (+X)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x1, y_bot, z1],
@@ -934,7 +934,7 @@ pub fn mesh_flat_pad(
                 uv_side_x,
             );
             // West (-X)
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x0, y_bot, z0],
@@ -974,7 +974,7 @@ pub fn mesh_flat_pad(
             let a1 = [fx, stem_top, fz];
             let a2 = [fx + 1.0, stem_top, fz + 1.0];
             let a3 = [fx + 1.0, fy, fz + 1.0];
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [a0, a1, a2, a3],
                 [0.707, 0.0, -0.707],
@@ -983,7 +983,7 @@ pub fn mesh_flat_pad(
                 stem_tint,
                 uv_cross,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [a3, a2, a1, a0],
                 [-0.707, 0.0, 0.707],
@@ -997,7 +997,7 @@ pub fn mesh_flat_pad(
             let b1 = [fx + 1.0, stem_top, fz];
             let b2 = [fx, stem_top, fz + 1.0];
             let b3 = [fx, fy, fz + 1.0];
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [b0, b1, b2, b3],
                 [0.707, 0.0, 0.707],
@@ -1006,7 +1006,7 @@ pub fn mesh_flat_pad(
                 stem_tint,
                 uv_cross,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [b3, b2, b1, b0],
                 [-0.707, 0.0, -0.707],
@@ -1023,7 +1023,7 @@ pub fn mesh_flat_pad(
     let p2 = [fx + 1.0, y, fz];
     let p3 = [fx, y, fz];
     let uv_top = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [p0, p1, p2, p3],
         [0.0, 1.0, 0.0],
@@ -1038,7 +1038,7 @@ pub fn mesh_flat_pad(
     let b2 = [fx + 1.0, y, fz + 1.0];
     let b3 = [fx, y, fz + 1.0];
     let uv_bot = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [b0, b1, b2, b3],
         [0.0, -1.0, 0.0],
@@ -1067,7 +1067,7 @@ pub fn mesh_wall_decal(
             let y = fy + d;
             let uv_top = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
             let uv_bot = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, y, fz + 1.0],
@@ -1081,7 +1081,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_top,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, y, fz],
@@ -1101,7 +1101,7 @@ pub fn mesh_wall_decal(
             let y = fy + 1.0 - d;
             let uv_down = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
             let uv_up = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, y, fz],
@@ -1115,7 +1115,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_down,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, y, fz + 1.0],
@@ -1133,7 +1133,7 @@ pub fn mesh_wall_decal(
         2 => {
             // Attached to North face (+Z normal)
             let z = fz + d;
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, fy, z],
@@ -1147,7 +1147,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_std,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx + 1.0, fy, z],
@@ -1165,7 +1165,7 @@ pub fn mesh_wall_decal(
         3 => {
             // Attached to South face (-Z normal)
             let z = fz + 1.0 - d;
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx + 1.0, fy, z],
@@ -1179,7 +1179,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_std,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [fx, fy, z],
@@ -1197,7 +1197,7 @@ pub fn mesh_wall_decal(
         4 => {
             // Attached to West face (+X normal)
             let x = fx + d;
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x, fy, fz + 1.0],
@@ -1211,7 +1211,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_std,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x, fy, fz],
@@ -1229,7 +1229,7 @@ pub fn mesh_wall_decal(
         _ => {
             // Attached to East face (-X normal)
             let x = fx + 1.0 - d;
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x, fy, fz],
@@ -1243,7 +1243,7 @@ pub fn mesh_wall_decal(
                 tint_color,
                 uv_std,
             );
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [x, fy, fz + 1.0],
@@ -1289,7 +1289,7 @@ pub fn mesh_cactus(
             [15.0 / 16.0, 15.0 / 16.0],
             [15.0 / 16.0, 1.0 / 16.0],
         ];
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [min_x, max_y, max_z],
@@ -1312,7 +1312,7 @@ pub fn mesh_cactus(
             [15.0 / 16.0, 15.0 / 16.0],
             [15.0 / 16.0, 1.0 / 16.0],
         ];
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [min_x, min_y, min_z],
@@ -1334,7 +1334,7 @@ pub fn mesh_cactus(
         [15.0 / 16.0, 1.0],
     ];
     // +X (East)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, min_z],
@@ -1349,7 +1349,7 @@ pub fn mesh_cactus(
         side_uvs,
     );
     // -X (West)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, max_z],
@@ -1364,7 +1364,7 @@ pub fn mesh_cactus(
         side_uvs,
     );
     // +Z (South)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, max_z],
@@ -1379,7 +1379,7 @@ pub fn mesh_cactus(
         side_uvs,
     );
     // -Z (North)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, min_z],
@@ -1539,7 +1539,7 @@ pub fn mesh_cross_billboard_oriented(
     // Upward-facing normal for cross-billboards ensures uniform sky & sunlight illumination
     // on both sides for consistent flora lighting.
     let n_up = [0.0, 1.0, 0.0];
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [p00, p01, p11, p10],
         n_up,
@@ -1548,7 +1548,7 @@ pub fn mesh_cross_billboard_oriented(
         tint_color,
         uv_fwd,
     );
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [p10, p11, p01, p00],
         n_up,
@@ -1558,7 +1558,7 @@ pub fn mesh_cross_billboard_oriented(
         uv_rev,
     );
 
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [q00, q01, q11, q10],
         n_up,
@@ -1567,7 +1567,7 @@ pub fn mesh_cross_billboard_oriented(
         tint_color,
         uv_fwd,
     );
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [q10, q11, q01, q00],
         n_up,
@@ -1631,7 +1631,7 @@ pub fn mesh_attached_stem(
     // Tag alpha with 5.0 so the opaque shader applies cross-billboard lighting (is_cross_mesh)
     let stem_tint = [tint_color[0], tint_color[1], tint_color[2], 5.0];
 
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [p00, p01, p11, p10],
         n_up,
@@ -1640,7 +1640,7 @@ pub fn mesh_attached_stem(
         stem_tint,
         uv_fwd,
     );
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [p10, p11, p01, p00],
         n_up,
@@ -1675,7 +1675,7 @@ pub fn mesh_bamboo(
     let u_side_min = 6.0 / 16.0;
     let u_side_max = 9.0 / 16.0;
     // +X (East)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, min_z],
@@ -1695,7 +1695,7 @@ pub fn mesh_bamboo(
         ],
     );
     // -X (West)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, max_z],
@@ -1715,7 +1715,7 @@ pub fn mesh_bamboo(
         ],
     );
     // +Z (South)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [max_x, min_y, max_z],
@@ -1735,7 +1735,7 @@ pub fn mesh_bamboo(
         ],
     );
     // -Z (North)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [
             [min_x, min_y, min_z],
@@ -1760,7 +1760,7 @@ pub fn mesh_bamboo(
     let v_cap_max = 9.0 / 16.0;
     // +Y (Top)
     if !cull_top {
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [min_x, max_y, min_z],
@@ -1782,7 +1782,7 @@ pub fn mesh_bamboo(
     }
     // -Y (Bottom)
     if !cull_bottom {
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             [
                 [min_x, min_y, max_z],
@@ -2030,6 +2030,7 @@ pub fn mesh_speleothem(
 /// combined with 4-way Y rotation (`orientation % 4`) for rich visual variety across the terrain.
 pub fn mesh_stick_pile(
     buffers: &mut MeshBuffers,
+    world_voxel: IVec3,
     fx: f32,
     fy: f32,
     fz: f32,
@@ -2041,9 +2042,9 @@ pub fn mesh_stick_pile(
     let endcap1 = [12.0, 0.0, 16.0, 4.0];
     let endcap2 = [12.0, 4.0, 16.0, 8.0];
 
-    let hash = (fx as i32).wrapping_mul(73856093)
-        ^ (fy as i32).wrapping_mul(19349663)
-        ^ (fz as i32).wrapping_mul(83492791);
+    let hash = world_voxel.x.wrapping_mul(73856093)
+        ^ world_voxel.y.wrapping_mul(19349663)
+        ^ world_voxel.z.wrapping_mul(83492791);
     let layout = (hash.unsigned_abs() % 3) as u8;
 
     match layout {
@@ -2532,7 +2533,7 @@ pub fn mesh_campfire(
         let emissive_fire_frames = -fire_frames.max(1.0);
         let diag_a = [[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]];
         let diag_a_rev = [[x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [x0, y0, z0]];
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             diag_a,
             [0.0, 1.0, 0.0],
@@ -2541,7 +2542,7 @@ pub fn mesh_campfire(
             fire_tint,
             uvs,
         );
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             diag_a_rev,
             [0.0, 1.0, 0.0],
@@ -2554,7 +2555,7 @@ pub fn mesh_campfire(
         // Diagonal plane B (front + back)
         let diag_b = [[x0, y0, z1], [x0, y1, z1], [x1, y1, z0], [x1, y0, z0]];
         let diag_b_rev = [[x1, y0, z0], [x1, y1, z0], [x0, y1, z1], [x0, y0, z1]];
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             diag_b,
             [0.0, 1.0, 0.0],
@@ -2563,7 +2564,7 @@ pub fn mesh_campfire(
             fire_tint,
             uvs,
         );
-        push_quad_face_with_uvs(
+        push_quad_face_uvs(
             buffers,
             diag_b_rev,
             [0.0, 1.0, 0.0],
@@ -2607,7 +2608,7 @@ fn emit_pixel_box(
     let b_uv = rect(uv_bot);
 
     // +Y (top)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
         [0.0, 1.0, 0.0],
@@ -2617,7 +2618,7 @@ fn emit_pixel_box(
         t_uv,
     );
     // -Y (bottom)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
         [0.0, -1.0, 0.0],
@@ -2627,7 +2628,7 @@ fn emit_pixel_box(
         b_uv,
     );
     // +Z (south)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
         [0.0, 0.0, 1.0],
@@ -2637,7 +2638,7 @@ fn emit_pixel_box(
         s_uv,
     );
     // -Z (north)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
         [0.0, 0.0, -1.0],
@@ -2647,7 +2648,7 @@ fn emit_pixel_box(
         s_uv,
     );
     // +X (east)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
         [1.0, 0.0, 0.0],
@@ -2657,7 +2658,7 @@ fn emit_pixel_box(
         s_uv,
     );
     // -X (west)
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
         [-1.0, 0.0, 0.0],
@@ -2780,7 +2781,7 @@ pub fn mesh_globe(
     };
 
     // North Pole (+Y) -> ball_a [8..16, 0..8]
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
         [0.0, 1.0, 0.0],
@@ -2788,7 +2789,7 @@ pub fn mesh_globe(
         rotate_uv(rect([8.0, 0.0, 16.0, 8.0]), (4 - shift) & 3),
     );
     // South Pole (-Y) -> ball_b [0..8, 0..8]
-    push_quad_face_with_uvs(
+    push_quad_face_uvs(
         buffers,
         [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
         [0.0, -1.0, 0.0],
@@ -2810,7 +2811,7 @@ pub fn mesh_globe(
     ];
     for (i, (verts, normal)) in side_quads.iter().enumerate() {
         let (layer, uv) = faces[(i + shift) % 4];
-        push_quad_face_with_uvs(buffers, *verts, *normal, layer, 1.0, tint, uv);
+        push_quad_face_uvs(buffers, *verts, *normal, layer, 1.0, tint, uv);
     }
 }
 
@@ -2854,7 +2855,7 @@ pub fn mesh_candle(
         ([[wx0, wy0, wz1], [wx0, wy1, wz1], [wx1, wy1, wz0], [wx1, wy0, wz0]], [0.707, 0.0, 0.707]),
         ([[wx1, wy0, wz0], [wx1, wy1, wz0], [wx0, wy1, wz1], [wx0, wy0, wz1]], [-0.707, 0.0, -0.707]),
     ] {
-        push_quad_face_with_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
+        push_quad_face_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
     }
 
     // Warm glowing flame cross-quad when lit
@@ -2874,7 +2875,7 @@ pub fn mesh_candle(
             [[fl_x0, fl_y0, fl_z1], [fl_x0, fl_y1, fl_z1], [fl_x1, fl_y1, fl_z0], [fl_x1, fl_y0, fl_z0]],
             [[fl_x1, fl_y0, fl_z0], [fl_x1, fl_y1, fl_z0], [fl_x0, fl_y1, fl_z1], [fl_x0, fl_y0, fl_z1]],
         ] {
-            push_quad_face_with_uvs(
+            push_quad_face_uvs(
                 buffers,
                 verts,
                 [0.0, 1.0, 0.0],

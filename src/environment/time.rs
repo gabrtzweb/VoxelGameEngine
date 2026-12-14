@@ -2,6 +2,8 @@ use bevy::prelude::*;
 
 pub const F6_HOLD_THRESHOLD: f32 = 0.25;
 pub const F6_SCRUB_SPEED: f32 = 0.22;
+/// 08:00 AM (0.00 = 06:00 AM, +2h = 2.0 / 24.0).
+pub const NEW_WORLD_START_TIME: f32 = 2.0 / 24.0;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum DayPhase {
@@ -143,10 +145,10 @@ pub struct EnvironmentState {
 impl Default for EnvironmentState {
     fn default() -> Self {
         Self {
-            time_of_day: 0.20,
+            time_of_day: NEW_WORLD_START_TIME,
             day_length_seconds: 1440.0,
             day_count: 1,
-            phase: DayPhase::Noon,
+            phase: DayPhase::Morning,
             is_time_paused: false,
             f6_hold_duration: 0.0,
         }
@@ -208,10 +210,20 @@ impl EnvironmentState {
 pub fn handle_environment_input(
     time: Res<Time>,
     keyboard: Res<ButtonInput<KeyCode>>,
+    controls: Option<Res<crate::core::ControlSettings>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut state: ResMut<EnvironmentState>,
 ) {
-    if menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+        || controls.as_ref().is_some_and(|c| {
+            c.bindings
+                .values()
+                .any(|b| *b == crate::core::InputBinding::Key(KeyCode::F6))
+        })
+    {
+        state.f6_hold_duration = 0.0;
         return;
     }
 
@@ -258,20 +270,20 @@ pub fn handle_environment_input(
 pub fn advance_environment_clock(
     time: Res<Time>,
     mut state: ResMut<EnvironmentState>,
-    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
 ) {
-    if state.is_time_paused || state.day_length_seconds <= 0.0 {
-        return;
-    }
-
-    if let Some(ref menu) = menu_state
-        && (*menu.get() == crate::menu::MenuState::Pause
-            || *menu.get() == crate::menu::MenuState::Settings)
+    if state.is_time_paused
+        || state.day_length_seconds <= 0.0
+        || !world_session.as_ref().is_some_and(|s| s.is_active)
     {
         return;
     }
 
     let delta = time.delta_secs();
+    if delta <= 0.0 {
+        return;
+    }
+
     let prev = state.time_of_day;
     let advance = delta / state.day_length_seconds;
     let next = prev + advance;

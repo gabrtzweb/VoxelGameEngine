@@ -7,10 +7,10 @@ pub mod uniforms;
 
 use bevy::prelude::*;
 
-pub use config::{GrassConfig, GrassStyle};
+pub use config::GrassConfig;
 pub use material::{
-    GRASS_BLADES_SHADER_PATH, GRASS_PLANT_SHADER_PATH, GrassChunkMaterial, GrassMaterialHandle,
-    GrassVoxelMaterial, setup_grass_materials, sync_grass_material_uniforms,
+    GRASS_BLADES_SHADER_PATH, GrassChunkMaterial, GrassMaterialHandle, GrassVoxelMaterial,
+    setup_grass_materials, sync_grass_material_uniforms,
 };
 pub use trail::{GrassTrailField, update_grass_trail_field};
 pub use uniforms::{FoliageAnimationState, GrassShaderUniformsGpu, update_foliage_uniforms};
@@ -55,6 +55,5 @@ fn sync_local_config_to_grass_config(
         grass_config.enabled = local_config.grass_enabled;
         grass_config.blades_per_block = local_config.grass_density;
         grass_config.blade_particles = local_config.grass_particles;
-        grass_config.grass_style = GrassStyle::Segmented;
     }
 }

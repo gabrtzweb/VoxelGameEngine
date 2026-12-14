@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -44,11 +42,13 @@ impl ChunkCache {
         }
     }
 
-    /// Retrieves an `Arc<Chunk>` from cache if present.
+    /// Retrieves an `Arc<Chunk>` from cache if present and refreshes its LRU recency.
     pub fn get(&mut self, coordinate: &IVec3) -> Option<Arc<Chunk>> {
-        if let Some(chunk) = self.entries.get(coordinate) {
+        if let Some(chunk) = self.entries.get(coordinate).cloned() {
             self.hits += 1;
-            Some(chunk.clone())
+            self.lru_order.retain(|&c| c != *coordinate);
+            self.lru_order.push_back(*coordinate);
+            Some(chunk)
         } else {
             self.misses += 1;
             None
@@ -59,6 +59,7 @@ impl ChunkCache {
     pub fn take(&mut self, coordinate: &IVec3) -> Option<Arc<Chunk>> {
         if let Some(chunk) = self.entries.remove(coordinate) {
             self.hits += 1;
+            self.lru_order.retain(|&c| c != *coordinate);
             Some(chunk)
         } else {
             self.misses += 1;
@@ -70,6 +71,8 @@ impl ChunkCache {
     pub fn insert(&mut self, coordinate: IVec3, chunk: Arc<Chunk>) {
         if self.entries.contains_key(&coordinate) {
             self.entries.insert(coordinate, chunk);
+            self.lru_order.retain(|&c| c != coordinate);
+            self.lru_order.push_back(coordinate);
             return;
         }
 
@@ -174,14 +177,7 @@ pub fn serialize_chunk(chunk: &Chunk) -> Vec<u8> {
 
 #[inline]
 fn decode_voxel_u16(id: u16) -> Voxel {
-    if id == 0 {
-        Voxel::Air
-    } else {
-        *Voxel::ALL
-            .iter()
-            .find(|&&v| v as u16 == id)
-            .unwrap_or(&Voxel::Air)
-    }
+    Voxel::from_u16(id).unwrap_or(Voxel::Air)
 }
 
 /// Deserializes a binary payload back into a full `Chunk`.
@@ -227,18 +223,9 @@ pub fn deserialize_chunk(bytes: &[u8]) -> Option<Chunk> {
             let indices_bytes = &bytes[offset..offset + (CHUNK_VOLUME / 2)];
             offset += CHUNK_VOLUME / 2;
 
-            let mut voxels = Vec::with_capacity(CHUNK_VOLUME);
-            for i in 0..CHUNK_VOLUME {
-                let packed = indices_bytes[i >> 1];
-                let shift = (i & 1) * 4;
-                let pal_idx = ((packed >> shift) & 0x0F) as usize;
-                voxels.push(if pal_idx < palette_len {
-                    palette[pal_idx]
-                } else {
-                    Voxel::Air
-                });
-            }
-            Chunk::from_voxels(voxels)
+            let mut packed_indices = Box::new([0u8; CHUNK_VOLUME / 2]);
+            packed_indices.copy_from_slice(indices_bytes);
+            Chunk::from_paletted(palette, palette_len, packed_indices)
         }
         2 => {
             if offset + CHUNK_VOLUME * 2 > bytes.len() {

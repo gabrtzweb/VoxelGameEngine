@@ -33,8 +33,26 @@ fn configure_gizmos(mut config_store: ResMut<GizmoConfigStore>) {
     config.depth_bias = -0.0001;
 }
 
-fn toggle_debug(keyboard: Res<ButtonInput<KeyCode>>, mut settings: ResMut<VoxelDebugSettings>) {
-    if keyboard.just_pressed(KeyCode::F2) {
+fn toggle_debug(
+    keyboard: Res<ButtonInput<KeyCode>>,
+    controls: Option<Res<crate::core::ControlSettings>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
+    mut settings: ResMut<VoxelDebugSettings>,
+) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+    {
+        return;
+    }
+    let f2_rebound = controls.as_ref().is_some_and(|c| {
+        c.bindings
+            .values()
+            .any(|b| *b == crate::core::InputBinding::Key(KeyCode::F2))
+    });
+    if !f2_rebound && keyboard.just_pressed(KeyCode::F2) {
         settings.enabled = !settings.enabled;
 
         info!(

@@ -443,51 +443,15 @@ fn handle_menu_bar_buttons(
     for (hovered, _is_pressed, action) in &buttons_query {
         if hovered.get() && left_clicked {
             match action {
-                MenuBarAction::PrevTab => {
-                    if left_clicked {
-                        cycle_tab(&menu_state, &mut next_state, false);
-                    }
-                }
-                MenuBarAction::NextTab => {
-                    if left_clicked {
-                        cycle_tab(&menu_state, &mut next_state, true);
-                    }
-                }
-                MenuBarAction::TabInventory => {
-                    if left_clicked {
-                        next_state.set(MenuState::Inventory);
-                    }
-                }
-                MenuBarAction::TabSkills => {
-                    if left_clicked {
-                        next_state.set(MenuState::Skills);
-                    }
-                }
-                MenuBarAction::TabQuests => {
-                    if left_clicked {
-                        next_state.set(MenuState::Quests);
-                    }
-                }
-                MenuBarAction::TabJournal => {
-                    if left_clicked {
-                        next_state.set(MenuState::Journal);
-                    }
-                }
-                MenuBarAction::TabWorldMap => {
-                    if left_clicked {
-                        next_state.set(MenuState::WorldMap);
-                    }
-                }
-                MenuBarAction::TabSettings => {
-                    if left_clicked {
-                        next_state.set(MenuState::Pause);
-                    }
-                }
-                MenuBarAction::CloseMenu => {
-                    if left_clicked {
-                        next_state.set(MenuState::None);
-                    }
-                }
+                MenuBarAction::PrevTab => cycle_tab(&menu_state, &mut next_state, false),
+                MenuBarAction::NextTab => cycle_tab(&menu_state, &mut next_state, true),
+                MenuBarAction::TabInventory => next_state.set(MenuState::Inventory),
+                MenuBarAction::TabSkills => next_state.set(MenuState::Skills),
+                MenuBarAction::TabQuests => next_state.set(MenuState::Quests),
+                MenuBarAction::TabJournal => next_state.set(MenuState::Journal),
+                MenuBarAction::TabWorldMap => next_state.set(MenuState::WorldMap),
+                MenuBarAction::TabSettings => next_state.set(MenuState::Pause),
+                MenuBarAction::CloseMenu => next_state.set(MenuState::None),
             }
         }
     }
@@ -614,43 +578,56 @@ fn update_menu_bar_tab_highlights(
                     }
                 }
 
-                color.0 = if is_active {
+                let next_color = if is_active {
                     palette::TEXT_SILVER_BRIGHT
                 } else if hovered.get() {
                     palette::TEXT_PRIMARY
                 } else {
                     palette::TEXT_NAV_IDLE
                 };
+                if color.0 != next_color {
+                    color.0 = next_color;
+                }
             }
 
             if let Ok((_, mut vis)) = underlines_query.get_mut(child) {
-                *vis = if is_active {
+                let next_vis = if is_active {
                     Visibility::Visible
                 } else {
                     Visibility::Hidden
                 };
+                if *vis != next_vis {
+                    *vis = next_vis;
+                }
             }
         }
     }
 }
 
 fn update_menu_bar_clock(
+    menu_state: Res<State<MenuState>>,
     env_state: Option<Res<crate::environment::EnvironmentState>>,
     asset_server: Res<AssetServer>,
     mut clock_text_q: Query<&mut Text, With<MenuBarClockText>>,
     mut clock_icon_q: Query<&mut ImageNode, With<MenuBarClockIcon>>,
+    mut last_clock: Local<(Option<(u32, u32)>, Option<&'static str>)>,
 ) {
+    if *menu_state.get() == MenuState::None {
+        return;
+    }
     let Some(env) = env_state else {
         return;
     };
     let hours = (env.time_of_day * 24.0 + 6.0).rem_euclid(24.0);
     let hour = hours.floor() as u32;
     let minute = ((hours - hours.floor()) * 60.0).floor() as u32;
-    let time_str = format!("{:02}:{:02}", hour, minute);
-
-    for mut t in &mut clock_text_q {
-        if t.0 != time_str {
-            t.0 = time_str.clone();
+    if last_clock.0 != Some((hour, minute)) || clock_text_q.iter().any(|t| t.0.is_empty()) {
+        last_clock.0 = Some((hour, minute));
+        let time_str = format!("{:02}:{:02}", hour, minute);
+        for mut t in &mut clock_text_q {
+            if t.0 != time_str {
+                t.0 = time_str.clone();
+            }
         }
     }
 
@@ -660,10 +637,13 @@ fn update_menu_bar_clock(
         17..=20 => "textures/interfaces/icons/time_evening.png",
         _ => "textures/interfaces/icons/time_night.png",
     };
-    let handle = asset_server.load(icon_path);
-    for mut img in &mut clock_icon_q {
-        if img.image != handle {
-            img.image = handle.clone();
+    if last_clock.1 != Some(icon_path) {
+        last_clock.1 = Some(icon_path);
+        let handle = asset_server.load(icon_path);
+        for mut img in &mut clock_icon_q {
+            if img.image != handle {
+                img.image = handle.clone();
+            }
         }
     }
 }

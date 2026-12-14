@@ -4,15 +4,12 @@ use super::{
     biome::{BiomeType, ClimateSample},
     flora,
     laboratory_map::LaboratoryWorldMap,
-    ores,
     strata::StrataGenerator,
     trees,
 };
 use crate::core::math::lerp;
 use crate::core::noise::fractal_noise_2d as fractal_noise;
 use crate::world::{BlockShape, CHUNK_SIZE, CHUNK_VOLUME, Chunk, Voxel};
-
-pub const LOGICAL_BLOCK_VOXELS: i32 = 1;
 
 pub const SEED_OFFSET_BEACH_NOISE: u32 = 88_411;
 pub const SEED_OFFSET_SURFACE_DITHER: u32 = 45_678;
@@ -370,7 +367,6 @@ pub struct TerrainColumn {
     pub biome: BiomeType,
     pub is_beach: bool,
     pub is_cliff: bool,
-    pub is_underground_river: bool,
     pub is_river: bool,
     pub is_lake: bool,
     pub river_factor: f32,
@@ -387,7 +383,6 @@ impl Default for TerrainColumn {
             biome: BiomeType::default(),
             is_beach: false,
             is_cliff: false,
-            is_underground_river: false,
             is_river: false,
             is_lake: false,
             river_factor: 0.0,
@@ -416,9 +411,6 @@ pub struct TerrainGenerator {
     // Geological rock strata
     pub strata: StrataGenerator,
 
-    // Phase 12 procedural vegetation
-    pub tree_density: f32,
-
     // Single authored radial Laboratory world map showcasing all 26 surface biomes
     #[reflect(ignore)]
     pub laboratory_map: std::sync::Arc<LaboratoryWorldMap>,
@@ -437,9 +429,6 @@ impl Default for TerrainGenerator {
 
             strata: StrataGenerator::default(),
 
-            // Tree generation disabled for initial terrain validation
-            tree_density: 0.0,
-
             laboratory_map: std::sync::Arc::new(LaboratoryWorldMap::new()),
 
             version: 0,
@@ -447,20 +436,21 @@ impl Default for TerrainGenerator {
     }
 }
 
-const SHARED_COLUMN_CACHE_CAP: usize = 1024;
+const COLUMN_CACHE_SHARDS: usize = 16;
+const COLUMN_CACHE_SHARD_CAP: usize = 64;
 
 type ColumnGridArc = std::sync::Arc<[TerrainColumn; CHUNK_SIZE * CHUNK_SIZE]>;
 
 struct SharedColumnCache {
-    map: std::collections::HashMap<(u64, i32, i32), ColumnGridArc>,
+    map: bevy::platform::collections::HashMap<(u64, i32, i32), ColumnGridArc>,
     order: std::collections::VecDeque<(u64, i32, i32)>,
 }
 
 impl SharedColumnCache {
     fn new() -> Self {
         Self {
-            map: std::collections::HashMap::with_capacity(SHARED_COLUMN_CACHE_CAP),
-            order: std::collections::VecDeque::with_capacity(SHARED_COLUMN_CACHE_CAP),
+            map: bevy::platform::collections::HashMap::with_capacity(COLUMN_CACHE_SHARD_CAP),
+            order: std::collections::VecDeque::with_capacity(COLUMN_CACHE_SHARD_CAP),
         }
     }
 
@@ -472,7 +462,7 @@ impl SharedColumnCache {
         if self.map.contains_key(&key) {
             return;
         }
-        while self.map.len() >= SHARED_COLUMN_CACHE_CAP {
+        while self.map.len() >= COLUMN_CACHE_SHARD_CAP {
             if let Some(old_key) = self.order.pop_front() {
                 self.map.remove(&old_key);
             } else {
@@ -484,8 +474,19 @@ impl SharedColumnCache {
     }
 }
 
-static SHARED_COLUMN_CACHE: std::sync::OnceLock<std::sync::Mutex<SharedColumnCache>> =
-    std::sync::OnceLock::new();
+static SHARED_COLUMN_CACHE: std::sync::OnceLock<
+    [std::sync::Mutex<SharedColumnCache>; COLUMN_CACHE_SHARDS],
+> = std::sync::OnceLock::new();
+
+#[inline]
+fn column_cache_shard(chunk_x: i32, chunk_z: i32) -> &'static std::sync::Mutex<SharedColumnCache> {
+    let shards = SHARED_COLUMN_CACHE.get_or_init(|| {
+        std::array::from_fn(|_| std::sync::Mutex::new(SharedColumnCache::new()))
+    });
+    let h = ((chunk_x as u32).wrapping_mul(73_856_093)
+        ^ (chunk_z as u32).wrapping_mul(19_349_663)) as usize;
+    &shards[h & (COLUMN_CACHE_SHARDS - 1)]
+}
 
 impl TerrainGenerator {
     #[inline]
@@ -498,8 +499,7 @@ impl TerrainGenerator {
 
     fn get_or_build_chunk_columns(&self, chunk_x: i32, chunk_z: i32) -> ColumnGridArc {
         let key = (self.column_cache_fingerprint(), chunk_x, chunk_z);
-        let mutex =
-            SHARED_COLUMN_CACHE.get_or_init(|| std::sync::Mutex::new(SharedColumnCache::new()));
+        let mutex = column_cache_shard(chunk_x, chunk_z);
 
         if let Ok(guard) = mutex.lock()
             && let Some(cached) = guard.get(&key)
@@ -509,21 +509,40 @@ impl TerrainGenerator {
 
         let origin_x = chunk_x * CHUNK_SIZE as i32;
         let origin_z = chunk_z * CHUNK_SIZE as i32;
+        const PAD_DIM: usize = CHUNK_SIZE + 2;
+        let mut pad = Vec::with_capacity(PAD_DIM * PAD_DIM);
+        for pz in 0..PAD_DIM {
+            let wz = origin_z + pz as i32 - 1;
+            for px in 0..PAD_DIM {
+                let wx = origin_x + px as i32 - 1;
+                pad.push(self.laboratory_map.sample_column_all(wx, wz, self.seed));
+            }
+        }
+
         let mut columns = [TerrainColumn::default(); CHUNK_SIZE * CHUNK_SIZE];
 
         for z in 0..CHUNK_SIZE {
-            for x_start in (0..CHUNK_SIZE).step_by(4) {
-                let wx = [
-                    origin_x + x_start as i32,
-                    origin_x + x_start as i32 + 1,
-                    origin_x + x_start as i32 + 2,
-                    origin_x + x_start as i32 + 3,
-                ];
-                let wz = [origin_z + z as i32; 4];
-                let cols = self.sample_columns_x4(wx, wz);
-                for (lane, col) in cols.into_iter().enumerate() {
-                    columns[column_index(x_start + lane, z)] = col;
-                }
+            for x in 0..CHUNK_SIZE {
+                let idx = (z + 1) * PAD_DIM + (x + 1);
+                let ((raw_height, final_biome, _, climate), water_kind, bank) = pad[idx];
+
+                let wx = origin_x + x as i32;
+                let wz = origin_z + z as i32;
+                columns[column_index(x, z)] = self.build_terrain_column_precomputed(
+                    wx,
+                    wz,
+                    raw_height,
+                    final_biome,
+                    climate,
+                    water_kind,
+                    bank,
+                    [
+                        pad[idx + 1],
+                        pad[idx - 1],
+                        pad[idx + PAD_DIM],
+                        pad[idx - PAD_DIM],
+                    ],
+                );
             }
         }
 
@@ -541,8 +560,7 @@ impl TerrainGenerator {
         let lx = world_x.rem_euclid(CHUNK_SIZE as i32) as usize;
         let lz = world_z.rem_euclid(CHUNK_SIZE as i32) as usize;
         let key = (self.column_cache_fingerprint(), cx, cz);
-        let mutex =
-            SHARED_COLUMN_CACHE.get_or_init(|| std::sync::Mutex::new(SharedColumnCache::new()));
+        let mutex = column_cache_shard(cx, cz);
         if let Ok(guard) = mutex.lock()
             && let Some(cached) = guard.get(&key)
         {
@@ -644,13 +662,20 @@ impl TerrainGenerator {
             for z in 0..CHUNK_SIZE {
                 for x in 0..CHUNK_SIZE {
                     let column = columns[column_index(x, z)];
+                    let world_x = chunk_origin.x + x as i32;
+                    let world_z = chunk_origin.z + z as i32;
+                    let mut cached_surface: Option<Voxel> = None;
 
                     for y in 0..CHUNK_SIZE {
                         let world_y = chunk_origin.y + y as i32;
-                        let world_x = chunk_origin.x + x as i32;
-                        let world_z = chunk_origin.z + z as i32;
 
-                        let voxel = self.voxel_at(column, world_x, world_y, world_z);
+                        let voxel = self.voxel_at_with_surface(
+                            column,
+                            world_x,
+                            world_y,
+                            world_z,
+                            &mut cached_surface,
+                        );
                         if voxel != Voxel::Air {
                             let idx = x + z * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE;
                             voxels[idx] = voxel;
@@ -795,9 +820,6 @@ impl TerrainGenerator {
                     }
                 }
             }
-
-            // Subterranean Ores & Crystal Geodes Generation
-            ores::populate_chunk_ores(&mut voxels, chunk_origin, self.seed);
         }
 
         // Phase 20.5: Multi-Chunk Procedural Trees & Arboreal Crops (run BEFORE flora so pebbles,
@@ -889,7 +911,7 @@ impl TerrainGenerator {
     }
 
     pub fn effective_sea_level(&self) -> i32 {
-        logical_block_top(self.sea_level)
+        self.sea_level
     }
 
     pub fn continuous_height_and_biome_with_climate(
@@ -906,9 +928,9 @@ impl TerrainGenerator {
         world_x: i32,
         world_z: i32,
     ) -> (f32, BiomeType, bool) {
-        let (raw_height, final_biome, is_underground_river, _) =
+        let (raw_height, final_biome, flag, _) =
             self.continuous_height_and_biome_with_climate(world_x, world_z);
-        (raw_height, final_biome, is_underground_river)
+        (raw_height, final_biome, flag)
     }
 
     /// Evaluates 4 terrain column heights, biomes, and climates from the authored Laboratory world map.
@@ -932,8 +954,44 @@ impl TerrainGenerator {
         world_z: i32,
         raw_height: f32,
         final_biome: BiomeType,
-        is_underground_river: bool,
         climate: ClimateSample,
+    ) -> TerrainColumn {
+        let lab = &self.laboratory_map;
+        let water_kind = lab.sample_water_kind(world_x, world_z, self.seed);
+        let bank = lab.sample_inland_bank(world_x, world_z);
+        let neighbor_samples = [
+            lab.sample_column_all(world_x + 1, world_z, self.seed),
+            lab.sample_column_all(world_x - 1, world_z, self.seed),
+            lab.sample_column_all(world_x, world_z + 1, self.seed),
+            lab.sample_column_all(world_x, world_z - 1, self.seed),
+        ];
+        self.build_terrain_column_precomputed(
+            world_x,
+            world_z,
+            raw_height,
+            final_biome,
+            climate,
+            water_kind,
+            bank,
+            neighbor_samples,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn build_terrain_column_precomputed(
+        &self,
+        world_x: i32,
+        world_z: i32,
+        raw_height: f32,
+        final_biome: BiomeType,
+        climate: ClimateSample,
+        water_kind: Option<(i32, bool, bool)>,
+        bank: Option<(bool, bool, f32)>,
+        neighbor_samples: [(
+            (f32, BiomeType, bool, ClimateSample),
+            Option<(i32, bool, bool)>,
+            Option<(bool, bool, f32)>,
+        ); 4],
     ) -> TerrainColumn {
         let sea_level = self.effective_sea_level();
         let terrain_height = raw_height.round() as i32;
@@ -941,11 +999,8 @@ impl TerrainGenerator {
         let mut shape_orientation = 0u8;
 
         let (is_river, is_lake, water_level, river_factor, lake_sample) = {
-            let lab = &self.laboratory_map;
             let (water_level, mut is_river, mut is_lake) =
-                if let Some((lab_water_y, lab_riv, lab_lake)) =
-                    lab.sample_water_kind(world_x, world_z, self.seed)
-                {
+                if let Some((lab_water_y, lab_riv, lab_lake)) = water_kind {
                     if terrain_height < lab_water_y {
                         (Some(lab_water_y), lab_riv, lab_lake)
                     } else {
@@ -962,8 +1017,7 @@ impl TerrainGenerator {
                 };
             let mut river_factor = if is_river { 0.85 } else { 0.0 };
             if water_level.is_none()
-                && let Some((bank_river, bank_lake, bank_f)) =
-                    lab.sample_inland_bank(world_x, world_z)
+                && let Some((bank_river, bank_lake, bank_f)) = bank
             {
                 if bank_river {
                     is_river = true;
@@ -1050,14 +1104,14 @@ impl TerrainGenerator {
         // and stairs are automatically waterlogged by the mesher so the water surface flows
         // seamlessly over them without air pockets.
         {
-            let get_effective_height = |nx: i32, nz: i32| -> i32 {
-                let (h, _, _) = self.continuous_height_and_biome(nx, nz);
-                let th = h.round() as i32;
+            let resolve_neighbor_h = |sample: (
+                (f32, BiomeType, bool, ClimateSample),
+                Option<(i32, bool, bool)>,
+                Option<(bool, bool, f32)>,
+            )| -> i32 {
+                let th = sample.0.0.round() as i32;
                 if !is_submerged && terrain_height > sea_level {
-                    let local_wl = self
-                        .laboratory_map
-                        .sample_water_level(nx, nz, self.seed)
-                        .unwrap_or(sea_level);
+                    let local_wl = sample.1.map(|(wl, _, _)| wl).unwrap_or(sea_level);
                     if th < local_wl && terrain_height >= local_wl {
                         return local_wl;
                     }
@@ -1065,10 +1119,10 @@ impl TerrainGenerator {
                 th
             };
 
-            let h_east = get_effective_height(world_x + 1, world_z);
-            let h_west = get_effective_height(world_x - 1, world_z);
-            let h_south = get_effective_height(world_x, world_z + 1);
-            let h_north = get_effective_height(world_x, world_z - 1);
+            let h_east = resolve_neighbor_h(neighbor_samples[0]);
+            let h_west = resolve_neighbor_h(neighbor_samples[1]);
+            let h_south = resolve_neighbor_h(neighbor_samples[2]);
+            let h_north = resolve_neighbor_h(neighbor_samples[3]);
 
             let d_east = h_east - terrain_height;
             let d_west = h_west - terrain_height;
@@ -1121,7 +1175,7 @@ impl TerrainGenerator {
                     let stair_hash = ((world_x.wrapping_mul(374_761_393)
                         ^ world_z.wrapping_mul(668_265_263)
                         ^ (self.seed as i32))
-                        .abs()
+                        .unsigned_abs()
                         % 100) as f32
                         / 100.0;
 
@@ -1157,7 +1211,6 @@ impl TerrainGenerator {
             biome: final_biome,
             is_beach,
             is_cliff,
-            is_underground_river,
             is_river,
             is_lake,
             river_factor,
@@ -1168,15 +1221,23 @@ impl TerrainGenerator {
     }
 
     pub fn sample_column(&self, world_x: i32, world_z: i32) -> TerrainColumn {
-        let (raw_height, final_biome, is_underground_river, climate) =
-            self.continuous_height_and_biome_with_climate(world_x, world_z);
-        self.build_terrain_column(
+        let ((raw_height, final_biome, _, climate), water_kind, bank) =
+            self.laboratory_map.sample_column_all(world_x, world_z, self.seed);
+        let neighbor_samples = [
+            self.laboratory_map.sample_column_all(world_x + 1, world_z, self.seed),
+            self.laboratory_map.sample_column_all(world_x - 1, world_z, self.seed),
+            self.laboratory_map.sample_column_all(world_x, world_z + 1, self.seed),
+            self.laboratory_map.sample_column_all(world_x, world_z - 1, self.seed),
+        ];
+        self.build_terrain_column_precomputed(
             world_x,
             world_z,
             raw_height,
             final_biome,
-            is_underground_river,
             climate,
+            water_kind,
+            bank,
+            neighbor_samples,
         )
     }
 
@@ -1185,15 +1246,9 @@ impl TerrainGenerator {
         let samples = self.continuous_height_and_biome_x4(world_xs, world_zs);
         let mut cols = [TerrainColumn::default(); 4];
         for i in 0..4 {
-            let (raw_height, final_biome, is_underground_river, climate) = samples[i];
-            cols[i] = self.build_terrain_column(
-                world_xs[i],
-                world_zs[i],
-                raw_height,
-                final_biome,
-                is_underground_river,
-                climate,
-            );
+            let (raw_height, final_biome, _, climate) = samples[i];
+            cols[i] =
+                self.build_terrain_column(world_xs[i], world_zs[i], raw_height, final_biome, climate);
         }
         cols
     }
@@ -1359,16 +1414,6 @@ impl TerrainGenerator {
         );
 
         noise_a > 0.30 && noise_b < -0.15
-    }
-
-    /// Returns the clean mother rock for surface outcrops (grass/snow rock outcrops removed).
-    pub fn rock_to_outcrop_grass(stone: Voxel) -> Voxel {
-        stone
-    }
-
-    /// Returns clean snow block for alpine rock snow transitions (snow rock outcrops removed).
-    pub fn rock_to_outcrop_snow(_stone: Voxel) -> Voxel {
-        Voxel::SnowBlock
     }
 
     pub fn surface_material_at(
@@ -1676,8 +1721,6 @@ impl TerrainGenerator {
                 _ => {
                     if dither_noise > 0.25 {
                         Voxel::GravelDirty
-                    } else if dither_noise > -0.15 {
-                        Voxel::Mud
                     } else {
                         Voxel::Mud
                     }
@@ -1803,11 +1846,7 @@ impl TerrainGenerator {
                 );
                 let snow_threshold = 0.65 - trans_t * 0.50;
                 if trans_noise > snow_threshold {
-                    if trans_noise > snow_threshold + 0.18 {
-                        return Voxel::SnowBlock;
-                    } else {
-                        return Self::rock_to_outcrop_snow(cfg.primary_stone);
-                    }
+                    return Voxel::SnowBlock;
                 }
             }
         }
@@ -1958,7 +1997,7 @@ impl TerrainGenerator {
                 self.seed.wrapping_add(SEED_OFFSET_OUTCROP_TURF),
             );
             if outcrop_noise > 0.68 {
-                Self::rock_to_outcrop_grass(cfg.primary_stone)
+                cfg.primary_stone
             } else {
                 cfg.surface_material
             }
@@ -1971,6 +2010,18 @@ impl TerrainGenerator {
         world_x: i32,
         world_y: i32,
         world_z: i32,
+    ) -> Voxel {
+        let mut scratch = None;
+        self.voxel_at_with_surface(column, world_x, world_y, world_z, &mut scratch)
+    }
+
+    fn voxel_at_with_surface(
+        &self,
+        column: TerrainColumn,
+        world_x: i32,
+        world_y: i32,
+        world_z: i32,
+        surface_cache: &mut Option<Voxel>,
     ) -> Voxel {
         if world_y > column.terrain_height {
             if let Some(water_level) = column.water_level
@@ -2032,7 +2083,14 @@ impl TerrainGenerator {
 
         let depth = column.terrain_height - world_y;
         if depth <= 0 {
-            return self.surface_material_at(world_x, world_y, world_z, column);
+            let mat = *surface_cache.get_or_insert_with(|| {
+                self.surface_material_at(world_x, column.terrain_height, world_z, column)
+            });
+            return if world_y == column.terrain_height {
+                mat
+            } else {
+                self.surface_material_at(world_x, world_y, world_z, column)
+            };
         }
 
         // 3D Rock Arch Openings (hollow window under mountain cliff)
@@ -2043,7 +2101,7 @@ impl TerrainGenerator {
             return Voxel::Air;
         }
 
-        let logical_depth = depth / LOGICAL_BLOCK_VOXELS;
+        let logical_depth = depth;
         let biome_cfg = column.biome.config();
 
         if column.is_beach && logical_depth <= 5 {
@@ -2089,7 +2147,9 @@ impl TerrainGenerator {
         }
 
         if logical_depth <= 2 {
-            let surface = self.surface_material_at(world_x, column.terrain_height, world_z, column);
+            let surface = *surface_cache.get_or_insert_with(|| {
+                self.surface_material_at(world_x, column.terrain_height, world_z, column)
+            });
             if matches!(
                 surface,
                 Voxel::SandCommon
@@ -2121,14 +2181,6 @@ impl TerrainGenerator {
         )
     }
 
-}
-
-pub fn logical_block_bottom(world_y: i32) -> i32 {
-    world_y.div_euclid(LOGICAL_BLOCK_VOXELS) * LOGICAL_BLOCK_VOXELS
-}
-
-pub fn logical_block_top(world_y: i32) -> i32 {
-    logical_block_bottom(world_y) + LOGICAL_BLOCK_VOXELS - 1
 }
 
 fn column_index(x: usize, z: usize) -> usize {

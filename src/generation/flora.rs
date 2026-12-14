@@ -828,7 +828,7 @@ fn populate_marine_column(
     let is_coral_zone = !is_freshwater
         && (matches!(col.biome, BiomeType::CoralReefs | BiomeType::WarmOcean)
             || col.climate.temperature > -0.15);
-    if is_coral_zone && depth <= 22 && col.biome != BiomeType::WarmOcean {
+    if is_coral_zone && depth <= 22 {
         let reef_patch = patch_noise(wx, wz, 20.0, seed ^ 0xC07A_1FEF);
         let reef_cluster = patch_noise(wx, wz, 7.0, seed ^ 0xC07A_8841);
         let (threshold, chance) = if col.biome == BiomeType::CoralReefs {

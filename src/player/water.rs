@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::world::{VOXEL_SIZE, Voxel, VoxelWorld};
 
-use super::{PLAYER_HEIGHT, PLAYER_WIDTH};
+use super::PLAYER_WIDTH;
 
 const WATER_BOUNDS_EPSILON: f32 = 0.001;
 
@@ -56,8 +56,13 @@ pub(super) fn update_underwater_effect(
     }
 }
 
-pub(super) fn player_submersion(world: &VoxelWorld, position: Vec3) -> (f32, Option<Voxel>) {
-    let (body_min, body_max) = player_body_bounds(position);
+pub(super) fn player_submersion(
+    world: &VoxelWorld,
+    position: Vec3,
+    body_height: f32,
+) -> (f32, Option<Voxel>) {
+    let body_height = body_height.max(0.1);
+    let (body_min, body_max) = player_body_bounds(position, body_height);
 
     let min_voxel = world_position_to_voxel(body_min);
 
@@ -96,7 +101,7 @@ pub(super) fn player_submersion(world: &VoxelWorld, position: Vec3) -> (f32, Opt
         }
     }
 
-    let player_volume = PLAYER_WIDTH * PLAYER_WIDTH * PLAYER_HEIGHT;
+    let player_volume = PLAYER_WIDTH * PLAYER_WIDTH * body_height;
 
     if player_volume <= 0.0 || fluid_volume <= 0.0 {
         return (0.0, None);
@@ -132,14 +137,14 @@ pub(crate) fn fluid_at_point(world: &VoxelWorld, position: Vec3) -> Option<Voxel
     }
 }
 
-fn player_body_bounds(position: Vec3) -> (Vec3, Vec3) {
+fn player_body_bounds(position: Vec3, body_height: f32) -> (Vec3, Vec3) {
     let half_width = PLAYER_WIDTH * 0.5;
 
     let minimum = Vec3::new(position.x - half_width, position.y, position.z - half_width);
 
     let maximum = Vec3::new(
         position.x + half_width,
-        position.y + PLAYER_HEIGHT,
+        position.y + body_height,
         position.z + half_width,
     );
 

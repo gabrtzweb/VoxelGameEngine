@@ -29,7 +29,8 @@ pub fn update_player_environment_status(
     time: Option<Res<Time>>,
     world: Option<Res<VoxelWorld>>,
     generator: Option<Res<TerrainGenerator>>,
-    player_query: Option<Single<&Transform, With<Player>>>,
+    selected_race: Option<Res<super::SelectedRace>>,
+    player_query: Option<Single<(&Transform, &super::PlayerMotion), With<Player>>>,
     camera_query: CameraTransformQuery,
     mut status: ResMut<PlayerEnvironmentStatus>,
     mut cached_block: Local<Option<(IVec3, BiomeType, bool, f32, bool, f32)>>,
@@ -44,9 +45,18 @@ pub fn update_player_environment_status(
         .and_then(|cam| fluid_at_point(&world, cam.translation()));
     let is_camera_in_water = camera_fluid.is_some_and(Voxel::is_water);
 
+    let race_height_scale = selected_race
+        .map_or(super::CharacterRace::Human, |r| r.0)
+        .proportions()
+        .root_scale
+        .y;
     let (submersion, submerged_fluid) = player_query
         .as_ref()
-        .map(|player| player_submersion(&world, player.translation))
+        .map(|entry| {
+            let (player_tf, motion) = &**entry;
+            let body_height = motion.stance_height_for_scale(race_height_scale);
+            player_submersion(&world, player_tf.translation, body_height)
+        })
         .unwrap_or((0.0, None));
 
     let (current_biome, is_underground, depth_below_surface, has_roof, target_underground_factor) =
@@ -54,7 +64,7 @@ pub fn update_player_environment_status(
             generator.as_ref(),
             camera_query
                 .map(|c| c.translation())
-                .or_else(|| player_query.as_ref().map(|p| p.translation)),
+                .or_else(|| player_query.as_ref().map(|p| p.0.translation)),
         ) {
             let block_x = (pos.x / crate::world::VOXEL_SIZE).floor() as i32;
             let block_y = (pos.y / crate::world::VOXEL_SIZE).floor() as i32;
@@ -103,13 +113,10 @@ pub fn update_player_environment_status(
                                 min_dist_to_outside = min_dist_to_outside.min(step as f32);
                                 break;
                             }
-                            if let Some(vox) = world.get_voxel(p) {
-                                if vox.is_solid_opaque() {
-                                    // Wall reached in this direction
-                                    break;
-                                }
-                            } else if p.y >= col_here.terrain_height {
-                                min_dist_to_outside = min_dist_to_outside.min(step as f32);
+                            if let Some(vox) = world.get_voxel(p)
+                                && vox.is_solid_opaque()
+                            {
+                                // Wall reached in this direction
                                 break;
                             }
                         }

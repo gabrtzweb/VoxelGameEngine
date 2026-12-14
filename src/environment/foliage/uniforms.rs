@@ -92,11 +92,7 @@ pub fn update_foliage_uniforms(
     let bob_rate = 2.2 + 2.5 * (wind_speed / 5.0).clamp(0.0, 2.0);
     anim_state.plant_wave_phase = (anim_state.plant_wave_phase + dt * bob_rate) % 628.3185;
 
-    let style_flag = if cfg.grass_style == super::config::GrassStyle::Segmented {
-        1.0
-    } else {
-        0.0
-    };
+    let style_flag = 1.0;
 
     let weather_wind_boost = weather.as_ref().map_or(1.0, |w| {
         1.0 + w.rain_intensity * 0.38

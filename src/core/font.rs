@@ -52,10 +52,13 @@ impl Plugin for FontPlugin {
 
 fn scale_alkhemikal_fonts(
     mut commands: Commands,
+    app_font: Res<AppFont>,
     mut query: Query<(Entity, &mut TextFont), Without<AlkhemikalScaled>>,
 ) {
     for (entity, mut text_font) in &mut query {
-        if let FontSize::Px(px) = text_font.font_size {
+        if matches!(&text_font.font, FontSource::Handle(h) if *h == app_font.handle)
+            && let FontSize::Px(px) = text_font.font_size
+        {
             text_font.font_size = FontSize::Px((px * ALKHEMIKAL_SIZE_SCALE).round());
         }
         commands.entity(entity).insert(AlkhemikalScaled);

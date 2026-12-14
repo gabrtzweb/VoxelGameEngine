@@ -1594,10 +1594,10 @@ where
                                 if rcol.surface_shape == BlockShape::Full
                                     && rcol.water_level.is_none_or(|wl| rcol.terrain_height >= wl)
                                 {
-                                    let rubble = match (rh >> 8) % 3 {
-                                        0 => Voxel::BasaltRubble,
-                                        1 => Voxel::GabbroRubble,
-                                        _ => Voxel::GabbroRubble,
+                                    let rubble = if (rh >> 8) % 3 == 0 {
+                                        Voxel::BasaltRubble
+                                    } else {
+                                        Voxel::GabbroRubble
                                     };
                                     writer.set_shaped(
                                         rx + rdx,
@@ -2043,8 +2043,6 @@ where
                 );
                 let log_size = if allow_giant && size_roll == 9 {
                     2 // Rare 2x2 Giant Fallen Log
-                } else if size_roll >= 7 {
-                    1 // Medium Slab-Flanked Fallen Log
                 } else {
                     0 // Classic 1x1 Fallen Log
                 };
@@ -2133,48 +2131,17 @@ where
                         }
                     }
                 } else {
-                    // 1x1 or Medium Slab-Flanked Fallen Log
+                    // Classic 1x1 Fallen Log
                     for i in 0..log_len {
                         let sx = rx + dx * i;
                         let sz = rz + dz * i;
                         writer.set_leaf_shaped(sx, ry + 1, sz, log, BlockShape::Full, axis_orient);
 
-                        let top_slab = log_size == 1
-                            && (hash_tree_cell(sx * 5, sz * 13, h ^ 0x51AB) % 100) < 62;
-                        if log_size == 1 {
-                            // Top lower slab shelf (only on some segments) + side vertical slab bark cheeks
-                            if top_slab {
-                                writer.set_leaf_shaped(sx, ry + 2, sz, bark, BlockShape::Slab, 0);
-                            }
-                            let side_orients = if along_x {
-                                [(0, 1, 2u8), (0, -1, 3)]
-                            } else {
-                                [(1, 0, 4u8), (-1, 0, 5)]
-                            };
-                            for &(ox, oz, s_orient) in &side_orients {
-                                let sc = column_at(sx + ox, sz + oz);
-                                if (sc.terrain_height - ry).abs() <= 1
-                                    && sc.water_level.is_none_or(|wl| sc.terrain_height > wl)
-                                {
-                                    writer.set_leaf_shaped(
-                                        sx + ox,
-                                        ry + 1,
-                                        sz + oz,
-                                        bark,
-                                        BlockShape::Slab,
-                                        s_orient,
-                                    );
-                                }
-                            }
-                        }
-
-                        // Mushrooms or Moss Carpet sprouting only on open (slab-free) log tops
+                        // Mushrooms or Moss Carpet sprouting along log tops
                         let top_y = ry + 2;
                         let mh = hash_tree_cell(sx * 7, sz * 11, h ^ 0x3058);
                         let mroll = hash_f32(mh);
-                        if top_slab {
-                            // Slab-capped segment: keep it clean (no carpet/mushroom on slabs)
-                        } else if mroll < 0.24 {
+                        if mroll < 0.24 {
                             let mushroom = if (mh >> 8).is_multiple_of(2) {
                                 Voxel::FungiAmanita
                             } else {
@@ -2188,8 +2155,8 @@ where
                         // Occasional Forest Moss patch right next to the fallen log
                         if (mh >> 12).is_multiple_of(3) {
                             let side_sign = if ((mh >> 14) & 1) == 0 { 1 } else { -1 };
-                            let mx = sx + px * side_sign * if log_size == 1 { 2 } else { 1 };
-                            let mz = sz + pz * side_sign * if log_size == 1 { 2 } else { 1 };
+                            let mx = sx + px * side_sign;
+                            let mz = sz + pz * side_sign;
                             let mcol = column_at(mx, mz);
                             if (mcol.terrain_height - ry).abs() <= 1 {
                                 writer.replace_ground(mx, mcol.terrain_height, mz, Voxel::MossForest);
@@ -2749,7 +2716,7 @@ fn stamp_hanging_vines(
                 continue;
             }
             let vh = hash_tree_cell(cx + dx * 7, cz + dz * 11, h ^ 0x51A3);
-            if !(vh % density_mod).is_zero() {
+            if vh % density_mod != 0 {
                 continue;
             }
             let drop = 2 + ((vh >> 6) % max_drop.max(1) as u32) as i32;
@@ -2764,16 +2731,6 @@ fn stamp_hanging_vines(
                 );
             }
         }
-    }
-}
-
-trait IsZeroExt {
-    fn is_zero(self) -> bool;
-}
-impl IsZeroExt for u32 {
-    #[inline(always)]
-    fn is_zero(self) -> bool {
-        self == 0
     }
 }
 
@@ -2932,7 +2889,6 @@ fn stamp_tree(
                 );
                 maybe_stamp_tree_nests(w, rx, ry + height - 1, rz, true, h);
             }
-            maybe_stamp_tree_nests(w, rx, ry + 8, rz, true, h);
         }
         TreeArchetype::Birch => {
             // Only Slender Column and Standard 1x1 Birch trees (no wide slab/2x2 trunks)
@@ -3970,7 +3926,7 @@ fn stamp_under_giant_mushroom<F, G>(
                         col.terrain_height + 1,
                         wz,
                         small_shroom,
-                        BlockShape::CrossBillboard,
+                        BlockShape::Mushroom,
                         0,
                     );
                 }

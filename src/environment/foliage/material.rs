@@ -12,7 +12,6 @@ use super::{
 };
 
 pub const GRASS_BLADES_SHADER_PATH: &str = "shaders/grass_blades.wesl";
-pub const GRASS_PLANT_SHADER_PATH: &str = "shaders/grass_plant.wesl";
 
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
 pub struct GrassVoxelMaterial {
@@ -64,7 +63,6 @@ pub struct GrassMaterialHandle {
     pub material: Handle<GrassChunkMaterial>,
     pub segmented_shape_texture: Handle<Image>,
     pub noise_texture: Handle<Image>,
-    pub grainy_texture: Handle<Image>,
 }
 
 pub fn setup_grass_materials(
@@ -76,7 +74,6 @@ pub fn setup_grass_materials(
 ) {
     let segmented_shape_texture = asset_server.load("textures/shaders/foliage/grass_bands.png");
     let noise_texture = asset_server.load("textures/shaders/foliage/foliage_noise.png");
-    let grainy_texture = asset_server.load("textures/shaders/foliage/grainy.png");
 
     let trail = GrassTrailField::new(&mut images);
     let trail_handle = trail.image_handle.clone();
@@ -105,7 +102,6 @@ pub fn setup_grass_materials(
         material: material_handle,
         segmented_shape_texture,
         noise_texture,
-        grainy_texture,
     });
 }
 

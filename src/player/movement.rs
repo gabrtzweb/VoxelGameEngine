@@ -508,9 +508,18 @@ pub fn creative_movement(
         motion.bob_roll += (0.0 - current_roll) * bob_smooth;
     }
 
-    // Camera zoom (Z key) & Dynamic FOV Kick
+    // Camera zoom (bound Zoom key) & Dynamic FOV Kick
+    let zoom_pressed = control_settings.as_ref().map_or_else(
+        || keyboard.pressed(KeyCode::KeyZ),
+        |c| c.is_action_pressed(crate::core::InputAction::Zoom, &keyboard, &mouse),
+    );
+    let zoom_just_pressed = control_settings.as_ref().map_or_else(
+        || keyboard.just_pressed(KeyCode::KeyZ),
+        |c| c.is_action_just_pressed(crate::core::InputAction::Zoom, &keyboard, &mouse),
+    );
+
     let is_zooming = !is_in_inventory
-        && keyboard.pressed(KeyCode::KeyZ)
+        && zoom_pressed
         && menu_state
             .as_ref()
             .is_none_or(|s| *s.get() == crate::menu::MenuState::None);
@@ -519,7 +528,7 @@ pub fn creative_movement(
 
     let mut target_fov = game_settings.fov_degrees;
     if is_zooming {
-        if keyboard.just_pressed(KeyCode::KeyZ) {
+        if zoom_just_pressed {
             camera_controller.zoom_factor = 0.35;
         }
 

@@ -36,12 +36,6 @@ pub enum MainMenuPhase {
     NewGameModeSelect,
 }
 
-#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SelectedWorldMode {
-    #[default]
-    Laboratory,
-}
-
 #[derive(Component)]
 pub struct MainMenuRoot;
 
@@ -73,7 +67,6 @@ pub struct MainMenuQuitModal;
 pub enum MainMenuButtonAction {
     NewGame,
     StartLaboratory,
-    BackToActionMenu,
     SelectCharacter,
     SelectRosterSlot(usize),
     EditActiveCharacter,
@@ -97,7 +90,6 @@ pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MainMenuPhase>()
-            .init_resource::<SelectedWorldMode>()
             .add_systems(OnEnter(MenuState::MainMenu), spawn_main_menu)
             .add_systems(OnExit(MenuState::MainMenu), despawn_main_menu)
             .add_systems(
@@ -1520,7 +1512,6 @@ fn handle_main_menu_splash_inputs(
 
 #[derive(SystemParam)]
 struct WorldLaunchParams<'w, 's> {
-    selected_world_mode: ResMut<'w, SelectedWorldMode>,
     terrain_generator: Option<ResMut<'w, TerrainGenerator>>,
     world_spawn: Option<ResMut<'w, WorldSpawnPoint>>,
     player_q: Query<'w, 's, (&'static mut Transform, &'static mut PlayerMotion), With<Player>>,
@@ -1593,7 +1584,6 @@ fn handle_main_menu_action_buttons(
                     {
                         return;
                     }
-                    *launch.selected_world_mode = SelectedWorldMode::Laboratory;
                     if let Some(ref mut gm) = launch.game_mode {
                         **gm = crate::player::GameMode::Creative;
                     }
@@ -1630,13 +1620,6 @@ fn handle_main_menu_action_buttons(
                     *phase = MainMenuPhase::ActionMenu;
                     menu_return_target.0 = MenuState::Pause;
                     next_state.set(MenuState::Loading);
-                }
-                MainMenuButtonAction::BackToActionMenu => {
-                    if *phase != MainMenuPhase::NewGameModeSelect {
-                        return;
-                    }
-                    *phase = MainMenuPhase::ActionMenu;
-                    commands.trigger(UiSound::Click);
                 }
                 MainMenuButtonAction::SelectCharacter => {
                     if *phase == MainMenuPhase::Splash {
@@ -1925,12 +1908,15 @@ fn sync_main_menu_phase(
     let is_action = *phase != MainMenuPhase::Splash;
     let is_new_game = *phase == MainMenuPhase::NewGameModeSelect;
 
-    for (action, mut style) in &mut nav_styles {
-        style.active = is_new_game && matches!(action, MainMenuButtonAction::NewGame);
-    }
-
     if !phase.is_changed() {
         return;
+    }
+
+    for (action, mut style) in &mut nav_styles {
+        let next = is_new_game && matches!(action, MainMenuButtonAction::NewGame);
+        if style.active != next {
+            style.active = next;
+        }
     }
 
     for (mut node, mut vis) in &mut splash_query {

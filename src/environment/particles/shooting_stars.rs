@@ -220,11 +220,16 @@ pub fn update_shooting_stars(
     let cam_pos = cam_tf.translation;
     let sky_dist = 145.0;
 
-    let mut positions: Vec<[f32; 3]> = Vec::new();
-    let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut uvs: Vec<[f32; 2]> = Vec::new();
-    let mut colors: Vec<[f32; 4]> = Vec::new();
-    let mut indices: Vec<u32> = Vec::new();
+    let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) else {
+        return;
+    };
+    let super::ParticleMeshBuffers {
+        mut positions,
+        mut normals,
+        mut uvs,
+        mut colors,
+        mut indices,
+    } = super::take_particle_mesh_buffers(&mut mesh);
     let mut v_cursor = 0u32;
 
     for s in pool.stars.iter_mut() {
@@ -269,23 +274,16 @@ pub fn update_shooting_stars(
         v_cursor += 4;
     }
 
-    if positions.is_empty() {
-        if *batch_vis != Visibility::Hidden {
-            *batch_vis = Visibility::Hidden;
-        }
-        return;
-    }
-
-    if *batch_vis != Visibility::Visible {
-        *batch_vis = Visibility::Visible;
-    }
-
-    if let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-        mesh.insert_indices(Indices::U32(indices));
-    }
+    super::commit_particle_mesh_buffers(
+        &mut mesh,
+        &mut batch_vis,
+        super::ParticleMeshBuffers {
+            positions,
+            normals,
+            uvs,
+            colors,
+            indices,
+        },
+    );
 }
 

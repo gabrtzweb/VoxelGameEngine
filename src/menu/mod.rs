@@ -177,7 +177,6 @@ pub struct GameSettings {
     pub fullscreen_resolution: [u32; 2],
     pub vsync_enabled: bool,
     pub dynamic_fps_enabled: bool,
-    pub gui_scale: u32,
     pub menu_blur_intensity: MenuBlurIntensity,
     pub background_dimming: BackgroundDimming,
     pub show_undiscovered_compendium: bool,
@@ -211,7 +210,6 @@ impl Default for GameSettings {
             fullscreen_resolution: [0, 0],
             vsync_enabled: false,
             dynamic_fps_enabled: true,
-            gui_scale: 3,
             menu_blur_intensity: MenuBlurIntensity::High,
             background_dimming: BackgroundDimming::Dark,
             show_undiscovered_compendium: false,
@@ -511,7 +509,11 @@ fn handle_menu_key_inputs(
     mut journal_search: Option<ResMut<crate::menu::journal::JournalSearchQuery>>,
     mut settings_detail: Option<ResMut<settings::SettingsDetailOpen>>,
     mut controls_detail: Option<ResMut<controls::ControlsDetailOpen>>,
+    waypoints: Option<Res<crate::map::world_map::WorldWaypoints>>,
 ) {
+    if waypoints.as_ref().is_some_and(|w| w.editing_id.is_some()) {
+        return;
+    }
     let current = *menu_state.get();
     let any_search_focused = search_query.as_ref().is_some_and(|s| s.is_focused)
         || journal_search.as_ref().is_some_and(|s| s.is_focused);
@@ -693,7 +695,6 @@ fn update_custom_cursor(
     menu_state: Res<State<MenuState>>,
     held_item: Res<HeldInventoryItem>,
     block_icons: Option<Res<BlockIcons>>,
-    game_settings: Option<Res<GameSettings>>,
     cursor_query: Single<(&mut Node, &mut ImageNode, &mut Visibility), With<CustomCursor>>,
     held_icon_query: Single<
         (&mut Node, &mut ImageNode, &mut Visibility),
@@ -709,58 +710,100 @@ fn update_custom_cursor(
     let (mut held_node, mut held_icon, mut held_vis) = held_icon_query.into_inner();
 
     if *menu_state.get() == MenuState::None {
-        *cursor_vis = Visibility::Hidden;
-        *held_vis = Visibility::Hidden;
+        if *cursor_vis != Visibility::Hidden {
+            *cursor_vis = Visibility::Hidden;
+        }
+        if *held_vis != Visibility::Hidden {
+            *held_vis = Visibility::Hidden;
+        }
         return;
     }
 
     let Some(window) = window else {
-        *cursor_vis = Visibility::Hidden;
-        *held_vis = Visibility::Hidden;
+        if *cursor_vis != Visibility::Hidden {
+            *cursor_vis = Visibility::Hidden;
+        }
+        if *held_vis != Visibility::Hidden {
+            *held_vis = Visibility::Hidden;
+        }
         return;
     };
 
     if let Some(pos) = window.cursor_position() {
-        *cursor_vis = Visibility::Visible;
+        if *cursor_vis != Visibility::Visible {
+            *cursor_vis = Visibility::Visible;
+        }
         let scale = ui_scale.map_or(1.0, |s| s.0);
-        cursor_node.left = px(pos.x / scale);
-        cursor_node.top = px(pos.y / scale);
+        let next_left = px(pos.x / scale);
+        let next_top = px(pos.y / scale);
+        if cursor_node.left != next_left {
+            cursor_node.left = next_left;
+        }
+        if cursor_node.top != next_top {
+            cursor_node.top = next_top;
+        }
 
         let current_mode = *cursor_mode;
-        cursor_image.image = cursor_textures.get(current_mode);
+        let mode_handle = cursor_textures.get(current_mode);
+        if cursor_image.image != mode_handle {
+            cursor_image.image = mode_handle;
+        }
 
-        if current_mode == CursorMode::Busy {
+        let next_rect = if current_mode == CursorMode::Busy {
             let frame_y = busy_animation.frame as f32 * 32.0;
-            cursor_image.rect = Some(Rect::new(0.0, frame_y, 32.0, frame_y + 32.0));
+            Some(Rect::new(0.0, frame_y, 32.0, frame_y + 32.0))
         } else {
-            cursor_image.rect = None;
+            None
+        };
+        if cursor_image.rect != next_rect {
+            cursor_image.rect = next_rect;
         }
 
         if let (Some(voxel), Some(ref icons)) = (held_item.voxel, block_icons) {
-            let gui_scale = game_settings.as_ref().map_or(3, |s| s.gui_scale) as f32;
-            // ~10% larger than the 16*gui_scale slot icon so lifted items feel closer to the camera
-            let icon_size = 17.6 * gui_scale;
-            held_node.width = px(icon_size);
-            held_node.height = px(icon_size);
-            held_node.left = px((pos.x / scale) - icon_size * 0.45);
-            held_node.top = px((pos.y / scale) - icon_size * 0.45);
+            const FIXED_GUI_SCALE: f32 = 3.0;
+            // ~10% larger than the 16*3 slot icon so lifted items feel closer to the camera
+            let icon_size = 17.6 * FIXED_GUI_SCALE;
+            let sz = px(icon_size);
+            if held_node.width != sz {
+                held_node.width = sz;
+            }
+            if held_node.height != sz {
+                held_node.height = sz;
+            }
+            let h_left = px((pos.x / scale) - icon_size * 0.45);
+            let h_top = px((pos.y / scale) - icon_size * 0.45);
+            if held_node.left != h_left {
+                held_node.left = h_left;
+            }
+            if held_node.top != h_top {
+                held_node.top = h_top;
+            }
 
-            *held_vis = Visibility::Visible;
-            held_icon.image = icons.get(voxel);
+            if *held_vis != Visibility::Visible {
+                *held_vis = Visibility::Visible;
+            }
+            let item_handle = icons.get(voxel);
+            if held_icon.image != item_handle {
+                held_icon.image = item_handle;
+            }
             let cnt_str = if held_item.count > 1 {
                 format!("{}", held_item.count)
             } else {
                 String::new()
             };
-            let cnt_font_size = (3.4 * gui_scale).max(10.0);
+            let cnt_font_size = FontSize::Px((3.4 * FIXED_GUI_SCALE).max(10.0));
             for (mut txt, mut tf) in &mut held_count_query {
                 if txt.0 != cnt_str {
                     txt.0 = cnt_str.clone();
                 }
-                tf.font_size = FontSize::Px(cnt_font_size);
+                if tf.font_size != cnt_font_size {
+                    tf.font_size = cnt_font_size;
+                }
             }
         } else {
-            *held_vis = Visibility::Hidden;
+            if *held_vis != Visibility::Hidden {
+                *held_vis = Visibility::Hidden;
+            }
             for (mut txt, _) in &mut held_count_query {
                 if !txt.0.is_empty() {
                     txt.0.clear();

@@ -1,11 +1,11 @@
 use super::{data::VOXEL_DATA, voxel::Voxel};
+use crate::world::chunk::MAX_VOXEL_TYPES;
 
 pub const FLAG_EMPTY: u16 = 1 << 0;
 pub const FLAG_WATER: u16 = 1 << 1;
 pub const FLAG_FLUID: u16 = 1 << 2;
 pub const FLAG_COLLIDABLE: u16 = 1 << 3;
 pub const FLAG_TORCH: u16 = 1 << 4;
-pub const FLAG_BASKET: u16 = 1 << 5;
 pub const FLAG_TRANSPARENT: u16 = 1 << 6;
 pub const FLAG_LEAVES: u16 = 1 << 7;
 pub const FLAG_SOLID_OPAQUE: u16 = 1 << 8;
@@ -56,10 +56,6 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         flags |= FLAG_TORCH;
     }
 
-    if v.is_basket_const() {
-        flags |= FLAG_BASKET;
-    }
-
     if v.is_cross_billboard_const() {
         flags |= FLAG_CROSS_BILLBOARD;
     }
@@ -106,7 +102,6 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             && (flags & FLAG_LEAVES) == 0
             && (flags & FLAG_TRANSPARENT) == 0
             && !is_torch
-            && (flags & FLAG_BASKET) == 0
             && (flags & FLAG_CROSS_BILLBOARD) == 0
             && !v.is_pebble_const()
             && !v.is_rubble_const()
@@ -163,13 +158,11 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
     }
 }
 
-pub const MAX_VOXEL_COUNT: usize = 1024;
-
-const fn init_voxel_properties() -> [VoxelProps; MAX_VOXEL_COUNT] {
+const fn init_voxel_properties() -> [VoxelProps; MAX_VOXEL_TYPES] {
     let mut table = [VoxelProps {
         flags: 0,
         max_fluid_spread: 0,
-    }; MAX_VOXEL_COUNT];
+    }; MAX_VOXEL_TYPES];
 
     const MAX_ID: usize = Voxel::ALL[Voxel::ALL.len() - 1] as usize;
     let mut idx = 0;
@@ -183,7 +176,7 @@ const fn init_voxel_properties() -> [VoxelProps; MAX_VOXEL_COUNT] {
     table
 }
 
-static VOXEL_PROPS: [VoxelProps; MAX_VOXEL_COUNT] = init_voxel_properties();
+static VOXEL_PROPS: [VoxelProps; MAX_VOXEL_TYPES] = init_voxel_properties();
 
 impl Voxel {
     #[inline(always)]
@@ -196,11 +189,6 @@ impl Voxel {
                 | Self::EmitTorchRed
                 | Self::EmitTorchWarm
         )
-    }
-
-    #[inline(always)]
-    pub const fn is_basket_const(self) -> bool {
-        false
     }
 
     #[inline(always)]
@@ -474,7 +462,6 @@ impl Voxel {
         if self.is_tool()
             || matches!(self, Self::EquipQuiver)
             || self.is_ring()
-            || self.is_necklace()
         {
             1
         } else {
@@ -495,7 +482,7 @@ impl Voxel {
 
     /// Base time in seconds to break this block in Survival mode with bare hands / neutral tool.
     pub fn base_break_time_secs(self) -> f32 {
-        if self == Voxel::Mantle {
+        if matches!(self, Voxel::Mantle | Voxel::CobbledMantle) {
             return f32::INFINITY;
         }
         let id = self.id();
@@ -754,11 +741,6 @@ impl Voxel {
     }
 
     #[inline(always)]
-    pub fn is_basket(self) -> bool {
-        (VOXEL_PROPS[self as usize].flags & FLAG_BASKET) != 0
-    }
-
-    #[inline(always)]
     pub fn is_cross_billboard(self) -> bool {
         (VOXEL_PROPS[self as usize].flags & FLAG_CROSS_BILLBOARD) != 0
     }
@@ -795,7 +777,7 @@ impl Voxel {
 
     #[inline(always)]
     pub fn has_custom_mesh(self) -> bool {
-        (VOXEL_PROPS[self as usize].flags & (FLAG_TORCH | FLAG_BASKET | FLAG_CROSS_BILLBOARD)) != 0
+        (VOXEL_PROPS[self as usize].flags & (FLAG_TORCH | FLAG_CROSS_BILLBOARD)) != 0
             || self.is_pebble_const()
             || self.is_rubble_const()
             || self.is_speleothem_const()
