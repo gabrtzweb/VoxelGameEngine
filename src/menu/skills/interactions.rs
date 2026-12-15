@@ -1,9 +1,7 @@
 use super::*;
 use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
-
 use super::super::theme::palette;
-
 
 pub(super) fn handle_skill_tab_clicks(
     query: Query<(&Hovered, &SkillTabButton), With<Button>>,
@@ -70,4 +68,3 @@ pub(super) fn update_skill_tab_view(
         }
     }
 }
-

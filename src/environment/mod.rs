@@ -228,10 +228,11 @@ fn configure_gpu_cluster_capacity(
     mut cluster_settings: Option<ResMut<bevy::light::cluster::GlobalClusterSettings>>,
 ) {
     if let Some(ref mut settings) = cluster_settings
-        && let Some(ref mut gpu) = settings.gpu_clustering {
-            gpu.initial_z_slice_list_capacity = 8192;
-            gpu.initial_index_list_capacity = 8192;
-        }
+        && let Some(ref mut gpu) = settings.gpu_clustering
+    {
+        gpu.initial_z_slice_list_capacity = 8192;
+        gpu.initial_index_list_capacity = 8192;
+    }
 }
 
 fn sync_starfield_system(
@@ -244,7 +245,10 @@ fn sync_starfield_system(
     weather: Option<Res<weather::WeatherManager>>,
 ) {
     let rain_factor = weather.as_ref().map_or(0.0, |w| {
-        (w.rain_intensity * 0.8 + w.thunder_intensity * 0.4 + w.snow_intensity * 0.7 + w.dust_intensity * 0.8)
+        (w.rain_intensity * 0.8
+            + w.thunder_intensity * 0.4
+            + w.snow_intensity * 0.7
+            + w.dust_intensity * 0.8)
             .clamp(0.0, 1.0)
     });
     stars::sync_starfield(
@@ -288,9 +292,8 @@ fn sync_cloud_system(
         .map(|c| c.cloud_render_distance)
         .unwrap_or(64);
 
-    let (storm_darkening, snow_i, dust_i, wind_speed_mult) = weather.as_ref().map_or(
-        (0.0, 0.0, 0.0, 1.0_f64),
-        |w| {
+    let (storm_darkening, snow_i, dust_i, wind_speed_mult) =
+        weather.as_ref().map_or((0.0, 0.0, 0.0, 1.0_f64), |w| {
             let storm = (w.rain_intensity * 0.85 + w.thunder_intensity * 0.45).min(1.0);
             let mult = 1.0
                 + (w.rain_intensity * 0.85
@@ -298,8 +301,7 @@ fn sync_cloud_system(
                     + w.snow_intensity * 0.90
                     + w.dust_intensity * 1.90) as f64;
             (storm, w.snow_intensity, w.dust_intensity, mult)
-        },
-    );
+        });
     let lightning_flash = lightning.as_ref().map_or(0.0, |l| l.flash_intensity);
 
     let in_menu_diorama = !world_session.as_ref().is_some_and(|s| s.is_active);

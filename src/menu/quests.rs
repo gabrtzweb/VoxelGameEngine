@@ -104,7 +104,7 @@ fn spawn_quests_menu(
                 ZIndex(10),
             ))
             .with_children(|list| {
-                spawn_left_docked_banner_overhang_bg(list, &kit);
+                spawn_left_docked_banner_overhang_bg(list, kit);
 
                 list.spawn((
                     Node {

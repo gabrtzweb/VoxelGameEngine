@@ -64,8 +64,8 @@ pub struct MobAi {
 
 impl MobAi {
     pub fn new(kind: MobKind, home: Vec3) -> Self {
-        let seed = ((home.x.to_bits() ^ home.z.to_bits().rotate_left(13)) ^ (kind.id().len() as u32))
-            | 1;
+        let seed =
+            ((home.x.to_bits() ^ home.z.to_bits().rotate_left(13)) ^ (kind.id().len() as u32)) | 1;
         Self {
             state: MobAiState::Idle,
             state_timer: 1.5,
@@ -88,17 +88,14 @@ impl MobAi {
     pub fn attack_arm_pitch(&self) -> f32 {
         match self.state {
             MobAiState::AttackWindup => {
-                let p = 1.0 - (self.state_timer / self.attack_windup_duration.max(0.05)).clamp(0.0, 1.0);
+                let p = 1.0
+                    - (self.state_timer / self.attack_windup_duration.max(0.05)).clamp(0.0, 1.0);
                 // Raise arms overhead during windup (-2.1 rad)
                 -2.1 * p
             }
             MobAiState::AttackCooldown => {
                 // Follow-through swing down
-                if self.state_timer > 0.55 {
-                    0.9
-                } else {
-                    0.0
-                }
+                if self.state_timer > 0.55 { 0.9 } else { 0.0 }
             }
             _ => 0.0,
         }
@@ -462,8 +459,8 @@ pub fn update_mob_ai(
                     } else if r < 0.82 {
                         let angle = ai.next_rand() * std::f32::consts::TAU;
                         let dist = 4.0 + ai.next_rand() * 7.0;
-                        ai.target_pos = mob.home_pos
-                            + Vec3::new(angle.sin() * dist, 0.0, angle.cos() * dist);
+                        ai.target_pos =
+                            mob.home_pos + Vec3::new(angle.sin() * dist, 0.0, angle.cos() * dist);
                         ai.state = MobAiState::Wander;
                         ai.state_timer = 3.5 + ai.next_rand() * 4.0;
                     } else {
@@ -556,7 +553,8 @@ pub fn update_mob_ai(
                     player_pos.x - tf.translation.x,
                     player_pos.z - tf.translation.z,
                 );
-                phys.facing_yaw = turn_toward(phys.facing_yaw, to_player.normalize_or_zero(), dt, 10.0);
+                phys.facing_yaw =
+                    turn_toward(phys.facing_yaw, to_player.normalize_or_zero(), dt, 10.0);
                 phys.desired_velocity_xz = Vec2::ZERO;
                 if ai.state_timer <= 0.0 {
                     if can_aggro_player
@@ -595,7 +593,8 @@ pub fn update_mob_ai(
                     player_pos.x - tf.translation.x,
                     player_pos.z - tf.translation.z,
                 );
-                phys.facing_yaw = turn_toward(phys.facing_yaw, to_player.normalize_or_zero(), dt, 6.0);
+                phys.facing_yaw =
+                    turn_toward(phys.facing_yaw, to_player.normalize_or_zero(), dt, 6.0);
                 phys.desired_velocity_xz = Vec2::ZERO;
                 if ai.state_timer <= 0.0 {
                     ai.state = MobAiState::Chase;

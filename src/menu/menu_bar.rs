@@ -265,7 +265,7 @@ fn spawn_menu_bar(
 
                                 crate::menu::theme::spawn_tab_underline(
                                     tab_btn,
-                                    &kit,
+                                    kit,
                                     MenuBarTabUnderline { action },
                                 );
                             });
@@ -306,28 +306,28 @@ fn spawn_menu_bar(
                 });
             });
 
-                // Right group: [Divider]   [Level]   [Live Clock]   [ESC]
-                bar.spawn((
+            // Right group: [Divider]   [Level]   [Live Clock]   [ESC]
+            bar.spawn((
+                Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(22.0),
+                    padding: UiRect::right(px(8.0)),
+                    ..default()
+                },
+                ZIndex(2),
+            ))
+            .with_children(|status| {
+                status.spawn((
                     Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(22.0),
-                        padding: UiRect::right(px(8.0)),
+                        width: px(1.0),
+                        height: px(30.0),
+                        margin: UiRect::right(px(4.0)),
                         ..default()
                     },
-                    ZIndex(2),
-                ))
-                .with_children(|status| {
-                    status.spawn((
-                        Node {
-                            width: px(1.0),
-                            height: px(30.0),
-                            margin: UiRect::right(px(4.0)),
-                            ..default()
-                        },
-                        BackgroundColor(palette::PANEL_BORDER_SUBTLE),
-                    ));
+                    BackgroundColor(palette::PANEL_BORDER_SUBTLE),
+                ));
                 // Level badge
                 status
                     .spawn(Node {

@@ -758,9 +758,7 @@ impl Voxel {
                 Some(Self::ToolCeramicBucketSpringWater)
             }
             (Self::ToolCeramicBucketEmpty, Self::LiquidMilk) => Some(Self::ToolCeramicBucketMilk),
-            (Self::ToolCeramicBucketEmpty, Self::LiquidBlood) => {
-                Some(Self::ToolCeramicBucketBlood)
-            }
+            (Self::ToolCeramicBucketEmpty, Self::LiquidBlood) => Some(Self::ToolCeramicBucketBlood),
             // Iron bucket: all 11 liquids
             (Self::ToolIronBucketEmpty, Self::LiquidWater | Self::WaterOccupied) => {
                 Some(Self::ToolIronBucketWater)

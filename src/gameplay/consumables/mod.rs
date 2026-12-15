@@ -2,14 +2,9 @@ pub mod catalog;
 pub mod systems;
 
 pub use catalog::{consumable_spec, format_consumable_journal_details};
-pub use systems::{
-    ActiveConsumableBuffs, ActiveFoodBuff, ConsumablesPlugin, ConsumingState,
-};
-
+pub use systems::{ActiveConsumableBuffs, ActiveFoodBuff, ConsumablesPlugin, ConsumingState};
 
 use crate::world::Voxel;
-
-
 
 pub const MAX_ACTIVE_FOOD_BUFFS: usize = 3;
 pub(super) const EAT_DURATION_SECS: f32 = 1.25;
@@ -54,4 +49,3 @@ pub struct ConsumableSpec {
     pub buff_duration_secs: f32,
     pub return_container: Option<Voxel>,
 }
-

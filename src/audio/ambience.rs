@@ -122,9 +122,7 @@ fn setup_ambient_audio(mut commands: Commands, asset_server: Res<AssetServer>) {
         asset_server.load("sounds/ambience/snowy_plains/somber_wind.ogg"),
     ];
 
-    let swamp_wind = vec![
-        asset_server.load("sounds/ambience/forest/normal_wind_swamp.ogg"),
-    ];
+    let swamp_wind = vec![asset_server.load("sounds/ambience/forest/normal_wind_swamp.ogg")];
 
     let storm_wind = vec![
         asset_server.load("sounds/ambience/rainy_weather/indoor_wind.ogg"),

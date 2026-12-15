@@ -26,11 +26,7 @@ impl TransitionCategory {
     }
 
     pub fn from_voxel(voxel: Voxel) -> Self {
-        if matches!(
-            voxel,
-            Voxel::SnowBlock
-                | Voxel::PathSnowy
-        ) {
+        if matches!(voxel, Voxel::SnowBlock | Voxel::PathSnowy) {
             Self::Snow
         } else if voxel == Voxel::MossForest {
             // Moss mask is strictly for the MossForest block; mossy rocks use Rocks mask!

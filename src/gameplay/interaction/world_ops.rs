@@ -1,9 +1,6 @@
 use bevy::prelude::*;
 
-use crate::world::{
-        BlockShape, Voxel, VoxelWorld, WorldModificationStore,
-    };
-
+use crate::world::{BlockShape, Voxel, VoxelWorld, WorldModificationStore};
 
 pub fn remove_voxel(
     world: &mut VoxelWorld,
@@ -48,7 +45,8 @@ pub fn remove_voxel(
     modifications.record_shape(world_voxel, BlockShape::Full, 0);
     modifications.record_extra_slab(world_voxel, None);
 
-    let reverted = crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
+    let reverted =
+        crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
     let _ = reverted;
 
     true
@@ -93,9 +91,11 @@ pub(super) fn remove_voxel_collecting(
     modifications.record_shape(world_voxel, BlockShape::Full, 0);
     modifications.record_extra_slab(world_voxel, None);
 
-    extra_edited.extend(
-        crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel),
-    );
+    extra_edited.extend(crate::gameplay::crops::handle_cucurbit_fruit_harvest(
+        world,
+        modifications,
+        world_voxel,
+    ));
     Some((prev_voxel, prev_orient))
 }
 
@@ -129,7 +129,8 @@ pub fn place_voxel(
     modifications.record_shape(world_voxel, def_shape, 0);
     modifications.record_extra_slab(world_voxel, None);
 
-    let _ = crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
+    let _ =
+        crate::gameplay::crops::handle_cucurbit_fruit_harvest(world, modifications, world_voxel);
 
     true
 }
@@ -162,10 +163,10 @@ pub(super) fn remove_block_detailed(
     edited_out.extend(extra_reverted);
 
     let push_removed = |world: &mut VoxelWorld,
-                            modifications: &mut WorldModificationStore,
-                            pos: IVec3,
-                            broken: &mut Vec<(IVec3, Voxel, u8)>,
-                            edited_out: &mut Vec<IVec3>|
+                        modifications: &mut WorldModificationStore,
+                        pos: IVec3,
+                        broken: &mut Vec<(IVec3, Voxel, u8)>,
+                        edited_out: &mut Vec<IVec3>|
      -> bool {
         let mut extra = Vec::new();
         if let Some((pv, po)) = remove_voxel_collecting(world, modifications, pos, &mut extra) {

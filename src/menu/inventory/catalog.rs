@@ -3,8 +3,6 @@ use bevy::prelude::*;
 
 use crate::world::Voxel;
 
-
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CreativeCategory {
     #[default]
@@ -229,7 +227,10 @@ pub(super) fn sub_family_rank(v: Voxel) -> u8 {
         if id.ends_with("_boulder") {
             return 6;
         }
-        if id.starts_with("speleothem_") || id.starts_with("dripstone_") || id.starts_with("fossil_") {
+        if id.starts_with("speleothem_")
+            || id.starts_with("dripstone_")
+            || id.starts_with("fossil_")
+        {
             return 9;
         }
         if id.starts_with("mossy_cobbled_") {
@@ -258,7 +259,14 @@ pub(super) fn sub_family_rank(v: Voxel) -> u8 {
         if id.ends_with("_grass") {
             return 0;
         }
-        if id.ends_with("_dirt") || id.ends_with("_coarse") || id.ends_with("_rooted") || id.ends_with("_tilled") || id.ends_with("_cracked") || id.ends_with("_hardpan") || id.ends_with("_icy") {
+        if id.ends_with("_dirt")
+            || id.ends_with("_coarse")
+            || id.ends_with("_rooted")
+            || id.ends_with("_tilled")
+            || id.ends_with("_cracked")
+            || id.ends_with("_hardpan")
+            || id.ends_with("_icy")
+        {
             return 2;
         }
         if id.ends_with("_mud") || id.ends_with("_mulch") {
@@ -460,5 +468,3 @@ pub fn total_filtered_rows(filtered_count: usize) -> usize {
 pub fn max_filtered_scroll(filtered_count: usize) -> usize {
     total_filtered_rows(filtered_count).saturating_sub(CATALOG_VISIBLE_ROWS)
 }
-
-

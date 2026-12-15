@@ -1,20 +1,15 @@
 pub mod handlers;
 pub mod ui;
+use bevy::prelude::*;
 use handlers::*;
 use ui::*;
-use bevy::prelude::*;
 
 use crate::core::{
-        Localization,
-        config::{
-            AntiAliasingMode, CloudQuality, CoatedTextureMode, ShadowQuality, TargetFpsLimit,
-        },
-    };
-
-use super::{
-    BackgroundDimming, MenuBlurIntensity, MenuPauseMode, MenuState, ScreenMode,
+    Localization,
+    config::{AntiAliasingMode, CloudQuality, CoatedTextureMode, ShadowQuality, TargetFpsLimit},
 };
 
+use super::{BackgroundDimming, MenuBlurIntensity, MenuPauseMode, MenuState, ScreenMode};
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SettingsTab {
@@ -293,7 +288,6 @@ pub(super) struct AtmosphericFogLabel;
 #[derive(Component)]
 pub(super) struct ViewBobbingLabel;
 
-
 #[derive(Component)]
 pub(super) struct VsyncLabel;
 
@@ -331,7 +325,9 @@ pub(super) fn format_coated_textures(mode: CoatedTextureMode, loc: &Localization
     }
 }
 
-pub(super) fn available_fullscreen_resolutions(monitor: Option<&bevy::window::Monitor>) -> Vec<[u32; 2]> {
+pub(super) fn available_fullscreen_resolutions(
+    monitor: Option<&bevy::window::Monitor>,
+) -> Vec<[u32; 2]> {
     let (max_w, max_h) = monitor.map_or((1920, 1080), |m| {
         let sz = m.physical_size();
         (sz.x.max(1280), sz.y.max(720))
@@ -493,7 +489,6 @@ impl Plugin for SettingsMenuPlugin {
     }
 }
 
-
 pub(super) fn despawn_settings_menu(
     mut commands: Commands,
     mut detail_open: ResMut<SettingsDetailOpen>,
@@ -504,5 +499,3 @@ pub(super) fn despawn_settings_menu(
         commands.entity(entity).despawn();
     }
 }
-
-

@@ -14,7 +14,6 @@ use super::super::{
     },
 };
 
-
 pub(super) fn spawn_skills_menu(
     mut commands: Commands,
     active_tab: Res<SkillTreeTab>,
@@ -105,315 +104,335 @@ pub(super) fn spawn_skills_menu(
                         ZIndex(2),
                     ))
                     .with_children(|sheet| {
-                // Player Name, Race Icon & Level Header
-                sheet
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(8.0),
-                        padding: UiRect::bottom(px(14.0)),
-                        border: UiRect::bottom(px(1.0)),
-                        ..default()
-                    })
-                    .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
-                    .with_children(|hdr| {
-                        hdr.spawn(Node {
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            align_items: AlignItems::Center,
-                            ..default()
-                        })
-                        .with_children(|row| {
-                            row.spawn(Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: px(10.0),
-                                ..default()
-                            })
-                            .with_children(|id| {
-                                id.spawn((
-                                    ImageNode {
-                                        image: race_icon,
-                                        ..default()
-                                    },
-                                    Node {
-                                        width: px(32.0),
-                                        height: px(32.0),
-                                        ..default()
-                                    },
-                                ));
-                                id.spawn(Node {
-                                    display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: px(2.0),
-                                    ..default()
-                                })
-                                .with_children(|col| {
-                                    col.spawn((
-                                        Text::new(player_name),
-                                        make_font(16.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                        text_shadow_default(),
-                                    ));
-                                    col.spawn((
-                                        Text::new(subrace_name.to_uppercase()),
-                                        make_font(11.0),
-                                        TextColor(palette::TEXT_ACCENT),
-                                    ));
-                                });
-                            });
-
-                            row.spawn((
-                                Text::new("Lv. 1"),
-                                make_font(14.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                            ));
-                        });
-
-                        // XP Bar
-                        hdr.spawn((
-                            Node {
-                                width: percent(100.0),
-                                height: px(6.0),
-                                margin: UiRect::top(px(4.0)),
-                                border: UiRect::all(px(1.0)),
-                                ..default()
-                            },
-                            BackgroundColor(palette::SLOT_EMPTY_BG),
-                            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                        ))
-                        .with_children(|bar| {
-                            bar.spawn((
-                                Node {
-                                    width: percent(45.0),
-                                    height: percent(100.0),
-                                    ..default()
-                                },
-                                BackgroundColor(palette::CRIMSON_BORDER),
-                            ));
-                        });
-                    });
-
-                spawn_divider_h(
-                    sheet,
-                    &kit,
-                    Val::Percent(100.0),
-                    UiRect::vertical(px(4.0)),
-                    Color::WHITE,
-                );
-
-                // Core Attributes
-                sheet
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(6.0),
-                        ..default()
-                    })
-                    .with_children(|attrs_node| {
-                        attrs_node.spawn((
-                            Text::new(
-                                loc.as_ref()
-                                    .map_or("ATTRIBUTES", |l| l.t("menu.race_selection.attributes"))
-                                    .to_uppercase(),
-                            ),
-                            make_font(12.0),
-                            TextColor(palette::TEXT_MUTED),
-                        ));
-
-                        let cur_hp = vitals
-                            .as_ref()
-                            .map_or(attrs.max_health, |v| v.health.round() as u32);
-                        let cur_stam = vitals
-                            .as_ref()
-                            .map_or(attrs.max_stamina, |v| v.stamina.round() as u32);
-                        let inv_slots = player_inv
-                            .as_ref()
-                            .map_or(attrs.carry_slots as usize, |inv| inv.unlocked_slots);
-
-                        let stats = [
-                            (
-                                loc.as_ref().map_or("Health", |l| l.t("attr.health")),
-                                format!("{} / {}", cur_hp, attrs.max_health),
-                            ),
-                            (
-                                loc.as_ref().map_or("Stamina", |l| l.t("attr.stamina")),
-                                format!("{} / {}", cur_stam, attrs.max_stamina),
-                            ),
-                            (
-                                loc.as_ref().map_or("Defense", |l| l.t("attr.defense")),
-                                format!("{}", attrs.defense),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Move Speed", |l| l.t("attr.move_speed")),
-                                format!(
-                                    "{}%",
-                                    (attrs.move_speed_multiplier * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Jump Height", |l| l.t("attr.jump_height")),
-                                format!("{:.2}b", attrs.jump_height_blocks),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Step Noise", |l| l.t("attr.footstep_noise")),
-                                format!(
-                                    "{}%",
-                                    (attrs.footstep_noise_multiplier * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Swim Speed", |l| l.t("attr.swim_speed")),
-                                format!(
-                                    "{}%",
-                                    (attrs.swim_speed_multiplier * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Mining Speed", |l| l.t("attr.mining_speed")),
-                                format!(
-                                    "{}%",
-                                    (attrs.mining_speed_multiplier * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Mining Reach", |l| l.t("attr.reach_bonus")),
-                                format!("+{:.2}b", attrs.reach_bonus_blocks),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Cave Vision", |l| l.t("attr.cave_vision")),
-                                format!("+{}%", (attrs.cave_vision_bonus * 100.0).round() as i32),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Fall Resistance", |l| l.t("attr.fall_resistance")),
-                                format!(
-                                    "+{}%",
-                                    (attrs.fall_damage_reduction * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Knockback Res.", |l| l.t("attr.knockback_res")),
-                                format!(
-                                    "+{}%",
-                                    (attrs.knockback_resistance * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Cold Resistance", |l| l.t("attr.cold_res")),
-                                format!("+{}%", (attrs.cold_resistance * 100.0).round() as i32),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Heat Resistance", |l| l.t("attr.heat_res")),
-                                format!("+{}%", (attrs.heat_resistance * 100.0).round() as i32),
-                            ),
-                            (
-                                loc.as_ref().map_or("XP Gain", |l| l.t("attr.xp_gain")),
-                                format!(
-                                    "+{}%",
-                                    ((attrs.xp_gain_multiplier - 1.0) * 100.0).round() as i32
-                                ),
-                            ),
-                            (
-                                loc.as_ref()
-                                    .map_or("Inventory Slots", |l| l.t("attr.inventory_slots")),
-                                format!("{} / 36", inv_slots),
-                            ),
-                        ];
-
-                        for (k, v) in stats {
-                            attrs_node
-                                .spawn((
-                                    Node {
-                                        width: percent(100.0),
-                                        height: px(28.0),
-                                        padding: UiRect::horizontal(px(10.0)),
-                                        border: UiRect::all(px(1.0)),
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Row,
-                                        justify_content: JustifyContent::SpaceBetween,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::PANEL_INNER_BG),
-                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                                ))
-                                .with_children(|row| {
-                                    row.spawn((
-                                        Text::new(k),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_MUTED),
-                                    ));
-                                    row.spawn((
-                                        Text::new(v),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                    ));
-                                });
-                        }
-                    });
-
-                // Racial Traits
-                sheet
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(8.0),
-                        margin: UiRect::top(px(6.0)),
-                        ..default()
-                    })
-                    .with_children(|tr| {
-                        tr.spawn((
-                            Text::new(
-                                loc.as_ref()
-                                    .map_or("RACIAL TRAITS", |l| l.t("menu.race_selection.traits"))
-                                    .to_uppercase(),
-                            ),
-                            make_font(12.0),
-                            TextColor(palette::TEXT_MUTED),
-                        ));
-
-                        for (title_key, desc_key) in trait_keys {
-                            let title = loc.as_ref().map_or(title_key, |l| l.t(title_key));
-                            let desc = loc.as_ref().map_or(desc_key, |l| l.t(desc_key));
-                            tr.spawn(Node {
-                                width: percent(100.0),
-                                padding: UiRect::all(px(12.0)),
+                        // Player Name, Race Icon & Level Header
+                        sheet
+                            .spawn(Node {
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Column,
-                                row_gap: px(4.0),
+                                row_gap: px(8.0),
+                                padding: UiRect::bottom(px(14.0)),
+                                border: UiRect::bottom(px(1.0)),
                                 ..default()
                             })
-                            .with_children(|card| {
-                                spawn_nine_slice_card(card, &kit);
-                                card.spawn((
-                                    Text::new(title),
-                                    make_font(14.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                    ZIndex(2),
-                                ));
-                                card.spawn((
-                                    Text::new(desc),
+                            .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
+                            .with_children(|hdr| {
+                                hdr.spawn(Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                })
+                                .with_children(|row| {
+                                    row.spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        column_gap: px(10.0),
+                                        ..default()
+                                    })
+                                    .with_children(|id| {
+                                        id.spawn((
+                                            ImageNode {
+                                                image: race_icon,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(32.0),
+                                                height: px(32.0),
+                                                ..default()
+                                            },
+                                        ));
+                                        id.spawn(Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Column,
+                                            row_gap: px(2.0),
+                                            ..default()
+                                        })
+                                        .with_children(
+                                            |col| {
+                                                col.spawn((
+                                                    Text::new(player_name),
+                                                    make_font(16.0),
+                                                    TextColor(palette::TEXT_PRIMARY),
+                                                    text_shadow_default(),
+                                                ));
+                                                col.spawn((
+                                                    Text::new(subrace_name.to_uppercase()),
+                                                    make_font(11.0),
+                                                    TextColor(palette::TEXT_ACCENT),
+                                                ));
+                                            },
+                                        );
+                                    });
+
+                                    row.spawn((
+                                        Text::new("Lv. 1"),
+                                        make_font(14.0),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                    ));
+                                });
+
+                                // XP Bar
+                                hdr.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(6.0),
+                                        margin: UiRect::top(px(4.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::SLOT_EMPTY_BG),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|bar| {
+                                    bar.spawn((
+                                        Node {
+                                            width: percent(45.0),
+                                            height: percent(100.0),
+                                            ..default()
+                                        },
+                                        BackgroundColor(palette::CRIMSON_BORDER),
+                                    ));
+                                });
+                            });
+
+                        spawn_divider_h(
+                            sheet,
+                            &kit,
+                            Val::Percent(100.0),
+                            UiRect::vertical(px(4.0)),
+                            Color::WHITE,
+                        );
+
+                        // Core Attributes
+                        sheet
+                            .spawn(Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(6.0),
+                                ..default()
+                            })
+                            .with_children(|attrs_node| {
+                                attrs_node.spawn((
+                                    Text::new(
+                                        loc.as_ref()
+                                            .map_or("ATTRIBUTES", |l| {
+                                                l.t("menu.race_selection.attributes")
+                                            })
+                                            .to_uppercase(),
+                                    ),
                                     make_font(12.0),
                                     TextColor(palette::TEXT_MUTED),
-                                    ZIndex(2),
                                 ));
+
+                                let cur_hp = vitals
+                                    .as_ref()
+                                    .map_or(attrs.max_health, |v| v.health.round() as u32);
+                                let cur_stam = vitals
+                                    .as_ref()
+                                    .map_or(attrs.max_stamina, |v| v.stamina.round() as u32);
+                                let inv_slots = player_inv
+                                    .as_ref()
+                                    .map_or(attrs.carry_slots as usize, |inv| inv.unlocked_slots);
+
+                                let stats = [
+                                    (
+                                        loc.as_ref().map_or("Health", |l| l.t("attr.health")),
+                                        format!("{} / {}", cur_hp, attrs.max_health),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("Stamina", |l| l.t("attr.stamina")),
+                                        format!("{} / {}", cur_stam, attrs.max_stamina),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("Defense", |l| l.t("attr.defense")),
+                                        format!("{}", attrs.defense),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Move Speed", |l| l.t("attr.move_speed")),
+                                        format!(
+                                            "{}%",
+                                            (attrs.move_speed_multiplier * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Jump Height", |l| l.t("attr.jump_height")),
+                                        format!("{:.2}b", attrs.jump_height_blocks),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Step Noise", |l| l.t("attr.footstep_noise")),
+                                        format!(
+                                            "{}%",
+                                            (attrs.footstep_noise_multiplier * 100.0).round()
+                                                as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Swim Speed", |l| l.t("attr.swim_speed")),
+                                        format!(
+                                            "{}%",
+                                            (attrs.swim_speed_multiplier * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Mining Speed", |l| l.t("attr.mining_speed")),
+                                        format!(
+                                            "{}%",
+                                            (attrs.mining_speed_multiplier * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Mining Reach", |l| l.t("attr.reach_bonus")),
+                                        format!("+{:.2}b", attrs.reach_bonus_blocks),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Cave Vision", |l| l.t("attr.cave_vision")),
+                                        format!(
+                                            "+{}%",
+                                            (attrs.cave_vision_bonus * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("Fall Resistance", |l| {
+                                            l.t("attr.fall_resistance")
+                                        }),
+                                        format!(
+                                            "+{}%",
+                                            (attrs.fall_damage_reduction * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("Knockback Res.", |l| {
+                                            l.t("attr.knockback_res")
+                                        }),
+                                        format!(
+                                            "+{}%",
+                                            (attrs.knockback_resistance * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Cold Resistance", |l| l.t("attr.cold_res")),
+                                        format!(
+                                            "+{}%",
+                                            (attrs.cold_resistance * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref()
+                                            .map_or("Heat Resistance", |l| l.t("attr.heat_res")),
+                                        format!(
+                                            "+{}%",
+                                            (attrs.heat_resistance * 100.0).round() as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("XP Gain", |l| l.t("attr.xp_gain")),
+                                        format!(
+                                            "+{}%",
+                                            ((attrs.xp_gain_multiplier - 1.0) * 100.0).round()
+                                                as i32
+                                        ),
+                                    ),
+                                    (
+                                        loc.as_ref().map_or("Inventory Slots", |l| {
+                                            l.t("attr.inventory_slots")
+                                        }),
+                                        format!("{} / 36", inv_slots),
+                                    ),
+                                ];
+
+                                for (k, v) in stats {
+                                    attrs_node
+                                        .spawn((
+                                            Node {
+                                                width: percent(100.0),
+                                                height: px(28.0),
+                                                padding: UiRect::horizontal(px(10.0)),
+                                                border: UiRect::all(px(1.0)),
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Row,
+                                                justify_content: JustifyContent::SpaceBetween,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(palette::PANEL_INNER_BG),
+                                            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                        ))
+                                        .with_children(|row| {
+                                            row.spawn((
+                                                Text::new(k),
+                                                make_font(13.0),
+                                                TextColor(palette::TEXT_MUTED),
+                                            ));
+                                            row.spawn((
+                                                Text::new(v),
+                                                make_font(13.0),
+                                                TextColor(palette::TEXT_PRIMARY),
+                                            ));
+                                        });
+                                }
                             });
-                        }
+
+                        // Racial Traits
+                        sheet
+                            .spawn(Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(8.0),
+                                margin: UiRect::top(px(6.0)),
+                                ..default()
+                            })
+                            .with_children(|tr| {
+                                tr.spawn((
+                                    Text::new(
+                                        loc.as_ref()
+                                            .map_or("RACIAL TRAITS", |l| {
+                                                l.t("menu.race_selection.traits")
+                                            })
+                                            .to_uppercase(),
+                                    ),
+                                    make_font(12.0),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+
+                                for (title_key, desc_key) in trait_keys {
+                                    let title = loc.as_ref().map_or(title_key, |l| l.t(title_key));
+                                    let desc = loc.as_ref().map_or(desc_key, |l| l.t(desc_key));
+                                    tr.spawn(Node {
+                                        width: percent(100.0),
+                                        padding: UiRect::all(px(12.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(4.0),
+                                        ..default()
+                                    })
+                                    .with_children(|card| {
+                                        spawn_nine_slice_card(card, &kit);
+                                        card.spawn((
+                                            Text::new(title),
+                                            make_font(14.0),
+                                            TextColor(palette::TEXT_ACCENT),
+                                            ZIndex(2),
+                                        ));
+                                        card.spawn((
+                                            Text::new(desc),
+                                            make_font(12.0),
+                                            TextColor(palette::TEXT_MUTED),
+                                            ZIndex(2),
+                                        ));
+                                    });
+                                }
+                            });
                     });
-                });
             });
 
             // Right Main Panel: Skill Trees
@@ -611,5 +630,3 @@ pub(super) fn spawn_skills_menu(
             });
         });
 }
-
-

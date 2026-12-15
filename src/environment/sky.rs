@@ -241,7 +241,11 @@ fn sync_sky_dome(
         middle_col = lerp_linear_rgba(middle_col, LinearRgba::new(0.60, 0.84, 1.12, 1.0), cold_w);
     } else if ct > 0.01 {
         let warm_w = ct * 0.34 * sun_factor;
-        up_col = lerp_linear_rgba(up_col, LinearRgba::new(0.13, 0.38, 0.86, 1.0), warm_w * 0.65);
+        up_col = lerp_linear_rgba(
+            up_col,
+            LinearRgba::new(0.13, 0.38, 0.86, 1.0),
+            warm_w * 0.65,
+        );
         middle_col = lerp_linear_rgba(middle_col, LinearRgba::new(0.82, 0.78, 0.72, 1.0), warm_w);
     }
 
@@ -329,8 +333,8 @@ fn sync_sky_dome(
     // Post-rain rainbow visibility: appears opposite the sun during daytime right after rain clears
     let rainbow_strength = if let Some(ref w) = weather {
         let post_rain = (w.after_weather_timer / 45.0).clamp(0.0, 1.0);
-        let sun_window =
-            ((sun_elev - 0.05) / 0.14).clamp(0.0, 1.0) * (1.0 - ((sun_elev - 0.55) / 0.30).clamp(0.0, 1.0));
+        let sun_window = ((sun_elev - 0.05) / 0.14).clamp(0.0, 1.0)
+            * (1.0 - ((sun_elev - 0.55) / 0.30).clamp(0.0, 1.0));
         let clear_after = (1.0 - w.rain_intensity * 1.4).clamp(0.0, 1.0);
         (post_rain.sqrt() * sun_window * clear_after * 0.78).clamp(0.0, 0.85)
     } else {
@@ -360,13 +364,13 @@ fn sync_sky_dome(
             sunset_color: rgba_to_vec4(sunset_col),
             sun_dir_and_factor: Vec4::new(sun_dir.x, sun_dir.y, sun_dir.z, sun_factor),
             params: Vec4::new(sunset_strength, rain_factor, underwater, underground),
-            glare_color: Vec4::new(glare_rgb.red, glare_rgb.green, glare_rgb.blue, glare_strength),
-            rainbow_params: Vec4::new(
-                rainbow_strength,
-                aurora_strength,
-                time.elapsed_secs(),
-                0.0,
+            glare_color: Vec4::new(
+                glare_rgb.red,
+                glare_rgb.green,
+                glare_rgb.blue,
+                glare_strength,
             ),
+            rainbow_params: Vec4::new(rainbow_strength, aurora_strength, time.elapsed_secs(), 0.0),
         };
     }
 }

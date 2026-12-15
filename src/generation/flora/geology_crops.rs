@@ -32,7 +32,10 @@ pub(super) fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble
 
     // Keep starter Flintstone pebbles & occasional rubble findable across common biomes
     if is_pebble
-        && !matches!(biome, BiomeType::VolcanicWastes | BiomeType::GeothermalBasin)
+        && !matches!(
+            biome,
+            BiomeType::VolcanicWastes | BiomeType::GeothermalBasin
+        )
         && (h >> 14).is_multiple_of(4)
     {
         return Voxel::Flintstone;
@@ -120,7 +123,11 @@ pub(super) fn matching_pebble_for(ground: Voxel, biome: BiomeType, h: u32) -> Vo
 
 /// Selects a biome-authentic wild crop for a cluster patch.
 /// Returns `(bottom_voxel, Option<top_voxel>)`.
-pub(super) fn select_wild_crop(biome: BiomeType, is_wet_bank: bool, patch_id: u32) -> (Voxel, Option<Voxel>) {
+pub(super) fn select_wild_crop(
+    biome: BiomeType,
+    is_wet_bank: bool,
+    patch_id: u32,
+) -> (Voxel, Option<Voxel>) {
     if is_wet_bank {
         return match patch_id % 3 {
             0 => (Voxel::WildSugarCaneBottom, Some(Voxel::WildSugarCaneTop)),
@@ -234,8 +241,8 @@ pub(super) fn sample_wild_crop_column(
     col: TerrainColumn,
     seed: u32,
 ) -> Option<(Voxel, Option<Voxel>)> {
-    let is_beach_surface = col.is_beach
-        || matches!(col.biome, BiomeType::SandyBeach | BiomeType::GravelBeach);
+    let is_beach_surface =
+        col.is_beach || matches!(col.biome, BiomeType::SandyBeach | BiomeType::GravelBeach);
     let crop_patch = patch_noise(wx, wz, 22.0, seed ^ 0xC095_F00D);
     if crop_patch > 0.78 && (!is_beach_surface || col.river_factor > 0.10) {
         let h_crop = hash2d(wx, wz, seed ^ 0x7A31_5512);

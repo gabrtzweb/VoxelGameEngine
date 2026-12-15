@@ -1,10 +1,6 @@
 use super::*;
 
-use bevy::{
-    picking::hover::Hovered,
-    prelude::*,
-    ui_widgets::Button,
-};
+use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
 use crate::{
     core::{AppFont, Localization, text_shadow_default},
@@ -17,10 +13,10 @@ use crate::{
 use super::super::{
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
-        DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg, spawn_nine_slice_card,
+        DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg,
+        spawn_nine_slice_card,
     },
 };
-
 
 pub(super) fn spawn_journal_menu(
     mut commands: Commands,
@@ -70,7 +66,9 @@ pub(super) fn spawn_journal_menu(
     let time_icon = asset_server.load(crate::environment::time::time_icon_for_hour(hour));
     let weather_type = weather
         .as_ref()
-        .map_or(crate::environment::weather::WeatherType::Clear, |w| w.current);
+        .map_or(crate::environment::weather::WeatherType::Clear, |w| {
+            w.current
+        });
     let weather_debug = format!("{weather_type:?}");
     let weather_str = t(weather_loc_key(&weather_debug), &weather_debug);
     let weather_icon = asset_server.load(weather_type.icon_path());
@@ -2002,5 +2000,3 @@ pub(super) fn spawn_journal_menu(
             });
         });
 }
-
-

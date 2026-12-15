@@ -56,7 +56,6 @@ impl Voxel {
             Self::PeatTilled => Some("soil_peat_tilled_side"),
             Self::SiltTilled => Some("soil_silt_tilled_side"),
 
-
             Self::AcaciaLog => Some("tree_acacia_bark"),
             Self::BirchLog => Some("tree_birch_bark"),
             Self::CherryLog => Some("tree_cherry_bark"),
@@ -468,17 +467,11 @@ impl Voxel {
             return 5;
         }
         // Priority 4: Other sands (spills over Clay, Rocks, Wood)
-        if matches!(
-            self,
-            Self::SandDune | Self::SandRed | Self::SandWhite
-        ) {
+        if matches!(self, Self::SandDune | Self::SandRed | Self::SandWhite) {
             return 4;
         }
         // Priority 3: Clays & Terracottas (spills over Rocks, Wood)
-        if matches!(
-            self,
-            Self::ClayBlue | Self::ClayRed | Self::Terracotta
-        ) {
+        if matches!(self, Self::ClayBlue | Self::ClayRed | Self::Terracotta) {
             return 3;
         }
         // Priority 2: Rocks / Stone
@@ -567,10 +560,7 @@ impl Voxel {
         // Soils with mulch/tilled/seagrass overlays on side (keep vertical side upright, mirror U only)
         if matches!(
             self,
-            Self::SeagrassSand
-                | Self::LoamTilled
-                | Self::PeatTilled
-                | Self::SiltTilled
+            Self::SeagrassSand | Self::LoamTilled | Self::PeatTilled | Self::SiltTilled
         ) {
             return NaturalRotationMode::SoilSide;
         }
@@ -722,25 +712,19 @@ impl Voxel {
             | Self::CobbledBasalt
             | Self::BasaltBricks
             | Self::BasaltRubble
-            | Self::BasaltPebble => [
-                50, 48, 52, 255,
-            ],
+            | Self::BasaltPebble => [50, 48, 52, 255],
             Self::MossyCobbledBasalt => [48, 58, 48, 255],
             Self::Gabbro
             | Self::CobbledGabbro
             | Self::GabbroBricks
             | Self::GabbroRubble
-            | Self::GabbroPebble => [
-                45, 52, 50, 255,
-            ],
+            | Self::GabbroPebble => [45, 52, 50, 255],
             Self::MossyCobbledGabbro => [55, 68, 52, 255],
             Self::Granite
             | Self::CobbledGranite
             | Self::GraniteBricks
             | Self::GraniteRubble
-            | Self::GranitePebble => [
-                175, 138, 130, 255,
-            ],
+            | Self::GranitePebble => [175, 138, 130, 255],
             Self::MossyCobbledGranite => [145, 135, 110, 255],
             Self::Limestone
             | Self::CobbledLimestone
@@ -752,20 +736,14 @@ impl Voxel {
             | Self::CobbledMarble
             | Self::MarbleBricks
             | Self::MarbleRubble
-            | Self::MarblePebble => [
-                225, 228, 232, 255,
-            ],
+            | Self::MarblePebble => [225, 228, 232, 255],
             Self::MossyCobbledMarble => [165, 182, 158, 255],
             Self::Mantle | Self::CobbledMantle => [22, 18, 28, 255],
             Self::Obsidian | Self::ObsidianSpike => [28, 22, 36, 255],
 
             // Cave speleothems & karst
-            Self::CaveCalcite | Self::SpeleothemCalcite => {
-                [210, 215, 220, 255]
-            }
-            Self::CaveKarst | Self::SpeleothemKarst => {
-                [130, 125, 120, 255]
-            }
+            Self::CaveCalcite | Self::SpeleothemCalcite => [210, 215, 220, 255],
+            Self::CaveKarst | Self::SpeleothemKarst => [130, 125, 120, 255],
             Self::SpeleothemBlueIce => [140, 190, 245, 255],
 
             // Grass fallback
@@ -894,20 +872,18 @@ impl Voxel {
 
             // Corals & Marine Flora
             Self::Coralstone | Self::Reefstone => [165, 130, 120, 255],
-            Self::HornCoral
-            | Self::HornCoralFan
-            | Self::StaghornCoral
-            | Self::StaghornCoralFan => [215, 130, 160, 255],
+            Self::HornCoral | Self::HornCoralFan | Self::StaghornCoral | Self::StaghornCoralFan => {
+                [215, 130, 160, 255]
+            }
             Self::BubbleCoral | Self::BubbleCoralFan | Self::SunCoral | Self::SunCoralFan => {
                 [225, 190, 55, 255]
             }
             Self::FireCoral | Self::FireCoralFan | Self::RedAlgae | Self::Delesseria => {
                 [185, 45, 55, 255]
             }
-            Self::SpikeCoral
-            | Self::SpikeCoralFan
-            | Self::TubeCoral
-            | Self::TubeCoralFan => [195, 115, 155, 255],
+            Self::SpikeCoral | Self::SpikeCoralFan | Self::TubeCoral | Self::TubeCoralFan => {
+                [195, 115, 155, 255]
+            }
             Self::BullKelp
             | Self::BullKelpPlant
             | Self::Kelp

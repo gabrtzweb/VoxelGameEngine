@@ -347,23 +347,23 @@ fn spawn_loading_screen(
                     },
                     ZIndex(2),
                 ))
-                    .with_children(|row| {
-                        row.spawn((
-                            LoadingStatusText,
-                            Text::new(initial_status_str),
-                            make_font(15.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                            text_shadow_default(),
-                        ));
+                .with_children(|row| {
+                    row.spawn((
+                        LoadingStatusText,
+                        Text::new(initial_status_str),
+                        make_font(15.0),
+                        TextColor(palette::TEXT_PRIMARY),
+                        text_shadow_default(),
+                    ));
 
-                        row.spawn((
-                            LoadingPercentText,
-                            Text::new("0%"),
-                            make_font(16.0),
-                            TextColor(palette::TEXT_ACCENT),
-                            text_shadow_default(),
-                        ));
-                    });
+                    row.spawn((
+                        LoadingPercentText,
+                        Text::new("0%"),
+                        make_font(16.0),
+                        TextColor(palette::TEXT_ACCENT),
+                        text_shadow_default(),
+                    ));
+                });
 
                 // Progress Bar Track
                 card.spawn((
@@ -721,8 +721,7 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     if let Some(mut wind) = w.get_resource_mut::<crate::environment::weather::WindState>() {
         *wind = crate::environment::weather::WindState::default();
     }
-    if let Some(mut pool) =
-        w.get_resource_mut::<crate::environment::weather::WeatherParticlePool>()
+    if let Some(mut pool) = w.get_resource_mut::<crate::environment::weather::WeatherParticlePool>()
     {
         pool.clear();
     }

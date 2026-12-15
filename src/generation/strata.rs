@@ -106,18 +106,10 @@ impl StrataGenerator {
 
         if logical_depth <= crust_depth {
             let mother_rock = match biome.subsoil_material {
-                Voxel::PermafrostDirt | Voxel::PermafrostCoarse => {
-                    Voxel::Andesite
-                }
-                Voxel::LoamDirt | Voxel::LoamCoarse | Voxel::Mud => {
-                    Voxel::Granite
-                }
-                Voxel::PeatDirt | Voxel::PeatCoarse => {
-                    Voxel::Argillite
-                }
-                Voxel::SiltDirt | Voxel::SiltCoarse => {
-                    Voxel::Limestone
-                }
+                Voxel::PermafrostDirt | Voxel::PermafrostCoarse => Voxel::Andesite,
+                Voxel::LoamDirt | Voxel::LoamCoarse | Voxel::Mud => Voxel::Granite,
+                Voxel::PeatDirt | Voxel::PeatCoarse => Voxel::Argillite,
+                Voxel::SiltDirt | Voxel::SiltCoarse => Voxel::Limestone,
                 Voxel::CalicheDirt | Voxel::CalicheCoarse => Voxel::Limestone,
                 Voxel::LateriteDirt | Voxel::LateriteCoarse => Voxel::Basalt,
                 Voxel::SandRed => Voxel::Argillite,

@@ -19,7 +19,6 @@ use super::{
 /// F1 Developer Inspector window for fast testing of all 7 animals and all 9 enemy subraces.
 #[allow(clippy::too_many_arguments)]
 #[cfg(feature = "dev-tools")]
-#[allow(clippy::too_many_arguments)]
 pub fn entities_inspector_ui(
     mut commands: Commands,
     mut contexts: EguiContexts,
@@ -67,7 +66,10 @@ pub fn entities_inspector_ui(
 
             ui.checkbox(&mut debug.freeze_ai, "Freeze AI (inspect models/skins)");
             ui.checkbox(&mut debug.peaceful_no_aggro, "Peaceful (No Enemy Aggro)");
-            ui.checkbox(&mut debug.natural_spawning_enabled, "Natural Biome Spawning");
+            ui.checkbox(
+                &mut debug.natural_spawning_enabled,
+                "Natural Biome Spawning",
+            );
             ui.separator();
 
             let selected_kind = MobKind::ALL[debug.selected_kind_idx % MobKind::ALL.len()];
@@ -101,20 +103,17 @@ pub fn entities_inspector_ui(
 
             ui.add_space(4.0);
 
-            let spawn_base = camera_q
-                .iter()
-                .next()
-                .map(|c| {
-                    let fwd = c.forward().as_vec3();
-                    let flat_fwd = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or_zero();
-                    let right = Vec3::new(-flat_fwd.z, 0.0, flat_fwd.x);
-                    let base = player_q
-                        .iter()
-                        .next()
-                        .map_or(c.translation(), |p| p.translation);
-                    let yaw = (-flat_fwd.x).atan2(-flat_fwd.z);
-                    (base, flat_fwd, right, yaw)
-                });
+            let spawn_base = camera_q.iter().next().map(|c| {
+                let fwd = c.forward().as_vec3();
+                let flat_fwd = Vec3::new(fwd.x, 0.0, fwd.z).normalize_or_zero();
+                let right = Vec3::new(-flat_fwd.z, 0.0, flat_fwd.x);
+                let base = player_q
+                    .iter()
+                    .next()
+                    .map_or(c.translation(), |p| p.translation);
+                let yaw = (-flat_fwd.x).atan2(-flat_fwd.z);
+                (base, flat_fwd, right, yaw)
+            });
 
             if ui.button("Spawn Selected (+4m in front)").clicked()
                 && let Some((base, fwd, _, yaw)) = spawn_base

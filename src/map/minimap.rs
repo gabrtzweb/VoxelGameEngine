@@ -133,172 +133,172 @@ fn setup_minimap(
             ZIndex(150),
         ))
         .with_children(|map_col| {
-                // Outer Dark Fantasy forged spiked frame container (216x216 wrapping 192x192 viewport)
-                map_col
-                    .spawn(Node {
-                        position_type: PositionType::Relative,
-                        width: px(MINIMAP_FRAME_SIZE),
-                        height: px(MINIMAP_FRAME_SIZE),
-                        display: Display::Flex,
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    })
-                    .with_children(|frame| {
-                // Inner recessed viewport container (192x192 exact)
-                frame
-                    .spawn((
+            // Outer Dark Fantasy forged spiked frame container (216x216 wrapping 192x192 viewport)
+            map_col
+                .spawn(Node {
+                    position_type: PositionType::Relative,
+                    width: px(MINIMAP_FRAME_SIZE),
+                    height: px(MINIMAP_FRAME_SIZE),
+                    display: Display::Flex,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|frame| {
+                    // Inner recessed viewport container (192x192 exact)
+                    frame
+                        .spawn((
+                            Node {
+                                position_type: PositionType::Relative,
+                                width: px(MINIMAP_SIZE as f32),
+                                height: px(MINIMAP_SIZE as f32),
+                                overflow: Overflow::clip(),
+                                display: Display::Flex,
+                                justify_content: JustifyContent::Center,
+                                align_items: AlignItems::Center,
+                                ..default()
+                            },
+                            BackgroundColor(palette::PANEL_INNER_BG),
+                        ))
+                        .with_children(|viewport| {
+                            // Minimap Terrain Viewport Image (192x192)
+                            viewport.spawn((
+                                MinimapDisplayImage,
+                                ImageNode {
+                                    image: terrain_handle,
+                                    ..default()
+                                },
+                                Node {
+                                    width: px(MINIMAP_SIZE as f32),
+                                    height: px(MINIMAP_SIZE as f32),
+                                    ..default()
+                                },
+                                ZIndex(5),
+                            ));
+
+                            // Center Directional Player Red Marker
+                            let marker_offset = (MINIMAP_SIZE as f32 - MARKER_SIZE as f32) / 2.0;
+                            viewport.spawn((
+                                MinimapPlayerMarker,
+                                ImageNode {
+                                    image: marker_handle,
+                                    ..default()
+                                },
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(marker_offset),
+                                    top: px(marker_offset),
+                                    width: px(MARKER_SIZE as f32),
+                                    height: px(MARKER_SIZE as f32),
+                                    ..default()
+                                },
+                                UiTransform::IDENTITY,
+                                ZIndex(25),
+                            ));
+                        });
+
+                    // Dark Fantasy gothic spiked border overlay (transparent center [12..204])
+                    frame.spawn((
+                        ImageNode::new(frame_handle),
                         Node {
-                            position_type: PositionType::Relative,
-                            width: px(MINIMAP_SIZE as f32),
-                            height: px(MINIMAP_SIZE as f32),
-                            overflow: Overflow::clip(),
-                            display: Display::Flex,
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            top: px(0.0),
+                            width: px(MINIMAP_FRAME_SIZE),
+                            height: px(MINIMAP_FRAME_SIZE),
+                            ..default()
+                        },
+                        ZIndex(30),
+                    ));
+
+                    // Cardinal direction badges straddling the frame border
+                    spawn_cardinal_badge(
+                        frame,
+                        "N",
+                        font_handle.clone(),
+                        palette::ACCENT_LINE,
+                        palette::TEXT_ACCENT,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            top: px(-10.0),
+                            width: px(CARDINAL_BADGE_SIZE),
+                            height: px(CARDINAL_BADGE_SIZE),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(3.0)),
                             justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
                             ..default()
                         },
-                        BackgroundColor(palette::PANEL_INNER_BG),
-                    ))
-                    .with_children(|viewport| {
-                        // Minimap Terrain Viewport Image (192x192)
-                        viewport.spawn((
-                            MinimapDisplayImage,
-                            ImageNode {
-                                image: terrain_handle,
-                                ..default()
-                            },
-                            Node {
-                                width: px(MINIMAP_SIZE as f32),
-                                height: px(MINIMAP_SIZE as f32),
-                                ..default()
-                            },
-                            ZIndex(5),
-                        ));
+                    );
+                    spawn_cardinal_badge(
+                        frame,
+                        "S",
+                        font_handle.clone(),
+                        palette::PANEL_BORDER,
+                        palette::TEXT_PRIMARY,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            bottom: px(-10.0),
+                            width: px(CARDINAL_BADGE_SIZE),
+                            height: px(CARDINAL_BADGE_SIZE),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(3.0)),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                    );
+                    spawn_cardinal_badge(
+                        frame,
+                        "W",
+                        font_handle.clone(),
+                        palette::PANEL_BORDER,
+                        palette::TEXT_PRIMARY,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(-10.0),
+                            width: px(CARDINAL_BADGE_SIZE),
+                            height: px(CARDINAL_BADGE_SIZE),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(3.0)),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                    );
+                    spawn_cardinal_badge(
+                        frame,
+                        "E",
+                        font_handle.clone(),
+                        palette::PANEL_BORDER,
+                        palette::TEXT_PRIMARY,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            right: px(-10.0),
+                            width: px(CARDINAL_BADGE_SIZE),
+                            height: px(CARDINAL_BADGE_SIZE),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(3.0)),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                    );
+                });
 
-                        // Center Directional Player Red Marker
-                        let marker_offset = (MINIMAP_SIZE as f32 - MARKER_SIZE as f32) / 2.0;
-                        viewport.spawn((
-                            MinimapPlayerMarker,
-                            ImageNode {
-                                image: marker_handle,
-                                ..default()
-                            },
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(marker_offset),
-                                top: px(marker_offset),
-                                width: px(MARKER_SIZE as f32),
-                                height: px(MARKER_SIZE as f32),
-                                ..default()
-                            },
-                            UiTransform::IDENTITY,
-                            ZIndex(25),
-                        ));
-                    });
-
-                // Dark Fantasy gothic spiked border overlay (transparent center [12..204])
-                frame.spawn((
-                    ImageNode::new(frame_handle),
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        width: px(MINIMAP_FRAME_SIZE),
-                        height: px(MINIMAP_FRAME_SIZE),
-                        ..default()
-                    },
-                    ZIndex(30),
-                ));
-
-                // Cardinal direction badges straddling the frame border
-                spawn_cardinal_badge(
-                    frame,
-                    "N",
-                    font_handle.clone(),
-                    palette::ACCENT_LINE,
-                    palette::TEXT_ACCENT,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        top: px(-10.0),
-                        width: px(CARDINAL_BADGE_SIZE),
-                        height: px(CARDINAL_BADGE_SIZE),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                );
-                spawn_cardinal_badge(
-                    frame,
-                    "S",
-                    font_handle.clone(),
-                    palette::PANEL_BORDER,
-                    palette::TEXT_PRIMARY,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        bottom: px(-10.0),
-                        width: px(CARDINAL_BADGE_SIZE),
-                        height: px(CARDINAL_BADGE_SIZE),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                );
-                spawn_cardinal_badge(
-                    frame,
-                    "W",
-                    font_handle.clone(),
-                    palette::PANEL_BORDER,
-                    palette::TEXT_PRIMARY,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(-10.0),
-                        width: px(CARDINAL_BADGE_SIZE),
-                        height: px(CARDINAL_BADGE_SIZE),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                );
-                spawn_cardinal_badge(
-                    frame,
-                    "E",
-                    font_handle.clone(),
-                    palette::PANEL_BORDER,
-                    palette::TEXT_PRIMARY,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        right: px(-10.0),
-                        width: px(CARDINAL_BADGE_SIZE),
-                        height: px(CARDINAL_BADGE_SIZE),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                );
-            });
-
-                // Coordinates-only Readout Footer centered beneath the minimap
-                map_col.spawn((
-                    MinimapCoordsText,
-                    Text::new("XYZ: 0, 0, 0"),
-                    TextFont {
-                        font: font_handle.clone(),
-                        font_size: FontSize::Px(14.0),
-                        ..default()
-                    },
-                    TextColor(Color::srgb(0.95, 0.96, 0.98)),
-                    crate::core::text_shadow_default(),
-                ));
-            });
+            // Coordinates-only Readout Footer centered beneath the minimap
+            map_col.spawn((
+                MinimapCoordsText,
+                Text::new("XYZ: 0, 0, 0"),
+                TextFont {
+                    font: font_handle.clone(),
+                    font_size: FontSize::Px(14.0),
+                    ..default()
+                },
+                TextColor(Color::srgb(0.95, 0.96, 0.98)),
+                crate::core::text_shadow_default(),
+            ));
+        });
 
     // 4. Spawn Right-Docked Vertically Centered Environment Strip (Time+Day/Season, Weather, Biome)
     //    Right-aligned text with 18x18 icons on the right edge, matching the user's HUD mockup.
@@ -378,7 +378,9 @@ fn setup_minimap(
                 ));
                 row.spawn((
                     MinimapWeatherIcon,
-                    ImageNode::new(asset_server.load("textures/interfaces/icons/weather_clear.png")),
+                    ImageNode::new(
+                        asset_server.load("textures/interfaces/icons/weather_clear.png"),
+                    ),
                     Node {
                         width: px(18.0),
                         height: px(18.0),
@@ -649,8 +651,17 @@ fn update_minimap_ui(
     mut last_texts: Local<(
         Option<IVec3>,
         Option<(crate::generation::BiomeType, crate::core::Locale)>,
-        Option<(crate::environment::weather::WeatherType, crate::core::Locale)>,
-        Option<(u32, u32, u32, crate::environment::time::Season, crate::core::Locale)>,
+        Option<(
+            crate::environment::weather::WeatherType,
+            crate::core::Locale,
+        )>,
+        Option<(
+            u32,
+            u32,
+            u32,
+            crate::environment::time::Season,
+            crate::core::Locale,
+        )>,
     )>,
 ) {
     let Ok(player_transform) = player_query.single() else {
@@ -660,7 +671,9 @@ fn update_minimap_ui(
     let (mut coords_query, mut biome_query, mut weather_query, mut time_query) = texts;
     let (mut biome_icon_q, mut weather_icon_q, mut time_icon_q) = icons;
     let (env_status, environment, weather, loc, asset_server) = resources;
-    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let locale_key = loc
+        .as_ref()
+        .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
 
     let p = player_transform.translation;
     let vx = (p.x / VOXEL_SIZE).floor() as i32;
@@ -678,7 +691,9 @@ fn update_minimap_ui(
         }
     }
 
-    let biome = env_status.map_or(crate::generation::BiomeType::Grasslands, |s| s.current_biome);
+    let biome = env_status.map_or(crate::generation::BiomeType::Grasslands, |s| {
+        s.current_biome
+    });
     if last_texts.1 != Some((biome, locale_key)) {
         last_texts.1 = Some((biome, locale_key));
         let biome_str = loc
@@ -701,7 +716,9 @@ fn update_minimap_ui(
 
     let weather_type = weather
         .as_ref()
-        .map_or(crate::environment::weather::WeatherType::Clear, |w| w.target);
+        .map_or(crate::environment::weather::WeatherType::Clear, |w| {
+            w.target
+        });
     let weather_icon_path = weather_type.icon_path();
     if last_texts.2 != Some((weather_type, locale_key)) {
         last_texts.2 = Some((weather_type, locale_key));

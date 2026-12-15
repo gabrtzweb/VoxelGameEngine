@@ -279,10 +279,7 @@ impl Plugin for DynamicFpsPlugin {
                 PreUpdate,
                 (dynamic_fps_input_tracker, dynamic_fps_state_update).chain(),
             )
-            .add_systems(
-                Update,
-                crate::core::config::flush_debounced_config_saves,
-            )
+            .add_systems(Update, crate::core::config::flush_debounced_config_saves)
             .add_systems(PostUpdate, dynamic_fps_pacer);
     }
 }

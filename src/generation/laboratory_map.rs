@@ -163,7 +163,8 @@ fn base_terrestrial_height(
     // Wetlands (`WillowMarsh`, `MangroveSwamp`): ~48% shallow water channels + ~52% muddy/grassy islands
     if matches!(biome, BiomeType::WillowMarsh | BiomeType::MangroveSwamp) {
         let edge_h = sea_f + 0.8;
-        let basin_raw = sea_f + super::generator::sample_swamp_basin_offset(wx as i32, wz as i32, seed);
+        let basin_raw =
+            sea_f + super::generator::sample_swamp_basin_offset(wx as i32, wz as i32, seed);
         let mut h = edge_h + (basin_raw - edge_h) * smoothstep(0.05, 0.42, interior_t);
         if interior_t > 0.22 {
             let sludge_nd = super::generator::sample_swamp_sludge_pool(wx as i32, wz as i32, seed);
@@ -224,7 +225,12 @@ fn base_terrestrial_height(
 /// Evaluates organic elevated ponds/lakes and winding woodland/jungle brooks inside Laboratory terrestrial biomes.
 /// Returns `Some((pond_norm_or_dist, brook_norm, water_level, is_brook, pond_or_brook_depth))`.
 #[inline]
-fn sample_lab_inland_feature_geom(biome: BiomeType, wx: i32, wz: i32, seed: u32) -> Option<(bool, i32, i32, f32, f32)> {
+fn sample_lab_inland_feature_geom(
+    biome: BiomeType,
+    wx: i32,
+    wz: i32,
+    seed: u32,
+) -> Option<(bool, i32, i32, f32, f32)> {
     let supports_pond = matches!(
         biome,
         BiomeType::Grasslands
@@ -371,7 +377,9 @@ impl LaboratoryWorldMap {
             } else {
                 None
             };
-            let h = sea_f + 0.6 + edge_t * 3.2
+            let h = sea_f
+                + 0.6
+                + edge_t * 3.2
                 + fractal_noise_2d(wx, wz, 0.03, 2, 0.5, SHAPE_SEED ^ 0x11) * 1.2 * edge_t;
             return LabPoint {
                 biome: BiomeType::Grasslands,
@@ -430,10 +438,9 @@ impl LaboratoryWorldMap {
             }
 
             // Pick the biome inside this slice with organic curved boundaries:
-            let biome_wobble =
-                fractal_noise_2d(wx, wz, 0.014, 2, 0.5, SHAPE_SEED ^ 0x77) * 0.07;
-            let ring_mid_warp =
-                R_TERRESTRIAL_MID + fractal_noise_2d(wx, wz, 0.012, 2, 0.5, SHAPE_SEED ^ 0x51) * 42.0;
+            let biome_wobble = fractal_noise_2d(wx, wz, 0.014, 2, 0.5, SHAPE_SEED ^ 0x77) * 0.07;
+            let ring_mid_warp = R_TERRESTRIAL_MID
+                + fractal_noise_2d(wx, wz, 0.012, 2, 0.5, SHAPE_SEED ^ 0x51) * 42.0;
             let u_org = (local_u + biome_wobble).clamp(0.0, 0.9999);
             let sub_idx = if r_org < ring_mid_warp {
                 (u_org * 2.0).floor() as usize
@@ -492,8 +499,8 @@ impl LaboratoryWorldMap {
             }
 
             // Smooth coastal slope down from inland height to sea level at `R_COAST_END`
-            let t_sea = ((r_org - R_TERRESTRIAL_END) / (R_COAST_END - R_TERRESTRIAL_END))
-                .clamp(0.0, 1.0);
+            let t_sea =
+                ((r_org - R_TERRESTRIAL_END) / (R_COAST_END - R_TERRESTRIAL_END)).clamp(0.0, 1.0);
             let h = if biome == BiomeType::Mudflats {
                 let low = (1.0 - t_sea) * 2.8 - 1.2;
                 sea_f + low + fractal_noise_2d(wx, wz, 0.05, 2, 0.5, SHAPE_SEED ^ 0x66) * 1.6
@@ -531,7 +538,8 @@ impl LaboratoryWorldMap {
         if idist < R_ISLAND_RADIUS {
             let norm = (idist / R_ISLAND_RADIUS).clamp(0.0, 1.0);
             let dome = (1.0 - norm * norm).powf(1.25);
-            let h = sea_f - 0.8 + dome * 13.0
+            let h = sea_f - 0.8
+                + dome * 13.0
                 + fractal_noise_2d(wx, wz, 0.04, 2, 0.5, SHAPE_SEED ^ 0xAA) * 2.5 * dome;
             let water_level = if h < sea_f {
                 Some(self.sea_level)
@@ -572,7 +580,8 @@ impl LaboratoryWorldMap {
         if pt.override_height.is_some() {
             return pt.override_height.unwrap_or(sea_f);
         }
-        let c_h = base_terrestrial_height(pt.biome, wx as f32, wz as f32, seed, pt.interior_t, sea_f);
+        let c_h =
+            base_terrestrial_height(pt.biome, wx as f32, wz as f32, seed, pt.interior_t, sea_f);
         // Fast path inside biome core when 4 neighbors share the same biome
         const CHK: i32 = 30;
         let p_e = self.classify(wx + CHK, wz);
@@ -594,7 +603,14 @@ impl LaboratoryWorldMap {
             let sp = self.classify(sx, sz);
             match sp.override_height {
                 Some(h) => h,
-                None => base_terrestrial_height(sp.biome, sx as f32, sz as f32, seed, sp.interior_t, sea_f),
+                None => base_terrestrial_height(
+                    sp.biome,
+                    sx as f32,
+                    sz as f32,
+                    seed,
+                    sp.interior_t,
+                    sea_f,
+                ),
             }
         };
         const R1: i32 = 16;
@@ -613,7 +629,12 @@ impl LaboratoryWorldMap {
     }
 
     /// Evaluates water surface & flags `(water_level, is_river, is_lake)` in the Laboratory world.
-    pub fn sample_water_kind(&self, world_x: i32, world_z: i32, seed: u32) -> Option<(i32, bool, bool)> {
+    pub fn sample_water_kind(
+        &self,
+        world_x: i32,
+        world_z: i32,
+        seed: u32,
+    ) -> Option<(i32, bool, bool)> {
         let pt = self.classify(world_x, world_z);
         self.water_kind_from_pt(&pt, world_x, world_z, seed)
     }
@@ -632,26 +653,26 @@ impl LaboratoryWorldMap {
         if pt.biome == BiomeType::GeothermalBasin && pt.interior_t > 0.14 {
             let sp = super::generator::sample_geothermal_spring(world_x, world_z, seed);
             if sp.norm_dist < 1.0 {
-                let wl = (self.sea_level as f32 + 3.4 + sp.terrace_offset * pt.interior_t)
-                    .round() as i32;
+                let wl = (self.sea_level as f32 + 3.4 + sp.terrace_offset * pt.interior_t).round()
+                    as i32;
                 return Some((wl, false, false));
             }
         }
-        if pt.biome == BiomeType::MistyWoods && pt.interior_t > 0.20 {
-            if let Some(tp) =
+        if pt.biome == BiomeType::MistyWoods
+            && pt.interior_t > 0.20
+            && let Some(tp) =
                 super::generator::sample_misty_tar_pool(world_x, world_z, self.sea_level, seed)
-                && tp.norm_dist < 1.0
-            {
-                return Some((tp.water_level, false, false));
-            }
+            && tp.norm_dist < 1.0
+        {
+            return Some((tp.water_level, false, false));
         }
-        if pt.biome == BiomeType::VolcanicWastes && pt.interior_t > 0.20 {
-            if let Some(cal) =
+        if pt.biome == BiomeType::VolcanicWastes
+            && pt.interior_t > 0.20
+            && let Some(cal) =
                 super::generator::sample_volcanic_caldera(world_x, world_z, self.sea_level, seed)
-                && cal.norm_dist < 1.0
-            {
-                return Some((cal.lava_level, false, false));
-            }
+            && cal.norm_dist < 1.0
+        {
+            return Some((cal.lava_level, false, false));
         }
         if pt.interior_t > 0.34
             && let Some((is_brook, cx, cz, norm, _)) =
@@ -659,7 +680,14 @@ impl LaboratoryWorldMap {
         {
             let sea_f = self.sea_level as f32;
             if is_brook && norm < 1.0 {
-                let broad = fractal_noise_2d(world_x as f32, world_z as f32, 0.0018, 2, 0.5, seed ^ 0xB800_2222);
+                let broad = fractal_noise_2d(
+                    world_x as f32,
+                    world_z as f32,
+                    0.0018,
+                    2,
+                    0.5,
+                    seed ^ 0xB800_2222,
+                );
                 let wl = (self.sea_level as f32 + 3.5 + ((broad * 0.5 + 0.5) * 4.5).floor()) as i32;
                 return Some((wl, true, false));
             } else if !is_brook && norm < 1.0 {
@@ -676,7 +704,8 @@ impl LaboratoryWorldMap {
 
     #[inline]
     pub fn sample_water_level(&self, world_x: i32, world_z: i32, seed: u32) -> Option<i32> {
-        self.sample_water_kind(world_x, world_z, seed).map(|(wl, _, _)| wl)
+        self.sample_water_kind(world_x, world_z, seed)
+            .map(|(wl, _, _)| wl)
     }
 
     #[inline]
@@ -758,9 +787,12 @@ impl LaboratoryWorldMap {
                     h = h + (target - h) * blend;
                 }
             } else if pt.biome == BiomeType::VolcanicWastes && pt.interior_t > 0.20 {
-                if let Some(cal) =
-                    super::generator::sample_volcanic_caldera(world_x, world_z, self.sea_level, seed)
-                {
+                if let Some(cal) = super::generator::sample_volcanic_caldera(
+                    world_x,
+                    world_z,
+                    self.sea_level,
+                    seed,
+                ) {
                     let target =
                         super::generator::apply_volcanic_caldera_height(h, self.sea_level, cal);
                     h = h + (target - h) * smoothstep(0.20, 0.45, pt.interior_t);
@@ -790,7 +822,8 @@ impl LaboratoryWorldMap {
                     h = h + (target - h) * blend;
                 } else {
                     let cp = self.classify(cx, cz);
-                    if cp.override_height.is_none() && cp.biome == pt.biome && cp.interior_t > 0.30 {
+                    if cp.override_height.is_none() && cp.biome == pt.biome && cp.interior_t > 0.30
+                    {
                         let ch = self.blended_terrestrial_height(&cp, cx, cz, seed);
                         let wl_f = (ch - 0.8).floor().max(sea_f + 2.0);
                         let target = if norm < 1.0 {

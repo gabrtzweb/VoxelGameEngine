@@ -31,31 +31,36 @@ pub fn setup_starfield(
     let star_image = generate_star_texture();
     let image_handle = images.add(star_image);
 
-    let material_handles: [Handle<StandardMaterial>; STAR_TWINKLE_GROUPS] = std::array::from_fn(|_| {
-        materials.add(StandardMaterial {
-            base_color: Color::BLACK,
-            base_color_texture: Some(image_handle.clone()),
-            unlit: true,
-            alpha_mode: AlphaMode::Add,
-            cull_mode: None,
-            double_sided: true,
-            fog_enabled: false,
-            ..default()
-        })
-    });
+    let material_handles: [Handle<StandardMaterial>; STAR_TWINKLE_GROUPS] =
+        std::array::from_fn(|_| {
+            materials.add(StandardMaterial {
+                base_color: Color::BLACK,
+                base_color_texture: Some(image_handle.clone()),
+                unlit: true,
+                alpha_mode: AlphaMode::Add,
+                cull_mode: None,
+                double_sided: true,
+                fog_enabled: false,
+                ..default()
+            })
+        });
 
     commands.insert_resource(StarfieldMaterialHandles(material_handles.clone()));
 
     let star_data = generate_star_field_data(STAR_COUNT);
     let mut group_meshes = Vec::with_capacity(STAR_TWINKLE_GROUPS);
 
-    for group_idx in 0..STAR_TWINKLE_GROUPS {
+    for (group_idx, material_handle) in material_handles
+        .iter()
+        .enumerate()
+        .take(STAR_TWINKLE_GROUPS)
+    {
         let mesh = build_star_group_mesh(&star_data, group_idx);
         let mesh_handle = meshes.add(mesh);
         let entity = commands
             .spawn((
                 Mesh3d(mesh_handle),
-                MeshMaterial3d(material_handles[group_idx].clone()),
+                MeshMaterial3d(material_handle.clone()),
                 Transform::default(),
                 Visibility::Inherited,
                 NotShadowCaster,

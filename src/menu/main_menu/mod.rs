@@ -5,9 +5,7 @@ use ui::*;
 
 use bevy::prelude::*;
 
-
 use super::MenuState;
-
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MainMenuPhase {
@@ -89,11 +87,8 @@ impl Plugin for MainMenuPlugin {
     }
 }
 
-
 pub(super) fn despawn_main_menu(mut commands: Commands, query: Query<Entity, With<MainMenuRoot>>) {
     for entity in &query {
         commands.entity(entity).despawn();
     }
 }
-
-

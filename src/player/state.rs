@@ -86,10 +86,11 @@ pub fn update_player_environment_status(
                 for dy in 1..=20 {
                     let check_pos = eye_pos + IVec3::new(0, dy, 0);
                     if let Some(vox) = world.get_voxel(check_pos)
-                        && vox.is_solid_opaque() {
-                            roof = true;
-                            break;
-                        }
+                        && vox.is_solid_opaque()
+                    {
+                        roof = true;
+                        break;
+                    }
                 }
 
                 // Distance to outside openings / sky:

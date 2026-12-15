@@ -1,20 +1,18 @@
 use super::*;
 use bevy::{
-    input::mouse::AccumulatedMouseScroll, picking::hover::Hovered, prelude::*, ui::Pressed, window::PrimaryWindow,
+    input::mouse::AccumulatedMouseScroll, picking::hover::Hovered, prelude::*, ui::Pressed,
+    window::PrimaryWindow,
 };
 
 use crate::{
     core::AppFont,
     gameplay::BlockIcons,
     player::hotbar::Hotbar,
-    player::inventory::{
-        PLAYER_INVENTORY_SLOTS, PlayerInventory,
-    },
+    player::inventory::{PLAYER_INVENTORY_SLOTS, PlayerInventory},
     world::Voxel,
 };
 
 use super::super::HeldInventoryItem;
-
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn handle_creative_toggle_interaction(
@@ -169,12 +167,14 @@ pub(super) fn handle_inventory_action_buttons(
                         })
                         .collect();
                     items.sort_by(|(a, _), (b, _)| {
-                        let na = loc
-                            .as_ref()
-                            .map_or_else(|| a.label().to_lowercase(), |l| l.t_block(*a).to_lowercase());
-                        let nb = loc
-                            .as_ref()
-                            .map_or_else(|| b.label().to_lowercase(), |l| l.t_block(*b).to_lowercase());
+                        let na = loc.as_ref().map_or_else(
+                            || a.label().to_lowercase(),
+                            |l| l.t_block(*a).to_lowercase(),
+                        );
+                        let nb = loc.as_ref().map_or_else(
+                            || b.label().to_lowercase(),
+                            |l| l.t_block(*b).to_lowercase(),
+                        );
                         na.cmp(&nb)
                     });
                     player_inv.slots = [None; PLAYER_INVENTORY_SLOTS];
@@ -526,10 +526,15 @@ pub(super) struct SlotInteractionQueries<'w, 's> {
     pub(super) accessory_query: Query<
         'w,
         's,
-        (&'static Hovered, &'static InventoryAccessorySlot, &'static Children),
+        (
+            &'static Hovered,
+            &'static InventoryAccessorySlot,
+            &'static Children,
+        ),
         (Without<InventoryOffhandSlot>, Without<InventoryUtilitySlot>),
     >,
-    pub(super) hover_overlay_query: Query<'w, 's, &'static mut Visibility, With<SlotHoverHighlight>>,
+    pub(super) hover_overlay_query:
+        Query<'w, 's, &'static mut Visibility, With<SlotHoverHighlight>>,
 }
 
 pub(super) fn interact_stack_slot(
@@ -1002,35 +1007,34 @@ pub(super) fn handle_inventory_slot_interaction(
         let half = computed.size() * inv * 0.5;
         let card_rect = Rect::from_corners(center - half, center + half);
         if !card_rect.contains(cursor_pos)
-            && let Some(discarded) = held_item.voxel.take() {
-                let drop_count = held_item.count.max(1);
-                held_item.count = 0;
-                let spawn_pos = player_query
-                    .iter()
-                    .next()
-                    .map_or(Vec3::new(0.0, 20.0, 0.0), |t| {
-                        t.translation + Vec3::Y * 1.38
-                    });
-                let forward_dir = camera_query
-                    .iter()
-                    .next()
-                    .map(|c| {
-                        let fwd = c.forward().as_vec3();
-                        Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z)
-                    })
-                    .unwrap_or(Vec3::NEG_Z);
-                for i in 0..drop_count {
-                    let spread = ((i % 5) as f32 - 2.0) * 0.08;
-                    let side = Vec3::new(-forward_dir.z, 0.0, forward_dir.x);
-                    commands.trigger(crate::gameplay::SpawnItemDropEvent {
-                        position: spawn_pos + forward_dir * 0.45 + side * spread,
-                        velocity: forward_dir * 4.5 + Vec3::Y * 1.8 + side * (spread * 2.0),
-                        voxel: discarded,
-                        pickup_delay: 1.5,
-                    });
-                }
+            && let Some(discarded) = held_item.voxel.take()
+        {
+            let drop_count = held_item.count.max(1);
+            held_item.count = 0;
+            let spawn_pos = player_query
+                .iter()
+                .next()
+                .map_or(Vec3::new(0.0, 20.0, 0.0), |t| {
+                    t.translation + Vec3::Y * 1.38
+                });
+            let forward_dir = camera_query
+                .iter()
+                .next()
+                .map(|c| {
+                    let fwd = c.forward().as_vec3();
+                    Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z)
+                })
+                .unwrap_or(Vec3::NEG_Z);
+            for i in 0..drop_count {
+                let spread = ((i % 5) as f32 - 2.0) * 0.08;
+                let side = Vec3::new(-forward_dir.z, 0.0, forward_dir.x);
+                commands.trigger(crate::gameplay::SpawnItemDropEvent {
+                    position: spawn_pos + forward_dir * 0.45 + side * spread,
+                    velocity: forward_dir * 4.5 + Vec3::Y * 1.8 + side * (spread * 2.0),
+                    voxel: discarded,
+                    pickup_delay: 1.5,
+                });
             }
+        }
     }
 }
-
-

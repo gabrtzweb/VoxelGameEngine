@@ -7,7 +7,6 @@ use crate::player::InspectorInteraction;
 use crate::player::inventory::PlayerInventory;
 use crate::world::Voxel;
 
-
 pub(super) fn setup_hotbar_ui(
     mut commands: Commands,
     icons: Res<BlockIcons>,
@@ -530,7 +529,6 @@ pub(super) fn setup_hotbar_ui(
         });
 }
 
-
 pub(super) fn sync_hotbar_ui(
     hotbar: Res<Hotbar>,
     player_inventory: Option<Res<PlayerInventory>>,
@@ -790,7 +788,11 @@ pub(super) fn update_hotbar_tooltip(
         .get(active_slot)
         .is_some_and(|&action| {
             control_settings.as_ref().map_or_else(
-                || digit_keys.get(active_slot).is_some_and(|k| keyboard.just_pressed(*k)),
+                || {
+                    digit_keys
+                        .get(active_slot)
+                        .is_some_and(|k| keyboard.just_pressed(*k))
+                },
                 |c| c.is_action_just_pressed(action, &keyboard, &mouse),
             )
         });

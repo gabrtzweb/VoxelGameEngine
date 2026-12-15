@@ -2,13 +2,13 @@ pub mod item_paths;
 pub mod render;
 
 pub use item_paths::voxel_item_texture_path;
+use render::*;
 pub use render::{
     render_flat_block_icon, render_flat_frame, render_isometric_block_icon_multi,
     render_isometric_carpet_frame, render_isometric_carpet_icon_multi, render_isometric_frame,
     render_isometric_nest_icon_multi, render_isometric_slab_frame,
     render_isometric_slab_icon_multi,
 };
-use render::*;
 
 use crate::world::{BlockShape, Voxel};
 use bevy::prelude::*;
@@ -83,8 +83,12 @@ pub fn setup_block_icons(
     mut animated_icons: ResMut<AnimatedBlockIcons>,
 ) {
     let mut png_cache: HashMap<String, Option<image::RgbaImage>> = HashMap::new();
-    let null_raw =
-        load_raw_16x16_by_name("null_block", "null_block", [255, 0, 255, 255], &mut png_cache);
+    let null_raw = load_raw_16x16_by_name(
+        "null_block",
+        "null_block",
+        [255, 0, 255, 255],
+        &mut png_cache,
+    );
     let null_icon = render_isometric_block_icon_multi(
         &null_raw,
         &null_raw,

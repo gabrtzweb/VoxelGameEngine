@@ -15,7 +15,6 @@ use bevy::{
 
 use super::species::{AnimalKind, EnemyFamily, EnemySubrace, MobKind};
 
-
 pub const ENEMY_ATLAS_SIZE: u32 = 128;
 pub const ANIMAL_ATLAS_SIZE: u32 = 64;
 
@@ -404,7 +403,7 @@ pub fn random_npc_appearance(
     } else if subrace.parent_race() == crate::player::CharacterRace::Dwarf {
         // Dwarven men almost always sport proud beards
         BeardStyle::ALL[1 + ((h >> 6) % (BeardStyle::ALL.len() as u32 - 1)) as usize]
-    } else if ((h >> 6) % 3) == 0 {
+    } else if (h >> 6).is_multiple_of(3) {
         BeardStyle::ALL[1]
     } else {
         BeardStyle::None
@@ -452,7 +451,6 @@ pub(super) fn extract_subrect_portrait(img: &Image, x0: u32, y0: u32, rw: u32, r
     });
     portrait
 }
-
 
 #[cfg(test)]
 mod tests {

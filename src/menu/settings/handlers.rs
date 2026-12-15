@@ -4,18 +4,13 @@ use bevy::{picking::hover::Hovered, ui_widgets::Button};
 
 use crate::{
     audio::AudioSettings,
-    core::{
-        AppFont, DynamicFpsSettings, LocalConfig, Localization,
-    },
+    core::{AppFont, DynamicFpsSettings, LocalConfig, Localization},
     environment::EnvironmentState,
     meshing::{ChunkMaterial, VoxelTextureRegistry},
     world::{ChunkStreamingQueues, ChunkStreamingSettings, VoxelWorld},
 };
 
-use super::super::{
-    MenuReturnTarget, MenuState, ScreenMode,
-};
-
+use super::super::{MenuReturnTarget, MenuState, ScreenMode};
 
 pub(super) fn handle_settings_buttons(
     interaction_query: Query<(&Hovered, &SettingsAction), With<Button>>,
@@ -223,7 +218,8 @@ pub(super) fn handle_settings_buttons(
                     if screen_mode == ScreenMode::ExclusiveFullscreen
                         && let Ok(mut window) = window_query.single_mut()
                     {
-                        window.mode = screen_mode.to_window_mode_with_resolution(next, primary_monitor);
+                        window.mode =
+                            screen_mode.to_window_mode_with_resolution(next, primary_monitor);
                     }
                 }
                 SettingsAction::IncFullscreenRes => {
@@ -241,7 +237,8 @@ pub(super) fn handle_settings_buttons(
                     if screen_mode == ScreenMode::ExclusiveFullscreen
                         && let Ok(mut window) = window_query.single_mut()
                     {
-                        window.mode = screen_mode.to_window_mode_with_resolution(next, primary_monitor);
+                        window.mode =
+                            screen_mode.to_window_mode_with_resolution(next, primary_monitor);
                     }
                 }
                 SettingsAction::DecMenuBlur => {
@@ -430,8 +427,7 @@ pub(super) fn handle_settings_buttons(
                     local_config.auto_save_minutes = steps[(idx + 1) % steps.len()];
                 }
                 SettingsAction::DecCameraSmoothing => {
-                    local_config.camera_smoothing =
-                        local_config.camera_smoothing.saturating_sub(1);
+                    local_config.camera_smoothing = local_config.camera_smoothing.saturating_sub(1);
                 }
                 SettingsAction::IncCameraSmoothing => {
                     local_config.camera_smoothing = (local_config.camera_smoothing + 1).min(3);
@@ -1055,7 +1051,10 @@ pub(super) fn update_audio_settings_labels(
     }
 }
 
-pub(super) fn update_language_label(loc: Res<Localization>, mut query: Query<&mut Text, With<LanguageLabel>>) {
+pub(super) fn update_language_label(
+    loc: Res<Localization>,
+    mut query: Query<&mut Text, With<LanguageLabel>>,
+) {
     if !loc.is_changed() {
         return;
     }
@@ -1114,11 +1113,17 @@ pub(super) fn update_extended_settings_labels(
     monitor_query: Query<&bevy::window::Monitor, With<bevy::window::PrimaryMonitor>>,
     mut borderless_row_q: Query<
         &mut Node,
-        (With<BorderlessMouseLockRow>, Without<FullscreenResolutionRow>),
+        (
+            With<BorderlessMouseLockRow>,
+            Without<FullscreenResolutionRow>,
+        ),
     >,
     mut fullscreen_res_row_q: Query<
         &mut Node,
-        (With<FullscreenResolutionRow>, Without<BorderlessMouseLockRow>),
+        (
+            With<FullscreenResolutionRow>,
+            Without<BorderlessMouseLockRow>,
+        ),
     >,
     mut labels_q: Query<
         (
@@ -1299,4 +1304,3 @@ pub(super) fn update_extended_settings_labels(
         }
     }
 }
-

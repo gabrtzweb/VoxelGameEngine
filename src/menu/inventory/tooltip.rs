@@ -1,16 +1,9 @@
 use super::*;
-use bevy::{
-    picking::hover::Hovered, prelude::*, window::PrimaryWindow,
-};
+use bevy::{picking::hover::Hovered, prelude::*, window::PrimaryWindow};
 
 use crate::{
-    gameplay::BlockIcons,
-    player::hotbar::Hotbar,
-    player::inventory::PlayerInventory,
-    world::Voxel,
+    gameplay::BlockIcons, player::hotbar::Hotbar, player::inventory::PlayerInventory, world::Voxel,
 };
-
-
 
 #[allow(clippy::type_complexity)]
 pub(super) fn sync_inventory_hotbar_icons(
@@ -63,7 +56,12 @@ pub(super) fn sync_inventory_hotbar_icons(
             Without<InventoryUtilityPlaceholder>,
         ),
     >,
-    (mut offhand_placeholders, mut utility_placeholders, mut accessory_icons, mut accessory_placeholders): (
+    (
+        mut offhand_placeholders,
+        mut utility_placeholders,
+        mut accessory_icons,
+        mut accessory_placeholders,
+    ): (
         Query<
             &mut Visibility,
             (
@@ -405,7 +403,9 @@ pub(super) fn update_inventory_tooltip(
                 hovered_text = Some(match action {
                     InventoryAction::Sort => loc
                         .as_ref()
-                        .map_or("Sort Alphabetically (A-Z)", |l| l.t("inventory.action.sort"))
+                        .map_or("Sort Alphabetically (A-Z)", |l| {
+                            l.t("inventory.action.sort")
+                        })
                         .to_string(),
                     InventoryAction::Lock => loc
                         .as_ref()
@@ -449,4 +449,3 @@ pub(super) fn update_inventory_tooltip(
         *box_vis = Visibility::Hidden;
     }
 }
-

@@ -25,11 +25,7 @@ fn test_subterranean_strata_depths() {
     assert!(
         matches!(
             mid_block,
-            Voxel::Andesite
-                | Voxel::Limestone
-                | Voxel::Argillite
-                | Voxel::Granite
-                | Voxel::Marble
+            Voxel::Andesite | Voxel::Limestone | Voxel::Argillite | Voxel::Granite | Voxel::Marble
         ),
         "Expected middle crust rock, got {:?}",
         mid_block

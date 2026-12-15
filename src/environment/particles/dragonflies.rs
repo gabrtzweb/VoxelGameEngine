@@ -175,9 +175,9 @@ pub fn update_dragonflies(
 
     let cam_pos = cam_tf.translation;
     let status = env_status.as_deref().copied().unwrap_or_default();
-    let is_day = env_state.as_ref().is_none_or(|e| {
-        !matches!(DayPhase::from_time(e.time_of_day), DayPhase::Night)
-    });
+    let is_day = env_state
+        .as_ref()
+        .is_none_or(|e| !matches!(DayPhase::from_time(e.time_of_day), DayPhase::Night));
     let is_calm = weather.as_ref().is_none_or(|w| {
         w.rain_intensity < 0.25 && w.snow_intensity < 0.15 && w.dust_intensity < 0.20
     });
@@ -196,7 +196,13 @@ pub fn update_dragonflies(
     };
 
     *scan_accum += dt;
-    if *scan_accum >= 0.16 && biome_weight > 0.0 && is_day && is_calm && !status.is_underground && !status.is_camera_in_water {
+    if *scan_accum >= 0.16
+        && biome_weight > 0.0
+        && is_day
+        && is_calm
+        && !status.is_underground
+        && !status.is_camera_in_water
+    {
         *scan_accum = 0.0;
         let active_count = pool.flies.iter().filter(|f| f.alive).count();
         let target_max = ((MAX_DRAGONFLIES as f32) * biome_weight).round() as usize;
@@ -210,7 +216,9 @@ pub fn update_dragonflies(
                     let here = IVec3::new(wx, wy, wz);
                     let below = IVec3::new(wx, wy - 1, wz);
                     if world.get_voxel(here) == Some(Voxel::Air)
-                        && world.get_voxel(below).is_some_and(|v| v.is_water() || v.is_collidable())
+                        && world
+                            .get_voxel(below)
+                            .is_some_and(|v| v.is_water() || v.is_collidable())
                     {
                         // Bonus preference for hovering right over water or marshy ground
                         found_y = Some(wy);

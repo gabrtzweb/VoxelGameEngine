@@ -21,7 +21,6 @@ use super::{
 };
 use crate::world::{BlockShape, CHUNK_SIZE, Chunk, Voxel, VoxelAccess};
 
-
 pub fn mesh_shaped_voxels(
     world: &impl VoxelAccess,
     chunk: &Chunk,
@@ -720,4 +719,3 @@ pub fn mesh_shaped_voxels(
         }
     }
 }
-

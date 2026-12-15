@@ -148,9 +148,7 @@ pub fn step_mob_physics(
             ((tf.translation.y + phys.height * 0.35) / VOXEL_SIZE).floor() as i32,
             (tf.translation.z / VOXEL_SIZE).floor() as i32,
         );
-        phys.in_water = world
-            .get_voxel(sample_voxel)
-            .is_some_and(|v| v.is_fluid());
+        phys.in_water = world.get_voxel(sample_voxel).is_some_and(|v| v.is_fluid());
 
         let is_aquatic = mob.kind.is_aquatic();
         let is_aerial = mob.kind.is_aerial();
@@ -202,8 +200,8 @@ pub fn step_mob_physics(
             };
             phys.velocity.y += (target_vy - phys.velocity.y) * (6.0 * dt).min(1.0);
         } else if phys.in_water {
-            phys.velocity.y = (phys.velocity.y + (MOB_WATER_BUOYANCY - MOB_WATER_GRAVITY) * dt)
-                .clamp(-4.0, 3.2);
+            phys.velocity.y =
+                (phys.velocity.y + (MOB_WATER_BUOYANCY - MOB_WATER_GRAVITY) * dt).clamp(-4.0, 3.2);
             if phys.wants_jump {
                 phys.velocity.y = 3.6;
             }
@@ -256,10 +254,7 @@ pub fn step_mob_physics(
         }
 
         // Auto-jump over 1-block ledges when actively trying to walk forward
-        if blocked_h
-            && phys.grounded
-            && phys.desired_velocity_xz.length_squared() > 0.25
-        {
+        if blocked_h && phys.grounded && phys.desired_velocity_xz.length_squared() > 0.25 {
             let probe = pos
                 + Vec3::new(
                     phys.desired_velocity_xz.x.clamp(-1.0, 1.0) * 0.35,

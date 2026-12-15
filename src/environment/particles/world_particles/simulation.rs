@@ -16,7 +16,6 @@ use crate::{
     world::{Voxel, storage::VoxelWorld},
 };
 
-
 /// Emits, simulates, and renders all batched world particles (bubbles, footstep dust,
 /// blinking fireflies, pollen, water splashes, and campfire smoke) in a single draw call.
 #[allow(clippy::too_many_arguments)]
@@ -32,7 +31,14 @@ pub fn update_world_particles(
     mut pool: Option<ResMut<WorldParticlePool>>,
     mut splash_3d_pool: Option<ResMut<WaterSplash3DPool>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>, Without<WorldParticleBatchMesh>)>,
+    camera_query: Query<
+        &Transform,
+        (
+            With<Camera3d>,
+            With<PlayerCamera>,
+            Without<WorldParticleBatchMesh>,
+        ),
+    >,
     mut batch_query: Query<(&mut Transform, &mut Visibility), With<WorldParticleBatchMesh>>,
 ) {
     let Some(ref mut pool) = pool else {
@@ -958,7 +964,8 @@ pub fn update_world_particles(
                 let drift_x = (p.age * p.freq + p.phase).sin() * 0.12;
                 let drift_y = (p.age * p.freq * 0.7 + p.phase).cos() * 0.08;
                 let drift_z = (p.age * p.freq * 0.85 + p.phase + 1.1).cos() * 0.12;
-                let next_pos = p.position + (p.velocity + Vec3::new(drift_x, drift_y, drift_z)) * dt;
+                let next_pos =
+                    p.position + (p.velocity + Vec3::new(drift_x, drift_y, drift_z)) * dt;
                 if !voxel_world
                     .get_voxel(next_pos.floor().as_ivec3())
                     .is_some_and(Voxel::is_water)
@@ -1191,4 +1198,3 @@ pub fn update_world_particles(
         },
     );
 }
-

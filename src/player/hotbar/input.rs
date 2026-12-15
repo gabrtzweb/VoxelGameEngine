@@ -5,7 +5,6 @@ use crate::gameplay::SelectedVoxel;
 use crate::player::InspectorInteraction;
 use crate::player::inventory::PlayerInventory;
 
-
 pub(super) fn handle_hotbar_input(
     mut commands: Commands,
     keyboard: Res<ButtonInput<KeyCode>>,
@@ -117,4 +116,3 @@ pub(super) fn handle_hotbar_input(
     let active = hotbar.active_slot;
     selected.0 = hotbar.slots[active];
 }
-

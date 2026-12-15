@@ -10,7 +10,6 @@ use crate::{
     },
 };
 
-
 pub use crate::gameplay::drops::evaluate_crop_break_drops;
 
 /// Returns true if the given voxel is a tilled soil substrate suitable for planting.
@@ -285,7 +284,6 @@ pub fn advance_crop(
     }
 }
 
-
 /// Checks adjacent neighbors of a removed block. If an adjacent neighbor was an attached cucurbit stem,
 /// it detaches and reverts to mature Stage 2, returning any reverted stem coordinates so callers can remesh them.
 pub fn handle_cucurbit_fruit_harvest(
@@ -394,9 +392,9 @@ fn try_spawn_cucurbit_fruit(
         let ground_pos = fruit_pos - IVec3::Y;
 
         let fruit_empty = is_empty_for_plant(world, fruit_pos);
-        let ground_solid = world.get_voxel(ground_pos).is_some_and(|v| {
-            v.is_collidable() && !v.is_empty() && !v.is_fluid()
-        });
+        let ground_solid = world
+            .get_voxel(ground_pos)
+            .is_some_and(|v| v.is_collidable() && !v.is_empty() && !v.is_fluid());
 
         if fruit_empty && ground_solid {
             // Place solid fruit block
@@ -515,9 +513,7 @@ pub fn update_crop_growth(
                     .wrapping_mul(6364136223846793005)
                     .wrapping_add(1442695040888963407);
                 // 35% chance to advance stage when selected
-                if (*rng % 100) < 35
-                    && advance_crop(&mut world, &mut modifications, sample_pos)
-                {
+                if (*rng % 100) < 35 && advance_crop(&mut world, &mut modifications, sample_pos) {
                     edited_voxels.push(sample_pos);
                     edited_voxels.push(sample_pos + IVec3::Y);
                     if matches!(

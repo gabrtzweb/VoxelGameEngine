@@ -283,12 +283,16 @@ impl Chunk {
         for b in &mut palette[len..] {
             *b = Voxel::Air;
         }
-        let non_air_flag: [bool; 16] =
-            std::array::from_fn(|i| i < len && !palette[i].is_empty());
+        let non_air_flag: [bool; 16] = std::array::from_fn(|i| i < len && !palette[i].is_empty());
         let solid_flag: [bool; 16] =
             std::array::from_fn(|i| i < len && palette[i].is_solid_opaque());
-        let def_shapes: [BlockShape; 16] =
-            std::array::from_fn(|i| if i < len { palette[i].default_shape() } else { BlockShape::Full });
+        let def_shapes: [BlockShape; 16] = std::array::from_fn(|i| {
+            if i < len {
+                palette[i].default_shape()
+            } else {
+                BlockShape::Full
+            }
+        });
 
         for i in 0..CHUNK_VOLUME {
             let packed = indices[i >> 1];

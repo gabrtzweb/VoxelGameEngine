@@ -204,7 +204,14 @@ pub fn render_isometric_nest_icon_multi(
     top_tint: [f32; 4],
 ) -> Image {
     let canvas = render_isometric_thin_frame(
-        side_16x16, top_16x16, front_16x16, side_tint, top_tint, 11.5, 6.0, 4.0,
+        side_16x16,
+        top_16x16,
+        front_16x16,
+        side_tint,
+        top_tint,
+        11.5,
+        6.0,
+        4.0,
     );
     create_icon_image_from_canvas(&canvas)
 }
@@ -230,7 +237,14 @@ pub fn render_isometric_carpet_frame(
     top_tint: [f32; 4],
 ) -> Vec<u8> {
     render_isometric_thin_frame(
-        side_16x16, top_16x16, front_16x16, side_tint, top_tint, 13.0, 3.0, 2.0,
+        side_16x16,
+        top_16x16,
+        front_16x16,
+        side_tint,
+        top_tint,
+        13.0,
+        3.0,
+        2.0,
     )
 }
 

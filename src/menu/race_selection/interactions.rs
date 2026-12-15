@@ -11,13 +11,12 @@ use bevy::{
 use crate::{
     audio::UiSound,
     player::{
-        BodyBuild, CharacterAppearance, CharacterGender, CharacterReady,
-        CharacterRoster, SelectedRace, SelectedSubrace, skin_ramps_for_origin,
+        BodyBuild, CharacterAppearance, CharacterGender, CharacterReady, CharacterRoster,
+        SelectedRace, SelectedSubrace, skin_ramps_for_origin,
     },
 };
 
 use super::super::{MenuState, main_menu::MainMenuPhase, theme::palette};
-
 
 pub(super) fn handle_creator_name_typing(
     mut key_evr: MessageReader<KeyboardInput>,
@@ -443,8 +442,7 @@ pub(super) fn handle_race_selection_buttons(
             } else {
                 crate::player::BeardStyle::ALL[next_u() % crate::player::BeardStyle::ALL.len()]
             };
-            appearance.hair_color =
-                (next_u() % crate::player::appearance::HAIR_COLORS.len()) as u8;
+            appearance.hair_color = (next_u() % crate::player::appearance::HAIR_COLORS.len()) as u8;
             appearance.eye_color = (next_u() % crate::player::appearance::EYE_COLORS.len()) as u8;
             appearance.outfit_primary =
                 (next_u() % crate::player::appearance::OUTFIT_COLORS.len()) as u8;
@@ -576,4 +574,3 @@ pub(super) fn update_subrace_card_hover(
         }
     }
 }
-

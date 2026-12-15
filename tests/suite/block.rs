@@ -151,8 +151,14 @@ fn test_voxel_discriminants_continuity() {
         Voxel::WildMelon,
         Voxel::WildPumpkin,
     ] {
-        assert!(!solid.is_cross_billboard(), "{solid:?} must not be cross billboard");
-        assert!(!solid.is_inventory_only_item(), "{solid:?} must be placeable");
+        assert!(
+            !solid.is_cross_billboard(),
+            "{solid:?} must not be cross billboard"
+        );
+        assert!(
+            !solid.is_inventory_only_item(),
+            "{solid:?} must be placeable"
+        );
     }
 }
 

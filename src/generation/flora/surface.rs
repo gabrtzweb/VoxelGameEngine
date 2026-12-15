@@ -276,7 +276,13 @@ pub(super) fn select_surface_flora_column(
                 } else {
                     Voxel::FlowerPinkTulip
                 };
-                return Some((SurfaceFloraDecision::Cross { bot: vox, top: None }, h));
+                return Some((
+                    SurfaceFloraDecision::Cross {
+                        bot: vox,
+                        top: None,
+                    },
+                    h,
+                ));
             } else if roll < 0.070 && grass_patch > 0.34 && ground.is_fertile_soil() {
                 if (h >> 12).is_multiple_of(3) {
                     return Some((SurfaceFloraDecision::FlatPad(Voxel::FlowerClover), h));

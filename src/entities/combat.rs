@@ -4,9 +4,7 @@ use crate::{
     core::{ControlSettings, InputAction},
     gameplay::{SelectedVoxel, SpawnItemDropEvent},
     menu::{MenuState, journal::JournalProgress},
-    player::{
-        GameMode, InspectorInteraction, Player, PlayerCamera, hotbar::Hotbar,
-    },
+    player::{GameMode, InspectorInteraction, Player, PlayerCamera, hotbar::Hotbar},
     world::{Voxel, VoxelWorld, WorldSession},
 };
 
@@ -58,7 +56,11 @@ fn spawn_mob_hit_particles(
         let ry = 1.6 + next_f() * 3.4;
         let rz = (next_f() - 0.5) * 3.8;
         let vel = Vec3::new(rx, ry, rz) + hit_dir * (1.2 + next_f() * 1.4);
-        let life = if is_spark { 0.24 } else { 0.45 + next_f() * 0.30 };
+        let life = if is_spark {
+            0.24
+        } else {
+            0.45 + next_f() * 0.30
+        };
         let mat = if is_spark {
             shared.spark_mat.clone()
         } else if i % 2 == 0 {
@@ -206,9 +208,9 @@ fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
         Some(Voxel::ToolFlintAxe) => (14.0, 3.4),
         Some(Voxel::ToolFlintKnife) => (11.5, 3.1),
         Some(Voxel::ToolFlintHammer) => (12.0, 3.3),
-        Some(Voxel::ToolFlintPickaxe) | Some(Voxel::ToolFlintShovel) | Some(Voxel::ToolFlintHoe) => {
-            (8.5, 3.3)
-        }
+        Some(Voxel::ToolFlintPickaxe)
+        | Some(Voxel::ToolFlintShovel)
+        | Some(Voxel::ToolFlintHoe) => (8.5, 3.3),
         _ => (5.0, 3.1),
     }
 }
@@ -244,8 +246,11 @@ pub fn handle_player_mob_interaction(
         return;
     }
 
-    let attack_pressed =
-        controls.is_action_just_pressed(InputAction::PrimaryAction, &keyboard_input, &mouse_buttons);
+    let attack_pressed = controls.is_action_just_pressed(
+        InputAction::PrimaryAction,
+        &keyboard_input,
+        &mouse_buttons,
+    );
     let interact_pressed = controls.is_action_just_pressed(
         InputAction::SecondaryAction,
         &keyboard_input,

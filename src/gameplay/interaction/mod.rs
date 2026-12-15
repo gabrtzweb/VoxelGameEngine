@@ -2,8 +2,8 @@ pub mod edit;
 pub mod world_ops;
 
 use edit::*;
-pub use world_ops::{place_block, place_voxel, remove_block, remove_voxel};
 use world_ops::remove_block_detailed;
+pub use world_ops::{place_block, place_voxel, remove_block, remove_voxel};
 
 use bevy::prelude::*;
 
@@ -11,15 +11,9 @@ use super::targeting::{CurrentTarget, TargetingSet};
 use crate::{
     menu::MenuState,
     player::{GameMode, InspectorInteraction, hotbar::Hotbar},
-    simulation::{
-        fluid::FluidUpdateQueue,
-        lighting::VoxelLightRegistry,
-    },
-    world::{
-        ChunkStreamingQueues, Voxel, VoxelWorld, WorldModificationStore,
-    },
+    simulation::{fluid::FluidUpdateQueue, lighting::VoxelLightRegistry},
+    world::{ChunkStreamingQueues, Voxel, VoxelWorld, WorldModificationStore},
 };
-
 
 pub(super) const HOLD_DELAY: f32 = 0.25;
 pub(super) const REPEAT_INTERVAL: f32 = 0.16;
@@ -193,4 +187,3 @@ pub(super) fn pick_targeted_voxel(
 
     info!("Selected voxel: {}", pick_voxel.label());
 }
-

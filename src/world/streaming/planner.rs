@@ -81,21 +81,24 @@ pub fn plan_chunk_streaming(
             });
         }
         if !queues.lod_load.is_empty() {
-            queues.lod_load.make_contiguous().sort_by_key(|(coord, lod)| {
-                let half_ext = (lod.chunk_extent() as f32 - 1.0) * 0.5;
-                let col_f = Vec2::new(coord.x as f32 + half_ext, coord.y as f32 + half_ext);
-                let center_f = Vec2::new(center_2d.x as f32, center_2d.y as f32);
-                let delta = col_f - center_f;
-                let dist = delta.length();
-                let weight = if dist <= 1.5 || current_fwd == Vec2::ZERO {
-                    1.0
-                } else {
-                    let dir = delta.normalize_or_zero();
-                    let dot = dir.dot(current_fwd);
-                    (1.0 - 0.6 * dot).max(0.2)
-                };
-                (dist * weight * 1000.0) as i64
-            });
+            queues
+                .lod_load
+                .make_contiguous()
+                .sort_by_key(|(coord, lod)| {
+                    let half_ext = (lod.chunk_extent() as f32 - 1.0) * 0.5;
+                    let col_f = Vec2::new(coord.x as f32 + half_ext, coord.y as f32 + half_ext);
+                    let center_f = Vec2::new(center_2d.x as f32, center_2d.y as f32);
+                    let delta = col_f - center_f;
+                    let dist = delta.length();
+                    let weight = if dist <= 1.5 || current_fwd == Vec2::ZERO {
+                        1.0
+                    } else {
+                        let dir = delta.normalize_or_zero();
+                        let dot = dir.dot(current_fwd);
+                        (1.0 - 0.6 * dot).max(0.2)
+                    };
+                    (dist * weight * 1000.0) as i64
+                });
         }
         return;
     }
@@ -194,7 +197,9 @@ pub fn plan_chunk_streaming(
     queues.load.extend(scratch.chunks_to_load.iter().copied());
 
     queues.unload.clear();
-    queues.unload.extend(scratch.chunks_to_unload.iter().copied());
+    queues
+        .unload
+        .extend(scratch.chunks_to_unload.iter().copied());
 
     // Dynamic Hierarchical Horizon LOD Column Planning:
     // - Lod1: 1x1m crisp blocks (1x1 chunk) covering near horizon + unmeshed real columns
@@ -205,9 +210,11 @@ pub fn plan_chunk_streaming(
 
     scratch.active_meshing_cols.clear();
     if settings.lod_render_distance > 0 {
-        scratch
-            .active_meshing_cols
-            .extend(meshing_tasks.iter().map(|t| IVec2::new(t.coordinate.x, t.coordinate.z)));
+        scratch.active_meshing_cols.extend(
+            meshing_tasks
+                .iter()
+                .map(|t| IVec2::new(t.coordinate.x, t.coordinate.z)),
+        );
     }
     let active_meshing_cols = &scratch.active_meshing_cols;
 
@@ -350,9 +357,9 @@ pub fn plan_chunk_streaming(
                     Some(&queues),
                     Some(active_meshing_cols),
                 );
-                let covered_by_new_lod = desired_lod
-                    .get(&sub)
-                    .is_some_and(|&d_lod| d_lod != current_lod && lod_registry.get_lod(&sub) == Some(d_lod));
+                let covered_by_new_lod = desired_lod.get(&sub).is_some_and(|&d_lod| {
+                    d_lod != current_lod && lod_registry.get_lod(&sub) == Some(d_lod)
+                });
                 if !covered_by_real && !covered_by_new_lod {
                     all_covered = false;
                 }
@@ -365,7 +372,9 @@ pub fn plan_chunk_streaming(
     }
 
     queues.lod_unload.clear();
-    queues.lod_unload.extend(scratch.lod_to_unload.iter().copied());
+    queues
+        .lod_unload
+        .extend(scratch.lod_to_unload.iter().copied());
 
     // LOD columns to load
     scratch.active_lod.clear();

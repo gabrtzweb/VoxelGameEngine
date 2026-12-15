@@ -172,9 +172,9 @@ pub fn update_shooting_stars(
     let is_night = env_state
         .as_ref()
         .is_some_and(|e| matches!(DayPhase::from_time(e.time_of_day), DayPhase::Night));
-    let is_clear = weather
-        .as_ref()
-        .is_none_or(|w| w.rain_intensity < 0.25 && w.snow_intensity < 0.25 && w.thunder_intensity < 0.2);
+    let is_clear = weather.as_ref().is_none_or(|w| {
+        w.rain_intensity < 0.25 && w.snow_intensity < 0.25 && w.thunder_intensity < 0.2
+    });
 
     if is_night && is_clear && !status.is_underground && !status.is_camera_in_water {
         pool.spawn_cooldown -= dt;
@@ -182,11 +182,13 @@ pub fn update_shooting_stars(
             pool.spawn_cooldown = 4.5 + pool.next_f32() * 7.5;
             let az = pool.next_f32() * TAU;
             let elev = 0.30 + pool.next_f32() * 0.55;
-            let dir = Vec3::new(az.cos() * elev.cos(), elev.sin(), az.sin() * elev.cos()).normalize();
+            let dir =
+                Vec3::new(az.cos() * elev.cos(), elev.sin(), az.sin() * elev.cos()).normalize();
             let tangent = dir.cross(Vec3::Y).normalize_or(Vec3::X);
             let down_tan = tangent.cross(dir).normalize_or(Vec3::NEG_Y);
             let angle = (pool.next_f32() - 0.5) * 1.4;
-            let vel_dir = (tangent * angle.cos() + down_tan * (0.45 + angle.sin().abs() * 0.45)).normalize();
+            let vel_dir =
+                (tangent * angle.cos() + down_tan * (0.45 + angle.sin().abs() * 0.45)).normalize();
             let variant = pool.next_u32() as usize % SHOOTING_STAR_VARIANTS;
             let length = 14.0 + pool.next_f32() * 10.0;
             let width = 1.6 + pool.next_f32() * 0.8;
@@ -282,4 +284,3 @@ pub fn update_shooting_stars(
         },
     );
 }
-

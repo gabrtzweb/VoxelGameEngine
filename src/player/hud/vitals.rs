@@ -3,17 +3,12 @@ use std::f32::consts::TAU;
 
 use bevy::prelude::*;
 
-use crate::{
-    core::Localization,
-    menu::MenuState,
-    world::WorldSession,
-};
+use crate::{core::Localization, menu::MenuState, world::WorldSession};
 
 use super::super::{
-    GameMode, PLAYER_EYE_HEIGHT, Player, PlayerEnvironmentStatus,
-    PlayerInventory, PlayerMotion, SelectedSubrace, WorldSpawnPoint, controller::PlayerCamera,
+    GameMode, PLAYER_EYE_HEIGHT, Player, PlayerEnvironmentStatus, PlayerInventory, PlayerMotion,
+    SelectedSubrace, WorldSpawnPoint, controller::PlayerCamera,
 };
-
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn sync_vitals_with_subrace_and_movement(
@@ -400,10 +395,10 @@ pub(super) fn update_player_temperature(
             .attributes();
         let cold_resist = (attrs.cold_resistance
             + food_buffs.as_ref().map_or(0.0, |b| b.cold_resist_bonus()))
-            .clamp(0.0, 0.90);
+        .clamp(0.0, 0.90);
         let heat_resist = (attrs.heat_resistance
             + food_buffs.as_ref().map_or(0.0, |b| b.heat_resist_bonus()))
-            .clamp(0.0, 0.90);
+        .clamp(0.0, 0.90);
         if target < 50.0 {
             let cold_delta = 50.0 - target;
             target = 50.0 - cold_delta * (1.0 - cold_resist);
@@ -429,7 +424,13 @@ pub(super) fn sync_hud_portrait_3d(
     menu_state: Option<Res<State<MenuState>>>,
     mut last_menu: Local<Option<MenuState>>,
     mut initialized: Local<bool>,
-    mut cached_head: Local<Option<(super::super::CharacterRace, super::super::HairStyle, super::super::BeardStyle)>>,
+    mut cached_head: Local<
+        Option<(
+            super::super::CharacterRace,
+            super::super::HairStyle,
+            super::super::BeardStyle,
+        )>,
+    >,
     mut cached_torso: Local<Option<(super::super::CharacterRace, super::super::CharacterGender)>>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -451,14 +452,19 @@ pub(super) fn sync_hud_portrait_3d(
         let rig_race = subrace.rig_race();
 
         if let Some(mut img) = images.get_mut(&portrait.skin_tex) {
-            img.data = Some(super::super::appearance::compose_character_skin_bytes(&app, subrace));
+            img.data = Some(super::super::appearance::compose_character_skin_bytes(
+                &app, subrace,
+            ));
         }
 
         let head_key = (rig_race, app.hair_style, app.beard_style);
         if *cached_head != Some(head_key) {
             *cached_head = Some(head_key);
-            let next_head =
-                meshes.add(super::super::model::build_head_mesh(rig_race, app.hair_style, app.beard_style));
+            let next_head = meshes.add(super::super::model::build_head_mesh(
+                rig_race,
+                app.hair_style,
+                app.beard_style,
+            ));
             let mut old_handles = Vec::new();
             for mut mesh3d in &mut head_q {
                 old_handles.push(mesh3d.0.id());
@@ -474,7 +480,8 @@ pub(super) fn sync_hud_portrait_3d(
         let torso_key = (rig_race, app.gender);
         if *cached_torso != Some(torso_key) {
             *cached_torso = Some(torso_key);
-            let next_torso = meshes.add(super::super::model::build_torso_mesh(rig_race, app.gender));
+            let next_torso =
+                meshes.add(super::super::model::build_torso_mesh(rig_race, app.gender));
             let mut old_handles = Vec::new();
             for mut mesh3d in &mut torso_q {
                 old_handles.push(mesh3d.0.id());
@@ -501,4 +508,3 @@ pub(super) fn sync_hud_portrait_3d(
         }
     }
 }
-

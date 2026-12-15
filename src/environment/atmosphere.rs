@@ -118,14 +118,14 @@ pub fn update_atmosphere(
     let cam_y = camera_transform.translation().y;
     let deep_subterranean_factor = ((-cam_y) / 48.0).clamp(0.0, 1.0);
 
-    if let Some(fluid) = camera_fluid && !is_underwater {
+    if let Some(fluid) = camera_fluid
+        && !is_underwater
+    {
         // Bespoke submersion visuals for non-water liquids (Lava, Magma, Molten, Acid, Tar, Blood, Sludge, Ooze)
         let (fog_rgb, amb_rgb, amb_bright) = match fluid {
             crate::world::Voxel::LiquidLava
             | crate::world::Voxel::LiquidCoreMagma
-            | crate::world::Voxel::LiquidMolten => {
-                ((0.88, 0.24, 0.02), (1.0, 0.45, 0.12), 1_400.0)
-            }
+            | crate::world::Voxel::LiquidMolten => ((0.88, 0.24, 0.02), (1.0, 0.45, 0.12), 1_400.0),
             crate::world::Voxel::LiquidAcid => ((0.18, 0.68, 0.08), (0.35, 0.95, 0.22), 720.0),
             crate::world::Voxel::LiquidTar => ((0.03, 0.008, 0.06), (0.14, 0.06, 0.22), 65.0),
             crate::world::Voxel::LiquidBlood => ((0.36, 0.02, 0.03), (0.55, 0.08, 0.08), 160.0),
@@ -261,13 +261,14 @@ pub fn update_atmosphere(
 
         // Full-scene instantaneous flash during lightning strikes
         if let Some(ref l) = lightning
-            && l.flash_intensity > 0.01 {
-                let flash_col = Color::srgb(0.92, 0.95, 1.0);
-                computed_sky = flash_col;
-                computed_ambient = flash_col;
-                computed_brightness += l.flash_intensity * 8000.0;
-                computed_exposure += l.flash_intensity * 3.0;
-            }
+            && l.flash_intensity > 0.01
+        {
+            let flash_col = Color::srgb(0.92, 0.95, 1.0);
+            computed_sky = flash_col;
+            computed_ambient = flash_col;
+            computed_brightness += l.flash_intensity * 8000.0;
+            computed_exposure += l.flash_intensity * 3.0;
+        }
 
         // Subterranean Lighting & Atmosphere:
         // Decouple caves from surface sun/moon cycle. Deep underground, caves maintain
@@ -347,7 +348,9 @@ pub fn update_atmosphere(
         if atm_fog_enabled && underground_factor < 0.85 {
             let cur_biome = env_status
                 .as_ref()
-                .map_or(crate::generation::BiomeType::Grasslands, |s| s.current_biome);
+                .map_or(crate::generation::BiomeType::Grasslands, |s| {
+                    s.current_biome
+                });
             let (target_tint, target_strength, target_density) =
                 biome_atmosphere_fog_profile(cur_biome);
             let blend_t = if !biome_fog.initialized {
@@ -358,14 +361,19 @@ pub fn update_atmosphere(
                 1.0 - (-0.55 * time.delta_secs()).exp()
             };
             biome_fog.color_tint = lerp_linear_rgba(biome_fog.color_tint, target_tint, blend_t);
-            biome_fog.tint_strength =
-                lerp_f32(biome_fog.tint_strength, target_strength, blend_t);
+            biome_fog.tint_strength = lerp_f32(biome_fog.tint_strength, target_strength, blend_t);
             biome_fog.density_mult = lerp_f32(biome_fog.density_mult, target_density, blend_t);
 
-            let daylight_weight = sky_palette.as_ref().map_or(1.0, |sp| 0.25 + 0.75 * sp.sun_factor);
+            let daylight_weight = sky_palette
+                .as_ref()
+                .map_or(1.0, |sp| 0.25 + 0.75 * sp.sun_factor);
             let effective_tint =
                 biome_fog.tint_strength * daylight_weight * (1.0 - underground_factor);
-            fog_lin = lerp_linear_rgba(fog_lin, biome_fog.color_tint, effective_tint.clamp(0.0, 0.65));
+            fog_lin = lerp_linear_rgba(
+                fog_lin,
+                biome_fog.color_tint,
+                effective_tint.clamp(0.0, 0.65),
+            );
         }
         computed_fog = Color::LinearRgba(fog_lin);
 
@@ -426,7 +434,9 @@ pub fn sync_fog_distance(
     let is_underwater = camera_fluid.is_some_and(crate::world::Voxel::is_water);
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
 
-    if let Some(fluid) = camera_fluid && !is_underwater {
+    if let Some(fluid) = camera_fluid
+        && !is_underwater
+    {
         let (start, end) = match fluid {
             crate::world::Voxel::LiquidLava
             | crate::world::Voxel::LiquidCoreMagma
@@ -480,9 +490,9 @@ pub fn sync_fog_distance(
     let render_radius = total_chunks as f32 * chunk_world_size;
 
     // Smooth per-biome atmospheric fog density multiplier (~3-4s glide across biome borders)
-    let target_biome_density = env_status.as_ref().map_or(0.95, |s| {
-        biome_atmosphere_fog_profile(s.current_biome).2
-    });
+    let target_biome_density = env_status
+        .as_ref()
+        .map_or(0.95, |s| biome_atmosphere_fog_profile(s.current_biome).2);
     if *smoothed_density_mult <= 0.001 {
         *smoothed_density_mult = target_biome_density;
     } else {

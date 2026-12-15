@@ -114,8 +114,7 @@ pub(super) fn toggle_free_cam(
         let horiz_forward = Quat::from_rotation_y(cam_ctrl.yaw) * Vec3::NEG_Z;
         cam_transform.translation = eye_pos - horiz_forward * 3.8 + Vec3::Y * 1.1;
         cam_ctrl.pitch = -0.22;
-        cam_transform.rotation =
-            Quat::from_euler(EulerRot::YXZ, cam_ctrl.yaw, cam_ctrl.pitch, 0.0);
+        cam_transform.rotation = Quat::from_euler(EulerRot::YXZ, cam_ctrl.yaw, cam_ctrl.pitch, 0.0);
     } else {
         cam_transform.translation = player_transform.translation + Vec3::Y * PLAYER_EYE_HEIGHT;
     }
@@ -131,5 +130,8 @@ pub(super) fn toggle_free_cam(
         toast_state.show_message(msg);
     }
 
-    info!("Free Cam: {}", if free_cam.0 { "enabled" } else { "disabled" });
+    info!(
+        "Free Cam: {}",
+        if free_cam.0 { "enabled" } else { "disabled" }
+    );
 }

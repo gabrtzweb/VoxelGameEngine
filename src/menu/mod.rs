@@ -77,11 +77,9 @@ impl MenuState {
                     MenuPauseMode::SystemOnly | MenuPauseMode::AllMenus
                 )
             }
-            Self::Inventory
-            | Self::Skills
-            | Self::Quests
-            | Self::WorldMap
-            | Self::Journal => matches!(pause_mode, MenuPauseMode::AllMenus),
+            Self::Inventory | Self::Skills | Self::Quests | Self::WorldMap | Self::Journal => {
+                matches!(pause_mode, MenuPauseMode::AllMenus)
+            }
         }
     }
 
@@ -865,7 +863,8 @@ fn apply_startup_fullscreen_mode(
         return;
     };
     if let Ok(mut window) = window_q.single_mut() {
-        window.mode = screen_mode.to_window_mode_with_resolution(cfg.fullscreen_resolution, Some(monitor));
+        window.mode =
+            screen_mode.to_window_mode_with_resolution(cfg.fullscreen_resolution, Some(monitor));
         *applied = true;
     }
 }
@@ -891,7 +890,10 @@ fn manage_fullscreen_unfocus_minimize(
     *was_focused = focused;
 }
 
-fn sync_camera_fov(settings: Res<crate::core::LocalConfig>, camera_projection: CameraProjectionQuery) {
+fn sync_camera_fov(
+    settings: Res<crate::core::LocalConfig>,
+    camera_projection: CameraProjectionQuery,
+) {
     if !settings.is_changed() {
         return;
     }

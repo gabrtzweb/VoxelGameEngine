@@ -7,7 +7,14 @@ use crate::{
 };
 
 /// Stamps natural all-bark buttress roots around the base of a mature trunk using Stairs & Slabs.
-pub(super) fn stamp_buttress_roots(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, bark: Voxel, h: u32) {
+pub(super) fn stamp_buttress_roots(
+    w: &mut ChunkWriter,
+    rx: i32,
+    ry: i32,
+    rz: i32,
+    bark: Voxel,
+    h: u32,
+) {
     const ROOTS: [(i32, i32, u8); 4] = [(-1, 0, 0), (1, 0, 1), (0, -1, 2), (0, 1, 3)];
     for (i, &(dx, dz, orient)) in ROOTS.iter().enumerate() {
         let r = (h >> (6 + i * 2)) & 3;
@@ -214,7 +221,11 @@ where
                 col.biome,
                 BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
             );
-            let max_water_depth = if col.biome == BiomeType::Mudflats { 1 } else { 3 };
+            let max_water_depth = if col.biome == BiomeType::Mudflats {
+                1
+            } else {
+                3
+            };
             let water_depth = col.water_level.map(|wl| (wl - root_y).max(0)).unwrap_or(0);
             let blocked_by_water = match col.water_level {
                 Some(wl) if root_y <= wl => !(in_swamp_water && water_depth <= max_water_depth),
@@ -244,7 +255,7 @@ where
             // Keep central spawn plains island open & uncluttered (~1/3 tree density)
             if root_x * root_x + root_z * root_z < 90 * 90
                 && col.biome == BiomeType::Grasslands
-                && (h >> 22) % 3 != 0
+                && !(h >> 22).is_multiple_of(3)
             {
                 continue;
             }
@@ -364,7 +375,14 @@ pub(super) fn stamp_medium_slab_trunk(
             );
         }
         for dy in (stair_y + 1)..side_h {
-            w.set_log_shaped(rx + dx, ry + dy, rz + dz, bark, BlockShape::Slab, slab_orient);
+            w.set_log_shaped(
+                rx + dx,
+                ry + dy,
+                rz + dz,
+                bark,
+                BlockShape::Slab,
+                slab_orient,
+            );
         }
 
         // Flared outer root toe at distance 2 (low bottom slab or inward-facing stair)
@@ -393,7 +411,17 @@ pub(super) fn stamp_mid_trunk_boughs(
     h: u32,
 ) {
     stamp_horizontal_branch(w, rx, mid_y, rz, bx, 0, 2, log);
-    stamp_leaf_cloud(w, rx + bx * 2, mid_y + 1, rz, 2.5, 1.6, 2.5, leaves, h ^ 0x3A3);
+    stamp_leaf_cloud(
+        w,
+        rx + bx * 2,
+        mid_y + 1,
+        rz,
+        2.5,
+        1.6,
+        2.5,
+        leaves,
+        h ^ 0x3A3,
+    );
     if ((h >> 17) & 1) == 0 {
         stamp_horizontal_branch(w, rx, mid_y - 1, rz, 0, -bz, 2, log);
         stamp_leaf_cloud(w, rx, mid_y, rz - bz * 2, 2.4, 1.5, 2.4, leaves, h ^ 0x7B7);
@@ -489,7 +517,17 @@ pub(super) fn stamp_tree(
                 let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
                 stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 2, Voxel::OakLog);
                 stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, bz, 2, Voxel::OakLog);
-                stamp_leaf_cloud(w, rx, ry + height + 1, rz, 3.2, 2.3, 3.2, Voxel::OakLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + height + 1,
+                    rz,
+                    3.2,
+                    2.3,
+                    3.2,
+                    Voxel::OakLeaves,
+                    h,
+                );
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 2,
@@ -520,7 +558,17 @@ pub(super) fn stamp_tree(
                 let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
                 stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 3, Voxel::OakLog);
                 stamp_horizontal_branch(w, rx, ry + height - 3, rz, 0, bz, 3, Voxel::OakLog);
-                stamp_leaf_cloud(w, rx, ry + height + 1, rz, 3.9, 2.6, 3.9, Voxel::OakLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + height + 1,
+                    rz,
+                    3.9,
+                    2.6,
+                    3.9,
+                    Voxel::OakLeaves,
+                    h,
+                );
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 2,
@@ -615,7 +663,17 @@ pub(super) fn stamp_tree(
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, ry + height - 2, rz, 0, bz, 1, Voxel::BirchLog);
             let cr = 2.6;
-            stamp_leaf_cloud(w, rx, ry + height - 1, rz, cr, 2.4, cr, Voxel::BirchLeaves, h);
+            stamp_leaf_cloud(
+                w,
+                rx,
+                ry + height - 1,
+                rz,
+                cr,
+                2.4,
+                cr,
+                Voxel::BirchLeaves,
+                h,
+            );
             stamp_leaf_cloud(
                 w,
                 rx,
@@ -1044,7 +1102,17 @@ pub(super) fn stamp_tree(
                 stamp_horizontal_branch(w, rx + 1, ry + th - 2, rz, 1, 0, 3, Voxel::MahoganyLog);
                 stamp_horizontal_branch(w, rx, ry + th - 3, rz + 1, -1, 0, 3, Voxel::MahoganyLog);
                 stamp_horizontal_branch(w, rx, ry + th - 2, rz + 1, 0, 1, 3, Voxel::MahoganyLog);
-                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 5.0, 2.8, 5.0, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + th + 1,
+                    rz,
+                    5.0,
+                    2.8,
+                    5.0,
+                    Voxel::MahoganyLeaves,
+                    h,
+                );
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 3,
@@ -1107,7 +1175,17 @@ pub(super) fn stamp_tree(
                     bz,
                     h,
                 );
-                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 4.2, 2.4, 4.2, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + th + 1,
+                    rz,
+                    4.2,
+                    2.4,
+                    4.2,
+                    Voxel::MahoganyLeaves,
+                    h,
+                );
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 2,
@@ -1131,7 +1209,17 @@ pub(super) fn stamp_tree(
                 }
                 stamp_horizontal_branch(w, rx, ry + th - 2, rz, bx, 0, 2, Voxel::MahoganyLog);
                 stamp_horizontal_branch(w, rx, ry + th - 3, rz, 0, bz, 2, Voxel::MahoganyLog);
-                stamp_leaf_cloud(w, rx, ry + th + 1, rz, 3.8, 2.2, 3.8, Voxel::MahoganyLeaves, h);
+                stamp_leaf_cloud(
+                    w,
+                    rx,
+                    ry + th + 1,
+                    rz,
+                    3.8,
+                    2.2,
+                    3.8,
+                    Voxel::MahoganyLeaves,
+                    h,
+                );
                 stamp_leaf_cloud(
                     w,
                     rx + bx * 2,
@@ -1231,15 +1319,15 @@ pub(super) fn stamp_tree(
                 };
                 // Plunge root leg 2 blocks below ry so it anchors deep in underwater mud
                 for root_y in (ry - 2)..(ry + cage_h) {
-                    w.set_log(rx + dx * outer_r, root_y, rz + dz * outer_r, Voxel::MangroveRoots);
-                }
-                if outer_r == 2 {
                     w.set_log(
-                        rx + dx,
-                        ry + cage_h - 1,
-                        rz + dz,
+                        rx + dx * outer_r,
+                        root_y,
+                        rz + dz * outer_r,
                         Voxel::MangroveRoots,
                     );
+                }
+                if outer_r == 2 {
+                    w.set_log(rx + dx, ry + cage_h - 1, rz + dz, Voxel::MangroveRoots);
                 }
                 w.set_log_shaped(
                     rx + dx,
@@ -1282,7 +1370,17 @@ pub(super) fn stamp_tree(
             let bz = if ((h >> 11) & 1) == 0 { 1 } else { -1 };
             stamp_horizontal_branch(w, rx, top_y - 2, rz, bx, 0, 2, Voxel::MangroveLog);
             stamp_horizontal_branch(w, rx, top_y - 3, rz, 0, bz, 2, Voxel::MangroveLog);
-            stamp_leaf_cloud(w, rx, top_y + 1, rz, 4.0, 2.3, 4.0, Voxel::MangroveLeaves, h);
+            stamp_leaf_cloud(
+                w,
+                rx,
+                top_y + 1,
+                rz,
+                4.0,
+                2.3,
+                4.0,
+                Voxel::MangroveLeaves,
+                h,
+            );
             stamp_leaf_cloud(
                 w,
                 rx + bx * 2,
@@ -1354,8 +1452,28 @@ pub(super) fn stamp_tree(
                 h ^ 0x7777,
             );
             // Dangling Mirkwood moss & vines beneath canopy edges
-            stamp_hanging_vines(w, rx, ry + height - 2, rz, 4, Voxel::VegeHangingMoss, 7, 4, h);
-            stamp_hanging_vines(w, rx, ry + height - 2, rz, 5, Voxel::VegeVines, 10, 3, h ^ 0x99);
+            stamp_hanging_vines(
+                w,
+                rx,
+                ry + height - 2,
+                rz,
+                4,
+                Voxel::VegeHangingMoss,
+                7,
+                4,
+                h,
+            );
+            stamp_hanging_vines(
+                w,
+                rx,
+                ry + height - 2,
+                rz,
+                5,
+                Voxel::VegeVines,
+                10,
+                3,
+                h ^ 0x99,
+            );
             if is_giant {
                 stamp_mid_trunk_boughs(
                     w,
@@ -1566,4 +1684,3 @@ pub(super) fn stamp_conifer(
         }
     }
 }
-

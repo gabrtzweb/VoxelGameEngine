@@ -2,11 +2,7 @@ use super::*;
 use std::sync::Arc;
 
 use bevy::{
-    ecs::system::SystemParam,
-    picking::hover::Hovered,
-    prelude::*,
-    ui::Pressed,
-    ui_widgets::Button,
+    ecs::system::SystemParam, picking::hover::Hovered, prelude::*, ui::Pressed, ui_widgets::Button,
 };
 
 use crate::{
@@ -22,11 +18,8 @@ use crate::{
 
 use super::super::{
     MenuReturnTarget, MenuState, ThemedButton,
-    theme::{
-        DarkFantasyUiKit, FantasyButtonStyle, palette,
-    },
+    theme::{DarkFantasyUiKit, FantasyButtonStyle, palette},
 };
-
 
 pub(super) fn handle_main_menu_splash_inputs(
     time: Res<Time>,
@@ -99,9 +92,7 @@ pub(super) fn handle_main_menu_splash_inputs(
         return;
     }
 
-    let key_pressed = keyboard
-        .get_just_pressed()
-        .any(|k| *k != KeyCode::Escape);
+    let key_pressed = keyboard.get_just_pressed().any(|k| *k != KeyCode::Escape);
     let mouse_pressed = mouse.get_just_pressed().next().is_some();
 
     if key_pressed || mouse_pressed {
@@ -114,8 +105,10 @@ pub(super) fn handle_main_menu_splash_inputs(
 pub(super) struct WorldLaunchParams<'w, 's> {
     pub(super) terrain_generator: Option<ResMut<'w, TerrainGenerator>>,
     pub(super) world_spawn: Option<ResMut<'w, WorldSpawnPoint>>,
-    pub(super) player_q: Query<'w, 's, (&'static mut Transform, &'static mut PlayerMotion), With<Player>>,
-    pub(super) camera_q: Query<'w, 's, &'static mut Transform, (With<PlayerCamera>, Without<Player>)>,
+    pub(super) player_q:
+        Query<'w, 's, (&'static mut Transform, &'static mut PlayerMotion), With<Player>>,
+    pub(super) camera_q:
+        Query<'w, 's, &'static mut Transform, (With<PlayerCamera>, Without<Player>)>,
     pub(super) world_session: Option<ResMut<'w, WorldSession>>,
     pub(super) game_mode: Option<ResMut<'w, crate::player::GameMode>>,
 }
@@ -129,7 +122,14 @@ pub(super) fn handle_main_menu_action_buttons(
     mut launch: WorldLaunchParams,
     mut next_state: ResMut<NextState<MenuState>>,
     mut menu_return_target: ResMut<MenuReturnTarget>,
-    (mut roster, mut creator_mode, mut selected_subrace, mut selected_race, mut appearance, mut character_ready): (
+    (
+        mut roster,
+        mut creator_mode,
+        mut selected_subrace,
+        mut selected_race,
+        mut appearance,
+        mut character_ready,
+    ): (
         ResMut<crate::player::CharacterRoster>,
         ResMut<super::super::race_selection::CharacterCreatorMode>,
         Option<ResMut<SelectedSubrace>>,
@@ -195,8 +195,8 @@ pub(super) fn handle_main_menu_action_buttons(
                         terrain_gen.version = terrain_gen.version.wrapping_add(1);
 
                         let col = terrain_gen.sample_column(sx, sz);
-                        let sy = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
-                            * VOXEL_SIZE;
+                        let sy =
+                            (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32 * VOXEL_SIZE;
                         let spawn_pos =
                             Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
                         if let Some(ref mut ws) = launch.world_spawn {
@@ -558,4 +558,3 @@ pub(super) fn sync_main_menu_phase(
         };
     }
 }
-

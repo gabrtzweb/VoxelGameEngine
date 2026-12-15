@@ -337,8 +337,12 @@ pub fn update_ambient_fish(
         f.heading += (f.turn_rate + (f.age * 0.85 + f.phase).sin() * 0.28) * dt;
         let swim_dir = Vec3::new(f.heading.cos(), 0.0, f.heading.sin());
         let bob_y = (f.age * 2.2 + f.phase).sin() * 0.07 + f.vertical_vel + dive_bias;
-        let next_pos =
-            f.position + Vec3::new(swim_dir.x * f.speed * speed_mult, bob_y, swim_dir.z * f.speed * speed_mult) * dt;
+        let next_pos = f.position
+            + Vec3::new(
+                swim_dir.x * f.speed * speed_mult,
+                bob_y,
+                swim_dir.z * f.speed * speed_mult,
+            ) * dt;
 
         let next_iv = next_pos.floor().as_ivec3();
         let next_vox = world.get_voxel(next_iv);

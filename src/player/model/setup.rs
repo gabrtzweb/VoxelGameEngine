@@ -1,24 +1,17 @@
 use super::*;
 
-use bevy::{
-    light::NotShadowCaster,
-    prelude::*,
-};
+use bevy::{light::NotShadowCaster, prelude::*};
 
 use crate::{
-    gameplay::{
-        SelectedVoxel, VoxelItemMeshCache,
-    },
+    gameplay::{SelectedVoxel, VoxelItemMeshCache},
     meshing::{ChunkMaterial, OpaqueChunkMaterial},
 };
 
 use super::super::{
-    CharacterRace, CharacterSubrace, PLAYER_HEIGHT, SelectedRace, SelectedSubrace,
-    hotbar::Hotbar,
+    CharacterRace, CharacterSubrace, PLAYER_HEIGHT, SelectedRace, SelectedSubrace, hotbar::Hotbar,
 };
 
 pub(crate) const PIXEL_SCALE: f32 = PLAYER_HEIGHT / 32.0; // 0.05625m per pixel -> 32 pixels = 1.8m
-
 
 pub fn setup_player_model(
     mut commands: Commands,
@@ -34,7 +27,9 @@ pub fn setup_player_model(
     let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
     let skin_ramp = app.active_skin_ramp(subrace);
 
-    let skin_image = images.add(super::super::appearance::compose_character_skin_image(&app, subrace));
+    let skin_image = images.add(super::super::appearance::compose_character_skin_image(
+        &app, subrace,
+    ));
     let char_mat = materials.add(StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: Some(skin_image.clone()),
@@ -236,7 +231,13 @@ pub fn sync_player_race_materials(
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<super::super::CharacterAppearance>>,
     char_mat: Option<Res<super::super::PlayerCharacterMaterial>>,
-    mut cached_head: Local<Option<(CharacterRace, super::super::HairStyle, super::super::BeardStyle)>>,
+    mut cached_head: Local<
+        Option<(
+            CharacterRace,
+            super::super::HairStyle,
+            super::super::BeardStyle,
+        )>,
+    >,
     mut cached_torso: Local<Option<(CharacterRace, super::super::CharacterGender)>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -257,7 +258,9 @@ pub fn sync_player_race_materials(
 
     if let Some(cm) = char_mat {
         if let Some(mut img) = images.get_mut(&cm.image) {
-            img.data = Some(super::super::appearance::compose_character_skin_bytes(&app, subrace));
+            img.data = Some(super::super::appearance::compose_character_skin_bytes(
+                &app, subrace,
+            ));
         }
         if let Some(mut mat) = materials.get_mut(&cm.material) {
             mat.perceptual_roughness = app.active_skin_ramp(subrace).perceptual_roughness;
@@ -417,4 +420,3 @@ pub(super) fn sync_held_item_meshes(
         }
     }
 }
-

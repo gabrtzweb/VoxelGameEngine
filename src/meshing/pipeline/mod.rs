@@ -408,4 +408,3 @@ pub fn setup_chunk_material(
         texture_registry,
     });
 }
-

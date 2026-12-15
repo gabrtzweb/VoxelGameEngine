@@ -1,21 +1,16 @@
 pub mod scene;
 pub mod update;
 use scene::*;
-use update::*;
 use std::path::Path;
+use update::*;
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    player::{
-        GameMode, PlayerInventory,
-        hotbar::Hotbar,
-    },
+    player::{GameMode, PlayerInventory, hotbar::Hotbar},
     world::{BlockShape, Voxel, VoxelWorld, WorldSession},
 };
-
-
 
 pub(super) const DIORAMA_PATH: &str = "assets/scenes/menu_diorama.json";
 pub(super) const DIORAMA_VERSION: u32 = 3;
@@ -167,9 +162,11 @@ impl Plugin for MenuDioramaPlugin {
                     handle_diorama_editor_controls,
                 )
                     .chain()
-                    .run_if(|s: Option<Res<WorldSession>>, d: Res<MenuDioramaState>| {
-                        !s.is_some_and(|s| s.is_active) || d.loaded
-                    }),
+                    .run_if(
+                        |s: Option<Res<WorldSession>>, d: Res<MenuDioramaState>| {
+                            !s.is_some_and(|s| s.is_active) || d.loaded
+                        },
+                    ),
             );
     }
 }
@@ -276,7 +273,10 @@ pub(super) fn load_or_generate_diorama() -> MenuDioramaData {
     build_default_campfire_diorama()
 }
 
-pub(super) fn save_diorama_from_world(world: &VoxelWorld, data: &mut MenuDioramaData) -> Result<usize, String> {
+pub(super) fn save_diorama_from_world(
+    world: &VoxelWorld,
+    data: &mut MenuDioramaData,
+) -> Result<usize, String> {
     let mut blocks = Vec::with_capacity(16_384);
     let mut found_campfire: Option<[f32; 3]> = None;
 
@@ -339,5 +339,3 @@ pub(super) fn save_diorama_from_world(world: &VoxelWorld, data: &mut MenuDiorama
     std::fs::write(DIORAMA_PATH, json).map_err(|e| e.to_string())?;
     Ok(data.blocks.len())
 }
-
-

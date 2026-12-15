@@ -303,4 +303,3 @@ pub fn update_water_godrays_3d(
         },
     );
 }
-

@@ -214,7 +214,9 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::GemTopazRough => vec![(Voxel::DropGemTopaz, 1)],
 
         // Crystal Clusters & Solid Blocks -> Crystal Shards
-        Voxel::CrystalAmethystCluster => vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 1)],
+        Voxel::CrystalAmethystCluster => {
+            vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 1)]
+        }
         Voxel::CrystalAmethystGlinted | Voxel::CrystalAmethystBlock => {
             vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 2)]
         }
@@ -224,7 +226,9 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CrystalAquamarineGlinted | Voxel::CrystalAquamarineBlock => {
             vec![(Voxel::DropCrystalAquamarineShard, (next_rand() % 2) + 2)]
         }
-        Voxel::CrystalCitrineCluster => vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 1)],
+        Voxel::CrystalCitrineCluster => {
+            vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 1)]
+        }
         Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineBlock => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 2)]
         }
@@ -252,4 +256,3 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         _ => vec![(voxel, 1)],
     }
 }
-

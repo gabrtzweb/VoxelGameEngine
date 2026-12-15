@@ -384,11 +384,9 @@ pub fn build_voxel_texture_array_with_resolution(
                 // Multi-frame animated overlay (e.g. Onyx and Opal glimmering over host stone)
 
                 for variant in &mut variants {
-                    let base_frame = variant
-                        .frames
-                        .first()
-                        .cloned()
-                        .unwrap_or_else(|| solid_color_texture(fallback, target_res).frames[0].clone());
+                    let base_frame = variant.frames.first().cloned().unwrap_or_else(|| {
+                        solid_color_texture(fallback, target_res).frames[0].clone()
+                    });
 
                     variant.frames.clear();
 
@@ -728,7 +726,8 @@ pub fn build_voxel_texture_array_with_resolution(
         );
     }
 
-    for (voxel, prefix) in [(Voxel::ObsidianSpike, "speleothem_obsidian_spike")] {
+    {
+        let (voxel, prefix) = (Voxel::ObsidianSpike, "speleothem_obsidian_spike");
         let down_bottom = get_or_load_face(
             &format!("{}_down_bottom", prefix),
             None,
@@ -1106,10 +1105,11 @@ pub fn build_mask_texture_array() -> Image {
         for i in 0..MASK_VARIANTS_PER_CATEGORY {
             let path = format!("assets/textures/masks/{}{}.png", cat, i);
             if let Some(loaded) = try_load_image(&path, TEXTURE_RESOLUTION)
-                && let Some(frame) = loaded.frames.first() {
-                    raw_data.extend_from_slice(frame);
-                    continue;
-                }
+                && let Some(frame) = loaded.frames.first()
+            {
+                raw_data.extend_from_slice(frame);
+                continue;
+            }
             raw_data
                 .extend_from_slice(&[0u8; (TEXTURE_RESOLUTION * TEXTURE_RESOLUTION * 4) as usize]);
         }

@@ -2,15 +2,9 @@ use super::*;
 
 use bevy::prelude::*;
 
-use crate::{
-    core::Localization,
-    menu::MenuState,
-};
+use crate::{core::Localization, menu::MenuState};
 
-use super::super::{
-    GameMode, InspectorInteraction,
-};
-
+use super::super::{GameMode, InspectorInteraction};
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn update_survival_hud_ui(
@@ -21,10 +15,7 @@ pub(super) fn update_survival_hud_ui(
     inspector: Option<Res<InspectorInteraction>>,
     mut rings: ResMut<VitalRingTextures>,
     mut images: ResMut<Assets<Image>>,
-    mut root_q: Query<
-        &mut Visibility,
-        Or<(With<SurvivalHudRoot>, With<SurvivalStatusRightRoot>)>,
-    >,
+    mut root_q: Query<&mut Visibility, Or<(With<SurvivalHudRoot>, With<SurvivalStatusRightRoot>)>>,
     (mut hp_fill_q, mut mana_fill_q, mut stam_fill_q, mut oxy_cont_q): (
         Query<
             &mut Node,
@@ -298,7 +289,10 @@ pub(super) fn update_survival_hud_ui(
         }
     }
 
-    let hp_pair = (vitals.health.round() as u32, vitals.max_health.round() as u32);
+    let hp_pair = (
+        vitals.health.round() as u32,
+        vitals.max_health.round() as u32,
+    );
     if last_hud.0 != Some(hp_pair) {
         last_hud.0 = Some(hp_pair);
         let hp_str = format!("{} / {}", hp_pair.0, hp_pair.1);
@@ -320,7 +314,10 @@ pub(super) fn update_survival_hud_ui(
         }
     }
 
-    let stam_pair = (vitals.stamina.round() as u32, vitals.max_stamina.round() as u32);
+    let stam_pair = (
+        vitals.stamina.round() as u32,
+        vitals.max_stamina.round() as u32,
+    );
     if last_hud.2 != Some(stam_pair) {
         last_hud.2 = Some(stam_pair);
         let stam_str = format!("{} / {}", stam_pair.0, stam_pair.1);
@@ -347,10 +344,7 @@ pub(super) fn sync_survival_buffs_hud(
     loc: Option<Res<Localization>>,
     mut rested_badge_q: Query<&mut Node, With<HudRestedBadge>>,
     mut rested_text_q: Query<&mut Text, (With<HudRestedText>, Without<HudFoodBuffTimer>)>,
-    mut slot_q: Query<
-        (&HudFoodBuffSlot, &mut Node, &mut BorderColor),
-        Without<HudRestedBadge>,
-    >,
+    mut slot_q: Query<(&HudFoodBuffSlot, &mut Node, &mut BorderColor), Without<HudRestedBadge>>,
     mut icon_q: Query<(&HudFoodBuffIcon, &mut ImageNode)>,
     mut timer_q: Query<(&HudFoodBuffTimer, &mut Text), Without<HudRestedText>>,
     mut last_rested: Local<Option<(u32, crate::core::Locale)>>,
@@ -368,7 +362,9 @@ pub(super) fn sync_survival_buffs_hud(
         }
     }
     if rested_active {
-        let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+        let locale_key = loc
+            .as_ref()
+            .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
         let rested_secs = vitals.rested_timer.max(0.0).ceil() as u32;
         if *last_rested != Some((rested_secs, locale_key)) {
             *last_rested = Some((rested_secs, locale_key));
@@ -384,7 +380,10 @@ pub(super) fn sync_survival_buffs_hud(
         *last_rested = None;
     }
 
-    let active_slots = food_buffs.as_ref().map(|b| b.slots.as_slice()).unwrap_or(&[]);
+    let active_slots = food_buffs
+        .as_ref()
+        .map(|b| b.slots.as_slice())
+        .unwrap_or(&[]);
 
     for (slot_tag, mut node, mut border) in &mut slot_q {
         if let Some(active) = active_slots.get(slot_tag.0) {
@@ -392,9 +391,7 @@ pub(super) fn sync_survival_buffs_hud(
                 node.display = Display::Flex;
             }
             let border_color = match active.buff {
-                crate::gameplay::ConsumableBuff::Poisoned => {
-                    Color::srgba(0.90, 0.30, 0.28, 0.85)
-                }
+                crate::gameplay::ConsumableBuff::Poisoned => Color::srgba(0.90, 0.30, 0.28, 0.85),
                 _ => Color::srgba(0.90, 0.74, 0.36, 0.72),
             };
             let next_border = BorderColor::all(border_color);
@@ -478,7 +475,9 @@ pub(super) fn update_game_mode_toast(
     mut text_q: Query<(&mut Text, &mut TextColor), With<GameModeToastText>>,
 ) {
     let is_playing = world_session.as_ref().is_some_and(|s| s.is_active)
-        && menu_state.as_ref().is_some_and(|s| *s.get() == MenuState::None);
+        && menu_state
+            .as_ref()
+            .is_some_and(|s| *s.get() == MenuState::None);
 
     if let Some(custom) = state.pending_custom_message.take() {
         state.timer = TOAST_TOTAL_SECS;
@@ -548,7 +547,6 @@ pub(super) fn update_game_mode_toast(
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-#[allow(clippy::type_complexity)]
 pub(super) fn sync_survival_hud_scale(
     mut applied: Local<bool>,
     (mut root_q, mut right_root_q, mut portrait_q, mut portrait_inner_q, mut status_sq_q): (

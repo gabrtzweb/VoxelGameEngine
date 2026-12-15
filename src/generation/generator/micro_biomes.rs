@@ -72,7 +72,7 @@ pub fn sample_geothermal_spring(world_x: i32, world_z: i32, seed: u32) -> Geothe
                     norm_dist: norm,
                     terrace_offset: tier * 0.30 + geothermal_hills(sx as i32, sz as i32, seed),
                     pool_depth: 1.8 + (((h >> 24) & 0x0F) as f32 / 15.0) * 1.8,
-                    is_acid: ((h >> 28) % 5) == 0,
+                    is_acid: (h >> 28).is_multiple_of(5),
                     is_vent_core: norm < 0.25,
                 };
             }
@@ -89,11 +89,7 @@ pub fn sample_swamp_basin_offset(world_x: i32, world_z: i32, seed: u32) -> f32 {
     let wx = world_x as f32;
     let wz = world_z as f32;
     let macro_p = fractal_noise(wx, wz, 0.028, 3, 0.5, seed ^ 0x5A4F_1101);
-    let micro_p = crate::core::noise::gradient_noise_2d(
-        wx * 0.085,
-        wz * 0.085,
-        seed ^ 0x5A4F_2202,
-    );
+    let micro_p = crate::core::noise::gradient_noise_2d(wx * 0.085, wz * 0.085, seed ^ 0x5A4F_2202);
     macro_p * 2.6 + micro_p * 0.80 - 0.05
 }
 
@@ -103,11 +99,9 @@ pub fn sample_swamp_sludge_pool(world_x: i32, world_z: i32, seed: u32) -> f32 {
     const CELL: i32 = 38;
     let wx = world_x as f32;
     let wz = world_z as f32;
-    let warp_x = crate::core::noise::gradient_noise_2d(
-        wx * 0.06,
-        wz * 0.06,
-        seed.wrapping_add(0x510D_1111),
-    ) * 2.2;
+    let warp_x =
+        crate::core::noise::gradient_noise_2d(wx * 0.06, wz * 0.06, seed.wrapping_add(0x510D_1111))
+            * 2.2;
     let warp_z = crate::core::noise::gradient_noise_2d(
         wx * 0.06 + 31.0,
         wz * 0.06 + 31.0,
@@ -335,7 +329,11 @@ pub fn apply_volcanic_caldera_height(
             lava_f - caldera.depth * (1.0 - caldera.norm_dist * caldera.norm_dist * 0.68)
         } else {
             let t = ((caldera.norm_dist - 1.0) / 0.45).clamp(0.0, 1.0);
-            lerp(lava_f + 0.75, raw_height.max(lava_f + 0.75), t * t * (3.0 - 2.0 * t))
+            lerp(
+                lava_f + 0.75,
+                raw_height.max(lava_f + 0.75),
+                t * t * (3.0 - 2.0 * t),
+            )
         }
     } else {
         raw_height

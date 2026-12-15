@@ -29,13 +29,8 @@ pub(super) fn populate_marine_column(
     let orient = ((wx.wrapping_mul(31) ^ wz.wrapping_mul(17)) & 3).unsigned_abs() as u8;
 
     // Floating Lily Pads on shallow calm swamp / lake / oasis water
-    let is_swamp = matches!(
-        col.biome,
-        BiomeType::WillowMarsh | BiomeType::MangroveSwamp
-    );
-    if (col.is_lake
-        || is_swamp
-        || matches!(col.biome, BiomeType::Mudflats | BiomeType::Desert))
+    let is_swamp = matches!(col.biome, BiomeType::WillowMarsh | BiomeType::MangroveSwamp);
+    if (col.is_lake || is_swamp || matches!(col.biome, BiomeType::Mudflats | BiomeType::Desert))
         && depth <= 6
     {
         let lily_patch = patch_noise(wx, wz, 14.0, seed ^ 0x1117_FAD0);
@@ -512,7 +507,7 @@ pub(super) fn populate_marine_column(
     if sg_patch > sg_thresh && r < sg_chance {
         let can_be_tall = water_level - floor_y >= 2
             && (col.biome == BiomeType::WarmOcean || ground == Voxel::SeagrassSand)
-            && ((h >> 12) % 3 == 0);
+            && (h >> 12).is_multiple_of(3);
         if can_be_tall {
             set_voxel_in_chunk(
                 voxels,
@@ -559,4 +554,3 @@ pub(super) fn populate_marine_column(
         }
     }
 }
-

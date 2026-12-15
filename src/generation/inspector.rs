@@ -44,7 +44,9 @@ pub fn terrain_inspector_ui(
                     generator.version = generator.version.wrapping_add(1);
                 }
             });
-            ui.label("Tweak world parameters live and click 'Regenerate World' to reload all chunks.");
+            ui.label(
+                "Tweak world parameters live and click 'Regenerate World' to reload all chunks.",
+            );
             ui.separator();
 
             let mut world_changed = false;
@@ -54,7 +56,10 @@ pub fn terrain_inspector_ui(
                 .show(ui, |ui| {
                     if let Some(transform) = player_query.iter().next() {
                         let pos = transform.translation;
-                        ui.label(format!("Player Pos: ({:.1}, {:.1}, {:.1})", pos.x, pos.y, pos.z));
+                        ui.label(format!(
+                            "Player Pos: ({:.1}, {:.1}, {:.1})",
+                            pos.x, pos.y, pos.z
+                        ));
 
                         let (_, biome, _, sample) = generator.laboratory_map.sample_column_data(
                             pos.x.round() as i32,
@@ -83,15 +88,17 @@ pub fn terrain_inspector_ui(
                 .default_open(true)
                 .show(ui, |ui| {
                     if ui
-                        .add(egui::Slider::new(&mut generator.sea_level, 0..=24).text("Sea Level (voxels)"))
+                        .add(
+                            egui::Slider::new(&mut generator.sea_level, 0..=24)
+                                .text("Sea Level (voxels)"),
+                        )
                         .changed()
                     {
-                        generator.laboratory_map = std::sync::Arc::new(
-                            super::laboratory_map::LaboratoryWorldMap {
+                        generator.laboratory_map =
+                            std::sync::Arc::new(super::laboratory_map::LaboratoryWorldMap {
                                 sea_level: generator.sea_level,
                                 world_radius: generator.laboratory_map.world_radius,
-                            },
-                        );
+                            });
                         world_changed = true;
                     }
                 });
@@ -99,8 +106,18 @@ pub fn terrain_inspector_ui(
             egui::CollapsingHeader::new("Strata & Minerals")
                 .default_open(false)
                 .show(ui, |ui| {
-                    world_changed |= ui.add(egui::Slider::new(&mut generator.strata.mid_crust_y, -200..=0).text("Blackstone Level Y")).changed();
-                    world_changed |= ui.add(egui::Slider::new(&mut generator.strata.deep_crust_y, -250..=-50).text("Deep Crust Y")).changed();
+                    world_changed |= ui
+                        .add(
+                            egui::Slider::new(&mut generator.strata.mid_crust_y, -200..=0)
+                                .text("Blackstone Level Y"),
+                        )
+                        .changed();
+                    world_changed |= ui
+                        .add(
+                            egui::Slider::new(&mut generator.strata.deep_crust_y, -250..=-50)
+                                .text("Deep Crust Y"),
+                        )
+                        .changed();
                 });
 
             if world_changed {

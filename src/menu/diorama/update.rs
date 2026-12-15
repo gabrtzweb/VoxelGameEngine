@@ -8,20 +8,13 @@ use crate::{
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
     player::{
         CharacterReady, GameMode, PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerInventory,
-        PlayerMotion,
-        hotbar::Hotbar,
-        model::PlayerModelRoot,
+        PlayerMotion, hotbar::Hotbar, model::PlayerModelRoot,
     },
     simulation::{VoxelLightRegistry, lighting::LightState},
     world::{CHUNK_SIZE, Voxel, VoxelWorld, WorldSession},
 };
 
-use super::super::{
-    MenuState,
-    main_menu::MainMenuPhase,
-    theme::palette,
-};
-
+use super::super::{MenuState, main_menu::MainMenuPhase, theme::palette};
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn update_diorama_camera_and_lights(
@@ -48,8 +41,22 @@ pub(super) fn update_diorama_camera_and_lights(
     ),
     (mut campfire_lit_state, mut fire_fade): (Local<Option<bool>>, Local<f32>),
     mut diorama: ResMut<MenuDioramaState>,
-    mut camera_q: Query<&mut Transform, (With<PlayerCamera>, Without<Player>, Without<DioramaCampfireLight>)>,
-    mut player_q: Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>, Without<DioramaCampfireLight>)>,
+    mut camera_q: Query<
+        &mut Transform,
+        (
+            With<PlayerCamera>,
+            Without<Player>,
+            Without<DioramaCampfireLight>,
+        ),
+    >,
+    mut player_q: Query<
+        (&mut Transform, &mut PlayerMotion),
+        (
+            With<Player>,
+            Without<PlayerCamera>,
+            Without<DioramaCampfireLight>,
+        ),
+    >,
     mut model_vis_q: Query<&mut Visibility, With<PlayerModelRoot>>,
     mut fire_light_q: Query<(Entity, &mut PointLight), With<DioramaCampfireLight>>,
 ) {
@@ -186,7 +193,10 @@ pub(super) fn update_diorama_camera_and_lights(
     let (target_pos, target_look, show_character) = match state {
         MenuState::RaceSelection => {
             let seat = Vec3::from_array(diorama.data.seat_pos);
-            let zoom_t = creator_cam.as_ref().map_or(0.0, |c| c.zoom_t).clamp(0.0, 1.0);
+            let zoom_t = creator_cam
+                .as_ref()
+                .map_or(0.0, |c| c.zoom_t)
+                .clamp(0.0, 1.0);
             let h_scale = selected_race
                 .as_ref()
                 .map_or(1.0, |r| r.0.proportions().root_scale.y);
@@ -289,10 +299,7 @@ pub(super) fn handle_diorama_editor_controls(
 
     // Enter Diorama Edit Mode ONLY via the "Edit Menu Diorama" button in Settings (no accidental F10 trigger)
     if !diorama.editing
-        && matches!(
-            *menu_state.get(),
-            MenuState::MainMenu | MenuState::Settings
-        )
+        && matches!(*menu_state.get(), MenuState::MainMenu | MenuState::Settings)
         && diorama.request_enter_edit
     {
         diorama.request_enter_edit = false;
@@ -396,7 +403,8 @@ pub(super) fn restore_diorama_player_items(
     if let (Some(saved_hb), Some(hb)) = (backup.hotbar, player_items.hotbar.as_deref_mut()) {
         *hb = saved_hb;
     }
-    if let (Some(saved_inv), Some(inv)) = (backup.inventory, player_items.inventory.as_deref_mut()) {
+    if let (Some(saved_inv), Some(inv)) = (backup.inventory, player_items.inventory.as_deref_mut())
+    {
         *inv = saved_inv;
     }
 }
@@ -406,10 +414,13 @@ pub fn enter_diorama_edit_mode(
     commands: &mut Commands,
     diorama: &mut MenuDioramaState,
     next_state: &mut NextState<MenuState>,
-    mut game_mode: Option<&mut GameMode>,
-    mut hotbar: Option<&mut Hotbar>,
-    mut inventory: Option<&mut PlayerInventory>,
-    player_q: &mut Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>)>,
+    game_mode: Option<&mut GameMode>,
+    hotbar: Option<&mut Hotbar>,
+    inventory: Option<&mut PlayerInventory>,
+    player_q: &mut Query<
+        (&mut Transform, &mut PlayerMotion),
+        (With<Player>, Without<PlayerCamera>),
+    >,
     camera_q: &mut Query<(&Transform, &mut PlayerCamera), Without<Player>>,
     app_font: Option<&AppFont>,
 ) {
@@ -419,17 +430,17 @@ pub fn enter_diorama_edit_mode(
         inventory: inventory.as_deref().cloned(),
     });
     diorama.editing = true;
-    if let Some(gm) = game_mode.as_deref_mut() {
+    if let Some(gm) = game_mode {
         *gm = GameMode::Creative;
     }
 
     // Clear hotbar & inventory so the editor opens spotless and empty
-    if let Some(hb) = hotbar.as_deref_mut() {
+    if let Some(hb) = hotbar {
         hb.slots.fill(None);
         hb.counts.fill(0);
         hb.active_slot = 0;
     }
-    if let Some(inv) = inventory.as_deref_mut() {
+    if let Some(inv) = inventory {
         inv.slots.fill(None);
         inv.counts.fill(0);
         inv.offhand_slot = None;
@@ -462,9 +473,7 @@ pub fn enter_diorama_edit_mode(
 }
 
 pub(super) fn spawn_editor_banner(commands: &mut Commands, app_font: Option<&AppFont>) {
-    let font = app_font
-        .map(|f| f.source())
-        .unwrap_or_default();
+    let font = app_font.map(|f| f.source()).unwrap_or_default();
     commands
         .spawn((
             DioramaEditorBanner,
@@ -508,4 +517,3 @@ pub(super) fn spawn_editor_banner(commands: &mut Commands, app_font: Option<&App
             });
         });
 }
-

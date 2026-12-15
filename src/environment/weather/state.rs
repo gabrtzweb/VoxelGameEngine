@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 
-use crate::{environment::time::EnvironmentState, generation::BiomeType, player::PlayerEnvironmentStatus};
+use crate::{
+    environment::time::EnvironmentState, generation::BiomeType, player::PlayerEnvironmentStatus,
+};
 
 pub const F7_HOLD_THRESHOLD: f32 = 0.25;
 

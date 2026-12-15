@@ -101,7 +101,10 @@ pub(super) fn select_tree_for_column(
     if (col.is_beach
         && !matches!(
             col.biome,
-            BiomeType::Desert | BiomeType::Badlands | BiomeType::WillowMarsh | BiomeType::MangroveSwamp
+            BiomeType::Desert
+                | BiomeType::Badlands
+                | BiomeType::WillowMarsh
+                | BiomeType::MangroveSwamp
         ))
         || matches!(col.biome, BiomeType::SandyBeach | BiomeType::CoralReefs)
     {
@@ -456,9 +459,7 @@ pub(super) fn soil_collar_variants_for(ground: Voxel) -> Option<(Voxel, Voxel, V
         Voxel::PermafrostDirt | Voxel::PermafrostCoarse => {
             Some((Voxel::PermafrostDirt, Voxel::PermafrostCoarse, Voxel::Mulch))
         }
-        _ if ground.is_fertile_soil() => {
-            Some((Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::Mulch))
-        }
+        _ if ground.is_fertile_soil() => Some((Voxel::LoamDirt, Voxel::LoamCoarse, Voxel::Mulch)),
         _ => None,
     }
 }

@@ -2,8 +2,6 @@ use bevy::prelude::*;
 
 use crate::core::Localization;
 
-
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WaypointKind {
     #[default]
@@ -124,4 +122,3 @@ impl WorldWaypoints {
         }
     }
 }
-

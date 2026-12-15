@@ -109,9 +109,8 @@ fn decode_image_bytes(path: &std::path::Path, max_dims: Option<(u32, u32)>) -> O
 fn spawn_full_preview_task(state: &mut ScreenshotsGalleryState, idx: usize) {
     state.preview_idx = Some(idx);
     state.pending_full_preview = state.files.get(idx).cloned().map(|p| {
-        let task = AsyncComputeTaskPool::get().spawn(async move {
-            decode_image_bytes(&p, Some((1920, 1080)))
-        });
+        let task = AsyncComputeTaskPool::get()
+            .spawn(async move { decode_image_bytes(&p, Some((1920, 1080))) });
         (idx, task)
     });
 }
@@ -146,9 +145,8 @@ fn reload_gallery_entries(state: &mut ScreenshotsGalleryState, images: &mut Asse
                 cached.clone()
             } else {
                 let p_clone = p.clone();
-                let task = pool.spawn(async move {
-                    decode_image_bytes(&p_clone, Some((320, 180)))
-                });
+                let task =
+                    pool.spawn(async move { decode_image_bytes(&p_clone, Some((320, 180))) });
                 state.pending_thumbs.push((p.clone(), task));
                 Handle::default()
             }
@@ -276,10 +274,7 @@ fn rebuild_screenshots_ui_if_needed(
         commands.entity(entity).despawn();
     }
 
-    let font = app_font
-        .as_ref()
-        .map(|f| f.source())
-        .unwrap_or_default();
+    let font = app_font.as_ref().map(|f| f.source()).unwrap_or_default();
     let make_font = |sz: f32| TextFont {
         font: font.clone(),
         font_size: FontSize::Px(sz),
@@ -360,55 +355,56 @@ fn rebuild_screenshots_ui_if_needed(
                     ..default()
                 })
                 .with_children(|btns| {
-                    let spawn_ribbon_btn = |col: &mut ChildSpawnerCommands,
-                                            action: ScreenshotsAction,
-                                            label: String,
-                                            is_danger: bool| {
-                        let idle_tex = if is_danger {
-                            kit.button_accent.clone()
-                        } else {
-                            kit.button_idle.clone()
+                    let spawn_ribbon_btn =
+                        |col: &mut ChildSpawnerCommands,
+                         action: ScreenshotsAction,
+                         label: String,
+                         is_danger: bool| {
+                            let idle_tex = if is_danger {
+                                kit.button_accent.clone()
+                            } else {
+                                kit.button_idle.clone()
+                            };
+                            col.spawn((
+                                Button,
+                                Hovered::default(),
+                                action,
+                                crate::menu::theme::FantasyButtonStyle {
+                                    idle_tex: Some(idle_tex.clone()),
+                                    hover_tex: kit.hover_frame.clone(),
+                                    active: false,
+                                    idle_text: palette::TEXT_SILVER_BRIGHT,
+                                    hover_text: Color::WHITE,
+                                    pressed_text: palette::TEXT_ACCENT,
+                                },
+                                Node {
+                                    position_type: PositionType::Relative,
+                                    height: Val::Px(40.0),
+                                    padding: UiRect::axes(Val::Px(20.0), Val::Px(6.0)),
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|b| {
+                                crate::menu::theme::spawn_fantasy_ribbon_bg(
+                                    b,
+                                    idle_tex,
+                                    BorderRect::axes(24.0, 12.0),
+                                    Color::WHITE,
+                                    true,
+                                );
+                                b.spawn((
+                                    bevy::picking::Pickable::IGNORE,
+                                    crate::menu::theme::FantasyButtonText,
+                                    Text::new(label),
+                                    make_font(15.0),
+                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                    text_shadow_default(),
+                                    ZIndex(2),
+                                ));
+                            });
                         };
-                        col.spawn((
-                            Button,
-                            Hovered::default(),
-                            action,
-                            crate::menu::theme::FantasyButtonStyle {
-                                idle_tex: Some(idle_tex.clone()),
-                                hover_tex: kit.hover_frame.clone(),
-                                active: false,
-                                idle_text: palette::TEXT_SILVER_BRIGHT,
-                                hover_text: Color::WHITE,
-                                pressed_text: palette::TEXT_ACCENT,
-                            },
-                            Node {
-                                position_type: PositionType::Relative,
-                                height: Val::Px(40.0),
-                                padding: UiRect::axes(Val::Px(20.0), Val::Px(6.0)),
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                ..default()
-                            },
-                        ))
-                        .with_children(|b| {
-                            crate::menu::theme::spawn_fantasy_ribbon_bg(
-                                b,
-                                idle_tex,
-                                BorderRect::axes(24.0, 12.0),
-                                Color::WHITE,
-                                true,
-                            );
-                            b.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                crate::menu::theme::FantasyButtonText,
-                                Text::new(label),
-                                make_font(15.0),
-                                TextColor(palette::TEXT_SILVER_BRIGHT),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                        });
-                    };
 
                     if count > 0 {
                         let sel_all_lbl = if all_selected {
@@ -896,7 +892,11 @@ fn handle_screenshots_actions(
             if let Some(sel) = state.preview_idx
                 && !state.files.is_empty()
             {
-                let next_idx = if sel == 0 { state.files.len() - 1 } else { sel - 1 };
+                let next_idx = if sel == 0 {
+                    state.files.len() - 1
+                } else {
+                    sel - 1
+                };
                 if let Some(h) = state.full_preview_handle.take() {
                     images.remove(&h);
                 }
@@ -954,7 +954,11 @@ fn handle_screenshots_scroll_and_keys(
     if state.preview_idx.is_some() && !state.files.is_empty() {
         if keyboard.just_pressed(KeyCode::ArrowLeft) {
             let sel = state.preview_idx.unwrap_or(0);
-            let next_idx = if sel == 0 { state.files.len() - 1 } else { sel - 1 };
+            let next_idx = if sel == 0 {
+                state.files.len() - 1
+            } else {
+                sel - 1
+            };
             if let Some(h) = state.full_preview_handle.take() {
                 images.remove(&h);
             }

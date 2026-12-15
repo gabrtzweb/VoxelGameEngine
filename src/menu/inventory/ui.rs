@@ -1,20 +1,13 @@
 use super::*;
-use bevy::{
-    picking::hover::Hovered, prelude::*,
-    ui_widgets::Button,
-};
+use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
 use crate::{
     core::{FontSource, text_shadow_default},
     gameplay::BlockIcons,
     player::hotbar::{HOTBAR_SLOT_COUNT, Hotbar},
-    player::inventory::{
-        PLAYER_INVENTORY_COLS, PLAYER_INVENTORY_ROWS, PlayerInventory,
-    },
+    player::inventory::{PLAYER_INVENTORY_COLS, PLAYER_INVENTORY_ROWS, PlayerInventory},
     world::Voxel,
 };
-
-
 
 pub(super) const INVENTORY_SCALE_FACTOR: f32 = 0.9375;
 
@@ -112,7 +105,7 @@ pub(super) fn build_inventory_ui(
                                 },
                             ))
                             .with_children(|panel| {
-                                spawn_nine_slice_panel(panel, &kit);
+                                spawn_nine_slice_panel(panel, kit);
                             });
 
                             // Character Header Bar (Player Name - Subrace on a single aligned row, matching Pocket Crafting header height)
@@ -190,14 +183,62 @@ pub(super) fn build_inventory_ui(
 
                             // Left 4 Armor Slots (x = 30) + Right 4 Accessory Slots (x = 120) — symmetric 4+4!
                             let side_equip_slots = [
-                                (30.0, 50.0, "textures/interfaces/slots/slot_helmet.png", "inventory.slot.helmet", "Helmet"),
-                                (30.0, 74.0, "textures/interfaces/slots/slot_chestplate.png", "inventory.slot.chestplate", "Chestplate"),
-                                (30.0, 98.0, "textures/interfaces/slots/slot_leggings.png", "inventory.slot.leggings", "Leggings"),
-                                (30.0, 122.0, "textures/interfaces/slots/slot_boots.png", "inventory.slot.boots", "Boots"),
-                                (120.0, 50.0, "textures/interfaces/slots/slot_cloak.png", "inventory.slot.cloak", "Cloak"),
-                                (120.0, 74.0, "textures/interfaces/slots/slot_necklace.png", "inventory.slot.necklace", "Necklace"),
-                                (120.0, 98.0, "textures/interfaces/slots/slot_ring.png", "inventory.slot.ring", "Ring"),
-                                (120.0, 122.0, "textures/interfaces/slots/slot_trinket.png", "inventory.slot.trinket", "Trinket"),
+                                (
+                                    30.0,
+                                    50.0,
+                                    "textures/interfaces/slots/slot_helmet.png",
+                                    "inventory.slot.helmet",
+                                    "Helmet",
+                                ),
+                                (
+                                    30.0,
+                                    74.0,
+                                    "textures/interfaces/slots/slot_chestplate.png",
+                                    "inventory.slot.chestplate",
+                                    "Chestplate",
+                                ),
+                                (
+                                    30.0,
+                                    98.0,
+                                    "textures/interfaces/slots/slot_leggings.png",
+                                    "inventory.slot.leggings",
+                                    "Leggings",
+                                ),
+                                (
+                                    30.0,
+                                    122.0,
+                                    "textures/interfaces/slots/slot_boots.png",
+                                    "inventory.slot.boots",
+                                    "Boots",
+                                ),
+                                (
+                                    120.0,
+                                    50.0,
+                                    "textures/interfaces/slots/slot_cloak.png",
+                                    "inventory.slot.cloak",
+                                    "Cloak",
+                                ),
+                                (
+                                    120.0,
+                                    74.0,
+                                    "textures/interfaces/slots/slot_necklace.png",
+                                    "inventory.slot.necklace",
+                                    "Necklace",
+                                ),
+                                (
+                                    120.0,
+                                    98.0,
+                                    "textures/interfaces/slots/slot_ring.png",
+                                    "inventory.slot.ring",
+                                    "Ring",
+                                ),
+                                (
+                                    120.0,
+                                    122.0,
+                                    "textures/interfaces/slots/slot_trinket.png",
+                                    "inventory.slot.trinket",
+                                    "Trinket",
+                                ),
                             ];
 
                             for (ax, ay, icon_path, loc_key, fallback) in side_equip_slots {
@@ -559,78 +600,80 @@ pub(super) fn build_inventory_ui(
                                             BackgroundColor(Color::srgba(0.04, 0.05, 0.075, 0.85)),
                                             BorderColor::all(palette::SLOT_BORDER),
                                         ))
-                                        .with_children(|pill| {
-                                            pill.spawn((
-                                                InventoryMenuEntity,
-                                                ImageNode {
-                                                    image: asset_server.load(icon_path),
-                                                    ..default()
-                                                },
-                                                Node {
-                                                    width: px(9.0 * GUI_SCALE),
-                                                    height: px(9.0 * GUI_SCALE),
-                                                    flex_shrink: 0.0,
-                                                    ..default()
-                                                },
-                                            ));
-                                            pill.spawn(Node {
-                                                display: Display::Flex,
-                                                flex_direction: FlexDirection::Column,
-                                                row_gap: px(0.5 * GUI_SCALE),
-                                                ..default()
-                                            })
-                                            .with_children(|col| {
-                                                col.spawn((
+                                        .with_children(
+                                            |pill| {
+                                                pill.spawn((
                                                     InventoryMenuEntity,
-                                                    Text::new(label),
-                                                    make_font(2.3 * GUI_SCALE),
-                                                    TextColor(label_color),
+                                                    ImageNode {
+                                                        image: asset_server.load(icon_path),
+                                                        ..default()
+                                                    },
+                                                    Node {
+                                                        width: px(9.0 * GUI_SCALE),
+                                                        height: px(9.0 * GUI_SCALE),
+                                                        flex_shrink: 0.0,
+                                                        ..default()
+                                                    },
                                                 ));
-                                                let val_font = make_font(3.1 * GUI_SCALE);
-                                                match marker_kind {
-                                                    0 => {
-                                                        col.spawn((
-                                                            InventoryMenuEntity,
-                                                            InvStatHealthText,
-                                                            Text::new(initial_val),
-                                                            val_font,
-                                                            TextColor(palette::TEXT_PRIMARY),
-                                                            text_shadow_default(),
-                                                        ));
+                                                pill.spawn(Node {
+                                                    display: Display::Flex,
+                                                    flex_direction: FlexDirection::Column,
+                                                    row_gap: px(0.5 * GUI_SCALE),
+                                                    ..default()
+                                                })
+                                                .with_children(|col| {
+                                                    col.spawn((
+                                                        InventoryMenuEntity,
+                                                        Text::new(label),
+                                                        make_font(2.3 * GUI_SCALE),
+                                                        TextColor(label_color),
+                                                    ));
+                                                    let val_font = make_font(3.1 * GUI_SCALE);
+                                                    match marker_kind {
+                                                        0 => {
+                                                            col.spawn((
+                                                                InventoryMenuEntity,
+                                                                InvStatHealthText,
+                                                                Text::new(initial_val),
+                                                                val_font,
+                                                                TextColor(palette::TEXT_PRIMARY),
+                                                                text_shadow_default(),
+                                                            ));
+                                                        }
+                                                        1 => {
+                                                            col.spawn((
+                                                                InventoryMenuEntity,
+                                                                InvStatStaminaText,
+                                                                Text::new(initial_val),
+                                                                val_font,
+                                                                TextColor(palette::TEXT_PRIMARY),
+                                                                text_shadow_default(),
+                                                            ));
+                                                        }
+                                                        2 => {
+                                                            col.spawn((
+                                                                InventoryMenuEntity,
+                                                                InvStatDefenseText,
+                                                                Text::new(initial_val),
+                                                                val_font,
+                                                                TextColor(palette::TEXT_PRIMARY),
+                                                                text_shadow_default(),
+                                                            ));
+                                                        }
+                                                        _ => {
+                                                            col.spawn((
+                                                                InventoryMenuEntity,
+                                                                InvStatSpeedText,
+                                                                Text::new(initial_val),
+                                                                val_font,
+                                                                TextColor(palette::TEXT_PRIMARY),
+                                                                text_shadow_default(),
+                                                            ));
+                                                        }
                                                     }
-                                                    1 => {
-                                                        col.spawn((
-                                                            InventoryMenuEntity,
-                                                            InvStatStaminaText,
-                                                            Text::new(initial_val),
-                                                            val_font,
-                                                            TextColor(palette::TEXT_PRIMARY),
-                                                            text_shadow_default(),
-                                                        ));
-                                                    }
-                                                    2 => {
-                                                        col.spawn((
-                                                            InventoryMenuEntity,
-                                                            InvStatDefenseText,
-                                                            Text::new(initial_val),
-                                                            val_font,
-                                                            TextColor(palette::TEXT_PRIMARY),
-                                                            text_shadow_default(),
-                                                        ));
-                                                    }
-                                                    _ => {
-                                                        col.spawn((
-                                                            InventoryMenuEntity,
-                                                            InvStatSpeedText,
-                                                            Text::new(initial_val),
-                                                            val_font,
-                                                            TextColor(palette::TEXT_PRIMARY),
-                                                            text_shadow_default(),
-                                                        ));
-                                                    }
-                                                }
-                                            });
-                                        });
+                                                });
+                                            },
+                                        );
                                     };
 
                                 // Row 1: Health & Stamina
@@ -655,7 +698,9 @@ pub(super) fn build_inventory_ui(
                                         spawn_stat_pill(
                                             r1,
                                             "textures/interfaces/icons/inv_stat_stamina.png",
-                                            loc.map_or("Stamina", |l| l.t("inventory.stats.stamina")),
+                                            loc.map_or("Stamina", |l| {
+                                                l.t("inventory.stats.stamina")
+                                            }),
                                             Color::srgb(0.98, 0.80, 0.30),
                                             "100/100",
                                             1,
@@ -676,7 +721,9 @@ pub(super) fn build_inventory_ui(
                                         spawn_stat_pill(
                                             r2,
                                             "textures/interfaces/icons/inv_stat_defense.png",
-                                            loc.map_or("Defense", |l| l.t("inventory.stats.defense")),
+                                            loc.map_or("Defense", |l| {
+                                                l.t("inventory.stats.defense")
+                                            }),
                                             Color::srgb(0.55, 0.78, 0.98),
                                             "5",
                                             2,
@@ -705,7 +752,7 @@ pub(super) fn build_inventory_ui(
                                 },
                             ))
                             .with_children(|panel| {
-                                spawn_nine_slice_panel(panel, &kit);
+                                spawn_nine_slice_panel(panel, kit);
                             });
 
                             // Pocket Crafting Header
@@ -890,14 +937,16 @@ pub(super) fn build_inventory_ui(
                                             BackgroundColor(Color::srgba(0.14, 0.16, 0.21, 0.72)),
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                         ))
-                                        .with_children(|b| {
-                                            b.spawn((
-                                                InventoryMenuEntity,
-                                                Text::new(label),
-                                                make_font(2.3 * GUI_SCALE),
-                                                TextColor(Color::srgba(0.68, 0.72, 0.80, 0.75)),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |b| {
+                                                b.spawn((
+                                                    InventoryMenuEntity,
+                                                    Text::new(label),
+                                                    make_font(2.3 * GUI_SCALE),
+                                                    TextColor(Color::srgba(0.68, 0.72, 0.80, 0.75)),
+                                                ));
+                                            },
+                                        );
                                     }
                                 });
                             });
@@ -915,7 +964,7 @@ pub(super) fn build_inventory_ui(
                                 },
                             ))
                             .with_children(|panel| {
-                                spawn_nine_slice_panel(panel, &kit);
+                                spawn_nine_slice_panel(panel, kit);
                             });
 
                             // Creative Catalog Toggle Button (Creative mode only, docked on top-right edge)
@@ -1372,7 +1421,7 @@ pub(super) fn build_inventory_ui(
                                 },
                             ))
                             .with_children(|panel| {
-                                spawn_nine_slice_panel(panel, &kit);
+                                spawn_nine_slice_panel(panel, kit);
                             });
 
                             // Creative Toggle Button (128, 40), 16x16 px (click to collapse)
@@ -1867,5 +1916,3 @@ pub(super) fn build_inventory_ui(
                 });
         });
 }
-
-

@@ -226,7 +226,7 @@ pub(super) fn stamp_hanging_vines(
                 continue;
             }
             let vh = hash_tree_cell(cx + dx * 7, cz + dz * 11, h ^ 0x51A3);
-            if vh % density_mod != 0 {
+            if !vh.is_multiple_of(density_mod) {
                 continue;
             }
             let drop = 2 + ((vh >> 6) % max_drop.max(1) as u32) as i32;
@@ -243,4 +243,3 @@ pub(super) fn stamp_hanging_vines(
         }
     }
 }
-

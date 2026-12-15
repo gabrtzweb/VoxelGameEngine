@@ -190,7 +190,9 @@ pub fn update_wind_streaks(
     let status = env_status.as_deref().copied().unwrap_or_default();
     let cam_pos = cam_tf.translation;
 
-    let wind_vec = wind.as_ref().map_or(Vec3::new(1.0, 0.0, 0.4), |w| w.current_wind);
+    let wind_vec = wind
+        .as_ref()
+        .map_or(Vec3::new(1.0, 0.0, 0.4), |w| w.current_wind);
     let wind_horiz = Vec3::new(wind_vec.x, 0.0, wind_vec.z);
     let wind_dir = if wind_horiz.length_squared() > 0.001 {
         wind_horiz.normalize()
@@ -199,7 +201,10 @@ pub fn update_wind_streaks(
     };
 
     let storm_boost = weather.as_ref().map_or(0.0, |w| {
-        w.rain_intensity * 1.4 + w.thunder_intensity * 2.0 + w.snow_intensity * 1.2 + w.dust_intensity * 2.2
+        w.rain_intensity * 1.4
+            + w.thunder_intensity * 2.0
+            + w.snow_intensity * 1.2
+            + w.dust_intensity * 2.2
     });
 
     // Spawn near terrain in windy biomes (plains, steppes, mountains, coasts, and during storms)
@@ -226,14 +231,13 @@ pub fn update_wind_streaks(
                 let here = IVec3::new(wx, wy, wz);
                 let below = IVec3::new(wx, wy - 1, wz);
                 if voxel_world.get_voxel(here) == Some(Voxel::Air)
-                    && voxel_world.get_voxel(below).is_some_and(Voxel::is_collidable)
+                    && voxel_world
+                        .get_voxel(below)
+                        .is_some_and(Voxel::is_collidable)
                 {
                     let height_above = 1.2 + pool.next_f32() * 5.2;
-                    let spawn_pos = Vec3::new(
-                        wx as f32 + 0.5,
-                        wy as f32 + height_above,
-                        wz as f32 + 0.5,
-                    );
+                    let spawn_pos =
+                        Vec3::new(wx as f32 + 0.5, wy as f32 + height_above, wz as f32 + 0.5);
                     let speed = (2.8 + pool.next_f32() * 2.2) * (1.0 + storm_boost * 0.35);
                     let variant = pool.next_u32() as usize % 3;
                     let (w, h) = match variant {
@@ -345,4 +349,3 @@ pub fn update_wind_streaks(
         },
     );
 }
-

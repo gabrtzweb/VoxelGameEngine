@@ -9,12 +9,8 @@ use crate::{
     menu::MenuState,
     player::{GameMode, PlayerCamera, hotbar::Hotbar},
     simulation::lighting::sync_voxel_light,
-    world::{
-        BlockShape, Voxel,
-        affected_chunks,
-    },
+    world::{BlockShape, Voxel, affected_chunks},
 };
-
 
 pub(super) fn edit_voxels(
     (game_mode, mut selected): (Res<GameMode>, ResMut<SelectedVoxel>),
@@ -100,10 +96,9 @@ pub(super) fn edit_voxels(
                     let food_mining = food_buffs
                         .as_ref()
                         .map_or(1.0, |b| b.mining_speed_multiplier());
-                    let speed = (hit_voxel.tool_speed_multiplier(selected.0)
-                        * racial_mining
-                        * food_mining)
-                        .max(0.1);
+                    let speed =
+                        (hit_voxel.tool_speed_multiplier(selected.0) * racial_mining * food_mining)
+                            .max(0.1);
                     let duration = (base_time / speed).max(0.08);
                     if breaking_state.target != Some(target.hit_voxel) {
                         breaking_state.target = Some(target.hit_voxel);
@@ -188,8 +183,12 @@ pub(super) fn edit_voxels(
             (vec![target.hit_voxel], details, true)
         } else {
             let mut edited = Vec::new();
-            let details =
-                remove_block_detailed(&mut world, &mut modifications, target.hit_voxel, &mut edited);
+            let details = remove_block_detailed(
+                &mut world,
+                &mut modifications,
+                target.hit_voxel,
+                &mut edited,
+            );
             if edited.is_empty() && prev_voxel.is_some() {
                 // Nothing broken
             }
@@ -265,9 +264,7 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
-    } else if place_action
-        && active_place_voxel.is_some_and(Voxel::is_bucket)
-    {
+    } else if place_action && active_place_voxel.is_some_and(Voxel::is_bucket) {
         if !place_just_pressed {
             return;
         }
@@ -649,12 +646,13 @@ pub(super) fn edit_voxels(
                 world.set_shape(place_position, BlockShape::CrossBillboard, 0);
                 modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
                 if let Some(bv) = below_v
-                    && bv == tip_voxel {
-                        let below_pos = place_position - IVec3::Y;
-                        world.set_voxel(below_pos, plant_voxel);
-                        modifications.record(below_pos, plant_voxel);
-                        placed.push(below_pos);
-                    }
+                    && bv == tip_voxel
+                {
+                    let below_pos = place_position - IVec3::Y;
+                    world.set_voxel(below_pos, plant_voxel);
+                    modifications.record(below_pos, plant_voxel);
+                    placed.push(below_pos);
+                }
             }
             placed
         } else if place_voxel_type.is_crystal_cluster() || place_voxel_type.is_coral_fan() {
@@ -861,9 +859,7 @@ pub(super) fn edit_voxels(
                 voxel: v.canonical_item_voxel(),
             });
             // Stacked Leaf Litter or Pebbles (1..=4 segments) drop 1 item per segment when broken in Survival
-            if (v == Voxel::VegeLeafLitter || v.is_pebble())
-                && *game_mode == GameMode::Survival
-            {
+            if (v == Voxel::VegeLeafLitter || v.is_pebble()) && *game_mode == GameMode::Survival {
                 let extra_drops = (broken_orientation >> 2) & 0x03;
                 for i in 0..extra_drops {
                     let angle = (i as f32 + 0.5) * 2.1;
@@ -938,4 +934,3 @@ pub(super) fn edit_voxels(
         }
     }
 }
-

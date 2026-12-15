@@ -459,10 +459,7 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn max_stack_size(self) -> u16 {
-        if self.is_tool()
-            || matches!(self, Self::EquipQuiver)
-            || self.is_ring()
-        {
+        if self.is_tool() || matches!(self, Self::EquipQuiver) || self.is_ring() {
             1
         } else {
             64
@@ -520,10 +517,7 @@ impl Voxel {
             || self.is_campfire()
             || matches!(
                 self,
-                Voxel::Barrel
-                    | Voxel::Crate
-                    | Voxel::Bookshelf
-                    | Voxel::BookshelfEmpty
+                Voxel::Barrel | Voxel::Crate | Voxel::Bookshelf | Voxel::BookshelfEmpty
             )
         {
             return 1.65;
@@ -569,10 +563,7 @@ impl Voxel {
             || self.is_campfire()
             || matches!(
                 self,
-                Voxel::Barrel
-                    | Voxel::Crate
-                    | Voxel::Bookshelf
-                    | Voxel::BookshelfEmpty
+                Voxel::Barrel | Voxel::Crate | Voxel::Bookshelf | Voxel::BookshelfEmpty
             );
         let is_soil_like = tex.starts_with("soil_")
             || id.starts_with("path_")
@@ -830,7 +821,7 @@ impl Voxel {
     pub fn is_coral_fan(self) -> bool {
         matches!(
             self,
-                Self::BubbleCoralFan
+            Self::BubbleCoralFan
                 | Self::FireCoralFan
                 | Self::HornCoralFan
                 | Self::SpikeCoralFan

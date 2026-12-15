@@ -295,5 +295,4 @@ impl TerrainGenerator {
 
         chunk
     }
-
 }

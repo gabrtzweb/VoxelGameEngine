@@ -13,7 +13,6 @@ use bevy::{
 
 use crate::player::PlayerCamera;
 
-
 /// Active cloud layer count. Set to 1, 2, or 3 to easily adjust the number of visible layers.
 pub const ACTIVE_LAYER_COUNT: usize = 2;
 
@@ -362,4 +361,3 @@ pub fn sample_cloud_color(time_of_day: f32) -> Color {
         super::atmosphere::lerp_linear_rgba,
     ))
 }
-

@@ -3,19 +3,15 @@ use std::f32::consts::PI;
 
 use bevy::prelude::*;
 
-use crate::{
-    menu::MenuState,
-    world::Voxel,
-};
+use crate::{menu::MenuState, world::Voxel};
 
 use super::super::{
-    CharacterRace, GameMode, PLAYER_HEIGHT, Player,
-    PlayerEnvironmentStatus, PlayerStance, SelectedRace,
+    CharacterRace, GameMode, PLAYER_HEIGHT, Player, PlayerEnvironmentStatus, PlayerStance,
+    SelectedRace,
     controller::{PlayerCamera, PlayerMotion},
 };
 
 pub(crate) const PIXEL_SCALE: f32 = PLAYER_HEIGHT / 32.0; // 0.05625m per pixel -> 32 pixels = 1.8m
-
 
 #[allow(clippy::type_complexity)]
 pub fn update_player_model(
@@ -228,8 +224,8 @@ pub fn update_player_model(
                 }
                 PlayerLimb::LeftArm => {
                     transform.scale = props.arm_scale / props.torso_scale;
-                    transform.rotation =
-                        Quat::from_rotation_x(arm_pitch + breathe) * Quat::from_rotation_z(arm_splay);
+                    transform.rotation = Quat::from_rotation_x(arm_pitch + breathe)
+                        * Quat::from_rotation_z(arm_splay);
                 }
                 PlayerLimb::RightArm => {
                     transform.scale = props.arm_scale / props.torso_scale;
@@ -1132,4 +1128,3 @@ pub(crate) fn build_right_leg_mesh() -> Mesh {
     );
     builder.build()
 }
-

@@ -1,10 +1,5 @@
 use super::*;
-use bevy::{
-    math::Rot2,
-    prelude::*,
-    ui::UiTransform,
-    window::PrimaryWindow,
-};
+use bevy::{math::Rot2, prelude::*, ui::UiTransform, window::PrimaryWindow};
 
 use crate::{
     core::Localization,
@@ -17,7 +12,6 @@ use super::super::{
     cache::MapCache,
     color::{apply_relief_shading, unexplored_color},
 };
-
 
 pub(super) fn daylight_tint(time_of_day: f32) -> [f32; 3] {
     // 0.00 = dawn (06:00), 0.25 = noon (12:00), 0.50 = dusk (18:00), 0.75 = midnight (00:00)
@@ -33,7 +27,6 @@ pub(super) fn daylight_tint(time_of_day: f32) -> [f32; 3] {
         [0.24 + 0.30 * t, 0.28 + 0.16 * t, 0.44 + 0.04 * t]
     }
 }
-
 
 pub(super) fn sync_world_map_terrain(
     map_cache: Res<MapCache>,
@@ -136,14 +129,7 @@ pub(super) fn sync_world_map_terrain(
     let proc_overlay: Option<Vec<[u8; 3]>> = if use_atlas_overlay {
         terrain_generator.as_deref().map(|gen_ref| {
             build_procedural_overlay_grid(
-                gen_ref,
-                center,
-                zoom_x,
-                zoom,
-                half_w,
-                half_h,
-                PROC_W,
-                PROC_H,
+                gen_ref, center, zoom_x, zoom, half_w, half_h, PROC_W, PROC_H,
             )
         })
     } else {
@@ -285,7 +271,8 @@ pub(super) fn sync_world_map_terrain(
 
                     c
                 } else if let Some((fp, ww, wh)) = preload_spec
-                    && let Some(mut c) = preloaded_map.sample(wx, wz, fp, ww, wh, layers.show_elevation)
+                    && let Some(mut c) =
+                        preloaded_map.sample(wx, wz, fp, ww, wh, layers.show_elevation)
                 {
                     if layers.follow_day_night {
                         c[0] = (c[0] as f32 * tint[0]).clamp(0.0, 255.0) as u8;
@@ -387,7 +374,9 @@ pub(super) fn update_world_map_ui(
     let Ok(player_transform) = player_query.single() else {
         return;
     };
-    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let locale_key = loc
+        .as_ref()
+        .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
 
     let p = player_transform.translation;
     let px_block = (p.x / VOXEL_SIZE).floor() as i32;
@@ -571,8 +560,7 @@ pub(super) fn update_world_map_ui(
                     let zoom_q = (safe_zoom * 100.0).round() as u32;
                     if last_map_hud.1 != Some((cursor_world_x, cursor_world_z, zoom_q, locale_key))
                     {
-                        last_map_hud.1 =
-                            Some((cursor_world_x, cursor_world_z, zoom_q, locale_key));
+                        last_map_hud.1 = Some((cursor_world_x, cursor_world_z, zoom_q, locale_key));
                         last_map_hud.2 = None;
                         let region_suffix = terrain_generator
                             .as_deref()
@@ -583,8 +571,9 @@ pub(super) fn update_world_map_ui(
                                         |l| l.t(key).to_string(),
                                     )
                                 };
-                                let biome =
-                                    g.laboratory_map.sample_biome(cursor_world_x, cursor_world_z);
+                                let biome = g
+                                    .laboratory_map
+                                    .sample_biome(cursor_world_x, cursor_world_z);
                                 format!("\n{}", tr(biome.translation_key(), biome.name()))
                             })
                             .unwrap_or_default();

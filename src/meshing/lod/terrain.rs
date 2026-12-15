@@ -2,14 +2,13 @@ use bevy::prelude::*;
 
 use super::*;
 use crate::{
+    generation::TerrainGenerator,
     meshing::{
         greedy::{ChunkMeshes, FaceDirection, MeshBuffers},
         textures::VoxelTextureRegistry,
     },
-    generation::TerrainGenerator,
     world::{CHUNK_SIZE, Voxel},
 };
-
 
 #[allow(clippy::too_many_arguments)]
 fn emit_lod_axis_walls(
@@ -32,7 +31,13 @@ fn emit_lod_axis_walls(
         FaceDirection::PositiveX | FaceDirection::PositiveZ => 1,
         _ => return,
     };
-    let is_boundary = |p: i32| if step_sign < 0 { p == 0 } else { p == num_cells - 1 };
+    let is_boundary = |p: i32| {
+        if step_sign < 0 {
+            p == 0
+        } else {
+            p == num_cells - 1
+        }
+    };
     let cell_idx = |p: i32, q: i32| if is_x_axis { idx(p, q) } else { idx(q, p) };
     let neighbor_idx = |p: i32, q: i32| {
         if is_x_axis {
@@ -701,4 +706,3 @@ pub fn build_lod_mesh(
         visibility_mask: (1u64 << 36) - 1,
     }
 }
-

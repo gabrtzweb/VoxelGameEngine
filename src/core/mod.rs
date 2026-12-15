@@ -29,7 +29,9 @@ pub use input_prompts::{
 };
 pub use localization::{Locale, Localization, LocalizationPlugin, LocalizedVoxel};
 pub use noise::FastRng;
-pub use render_scale::{MainRenderCamera, RenderScalePlugin, RenderScaleState, RenderScaleUiCamera};
+pub use render_scale::{
+    MainRenderCamera, RenderScalePlugin, RenderScaleState, RenderScaleUiCamera,
+};
 pub use screenshot::ScreenshotPlugin;
 pub use ui_scale::AdaptiveUiPlugin;
 pub use window_aspect::{WindowAspectPlugin, WindowAspectState};

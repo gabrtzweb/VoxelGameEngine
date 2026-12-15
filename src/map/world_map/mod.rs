@@ -20,15 +20,12 @@ use bevy::{
 
 use crate::menu::MenuState;
 
-
-
 pub const WORLD_MAP_WIDTH: u32 = 900;
 pub const WORLD_MAP_HEIGHT: u32 = 440;
 pub(super) const WORLD_MAP_VIEWPORT_WIDTH: f32 = 1800.0;
 pub(super) const WORLD_MAP_VIEWPORT_HEIGHT: f32 = 880.0;
 pub const WORLD_MARKER_SIZE: f32 = 28.0;
 pub(super) const WAYPOINT_PIN_SIZE: f32 = 22.0;
-
 
 /// Overlay modes selectable on the `[M]` World Map.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -175,7 +172,6 @@ pub(super) enum MapContextAction {
     Cancel,
 }
 
-
 #[derive(Resource)]
 pub struct WorldMapState {
     pub center: Vec2,
@@ -266,10 +262,11 @@ pub(super) fn setup_world_map_resources(
     });
 }
 
-
-pub(super) fn despawn_world_map_ui(mut commands: Commands, query: Query<Entity, With<WorldMapRoot>>) {
+pub(super) fn despawn_world_map_ui(
+    mut commands: Commands,
+    query: Query<Entity, With<WorldMapRoot>>,
+) {
     for entity in &query {
         commands.entity(entity).despawn();
     }
 }
-

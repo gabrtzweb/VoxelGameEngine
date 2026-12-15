@@ -1,12 +1,4 @@
-
-use bevy::{
-    asset::RenderAssetUsages,
-    prelude::*,
-};
-
-
-
-
+use bevy::{asset::RenderAssetUsages, prelude::*};
 
 #[derive(Clone, Copy)]
 pub(super) struct BoxUvFaces {

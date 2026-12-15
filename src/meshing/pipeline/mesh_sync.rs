@@ -54,9 +54,9 @@ pub fn apply_chunk_mesh(
     let was_empty;
 
     let initial_visibility = if is_subterranean {
-        if culling_state.is_none_or(|cs| {
-            !cs.is_player_underground || cs.visible_chunks.contains(&coordinate)
-        }) {
+        if culling_state
+            .is_none_or(|cs| !cs.is_player_underground || cs.visible_chunks.contains(&coordinate))
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -163,10 +163,8 @@ pub fn apply_chunk_mesh(
         } else {
             registry.entries.remove(&coordinate);
         }
-    } else if was_empty {
-        if !is_subterranean {
-            *registry.surface_columns.entry(column).or_default() += 1;
-        }
+    } else if was_empty && !is_subterranean {
+        *registry.surface_columns.entry(column).or_default() += 1;
     }
 }
 
@@ -393,4 +391,3 @@ pub fn remove_lod_render(
     remove_render_part(commands, meshes, &mut render_data.opaque);
     remove_render_part(commands, meshes, &mut render_data.transparent);
 }
-

@@ -711,4 +711,3 @@ pub fn mesh_hanging_coconut(
         tint_color,
     );
 }
-

@@ -46,7 +46,10 @@ fn test_blade_prng_determinism() {
     let mut prng3 = BladePrng::new(42);
     for _ in 0..100 {
         let val = prng3.next_f32();
-        assert!(val >= 0.0 && val <= 1.0, "PRNG output out of bounds [0, 1]");
+        assert!(
+            (0.0..=1.0).contains(&val),
+            "PRNG output out of bounds [0, 1]"
+        );
     }
 }
 

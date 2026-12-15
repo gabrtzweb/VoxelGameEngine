@@ -165,7 +165,7 @@ fn setup_target_hud(
                     },
                 ))
                 .with_children(|card| {
-                    spawn_nine_slice_panel(card, &kit);
+                    spawn_nine_slice_panel(card, kit);
 
                     card.spawn((
                         Node {
@@ -251,7 +251,9 @@ fn update_target_hud(
         )>,
     >,
 ) {
-    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let locale_key = loc
+        .as_ref()
+        .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     // Hide HUD if a menu is open
     if menu_state.is_some_and(|s| *s.get() != MenuState::None) {
         let key = (true, None, None, locale_key);

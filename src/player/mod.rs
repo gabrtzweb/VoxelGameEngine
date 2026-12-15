@@ -5,11 +5,11 @@ pub mod controller;
 pub mod dynamic_light;
 pub mod game_mode;
 pub mod hotbar;
+pub mod hud;
 pub mod inventory;
 pub mod model;
 pub mod movement;
 pub mod race;
-pub mod hud;
 pub mod spectator;
 pub mod state;
 pub mod water;
@@ -25,8 +25,7 @@ use bevy::{
 
 pub use appearance::{
     BeardStyle, BodyBuild, CharacterAppearance, CharacterGender, CharacterRoster, HairStyle,
-    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp,
-    skin_ramps_for_origin,
+    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp, skin_ramps_for_origin,
 };
 pub use controller::{InspectorInteraction, PlayerCamera, PlayerMotion, PlayerStance};
 
@@ -240,10 +239,11 @@ fn enforce_bounded_world_limits(
     if hit_border && *warn_cooldown <= 0.0 {
         *warn_cooldown = 2.6;
         if let Some(ref mut toast_state) = toast {
-            let msg = loc.as_ref().map_or(
-                "You have reached the edge of the known world",
-                |l| l.t("hud.world_border.reached"),
-            );
+            let msg = loc
+                .as_ref()
+                .map_or("You have reached the edge of the known world", |l| {
+                    l.t("hud.world_border.reached")
+                });
             toast_state.show_message(msg);
         }
     }
@@ -331,7 +331,6 @@ fn spawn_player_and_camera(
         camera_builder.insert(bevy::pbr::ScreenSpaceTransmission {
             steps: 1,
             quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
-            ..default()
         });
     }
 
@@ -393,7 +392,6 @@ fn sync_camera_transmission(
                     .insert(bevy::pbr::ScreenSpaceTransmission {
                         steps: 1,
                         quality: target_quality,
-                        ..default()
                     });
             }
         } else if existing.is_some() {

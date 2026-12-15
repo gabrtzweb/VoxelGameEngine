@@ -15,9 +15,7 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 
-
 use super::GameMode;
-
 
 pub(super) const RING_TEX_SIZE: u32 = 64;
 pub(super) const BASE_RING_DISPLAY_SIZE: f32 = 62.0;
@@ -392,4 +390,3 @@ pub(super) fn spawn_ring_node(
             ));
         });
 }
-

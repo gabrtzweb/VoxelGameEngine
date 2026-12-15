@@ -22,7 +22,9 @@ impl crate::core::LocalizedVoxel for Voxel {
 }
 pub use cache::ChunkCache;
 pub use chunk::{CHUNK_SIZE, CHUNK_VOLUME, Chunk, ChunkHomogeneity, VOXEL_SIZE};
-pub use fluid_geom::{compute_fluid_corner_offsets, is_same_fluid_type, water_surface_height_offset};
+pub use fluid_geom::{
+    compute_fluid_corner_offsets, is_same_fluid_type, water_surface_height_offset,
+};
 pub use modifications::WorldModificationStore;
 pub use storage::{CHUNK_WORLD_SIZE, ChunkNeighborhood, VoxelAccess, VoxelWorld, affected_chunks};
 pub use streaming::{

@@ -202,7 +202,11 @@ pub fn update_fluid_bubbles(
                 let slot = pool.cursor;
                 pool.cursor = (pool.cursor + 1) % MAX_FLUID_BUBBLES;
                 pool.bubbles[slot] = FluidBubble {
-                    position: Vec3::new(wx as f32 + ox, wy as f32 + 0.91 + size * 0.45, wz as f32 + oz),
+                    position: Vec3::new(
+                        wx as f32 + ox,
+                        wy as f32 + 0.91 + size * 0.45,
+                        wz as f32 + oz,
+                    ),
                     size,
                     variant,
                     color,
@@ -255,8 +259,8 @@ pub fn update_fluid_bubbles(
             continue;
         }
         let progress = (b.age / b.max_age).clamp(0.0, 0.999);
-        let frame = ((progress * FLUID_BUBBLE_FRAMES as f32).floor() as usize)
-            .min(FLUID_BUBBLE_FRAMES - 1);
+        let frame =
+            ((progress * FLUID_BUBBLE_FRAMES as f32).floor() as usize).min(FLUID_BUBBLE_FRAMES - 1);
         let u0 = b.variant as f32 / FLUID_BUBBLE_VARIANTS as f32;
         let u1 = (b.variant + 1) as f32 / FLUID_BUBBLE_VARIANTS as f32;
         let v0 = frame as f32 / FLUID_BUBBLE_FRAMES as f32;
@@ -300,4 +304,3 @@ pub fn update_fluid_bubbles(
         },
     );
 }
-

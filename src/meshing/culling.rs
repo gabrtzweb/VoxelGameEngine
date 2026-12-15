@@ -208,9 +208,10 @@ pub fn is_position_underground(cam_pos: Vec3, world: Option<&VoxelWorld>) -> boo
     };
 
     if let Some(chunk) = w.get_chunk(cam_chunk)
-        && chunk.is_subterranean() {
-            return true;
-        }
+        && chunk.is_subterranean()
+    {
+        return true;
+    }
 
     // Cast a vertical ray upwards through the column to detect solid roof/ceiling
     // Check up to 96 blocks above the camera for solid opaque ground
@@ -218,12 +219,13 @@ pub fn is_position_underground(cam_pos: Vec3, world: Option<&VoxelWorld>) -> boo
     for dy in 1..=96 {
         let check_coord = cam_block + IVec3::new(0, dy, 0);
         if let Some(voxel) = w.get_voxel(check_coord)
-            && voxel.is_solid_opaque() {
-                solid_count += 1;
-                if solid_count >= 2 {
-                    return true;
-                }
+            && voxel.is_solid_opaque()
+        {
+            solid_count += 1;
+            if solid_count >= 2 {
+                return true;
             }
+        }
     }
 
     false
@@ -488,9 +490,7 @@ pub fn update_cave_culling_system(
                 let in_face = OPPOSITE_FACES[out_face];
 
                 if culling_state.visible_chunks.insert(neighbor) {
-                    culling_state
-                        .traversal_queue
-                        .push_back((neighbor, in_face));
+                    culling_state.traversal_queue.push_back((neighbor, in_face));
                 }
             }
         }
@@ -560,9 +560,10 @@ pub fn update_cave_culling_system(
                                  vis: Visibility| {
                     if let Some(part) = part_opt
                         && let Ok((_, mut cur_vis)) = meshes_query.get_mut(part.entity)
-                            && *cur_vis != vis {
-                                *cur_vis = vis;
-                            }
+                        && *cur_vis != vis
+                    {
+                        *cur_vis = vis;
+                    }
                 };
                 apply(&render_data.opaque, target);
                 apply(&render_data.transparent, target);

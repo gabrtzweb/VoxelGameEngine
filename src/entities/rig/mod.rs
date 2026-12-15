@@ -4,12 +4,7 @@ pub mod builders;
 pub use animation::animate_mob_rigs;
 pub use builders::spawn_mob_entity;
 
-use bevy::{
-    asset::RenderAssetUsages,
-    prelude::*,
-};
-
-
+use bevy::{asset::RenderAssetUsages, prelude::*};
 
 /// Pixel unit scale (16 pixels = 1.0 meter, matching player character scale).
 pub(super) const PX: f32 = 1.0 / 16.0;
@@ -74,4 +69,3 @@ pub(super) fn single_box_mesh(
     b.add_box(size, center, uv_front, uv_other, atlas);
     b.build()
 }
-

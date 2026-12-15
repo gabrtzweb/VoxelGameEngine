@@ -1,12 +1,7 @@
 use super::*;
 use bevy::prelude::*;
 
-use crate::{
-    core::Localization,
-    world::Voxel,
-};
-
-
+use crate::{core::Localization, world::Voxel};
 
 /// Returns the complete nutritional, thermal, and Enshrouded-style buff profile for any edible/drinkable voxel.
 pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
@@ -332,18 +327,18 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 240.0,
             return_container: None,
         },
-        Voxel::FoodCakeSlice
-        | Voxel::FoodApplePieSlice
-        | Voxel::FoodSweetBerryCheesecakeSlice => ConsumableSpec {
-            category: Food,
-            hunger: 20.0,
-            thirst: 2.0,
-            heal: 7.0,
-            thermal: 0.0,
-            buff: MaxStamina(25.0),
-            buff_duration_secs: 300.0,
-            return_container: None,
-        },
+        Voxel::FoodCakeSlice | Voxel::FoodApplePieSlice | Voxel::FoodSweetBerryCheesecakeSlice => {
+            ConsumableSpec {
+                category: Food,
+                hunger: 20.0,
+                thirst: 2.0,
+                heal: 7.0,
+                thermal: 0.0,
+                buff: MaxStamina(25.0),
+                buff_duration_secs: 300.0,
+                return_container: None,
+            }
+        }
         Voxel::FoodCake | Voxel::FoodApplePie | Voxel::FoodSweetBerryCheesecake => ConsumableSpec {
             category: Food,
             hunger: 42.0,
@@ -586,4 +581,3 @@ pub fn format_consumable_journal_details(
     }
     Some(line)
 }
-

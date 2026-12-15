@@ -8,7 +8,6 @@ use bevy::prelude::*;
 
 use crate::world::Voxel;
 
-
 pub const HOTBAR_SLOT_COUNT: usize = 9;
 
 pub const HOTBAR_SLOT_SIZE: f32 = 74.0;
@@ -18,8 +17,8 @@ pub const HOTBAR_OFFHAND_GAP: f32 = 14.0;
 pub const HOTBAR_BOTTOM_MARGIN: f32 = 18.0;
 pub const KEY_BADGE_HEIGHT: f32 = 20.0;
 pub const KEY_BADGE_MIN_WIDTH: f32 = 20.0;
-pub(super) const HOTBAR_PRIMARY_WIDTH: f32 = HOTBAR_SLOT_COUNT as f32 * HOTBAR_SLOT_SIZE
-    + (HOTBAR_SLOT_COUNT - 1) as f32 * HOTBAR_SLOT_GAP;
+pub(super) const HOTBAR_PRIMARY_WIDTH: f32 =
+    HOTBAR_SLOT_COUNT as f32 * HOTBAR_SLOT_SIZE + (HOTBAR_SLOT_COUNT - 1) as f32 * HOTBAR_SLOT_GAP;
 
 pub(super) const KEY_BADGE_BG_NORMAL: Color = Color::srgba(0.07, 0.06, 0.09, 0.94);
 pub(super) const KEY_BADGE_BG_SELECTED: Color = Color::srgba(0.50, 0.09, 0.14, 0.98);
@@ -244,4 +243,3 @@ pub(super) fn short_binding_label(binding: crate::core::InputBinding) -> String 
         other => other.display_name(None),
     }
 }
-

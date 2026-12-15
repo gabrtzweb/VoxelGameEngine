@@ -217,10 +217,7 @@ pub(super) fn push_lod_wall(
         .0 as f32;
 
     let is_soil = surface_voxel.is_grass_soil()
-        || matches!(
-            surface_voxel,
-            Voxel::SnowBlock | Voxel::SeagrassSand
-        );
+        || matches!(surface_voxel, Voxel::SnowBlock | Voxel::SeagrassSand);
 
     let top_side_color = if surface_voxel == Voxel::Grass {
         let mut c = surface_voxel.tint_color_at(world_pos);
@@ -294,7 +291,6 @@ pub(super) fn push_lod_wall(
         );
     }
 }
-
 
 /// Pushes a 4-face or 5-face axis-aligned box into `MeshBuffers` for distant LOD tree proxies.
 #[allow(clippy::too_many_arguments)]

@@ -202,24 +202,25 @@ pub fn setup_water_splashes_3d(
 ) {
     let mut atlas_bytes = vec![0u8; SPLASH_3D_ATLAS_W * SPLASH_3D_ATLAS_H * 4];
 
-    let blit_row = |atlas: &mut [u8], files: &[&str; SPLASH_3D_FRAMES], row_y: usize, max_h: usize| {
-        for (i, path) in files.iter().enumerate() {
-            if let Ok(img) = image::open(path) {
-                let rgba = img.to_rgba8();
-                let (iw, ih) = rgba.dimensions();
-                let cw = (iw as usize).min(16);
-                let ch = (ih as usize).min(max_h);
-                let ox = i * 16;
-                for py in 0..ch {
-                    for px in 0..cw {
-                        let src = rgba.get_pixel(px as u32, py as u32).0;
-                        let dst = ((row_y + py) * SPLASH_3D_ATLAS_W + (ox + px)) * 4;
-                        atlas[dst..dst + 4].copy_from_slice(&src);
+    let blit_row =
+        |atlas: &mut [u8], files: &[&str; SPLASH_3D_FRAMES], row_y: usize, max_h: usize| {
+            for (i, path) in files.iter().enumerate() {
+                if let Ok(img) = image::open(path) {
+                    let rgba = img.to_rgba8();
+                    let (iw, ih) = rgba.dimensions();
+                    let cw = (iw as usize).min(16);
+                    let ch = (ih as usize).min(max_h);
+                    let ox = i * 16;
+                    for py in 0..ch {
+                        for px in 0..cw {
+                            let src = rgba.get_pixel(px as u32, py as u32).0;
+                            let dst = ((row_y + py) * SPLASH_3D_ATLAS_W + (ox + px)) * 4;
+                            atlas[dst..dst + 4].copy_from_slice(&src);
+                        }
                     }
                 }
             }
-        }
-    };
+        };
 
     blit_row(&mut atlas_bytes, &SPLASH_3D_CURTAIN_FILES, 0, 32);
     blit_row(&mut atlas_bytes, &SPLASH_3D_FOAM_FILES, 32, 32);
@@ -361,12 +362,18 @@ pub fn update_water_splashes_3d(
         }
 
         let progress = (local_age / w.max_age).clamp(0.0, 0.999);
-        let frame = ((progress * SPLASH_3D_FRAMES as f32).floor() as usize).min(SPLASH_3D_FRAMES - 1);
+        let frame =
+            ((progress * SPLASH_3D_FRAMES as f32).floor() as usize).min(SPLASH_3D_FRAMES - 1);
         let u0 = (frame * 16) as f32 / SPLASH_3D_ATLAS_W as f32;
         let u1 = ((frame + 1) * 16) as f32 / SPLASH_3D_ATLAS_W as f32;
 
         let curtain_uv = [u0, 0.0, u1, 32.0 / SPLASH_3D_ATLAS_H as f32];
-        let foam_uv = [u0, 32.0 / SPLASH_3D_ATLAS_H as f32, u1, 64.0 / SPLASH_3D_ATLAS_H as f32];
+        let foam_uv = [
+            u0,
+            32.0 / SPLASH_3D_ATLAS_H as f32,
+            u1,
+            64.0 / SPLASH_3D_ATLAS_H as f32,
+        ];
         let ring_uv = [u0, 64.0 / SPLASH_3D_ATLAS_H as f32, u1, 1.0];
 
         let alpha_fade = if progress > 0.78 {
@@ -412,26 +419,98 @@ pub fn update_water_splashes_3d(
                           uv_rect: [f32; 4],
                           col: [f32; 4]| {
             // North (-Z)
-            push_quad(positions, normals, uvs, colors, indices, v_cursor,
-                [[cx - r, cy, cz - r], [cx + r, cy, cz - r], [cx + r, top_y, cz - r], [cx - r, top_y, cz - r]],
-                uv_rect, col);
+            push_quad(
+                positions,
+                normals,
+                uvs,
+                colors,
+                indices,
+                v_cursor,
+                [
+                    [cx - r, cy, cz - r],
+                    [cx + r, cy, cz - r],
+                    [cx + r, top_y, cz - r],
+                    [cx - r, top_y, cz - r],
+                ],
+                uv_rect,
+                col,
+            );
             // South (+Z)
-            push_quad(positions, normals, uvs, colors, indices, v_cursor,
-                [[cx + r, cy, cz + r], [cx - r, cy, cz + r], [cx - r, top_y, cz + r], [cx + r, top_y, cz + r]],
-                uv_rect, col);
+            push_quad(
+                positions,
+                normals,
+                uvs,
+                colors,
+                indices,
+                v_cursor,
+                [
+                    [cx + r, cy, cz + r],
+                    [cx - r, cy, cz + r],
+                    [cx - r, top_y, cz + r],
+                    [cx + r, top_y, cz + r],
+                ],
+                uv_rect,
+                col,
+            );
             // East (+X)
-            push_quad(positions, normals, uvs, colors, indices, v_cursor,
-                [[cx + r, cy, cz - r], [cx + r, cy, cz + r], [cx + r, top_y, cz + r], [cx + r, top_y, cz - r]],
-                uv_rect, col);
+            push_quad(
+                positions,
+                normals,
+                uvs,
+                colors,
+                indices,
+                v_cursor,
+                [
+                    [cx + r, cy, cz - r],
+                    [cx + r, cy, cz + r],
+                    [cx + r, top_y, cz + r],
+                    [cx + r, top_y, cz - r],
+                ],
+                uv_rect,
+                col,
+            );
             // West (-X)
-            push_quad(positions, normals, uvs, colors, indices, v_cursor,
-                [[cx - r, cy, cz + r], [cx - r, cy, cz - r], [cx - r, top_y, cz - r], [cx - r, top_y, cz + r]],
-                uv_rect, col);
+            push_quad(
+                positions,
+                normals,
+                uvs,
+                colors,
+                indices,
+                v_cursor,
+                [
+                    [cx - r, cy, cz + r],
+                    [cx - r, cy, cz - r],
+                    [cx - r, top_y, cz - r],
+                    [cx - r, top_y, cz + r],
+                ],
+                uv_rect,
+                col,
+            );
         };
 
-        emit_prism(&mut positions, &mut normals, &mut uvs, &mut colors, &mut indices, &mut v_cursor, hw, curtain_uv, water_col);
+        emit_prism(
+            &mut positions,
+            &mut normals,
+            &mut uvs,
+            &mut colors,
+            &mut indices,
+            &mut v_cursor,
+            hw,
+            curtain_uv,
+            water_col,
+        );
         // 2. Pure white foam overlay prism (offset outward slightly to prevent z-fighting)
-        emit_prism(&mut positions, &mut normals, &mut uvs, &mut colors, &mut indices, &mut v_cursor, hw + 0.005, foam_uv, foam_col);
+        emit_prism(
+            &mut positions,
+            &mut normals,
+            &mut uvs,
+            &mut colors,
+            &mut indices,
+            &mut v_cursor,
+            hw + 0.005,
+            foam_uv,
+            foam_col,
+        );
 
         // 3. Flat horizontal splash ring on the water surface
         let rw = w.width * 0.85;
@@ -466,4 +545,3 @@ pub fn update_water_splashes_3d(
         },
     );
 }
-

@@ -127,10 +127,11 @@ pub fn vertex_uv_sign(direction: FaceDirection, vertex_idx: usize) -> (i32, i32)
 #[inline(always)]
 pub(super) fn is_block_occluding(world: &impl VoxelAccess, world_coord: IVec3) -> bool {
     if let Some(v) = world.get_voxel(world_coord)
-        && v.is_solid_opaque() {
-            let (shape, _) = world.get_shape(world_coord);
-            return shape == BlockShape::Full;
-        }
+        && v.is_solid_opaque()
+    {
+        let (shape, _) = world.get_shape(world_coord);
+        return shape == BlockShape::Full;
+    }
     false
 }
 
@@ -565,7 +566,10 @@ impl MeshBuffers {
                 PrimitiveTopology::TriangleList,
                 RenderAssetUsages::RENDER_WORLD,
             )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, std::mem::take(&mut self.positions))
+            .with_inserted_attribute(
+                Mesh::ATTRIBUTE_POSITION,
+                std::mem::take(&mut self.positions),
+            )
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, std::mem::take(&mut self.normals))
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, std::mem::take(&mut self.uvs))
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, std::mem::take(&mut self.uv_bs))
@@ -1155,7 +1159,6 @@ impl ChunkMesher {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1170,4 +1173,3 @@ mod tests {
         assert!(scratch.opaque.positions.capacity() > 0);
     }
 }
-

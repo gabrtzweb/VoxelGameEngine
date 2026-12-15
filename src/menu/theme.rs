@@ -64,7 +64,8 @@ pub mod palette {
     pub const CRIMSON_BORDER: Color = Color::srgba(0.82, 0.22, 0.27, 0.96);
     pub const SILVER_BORDER_BRIGHT: Color = Color::srgba(0.88, 0.90, 0.94, 1.0);
 
-    pub const BANNER_OBS_BG: Color = Color::srgba(9.0 / 255.0, 8.0 / 255.0, 11.0 / 255.0, 250.0 / 255.0);
+    pub const BANNER_OBS_BG: Color =
+        Color::srgba(9.0 / 255.0, 8.0 / 255.0, 11.0 / 255.0, 250.0 / 255.0);
 }
 
 /// Pure-code button styling component supporting Obsidian/Silver/Crimson states.
@@ -170,24 +171,20 @@ impl DarkFantasyUiKit {
             icon_check: asset_server.load("textures/interfaces/icons/icon_check.png"),
             panel_9slice: asset_server.load("textures/interfaces/containers/panel_9slice.png"),
             card_9slice: asset_server.load("textures/interfaces/containers/card_9slice.png"),
-            divider_h_left: asset_server
-                .load("textures/interfaces/containers/divider_h_left.png"),
-            divider_h_line: asset_server
-                .load("textures/interfaces/containers/divider_h_line.png"),
+            divider_h_left: asset_server.load("textures/interfaces/containers/divider_h_left.png"),
+            divider_h_line: asset_server.load("textures/interfaces/containers/divider_h_line.png"),
             divider_h_center: asset_server
                 .load("textures/interfaces/containers/divider_h_center.png"),
             divider_h_right: asset_server
                 .load("textures/interfaces/containers/divider_h_right.png"),
             divider_v_top: asset_server.load("textures/interfaces/containers/divider_v_top.png"),
-            divider_v_line: asset_server
-                .load("textures/interfaces/containers/divider_v_line.png"),
+            divider_v_line: asset_server.load("textures/interfaces/containers/divider_v_line.png"),
             divider_v_center: asset_server
                 .load("textures/interfaces/containers/divider_v_center.png"),
             divider_v_bottom: asset_server
                 .load("textures/interfaces/containers/divider_v_bottom.png"),
             hover_frame: asset_server.load("textures/interfaces/containers/menu_hover_frame.png"),
-            button_idle: asset_server
-                .load("textures/interfaces/containers/button_idle_frame.png"),
+            button_idle: asset_server.load("textures/interfaces/containers/button_idle_frame.png"),
             button_accent: asset_server
                 .load("textures/interfaces/containers/button_accent_idle.png"),
             button_square_idle: asset_server

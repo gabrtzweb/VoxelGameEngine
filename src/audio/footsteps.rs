@@ -131,16 +131,20 @@ fn detect_floor_voxel(world: &VoxelWorld, player_pos: Vec3) -> Voxel {
     let mut block_pos = (probe_pos / VOXEL_SIZE).floor().as_ivec3();
 
     if let Some(v) = world.get_voxel(block_pos)
-        && !v.is_empty() && v.is_collidable() {
-            return v;
-        }
+        && !v.is_empty()
+        && v.is_collidable()
+    {
+        return v;
+    }
 
     // Check one block lower in case player is standing on half-slab or top edge
     block_pos.y -= 1;
     if let Some(v) = world.get_voxel(block_pos)
-        && !v.is_empty() && v.is_collidable() {
-            return v;
-        }
+        && !v.is_empty()
+        && v.is_collidable()
+    {
+        return v;
+    }
 
     Voxel::Grass
 }
@@ -191,7 +195,9 @@ fn update_player_footstep_audio(
         .map_or(1.0, |s| s.0.attributes().footstep_noise_multiplier);
 
     let submersion = env_status.as_ref().map_or(0.0, |s| s.submersion);
-    let is_cam_fluid = env_status.as_ref().is_some_and(|s| s.camera_fluid.is_some());
+    let is_cam_fluid = env_status
+        .as_ref()
+        .is_some_and(|s| s.camera_fluid.is_some());
     let active_fluid = env_status
         .as_ref()
         .and_then(|s| s.submerged_fluid.or(s.camera_fluid))
@@ -361,7 +367,10 @@ fn detect_water_surface_y(world: &VoxelWorld, pos: Vec3) -> f32 {
     let mut top_fluid_y: Option<i32> = None;
     for dy in -1..=3 {
         let y = start_y + dy;
-        if world.get_voxel(IVec3::new(bx, y, bz)).is_some_and(Voxel::is_fluid) {
+        if world
+            .get_voxel(IVec3::new(bx, y, bz))
+            .is_some_and(Voxel::is_fluid)
+        {
             top_fluid_y = Some(y);
         }
     }

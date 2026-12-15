@@ -13,7 +13,6 @@ use crate::{
 
 use super::super::MenuState;
 
-
 /// Generates a lush, dense **Verdant Woods** forest diorama directly from the real
 /// `TerrainGenerator` + `LaboratoryWorldMap` biome generator (towering multi-species trees,
 /// giant mushrooms, wildflowers, ferns, mossy terrain, and procedural grass blades),
@@ -110,15 +109,7 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
     }
 
     // Cozy mossy water puddle on the left foreground (South, +Z) reflecting fire & moonlight
-    for (px, pz) in [
-        (1, 3),
-        (2, 3),
-        (2, 4),
-        (3, 4),
-        (1, 4),
-        (2, 5),
-        (3, 5),
-    ] {
+    for (px, pz) in [(1, 3), (2, 3), (2, 4), (3, 4), (1, 4), (2, 5), (3, 5)] {
         temp_world.set_voxel(IVec3::new(px, center_h - 1, pz), Voxel::LoamDirt);
         temp_world.set_voxel(IVec3::new(px, center_h, pz), Voxel::LiquidWater);
         temp_world.set_voxel(IVec3::new(px, center_h + 1, pz), Voxel::Air);
@@ -139,7 +130,9 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
             // Find ground surface at (tx, tz)
             let mut surf_y = None;
             for y in (12..=36i32).rev() {
-                let v = temp_world.get_voxel(IVec3::new(tx, y, tz)).unwrap_or(Voxel::Air);
+                let v = temp_world
+                    .get_voxel(IVec3::new(tx, y, tz))
+                    .unwrap_or(Voxel::Air);
                 if v.has_grass_turf() || v == Voxel::LoamDirt {
                     surf_y = Some(y);
                     break;
@@ -147,10 +140,14 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
             }
             let Some(ty) = surf_y else { continue };
             // Skip if a trunk/tree is already here
-            if temp_world.get_voxel(IVec3::new(tx, ty + 2, tz)).unwrap_or(Voxel::Air) != Voxel::Air {
+            if temp_world
+                .get_voxel(IVec3::new(tx, ty + 2, tz))
+                .unwrap_or(Voxel::Air)
+                != Voxel::Air
+            {
                 continue;
             }
-            let is_pine = hash % 3 != 0;
+            let is_pine = !hash.is_multiple_of(3);
             let trunk_h = 7 + (hash % 5) as i32;
             let (log, leaves) = if is_pine {
                 (Voxel::PineLog, Voxel::PineLeaves)
@@ -191,17 +188,33 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
     let mut build_border_col = |bx: i32, bz: i32, lx: i32, lz: i32| {
         let mut surf_y = center_h;
         for y in (10..=38i32).rev() {
-            let v = temp_world.get_voxel(IVec3::new(lx, y, lz)).unwrap_or(Voxel::Air);
-            if v.is_solid_opaque() && !matches!(v, Voxel::OakLog | Voxel::PineLog | Voxel::BirchLog | Voxel::OakLeaves | Voxel::PineLeaves | Voxel::BirchLeaves) {
+            let v = temp_world
+                .get_voxel(IVec3::new(lx, y, lz))
+                .unwrap_or(Voxel::Air);
+            if v.is_solid_opaque()
+                && !matches!(
+                    v,
+                    Voxel::OakLog
+                        | Voxel::PineLog
+                        | Voxel::BirchLog
+                        | Voxel::OakLeaves
+                        | Voxel::PineLeaves
+                        | Voxel::BirchLeaves
+                )
+            {
                 surf_y = y;
                 break;
             }
         }
-        let h_var = (((bx.wrapping_mul(31) ^ bz.wrapping_mul(17)) & 3) as i32) % 3;
+        let h_var = ((bx.wrapping_mul(31) ^ bz.wrapping_mul(17)) & 3) % 3;
         let top_y = (surf_y + 8 + h_var).min(62);
         for y in surf_y..=top_y {
             temp_world.set_voxel(IVec3::new(bx, y, bz), Voxel::Basalt);
-            if temp_world.get_voxel(IVec3::new(lx, y, lz)).unwrap_or(Voxel::Air) == Voxel::Air {
+            if temp_world
+                .get_voxel(IVec3::new(lx, y, lz))
+                .unwrap_or(Voxel::Air)
+                == Voxel::Air
+            {
                 temp_world.set_voxel(IVec3::new(lx, y, lz), Voxel::PineLeaves);
             }
         }
@@ -336,7 +349,8 @@ pub(super) fn sync_diorama_lifecycle(
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
     let returning_to_menu = *menu_state.get() == MenuState::Loading
-        && loading_purpose.is_some_and(|p| *p == super::super::loading::LoadingPurpose::ReturningToMainMenu);
+        && loading_purpose
+            .is_some_and(|p| *p == super::super::loading::LoadingPurpose::ReturningToMainMenu);
     let in_menu_backdrop = !session_active
         && (returning_to_menu
             || matches!(
@@ -447,5 +461,3 @@ pub(super) fn sync_diorama_lifecycle(
         diorama.loaded = true;
     }
 }
-
-

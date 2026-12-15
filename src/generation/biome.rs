@@ -715,9 +715,8 @@ fn compute_blended_tints_cell(cx: f32, cz: f32) -> ([f32; 4], [f32; 4], [f32; 4]
     };
 
     let lab = crate::generation::LaboratoryWorldMap::default();
-    let sample = |px: f32, pz: f32| -> BiomeType {
-        lab.sample_biome(px.round() as i32, pz.round() as i32)
-    };
+    let sample =
+        |px: f32, pz: f32| -> BiomeType { lab.sample_biome(px.round() as i32, pz.round() as i32) };
     accum(sample(cx, cz), 0.152);
     for (px, pz) in [
         (cx + R_INNER, cz),

@@ -321,7 +321,8 @@ pub fn sync_celestial_transforms(
 
     // Smoothly fade sun & moon additive glow as player dives deeper underwater (no sudden pop-out)
     let fade = underwater_celestial_fade.clamp(0.0, 1.0);
-    let target_sun_color = Color::LinearRgba(LinearRgba::new(2.6 * fade, 2.2 * fade, 1.45 * fade, 1.0));
+    let target_sun_color =
+        Color::LinearRgba(LinearRgba::new(2.6 * fade, 2.2 * fade, 1.45 * fade, 1.0));
     if materials
         .get(&celestial_materials.sun)
         .is_some_and(|m| m.base_color != target_sun_color)
@@ -329,7 +330,8 @@ pub fn sync_celestial_transforms(
     {
         sun_mat.base_color = target_sun_color;
     }
-    let target_moon_color = Color::LinearRgba(LinearRgba::new(1.35 * fade, 1.45 * fade, 1.65 * fade, 1.0));
+    let target_moon_color =
+        Color::LinearRgba(LinearRgba::new(1.35 * fade, 1.45 * fade, 1.65 * fade, 1.0));
     if materials
         .get(&celestial_materials.moon)
         .is_some_and(|m| m.base_color != target_moon_color)
@@ -380,9 +382,15 @@ pub fn sync_celestial_transforms(
     let dawn_color = Vec3::new(1.0, 0.56, 0.24);
     let base_midday = Vec3::new(1.0, 0.91, 0.74);
     let midday_color = if climate_temp < 0.0 {
-        base_midday.lerp(Vec3::new(0.92, 0.96, 1.0), (-climate_temp).clamp(0.0, 1.0) * 0.82)
+        base_midday.lerp(
+            Vec3::new(0.92, 0.96, 1.0),
+            (-climate_temp).clamp(0.0, 1.0) * 0.82,
+        )
     } else {
-        base_midday.lerp(Vec3::new(1.0, 0.87, 0.65), climate_temp.clamp(0.0, 1.0) * 0.55)
+        base_midday.lerp(
+            Vec3::new(1.0, 0.87, 0.65),
+            climate_temp.clamp(0.0, 1.0) * 0.55,
+        )
     };
     let current_sun_color = dawn_color.lerp(midday_color, sun_warmth.powf(0.68));
     sun_l.color = Color::srgb(

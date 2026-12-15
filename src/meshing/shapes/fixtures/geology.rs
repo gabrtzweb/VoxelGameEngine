@@ -399,60 +399,59 @@ pub fn mesh_flat_pad(
     };
 
     // If petal/clover carpet, render supporting vertical stem underneath connecting ground to pad
-    if is_petals
-        && let Some(stem) = stem_info {
-            let stem_tint = [1.0, 1.0, 1.0, 1.0];
-            let stem_layer = stem.start_layer;
-            let stem_frame_count = stem.frame_count as f32;
-            let uv_cross = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
-            let stem_top = y - 0.002;
-            // Diagonal quad A (front-left to back-right)
-            let a0 = [fx, fy, fz];
-            let a1 = [fx, stem_top, fz];
-            let a2 = [fx + 1.0, stem_top, fz + 1.0];
-            let a3 = [fx + 1.0, fy, fz + 1.0];
-            push_quad_face_uvs(
-                buffers,
-                [a0, a1, a2, a3],
-                [0.707, 0.0, -0.707],
-                stem_layer,
-                stem_frame_count,
-                stem_tint,
-                uv_cross,
-            );
-            push_quad_face_uvs(
-                buffers,
-                [a3, a2, a1, a0],
-                [-0.707, 0.0, 0.707],
-                stem_layer,
-                stem_frame_count,
-                stem_tint,
-                uv_cross,
-            );
-            // Diagonal quad B (front-right to back-left)
-            let b0 = [fx + 1.0, fy, fz];
-            let b1 = [fx + 1.0, stem_top, fz];
-            let b2 = [fx, stem_top, fz + 1.0];
-            let b3 = [fx, fy, fz + 1.0];
-            push_quad_face_uvs(
-                buffers,
-                [b0, b1, b2, b3],
-                [0.707, 0.0, 0.707],
-                stem_layer,
-                stem_frame_count,
-                stem_tint,
-                uv_cross,
-            );
-            push_quad_face_uvs(
-                buffers,
-                [b3, b2, b1, b0],
-                [-0.707, 0.0, -0.707],
-                stem_layer,
-                stem_frame_count,
-                stem_tint,
-                uv_cross,
-            );
-        }
+    if is_petals && let Some(stem) = stem_info {
+        let stem_tint = [1.0, 1.0, 1.0, 1.0];
+        let stem_layer = stem.start_layer;
+        let stem_frame_count = stem.frame_count as f32;
+        let uv_cross = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let stem_top = y - 0.002;
+        // Diagonal quad A (front-left to back-right)
+        let a0 = [fx, fy, fz];
+        let a1 = [fx, stem_top, fz];
+        let a2 = [fx + 1.0, stem_top, fz + 1.0];
+        let a3 = [fx + 1.0, fy, fz + 1.0];
+        push_quad_face_uvs(
+            buffers,
+            [a0, a1, a2, a3],
+            [0.707, 0.0, -0.707],
+            stem_layer,
+            stem_frame_count,
+            stem_tint,
+            uv_cross,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [a3, a2, a1, a0],
+            [-0.707, 0.0, 0.707],
+            stem_layer,
+            stem_frame_count,
+            stem_tint,
+            uv_cross,
+        );
+        // Diagonal quad B (front-right to back-left)
+        let b0 = [fx + 1.0, fy, fz];
+        let b1 = [fx + 1.0, stem_top, fz];
+        let b2 = [fx, stem_top, fz + 1.0];
+        let b3 = [fx, fy, fz + 1.0];
+        push_quad_face_uvs(
+            buffers,
+            [b0, b1, b2, b3],
+            [0.707, 0.0, 0.707],
+            stem_layer,
+            stem_frame_count,
+            stem_tint,
+            uv_cross,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [b3, b2, b1, b0],
+            [-0.707, 0.0, -0.707],
+            stem_layer,
+            stem_frame_count,
+            stem_tint,
+            uv_cross,
+        );
+    }
 
     // Top face
     let p0 = [fx, y, fz + 1.0];
@@ -813,11 +812,12 @@ pub fn determine_speleothem_part(
     let mut curr = world_voxel + IVec3::Y;
     while count_above < 24 {
         if let Some(v) = world.get_voxel(curr)
-            && v == voxel {
-                count_above += 1;
-                curr += IVec3::Y;
-                continue;
-            }
+            && v == voxel
+        {
+            count_above += 1;
+            curr += IVec3::Y;
+            continue;
+        }
         break;
     }
     let ceil_is_solid = world.get_voxel(curr).is_some_and(|v| v.is_solid_opaque());
@@ -826,11 +826,12 @@ pub fn determine_speleothem_part(
     let mut curr = world_voxel - IVec3::Y;
     while count_below < 24 {
         if let Some(v) = world.get_voxel(curr)
-            && v == voxel {
-                count_below += 1;
-                curr -= IVec3::Y;
-                continue;
-            }
+            && v == voxel
+        {
+            count_below += 1;
+            curr -= IVec3::Y;
+            continue;
+        }
         break;
     }
     let floor_is_solid = world.get_voxel(curr).is_some_and(|v| v.is_solid_opaque());
@@ -1143,4 +1144,3 @@ pub fn mesh_stick_pile(
         }
     }
 }
-

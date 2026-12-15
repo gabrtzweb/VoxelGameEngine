@@ -4,7 +4,6 @@ use crate::world::Voxel;
 
 use super::super::color::apply_relief_shading;
 
-
 pub(super) struct PreloadedMapBuffer {
     pub(super) fingerprint: u64,
     pub(super) width: u32,
@@ -61,7 +60,6 @@ impl PreloadedWorldMap {
         Some(c)
     }
 }
-
 
 pub(super) fn sync_preloaded_world_map(
     local_config: Option<Res<crate::core::LocalConfig>>,
@@ -127,29 +125,24 @@ pub(super) fn sync_preloaded_world_map(
                 let wx = ((u - 0.5) * world_w).floor() as i32;
 
                 let col = terrain_gen.sample_column(wx, wz);
-                let (eff_h, surface_mat) =
-                    terrain_gen.lod_surface_height_and_material(wx, wz, col);
+                let (eff_h, surface_mat) = terrain_gen.lod_surface_height_and_material(wx, wz, col);
 
-                let (base_col, height, water_flag) =
-                    if let Some(wl) = col.water_level && col.terrain_height < wl {
-                        let depth = (wl - col.terrain_height).clamp(1, 255) as u8;
-                        (
-                            crate::map::color::voxel_map_color_at(
-                                Voxel::LiquidWater,
-                                depth,
-                                wx,
-                                wz,
-                            ),
-                            wl as i16,
-                            1u8,
-                        )
-                    } else {
-                        (
-                            crate::map::color::voxel_map_color_at(surface_mat, 0, wx, wz),
-                            eff_h as i16,
-                            0u8,
-                        )
-                    };
+                let (base_col, height, water_flag) = if let Some(wl) = col.water_level
+                    && col.terrain_height < wl
+                {
+                    let depth = (wl - col.terrain_height).clamp(1, 255) as u8;
+                    (
+                        crate::map::color::voxel_map_color_at(Voxel::LiquidWater, depth, wx, wz),
+                        wl as i16,
+                        1u8,
+                    )
+                } else {
+                    (
+                        crate::map::color::voxel_map_color_at(surface_mat, 0, wx, wz),
+                        eff_h as i16,
+                        0u8,
+                    )
+                };
 
                 let idx = (py * out_w + px) as usize;
                 heights[idx] = height;
@@ -180,4 +173,3 @@ pub(super) fn sync_preloaded_world_map(
     preloaded.in_flight = Some(task);
     preloaded.in_flight_fingerprint = Some(fp);
 }
-

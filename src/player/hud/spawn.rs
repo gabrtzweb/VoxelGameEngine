@@ -14,7 +14,6 @@ use crate::{
 
 use super::super::SelectedSubrace;
 
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_survival_hud_and_toast(
     mut commands: Commands,
@@ -46,8 +45,9 @@ pub(super) fn spawn_survival_hud_and_toast(
         TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::RENDER_ATTACHMENT;
     let portrait_handle = images.add(portrait_img);
 
-    let portrait_skin_handle =
-        images.add(super::super::appearance::compose_character_skin_image(&app, subrace));
+    let portrait_skin_handle = images.add(super::super::appearance::compose_character_skin_image(
+        &app, subrace,
+    ));
     let portrait_mat = materials.add(StandardMaterial {
         base_color: Color::WHITE,
         base_color_texture: Some(portrait_skin_handle.clone()),
@@ -301,117 +301,118 @@ pub(super) fn spawn_survival_hud_and_toast(
             ))
             .with_children(|bars_col| {
                 // Helper closure for Dark Fantasy flat-left attached resource bars
-                let spawn_gothic_bar = |parent: &mut ChildSpawnerCommands,
-                                        width: f32,
-                                        height: f32,
-                                        fill_color: Color,
-                                        text_size: f32,
-                                        text_color: Color,
-                                        spawn_track: &mut dyn FnMut(&mut EntityCommands),
-                                        spawn_fill: &mut dyn FnMut(&mut EntityCommands),
-                                        spawn_text: &mut dyn FnMut(&mut EntityCommands)| {
-                    parent
-                        .spawn((
-                            Pickable::IGNORE,
-                            Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: px(8.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|row| {
-                            let mut track = row.spawn((
+                let spawn_gothic_bar =
+                    |parent: &mut ChildSpawnerCommands,
+                     width: f32,
+                     height: f32,
+                     fill_color: Color,
+                     text_size: f32,
+                     text_color: Color,
+                     spawn_track: &mut dyn FnMut(&mut EntityCommands),
+                     spawn_fill: &mut dyn FnMut(&mut EntityCommands),
+                     spawn_text: &mut dyn FnMut(&mut EntityCommands)| {
+                        parent
+                            .spawn((
                                 Pickable::IGNORE,
                                 Node {
-                                    position_type: PositionType::Relative,
-                                    width: px(width),
-                                    height: px(height),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Center,
+                                    column_gap: px(8.0),
                                     ..default()
                                 },
-                            ));
-                            spawn_track(&mut track);
-                            track.with_children(|bar| {
-                                bar.spawn((
+                            ))
+                            .with_children(|row| {
+                                let mut track = row.spawn((
                                     Pickable::IGNORE,
                                     Node {
-                                        position_type: PositionType::Absolute,
-                                        left: px(2.0),
-                                        right: px(10.0),
-                                        top: px(3.0),
-                                        bottom: px(3.0),
-                                        overflow: Overflow::clip(),
+                                        position_type: PositionType::Relative,
+                                        width: px(width),
+                                        height: px(height),
                                         ..default()
                                     },
-                                    BackgroundColor(Color::srgba(0.05, 0.04, 0.06, 0.92)),
-                                    ZIndex(1),
-                                ))
-                                .with_children(|slot| {
-                                    let mut fill = slot.spawn((
+                                ));
+                                spawn_track(&mut track);
+                                track.with_children(|bar| {
+                                    bar.spawn((
                                         Pickable::IGNORE,
                                         Node {
-                                            position_type: PositionType::Relative,
-                                            width: percent(100.0),
-                                            height: percent(100.0),
+                                            position_type: PositionType::Absolute,
+                                            left: px(2.0),
+                                            right: px(10.0),
+                                            top: px(3.0),
+                                            bottom: px(3.0),
+                                            overflow: Overflow::clip(),
                                             ..default()
                                         },
-                                        BackgroundColor(fill_color),
-                                    ));
-                                    spawn_fill(&mut fill);
-                                    fill.with_children(|f| {
-                                        f.spawn((
+                                        BackgroundColor(Color::srgba(0.05, 0.04, 0.06, 0.92)),
+                                        ZIndex(1),
+                                    ))
+                                    .with_children(|slot| {
+                                        let mut fill = slot.spawn((
                                             Pickable::IGNORE,
                                             Node {
-                                                position_type: PositionType::Absolute,
-                                                left: px(0.0),
-                                                right: px(0.0),
-                                                top: px(0.0),
-                                                height: px(2.0),
+                                                position_type: PositionType::Relative,
+                                                width: percent(100.0),
+                                                height: percent(100.0),
                                                 ..default()
                                             },
-                                            BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+                                            BackgroundColor(fill_color),
                                         ));
+                                        spawn_fill(&mut fill);
+                                        fill.with_children(|f| {
+                                            f.spawn((
+                                                Pickable::IGNORE,
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(0.0),
+                                                    right: px(0.0),
+                                                    top: px(0.0),
+                                                    height: px(2.0),
+                                                    ..default()
+                                                },
+                                                BackgroundColor(Color::srgba(1.0, 1.0, 1.0, 0.22)),
+                                            ));
+                                        });
                                     });
+
+                                    bar.spawn((
+                                        Pickable::IGNORE,
+                                        ImageNode {
+                                            image: bar_frame_tex.clone(),
+                                            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                                                border: BorderRect {
+                                                    min_inset: Vec2::new(4.0, 4.0),
+                                                    max_inset: Vec2::new(16.0, 4.0),
+                                                },
+                                                center_scale_mode: SliceScaleMode::Stretch,
+                                                sides_scale_mode: SliceScaleMode::Stretch,
+                                                max_corner_scale: 1.0,
+                                            }),
+                                            ..default()
+                                        },
+                                        Node {
+                                            position_type: PositionType::Absolute,
+                                            left: px(0.0),
+                                            right: px(0.0),
+                                            top: px(0.0),
+                                            bottom: px(0.0),
+                                            ..default()
+                                        },
+                                        ZIndex(5),
+                                    ));
                                 });
 
-                                bar.spawn((
+                                let mut label = row.spawn((
                                     Pickable::IGNORE,
-                                    ImageNode {
-                                        image: bar_frame_tex.clone(),
-                                        image_mode: NodeImageMode::Sliced(TextureSlicer {
-                                            border: BorderRect {
-                                                min_inset: Vec2::new(4.0, 4.0),
-                                                max_inset: Vec2::new(16.0, 4.0),
-                                            },
-                                            center_scale_mode: SliceScaleMode::Stretch,
-                                            sides_scale_mode: SliceScaleMode::Stretch,
-                                            max_corner_scale: 1.0,
-                                        }),
-                                        ..default()
-                                    },
-                                    Node {
-                                        position_type: PositionType::Absolute,
-                                        left: px(0.0),
-                                        right: px(0.0),
-                                        top: px(0.0),
-                                        bottom: px(0.0),
-                                        ..default()
-                                    },
-                                    ZIndex(5),
+                                    Text::new("100 / 100"),
+                                    make_font(text_size),
+                                    TextColor(text_color),
+                                    text_shadow_default(),
                                 ));
+                                spawn_text(&mut label);
                             });
-
-                            let mut label = row.spawn((
-                                Pickable::IGNORE,
-                                Text::new("100 / 100"),
-                                make_font(text_size),
-                                TextColor(text_color),
-                                text_shadow_default(),
-                            ));
-                            spawn_text(&mut label);
-                        });
-                };
+                    };
 
                 // 1. Health Bar Row (Deep Blood Crimson)
                 spawn_gothic_bar(
@@ -736,4 +737,3 @@ pub(super) fn spawn_survival_hud_and_toast(
             ));
         });
 }
-

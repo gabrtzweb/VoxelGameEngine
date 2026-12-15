@@ -12,7 +12,9 @@ pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
         }
         return neighbor.is_empty()
             || neighbor == Voxel::Occupied
-            || (neighbor.is_fluid() && neighbor != voxel && !(voxel.is_water() && neighbor.is_water()))
+            || (neighbor.is_fluid()
+                && neighbor != voxel
+                && !(voxel.is_water() && neighbor.is_water()))
             || (!neighbor.is_fluid() && (neighbor.is_transparent() || neighbor.is_leaves()));
     }
 
@@ -342,4 +344,3 @@ pub fn compute_chunk_visibility_mask(chunk: &Chunk) -> u64 {
 
     connectivity
 }
-

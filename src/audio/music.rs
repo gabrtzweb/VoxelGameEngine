@@ -230,9 +230,10 @@ fn update_gameplay_music(
     // Context switch: if switching between Menu and Gameplay, immediately stop & clean up current music
     if music_state.context != target_context {
         if let Some(entity) = music_state.active_entity.take()
-            && let Ok(mut entity_cmds) = commands.get_entity(entity) {
-                entity_cmds.despawn();
-            }
+            && let Ok(mut entity_cmds) = commands.get_entity(entity)
+        {
+            entity_cmds.despawn();
+        }
         music_state.is_playing = false;
         music_state.sink_attached = false;
         music_state.play_timer = 0.0;
@@ -295,9 +296,10 @@ fn update_gameplay_music(
         // Track finished: clean up and enter organic inter-track pause
         if is_finished {
             if let Some(entity) = music_state.active_entity.take()
-                && let Ok(mut entity_cmds) = commands.get_entity(entity) {
-                    entity_cmds.despawn();
-                }
+                && let Ok(mut entity_cmds) = commands.get_entity(entity)
+            {
+                entity_cmds.despawn();
+            }
             music_state.is_playing = false;
             music_state.sink_attached = false;
             music_state.play_timer = 0.0;

@@ -1,16 +1,14 @@
 pub mod setup;
 pub mod simulation;
 
-pub(crate) use setup::smooth_in_out_alpha;
 pub use setup::setup_world_particles;
+pub(crate) use setup::smooth_in_out_alpha;
 use setup::{spawn_bubble_at, spawn_steam_at};
 pub use simulation::update_world_particles;
-
 
 use bevy::prelude::*;
 
 use crate::world::Voxel;
-
 
 pub(super) const MAX_WORLD_PARTICLES: usize = 1280;
 pub(super) const ATLAS_W: usize = 128;
@@ -295,4 +293,3 @@ impl WorldParticlePool {
         self.cursor = 0;
     }
 }
-

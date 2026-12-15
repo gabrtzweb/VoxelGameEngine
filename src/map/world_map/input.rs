@@ -1,9 +1,6 @@
 use super::*;
 use bevy::{
-    input::{
-        keyboard::KeyboardInput,
-        mouse::AccumulatedMouseScroll,
-    },
+    input::{keyboard::KeyboardInput, mouse::AccumulatedMouseScroll},
     picking::hover::Hovered,
     prelude::*,
     ui_widgets::Button,
@@ -12,16 +9,12 @@ use bevy::{
 
 use crate::{
     core::Localization,
-    menu::{
-        CursorMode, MenuState, ThemedButton,
-        theme::palette,
-    },
+    menu::{CursorMode, MenuState, ThemedButton, theme::palette},
     player::{GameMode, Player, PlayerMotion},
     world::{VOXEL_SIZE, Voxel},
 };
 
 use super::super::cache::MapCache;
-
 
 pub(super) fn handle_world_map_sidebar_buttons(
     mut buttons_query: Query<
@@ -345,7 +338,6 @@ pub(super) fn handle_context_menu_buttons(
     }
 }
 
-
 pub(super) fn handle_waypoint_rename_typing(
     mut key_events: MessageReader<KeyboardInput>,
     mut waypoints: ResMut<WorldWaypoints>,
@@ -380,19 +372,13 @@ pub(super) fn handle_waypoint_rename_typing(
         }
         waypoints.editing_id = None;
         waypoints.ui_dirty = true;
-    } else if changed
-        && let Some(wp) = waypoints.waypoints.iter().find(|w| w.id == edit_id)
-    {
+    } else if changed && let Some(wp) = waypoints.waypoints.iter().find(|w| w.id == edit_id) {
         let editing_title = format!("{}_", wp.name);
         for (lbl, mut txt) in &mut wp_labels {
             if lbl.id != edit_id {
                 continue;
             }
-            let target = if lbl.is_pin {
-                &wp.name
-            } else {
-                &editing_title
-            };
+            let target = if lbl.is_pin { &wp.name } else { &editing_title };
             if txt.0 != *target {
                 txt.0 = target.clone();
             }
@@ -549,14 +535,12 @@ pub(super) fn handle_world_map_input(
     }
 
     // 3. Mouse Zoom (only when not scrolling sidebar waypoint list)
-    let min_zoom = terrain_generator
-        .as_deref()
-        .map_or(0.20, |g| {
-            let (ww, wh) = g.laboratory_map.world_dimensions();
-            let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
-            let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
-            fit_x.min(fit_z).clamp(0.05, 0.20)
-        });
+    let min_zoom = terrain_generator.as_deref().map_or(0.20, |g| {
+        let (ww, wh) = g.laboratory_map.world_dimensions();
+        let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
+        let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
+        fit_x.min(fit_z).clamp(0.05, 0.20)
+    });
     let scroll_y = scroll.delta.y;
     if !scrolled_wp_list && scroll_y.abs() > 0.001 {
         let zoom_factor = if scroll_y > 0.0 { 1.15 } else { 1.0 / 1.15 };
@@ -612,4 +596,3 @@ pub(super) fn handle_world_map_input(
         map_state.last_cursor_screen_pos = cursor_pos;
     }
 }
-

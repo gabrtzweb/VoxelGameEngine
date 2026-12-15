@@ -200,7 +200,7 @@ fn spawn_pause_sidebar(
                     BackgroundColor(Color::NONE),
                 ))
                 .with_children(|sidebar| {
-                    spawn_left_docked_banner_bg(sidebar, &kit, false);
+                    spawn_left_docked_banner_bg(sidebar, kit, false);
 
                     let resume_lbl = loc.map_or("Resume Game", |l| l.t("menu.pause.resume"));
                     let save_lbl = loc.map_or("Save World", |l| l.t("menu.pause.save_world"));
@@ -222,12 +222,12 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::SaveWorld, save_lbl, false),
                         (PauseMenuAction::Restart, restart_lbl, false),
                     ] {
-                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, kit, action, label, has_submenu, &make_font);
                     }
 
                     spawn_divider_h(
                         sidebar,
-                        &kit,
+                        kit,
                         px(palette::DRAWER_COL1_WIDTH - 48.0),
                         UiRect::new(px(24.0), px(24.0), px(6.0), px(6.0)),
                         Color::WHITE,
@@ -240,7 +240,7 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::WorldSession, session_lbl, true),
                         (PauseMenuAction::Screenshots, screenshots_lbl, true),
                     ] {
-                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, kit, action, label, has_submenu, &make_font);
                     }
 
                     // Push Block 3 to the bottom of the full-height sidebar
@@ -251,7 +251,7 @@ fn spawn_pause_sidebar(
 
                     spawn_divider_h(
                         sidebar,
-                        &kit,
+                        kit,
                         px(palette::DRAWER_COL1_WIDTH - 48.0),
                         UiRect::new(px(24.0), px(24.0), px(4.0), px(4.0)),
                         Color::WHITE,
@@ -262,7 +262,7 @@ fn spawn_pause_sidebar(
                         (PauseMenuAction::Quit, quit_lbl, false),
                         (PauseMenuAction::ExitGame, exit_lbl, false),
                     ] {
-                        spawn_sidebar_item(sidebar, &kit, action, label, has_submenu, &make_font);
+                        spawn_sidebar_item(sidebar, kit, action, label, has_submenu, &make_font);
                     }
 
                     // Subtle version footer
@@ -301,10 +301,10 @@ fn spawn_pause_sidebar(
                     BackgroundColor(Color::NONE),
                 ))
                 .with_children(|panel_outer| {
-                    spawn_left_docked_banner_bg(panel_outer, &kit, false);
+                    spawn_left_docked_banner_bg(panel_outer, kit, false);
                     spawn_divider_v(
                         panel_outer,
-                        &kit,
+                        kit,
                         percent(92.0),
                         UiRect::horizontal(px(2.0)),
                         Color::WHITE,
@@ -325,206 +325,209 @@ fn spawn_pause_sidebar(
                             ZIndex(2),
                         ))
                         .with_children(|panel| {
-                    let show_undiscovered = local_config
-                        .is_some_and(|s| s.show_undiscovered_compendium);
-                    let compendium_toggle_lbl = loc.map_or("Show Undiscovered Compendium", |l| {
-                        l.t("menu.session.show_undiscovered_compendium")
-                    });
-                    let badge_str = if show_undiscovered {
-                        loc.map_or("ON", |l| l.t("map.state.on"))
-                    } else {
-                        loc.map_or("OFF", |l| l.t("map.state.off"))
-                    };
+                            let show_undiscovered =
+                                local_config.is_some_and(|s| s.show_undiscovered_compendium);
+                            let compendium_toggle_lbl = loc
+                                .map_or("Show Undiscovered Compendium", |l| {
+                                    l.t("menu.session.show_undiscovered_compendium")
+                                });
+                            let badge_str = if show_undiscovered {
+                                loc.map_or("ON", |l| l.t("map.state.on"))
+                            } else {
+                                loc.map_or("OFF", |l| l.t("map.state.off"))
+                            };
 
-                    // Functional top button: Show Undiscovered Compendium
-                    panel
-                        .spawn((
-                            Button,
-                            Hovered::default(),
-                            ToggleUndiscoveredCompendiumButton,
-                            FantasyButtonStyle {
-                                idle_tex: None,
-                                hover_tex: kit.hover_frame.clone(),
-                                active: false,
-                                idle_text: palette::TEXT_PRIMARY,
-                                hover_text: palette::TEXT_SILVER_BRIGHT,
-                                pressed_text: palette::TEXT_ACCENT,
-                            },
-                            Node {
-                                position_type: PositionType::Relative,
-                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
-                                height: px(46.0),
-                                margin: UiRect::horizontal(px(12.0)),
-                                padding: UiRect::horizontal(px(14.0)),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                column_gap: px(12.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|row| {
-                            spawn_fantasy_ribbon_bg(
-                                row,
-                                kit.hover_frame.clone(),
-                                BorderRect::axes(24.0, 12.0),
-                                Color::WHITE,
-                                false,
-                            );
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                FantasyButtonText,
-                                Text::new(compendium_toggle_lbl),
-                                make_font(15.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                ToggleUndiscoveredCompendiumBadge,
-                                Text::new(badge_str),
-                                make_font(14.0),
-                                TextColor(if show_undiscovered {
-                                    palette::TEXT_ACCENT
-                                } else {
-                                    palette::TEXT_MUTED
-                                }),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                        });
+                            // Functional top button: Show Undiscovered Compendium
+                            panel
+                                .spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    ToggleUndiscoveredCompendiumButton,
+                                    FantasyButtonStyle {
+                                        idle_tex: None,
+                                        hover_tex: kit.hover_frame.clone(),
+                                        active: false,
+                                        idle_text: palette::TEXT_PRIMARY,
+                                        hover_text: palette::TEXT_SILVER_BRIGHT,
+                                        pressed_text: palette::TEXT_ACCENT,
+                                    },
+                                    Node {
+                                        position_type: PositionType::Relative,
+                                        width: px(palette::DRAWER_COL2_WIDTH - 24.0),
+                                        height: px(46.0),
+                                        margin: UiRect::horizontal(px(12.0)),
+                                        padding: UiRect::horizontal(px(14.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        column_gap: px(12.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|row| {
+                                    spawn_fantasy_ribbon_bg(
+                                        row,
+                                        kit.hover_frame.clone(),
+                                        BorderRect::axes(24.0, 12.0),
+                                        Color::WHITE,
+                                        false,
+                                    );
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        FantasyButtonText,
+                                        Text::new(compendium_toggle_lbl),
+                                        make_font(15.0),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        ToggleUndiscoveredCompendiumBadge,
+                                        Text::new(badge_str),
+                                        make_font(14.0),
+                                        TextColor(if show_undiscovered {
+                                            palette::TEXT_ACCENT
+                                        } else {
+                                            palette::TEXT_MUTED
+                                        }),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                });
 
-                    // Functional top button 2: Preload Full World Map
-                    let preload_map = local_config.is_some_and(|s| s.preload_full_world_map);
-                    let preload_toggle_lbl = loc.map_or("Preload Full World Map", |l| {
-                        l.t("menu.session.preload_full_world_map")
-                    });
-                    let preload_badge_str = if preload_map {
-                        loc.map_or("ON", |l| l.t("map.state.on"))
-                    } else {
-                        loc.map_or("OFF", |l| l.t("map.state.off"))
-                    };
+                            // Functional top button 2: Preload Full World Map
+                            let preload_map =
+                                local_config.is_some_and(|s| s.preload_full_world_map);
+                            let preload_toggle_lbl = loc.map_or("Preload Full World Map", |l| {
+                                l.t("menu.session.preload_full_world_map")
+                            });
+                            let preload_badge_str = if preload_map {
+                                loc.map_or("ON", |l| l.t("map.state.on"))
+                            } else {
+                                loc.map_or("OFF", |l| l.t("map.state.off"))
+                            };
 
-                    panel
-                        .spawn((
-                            Button,
-                            Hovered::default(),
-                            TogglePreloadWorldMapButton,
-                            FantasyButtonStyle {
-                                idle_tex: None,
-                                hover_tex: kit.hover_frame.clone(),
-                                active: false,
-                                idle_text: palette::TEXT_PRIMARY,
-                                hover_text: palette::TEXT_SILVER_BRIGHT,
-                                pressed_text: palette::TEXT_ACCENT,
-                            },
-                            Node {
-                                position_type: PositionType::Relative,
-                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
-                                height: px(46.0),
-                                margin: UiRect::horizontal(px(12.0)),
-                                padding: UiRect::horizontal(px(14.0)),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                column_gap: px(12.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|row| {
-                            spawn_fantasy_ribbon_bg(
-                                row,
-                                kit.hover_frame.clone(),
-                                BorderRect::axes(24.0, 12.0),
-                                Color::WHITE,
-                                false,
-                            );
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                FantasyButtonText,
-                                Text::new(preload_toggle_lbl),
-                                make_font(15.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                TogglePreloadWorldMapBadge,
-                                Text::new(preload_badge_str),
-                                make_font(14.0),
-                                TextColor(if preload_map {
-                                    palette::TEXT_ACCENT
-                                } else {
-                                    palette::TEXT_MUTED
-                                }),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                        });
+                            panel
+                                .spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    TogglePreloadWorldMapButton,
+                                    FantasyButtonStyle {
+                                        idle_tex: None,
+                                        hover_tex: kit.hover_frame.clone(),
+                                        active: false,
+                                        idle_text: palette::TEXT_PRIMARY,
+                                        hover_text: palette::TEXT_SILVER_BRIGHT,
+                                        pressed_text: palette::TEXT_ACCENT,
+                                    },
+                                    Node {
+                                        position_type: PositionType::Relative,
+                                        width: px(palette::DRAWER_COL2_WIDTH - 24.0),
+                                        height: px(46.0),
+                                        margin: UiRect::horizontal(px(12.0)),
+                                        padding: UiRect::horizontal(px(14.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        column_gap: px(12.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|row| {
+                                    spawn_fantasy_ribbon_bg(
+                                        row,
+                                        kit.hover_frame.clone(),
+                                        BorderRect::axes(24.0, 12.0),
+                                        Color::WHITE,
+                                        false,
+                                    );
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        FantasyButtonText,
+                                        Text::new(preload_toggle_lbl),
+                                        make_font(15.0),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        TogglePreloadWorldMapBadge,
+                                        Text::new(preload_badge_str),
+                                        make_font(14.0),
+                                        TextColor(if preload_map {
+                                            palette::TEXT_ACCENT
+                                        } else {
+                                            palette::TEXT_MUTED
+                                        }),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                });
 
-                    // Functional top button 3: Game Mode selector (Survival / Creative / Spectator)
-                    let current_gm = game_mode.as_deref().copied().unwrap_or_default();
-                    let gm_lbl = loc.map_or("Game Mode", |l| l.t("menu.session.game_mode"));
-                    let gm_badge_str = loc.map_or(current_gm.label(), |l| l.t(current_gm.loc_key()));
+                            // Functional top button 3: Game Mode selector (Survival / Creative / Spectator)
+                            let current_gm = game_mode.copied().unwrap_or_default();
+                            let gm_lbl = loc.map_or("Game Mode", |l| l.t("menu.session.game_mode"));
+                            let gm_badge_str =
+                                loc.map_or(current_gm.label(), |l| l.t(current_gm.loc_key()));
 
-                    panel
-                        .spawn((
-                            Button,
-                            Hovered::default(),
-                            CycleGameModeButton,
-                            FantasyButtonStyle {
-                                idle_tex: None,
-                                hover_tex: kit.hover_frame.clone(),
-                                active: false,
-                                idle_text: palette::TEXT_PRIMARY,
-                                hover_text: palette::TEXT_SILVER_BRIGHT,
-                                pressed_text: palette::TEXT_ACCENT,
-                            },
-                            Node {
-                                position_type: PositionType::Relative,
-                                width: px(palette::DRAWER_COL2_WIDTH - 24.0),
-                                height: px(46.0),
-                                margin: UiRect::horizontal(px(12.0)),
-                                padding: UiRect::horizontal(px(14.0)),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                column_gap: px(12.0),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|row| {
-                            spawn_fantasy_ribbon_bg(
-                                row,
-                                kit.hover_frame.clone(),
-                                BorderRect::axes(24.0, 12.0),
-                                Color::WHITE,
-                                false,
-                            );
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                FantasyButtonText,
-                                Text::new(gm_lbl),
-                                make_font(15.0),
-                                TextColor(palette::TEXT_PRIMARY),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                            row.spawn((
-                                bevy::picking::Pickable::IGNORE,
-                                CycleGameModeBadge,
-                                Text::new(gm_badge_str),
-                                make_font(14.0),
-                                TextColor(palette::TEXT_ACCENT),
-                                text_shadow_default(),
-                                ZIndex(2),
-                            ));
-                        });
+                            panel
+                                .spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    CycleGameModeButton,
+                                    FantasyButtonStyle {
+                                        idle_tex: None,
+                                        hover_tex: kit.hover_frame.clone(),
+                                        active: false,
+                                        idle_text: palette::TEXT_PRIMARY,
+                                        hover_text: palette::TEXT_SILVER_BRIGHT,
+                                        pressed_text: palette::TEXT_ACCENT,
+                                    },
+                                    Node {
+                                        position_type: PositionType::Relative,
+                                        width: px(palette::DRAWER_COL2_WIDTH - 24.0),
+                                        height: px(46.0),
+                                        margin: UiRect::horizontal(px(12.0)),
+                                        padding: UiRect::horizontal(px(14.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        justify_content: JustifyContent::SpaceBetween,
+                                        column_gap: px(12.0),
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(|row| {
+                                    spawn_fantasy_ribbon_bg(
+                                        row,
+                                        kit.hover_frame.clone(),
+                                        BorderRect::axes(24.0, 12.0),
+                                        Color::WHITE,
+                                        false,
+                                    );
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        FantasyButtonText,
+                                        Text::new(gm_lbl),
+                                        make_font(15.0),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                    row.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        CycleGameModeBadge,
+                                        Text::new(gm_badge_str),
+                                        make_font(14.0),
+                                        TextColor(palette::TEXT_ACCENT),
+                                        text_shadow_default(),
+                                        ZIndex(2),
+                                    ));
+                                });
                         });
                 });
 
@@ -809,9 +812,7 @@ type PauseRestartParams<'w, 's> = (
     Option<Res<'w, crate::player::WorldSpawnPoint>>,
 );
 
-type PauseSessionParams<'w> = (
-    Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,
-);
+type PauseSessionParams<'w> = (Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,);
 
 fn handle_pause_menu_buttons(
     buttons_query: Query<(&Hovered, &PauseMenuAction), With<Button>>,
@@ -914,8 +915,8 @@ fn handle_pause_menu_buttons(
                     for (mut transform, mut camera) in &mut camera_query {
                         let cam_pos = spawn_pos + Vec3::Y * PLAYER_EYE_HEIGHT;
                         let look_target = cam_pos + Vec3::new(14.0, -2.0, -10.0);
-                        *transform = Transform::from_translation(cam_pos)
-                            .looking_at(look_target, Vec3::Y);
+                        *transform =
+                            Transform::from_translation(cam_pos).looking_at(look_target, Vec3::Y);
                         let new_pc = PlayerCamera::from_transform(&transform);
                         *camera = new_pc;
                     }
@@ -972,9 +973,8 @@ fn handle_pause_menu_buttons(
                     if let Some(ref mut phase) = main_menu_phase {
                         **phase = crate::menu::main_menu::MainMenuPhase::ActionMenu;
                     }
-                    commands.insert_resource(
-                        crate::menu::loading::LoadingPurpose::ReturningToMainMenu,
-                    );
+                    commands
+                        .insert_resource(crate::menu::loading::LoadingPurpose::ReturningToMainMenu);
                     menu_return_target.0 = MenuState::MainMenu;
                     next_state.set(MenuState::Loading);
                     info!("Exiting session to Main Menu via loading screen");

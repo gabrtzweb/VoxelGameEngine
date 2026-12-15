@@ -16,15 +16,12 @@ use crate::{
         ThemedButton,
         menu_bar::MENU_BAR_HEIGHT,
         theme::{
-            DarkFantasyUiKit, palette, spawn_nine_slice_card,
-            spawn_right_docked_banner_overhang_bg,
+            DarkFantasyUiKit, palette, spawn_nine_slice_card, spawn_right_docked_banner_overhang_bg,
         },
     },
     player::{GameMode, Player},
     world::VOXEL_SIZE,
 };
-
-
 
 pub(super) fn spawn_world_map_ui(
     mut commands: Commands,
@@ -1023,4 +1020,3 @@ pub(super) fn rebuild_waypoint_ui_if_dirty(
         });
     }
 }
-

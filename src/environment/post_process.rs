@@ -428,7 +428,9 @@ pub fn update_post_process_light_position(
                 camera_translation.z.floor() as i32,
             );
             for dy in 1..=28 {
-                if w.get_voxel(base + IVec3::Y * dy).is_some_and(|v| v.is_water()) {
+                if w.get_voxel(base + IVec3::Y * dy)
+                    .is_some_and(|v| v.is_water())
+                {
                     water_depth_blocks += 1;
                 } else {
                     break;
@@ -503,13 +505,7 @@ pub fn update_post_process_light_position(
             if is_underwater {
                 // Underwater god rays are now rendered as 3D world-anchored volumetric quads (`water_godray.png`)
                 // so skip screen-space radial scatter underwater (refraction wobble & vignette remain active).
-                (
-                    sun_dir,
-                    0.0,
-                    Vec3::new(0.28, 0.84, 1.05),
-                    1.95,
-                    0.22,
-                )
+                (sun_dir, 0.0, Vec3::new(0.28, 0.84, 1.05), 1.95, 0.22)
             } else {
                 (
                     sun_dir,
@@ -572,7 +568,8 @@ pub fn update_post_process_light_position(
                 || camera_translation.distance_squared(vis_cache.last_pos) > 0.0625; // > 0.25m
             let dir_changed =
                 vis_cache.last_dir.is_nan() || target_dir.dot(vis_cache.last_dir) < 0.9998;
-            let should_recalculate = vis_cache.frame_counter.is_multiple_of(4) || pos_moved || dir_changed;
+            let should_recalculate =
+                vis_cache.frame_counter.is_multiple_of(4) || pos_moved || dir_changed;
 
             if should_recalculate {
                 vis_cache.last_pos = camera_translation;
@@ -721,9 +718,10 @@ fn is_ray_occluded(world: &VoxelWorld, origin: Vec3, direction: Vec3, max_distan
 
     // Check starting voxel in case camera origin is slightly embedded
     if let Some(start_v) = world.get_voxel(voxel)
-        && start_v.is_solid_opaque() {
-            return true;
-        }
+        && start_v.is_solid_opaque()
+    {
+        return true;
+    }
 
     while traveled_distance <= max_grid_distance {
         if side_distance.x <= side_distance.y && side_distance.x <= side_distance.z {
@@ -757,9 +755,10 @@ fn is_ray_occluded(world: &VoxelWorld, origin: Vec3, direction: Vec3, max_distan
             }
             ChunkHomogeneity::Mixed => {
                 if let Some(vox) = world.get_voxel(voxel)
-                    && vox.is_solid_opaque() {
-                        return true;
-                    }
+                    && vox.is_solid_opaque()
+                {
+                    return true;
+                }
             }
         }
     }

@@ -6,7 +6,14 @@ use crate::{
 
 /// Stamps a forest mushroom: ~70% compact small/medium mushrooms (often with `Column` stems)
 /// and ~30% rare true Giant Mushrooms with hollow recessed `FungiInside` gill cavities.
-pub(super) fn stamp_giant_mushroom(w: &mut ChunkWriter, rx: i32, ry: i32, rz: i32, cap: Voxel, h: u32) {
+pub(super) fn stamp_giant_mushroom(
+    w: &mut ChunkWriter,
+    rx: i32,
+    ry: i32,
+    rz: i32,
+    cap: Voxel,
+    h: u32,
+) {
     let is_giant = ((h >> 22) % 10) < 3; // 30% rare giant, 70% small/medium
 
     if !is_giant {
@@ -232,18 +239,19 @@ pub(super) fn stamp_under_giant_mushroom<F, G>(
             if hash_f32(mh) < 0.45 {
                 w.replace_ground(wx, col.terrain_height, wz, Voxel::MossForest);
             }
-            if col.surface_shape == BlockShape::Full && hash_f32(mh.rotate_right(9)) < 0.22
-                && ground_at(wx, col.terrain_height, wz, col).is_some() {
-                    w.set_shaped(
-                        wx,
-                        col.terrain_height + 1,
-                        wz,
-                        small_shroom,
-                        BlockShape::Mushroom,
-                        0,
-                    );
-                }
+            if col.surface_shape == BlockShape::Full
+                && hash_f32(mh.rotate_right(9)) < 0.22
+                && ground_at(wx, col.terrain_height, wz, col).is_some()
+            {
+                w.set_shaped(
+                    wx,
+                    col.terrain_height + 1,
+                    wz,
+                    small_shroom,
+                    BlockShape::Mushroom,
+                    0,
+                );
+            }
         }
     }
 }
-

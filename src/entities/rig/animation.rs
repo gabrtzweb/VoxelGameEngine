@@ -6,7 +6,6 @@ use super::super::{
     physics::{Mob, MobPhysics},
 };
 
-
 /// Animates blocky limbs, head grazing/looking, attack windup swings, red hit-flash, and overhead health bars.
 pub fn animate_mob_rigs(
     time: Res<Time>,
@@ -65,10 +64,8 @@ pub fn animate_mob_rigs(
             if let Some(cpos) = cam_pos
                 && let Ok(mut bar_tf) = part_tf_q.get_mut(rig.hp_bar_root)
             {
-                let to_cam = Vec2::new(
-                    cpos.x - mob_tf.translation.x,
-                    cpos.z - mob_tf.translation.z,
-                );
+                let to_cam =
+                    Vec2::new(cpos.x - mob_tf.translation.x, cpos.z - mob_tf.translation.z);
                 let world_yaw = to_cam.x.atan2(to_cam.y);
                 bar_tf.rotation = Quat::from_rotation_y(world_yaw - phys.facing_yaw);
             }

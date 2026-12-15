@@ -40,7 +40,11 @@ impl ScreenMode {
         self.to_window_mode_with_resolution([0, 0], None)
     }
 
-    pub fn to_window_mode_with_resolution(self, res: [u32; 2], monitor: Option<&Monitor>) -> WindowMode {
+    pub fn to_window_mode_with_resolution(
+        self,
+        res: [u32; 2],
+        monitor: Option<&Monitor>,
+    ) -> WindowMode {
         match self {
             Self::Windowed => WindowMode::Windowed,
             Self::ExclusiveFullscreen => {
@@ -66,7 +70,9 @@ impl ScreenMode {
                     WindowMode::BorderlessFullscreen(MonitorSelection::Primary)
                 }
             }
-            Self::BorderlessFullscreen => WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
+            Self::BorderlessFullscreen => {
+                WindowMode::BorderlessFullscreen(MonitorSelection::Primary)
+            }
         }
     }
 
@@ -940,7 +946,6 @@ fn default_view_bobbing() -> bool {
     true
 }
 
-
 fn default_vsync_enabled() -> bool {
     false
 }
@@ -1120,9 +1125,10 @@ impl LocalConfig {
 
         for (action_key, binding_str) in &self.custom_keybindings {
             if let Some(action) = crate::core::InputAction::from_config_key(action_key)
-                && let Some(binding) = crate::core::InputBinding::from_config_str(binding_str) {
-                    controls.set_binding(action, binding);
-                }
+                && let Some(binding) = crate::core::InputBinding::from_config_str(binding_str)
+            {
+                controls.set_binding(action, binding);
+            }
         }
         controls
     }
@@ -1213,7 +1219,9 @@ impl LocalConfig {
     #[inline]
     pub fn initial_window_mode(&self) -> WindowMode {
         match self.screen_mode_enum() {
-            ScreenMode::ExclusiveFullscreen => WindowMode::BorderlessFullscreen(MonitorSelection::Primary),
+            ScreenMode::ExclusiveFullscreen => {
+                WindowMode::BorderlessFullscreen(MonitorSelection::Primary)
+            }
             other => other.to_window_mode(),
         }
     }

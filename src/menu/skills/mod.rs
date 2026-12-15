@@ -1,13 +1,12 @@
 pub mod interactions;
 pub mod ui;
+use bevy::prelude::*;
 use interactions::*;
 use ui::*;
-use bevy::prelude::*;
 
 use crate::player::CharacterSubrace;
 
 use super::MenuState;
-
 
 #[derive(Debug, Clone, Copy)]
 pub struct SkillDef {
@@ -558,11 +557,11 @@ impl Plugin for SkillsMenuPlugin {
     }
 }
 
-
-pub(super) fn despawn_skills_menu(mut commands: Commands, query: Query<Entity, With<SkillsMenuRoot>>) {
+pub(super) fn despawn_skills_menu(
+    mut commands: Commands,
+    query: Query<Entity, With<SkillsMenuRoot>>,
+) {
     for entity in &query {
         commands.entity(entity).despawn();
     }
 }
-
-

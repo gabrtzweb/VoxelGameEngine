@@ -182,42 +182,42 @@ pub fn skin_ramps_for_origin(origin: CharacterSubrace) -> [SkinRamp; 3] {
 }
 
 pub const EYE_COLORS: [[u8; 3]; 10] = [
-    [68, 46, 32],   // Dark Brown
-    [122, 86, 44],  // Hazel / Amber
-    [54, 118, 62],  // Forest Green
-    [52, 108, 168], // Ocean Blue
-    [118, 178, 212],// Ice Blue
-    [112, 120, 132],// Storm Gray
-    [36, 36, 42],   // Obsidian
-    [224, 182, 68], // Golden Glow (High Elf)
-    [146, 76, 196], // Amethyst (Dark Elf)
-    [196, 84, 52],  // Copper Ember (Dwarf)
+    [68, 46, 32],    // Dark Brown
+    [122, 86, 44],   // Hazel / Amber
+    [54, 118, 62],   // Forest Green
+    [52, 108, 168],  // Ocean Blue
+    [118, 178, 212], // Ice Blue
+    [112, 120, 132], // Storm Gray
+    [36, 36, 42],    // Obsidian
+    [224, 182, 68],  // Golden Glow (High Elf)
+    [146, 76, 196],  // Amethyst (Dark Elf)
+    [196, 84, 52],   // Copper Ember (Dwarf)
 ];
 
 pub const HAIR_COLORS: [[u8; 3]; 10] = [
-    [34, 32, 36],   // Jet Black
-    [68, 46, 34],   // Espresso Brown
-    [112, 72, 46],  // Chestnut
-    [156, 78, 44],  // Auburn / Copper
-    [212, 176, 104],// Honey Blonde
-    [232, 224, 206],// Platinum / Ivory
-    [148, 152, 160],// Ash Gray
-    [196, 208, 226],// Silver-Blue
-    [82, 98, 64],   // Moss Brown
-    [94, 68, 122],  // Dusk Violet
+    [34, 32, 36],    // Jet Black
+    [68, 46, 34],    // Espresso Brown
+    [112, 72, 46],   // Chestnut
+    [156, 78, 44],   // Auburn / Copper
+    [212, 176, 104], // Honey Blonde
+    [232, 224, 206], // Platinum / Ivory
+    [148, 152, 160], // Ash Gray
+    [196, 208, 226], // Silver-Blue
+    [82, 98, 64],    // Moss Brown
+    [94, 68, 122],   // Dusk Violet
 ];
 
 pub const OUTFIT_COLORS: [[u8; 3]; 10] = [
-    [64, 96, 66],   // Forest Green
-    [54, 78, 116],  // Navy Blue
-    [128, 52, 52],  // Crimson Red
-    [164, 128, 64], // Ochre Gold
-    [56, 60, 68],   // Charcoal
-    [108, 78, 56],  // Warm Leather
-    [118, 124, 134],// Slate Gray
-    [188, 182, 168],// Linen Ivory
-    [92, 62, 114],  // Royal Plum
-    [52, 102, 104], // Deep Teal
+    [64, 96, 66],    // Forest Green
+    [54, 78, 116],   // Navy Blue
+    [128, 52, 52],   // Crimson Red
+    [164, 128, 64],  // Ochre Gold
+    [56, 60, 68],    // Charcoal
+    [108, 78, 56],   // Warm Leather
+    [118, 124, 134], // Slate Gray
+    [188, 182, 168], // Linen Ivory
+    [92, 62, 114],   // Royal Plum
+    [52, 102, 104],  // Deep Teal
 ];
 
 /// 3D Voxel Hairstyle options attached directly to the character's head mesh.
@@ -351,10 +351,10 @@ impl Default for CharacterAppearance {
             gender: CharacterGender::Masculine,
             hair_style: HairStyle::Adventurer,
             beard_style: BeardStyle::None,
-            eye_color: 3,       // Ocean Blue
-            hair_color: 2,      // Chestnut
-            outfit_primary: 1,  // Navy Blue
-            outfit_secondary: 5,// Warm Leather
+            eye_color: 3,        // Ocean Blue
+            hair_color: 2,       // Chestnut
+            outfit_primary: 1,   // Navy Blue
+            outfit_secondary: 5, // Warm Leather
         }
     }
 }
@@ -368,15 +368,27 @@ impl CharacterAppearance {
             CharacterSubrace::Nordling => {
                 self.eye_color = 4;
                 self.hair_color = 4;
-                self.hair_style = if is_fem { HairStyle::HighPonytail } else { HairStyle::Adventurer };
-                self.beard_style = if is_fem { BeardStyle::None } else { BeardStyle::ShortTrim };
+                self.hair_style = if is_fem {
+                    HairStyle::HighPonytail
+                } else {
+                    HairStyle::Adventurer
+                };
+                self.beard_style = if is_fem {
+                    BeardStyle::None
+                } else {
+                    BeardStyle::ShortTrim
+                };
                 self.outfit_primary = 1;
                 self.outfit_secondary = 5;
             }
             CharacterSubrace::CoastalHuman => {
                 self.eye_color = 3;
                 self.hair_color = 1;
-                self.hair_style = if is_fem { HairStyle::LongFlowing } else { HairStyle::ShortCropped };
+                self.hair_style = if is_fem {
+                    HairStyle::LongFlowing
+                } else {
+                    HairStyle::ShortCropped
+                };
                 self.beard_style = BeardStyle::None;
                 self.outfit_primary = 9;
                 self.outfit_secondary = 7;
@@ -384,8 +396,16 @@ impl CharacterAppearance {
             CharacterSubrace::Sunlander => {
                 self.eye_color = 1;
                 self.hair_color = 0;
-                self.hair_style = if is_fem { HairStyle::WarriorBun } else { HairStyle::ShortCropped };
-                self.beard_style = if is_fem { BeardStyle::None } else { BeardStyle::Goatee };
+                self.hair_style = if is_fem {
+                    HairStyle::WarriorBun
+                } else {
+                    HairStyle::ShortCropped
+                };
+                self.beard_style = if is_fem {
+                    BeardStyle::None
+                } else {
+                    BeardStyle::Goatee
+                };
                 self.outfit_primary = 3;
                 self.outfit_secondary = 2;
             }
@@ -400,7 +420,11 @@ impl CharacterAppearance {
             CharacterSubrace::WoodElf => {
                 self.eye_color = 2;
                 self.hair_color = 8;
-                self.hair_style = if is_fem { HairStyle::HighPonytail } else { HairStyle::Adventurer };
+                self.hair_style = if is_fem {
+                    HairStyle::HighPonytail
+                } else {
+                    HairStyle::Adventurer
+                };
                 self.beard_style = BeardStyle::None;
                 self.outfit_primary = 0;
                 self.outfit_secondary = 5;
@@ -416,24 +440,48 @@ impl CharacterAppearance {
             CharacterSubrace::HillDwarf => {
                 self.eye_color = 1;
                 self.hair_color = 3;
-                self.hair_style = if is_fem { HairStyle::WarriorBun } else { HairStyle::ShortCropped };
-                self.beard_style = if is_fem { BeardStyle::None } else { BeardStyle::FullBeard };
+                self.hair_style = if is_fem {
+                    HairStyle::WarriorBun
+                } else {
+                    HairStyle::ShortCropped
+                };
+                self.beard_style = if is_fem {
+                    BeardStyle::None
+                } else {
+                    BeardStyle::FullBeard
+                };
                 self.outfit_primary = 0;
                 self.outfit_secondary = 5;
             }
             CharacterSubrace::MountainDwarf => {
                 self.eye_color = 9;
                 self.hair_color = 2;
-                self.hair_style = if is_fem { HairStyle::HighPonytail } else { HairStyle::WarriorBun };
-                self.beard_style = if is_fem { BeardStyle::None } else { BeardStyle::BraidedDwarf };
+                self.hair_style = if is_fem {
+                    HairStyle::HighPonytail
+                } else {
+                    HairStyle::WarriorBun
+                };
+                self.beard_style = if is_fem {
+                    BeardStyle::None
+                } else {
+                    BeardStyle::BraidedDwarf
+                };
                 self.outfit_primary = 2;
                 self.outfit_secondary = 4;
             }
             CharacterSubrace::DeepDwarf => {
                 self.eye_color = 9;
                 self.hair_color = 6;
-                self.hair_style = if is_fem { HairStyle::LongFlowing } else { HairStyle::Bald };
-                self.beard_style = if is_fem { BeardStyle::None } else { BeardStyle::BraidedDwarf };
+                self.hair_style = if is_fem {
+                    HairStyle::LongFlowing
+                } else {
+                    HairStyle::Bald
+                };
+                self.beard_style = if is_fem {
+                    BeardStyle::None
+                } else {
+                    BeardStyle::BraidedDwarf
+                };
                 self.outfit_primary = 4;
                 self.outfit_secondary = 6;
             }
@@ -515,13 +563,7 @@ impl CharacterRoster {
             roster.active_index = Some(0);
         }
         if roster.next_id == 0 {
-            roster.next_id = roster
-                .characters
-                .iter()
-                .map(|c| c.id)
-                .max()
-                .unwrap_or(0)
-                + 1;
+            roster.next_id = roster.characters.iter().map(|c| c.id).max().unwrap_or(0) + 1;
         }
         roster
     }
@@ -546,7 +588,10 @@ impl CharacterRoster {
         appearance: CharacterAppearance,
     ) -> usize {
         if self.characters.len() >= MAX_SAVED_CHARACTERS {
-            let idx = self.active_index.unwrap_or(0).min(self.characters.len() - 1);
+            let idx = self
+                .active_index
+                .unwrap_or(0)
+                .min(self.characters.len() - 1);
             self.characters[idx].origin = origin;
             self.characters[idx].appearance = appearance;
             self.active_index = Some(idx);
@@ -682,25 +727,26 @@ pub fn compose_character_skin_bytes(
     fill_skin_rect(&mut buf, 48, 16, 16, 16, 16);
 
     // Paint hair base cap on Top, Back, and upper Sides ONLY when not Bald!
-    let paint_hair_rect = |buf: &mut [u8], rx: usize, ry: usize, rw: usize, rh: usize, seed: u32| {
-        for ly in 0..rh {
-            for lx in 0..rw {
-                let strand = smooth_noise(lx as f32 * 0.9, ly as f32 * 0.25, seed);
-                let rgb = if strand > 0.64 {
-                    hair_hi
-                } else if strand < 0.36 {
-                    hair_sh
-                } else {
-                    hair_rgb
-                };
-                let i = ((ry + ly) * w + (rx + lx)) * 4;
-                buf[i] = rgb[0];
-                buf[i + 1] = rgb[1];
-                buf[i + 2] = rgb[2];
-                buf[i + 3] = 255;
+    let paint_hair_rect =
+        |buf: &mut [u8], rx: usize, ry: usize, rw: usize, rh: usize, seed: u32| {
+            for ly in 0..rh {
+                for lx in 0..rw {
+                    let strand = smooth_noise(lx as f32 * 0.9, ly as f32 * 0.25, seed);
+                    let rgb = if strand > 0.64 {
+                        hair_hi
+                    } else if strand < 0.36 {
+                        hair_sh
+                    } else {
+                        hair_rgb
+                    };
+                    let i = ((ry + ly) * w + (rx + lx)) * 4;
+                    buf[i] = rgb[0];
+                    buf[i + 1] = rgb[1];
+                    buf[i + 2] = rgb[2];
+                    buf[i + 3] = 255;
+                }
             }
-        }
-    };
+        };
     if appearance.hair_style != HairStyle::Bald {
         paint_hair_rect(&mut buf, 16, 0, 16, 16, 21); // Top of head
         paint_hair_rect(&mut buf, 48, 16, 16, 12, 22); // Back of head
@@ -749,7 +795,12 @@ pub fn compose_character_skin_bytes(
     for lx in [2, 3, 4, 5, 10, 11, 12, 13] {
         set_px(&mut buf, fx + lx, fy + 5, brow_rgb);
         if !is_fem && (lx == 3 || lx == 4 || lx == 11 || lx == 12) {
-            set_px(&mut buf, fx + lx, fy + 4, lerp_rgb(skin.mid, brow_rgb, 0.55));
+            set_px(
+                &mut buf,
+                fx + lx,
+                fy + 4,
+                lerp_rgb(skin.mid, brow_rgb, 0.55),
+            );
         }
     }
 
@@ -761,9 +812,18 @@ pub fn compose_character_skin_bytes(
         }
         // Subtle outer eyelash accent on Feminine
         if is_fem {
-            let lash_x = if is_left { ex.saturating_sub(1) } else { ex + 4 };
+            let lash_x = if is_left {
+                ex.saturating_sub(1)
+            } else {
+                ex + 4
+            };
             set_px(&mut buf, fx + lash_x, fy + 6, darken(brow_rgb, 0.65));
-            set_px(&mut buf, fx + lash_x, fy + 7, lerp_rgb(skin.mid, brow_rgb, 0.45));
+            set_px(
+                &mut buf,
+                fx + lash_x,
+                fy + 7,
+                lerp_rgb(skin.mid, brow_rgb, 0.45),
+            );
         }
         // Eye white + iris (rows 7..9, 4x3 crisp pixel eye)
         for dy in 0..3 {
@@ -799,10 +859,20 @@ pub fn compose_character_skin_bytes(
     set_px(&mut buf, fx + 8, fy + 10, skin.sample(0.36));
 
     // Gentle mouth contour (x=6..10, y=13)
-    set_px(&mut buf, fx + 6, fy + 13, lerp_rgb(skin.mid, mouth_rgb, 0.55));
+    set_px(
+        &mut buf,
+        fx + 6,
+        fy + 13,
+        lerp_rgb(skin.mid, mouth_rgb, 0.55),
+    );
     set_px(&mut buf, fx + 7, fy + 13, mouth_rgb);
     set_px(&mut buf, fx + 8, fy + 13, mouth_rgb);
-    set_px(&mut buf, fx + 9, fy + 13, lerp_rgb(skin.mid, mouth_rgb, 0.55));
+    set_px(
+        &mut buf,
+        fx + 9,
+        fy + 13,
+        lerp_rgb(skin.mid, mouth_rgb, 0.55),
+    );
 
     // 2. TORSO (Top 40,32 16x8 | Bot 56,32 16x8 | R 32,40 8x24 | F 40,40 16x24 | L 56,40 8x24 | B 64,40 16x24)
     let paint_fabric_rect =
@@ -812,8 +882,8 @@ pub fn compose_character_skin_bytes(
             for ly in 0..rh {
                 for lx in 0..rw {
                     let weave = smooth_noise(lx as f32 * 0.7, ly as f32 * 0.7, seed);
-                    let fold = ((lx as f32 * 0.65).sin() * 0.08)
-                        - (ly as f32 / rh.max(1) as f32) * 0.14;
+                    let fold =
+                        ((lx as f32 * 0.65).sin() * 0.08) - (ly as f32 / rh.max(1) as f32) * 0.14;
                     let t = (0.52 + (weave - 0.5) * 0.24 + fold).clamp(0.0, 1.0);
                     let rgb = if t < 0.5 {
                         lerp_rgb(sh, base, t * 2.0)
@@ -840,7 +910,12 @@ pub fn compose_character_skin_bytes(
     for ly in 0..4 {
         let half = 3usize.saturating_sub(ly);
         for lx in (8 - half)..(8 + half) {
-            set_px(&mut buf, 40 + lx, 40 + ly, skin.sample(0.45 - ly as f32 * 0.05));
+            set_px(
+                &mut buf,
+                40 + lx,
+                40 + ly,
+                skin.sample(0.45 - ly as f32 * 0.05),
+            );
         }
         if 8 > half {
             set_px(&mut buf, 40 + 8 - half - 1, 40 + ly, trim_rgb);
@@ -864,7 +939,12 @@ pub fn compose_character_skin_bytes(
     for by in 18..21 {
         for bx in 6..10 {
             let is_center = (bx == 7 || bx == 8) && by == 19;
-            set_px(&mut buf, 40 + bx, 40 + by, if is_center { belt_rgb } else { buckle_rgb });
+            set_px(
+                &mut buf,
+                40 + bx,
+                40 + by,
+                if is_center { belt_rgb } else { buckle_rgb },
+            );
         }
     }
 
@@ -875,7 +955,15 @@ pub fn compose_character_skin_bytes(
         fill_skin_rect(&mut buf, ax + 16, ay, 8, 8, seed + 1); // palm underside
         for side in 0..4 {
             let sx = ax + side * 8;
-            paint_fabric_rect(&mut buf, sx, ay + 8, 8, 11, tunic_rgb, seed + 2 + side as u32);
+            paint_fabric_rect(
+                &mut buf,
+                sx,
+                ay + 8,
+                8,
+                11,
+                tunic_rgb,
+                seed + 2 + side as u32,
+            );
             paint_fabric_rect(&mut buf, sx, ay + 19, 8, 2, trim_rgb, seed + 6);
             fill_skin_rect(&mut buf, sx, ay + 21, 8, 11, seed + 10 + side as u32);
             // Subtle wrist & knuckle shading at bottom of hand
@@ -891,11 +979,27 @@ pub fn compose_character_skin_bytes(
     // 4. LEGS (Right Leg at 0..32, 32..64 | Left Leg at 32..64, 96..128)
     for &(lx_base, ly_base, seed) in &[(0usize, 32usize, 61u32), (32usize, 96usize, 71u32)] {
         paint_fabric_rect(&mut buf, lx_base + 8, ly_base, 8, 8, pants_rgb, seed);
-        paint_fabric_rect(&mut buf, lx_base + 16, ly_base, 8, 8, darken(boot_rgb, 0.7), seed + 1);
+        paint_fabric_rect(
+            &mut buf,
+            lx_base + 16,
+            ly_base,
+            8,
+            8,
+            darken(boot_rgb, 0.7),
+            seed + 1,
+        );
         for side in 0..4 {
             let sx = lx_base + side * 8;
             // Trousers (rows 0..16)
-            paint_fabric_rect(&mut buf, sx, ly_base + 8, 8, 16, pants_rgb, seed + 2 + side as u32);
+            paint_fabric_rect(
+                &mut buf,
+                sx,
+                ly_base + 8,
+                8,
+                16,
+                pants_rgb,
+                seed + 2 + side as u32,
+            );
             // Knee highlight / crease
             for lx in 1..7 {
                 set_px(&mut buf, sx + lx, ly_base + 16, brighten(pants_rgb, 1.12));

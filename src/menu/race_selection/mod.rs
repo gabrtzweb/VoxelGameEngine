@@ -1,15 +1,12 @@
 pub mod interactions;
 pub mod ui;
+use bevy::prelude::*;
 use interactions::*;
 use ui::*;
-use bevy::prelude::*;
 
-use crate::player::{
-        BodyBuild, CharacterGender, CharacterRace, CharacterSubrace,
-    };
+use crate::player::{BodyBuild, CharacterGender, CharacterRace, CharacterSubrace};
 
 use super::MenuState;
-
 
 #[derive(Component)]
 pub struct RaceSelectionRoot;
@@ -165,7 +162,6 @@ pub(super) fn make_text_font(font_handle: Option<&FontSource>, size: f32) -> Tex
     crate::menu::theme::ui_text_font(font_handle, size)
 }
 
-
 pub(super) fn despawn_race_selection_menu(
     mut commands: Commands,
     query: Query<Entity, With<RaceSelectionRoot>>,
@@ -187,5 +183,3 @@ pub(super) fn despawn_race_selection_menu(
         commands.entity(entity).despawn();
     }
 }
-
-

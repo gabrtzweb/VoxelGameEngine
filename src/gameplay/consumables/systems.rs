@@ -10,7 +10,6 @@ use crate::{
 
 use super::super::SelectedVoxel;
 
-
 #[derive(Clone, Copy, Debug)]
 pub struct ActiveFoodBuff {
     pub voxel: Voxel,
@@ -265,7 +264,8 @@ fn is_plantable_on_target(
     };
     let existing = w.get_voxel(hit.hit_voxel);
     if super::super::crops::seed_to_crop(voxel).is_some() {
-        return hit.face_normal == IVec3::Y && existing.is_some_and(super::super::crops::is_tilled_soil);
+        return hit.face_normal == IVec3::Y
+            && existing.is_some_and(super::super::crops::is_tilled_soil);
     }
     if voxel == Voxel::ItemCocoaBeans {
         return hit.face_normal.y == 0 && existing == Some(Voxel::MahoganyLog);
@@ -292,7 +292,10 @@ fn update_consumable_eating(
         Res<InspectorInteraction>,
         Res<GameMode>,
     ),
-    (world, current_target): (Option<Res<VoxelWorld>>, Option<Res<super::super::CurrentTarget>>),
+    (world, current_target): (
+        Option<Res<VoxelWorld>>,
+        Option<Res<super::super::CurrentTarget>>,
+    ),
     player_q: Query<&Transform, With<crate::player::Player>>,
     (mut selected, mut hotbar, mut player_inv, mut vitals, mut buffs, mut consuming): (
         ResMut<SelectedVoxel>,
@@ -437,8 +440,8 @@ fn update_consume_progress_bar(
         *vis = Visibility::Visible;
         if let Ok((mut node, mut bg)) = fill_q.single_mut() {
             node.width = percent((consuming.progress * 100.0).clamp(0.0, 100.0));
-            let is_drink = consumable_spec(voxel)
-                .is_some_and(|s| s.category == ConsumableCategory::Drink);
+            let is_drink =
+                consumable_spec(voxel).is_some_and(|s| s.category == ConsumableCategory::Drink);
             bg.0 = if is_drink {
                 Color::srgb(0.32, 0.74, 0.94)
             } else {

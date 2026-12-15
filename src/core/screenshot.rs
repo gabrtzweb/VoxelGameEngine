@@ -8,8 +8,8 @@ use bevy::{
 };
 
 use crate::core::{
-    AppFont, ControlSettings, CoreRuntimeBridge, InputAction, LocalConfig,
-    Localization, text_shadow_default,
+    AppFont, ControlSettings, CoreRuntimeBridge, InputAction, LocalConfig, Localization,
+    text_shadow_default,
 };
 
 /// Resolves the external screenshots directory (`Pictures/VoxelEngine`) and creates it if needed.
@@ -87,9 +87,8 @@ fn next_screenshot_path() -> PathBuf {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = if m <= 2 { y + 1 } else { y };
 
-    let base_name = format!(
-        "VoxelEngine_{year:04}-{m:02}-{d:02}_{hour:02}-{minute:02}-{second:02}"
-    );
+    let base_name =
+        format!("VoxelEngine_{year:04}-{m:02}-{d:02}_{hour:02}-{minute:02}-{second:02}");
     let candidate = dir.join(format!("{base_name}.png"));
     if !candidate.exists() {
         return candidate;
@@ -306,7 +305,12 @@ fn spawn_shutter_flash(commands: &mut Commands) {
 fn update_screenshot_flash(
     mut commands: Commands,
     time: Res<Time>,
-    mut query: Query<(Entity, &mut ScreenshotFlashOverlay, &mut BackgroundColor, &mut BorderColor)>,
+    mut query: Query<(
+        Entity,
+        &mut ScreenshotFlashOverlay,
+        &mut BackgroundColor,
+        &mut BorderColor,
+    )>,
 ) {
     let dt = time.delta_secs();
     for (entity, mut flash, mut bg, mut border) in &mut query {
@@ -333,9 +337,7 @@ fn spawn_screenshot_toast(
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("screenshot.png");
-    let font = app_font
-        .map(|f| f.source())
-        .unwrap_or_default();
+    let font = app_font.map(|f| f.source()).unwrap_or_default();
 
     // Centered horizontally near top-center (below top menu bar, well clear of minimap & crosshair)
     commands

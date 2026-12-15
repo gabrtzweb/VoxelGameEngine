@@ -262,13 +262,9 @@ fn sync_block_light(
             blocks.push(block_coord);
         }
 
-        registry.entries.insert(
-            block_coord,
-            LightState {
-                entity,
-                voxel,
-            },
-        );
+        registry
+            .entries
+            .insert(block_coord, LightState { entity, voxel });
     } else if let Some(existing) = registry.entries.remove(&block_coord) {
         if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
             entity_cmds.despawn();

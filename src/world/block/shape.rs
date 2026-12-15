@@ -273,11 +273,7 @@ impl BlockShape {
                 3 => "West (270°)",
                 _ => "Unknown",
             },
-            Self::Carpet
-            | Self::Nest
-            | Self::FlowerPot
-            | Self::Candle
-            | Self::Mushroom => "Floor",
+            Self::Carpet | Self::Nest | Self::FlowerPot | Self::Candle | Self::Mushroom => "Floor",
         }
     }
 
@@ -446,10 +442,7 @@ impl BlockShape {
                 [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0 / 16.0, 1.0)],
                 None,
             ),
-            Self::Nest => (
-                [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.25, 1.0)],
-                None,
-            ),
+            Self::Nest => ([Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.25, 1.0)], None),
             Self::FlowerPot => (
                 [
                     Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),

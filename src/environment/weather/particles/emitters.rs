@@ -335,10 +335,26 @@ pub fn emit_weather_particles(
                 let flip_u = rng.next_f32() < 0.5;
                 let flip_v = rng.next_f32() < 0.5;
                 let b_uv = [
-                    if flip_u { UV_BLIZZARD[2] } else { UV_BLIZZARD[0] },
-                    if flip_v { UV_BLIZZARD[3] } else { UV_BLIZZARD[1] },
-                    if flip_u { UV_BLIZZARD[0] } else { UV_BLIZZARD[2] },
-                    if flip_v { UV_BLIZZARD[1] } else { UV_BLIZZARD[3] },
+                    if flip_u {
+                        UV_BLIZZARD[2]
+                    } else {
+                        UV_BLIZZARD[0]
+                    },
+                    if flip_v {
+                        UV_BLIZZARD[3]
+                    } else {
+                        UV_BLIZZARD[1]
+                    },
+                    if flip_u {
+                        UV_BLIZZARD[0]
+                    } else {
+                        UV_BLIZZARD[2]
+                    },
+                    if flip_v {
+                        UV_BLIZZARD[1]
+                    } else {
+                        UV_BLIZZARD[3]
+                    },
                 ];
                 let sz = 1.45 + rng.next_f32() * 1.15;
                 pool.spawn(
@@ -397,9 +413,10 @@ pub fn emit_weather_particles(
                 wz,
                 scan_start_y,
                 scan_min_y,
-            ) && candidate_y <= roof_block_y as f32 + 1.0 {
-                    continue;
-                }
+            ) && candidate_y <= roof_block_y as f32 + 1.0
+            {
+                continue;
+            }
 
             let pos = Vec3::new(lead_pos.x + offset_x, candidate_y, lead_pos.z + offset_z);
             let vel = Vec3::new(
@@ -476,77 +493,78 @@ pub fn emit_weather_particles(
             for y in (min_y..=start_y).rev() {
                 let check_pos = IVec3::new(wx, y, wz);
                 if let Some(voxel) = voxel_world.get_voxel(check_pos)
-                    && voxel != Voxel::Air {
-                        let is_water = matches!(voxel, Voxel::LiquidWater | Voxel::WaterOccupied)
-                            || voxel.is_water();
-                        let is_hot = matches!(
-                            voxel,
-                            Voxel::LiquidLava | Voxel::LiquidCoreMagma | Voxel::LiquidMolten
-                        );
+                    && voxel != Voxel::Air
+                {
+                    let is_water = matches!(voxel, Voxel::LiquidWater | Voxel::WaterOccupied)
+                        || voxel.is_water();
+                    let is_hot = matches!(
+                        voxel,
+                        Voxel::LiquidLava | Voxel::LiquidCoreMagma | Voxel::LiquidMolten
+                    );
 
-                        let surface_pos = Vec3::new(
-                            wx as f32 + rng.next_f32(),
-                            y as f32 + 1.01,
-                            wz as f32 + rng.next_f32(),
-                        );
+                    let surface_pos = Vec3::new(
+                        wx as f32 + rng.next_f32(),
+                        y as f32 + 1.01,
+                        wz as f32 + rng.next_f32(),
+                    );
 
-                        if is_water {
-                            // Water raindrop ripples are now rendered directly in voxel_transparent.wesl
-                            // on the 16x16 voxel texel grid (matching Rain Puddles), alongside rain_drop splashes.
-                        } else if is_hot {
-                            // Organic non-repetitive thermal steam wisps (UV_FOG only, randomized flip/rotation/size)
-                            let flip_u = rng.next_f32() < 0.5;
-                            let flip_v = rng.next_f32() < 0.5;
-                            let steam_uv = [
-                                if flip_u { UV_FOG[2] } else { UV_FOG[0] },
-                                if flip_v { UV_FOG[3] } else { UV_FOG[1] },
-                                if flip_u { UV_FOG[0] } else { UV_FOG[2] },
-                                if flip_v { UV_FOG[1] } else { UV_FOG[3] },
-                            ];
-                            let w_sz = 0.38 + rng.next_f32() * 0.38;
-                            let h_sz = w_sz * (0.82 + rng.next_f32() * 0.36);
-                            let shade = 0.88 + rng.next_f32() * 0.12;
-                            pool.spawn(
-                                surface_pos + Vec3::new(0.0, 0.06 + rng.next_f32() * 0.12, 0.0),
-                                Vec3::new(
-                                    current_wind.x * 0.14 + rng.next_triangle(0.35),
-                                    1.40 + rng.next_f32() * 0.90,
-                                    current_wind.z * 0.14 + rng.next_triangle(0.35),
-                                ),
-                                Vec2::new(w_sz, h_sz),
-                                [
-                                    0.92 * shade,
-                                    0.93 * shade,
-                                    0.96 * shade,
-                                    0.28 + rng.next_f32() * 0.20,
-                                ],
-                                steam_uv,
-                                ParticleRotationMode::CopyCamera,
-                                ParticleFadeMode::InOut,
-                                0.95 + rng.next_f32() * 0.70,
-                                -9999.0,
-                                WeatherParticleKind::ThermalSmoke,
-                            );
-                            let init_rot = rng.next_f32() * std::f32::consts::TAU;
-                            let spin = (rng.next_f32() - 0.5) * 1.4;
-                            pool.set_last_rotation(init_rot, spin);
-                        } else if rng.next_f32() < 0.35 {
-                            // Spawn ground splatter bounce droplet
-                            pool.spawn(
-                                surface_pos,
-                                Vec3::new(rng.next_triangle(0.8), 2.2, rng.next_triangle(0.8)),
-                                Vec2::splat(0.12),
-                                [0.90, 0.95, 1.0, 0.70],
-                                UV_SPLASH,
-                                ParticleRotationMode::CopyCamera,
-                                ParticleFadeMode::Out,
-                                0.18,
-                                -9999.0,
-                                WeatherParticleKind::GroundSplatter,
-                            );
-                        }
-                        break;
+                    if is_water {
+                        // Water raindrop ripples are now rendered directly in voxel_transparent.wesl
+                        // on the 16x16 voxel texel grid (matching Rain Puddles), alongside rain_drop splashes.
+                    } else if is_hot {
+                        // Organic non-repetitive thermal steam wisps (UV_FOG only, randomized flip/rotation/size)
+                        let flip_u = rng.next_f32() < 0.5;
+                        let flip_v = rng.next_f32() < 0.5;
+                        let steam_uv = [
+                            if flip_u { UV_FOG[2] } else { UV_FOG[0] },
+                            if flip_v { UV_FOG[3] } else { UV_FOG[1] },
+                            if flip_u { UV_FOG[0] } else { UV_FOG[2] },
+                            if flip_v { UV_FOG[1] } else { UV_FOG[3] },
+                        ];
+                        let w_sz = 0.38 + rng.next_f32() * 0.38;
+                        let h_sz = w_sz * (0.82 + rng.next_f32() * 0.36);
+                        let shade = 0.88 + rng.next_f32() * 0.12;
+                        pool.spawn(
+                            surface_pos + Vec3::new(0.0, 0.06 + rng.next_f32() * 0.12, 0.0),
+                            Vec3::new(
+                                current_wind.x * 0.14 + rng.next_triangle(0.35),
+                                1.40 + rng.next_f32() * 0.90,
+                                current_wind.z * 0.14 + rng.next_triangle(0.35),
+                            ),
+                            Vec2::new(w_sz, h_sz),
+                            [
+                                0.92 * shade,
+                                0.93 * shade,
+                                0.96 * shade,
+                                0.28 + rng.next_f32() * 0.20,
+                            ],
+                            steam_uv,
+                            ParticleRotationMode::CopyCamera,
+                            ParticleFadeMode::InOut,
+                            0.95 + rng.next_f32() * 0.70,
+                            -9999.0,
+                            WeatherParticleKind::ThermalSmoke,
+                        );
+                        let init_rot = rng.next_f32() * std::f32::consts::TAU;
+                        let spin = (rng.next_f32() - 0.5) * 1.4;
+                        pool.set_last_rotation(init_rot, spin);
+                    } else if rng.next_f32() < 0.35 {
+                        // Spawn ground splatter bounce droplet
+                        pool.spawn(
+                            surface_pos,
+                            Vec3::new(rng.next_triangle(0.8), 2.2, rng.next_triangle(0.8)),
+                            Vec2::splat(0.12),
+                            [0.90, 0.95, 1.0, 0.70],
+                            UV_SPLASH,
+                            ParticleRotationMode::CopyCamera,
+                            ParticleFadeMode::Out,
+                            0.18,
+                            -9999.0,
+                            WeatherParticleKind::GroundSplatter,
+                        );
                     }
+                    break;
+                }
             }
         }
     }
@@ -566,68 +584,70 @@ pub fn emit_weather_particles(
 
             let check_pos = IVec3::new(wx, wy, wz);
             if let Some(voxel) = voxel_world.get_voxel(check_pos)
-                && voxel.is_collidable() {
-                    let directions = [
-                        (
-                            IVec3::new(1, 0, 0),
-                            ParticleRotationMode::VerticalX,
-                            Vec3::new(0.505, 0.5, 0.0),
-                        ),
-                        (
-                            IVec3::new(-1, 0, 0),
-                            ParticleRotationMode::VerticalX,
-                            Vec3::new(-0.505, 0.5, 0.0),
-                        ),
-                        (
-                            IVec3::new(0, 0, 1),
-                            ParticleRotationMode::VerticalZ,
-                            Vec3::new(0.0, 0.5, 0.505),
-                        ),
-                        (
-                            IVec3::new(0, 0, -1),
-                            ParticleRotationMode::VerticalZ,
-                            Vec3::new(0.0, 0.5, -0.505),
-                        ),
-                    ];
+                && voxel.is_collidable()
+            {
+                let directions = [
+                    (
+                        IVec3::new(1, 0, 0),
+                        ParticleRotationMode::VerticalX,
+                        Vec3::new(0.505, 0.5, 0.0),
+                    ),
+                    (
+                        IVec3::new(-1, 0, 0),
+                        ParticleRotationMode::VerticalX,
+                        Vec3::new(-0.505, 0.5, 0.0),
+                    ),
+                    (
+                        IVec3::new(0, 0, 1),
+                        ParticleRotationMode::VerticalZ,
+                        Vec3::new(0.0, 0.5, 0.505),
+                    ),
+                    (
+                        IVec3::new(0, 0, -1),
+                        ParticleRotationMode::VerticalZ,
+                        Vec3::new(0.0, 0.5, -0.505),
+                    ),
+                ];
 
-                    let dir_idx = (rng.next_u32() % 4) as usize;
-                    let (offset_dir, rot_mode, face_offset) = directions[dir_idx];
-                    let neighbor_pos = check_pos + offset_dir;
+                let dir_idx = (rng.next_u32() % 4) as usize;
+                let (offset_dir, rot_mode, face_offset) = directions[dir_idx];
+                let neighbor_pos = check_pos + offset_dir;
 
-                    if let Some(Voxel::Air) = voxel_world.get_voxel(neighbor_pos)
-                        && let Some(Voxel::Air) = voxel_world.get_voxel(neighbor_pos + IVec3::Y) {
-                            let streak_pos = Vec3::new(
-                                wx as f32
-                                    + face_offset.x
-                                    + (if face_offset.x == 0.0 {
-                                        rng.next_triangle(0.35)
-                                    } else {
-                                        0.0
-                                    }),
-                                wy as f32 + face_offset.y,
-                                wz as f32
-                                    + face_offset.z
-                                    + (if face_offset.z == 0.0 {
-                                        rng.next_triangle(0.35)
-                                    } else {
-                                        0.0
-                                    }),
-                            );
+                if let Some(Voxel::Air) = voxel_world.get_voxel(neighbor_pos)
+                    && let Some(Voxel::Air) = voxel_world.get_voxel(neighbor_pos + IVec3::Y)
+                {
+                    let streak_pos = Vec3::new(
+                        wx as f32
+                            + face_offset.x
+                            + (if face_offset.x == 0.0 {
+                                rng.next_triangle(0.35)
+                            } else {
+                                0.0
+                            }),
+                        wy as f32 + face_offset.y,
+                        wz as f32
+                            + face_offset.z
+                            + (if face_offset.z == 0.0 {
+                                rng.next_triangle(0.35)
+                            } else {
+                                0.0
+                            }),
+                    );
 
-                            pool.spawn(
-                                streak_pos,
-                                Vec3::new(0.0, -1.2, 0.0),
-                                Vec2::new(0.14, 0.42),
-                                [0.85, 0.92, 1.0, 0.55],
-                                UV_STREAK,
-                                rot_mode,
-                                ParticleFadeMode::InOut,
-                                0.75,
-                                -9999.0,
-                                WeatherParticleKind::WindowStreak,
-                            );
-                        }
+                    pool.spawn(
+                        streak_pos,
+                        Vec3::new(0.0, -1.2, 0.0),
+                        Vec2::new(0.14, 0.42),
+                        [0.85, 0.92, 1.0, 0.55],
+                        UV_STREAK,
+                        rot_mode,
+                        ParticleFadeMode::InOut,
+                        0.75,
+                        -9999.0,
+                        WeatherParticleKind::WindowStreak,
+                    );
                 }
+            }
         }
     }
 
@@ -649,27 +669,28 @@ pub fn emit_weather_particles(
             for y in (min_y..=start_y).rev() {
                 let check_pos = IVec3::new(wx, y, wz);
                 if let Some(voxel) = voxel_world.get_voxel(check_pos)
-                    && voxel != Voxel::Air {
-                        let dust_pos = Vec3::new(
-                            wx as f32 + rng.next_f32(),
-                            y as f32 + 1.06,
-                            wz as f32 + rng.next_f32(),
-                        );
+                    && voxel != Voxel::Air
+                {
+                    let dust_pos = Vec3::new(
+                        wx as f32 + rng.next_f32(),
+                        y as f32 + 1.06,
+                        wz as f32 + rng.next_f32(),
+                    );
 
-                        pool.spawn(
-                            dust_pos,
-                            Vec3::new(current_wind.x * 1.5, 0.02, current_wind.z * 1.5),
-                            Vec2::splat(0.25 + rng.next_f32() * 0.15),
-                            [0.82, 0.70, 0.48, 0.40],
-                            UV_DUST,
-                            ParticleRotationMode::Horizontal,
-                            ParticleFadeMode::InOut,
-                            1.4,
-                            -9999.0,
-                            WeatherParticleKind::SkitteringDust,
-                        );
-                        break;
-                    }
+                    pool.spawn(
+                        dust_pos,
+                        Vec3::new(current_wind.x * 1.5, 0.02, current_wind.z * 1.5),
+                        Vec2::splat(0.25 + rng.next_f32() * 0.15),
+                        [0.82, 0.70, 0.48, 0.40],
+                        UV_DUST,
+                        ParticleRotationMode::Horizontal,
+                        ParticleFadeMode::InOut,
+                        1.4,
+                        -9999.0,
+                        WeatherParticleKind::SkitteringDust,
+                    );
+                    break;
+                }
             }
         }
     }
@@ -721,32 +742,51 @@ pub fn emit_weather_particles(
             for y in (min_y..=start_y).rev() {
                 let check_pos = IVec3::new(wx, y, wz);
                 if let Some(voxel) = voxel_world.get_voxel(check_pos)
-                    && voxel != Voxel::Air {
-                        // Keep all ground fog world-aligned horizontally so it never spins to follow the camera
-                        let is_upper_mist = rng.next_f32() < 0.45;
-                        let fog_pos = Vec3::new(
-                            wx as f32 + 0.5,
-                            y as f32 + if is_upper_mist { 0.85 + rng.next_f32() * 0.55 } else { 0.35 + rng.next_f32() * 0.40 },
-                            wz as f32 + 0.5,
-                        );
-                        pool.spawn(
-                            fog_pos,
-                            Vec3::new(current_wind.x * 0.09, 0.035, current_wind.z * 0.09),
-                            Vec2::splat(if is_upper_mist { 3.8 + rng.next_f32() * 2.2 } else { 3.0 + rng.next_f32() * 1.8 }),
-                            [0.90, 0.95, 1.0, (if is_upper_mist { 0.34 } else { 0.42 }) * fog_factor],
-                            if is_upper_mist { UV_HORIZONTAL_FOG } else { UV_FOG },
-                            ParticleRotationMode::Horizontal,
-                            ParticleFadeMode::InOut,
-                            12.5,
-                            -9999.0,
-                            WeatherParticleKind::GroundFog,
-                        );
-                        pool.set_last_rotation(
-                            rng.next_f32() * std::f32::consts::TAU,
-                            (rng.next_f32() - 0.5) * 0.08,
-                        );
-                        break;
-                    }
+                    && voxel != Voxel::Air
+                {
+                    // Keep all ground fog world-aligned horizontally so it never spins to follow the camera
+                    let is_upper_mist = rng.next_f32() < 0.45;
+                    let fog_pos = Vec3::new(
+                        wx as f32 + 0.5,
+                        y as f32
+                            + if is_upper_mist {
+                                0.85 + rng.next_f32() * 0.55
+                            } else {
+                                0.35 + rng.next_f32() * 0.40
+                            },
+                        wz as f32 + 0.5,
+                    );
+                    pool.spawn(
+                        fog_pos,
+                        Vec3::new(current_wind.x * 0.09, 0.035, current_wind.z * 0.09),
+                        Vec2::splat(if is_upper_mist {
+                            3.8 + rng.next_f32() * 2.2
+                        } else {
+                            3.0 + rng.next_f32() * 1.8
+                        }),
+                        [
+                            0.90,
+                            0.95,
+                            1.0,
+                            (if is_upper_mist { 0.34 } else { 0.42 }) * fog_factor,
+                        ],
+                        if is_upper_mist {
+                            UV_HORIZONTAL_FOG
+                        } else {
+                            UV_FOG
+                        },
+                        ParticleRotationMode::Horizontal,
+                        ParticleFadeMode::InOut,
+                        12.5,
+                        -9999.0,
+                        WeatherParticleKind::GroundFog,
+                    );
+                    pool.set_last_rotation(
+                        rng.next_f32() * std::f32::consts::TAU,
+                        (rng.next_f32() - 0.5) * 0.08,
+                    );
+                    break;
+                }
             }
         }
     }

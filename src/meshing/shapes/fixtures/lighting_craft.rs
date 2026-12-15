@@ -836,45 +836,93 @@ pub fn mesh_flower_pot(
     // 4 outer 1px terracotta walls forming the hollow 6x6x6 pot [5..11, 0..6, 5..11]
     // North wall [5..11, 0..6, 5..6]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [5.0, 0.0, 5.0], [11.0, 6.0, 6.0],
-        pot_layer, 1.0, tint,
-        [5.0, 5.0, 11.0, 6.0], [5.0, 10.0, 11.0, 11.0], [5.0, 10.0, 11.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 5.0],
+        [11.0, 6.0, 6.0],
+        pot_layer,
+        1.0,
+        tint,
+        [5.0, 5.0, 11.0, 6.0],
+        [5.0, 10.0, 11.0, 11.0],
+        [5.0, 10.0, 11.0, 16.0],
     );
     // South wall [5..11, 0..6, 10..11]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [5.0, 0.0, 10.0], [11.0, 6.0, 11.0],
-        pot_layer, 1.0, tint,
-        [5.0, 10.0, 11.0, 11.0], [5.0, 15.0, 11.0, 16.0], [5.0, 10.0, 11.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 10.0],
+        [11.0, 6.0, 11.0],
+        pot_layer,
+        1.0,
+        tint,
+        [5.0, 10.0, 11.0, 11.0],
+        [5.0, 15.0, 11.0, 16.0],
+        [5.0, 10.0, 11.0, 16.0],
     );
     // West wall [5..6, 0..6, 6..10]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [5.0, 0.0, 6.0], [6.0, 6.0, 10.0],
-        pot_layer, 1.0, tint,
-        [5.0, 6.0, 6.0, 10.0], [5.0, 11.0, 6.0, 15.0], [6.0, 10.0, 10.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 6.0],
+        [6.0, 6.0, 10.0],
+        pot_layer,
+        1.0,
+        tint,
+        [5.0, 6.0, 6.0, 10.0],
+        [5.0, 11.0, 6.0, 15.0],
+        [6.0, 10.0, 10.0, 16.0],
     );
     // East wall [10..11, 0..6, 6..10]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [10.0, 0.0, 6.0], [11.0, 6.0, 10.0],
-        pot_layer, 1.0, tint,
-        [10.0, 6.0, 11.0, 10.0], [10.0, 11.0, 11.0, 15.0], [6.0, 10.0, 10.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [10.0, 0.0, 6.0],
+        [11.0, 6.0, 10.0],
+        pot_layer,
+        1.0,
+        tint,
+        [10.0, 6.0, 11.0, 10.0],
+        [10.0, 11.0, 11.0, 15.0],
+        [6.0, 10.0, 10.0, 16.0],
     );
     // Bottom base [6..10, 0..1, 6..10]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [6.0, 0.0, 6.0], [10.0, 1.0, 10.0],
-        pot_layer, 1.0, tint,
-        [6.0, 11.0, 10.0, 15.0], [6.0, 11.0, 10.0, 15.0], [6.0, 14.0, 10.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [6.0, 0.0, 6.0],
+        [10.0, 1.0, 10.0],
+        pot_layer,
+        1.0,
+        tint,
+        [6.0, 11.0, 10.0, 15.0],
+        [6.0, 11.0, 10.0, 15.0],
+        [6.0, 14.0, 10.0, 16.0],
     );
     // Inner soil bed [6..10, 1..4, 6..10]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [6.0, 1.0, 6.0], [10.0, 4.0, 10.0],
-        dirt_layer, 1.0, tint,
-        [4.0, 4.0, 12.0, 12.0], [4.0, 4.0, 12.0, 12.0], [4.0, 4.0, 12.0, 12.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [6.0, 1.0, 6.0],
+        [10.0, 4.0, 10.0],
+        dirt_layer,
+        1.0,
+        tint,
+        [4.0, 4.0, 12.0, 12.0],
+        [4.0, 4.0, 12.0, 12.0],
+        [4.0, 4.0, 12.0, 12.0],
     );
 }
 
@@ -894,13 +942,33 @@ pub fn mesh_globe(
 
     // 1. Fixed brass base plate [5..11, 0..2, 5..11]
     emit_pixel_box(
-        buffers, fx, fy, fz, [5.0, 0.0, 5.0], [11.0, 2.0, 11.0], stand_layer, 1.0, tint,
-        [0.0, 8.0, 6.0, 14.0], [0.0, 8.0, 6.0, 14.0], [5.0, 14.0, 11.0, 16.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 5.0],
+        [11.0, 2.0, 11.0],
+        stand_layer,
+        1.0,
+        tint,
+        [0.0, 8.0, 6.0, 14.0],
+        [0.0, 8.0, 6.0, 14.0],
+        [5.0, 14.0, 11.0, 16.0],
     );
     // 2. Fixed pedestal stem [7..9, 2..4, 7..9]
     emit_pixel_box(
-        buffers, fx, fy, fz, [7.0, 2.0, 7.0], [9.0, 4.0, 9.0], stand_layer, 1.0, tint,
-        [7.0, 12.0, 9.0, 14.0], [7.0, 12.0, 9.0, 14.0], [7.0, 12.0, 9.0, 14.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [7.0, 2.0, 7.0],
+        [9.0, 4.0, 9.0],
+        stand_layer,
+        1.0,
+        tint,
+        [7.0, 12.0, 9.0, 14.0],
+        [7.0, 12.0, 9.0, 14.0],
+        [7.0, 12.0, 9.0, 14.0],
     );
     // 3. Fixed C-bracket cradling the globe (bottom arm, side spine, top arm)
     for (p0, p1, uv) in [
@@ -908,7 +976,20 @@ pub fn mesh_globe(
         ([13.0, 4.0, 7.5], [14.0, 14.0, 8.5], [15.0, 0.0, 16.0, 10.0]),
         ([7.0, 13.0, 7.5], [14.0, 14.0, 8.5], [9.0, 0.0, 16.0, 1.0]),
     ] {
-        emit_pixel_box(buffers, fx, fy, fz, p0, p1, stand_layer, 1.0, tint, uv, uv, uv);
+        emit_pixel_box(
+            buffers,
+            fx,
+            fy,
+            fz,
+            p0,
+            p1,
+            stand_layer,
+            1.0,
+            tint,
+            uv,
+            uv,
+            uv,
+        );
     }
 
     // 4. 8x8x8 Globe cube [4..12, 5..13, 4..12] mapped across deco_globe_ball_a & deco_globe_ball_b
@@ -938,7 +1019,9 @@ pub fn mesh_globe(
         buffers,
         [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
         [0.0, 1.0, 0.0],
-        ball_a_layer, 1.0, tint,
+        ball_a_layer,
+        1.0,
+        tint,
         rotate_uv(rect([8.0, 0.0, 16.0, 8.0]), (4 - shift) & 3),
     );
     // South Pole (-Y) -> ball_b [0..8, 0..8]
@@ -946,7 +1029,9 @@ pub fn mesh_globe(
         buffers,
         [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
         [0.0, -1.0, 0.0],
-        ball_b_layer, 1.0, tint,
+        ball_b_layer,
+        1.0,
+        tint,
         rotate_uv(rect([0.0, 0.0, 8.0, 8.0]), shift),
     );
     // 4 Equatorial faces (rotated with orientation)
@@ -957,10 +1042,22 @@ pub fn mesh_globe(
         (ball_b_layer, rect([8.0, 8.0, 16.0, 16.0])),
     ];
     let side_quads: [([[f32; 3]; 4], [f32; 3]); 4] = [
-        ([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0.0, 0.0, 1.0]),
-        ([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1.0, 0.0, 0.0]),
-        ([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0.0, 0.0, -1.0]),
-        ([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1.0, 0.0, 0.0]),
+        (
+            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
+            [-1.0, 0.0, 0.0],
+        ),
     ];
     for (i, (verts, normal)) in side_quads.iter().enumerate() {
         let (layer, uv) = faces[(i + shift) % 4];
@@ -983,10 +1080,18 @@ pub fn mesh_candle(
     let tint = [1.0, 1.0, 1.0, 0.0];
     // Wax cylinder [7..9, 0..6, 7..9]
     emit_pixel_box(
-        buffers, fx, fy, fz,
-        [7.0, 0.0, 7.0], [9.0, 6.0, 9.0],
-        candle_layer, 1.0, tint,
-        [0.0, 6.0, 2.0, 8.0], [0.0, 14.0, 2.0, 16.0], [0.0, 8.0, 2.0, 14.0],
+        buffers,
+        fx,
+        fy,
+        fz,
+        [7.0, 0.0, 7.0],
+        [9.0, 6.0, 9.0],
+        candle_layer,
+        1.0,
+        tint,
+        [0.0, 6.0, 2.0, 8.0],
+        [0.0, 14.0, 2.0, 16.0],
+        [0.0, 8.0, 2.0, 14.0],
     );
 
     // Crossed wick [7.5..8.5, 6..7, 7.5..8.5]
@@ -1003,10 +1108,42 @@ pub fn mesh_candle(
         [1.0 / 16.0, 6.0 / 16.0],
     ];
     for (a, b) in [
-        ([[wx0, wy0, wz0], [wx0, wy1, wz0], [wx1, wy1, wz1], [wx1, wy0, wz1]], [0.707, 0.0, -0.707]),
-        ([[wx1, wy0, wz1], [wx1, wy1, wz1], [wx0, wy1, wz0], [wx0, wy0, wz0]], [-0.707, 0.0, 0.707]),
-        ([[wx0, wy0, wz1], [wx0, wy1, wz1], [wx1, wy1, wz0], [wx1, wy0, wz0]], [0.707, 0.0, 0.707]),
-        ([[wx1, wy0, wz0], [wx1, wy1, wz0], [wx0, wy1, wz1], [wx0, wy0, wz1]], [-0.707, 0.0, -0.707]),
+        (
+            [
+                [wx0, wy0, wz0],
+                [wx0, wy1, wz0],
+                [wx1, wy1, wz1],
+                [wx1, wy0, wz1],
+            ],
+            [0.707, 0.0, -0.707],
+        ),
+        (
+            [
+                [wx1, wy0, wz1],
+                [wx1, wy1, wz1],
+                [wx0, wy1, wz0],
+                [wx0, wy0, wz0],
+            ],
+            [-0.707, 0.0, 0.707],
+        ),
+        (
+            [
+                [wx0, wy0, wz1],
+                [wx0, wy1, wz1],
+                [wx1, wy1, wz0],
+                [wx1, wy0, wz0],
+            ],
+            [0.707, 0.0, 0.707],
+        ),
+        (
+            [
+                [wx1, wy0, wz0],
+                [wx1, wy1, wz0],
+                [wx0, wy1, wz1],
+                [wx0, wy0, wz1],
+            ],
+            [-0.707, 0.0, -0.707],
+        ),
     ] {
         push_quad_face_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
     }
@@ -1023,10 +1160,30 @@ pub fn mesh_candle(
         let flame_uv = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
         let flame_tint = [1.0, 0.96, 0.85, 0.0];
         for verts in [
-            [[fl_x0, fl_y0, fl_z0], [fl_x0, fl_y1, fl_z0], [fl_x1, fl_y1, fl_z1], [fl_x1, fl_y0, fl_z1]],
-            [[fl_x1, fl_y0, fl_z1], [fl_x1, fl_y1, fl_z1], [fl_x0, fl_y1, fl_z0], [fl_x0, fl_y0, fl_z0]],
-            [[fl_x0, fl_y0, fl_z1], [fl_x0, fl_y1, fl_z1], [fl_x1, fl_y1, fl_z0], [fl_x1, fl_y0, fl_z0]],
-            [[fl_x1, fl_y0, fl_z0], [fl_x1, fl_y1, fl_z0], [fl_x0, fl_y1, fl_z1], [fl_x0, fl_y0, fl_z1]],
+            [
+                [fl_x0, fl_y0, fl_z0],
+                [fl_x0, fl_y1, fl_z0],
+                [fl_x1, fl_y1, fl_z1],
+                [fl_x1, fl_y0, fl_z1],
+            ],
+            [
+                [fl_x1, fl_y0, fl_z1],
+                [fl_x1, fl_y1, fl_z1],
+                [fl_x0, fl_y1, fl_z0],
+                [fl_x0, fl_y0, fl_z0],
+            ],
+            [
+                [fl_x0, fl_y0, fl_z1],
+                [fl_x0, fl_y1, fl_z1],
+                [fl_x1, fl_y1, fl_z0],
+                [fl_x1, fl_y0, fl_z0],
+            ],
+            [
+                [fl_x1, fl_y0, fl_z0],
+                [fl_x1, fl_y1, fl_z0],
+                [fl_x0, fl_y1, fl_z1],
+                [fl_x0, fl_y0, fl_z1],
+            ],
         ] {
             push_quad_face_uvs(
                 buffers,

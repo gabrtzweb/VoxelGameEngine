@@ -248,7 +248,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        grass_snow_mask >= 52 && grass_snow_mask <= 68,
+        (52..=68).contains(&grass_snow_mask),
         "Snow mask must be in snow category (52..=68)"
     );
     assert_eq!(
@@ -268,7 +268,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        sand_mask >= 18 && sand_mask <= 34,
+        (18..=34).contains(&sand_mask),
         "Gravel (6) must spill onto SandCommon (5)"
     );
 
@@ -281,7 +281,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        dune_mask >= 18 && dune_mask <= 34,
+        (18..=34).contains(&dune_mask),
         "SandCommon (5) must spill onto SandDune (4)"
     );
 
@@ -294,7 +294,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        clay_mask >= 18 && clay_mask <= 34,
+        (18..=34).contains(&clay_mask),
         "SandDune (4) must spill onto ClayBlue (3)"
     );
 
@@ -309,7 +309,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        wood_rock_mask >= 35 && wood_rock_mask <= 51,
+        (35..=51).contains(&wood_rock_mask),
         "Mossy rock must use Rocks mask category (35..=51)"
     );
     assert!(rock_ov > 0, "Mossy rock receives rock texture via code");
@@ -326,7 +326,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        lat_mask >= 35 && lat_mask <= 51,
+        (35..=51).contains(&lat_mask),
         "MossyGranite must spill onto Granite on lateral wall"
     );
     assert!(lat_ov > 0, "Overlay texture for lateral face must be valid");
@@ -341,7 +341,7 @@ fn test_connected_textures_priority_and_transition() {
         &reg,
     );
     assert!(
-        sand_lat_mask >= 18 && sand_lat_mask <= 34,
+        (18..=34).contains(&sand_lat_mask),
         "SandCommon must spill onto Granite on lateral wall"
     );
     assert!(sand_lat_ov > 0);

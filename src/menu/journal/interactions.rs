@@ -17,11 +17,8 @@ use crate::{
 
 use super::super::{
     MenuState,
-    theme::{
-        FantasyButtonStyle, palette,
-    },
+    theme::{FantasyButtonStyle, palette},
 };
-
 
 pub(super) fn handle_journal_nav_clicks(
     query: Query<(&Hovered, &JournalNavButton), With<Button>>,
@@ -227,9 +224,9 @@ pub(super) fn handle_journal_search_input(
     }
 
     if search.is_changed() || active_tab.is_changed() {
-        let placeholder = loc
-            .as_deref()
-            .map_or("Search compendium...", |l| l.t("journal.search.placeholder"));
+        let placeholder = loc.as_deref().map_or("Search compendium...", |l| {
+            l.t("journal.search.placeholder")
+        });
         for (_, box_tab, mut border) in &mut boxes_q {
             let active_focus = search.is_focused && box_tab.0 == *active_tab;
             *border = BorderColor::all(if active_focus {
@@ -268,10 +265,7 @@ pub(super) fn handle_journal_search_input(
 pub(super) fn apply_journal_search_filter(
     active_tab: Res<JournalTab>,
     search: Res<JournalSearchQuery>,
-    mut cards_q: Query<
-        (&JournalSearchableCard, &mut Node),
-        Without<JournalCategoryContainer>,
-    >,
+    mut cards_q: Query<(&JournalSearchableCard, &mut Node), Without<JournalCategoryContainer>>,
     mut cats_q: Query<
         (Entity, &JournalCategoryContainer, &mut Node),
         Without<JournalSearchableCard>,
@@ -352,9 +346,16 @@ pub(super) fn update_journal_almanac(
     mut time_icon_q: Query<&mut ImageNode, (With<JournalTimeIcon>, Without<JournalWeatherIcon>)>,
     mut weather_icon_q: Query<&mut ImageNode, (With<JournalWeatherIcon>, Without<JournalTimeIcon>)>,
     mut last_env: Local<Option<(u32, u32, u32, crate::core::Locale)>>,
-    mut last_weather: Local<Option<(crate::environment::weather::WeatherType, crate::core::Locale)>>,
+    mut last_weather: Local<
+        Option<(
+            crate::environment::weather::WeatherType,
+            crate::core::Locale,
+        )>,
+    >,
 ) {
-    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let locale_key = loc
+        .as_ref()
+        .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     if let Some(ref env) = env_state {
         let day_num = env.day_count;
         let (hour, minute) = crate::environment::time::clock_hour_minute(env.time_of_day);
@@ -601,9 +602,10 @@ pub(super) fn update_biome_discovery_banner(
     let eyebrow_txt = loc
         .as_ref()
         .map_or("NEW BIOME DISCOVERED", |l| l.t("hud.biome_discovered"));
-    let biome_name = loc
-        .as_ref()
-        .map_or_else(|| biome.name().to_string(), |l| l.t(biome.translation_key()).to_string());
+    let biome_name = loc.as_ref().map_or_else(
+        || biome.name().to_string(),
+        |l| l.t(biome.translation_key()).to_string(),
+    );
     let count_txt = format!(
         "{} / {}",
         progress.discovered_biomes.len(),
@@ -635,4 +637,3 @@ pub(super) fn update_biome_discovery_banner(
         col.0 = Color::srgba(0.76, 0.78, 0.84, alpha);
     }
 }
-

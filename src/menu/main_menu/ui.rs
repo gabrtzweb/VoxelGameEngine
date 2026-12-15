@@ -8,20 +8,17 @@ use bevy::{
 
 use crate::{
     core::{AppFont, Localization, text_shadow_default},
-    player::{
-        CharacterReady, CharacterSubrace, SelectedSubrace,
-    },
+    player::{CharacterReady, CharacterSubrace, SelectedSubrace},
 };
 
 use super::super::{
     ThemedButton,
     theme::{
-        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette,
-        spawn_banner_header, spawn_divider_h, spawn_divider_h_tagged, spawn_divider_v,
-        spawn_expandable_banner_bg, spawn_fantasy_ribbon_bg, spawn_nine_slice_panel,
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_banner_header,
+        spawn_divider_h, spawn_divider_h_tagged, spawn_divider_v, spawn_expandable_banner_bg,
+        spawn_fantasy_ribbon_bg, spawn_nine_slice_panel,
     },
 };
-
 
 pub(super) fn spawn_text_nav_button(
     parent: &mut ChildSpawnerCommands,
@@ -132,7 +129,13 @@ pub(super) fn spawn_fantasy_button(
             node,
         ))
         .with_children(|btn| {
-            spawn_fantasy_ribbon_bg(btn, idle_tex, BorderRect::axes(24.0, 12.0), Color::WHITE, true);
+            spawn_fantasy_ribbon_bg(
+                btn,
+                idle_tex,
+                BorderRect::axes(24.0, 12.0),
+                Color::WHITE,
+                true,
+            );
             btn.spawn((
                 Pickable::IGNORE,
                 FantasyButtonText,
@@ -241,9 +244,9 @@ pub(super) fn spawn_main_menu(
         "A compact circular world showcasing all 26 biomes side-by-side in radial slices for rapid inspection.",
         |l| l.t("menu.main.mode.laboratory.desc"),
     );
-    let lab_cta_str = loc
-        .as_ref()
-        .map_or("Start Laboratory  >", |l| l.t("menu.main.mode.laboratory.cta"));
+    let lab_cta_str = loc.as_ref().map_or("Start Laboratory  >", |l| {
+        l.t("menu.main.mode.laboratory.cta")
+    });
     let settings_str = "Settings & Options";
     let controls_str = "Controls & Keybinds";
     let quit_str = loc
@@ -763,7 +766,8 @@ pub(super) fn spawn_main_menu(
 
                                 let roster_ref = roster.as_deref();
                                 let saved_count = roster_ref.map_or(0, |r| r.characters.len());
-                                let active_idx = roster_ref.and_then(|r| r.active_index).unwrap_or(0);
+                                let active_idx =
+                                    roster_ref.and_then(|r| r.active_index).unwrap_or(0);
                                 let attrs = subrace.attributes();
 
                                 // Top Group: Header + Divider + All 3 Fixed Character Slots
@@ -827,8 +831,8 @@ pub(super) fn spawn_main_menu(
                                             })
                                             .with_children(|list| {
                                                 for idx in 0..crate::player::MAX_SAVED_CHARACTERS {
-                                                    if let Some(saved) =
-                                                        roster_ref.and_then(|r| r.characters.get(idx))
+                                                    if let Some(saved) = roster_ref
+                                                        .and_then(|r| r.characters.get(idx))
                                                     {
                                                         let is_active =
                                                             is_char_ready && idx == active_idx;
@@ -851,7 +855,11 @@ pub(super) fn spawn_main_menu(
                                                                     px(8.0),
                                                                 ),
                                                                 border: UiRect::all(px(
-                                                                    if is_active { 1.5 } else { 1.0 },
+                                                                    if is_active {
+                                                                        1.5
+                                                                    } else {
+                                                                        1.0
+                                                                    },
                                                                 )),
                                                                 border_radius: BorderRadius::all(
                                                                     px(2.0),
@@ -965,8 +973,7 @@ pub(super) fn spawn_main_menu(
                                                                     display: Display::Flex,
                                                                     justify_content:
                                                                         JustifyContent::Center,
-                                                                    align_items:
-                                                                        AlignItems::Center,
+                                                                    align_items: AlignItems::Center,
                                                                     ..default()
                                                                 },
                                                                 BackgroundColor(Color::srgba(
@@ -1083,9 +1090,9 @@ pub(super) fn spawn_main_menu(
                                                             flex_grow: 1.0,
                                                             padding: UiRect::axes(px(8.0), px(6.0)),
                                                             border: UiRect::all(px(1.0)),
-                                                            border_radius: BorderRadius::all(
-                                                                px(2.0),
-                                                            ),
+                                                            border_radius: BorderRadius::all(px(
+                                                                2.0,
+                                                            )),
                                                             display: Display::Flex,
                                                             flex_direction: FlexDirection::Column,
                                                             align_items: AlignItems::Center,
@@ -1257,13 +1264,7 @@ pub(super) fn spawn_main_menu(
                             text_shadow_default(),
                             ZIndex(2),
                         ));
-                        spawn_divider_h(
-                            card,
-                            &kit,
-                            percent(100.0),
-                            UiRect::ZERO,
-                            Color::WHITE,
-                        );
+                        spawn_divider_h(card, &kit, percent(100.0), UiRect::ZERO, Color::WHITE);
                         card.spawn((
                             Pickable::IGNORE,
                             Text::new("Are you sure you want to close Voxel Engine?"),
@@ -1346,5 +1347,3 @@ pub(super) fn spawn_main_menu(
             });
         });
 }
-
-

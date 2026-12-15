@@ -2,15 +2,14 @@ pub mod animation;
 pub mod box_builder;
 pub mod setup;
 
+use animation::*;
 pub(crate) use animation::{
     build_head_mesh, build_left_arm_mesh, build_left_leg_mesh, build_right_arm_mesh,
     build_right_leg_mesh, build_torso_mesh,
 };
-use animation::*;
 use box_builder::*;
-pub use setup::{setup_player_model, sync_player_race_materials};
 use setup::sync_held_item_meshes;
-
+pub use setup::{setup_player_model, sync_player_race_materials};
 
 use bevy::prelude::*;
 
@@ -20,12 +19,9 @@ use crate::{
     world::Voxel,
 };
 
-use super::{
-    InspectorInteraction, PLAYER_HEIGHT,
-};
+use super::{InspectorInteraction, PLAYER_HEIGHT};
 
 pub(crate) const PIXEL_SCALE: f32 = PLAYER_HEIGHT / 32.0; // 0.05625m per pixel -> 32 pixels = 1.8m
-
 
 #[derive(Component)]
 pub struct PlayerModelRoot;
@@ -175,4 +171,3 @@ pub(super) fn trigger_hand_swing_on_click(
         hand_anim.swing_timer = 0.0;
     }
 }
-

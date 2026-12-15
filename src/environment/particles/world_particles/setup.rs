@@ -12,8 +12,6 @@ use bevy::{
     },
 };
 
-
-
 /// Builds a crisp nearest-neighbor texture atlas from all 27 world particle PNGs and spawns
 /// the single batched mesh entity used to render bubbles, dust, fireflies, pollen, splashes, and smoke.
 pub fn setup_world_particles(
@@ -232,4 +230,3 @@ pub(crate) fn smooth_in_out_alpha(age: f32, max_age: f32, fade_in: f32, fade_out
         1.0
     }
 }
-

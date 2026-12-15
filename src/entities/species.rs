@@ -1,9 +1,4 @@
-use crate::{
-    core::Localization,
-    generation::BiomeType,
-    player::CharacterSubrace,
-    world::Voxel,
-};
+use crate::{core::Localization, generation::BiomeType, player::CharacterSubrace, world::Voxel};
 
 /// Disposition determines baseline AI behavior toward the player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -626,7 +621,10 @@ impl MobKind {
                     half_width: 0.30,
                     height: 1.22,
                     disposition: MobDisposition::Hostile,
-                    drops: &[(Voxel::ItemFlintShard, 1, 2), (Voxel::FoodRottenFlesh, 0, 1)],
+                    drops: &[
+                        (Voxel::ItemFlintShard, 1, 2),
+                        (Voxel::FoodRottenFlesh, 0, 1),
+                    ],
                 },
                 EnemyFamily::Troll => MobSpec {
                     max_health: match subrace {
@@ -645,7 +643,10 @@ impl MobKind {
                     half_width: 0.62,
                     height: 2.48,
                     disposition: MobDisposition::Hostile,
-                    drops: &[(Voxel::FoodRottenFlesh, 1, 3), (Voxel::ItemFlintShard, 1, 3)],
+                    drops: &[
+                        (Voxel::FoodRottenFlesh, 1, 3),
+                        (Voxel::ItemFlintShard, 1, 3),
+                    ],
                 },
             },
         }
@@ -697,7 +698,7 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("volcan")
         || name.contains("lava")
     {
-        return if roll % 3 == 0 {
+        return if roll.is_multiple_of(3) {
             Some(AnimalKind::Rabbit)
         } else {
             None
@@ -763,12 +764,20 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
 /// Picks a biome-appropriate aquatic fish species for rivers, lakes, and oceans.
 pub fn pick_biome_fish(biome: BiomeType, roll: u32) -> AnimalKind {
     let name = biome.name().to_ascii_lowercase();
-    if name.contains("coral") || name.contains("tropical") || name.contains("warm") || name.contains("jungle") {
+    if name.contains("coral")
+        || name.contains("tropical")
+        || name.contains("warm")
+        || name.contains("jungle")
+    {
         match roll % 3 {
             0 | 1 => AnimalKind::TropicalFish,
             _ => AnimalKind::Pufferfish,
         }
-    } else if name.contains("river") || name.contains("taiga") || name.contains("cold") || name.contains("frozen") {
+    } else if name.contains("river")
+        || name.contains("taiga")
+        || name.contains("cold")
+        || name.contains("frozen")
+    {
         match roll % 3 {
             0 | 1 => AnimalKind::Salmon,
             _ => AnimalKind::Cod,

@@ -673,9 +673,12 @@ impl TerrainGenerator {
                     world_z as f32 * 0.055,
                     self.seed.wrapping_add(0x709D_7A01),
                 ) + dither_noise * 0.18;
-                if moss_patch > 0.12 && column.biome != BiomeType::Tundra {
-                    return Voxel::TundraGrass;
-                } else if moss_patch > 0.42 && column.biome == BiomeType::Tundra {
+                let moss_threshold = if column.biome == BiomeType::Tundra {
+                    0.42
+                } else {
+                    0.12
+                };
+                if moss_patch > moss_threshold {
                     return Voxel::TundraGrass;
                 }
 
@@ -813,9 +816,9 @@ impl TerrainGenerator {
                 if dy <= 16
                     && let Some(overhang_voxel) =
                         self.sample_surface_overhang(world_x, world_y, world_z, column, dy)
-                    {
-                        return overhang_voxel;
-                    }
+                {
+                    return overhang_voxel;
+                }
             }
 
             return Voxel::Air;

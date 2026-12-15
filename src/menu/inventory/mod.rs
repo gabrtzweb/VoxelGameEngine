@@ -2,25 +2,21 @@ pub mod catalog;
 pub mod interactions;
 pub mod tooltip;
 pub mod ui;
-pub use catalog::{CreativeCategory, filtered_creative_blocks, max_filtered_scroll, total_filtered_rows};
+use bevy::{picking::hover::Hovered, prelude::*, window::PrimaryWindow};
 use catalog::*;
+pub use catalog::{
+    CreativeCategory, filtered_creative_blocks, max_filtered_scroll, total_filtered_rows,
+};
 use interactions::*;
 use tooltip::*;
 use ui::*;
-use bevy::{
-    picking::hover::Hovered, prelude::*, window::PrimaryWindow,
-};
 
 use crate::{
-    core::AppFont,
-    gameplay::BlockIcons,
-    player::hotbar::Hotbar,
-    player::inventory::PlayerInventory,
-    world::Voxel,
+    core::AppFont, gameplay::BlockIcons, player::hotbar::Hotbar,
+    player::inventory::PlayerInventory, world::Voxel,
 };
 
 use super::{HeldInventoryItem, MenuState};
-
 
 pub const GUI_SCALE: f32 = 4.0;
 
@@ -45,7 +41,6 @@ pub const CREATIVE_TAB_Y_COORDS: [f32; 9] =
     [65.0, 84.0, 103.0, 122.0, 141.0, 160.0, 179.0, 198.0, 217.0];
 
 pub const AVAILABLE_BLOCKS: [Voxel; Voxel::ALL.len()] = Voxel::ALL;
-
 
 /// The active inventory view mode.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -310,10 +305,7 @@ impl PocketRecipeStub {
         self.ingredients
             .iter()
             .map(|(qty, v)| {
-                let name = loc.map_or_else(
-                    || v.label().to_string(),
-                    |l| l.t_block(*v).to_string(),
-                );
+                let name = loc.map_or_else(|| v.label().to_string(), |l| l.t_block(*v).to_string());
                 format!("{qty}x {name}")
             })
             .collect::<Vec<_>>()
@@ -399,9 +391,9 @@ pub(super) fn setup_inventory_character_preview(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    use crate::player::{CharacterSubrace, model::PIXEL_SCALE};
     use bevy::camera::{ClearColorConfig, RenderTarget, visibility::RenderLayers};
     use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
-    use crate::player::{CharacterSubrace, model::PIXEL_SCALE};
 
     let size = Extent3d {
         width: 256,
@@ -610,9 +602,26 @@ pub(super) fn handle_pocket_crafting_selection(
     mut state: ResMut<PocketCraftingState>,
     icons: Option<Res<BlockIcons>>,
     loc: Option<Res<crate::core::Localization>>,
-    mut recipe_btns: Query<(&Hovered, &PocketRecipeButton, &mut BackgroundColor, &mut BorderColor)>,
-    mut name_q: Query<&mut Text, (With<PocketPreviewNameText>, Without<PocketPreviewIngredientsText>)>,
-    mut ing_q: Query<&mut Text, (With<PocketPreviewIngredientsText>, Without<PocketPreviewNameText>)>,
+    mut recipe_btns: Query<(
+        &Hovered,
+        &PocketRecipeButton,
+        &mut BackgroundColor,
+        &mut BorderColor,
+    )>,
+    mut name_q: Query<
+        &mut Text,
+        (
+            With<PocketPreviewNameText>,
+            Without<PocketPreviewIngredientsText>,
+        ),
+    >,
+    mut ing_q: Query<
+        &mut Text,
+        (
+            With<PocketPreviewIngredientsText>,
+            Without<PocketPreviewNameText>,
+        ),
+    >,
     mut icon_q: Query<&mut ImageNode, With<PocketPreviewIcon>>,
 ) {
     let clicked = mouse.just_pressed(MouseButton::Left);
@@ -936,9 +945,7 @@ pub(super) fn sync_inventory_character_panel(
             pa.last_subrace = Some(subrace);
             pa.last_mesh_sig = Some(mesh_sig);
             let head_h = meshes.add(crate::player::model::build_head_mesh(
-                rig_race,
-                mesh_sig.0,
-                mesh_sig.1,
+                rig_race, mesh_sig.0, mesh_sig.1,
             ));
             let torso_h = meshes.add(crate::player::model::build_torso_mesh(rig_race, mesh_sig.2));
             for mut m3d in &mut preview_head_q {
@@ -968,7 +975,9 @@ pub(super) fn sync_inventory_character_panel(
         }
     }
 
-    let locale_key = loc.as_ref().map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let locale_key = loc
+        .as_ref()
+        .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
     if last_panel_stats.0 != Some((subrace, locale_key)) {
         last_panel_stats.0 = Some((subrace, locale_key));
         let sub_name = format!(" - {}", subrace.display_name(loc.as_deref()));
@@ -1108,5 +1117,3 @@ pub(super) fn despawn_inventory_menu(
         commands.entity(entity).despawn();
     }
 }
-
-

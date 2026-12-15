@@ -1,9 +1,9 @@
+use bevy::prelude::*;
 #[cfg(feature = "dev-tools")]
 use bevy::{
     diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin},
     text::FontSize,
 };
-use bevy::prelude::*;
 
 #[cfg(feature = "dev-tools")]
 use crate::{
@@ -202,7 +202,14 @@ fn update_dev_stats(
     game_mode: Res<GameMode>,
     environment: Option<Res<EnvironmentState>>,
     player: Single<(&Transform, &PlayerMotion), With<Player>>,
-    camera: Single<&Transform, (With<Camera3d>, With<super::MainRenderCamera>, Without<Player>)>,
+    camera: Single<
+        &Transform,
+        (
+            With<Camera3d>,
+            With<super::MainRenderCamera>,
+            Without<Player>,
+        ),
+    >,
     current_target: Res<CurrentTarget>,
     terrain_generator: Option<Res<TerrainGenerator>>,
     (dynamic_fps, culling_state, bridge): (
@@ -317,7 +324,6 @@ fn update_dev_stats(
             text.0 = format!("FPS: {fps:.0} ({frame_time:.2} ms)");
         }
         DebugHudMode::Minimal => {
-
             let loaded_chunks = world.iter_chunks().count();
             let mesh_vertices = chunk_meshes.total_vertices();
             let mesh_triangles = chunk_meshes.total_triangles();

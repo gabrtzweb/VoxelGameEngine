@@ -1,14 +1,10 @@
 pub mod interactions;
 pub mod ui;
 use interactions::*;
-use ui::*;
 use std::collections::HashSet;
+use ui::*;
 
-use bevy::{
-    picking::hover::Hovered,
-    prelude::*,
-    ui_widgets::Button,
-};
+use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
 use crate::{
     core::text_shadow_default,
@@ -25,11 +21,9 @@ use super::{
     MenuState,
     inventory::CreativeCategory,
     theme::{
-        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette,
-        spawn_fantasy_ribbon_bg,
+        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg,
     },
 };
-
 
 #[derive(Resource, Default)]
 pub struct JournalProgress {
@@ -293,7 +287,10 @@ impl Plugin for JournalMenuPlugin {
             .add_observer(on_journal_item_drop)
             .add_systems(OnEnter(MenuState::Journal), spawn_journal_menu)
             .add_systems(OnExit(MenuState::Journal), despawn_journal_menu)
-            .add_systems(Update, (track_journal_progress, update_biome_discovery_banner))
+            .add_systems(
+                Update,
+                (track_journal_progress, update_biome_discovery_banner),
+            )
             .add_systems(
                 Update,
                 (
@@ -310,7 +307,10 @@ impl Plugin for JournalMenuPlugin {
     }
 }
 
-pub(super) fn on_journal_block_break(trigger: On<BlockBreakEvent>, mut progress: ResMut<JournalProgress>) {
+pub(super) fn on_journal_block_break(
+    trigger: On<BlockBreakEvent>,
+    mut progress: ResMut<JournalProgress>,
+) {
     let voxel = trigger.event().voxel;
     if voxel == Voxel::Air {
         return;
@@ -328,7 +328,10 @@ pub(super) fn on_journal_block_break(trigger: On<BlockBreakEvent>, mut progress:
     }
 }
 
-pub(super) fn on_journal_block_place(trigger: On<BlockPlaceEvent>, mut progress: ResMut<JournalProgress>) {
+pub(super) fn on_journal_block_place(
+    trigger: On<BlockPlaceEvent>,
+    mut progress: ResMut<JournalProgress>,
+) {
     let voxel = trigger.event().voxel;
     if voxel == Voxel::Air {
         return;
@@ -337,7 +340,10 @@ pub(super) fn on_journal_block_place(trigger: On<BlockPlaceEvent>, mut progress:
     progress.record_voxel(voxel);
 }
 
-pub(super) fn on_journal_item_drop(trigger: On<SpawnItemDropEvent>, mut progress: ResMut<JournalProgress>) {
+pub(super) fn on_journal_item_drop(
+    trigger: On<SpawnItemDropEvent>,
+    mut progress: ResMut<JournalProgress>,
+) {
     let voxel = trigger.event().voxel;
     if voxel == Voxel::Air || voxel.is_fluid() {
         return;
@@ -486,10 +492,7 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if id.starts_with("wild_")
         || matches!(
             voxel,
-            Voxel::MelonBlock
-                | Voxel::PumpkinBlock
-                | Voxel::ItemSugarCane
-                | Voxel::DropRicePanicle
+            Voxel::MelonBlock | Voxel::PumpkinBlock | Voxel::ItemSugarCane | Voxel::DropRicePanicle
         )
     {
         return Some((JournalTab::Agriculture, "journal.agri_cat.crops"));
@@ -521,7 +524,11 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if tex.starts_with("emit_")
         || matches!(
             voxel,
-            Voxel::Campfire | Voxel::CampfireUnlit | Voxel::Candle | Voxel::CandleLit | Voxel::ElementFire
+            Voxel::Campfire
+                | Voxel::CampfireUnlit
+                | Voxel::Candle
+                | Voxel::CandleLit
+                | Voxel::ElementFire
         )
     {
         return Some((JournalTab::Decorations, "journal.deco_cat.lighting"));
@@ -586,7 +593,9 @@ pub(super) fn voxel_journal_subcategory(tab: JournalTab, voxel: Voxel) -> Option
     classify_journal_voxel(voxel).and_then(|(t, sub)| (t == tab).then_some(sub))
 }
 
-pub(super) fn journal_subcategories_for(tab: JournalTab) -> &'static [(&'static str, &'static str)] {
+pub(super) fn journal_subcategories_for(
+    tab: JournalTab,
+) -> &'static [(&'static str, &'static str)] {
     match tab {
         JournalTab::Flora => &[
             ("journal.flora_cat.plants", "Wild Flora & Flowers"),
@@ -721,7 +730,6 @@ pub(super) fn spawn_nav_item(
         });
 }
 
-
 pub(super) fn despawn_journal_menu(
     mut commands: Commands,
     query: Query<Entity, With<JournalMenuRoot>>,
@@ -733,5 +741,3 @@ pub(super) fn despawn_journal_menu(
         commands.entity(entity).despawn();
     }
 }
-
-

@@ -203,25 +203,26 @@ pub fn populate_chunk_flora<F>(
 
             // --- 20.4: MARINE & AQUATIC SCATTER ---
             if let Some(wl) = col.water_level
-                && surface_y < wl {
-                    let depth = wl - surface_y;
-                    populate_marine_column(
-                        voxels,
-                        chunk_shapes,
-                        chunk_min_y,
-                        lx,
-                        lz,
-                        wx,
-                        wz,
-                        surface_y,
-                        wl,
-                        depth,
-                        ground,
-                        col,
-                        seed,
-                    );
-                    continue;
-                }
+                && surface_y < wl
+            {
+                let depth = wl - surface_y;
+                populate_marine_column(
+                    voxels,
+                    chunk_shapes,
+                    chunk_min_y,
+                    lx,
+                    lz,
+                    wx,
+                    wz,
+                    surface_y,
+                    wl,
+                    depth,
+                    ground,
+                    col,
+                    seed,
+                );
+                continue;
+            }
 
             // --- SURFACE FEATURES (above water) ---
             let h = hash2d(wx, wz, seed ^ 0x4F1B_BCDC);
@@ -499,7 +500,9 @@ pub fn sample_lod_surface_prop(
 
     if roll < surface_rubble_chance(col, ground) {
         return if is_lod1 {
-            Some(LodFloraKind::RubbleBox(matching_rubble_for(ground, col.biome, h)))
+            Some(LodFloraKind::RubbleBox(matching_rubble_for(
+                ground, col.biome, h,
+            )))
         } else {
             None
         };
@@ -565,4 +568,3 @@ pub fn sample_lod_surface_prop(
         }
     }
 }
-

@@ -124,10 +124,12 @@ pub fn tick_lightning(
 
     for y in (scan_min..=scan_start).rev() {
         if let Some(voxel) = voxel_world.get_voxel(IVec3::new(strike_x, y, strike_z))
-            && voxel != Voxel::Air && !voxel.is_empty() {
-                impact_y = y as f32 + 1.0;
-                break;
-            }
+            && voxel != Voxel::Air
+            && !voxel.is_empty()
+        {
+            impact_y = y as f32 + 1.0;
+            break;
+        }
     }
 
     let strike_target = Vec3::new(strike_x as f32 + 0.5, impact_y, strike_z as f32 + 0.5);
@@ -260,43 +262,32 @@ fn generate_fractal_bolt_mesh(origin: Vec3, target: Vec3, seed: f32) -> Mesh {
     let halo_col = [0.52, 0.76, 1.0, 0.24];
     let branch_col = [0.88, 0.95, 1.0, 0.92];
 
-    let mut rasterize_segment = |a: Vec3, b: Vec3, core_half: f32, halo_half: f32, col: [f32; 4]| {
-        let ga = snap(a);
-        let gb = snap(b);
-        let steps = (ga.x - gb.x)
-            .abs()
-            .max((ga.y - gb.y).abs())
-            .max((ga.z - gb.z).abs())
-            .max(1);
-        let mut prev_cell = IVec3::splat(i32::MIN);
-        for s in 0..=steps {
-            let f = s as f32 / steps as f32;
-            let cur = IVec3::new(
-                (ga.x as f32 + (gb.x - ga.x) as f32 * f).round() as i32,
-                (ga.y as f32 + (gb.y - ga.y) as f32 * f).round() as i32,
-                (ga.z as f32 + (gb.z - ga.z) as f32 * f).round() as i32,
-            );
-            if cur == prev_cell {
-                continue;
-            }
-            prev_cell = cur;
-            let center = cur.as_vec3() * CELL;
-            add_voxel_cube(
-                center,
-                core_half,
-                col,
-                &mut positions,
-                &mut normals,
-                &mut uvs,
-                &mut colors,
-                &mut indices,
-                &mut vertex_cursor,
-            );
-            if halo_half > 0.0 {
+    let mut rasterize_segment =
+        |a: Vec3, b: Vec3, core_half: f32, halo_half: f32, col: [f32; 4]| {
+            let ga = snap(a);
+            let gb = snap(b);
+            let steps = (ga.x - gb.x)
+                .abs()
+                .max((ga.y - gb.y).abs())
+                .max((ga.z - gb.z).abs())
+                .max(1);
+            let mut prev_cell = IVec3::splat(i32::MIN);
+            for s in 0..=steps {
+                let f = s as f32 / steps as f32;
+                let cur = IVec3::new(
+                    (ga.x as f32 + (gb.x - ga.x) as f32 * f).round() as i32,
+                    (ga.y as f32 + (gb.y - ga.y) as f32 * f).round() as i32,
+                    (ga.z as f32 + (gb.z - ga.z) as f32 * f).round() as i32,
+                );
+                if cur == prev_cell {
+                    continue;
+                }
+                prev_cell = cur;
+                let center = cur.as_vec3() * CELL;
                 add_voxel_cube(
                     center,
-                    halo_half,
-                    halo_col,
+                    core_half,
+                    col,
                     &mut positions,
                     &mut normals,
                     &mut uvs,
@@ -304,9 +295,21 @@ fn generate_fractal_bolt_mesh(origin: Vec3, target: Vec3, seed: f32) -> Mesh {
                     &mut indices,
                     &mut vertex_cursor,
                 );
+                if halo_half > 0.0 {
+                    add_voxel_cube(
+                        center,
+                        halo_half,
+                        halo_col,
+                        &mut positions,
+                        &mut normals,
+                        &mut uvs,
+                        &mut colors,
+                        &mut indices,
+                        &mut vertex_cursor,
+                    );
+                }
             }
-        }
-    };
+        };
 
     // Main voxel-stepped trunk + 2 forks
     for i in 0..points.len() - 1 {

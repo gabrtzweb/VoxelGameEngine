@@ -3,12 +3,9 @@ use bevy::prelude::*;
 use bevy::{picking::hover::Hovered, ui::Pressed, ui_widgets::Button};
 
 use crate::{
-    core::{
-        ControlSettings, InputBinding, LocalConfig, Localization,
-    },
+    core::{ControlSettings, InputBinding, LocalConfig, Localization},
     menu::{MenuReturnTarget, MenuState},
 };
-
 
 pub(super) fn handle_controls_buttons(
     mut buttons_query: Query<
@@ -299,4 +296,3 @@ pub(super) fn update_action_binding_labels(
         };
     }
 }
-

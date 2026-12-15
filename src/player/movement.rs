@@ -230,10 +230,11 @@ pub fn creative_movement(
             keyboard.pressed(KeyCode::ControlLeft) || keyboard.pressed(KeyCode::ControlRight),
             |c| c.is_action_pressed(crate::core::InputAction::Crouch, &keyboard, &mouse),
         );
-        let is_crawl = control_settings.as_ref().map_or(
-            keyboard.pressed(KeyCode::KeyC),
-            |c| c.is_action_pressed(crate::core::InputAction::Crawl, &keyboard, &mouse),
-        );
+        let is_crawl = control_settings
+            .as_ref()
+            .map_or(keyboard.pressed(KeyCode::KeyC), |c| {
+                c.is_action_pressed(crate::core::InputAction::Crawl, &keyboard, &mouse)
+            });
         let requested_stance = if is_crawl {
             PlayerStance::Crawling
         } else if is_crouch {

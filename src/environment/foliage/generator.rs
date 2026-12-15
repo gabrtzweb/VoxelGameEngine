@@ -95,10 +95,7 @@ pub fn emit_block_grass_blades(
         let (off_x, off_z) = if shape == BlockShape::Full {
             (prng.next_f32(), prng.next_f32())
         } else {
-            (
-                0.03 + prng.next_f32() * 0.94,
-                0.03 + prng.next_f32() * 0.94,
-            )
+            (0.03 + prng.next_f32() * 0.94, 0.03 + prng.next_f32() * 0.94)
         };
 
         let Some(top_y_offset) = block_surface_top_y(shape, orientation, off_x, off_z) else {

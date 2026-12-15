@@ -27,15 +27,17 @@ fn test_default_config() {
 
 #[test]
 fn test_json_roundtrip() {
-    let mut config = LocalConfig::default();
-    config.render_distance = 6;
-    config.shadow_quality = ShadowQuality::Off;
-    config.cloud_quality = CloudQuality::Off;
-    config.anti_aliasing = AntiAliasingMode::Off;
-    config.god_rays_enabled = false;
-    config.render_scale = 0.50;
-    config.target_fps = TargetFpsLimit::Fps30;
-    config.mesh_upload_budget = 3;
+    let config = LocalConfig {
+        render_distance: 6,
+        shadow_quality: ShadowQuality::Off,
+        cloud_quality: CloudQuality::Off,
+        anti_aliasing: AntiAliasingMode::Off,
+        god_rays_enabled: false,
+        render_scale: 0.50,
+        target_fps: TargetFpsLimit::Fps30,
+        mesh_upload_budget: 3,
+        ..Default::default()
+    };
     let json = serde_json::to_string(&config).expect("Serialize failed");
     let parsed: LocalConfig = serde_json::from_str(&json).expect("Deserialize failed");
     assert_eq!(parsed.render_distance, 6);

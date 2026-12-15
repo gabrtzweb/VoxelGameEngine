@@ -78,7 +78,9 @@ pub(super) fn select_bush_for_column(col: TerrainColumn, h: u32) -> Option<(f32,
             };
             (0.20, l, lf)
         }
-        BiomeType::WillowMarsh | BiomeType::Mudflats => (0.20, Voxel::WillowLog, Voxel::WillowLeaves),
+        BiomeType::WillowMarsh | BiomeType::Mudflats => {
+            (0.20, Voxel::WillowLog, Voxel::WillowLeaves)
+        }
         BiomeType::Savanna => (0.12, Voxel::AcaciaLog, Voxel::AcaciaLeaves),
         BiomeType::AlpinePeaks | BiomeType::HighlandPlateau => {
             (0.12, Voxel::PineLog, Voxel::PineLeaves)
@@ -404,10 +406,9 @@ where
                 }
 
                 // 4 cardinal sculpted shoulders wrapping center log using inward Stairs, bottom Slabs & Full leaves
-                for (i, &(dx, dz, stair_orient)) in
-                    [(1, 0, 1u8), (-1, 0, 0), (0, 1, 3), (0, -1, 2)]
-                        .iter()
-                        .enumerate()
+                for (i, &(dx, dz, stair_orient)) in [(1, 0, 1u8), (-1, 0, 0), (0, 1, 3), (0, -1, 2)]
+                    .iter()
+                    .enumerate()
                 {
                     let ncol = column_at(rx + dx, rz + dz);
                     let dy_diff = ncol.terrain_height - ry;
@@ -501,10 +502,9 @@ where
                 if !(3..=22).contains(&depth) {
                     continue;
                 }
-                let is_coral_zone = matches!(
-                    col.biome,
-                    BiomeType::CoralReefs | BiomeType::WarmOcean
-                ) || col.climate.temperature > -0.15;
+                let is_coral_zone =
+                    matches!(col.biome, BiomeType::CoralReefs | BiomeType::WarmOcean)
+                        || col.climate.temperature > -0.15;
                 if !is_coral_zone {
                     continue;
                 }
@@ -790,7 +790,7 @@ where
                                 if rcol.surface_shape == BlockShape::Full
                                     && rcol.water_level.is_none_or(|wl| rcol.terrain_height >= wl)
                                 {
-                                    let rubble = if (rh >> 8) % 3 == 0 {
+                                    let rubble = if (rh >> 8).is_multiple_of(3) {
                                         Voxel::BasaltRubble
                                     } else {
                                         Voxel::GabbroRubble
@@ -970,7 +970,12 @@ where
         for cz in min_cz..=max_cz {
             for cx in min_cx..=max_cx {
                 let h = hash_tree_cell(cx, cz, seed ^ 0xA971_1105);
-                let chance = match column_at(cx * ANTHILL_CELL + ANTHILL_CELL / 2, cz * ANTHILL_CELL + ANTHILL_CELL / 2).biome {
+                let chance = match column_at(
+                    cx * ANTHILL_CELL + ANTHILL_CELL / 2,
+                    cz * ANTHILL_CELL + ANTHILL_CELL / 2,
+                )
+                .biome
+                {
                     BiomeType::Savanna => 0.50,
                     BiomeType::Rainforest | BiomeType::BambooGrove => 0.24,
                     _ => 0.0,
@@ -1030,7 +1035,9 @@ where
                         writer.replace_ground(wx, scol.terrain_height, wz, Voxel::AntHill);
                         for y in (scol.terrain_height + 1)..=col_top {
                             let is_top = y == col_top;
-                            let vox = if is_top && ((dx == 0 && dz == 0) || (h >> 18).is_multiple_of(5)) {
+                            let vox = if is_top
+                                && ((dx == 0 && dz == 0) || (h >> 18).is_multiple_of(5))
+                            {
                                 Voxel::AntHillOpen
                             } else {
                                 Voxel::AntHill
@@ -1049,11 +1056,9 @@ where
         const MONO_RADIUS: i32 = 3;
 
         let min_cx = (chunk_origin.x - MONO_RADIUS).div_euclid(MONO_CELL);
-        let max_cx =
-            (chunk_origin.x + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
+        let max_cx = (chunk_origin.x + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
         let min_cz = (chunk_origin.z - MONO_RADIUS).div_euclid(MONO_CELL);
-        let max_cz =
-            (chunk_origin.z + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
+        let max_cz = (chunk_origin.z + CHUNK_SIZE as i32 - 1 + MONO_RADIUS).div_euclid(MONO_CELL);
 
         for cz in min_cz..=max_cz {
             for cx in min_cx..=max_cx {
@@ -1136,10 +1141,7 @@ where
                             let is_center = dx == 0 && dz == 0;
                             let col_roll = hash_tree_cell(wx * 3, wz * 7, h ^ 0x0B5D);
                             let (ped_h, spike_h) = if is_center {
-                                (
-                                    1 + ((h >> 14) % 2) as i32,
-                                    3 + ((h >> 16) % 2) as i32,
-                                )
+                                (1 + ((h >> 14) % 2) as i32, 3 + ((h >> 16) % 2) as i32)
                             } else if (col_roll % 10) < 6 {
                                 (
                                     ((col_roll >> 4) & 1) as i32,
@@ -1235,7 +1237,10 @@ where
                 let size_roll = (h >> 19) % 10;
                 let allow_giant = matches!(
                     col.biome,
-                    BiomeType::Rainforest | BiomeType::MistyWoods | BiomeType::VerdantWoods | BiomeType::Taiga
+                    BiomeType::Rainforest
+                        | BiomeType::MistyWoods
+                        | BiomeType::VerdantWoods
+                        | BiomeType::Taiga
                 );
                 let log_size = if allow_giant && size_roll == 9 {
                     2 // Rare 2x2 Giant Fallen Log
@@ -1294,9 +1299,23 @@ where
                         let bx = rx + dx * i;
                         let bz = rz + dz * i;
                         writer.set_leaf_shaped(bx, ry + 1, bz, bark, BlockShape::Full, axis_orient);
-                        writer.set_leaf_shaped(bx + px, ry + 1, bz + pz, bark, BlockShape::Full, axis_orient);
+                        writer.set_leaf_shaped(
+                            bx + px,
+                            ry + 1,
+                            bz + pz,
+                            bark,
+                            BlockShape::Full,
+                            axis_orient,
+                        );
                         writer.set_leaf_shaped(bx, ry + 2, bz, log, BlockShape::Full, axis_orient);
-                        writer.set_leaf_shaped(bx + px, ry + 2, bz + pz, log, BlockShape::Full, axis_orient);
+                        writer.set_leaf_shaped(
+                            bx + px,
+                            ry + 2,
+                            bz + pz,
+                            log,
+                            BlockShape::Full,
+                            axis_orient,
+                        );
 
                         let mh = hash_tree_cell(bx * 7, bz * 11, h ^ 0x3058);
                         let mroll = hash_f32(mh);
@@ -1345,7 +1364,14 @@ where
                             };
                             writer.set_shaped(sx, top_y, sz, mushroom, BlockShape::Mushroom, 0);
                         } else if mroll < 0.54 {
-                            writer.set_shaped(sx, top_y, sz, Voxel::MossCarpet, BlockShape::Carpet, 0);
+                            writer.set_shaped(
+                                sx,
+                                top_y,
+                                sz,
+                                Voxel::MossCarpet,
+                                BlockShape::Carpet,
+                                0,
+                            );
                         }
 
                         // Occasional Forest Moss patch right next to the fallen log
@@ -1355,7 +1381,12 @@ where
                             let mz = sz + pz * side_sign;
                             let mcol = column_at(mx, mz);
                             if (mcol.terrain_height - ry).abs() <= 1 {
-                                writer.replace_ground(mx, mcol.terrain_height, mz, Voxel::MossForest);
+                                writer.replace_ground(
+                                    mx,
+                                    mcol.terrain_height,
+                                    mz,
+                                    Voxel::MossForest,
+                                );
                             }
                         }
                     }
@@ -1517,4 +1548,3 @@ pub(super) fn stamp_reefstone_spire<F>(
         );
     }
 }
-

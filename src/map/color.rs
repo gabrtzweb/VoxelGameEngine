@@ -35,11 +35,8 @@ pub fn voxel_map_color_at(voxel: Voxel, water_depth: u8, world_x: i32, world_z: 
         ];
     }
     if voxel.is_tinted() {
-        let tint = crate::generation::sample_blended_biome_color(
-            voxel,
-            world_x as f32,
-            world_z as f32,
-        );
+        let tint =
+            crate::generation::sample_blended_biome_color(voxel, world_x as f32, world_z as f32);
         if voxel.is_water() {
             let depth_factor = if water_depth <= 2 {
                 1.15

@@ -42,15 +42,16 @@ static SHARED_COLUMN_CACHE: std::sync::OnceLock<
 > = std::sync::OnceLock::new();
 
 #[inline]
-pub(super) fn column_cache_shard(chunk_x: i32, chunk_z: i32) -> &'static std::sync::Mutex<SharedColumnCache> {
-    let shards = SHARED_COLUMN_CACHE.get_or_init(|| {
-        std::array::from_fn(|_| std::sync::Mutex::new(SharedColumnCache::new()))
-    });
-    let h = ((chunk_x as u32).wrapping_mul(73_856_093)
-        ^ (chunk_z as u32).wrapping_mul(19_349_663)) as usize;
+pub(super) fn column_cache_shard(
+    chunk_x: i32,
+    chunk_z: i32,
+) -> &'static std::sync::Mutex<SharedColumnCache> {
+    let shards = SHARED_COLUMN_CACHE
+        .get_or_init(|| std::array::from_fn(|_| std::sync::Mutex::new(SharedColumnCache::new())));
+    let h = ((chunk_x as u32).wrapping_mul(73_856_093) ^ (chunk_z as u32).wrapping_mul(19_349_663))
+        as usize;
     &shards[h & (COLUMN_CACHE_SHARDS - 1)]
 }
-
 
 impl TerrainGenerator {
     fn column_cache_fingerprint(&self) -> u64 {
@@ -378,7 +379,8 @@ impl TerrainGenerator {
                 (f32, BiomeType, bool, ClimateSample),
                 Option<(i32, bool, bool)>,
                 Option<(bool, bool, f32)>,
-            )| -> i32 {
+            )|
+             -> i32 {
                 let th = sample.0.0.round() as i32;
                 if !is_submerged && terrain_height > sea_level {
                     let local_wl = sample.1.map(|(wl, _, _)| wl).unwrap_or(sea_level);
@@ -491,13 +493,18 @@ impl TerrainGenerator {
     }
 
     pub fn sample_column(&self, world_x: i32, world_z: i32) -> TerrainColumn {
-        let ((raw_height, final_biome, _, climate), water_kind, bank) =
-            self.laboratory_map.sample_column_all(world_x, world_z, self.seed);
+        let ((raw_height, final_biome, _, climate), water_kind, bank) = self
+            .laboratory_map
+            .sample_column_all(world_x, world_z, self.seed);
         let neighbor_samples = [
-            self.laboratory_map.sample_column_all(world_x + 1, world_z, self.seed),
-            self.laboratory_map.sample_column_all(world_x - 1, world_z, self.seed),
-            self.laboratory_map.sample_column_all(world_x, world_z + 1, self.seed),
-            self.laboratory_map.sample_column_all(world_x, world_z - 1, self.seed),
+            self.laboratory_map
+                .sample_column_all(world_x + 1, world_z, self.seed),
+            self.laboratory_map
+                .sample_column_all(world_x - 1, world_z, self.seed),
+            self.laboratory_map
+                .sample_column_all(world_x, world_z + 1, self.seed),
+            self.laboratory_map
+                .sample_column_all(world_x, world_z - 1, self.seed),
         ];
         self.build_terrain_column_precomputed(
             world_x,
@@ -517,8 +524,13 @@ impl TerrainGenerator {
         let mut cols = [TerrainColumn::default(); 4];
         for i in 0..4 {
             let (raw_height, final_biome, _, climate) = samples[i];
-            cols[i] =
-                self.build_terrain_column(world_xs[i], world_zs[i], raw_height, final_biome, climate);
+            cols[i] = self.build_terrain_column(
+                world_xs[i],
+                world_zs[i],
+                raw_height,
+                final_biome,
+                climate,
+            );
         }
         cols
     }

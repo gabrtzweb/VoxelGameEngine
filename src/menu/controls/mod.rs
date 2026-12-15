@@ -1,14 +1,10 @@
 pub mod interactions;
 pub mod ui;
+use bevy::prelude::*;
 use interactions::*;
 use ui::*;
-use bevy::prelude::*;
 
-use crate::{
-    core::InputAction,
-    menu::MenuState,
-};
-
+use crate::{core::InputAction, menu::MenuState};
 
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlsTab {
@@ -96,11 +92,11 @@ impl Plugin for ControlsMenuPlugin {
     }
 }
 
-
-pub(super) fn despawn_controls_menu(mut commands: Commands, query: Query<Entity, With<ControlsMenuRoot>>) {
+pub(super) fn despawn_controls_menu(
+    mut commands: Commands,
+    query: Query<Entity, With<ControlsMenuRoot>>,
+) {
     for entity in &query {
         commands.entity(entity).despawn();
     }
 }
-
-

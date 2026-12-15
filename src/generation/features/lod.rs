@@ -61,7 +61,11 @@ where
                 col.biome,
                 BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats
             );
-            let max_water_depth = if col.biome == BiomeType::Mudflats { 1 } else { 3 };
+            let max_water_depth = if col.biome == BiomeType::Mudflats {
+                1
+            } else {
+                3
+            };
             let water_depth = col.water_level.map(|wl| (wl - root_y).max(0)).unwrap_or(0);
             let blocked_by_water = match col.water_level {
                 Some(wl) if root_y <= wl => !(in_swamp_water && water_depth <= max_water_depth),
@@ -90,7 +94,7 @@ where
             // Keep central spawn plains island open & uncluttered (~1/3 tree density)
             if root_x * root_x + root_z * root_z < 90 * 90
                 && col.biome == BiomeType::Grasslands
-                && (h >> 22) % 3 != 0
+                && !(h >> 22).is_multiple_of(3)
             {
                 continue;
             }

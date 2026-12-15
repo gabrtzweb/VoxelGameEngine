@@ -78,16 +78,17 @@ pub fn sync_voxel_shader_settings(
         (1.0 * weather_wind_boost, 0.44)
     };
 
-    let player_push_pos = player_query
-        .iter()
-        .next()
-        .map_or(Vec4::ZERO, |tf| Vec4::new(tf.translation.x, tf.translation.y, tf.translation.z, 1.0));
+    let player_push_pos = player_query.iter().next().map_or(Vec4::ZERO, |tf| {
+        Vec4::new(tf.translation.x, tf.translation.y, tf.translation.z, 1.0)
+    });
 
     let sp = sky_palette.as_deref().copied().unwrap_or_default();
     let clear_sun_factor = sp.sun_factor * (1.0 - sp.rain_factor * 0.78);
     let sss_enabled = local_config.as_ref().is_none_or(|c| c.foliage_sss);
     let cloud_shadows_enabled = local_config.as_ref().is_none_or(|c| c.cloud_shadows);
-    let water_ssr_enabled = local_config.as_ref().is_none_or(|c| c.water_reflections_ssr);
+    let water_ssr_enabled = local_config
+        .as_ref()
+        .is_none_or(|c| c.water_reflections_ssr);
 
     let opaque_sun_dir_and_factor = Vec4::new(
         sp.sun_dir.x,
@@ -119,7 +120,9 @@ pub fn sync_voxel_shader_settings(
     };
 
     let border_fog_enabled = local_config.as_ref().is_none_or(|cfg| cfg.fog_enabled);
-    let in_fluid = env_status.as_ref().is_some_and(|s| s.camera_fluid.is_some());
+    let in_fluid = env_status
+        .as_ref()
+        .is_some_and(|s| s.camera_fluid.is_some());
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
     let border_fog_weight = if border_fog_enabled && !in_fluid {
         (1.0 - underground_factor * 2.0).clamp(0.0, 1.0)
@@ -137,9 +140,9 @@ pub fn sync_voxel_shader_settings(
         sky_horizon.blue,
         border_fog_weight,
     );
-    let total_chunks = streaming
-        .as_ref()
-        .map_or(24, |s| (s.render_distance + s.lod_render_distance.max(0)).max(1));
+    let total_chunks = streaming.as_ref().map_or(24, |s| {
+        (s.render_distance + s.lod_render_distance.max(0)).max(1)
+    });
     let render_radius =
         total_chunks as f32 * crate::world::CHUNK_SIZE as f32 * crate::world::VOXEL_SIZE;
     let border_start = render_radius * 0.72;
@@ -147,34 +150,32 @@ pub fn sync_voxel_shader_settings(
     let border_fog_range = Vec4::new(border_start, border_end, border_start * border_start, 0.0);
 
     let env_dirty = needs_static_update
-        || opaque_materials.get(&chunk_material.opaque).is_some_and(|m| {
-            let e = &m.extension;
-            (e.params.w - *smoothed_wetness).abs() > 0.004
-                || (e.anim_params.w - active_rain).abs() > 0.004
-                || (e.sun_dir_and_factor - opaque_sun_dir_and_factor)
-                    .abs()
-                    .max_element()
-                    > 0.004
-                || (e.sun_color_and_cloud - sun_color_and_cloud)
-                    .abs()
-                    .max_element()
-                    > 0.004
-                || (e.border_fog_color - border_fog_color)
-                    .abs()
-                    .max_element()
-                    > 0.004
-                || (e.border_fog_range - border_fog_range)
-                    .abs()
-                    .max_element()
-                    > 0.5
-        });
+        || opaque_materials
+            .get(&chunk_material.opaque)
+            .is_some_and(|m| {
+                let e = &m.extension;
+                (e.params.w - *smoothed_wetness).abs() > 0.004
+                    || (e.anim_params.w - active_rain).abs() > 0.004
+                    || (e.sun_dir_and_factor - opaque_sun_dir_and_factor)
+                        .abs()
+                        .max_element()
+                        > 0.004
+                    || (e.sun_color_and_cloud - sun_color_and_cloud)
+                        .abs()
+                        .max_element()
+                        > 0.004
+                    || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
+                    || (e.border_fog_range - border_fog_range).abs().max_element() > 0.5
+            });
 
-    let push_dirty = opaque_materials.get(&chunk_material.opaque).is_some_and(|m| {
-        (m.extension.player_push_pos - player_push_pos)
-            .abs()
-            .max_element()
-            > 0.12
-    });
+    let push_dirty = opaque_materials
+        .get(&chunk_material.opaque)
+        .is_some_and(|m| {
+            (m.extension.player_push_pos - player_push_pos)
+                .abs()
+                .max_element()
+                > 0.12
+        });
 
     if (env_dirty || push_dirty)
         && let Some(mut mat) = opaque_materials.get_mut(&chunk_material.opaque)
@@ -236,17 +237,13 @@ pub fn sync_voxel_shader_settings(
                     .abs()
                     .max_element()
                     > 0.004
-                || (e.border_fog_color - border_fog_color)
-                    .abs()
-                    .max_element()
-                    > 0.004
-                || (e.border_fog_range - border_fog_range)
-                    .abs()
-                    .max_element()
-                    > 0.5
+                || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
+                || (e.border_fog_range - border_fog_range).abs().max_element() > 0.5
         });
 
-    if transparent_dirty && let Some(mut tmat) = transparent_materials.get_mut(&chunk_material.transparent) {
+    if transparent_dirty
+        && let Some(mut tmat) = transparent_materials.get_mut(&chunk_material.transparent)
+    {
         tmat.extension.sky_up_color = sky_up_v;
         tmat.extension.sky_middle_color = sky_mid_v;
         tmat.extension.sky_sunset_color = sky_sun_v;

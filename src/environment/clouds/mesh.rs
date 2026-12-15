@@ -6,8 +6,6 @@ use bevy::{
     render::mesh::{Indices, PrimitiveTopology},
 };
 
-
-
 pub fn generate_cloud_mesh(
     cloud_map: &CloudTextureMap,
     config: &CloudLayerConfig,

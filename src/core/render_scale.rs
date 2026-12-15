@@ -167,7 +167,10 @@ fn sync_render_scale(
     mut images: ResMut<Assets<Image>>,
     mut commands: Commands,
     primary_window: Query<&Window, With<PrimaryWindow>>,
-    camera_3d_query: Query<(Entity, Option<&RenderTarget>), (With<Camera3d>, With<MainRenderCamera>)>,
+    camera_3d_query: Query<
+        (Entity, Option<&RenderTarget>),
+        (With<Camera3d>, With<MainRenderCamera>),
+    >,
     mut bg_node_query: Query<(&mut Node, &mut ImageNode), With<RenderScaleBackgroundNode>>,
 ) {
     let Ok(window) = primary_window.single() else {
@@ -206,7 +209,9 @@ fn sync_render_scale(
     state.last_window_size = current_window_size;
 
     if is_native {
-        commands.entity(camera_entity).insert(RenderTarget::default());
+        commands
+            .entity(camera_entity)
+            .insert(RenderTarget::default());
         for (mut node, _) in &mut bg_node_query {
             node.display = Display::None;
         }

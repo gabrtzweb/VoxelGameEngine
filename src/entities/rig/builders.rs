@@ -8,7 +8,6 @@ use super::super::{
     species::{AnimalKind, EnemyFamily, MobKind},
 };
 
-
 /// Spawns a complete mob entity (physics + AI + blocky UV rig) at `position`.
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_mob_entity(
@@ -41,9 +40,15 @@ pub fn spawn_mob_entity(
             build_enemy_rig(commands, meshes, mat_cache, root, mat, subrace.family())
         }
         MobKind::Animal(animal) => build_animal_rig(commands, meshes, mat_cache, root, mat, animal),
-        MobKind::Npc(subrace) => {
-            build_npc_rig(commands, meshes, mat_cache, root, mat, subrace, skin_variant)
-        }
+        MobKind::Npc(subrace) => build_npc_rig(
+            commands,
+            meshes,
+            mat_cache,
+            root,
+            mat,
+            subrace,
+            skin_variant,
+        ),
     };
 
     // Subtle floating overhead health bar (hidden until damaged) — reuses shared GPU meshes & materials!
@@ -487,7 +492,13 @@ pub(super) fn build_animal_rig(
                 atlas,
             ));
             let mut hb = UvBoxBuilder::default();
-            hb.add_box(Vec3::new(4.2, 5.2, 4.2) * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
+            hb.add_box(
+                Vec3::new(4.2, 5.2, 4.2) * PX,
+                Vec3::ZERO,
+                face_uv,
+                fur_uv,
+                atlas,
+            );
             hb.add_box(
                 Vec3::new(2.0, 1.4, 2.2) * PX,
                 Vec3::new(0.0, -0.4, 3.0) * PX,
@@ -611,8 +622,13 @@ pub(super) fn build_animal_rig(
         };
         let center_y = body_sz.y * 0.55 * PX;
         let cached = mat_cache.animal_meshes.entry(animal).or_insert_with(|| {
-            let body_mesh =
-                meshes.add(single_box_mesh(body_sz * PX, Vec3::ZERO, body_uv, body_uv, atlas));
+            let body_mesh = meshes.add(single_box_mesh(
+                body_sz * PX,
+                Vec3::ZERO,
+                body_uv,
+                body_uv,
+                atlas,
+            ));
             let mut hb = UvBoxBuilder::default();
             hb.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
             hb.add_box(
@@ -981,174 +997,174 @@ pub(super) fn build_animal_rig(
         let mut head_b = UvBoxBuilder::default();
         head_b.add_box(head_sz * PX, Vec3::ZERO, face_uv, fur_uv, atlas);
         match animal {
-        AnimalKind::Cow => {
-            // Horns + broad snout
-            head_b.add_box(
-                Vec3::new(5.0, 3.0, 2.0) * PX,
-                Vec3::new(0.0, -1.6, 3.6) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
+            AnimalKind::Cow => {
+                // Horns + broad snout
                 head_b.add_box(
-                    Vec3::new(1.4, 2.8, 1.4) * PX,
-                    Vec3::new(sign * 4.2, 3.4, 0.2) * PX,
-                    accent_uv,
-                    accent_uv,
+                    Vec3::new(5.0, 3.0, 2.0) * PX,
+                    Vec3::new(0.0, -1.6, 3.6) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.4, 2.8, 1.4) * PX,
+                        Vec3::new(sign * 4.2, 3.4, 0.2) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Pig => {
+                head_b.add_box(
+                    Vec3::new(4.0, 2.8, 1.8) * PX,
+                    Vec3::new(0.0, -1.0, 3.8) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
                     atlas,
                 );
             }
-        }
-        AnimalKind::Pig => {
-            head_b.add_box(
-                Vec3::new(4.0, 2.8, 1.8) * PX,
-                Vec3::new(0.0, -1.0, 3.8) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-        }
-        AnimalKind::Rabbit => {
-            // Tall upright rabbit ears
-            for sign in [-1.0, 1.0] {
+            AnimalKind::Rabbit => {
+                // Tall upright rabbit ears
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.2, 4.2, 1.2) * PX,
+                        Vec3::new(sign * 1.4, 3.6, -0.4) * PX,
+                        fur_uv,
+                        fur_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Deer => {
                 head_b.add_box(
-                    Vec3::new(1.2, 4.2, 1.2) * PX,
-                    Vec3::new(sign * 1.4, 3.6, -0.4) * PX,
+                    Vec3::new(3.2, 2.4, 2.6) * PX,
+                    Vec3::new(0.0, -0.8, 4.2) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                // Branching blocky antlers
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.0, 4.8, 1.0) * PX,
+                        Vec3::new(sign * 2.4, 4.4, -0.4) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                    head_b.add_box(
+                        Vec3::new(3.0, 1.0, 1.0) * PX,
+                        Vec3::new(sign * 3.8, 5.8, -0.4) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                    head_b.add_box(
+                        Vec3::new(1.0, 2.6, 1.0) * PX,
+                        Vec3::new(sign * 4.8, 7.0, -0.4) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Wolf => {
+                head_b.add_box(
+                    Vec3::new(3.4, 2.8, 3.2) * PX,
+                    Vec3::new(0.0, -1.0, 4.0) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.6, 2.2, 1.2) * PX,
+                        Vec3::new(sign * 2.2, 3.6, -0.6) * PX,
+                        fur_uv,
+                        fur_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Bear => {
+                // Broad muzzle + rounded bear ears
+                head_b.add_box(
+                    Vec3::new(4.8, 3.6, 3.0) * PX,
+                    Vec3::new(0.0, -1.2, 4.8) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(2.2, 2.0, 1.4) * PX,
+                        Vec3::new(sign * 3.6, 4.2, -0.8) * PX,
+                        fur_uv,
+                        fur_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Fox => {
+                // Pointed muzzle + tall fox ears
+                head_b.add_box(
+                    Vec3::new(2.8, 2.2, 3.4) * PX,
+                    Vec3::new(0.0, -1.0, 3.8) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.6, 2.8, 1.2) * PX,
+                        Vec3::new(sign * 2.2, 3.4, -0.4) * PX,
+                        fur_uv,
+                        fur_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Boar => {
+                // Broad boar snout + curved ivory tusks
+                head_b.add_box(
+                    Vec3::new(4.4, 3.0, 2.4) * PX,
+                    Vec3::new(0.0, -1.2, 4.4) * PX,
+                    muzzle_uv,
+                    muzzle_uv,
+                    atlas,
+                );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.1, 2.6, 1.1) * PX,
+                        Vec3::new(sign * 2.4, -0.2, 5.2) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                }
+            }
+            AnimalKind::Goat => {
+                // Swept-back goat horns + chin beard
+                head_b.add_box(
+                    Vec3::new(2.0, 2.4, 1.6) * PX,
+                    Vec3::new(0.0, -3.6, 2.4) * PX,
                     fur_uv,
                     fur_uv,
                     atlas,
                 );
+                for sign in [-1.0, 1.0] {
+                    head_b.add_box(
+                        Vec3::new(1.1, 3.8, 1.2) * PX,
+                        Vec3::new(sign * 1.8, 4.4, -0.8) * PX,
+                        accent_uv,
+                        accent_uv,
+                        atlas,
+                    );
+                }
             }
-        }
-        AnimalKind::Deer => {
-            head_b.add_box(
-                Vec3::new(3.2, 2.4, 2.6) * PX,
-                Vec3::new(0.0, -0.8, 4.2) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            // Branching blocky antlers
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.0, 4.8, 1.0) * PX,
-                    Vec3::new(sign * 2.4, 4.4, -0.4) * PX,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-                head_b.add_box(
-                    Vec3::new(3.0, 1.0, 1.0) * PX,
-                    Vec3::new(sign * 3.8, 5.8, -0.4) * PX,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-                head_b.add_box(
-                    Vec3::new(1.0, 2.6, 1.0) * PX,
-                    Vec3::new(sign * 4.8, 7.0, -0.4) * PX,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-            }
-        }
-        AnimalKind::Wolf => {
-            head_b.add_box(
-                Vec3::new(3.4, 2.8, 3.2) * PX,
-                Vec3::new(0.0, -1.0, 4.0) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.6, 2.2, 1.2) * PX,
-                    Vec3::new(sign * 2.2, 3.6, -0.6) * PX,
-                    fur_uv,
-                    fur_uv,
-                    atlas,
-                );
-            }
-        }
-        AnimalKind::Bear => {
-            // Broad muzzle + rounded bear ears
-            head_b.add_box(
-                Vec3::new(4.8, 3.6, 3.0) * PX,
-                Vec3::new(0.0, -1.2, 4.8) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(2.2, 2.0, 1.4) * PX,
-                    Vec3::new(sign * 3.6, 4.2, -0.8) * PX,
-                    fur_uv,
-                    fur_uv,
-                    atlas,
-                );
-            }
-        }
-        AnimalKind::Fox => {
-            // Pointed muzzle + tall fox ears
-            head_b.add_box(
-                Vec3::new(2.8, 2.2, 3.4) * PX,
-                Vec3::new(0.0, -1.0, 3.8) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.6, 2.8, 1.2) * PX,
-                    Vec3::new(sign * 2.2, 3.4, -0.4) * PX,
-                    fur_uv,
-                    fur_uv,
-                    atlas,
-                );
-            }
-        }
-        AnimalKind::Boar => {
-            // Broad boar snout + curved ivory tusks
-            head_b.add_box(
-                Vec3::new(4.4, 3.0, 2.4) * PX,
-                Vec3::new(0.0, -1.2, 4.4) * PX,
-                muzzle_uv,
-                muzzle_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.1, 2.6, 1.1) * PX,
-                    Vec3::new(sign * 2.4, -0.2, 5.2) * PX,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-            }
-        }
-        AnimalKind::Goat => {
-            // Swept-back goat horns + chin beard
-            head_b.add_box(
-                Vec3::new(2.0, 2.4, 1.6) * PX,
-                Vec3::new(0.0, -3.6, 2.4) * PX,
-                fur_uv,
-                fur_uv,
-                atlas,
-            );
-            for sign in [-1.0, 1.0] {
-                head_b.add_box(
-                    Vec3::new(1.1, 3.8, 1.2) * PX,
-                    Vec3::new(sign * 1.8, 4.4, -0.8) * PX,
-                    accent_uv,
-                    accent_uv,
-                    atlas,
-                );
-            }
-        }
-        _ => {}
+            _ => {}
         }
         let head_mesh = meshes.add(head_b.build());
 
@@ -1257,4 +1273,3 @@ pub(super) fn build_animal_rig(
         hp_bar_fill: Entity::PLACEHOLDER,
     }
 }
-

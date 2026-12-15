@@ -70,7 +70,15 @@ pub fn start_generation_tasks(
     mut commands: Commands,
     terrain_generator: Res<TerrainGenerator>,
     active_tasks: Query<&ChunkGenerationTask>,
-    (mut queues, mut chunk_cache, state, modifications, mut world, mut light_registry, mut map_cache): (
+    (
+        mut queues,
+        mut chunk_cache,
+        state,
+        modifications,
+        mut world,
+        mut light_registry,
+        mut map_cache,
+    ): (
         ResMut<ChunkStreamingQueues>,
         Option<ResMut<crate::world::ChunkCache>>,
         Res<ChunkStreamingState>,

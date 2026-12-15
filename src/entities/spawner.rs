@@ -178,7 +178,7 @@ pub fn update_natural_mob_spawner(
     };
 
     let want_enemy = enemy_count < MAX_ACTIVE_ENEMIES
-        && (animal_count >= MAX_ACTIVE_ANIMALS || (spawner.next_u32() % 3 == 0));
+        && (animal_count >= MAX_ACTIVE_ANIMALS || spawner.next_u32().is_multiple_of(3));
     let want_animal = !want_enemy && animal_count < MAX_ACTIVE_ANIMALS;
     if !want_enemy && !want_animal {
         return;
@@ -235,4 +235,3 @@ pub fn update_natural_mob_spawner(
         break;
     }
 }
-
