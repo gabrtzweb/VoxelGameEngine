@@ -15,7 +15,7 @@ use bevy::{
 
 use crate::{
     core::{
-        AppFont, FontSource, Localization,
+        AppFont, Localization,
         screenshot::{list_screenshots, open_screenshots_folder, screenshots_dir},
         text_shadow_default,
     },
@@ -278,7 +278,7 @@ fn rebuild_screenshots_ui_if_needed(
 
     let font = app_font
         .as_ref()
-        .map(|f| FontSource::from(f.handle.clone()))
+        .map(|f| f.source())
         .unwrap_or_default();
     let make_font = |sz: f32| TextFont {
         font: font.clone(),

@@ -3,7 +3,7 @@ use super::*;
 use bevy::{ecs::system::SystemParam, prelude::*, text::FontSize};
 
 use crate::{
-    core::{AppFont, FontSource, text_shadow_default},
+    core::{AppFont, text_shadow_default},
     environment::{EnvironmentState, WeatherManager, WeatherType},
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
     player::{
@@ -463,7 +463,7 @@ pub fn enter_diorama_edit_mode(
 
 pub(super) fn spawn_editor_banner(commands: &mut Commands, app_font: Option<&AppFont>) {
     let font = app_font
-        .map(|f| FontSource::from(f.handle.clone()))
+        .map(|f| f.source())
         .unwrap_or_default();
     commands
         .spawn((

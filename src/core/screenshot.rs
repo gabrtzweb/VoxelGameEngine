@@ -8,7 +8,7 @@ use bevy::{
 };
 
 use crate::core::{
-    AppFont, ControlSettings, CoreRuntimeBridge, FontSource, InputAction, LocalConfig,
+    AppFont, ControlSettings, CoreRuntimeBridge, InputAction, LocalConfig,
     Localization, text_shadow_default,
 };
 
@@ -334,7 +334,7 @@ fn spawn_screenshot_toast(
         .and_then(|n| n.to_str())
         .unwrap_or("screenshot.png");
     let font = app_font
-        .map(|f| FontSource::from(f.handle.clone()))
+        .map(|f| f.source())
         .unwrap_or_default();
 
     // Centered horizontally near top-center (below top menu bar, well clear of minimap & crosshair)

@@ -165,7 +165,19 @@ fn spawn_loading_screen(
         .cloned()
         .unwrap_or_else(|| asset_server.load(LOADING_BG_PATHS[bg_idx]));
 
-    let font_handle = app_font.map(|f| f.source());
+    let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
+
+    let make_heading_font = |size: f32| {
+        let mut tf = TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        };
+        if let Some(ref font) = heading_handle {
+            tf.font = font.clone();
+        }
+        tf
+    };
 
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -273,7 +285,7 @@ fn spawn_loading_screen(
             .with_children(|header| {
                 header.spawn((
                     Text::new(title_str),
-                    make_font(60.0),
+                    make_heading_font(60.0),
                     TextColor(palette::TEXT_SILVER_BRIGHT),
                     TextShadow {
                         offset: Vec2::new(3.0, 3.0),
@@ -283,7 +295,7 @@ fn spawn_loading_screen(
 
                 header.spawn((
                     Text::new(version_str),
-                    make_font(17.0),
+                    make_heading_font(17.0),
                     TextColor(palette::TEXT_ACCENT),
                     text_shadow_default(),
                 ));
@@ -309,7 +321,7 @@ fn spawn_loading_screen(
                 // Loading Section Title
                 card.spawn((
                     Text::new(loading_header_str),
-                    make_font(22.0),
+                    make_heading_font(22.0),
                     TextColor(palette::TEXT_SILVER_BRIGHT),
                     text_shadow_default(),
                     ZIndex(2),

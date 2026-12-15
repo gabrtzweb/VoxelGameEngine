@@ -185,7 +185,19 @@ pub(super) fn spawn_main_menu(
     roster: Option<Res<crate::player::CharacterRoster>>,
     character_ready: Option<Res<CharacterReady>>,
 ) {
-    let font_handle = app_font.map(|f| f.source());
+    let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
+
+    let make_heading_font = |size: f32| {
+        let mut tf = TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        };
+        if let Some(ref font) = heading_handle {
+            tf.font = font.clone();
+        }
+        tf
+    };
 
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -332,7 +344,7 @@ pub(super) fn spawn_main_menu(
                             MainMenuSplashTitleText,
                             Text::new(title_str),
                             TextLayout::justify(Justify::Center),
-                            make_font(76.0),
+                            make_heading_font(76.0),
                             TextColor(Color::srgba(0.93, 0.92, 0.90, 0.0)),
                             TextShadow {
                                 offset: Vec2::new(3.0, 3.0),
@@ -351,7 +363,7 @@ pub(super) fn spawn_main_menu(
                             MainMenuSplashVersionText,
                             Text::new(version_str),
                             TextLayout::justify(Justify::Center),
-                            make_font(20.0),
+                            make_heading_font(20.0),
                             TextColor(Color::srgba(0.84, 0.28, 0.32, 0.0)),
                             TextShadow {
                                 offset: Vec2::new(1.5, 1.5),
@@ -363,7 +375,7 @@ pub(super) fn spawn_main_menu(
                 splash.spawn((
                     MainMenuPromptText,
                     Text::new(press_any_str),
-                    make_font(24.0),
+                    make_heading_font(24.0),
                     TextColor(Color::srgba(0.96, 0.97, 1.0, 0.0)),
                     TextShadow {
                         offset: Vec2::new(2.5, 2.5),
@@ -451,7 +463,7 @@ pub(super) fn spawn_main_menu(
                                     left_col,
                                     &kit,
                                     loc.as_deref(),
-                                    font_handle.as_ref(),
+                                    heading_handle.as_ref(),
                                 );
 
                                 // 1. Continue (placeholder until saves/progression exist)
@@ -781,7 +793,7 @@ pub(super) fn spawn_main_menu(
                                                 hdr.spawn((
                                                     Pickable::IGNORE,
                                                     Text::new(chars_title.to_uppercase()),
-                                                    make_font(14.0),
+                                                    make_heading_font(14.0),
                                                     TextColor(palette::TEXT_SILVER_BRIGHT),
                                                 ));
                                                 hdr.spawn((

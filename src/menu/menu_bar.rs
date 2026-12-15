@@ -106,7 +106,7 @@ fn spawn_menu_bar(
     input_prompts: Option<&InputPromptAtlas>,
     controls: Option<&ControlSettings>,
 ) {
-    let font_handle = app_font.map(|f| f.source());
+    let font_handle = app_font.map(|f| f.heading());
 
     let make_tab_font = |size: f32| {
         let mut tf = TextFont {
