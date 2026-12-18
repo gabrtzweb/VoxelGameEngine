@@ -363,9 +363,13 @@ pub(super) fn update_player_temperature(
                                 found_campfire = true;
                             }
                             let heat = match v {
-                                crate::world::Voxel::CandleLit => 8.0,
+                                crate::world::Voxel::CandleLit
+                                | crate::world::Voxel::CandleHolderLit => 8.0,
                                 crate::world::Voxel::Campfire
-                                | crate::world::Voxel::ElementFire => 26.0,
+                                | crate::world::Voxel::ElementFire
+                                | crate::world::Voxel::ElementBlueFire
+                                | crate::world::Voxel::ElementGreenFire
+                                | crate::world::Voxel::ElementPurpleFire => 26.0,
                                 crate::world::Voxel::Magma
                                 | crate::world::Voxel::LiquidCoreMagma
                                 | crate::world::Voxel::LiquidMolten => 34.0,

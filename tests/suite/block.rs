@@ -116,7 +116,7 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 698);
+    assert_eq!(Voxel::ALL.len(), 713);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }

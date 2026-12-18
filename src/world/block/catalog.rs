@@ -137,7 +137,7 @@ impl Voxel {
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
             Self::CharredLog => Some("tree_charred_log"),
-            Self::MushroomStem => Some("mushroom_inside"),
+            Self::MushroomStem => Some("mushroom_stem_top"),
             Self::WildCactus => Some("wild_cactus_top"),
             Self::MelonBlock => Some("crops_melon_top"),
             Self::PumpkinBlock => Some("crops_pumpkin_top"),
@@ -205,7 +205,7 @@ impl Voxel {
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
             Self::CharredLog => Some("tree_charred_log"),
-            Self::MushroomStem => Some("mushroom_inside"),
+            Self::MushroomStem => Some("mushroom_stem_top"),
             Self::WildCactus => Some("wild_cactus_bot"),
             Self::MelonBlock => Some("crops_melon_bot"),
             Self::PumpkinBlock => Some("crops_pumpkin_bot"),
@@ -220,6 +220,7 @@ impl Voxel {
             Self::Candle => Some("deco_torch_fire"),
             Self::CandleLit => Some("deco_torch_fire"),
             Self::CandleHolder => Some("deco_torch_fire"),
+            Self::CandleHolderLit => Some("deco_torch_fire"),
             Self::CeramicPot => Some("deco_ceramic_pot_base"),
             Self::Globe => Some("deco_globe_ball_b"),
             Self::LampWarm => Some("deco_lamp_warm_bot_on"),
@@ -312,6 +313,8 @@ impl Voxel {
             Self::CoralStaghornFan => BlockShape::CoralFan,
             Self::CoralSun => BlockShape::CrossBillboard,
             Self::CoralSunFan => BlockShape::CoralFan,
+            Self::CoralThorn => BlockShape::CrossBillboard,
+            Self::CoralThornFan => BlockShape::CoralFan,
             Self::CoralTube => BlockShape::CrossBillboard,
             Self::CoralTubeFan => BlockShape::CoralFan,
             Self::Duckweed => BlockShape::FlatPad,
@@ -478,6 +481,7 @@ impl Voxel {
             Self::Candle => BlockShape::Candle,
             Self::CandleLit => BlockShape::Candle,
             Self::CandleHolder => BlockShape::Candle,
+            Self::CandleHolderLit => BlockShape::Candle,
             Self::CeramicPot => BlockShape::CeramicPot,
             Self::FlowerPot => BlockShape::FlowerPot,
             Self::Globe => BlockShape::Globe,
@@ -488,6 +492,8 @@ impl Voxel {
             Self::TorchGreen => BlockShape::Torch,
             Self::TorchRed => BlockShape::Torch,
             Self::Barrel => BlockShape::RecessedBox,
+            Self::Bookshelf => BlockShape::RecessedBox,
+            Self::BookshelfEmpty => BlockShape::RecessedBox,
             Self::CrateEmpty => BlockShape::RecessedBox,
             Self::CrateBeetroot => BlockShape::RecessedBox,
             Self::CrateCabbage => BlockShape::RecessedBox,
@@ -497,6 +503,9 @@ impl Voxel {
             Self::CrateTomato => BlockShape::RecessedBox,
             Self::Tnt => BlockShape::RecessedBox,
             Self::ElementFire => BlockShape::CrossBillboard,
+            Self::ElementBlueFire => BlockShape::CrossBillboard,
+            Self::ElementGreenFire => BlockShape::CrossBillboard,
+            Self::ElementPurpleFire => BlockShape::CrossBillboard,
             _ => BlockShape::Full,
         }
     }
@@ -522,6 +531,9 @@ impl Voxel {
                     | Self::Candle
                     | Self::CandleLit
                     | Self::CandleHolder
+                    | Self::CandleHolderLit
+                    | Self::Bookshelf
+                    | Self::BookshelfEmpty
             )
     }
 
@@ -865,7 +877,10 @@ impl Voxel {
         match self {
             Self::LampWarm | Self::TorchWarm | Self::Campfire => Color::srgb(1.0, 0.82, 0.42),
             Self::LampCold | Self::TorchCold => Color::srgb(0.85, 0.94, 1.0),
-            Self::TorchFire | Self::ElementFire | Self::CandleLit => Color::srgb(1.0, 0.65, 0.25),
+            Self::TorchFire | Self::ElementFire | Self::CandleLit | Self::CandleHolderLit => Color::srgb(1.0, 0.65, 0.25),
+            Self::ElementBlueFire => Color::srgb(0.25, 0.55, 1.0),
+            Self::ElementGreenFire => Color::srgb(0.25, 1.0, 0.35),
+            Self::ElementPurpleFire => Color::srgb(0.75, 0.30, 1.0),
             Self::LampRed | Self::TorchRed => Color::srgb(1.0, 0.25, 0.25),
             Self::LampGreen | Self::TorchGreen => Color::srgb(0.25, 1.0, 0.25),
             Self::LampBlue | Self::TorchBlue => Color::srgb(0.25, 0.50, 1.0),

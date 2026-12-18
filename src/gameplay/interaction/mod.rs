@@ -153,7 +153,10 @@ pub(super) fn pick_targeted_voxel(
         return;
     }
 
-    let pick_voxel = voxel.double_tall_bottom_partner().unwrap_or(voxel);
+    let pick_voxel = voxel
+        .double_tall_bottom_partner()
+        .unwrap_or(voxel)
+        .canonical_item_voxel();
 
     if *game_mode == GameMode::Survival {
         if let Some(mut hotbar) = hotbar {

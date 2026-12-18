@@ -124,6 +124,10 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::Candle
                 | Voxel::CandleLit
                 | Voxel::CandleHolder
+                | Voxel::CandleHolderLit
+                | Voxel::MangroveRoots
+                | Voxel::Bookshelf
+                | Voxel::BookshelfEmpty
                 | Voxel::BirdNest
                 | Voxel::HayNest
                 | Voxel::Barrel
@@ -262,13 +266,17 @@ impl Voxel {
                 | Self::TorchWarm
                 | Self::Campfire
                 | Self::CandleLit
+                | Self::CandleHolderLit
         )
     }
 
     #[inline(always)]
     pub const fn emission_level(self) -> u8 {
         match self {
-            Self::ElementFire => 15,
+            Self::ElementFire
+            | Self::ElementBlueFire
+            | Self::ElementGreenFire
+            | Self::ElementPurpleFire => 15,
             Self::LampWarm
             | Self::LampCold
             | Self::LampBlue
@@ -284,7 +292,7 @@ impl Voxel {
             | Self::TorchGreen
             | Self::TorchRed
             | Self::TorchWarm => 14,
-            Self::CandleLit => 12,
+            Self::CandleLit | Self::CandleHolderLit => 12,
             Self::GeothermalVent => 12,
             _ => 0,
         }
@@ -445,6 +453,9 @@ impl Voxel {
             || self.is_crop_billboard()
             || self.is_carpet()
             || self == Self::ElementFire
+            || self == Self::ElementBlueFire
+            || self == Self::ElementGreenFire
+            || self == Self::ElementPurpleFire
             || self == Self::VegeLeafLitter
             || self == Self::StickPile
             || self.is_mushroom_const()
@@ -534,6 +545,9 @@ impl Voxel {
             || matches!(
                 self,
                 Self::ElementFire
+                    | Self::ElementBlueFire
+                    | Self::ElementGreenFire
+                    | Self::ElementPurpleFire
                     | Self::Cobweb
                     | Self::AcaciaBranch
                     | Self::BirchBranch
@@ -571,6 +585,7 @@ impl Voxel {
                 | Self::CoralHorn
                 | Self::CoralStaghorn
                 | Self::CoralSun
+                | Self::CoralThorn
                 | Self::CoralTube
         )
     }
@@ -585,6 +600,7 @@ impl Voxel {
                 | Self::CoralHornFan
                 | Self::CoralStaghornFan
                 | Self::CoralSunFan
+                | Self::CoralThornFan
                 | Self::CoralTubeFan
         )
     }
@@ -626,6 +642,9 @@ impl Voxel {
         matches!(
             self,
             Self::ElementFire
+                | Self::ElementBlueFire
+                | Self::ElementGreenFire
+                | Self::ElementPurpleFire
                 | Self::LiquidLava
                 | Self::LiquidCoreMagma
                 | Self::LiquidMolten
@@ -642,6 +661,7 @@ impl Voxel {
                 | Self::TorchWarm
                 | Self::Campfire
                 | Self::CandleLit
+                | Self::CandleHolderLit
         )
     }
 }
@@ -746,6 +766,9 @@ impl Voxel {
                     | Self::Candle
                     | Self::CandleLit
                     | Self::CandleHolder
+                    | Self::CandleHolderLit
+                    | Self::Bookshelf
+                    | Self::BookshelfEmpty
                     | Self::BirdNest
                     | Self::HayNest
                     | Self::Barrel

@@ -225,16 +225,24 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // AlgaeKelp cascading upwards
-    let mut kelp_up_pos = block_pos + IVec3::Y;
-    while let Some(v) = world.get_voxel(kelp_up_pos) {
-        if v == Voxel::AlgaeKelp
-            || v == Voxel::AlgaeKelpPlant
-            || v == Voxel::AlgaeBullwhip
-            || v == Voxel::AlgaeBullwhipPlant
-        {
-            if push_removed(world, modifications, kelp_up_pos, &mut broken, edited_out) {
-                kelp_up_pos += IVec3::Y;
+    // Stacked Marine Algae & Sugar Cane cascading upwards
+    let mut stack_up_pos = block_pos + IVec3::Y;
+    while let Some(v) = world.get_voxel(stack_up_pos) {
+        if matches!(
+            v,
+            Voxel::AlgaeKelp
+                | Voxel::AlgaeKelpPlant
+                | Voxel::AlgaeBullwhip
+                | Voxel::AlgaeBullwhipPlant
+                | Voxel::AlgaeDelesseria
+                | Voxel::AlgaeDelesseriaPlant
+                | Voxel::AlgaeSargassum
+                | Voxel::AlgaeSargassumPlant
+                | Voxel::WildSugarCaneTip
+                | Voxel::WildSugarCaneBody
+        ) {
+            if push_removed(world, modifications, stack_up_pos, &mut broken, edited_out) {
+                stack_up_pos += IVec3::Y;
             } else {
                 break;
             }
@@ -243,24 +251,36 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // If block directly below this was a kelp plant, it is now the top tip
-    let kelp_below_pos = block_pos - IVec3::Y;
-    if let Some(v) = world.get_voxel(kelp_below_pos) {
-        if v == Voxel::AlgaeKelpPlant {
-            world.set_voxel(kelp_below_pos, Voxel::AlgaeKelp);
-            modifications.record(kelp_below_pos, Voxel::AlgaeKelp);
-            edited_out.push(kelp_below_pos);
-        } else if v == Voxel::AlgaeBullwhipPlant {
-            world.set_voxel(kelp_below_pos, Voxel::AlgaeBullwhip);
-            modifications.record(kelp_below_pos, Voxel::AlgaeBullwhip);
-            edited_out.push(kelp_below_pos);
+    // If block directly below was a stacked algae/cane body segment, it is now the top tip
+    let stack_below_pos = block_pos - IVec3::Y;
+    if let Some(v) = world.get_voxel(stack_below_pos) {
+        let converted_tip = match v {
+            Voxel::AlgaeKelpPlant => Some(Voxel::AlgaeKelp),
+            Voxel::AlgaeBullwhipPlant => Some(Voxel::AlgaeBullwhip),
+            Voxel::AlgaeDelesseriaPlant => Some(Voxel::AlgaeDelesseria),
+            Voxel::AlgaeSargassumPlant => Some(Voxel::AlgaeSargassum),
+            Voxel::WildSugarCaneBody => Some(Voxel::WildSugarCaneTip),
+            _ => None,
+        };
+        if let Some(tip) = converted_tip {
+            world.set_voxel(stack_below_pos, tip);
+            modifications.record(stack_below_pos, tip);
+            edited_out.push(stack_below_pos);
         }
     }
 
-    // Hanging vines below this block (cascade downwards)
+    // Hanging vines/moss below this block (cascade downwards)
     let mut vine_down_pos = block_pos - IVec3::Y;
     while let Some(v) = world.get_voxel(vine_down_pos) {
-        if v == Voxel::VegeHangingCaveVinesTip || v == Voxel::VegeHangingCaveVinesBody {
+        if matches!(
+            v,
+            Voxel::VegeHangingCaveVinesTip
+                | Voxel::VegeHangingCaveVinesBody
+                | Voxel::VegeMossHangingTip
+                | Voxel::VegeMossHangingBody
+                | Voxel::VegeArcticMossHangingTip
+                | Voxel::VegeArcticMossHangingBody
+        ) {
             if push_removed(world, modifications, vine_down_pos, &mut broken, edited_out) {
                 vine_down_pos -= IVec3::Y;
             } else {
@@ -336,10 +356,18 @@ pub(super) fn remove_block_detailed(
     }
 
     let vine_above_pos = block_pos + IVec3::Y;
-    if let Some(Voxel::VegeHangingCaveVinesBody) = world.get_voxel(vine_above_pos) {
-        world.set_voxel(vine_above_pos, Voxel::VegeHangingCaveVinesTip);
-        modifications.record(vine_above_pos, Voxel::VegeHangingCaveVinesTip);
-        edited_out.push(vine_above_pos);
+    if let Some(v) = world.get_voxel(vine_above_pos) {
+        let converted_tip = match v {
+            Voxel::VegeHangingCaveVinesBody => Some(Voxel::VegeHangingCaveVinesTip),
+            Voxel::VegeMossHangingBody => Some(Voxel::VegeMossHangingTip),
+            Voxel::VegeArcticMossHangingBody => Some(Voxel::VegeArcticMossHangingTip),
+            _ => None,
+        };
+        if let Some(tip) = converted_tip {
+            world.set_voxel(vine_above_pos, tip);
+            modifications.record(vine_above_pos, tip);
+            edited_out.push(vine_above_pos);
+        }
     }
 
     // 2. Wall torches and directional 6-face crystal clusters / coral fans attached to this block:

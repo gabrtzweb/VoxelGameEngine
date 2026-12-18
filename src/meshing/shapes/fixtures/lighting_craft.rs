@@ -1319,19 +1319,19 @@ pub fn mesh_ceramic_pot(
         cap_uv,
     );
 
-    // 2. Narrow neck [5..11, 16..17, 5..11]
+    // 2. Narrow neck [5..11, 15.8..17.2, 5..11] using strictly opaque terracotta band
     push_pebble_element(
         buffers,
         fx,
         fy,
         fz,
         orientation,
-        [5.0, 16.0, 5.0],
-        [11.0, 17.0, 11.0],
-        uv32(0.0, 11.0, 6.0, 12.0),
-        uv32(6.0, 11.0, 12.0, 12.0),
-        uv32(12.0, 11.0, 18.0, 12.0),
-        uv32(18.0, 11.0, 24.0, 12.0),
+        [5.0, 15.8, 5.0],
+        [11.0, 17.2, 11.0],
+        uv32(0.0, 9.0, 12.0, 11.0),
+        uv32(0.0, 9.0, 12.0, 11.0),
+        uv32(0.0, 9.0, 12.0, 11.0),
+        uv32(0.0, 9.0, 12.0, 11.0),
         uv32(8.0, 0.0, 16.0, 8.0),
         uv32(16.0, 0.0, 24.0, 8.0),
         base_layer,
@@ -1608,6 +1608,7 @@ pub fn mesh_candle_holder(
     fx: f32,
     fy: f32,
     fz: f32,
+    is_lit: bool,
     holder_layer: u16,
     candle_layer: u16,
     flame_info: Option<FaceTextureInfo>,
@@ -1664,7 +1665,7 @@ pub fn mesh_candle_holder(
         fx,
         fy + 2.0 / 16.0,
         fz,
-        false,
+        is_lit,
         candle_layer,
         flame_info,
     );
@@ -2296,4 +2297,259 @@ pub fn mesh_nest(
         step_tint,
         step_uv,
     );
+}
+
+/// Meshes a Bookshelf (`depth_px = 1.0`) or Empty Bookshelf (`depth_px = 5.0`) with a 1px outer frame
+/// and two recessed shelf bays on its oriented front face.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_bookshelf(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    depth_px: f32,
+    front_layer: u16,
+    top_layer: u16,
+    bottom_layer: u16,
+    side_layer: u16,
+    frame_count: f32,
+    top_tint: [f32; 4],
+    bottom_tint: [f32; 4],
+    side_tint: [f32; 4],
+    is_neighbor_solid: &impl Fn(IVec3) -> bool,
+) {
+    let rot_pt = |px: f32, py: f32, pz: f32| -> [f32; 3] {
+        let (lx, ly, lz) = (px / 16.0, py / 16.0, pz / 16.0);
+        let (rx, rz) = match orientation % 4 {
+            0 => (lx, lz),
+            1 => (lz, 1.0 - lx),
+            2 => (1.0 - lx, 1.0 - lz),
+            _ => (1.0 - lz, lx),
+        };
+        [fx + rx, fy + ly, fz + rz]
+    };
+    let rot_n = |n: [f32; 3]| -> [f32; 3] {
+        match orientation % 4 {
+            0 => n,
+            1 => [n[2], n[1], -n[0]],
+            2 => [-n[0], n[1], -n[2]],
+            _ => [-n[2], n[1], n[0]],
+        }
+    };
+    let rot_dir = |d: IVec3| -> IVec3 {
+        match orientation % 4 {
+            0 => d,
+            1 => IVec3::new(d.z, d.y, -d.x),
+            2 => IVec3::new(-d.x, d.y, -d.z),
+            _ => IVec3::new(-d.z, d.y, d.x),
+        }
+    };
+
+    let full_uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+
+    // Outer top, bottom, back, right, left faces
+    if !is_neighbor_solid(rot_dir(IVec3::Y)) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(0.0, 16.0, 16.0),
+                rot_pt(16.0, 16.0, 16.0),
+                rot_pt(16.0, 16.0, 0.0),
+                rot_pt(0.0, 16.0, 0.0),
+            ],
+            rot_n([0.0, 1.0, 0.0]),
+            top_layer,
+            frame_count,
+            top_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(rot_dir(IVec3::NEG_Y)) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(0.0, 0.0, 0.0),
+                rot_pt(16.0, 0.0, 0.0),
+                rot_pt(16.0, 0.0, 16.0),
+                rot_pt(0.0, 0.0, 16.0),
+            ],
+            rot_n([0.0, -1.0, 0.0]),
+            bottom_layer,
+            frame_count,
+            bottom_tint,
+            [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+        );
+    }
+    if !is_neighbor_solid(rot_dir(IVec3::NEG_Z)) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(16.0, 0.0, 0.0),
+                rot_pt(0.0, 0.0, 0.0),
+                rot_pt(0.0, 16.0, 0.0),
+                rot_pt(16.0, 16.0, 0.0),
+            ],
+            rot_n([0.0, 0.0, -1.0]),
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(rot_dir(IVec3::X)) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(16.0, 0.0, 16.0),
+                rot_pt(16.0, 0.0, 0.0),
+                rot_pt(16.0, 16.0, 0.0),
+                rot_pt(16.0, 16.0, 16.0),
+            ],
+            rot_n([1.0, 0.0, 0.0]),
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(rot_dir(IVec3::NEG_X)) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(0.0, 0.0, 0.0),
+                rot_pt(0.0, 0.0, 16.0),
+                rot_pt(0.0, 16.0, 16.0),
+                rot_pt(0.0, 16.0, 0.0),
+            ],
+            rot_n([-1.0, 0.0, 0.0]),
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+
+    if is_neighbor_solid(rot_dir(IVec3::Z)) {
+        return;
+    }
+
+    let z_in = 16.0 - depth_px;
+    let z_front = 16.0;
+    let emit_front_panel =
+        |buf: &mut MeshBuffers, x0: f32, y0: f32, x1: f32, y1: f32, pz: f32, t: [f32; 4]| {
+            let u0 = x0 / 16.0;
+            let u1 = x1 / 16.0;
+            let v_bot = 1.0 - y0 / 16.0;
+            let v_top = 1.0 - y1 / 16.0;
+            push_quad_face_uvs(
+                buf,
+                [
+                    rot_pt(x0, y0, pz),
+                    rot_pt(x1, y0, pz),
+                    rot_pt(x1, y1, pz),
+                    rot_pt(x0, y1, pz),
+                ],
+                rot_n([0.0, 0.0, 1.0]),
+                front_layer,
+                frame_count,
+                t,
+                [[u0, v_bot], [u1, v_bot], [u1, v_top], [u0, v_top]],
+            );
+        };
+
+    // Outer wood frame on front face (z = 16)
+    emit_front_panel(buffers, 0.0, 15.0, 16.0, 16.0, z_front, side_tint); // Top rail
+    emit_front_panel(buffers, 0.0, 0.0, 16.0, 1.0, z_front, side_tint); // Bottom rail
+    emit_front_panel(buffers, 1.0, 7.0, 15.0, 9.0, z_front, side_tint); // Middle divider
+    emit_front_panel(buffers, 0.0, 1.0, 1.0, 15.0, z_front, side_tint); // Left stile
+    emit_front_panel(buffers, 15.0, 1.0, 16.0, 15.0, z_front, side_tint); // Right stile
+
+    // Two recessed shelf bays: upper (y: 9..15) and lower (y: 1..7)
+    let bay_tint = [
+        side_tint[0] * 0.86,
+        side_tint[1] * 0.86,
+        side_tint[2] * 0.86,
+        side_tint[3],
+    ];
+    let wall_tint = [
+        top_tint[0] * 0.78,
+        top_tint[1] * 0.78,
+        top_tint[2] * 0.78,
+        top_tint[3],
+    ];
+    let d_uv = depth_px / 16.0;
+    let wall_h_uv = [[1.0 / 16.0, 0.0], [15.0 / 16.0, 0.0], [15.0 / 16.0, d_uv], [1.0 / 16.0, d_uv]];
+    let wall_v_uv = [
+        [0.0, 1.0 / 16.0],
+        [d_uv, 1.0 / 16.0],
+        [d_uv, 7.0 / 16.0],
+        [0.0, 7.0 / 16.0],
+    ];
+
+    for (yb0, yb1) in [(9.0, 15.0), (1.0, 7.0)] {
+        // Recessed back panel (books or empty back wall)
+        emit_front_panel(buffers, 1.0, yb0, 15.0, yb1, z_in, bay_tint);
+
+        // Inner shelf floor (+Y)
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(1.0, yb0, z_front),
+                rot_pt(15.0, yb0, z_front),
+                rot_pt(15.0, yb0, z_in),
+                rot_pt(1.0, yb0, z_in),
+            ],
+            rot_n([0.0, 1.0, 0.0]),
+            top_layer,
+            frame_count,
+            wall_tint,
+            wall_h_uv,
+        );
+        // Inner shelf ceiling (-Y)
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(1.0, yb1, z_in),
+                rot_pt(15.0, yb1, z_in),
+                rot_pt(15.0, yb1, z_front),
+                rot_pt(1.0, yb1, z_front),
+            ],
+            rot_n([0.0, -1.0, 0.0]),
+            top_layer,
+            frame_count,
+            wall_tint,
+            wall_h_uv,
+        );
+        // Inner left wall (+X)
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(1.0, yb0, z_front),
+                rot_pt(1.0, yb0, z_in),
+                rot_pt(1.0, yb1, z_in),
+                rot_pt(1.0, yb1, z_front),
+            ],
+            rot_n([1.0, 0.0, 0.0]),
+            top_layer,
+            frame_count,
+            wall_tint,
+            wall_v_uv,
+        );
+        // Inner right wall (-X)
+        push_quad_face_uvs(
+            buffers,
+            [
+                rot_pt(15.0, yb0, z_in),
+                rot_pt(15.0, yb0, z_front),
+                rot_pt(15.0, yb1, z_front),
+                rot_pt(15.0, yb1, z_in),
+            ],
+            rot_n([-1.0, 0.0, 0.0]),
+            top_layer,
+            frame_count,
+            wall_tint,
+            wall_v_uv,
+        );
+    }
 }

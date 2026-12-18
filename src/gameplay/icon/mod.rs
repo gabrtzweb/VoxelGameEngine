@@ -184,6 +184,7 @@ pub fn setup_block_icons(
         if voxel.is_cross_billboard()
             || voxel.is_flat_pad_const()
             || voxel.is_wall_decal_const()
+            || voxel.is_coral_fan()
             || voxel == Voxel::WildCactus
         {
             let side_tint = voxel.tint_color();

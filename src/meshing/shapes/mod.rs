@@ -123,6 +123,8 @@ pub fn mesh_shaped_voxels(
             || shape == BlockShape::CoralFan
         {
             4.0
+        } else if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
+            6.0
         } else if voxel.is_flora_billboard() || voxel.is_crop_billboard() {
             5.0
         } else if voxel.is_cross_billboard()
@@ -371,7 +373,7 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if shape == BlockShape::Candle {
-            if voxel == Voxel::CandleHolder {
+            if matches!(voxel, Voxel::CandleHolder | Voxel::CandleHolderLit) {
                 let (candle_layer, _) = textures.get_face_texture_info(
                     Voxel::Candle,
                     world_voxel,
@@ -382,6 +384,7 @@ pub fn mesh_shaped_voxels(
                     fx,
                     fy,
                     fz,
+                    voxel == Voxel::CandleHolderLit,
                     side_layer,
                     candle_layer,
                     textures.torch_flame,
@@ -431,7 +434,42 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if shape == BlockShape::RecessedBox {
-            if voxel == Voxel::CrateEmpty {
+            if matches!(voxel, Voxel::Bookshelf | Voxel::BookshelfEmpty) {
+                let depth_px = if voxel == Voxel::BookshelfEmpty {
+                    5.0
+                } else {
+                    1.0
+                };
+                let front_dir = match orientation % 4 {
+                    1 => FaceDirection::PositiveX,
+                    2 => FaceDirection::NegativeZ,
+                    3 => FaceDirection::NegativeX,
+                    _ => FaceDirection::PositiveZ,
+                };
+                let (front_layer, _) = textures.get_face_texture_info_oriented(
+                    voxel,
+                    world_voxel,
+                    front_dir,
+                    orientation,
+                );
+                fixtures::mesh_bookshelf(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    orientation,
+                    depth_px,
+                    front_layer,
+                    top_layer,
+                    bottom_layer,
+                    side_layer,
+                    frame_count_f32,
+                    top_tint,
+                    bottom_tint,
+                    side_tint,
+                    &is_neighbor_solid,
+                );
+            } else if voxel == Voxel::CrateEmpty {
                 fixtures::mesh_hollow_crate(
                     buffers,
                     fx,

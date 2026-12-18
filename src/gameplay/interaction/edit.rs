@@ -214,7 +214,10 @@ pub(super) fn edit_voxels(
         && place_just_pressed
         && let Some(hit_voxel) = world.get_voxel(target.hit_voxel)
         && !(*game_mode == GameMode::Survival
-            && matches!(hit_voxel, Voxel::CampfireUnlit | Voxel::Candle))
+            && matches!(
+                hit_voxel,
+                Voxel::CampfireUnlit | Voxel::Candle | Voxel::CandleHolder
+            ))
         && let Some(toggled) = hit_voxel.toggle_light_state()
     {
         // Empty-hand right-click: toggle lamps; extinguish campfires/candles; in Creative also light them
@@ -245,6 +248,14 @@ pub(super) fn edit_voxels(
                 voxel: Voxel::CandleLit,
             });
             (vec![target.hit_voxel], Vec::new(), true)
+        } else if world.get_voxel(target.hit_voxel) == Some(Voxel::CandleHolder) {
+            world.set_voxel(target.hit_voxel, Voxel::CandleHolderLit);
+            modifications.record(target.hit_voxel, Voxel::CandleHolderLit);
+            commands.trigger(BlockPlaceEvent {
+                position: target.hit_voxel,
+                voxel: Voxel::CandleHolderLit,
+            });
+            (vec![target.hit_voxel], Vec::new(), true)
         } else if let Some(place_pos) = target.place_voxel
             && world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
             && world
@@ -271,8 +282,62 @@ pub(super) fn edit_voxels(
         }
         let bucket = active_place_voxel.unwrap();
         if bucket.is_empty_bucket() {
-            // Scoop fluid source block (fluid_level == 0) into the empty bucket
-            if let Some(hit_fluid) = world.get_voxel(target.hit_voxel)
+            let is_crouching = control_settings.as_ref().is_some_and(|c| {
+                c.is_action_pressed(crate::core::InputAction::Crouch, &keyboard, &mouse)
+            }) || keyboard.pressed(KeyCode::ControlLeft)
+                || keyboard.pressed(KeyCode::ControlRight);
+            // Ctrl/Crouch + Right-Click places the empty bucket as a 3D world block
+            if is_crouching
+                && let Some(place_pos) = target.place_voxel
+                && world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
+                && world
+                    .get_voxel(place_pos - IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
+            {
+                let deco_bucket = match bucket {
+                    Voxel::ToolBucketCeramicEmpty => Voxel::DecoBucketCeramic,
+                    Voxel::ToolBucketIronEmpty => Voxel::DecoBucketIron,
+                    Voxel::ToolBucketWoodEmpty => Voxel::DecoBucketWood,
+                    _ => unreachable!(),
+                };
+                let placed = place_block(&mut world, &mut modifications, place_pos, deco_bucket);
+                if !placed.is_empty() {
+                    let orient: u8 = if let Ok(cam_tf) = camera_query.single() {
+                        let fwd = cam_tf.forward();
+                        if fwd.z.abs() >= fwd.x.abs() {
+                            if fwd.z < 0.0 { 0 } else { 2 }
+                        } else if fwd.x > 0.0 {
+                            3
+                        } else {
+                            1
+                        }
+                    } else {
+                        0
+                    };
+                    world.set_shape(place_pos, BlockShape::Bucket, orient);
+                    modifications.record_shape(place_pos, BlockShape::Bucket, orient);
+                    commands.trigger(BlockPlaceEvent {
+                        position: place_pos,
+                        voxel: deco_bucket,
+                    });
+                    if *game_mode == GameMode::Survival {
+                        if using_offhand {
+                            if let Some(ref mut inv) = player_inv {
+                                if inv.offhand_count <= 1 {
+                                    inv.offhand_slot = None;
+                                    inv.offhand_count = 0;
+                                } else {
+                                    inv.offhand_count -= 1;
+                                }
+                            }
+                        } else if let Some(ref mut hb) = hotbar {
+                            hb.consume_active(1);
+                            selected.0 = hb.slots[hb.active_slot];
+                        }
+                    }
+                }
+                (placed, Vec::new(), true)
+            } else if let Some(hit_fluid) = world.get_voxel(target.hit_voxel)
                 && hit_fluid.is_fluid()
                 && world.get_fluid_level(target.hit_voxel) == 0
                 && let Some(filled_bucket) = bucket.bucket_filled_with(hit_fluid)
@@ -598,50 +663,56 @@ pub(super) fn edit_voxels(
                 }
                 placed
             }
-        } else if place_voxel_type == Voxel::VegeHangingCaveVinesTip
-            || place_voxel_type == Voxel::VegeHangingCaveVinesBody
-        {
+        } else if let Some((tip_v, body_v)) = match place_voxel_type {
+            Voxel::VegeHangingCaveVinesTip | Voxel::VegeHangingCaveVinesBody => {
+                Some((Voxel::VegeHangingCaveVinesTip, Voxel::VegeHangingCaveVinesBody))
+            }
+            Voxel::VegeMossHangingTip | Voxel::VegeMossHangingBody => {
+                Some((Voxel::VegeMossHangingTip, Voxel::VegeMossHangingBody))
+            }
+            Voxel::VegeArcticMossHangingTip | Voxel::VegeArcticMossHangingBody => Some((
+                Voxel::VegeArcticMossHangingTip,
+                Voxel::VegeArcticMossHangingBody,
+            )),
+            _ => None,
+        } {
             if target.face_normal == IVec3::Y {
-                return; // cannot place hanging vines on floor
+                return; // cannot place hanging flora on floor
             }
             let above_v = world.get_voxel(place_position + IVec3::Y);
-            let has_support = above_v.is_some_and(|v| {
-                v.is_solid_opaque()
-                    || v == Voxel::VegeHangingCaveVinesTip
-                    || v == Voxel::VegeHangingCaveVinesBody
-            });
+            let has_support =
+                above_v.is_some_and(|v| v.is_solid_opaque() || v == tip_v || v == body_v);
             if !has_support {
                 return;
             }
-            let mut placed = place_block(
-                &mut world,
-                &mut modifications,
-                place_position,
-                Voxel::VegeHangingCaveVinesTip, // bottom tip
-            );
+            let mut placed = place_block(&mut world, &mut modifications, place_position, tip_v);
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::CrossBillboard, 0);
                 modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
-                if let Some(Voxel::VegeHangingCaveVinesTip) = above_v {
+                if above_v == Some(tip_v) {
                     let above_pos = place_position + IVec3::Y;
-                    world.set_voxel(above_pos, Voxel::VegeHangingCaveVinesBody);
-                    modifications.record(above_pos, Voxel::VegeHangingCaveVinesBody);
+                    world.set_voxel(above_pos, body_v);
+                    modifications.record(above_pos, body_v);
                     placed.push(above_pos);
                 }
             }
             placed
-        } else if place_voxel_type == Voxel::AlgaeKelp
-            || place_voxel_type == Voxel::AlgaeKelpPlant
-            || place_voxel_type == Voxel::AlgaeBullwhip
-            || place_voxel_type == Voxel::AlgaeBullwhipPlant
-        {
+        } else if let Some((tip_voxel, plant_voxel)) = match place_voxel_type {
+            Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant => {
+                Some((Voxel::AlgaeKelp, Voxel::AlgaeKelpPlant))
+            }
+            Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant => {
+                Some((Voxel::AlgaeBullwhip, Voxel::AlgaeBullwhipPlant))
+            }
+            Voxel::AlgaeDelesseria | Voxel::AlgaeDelesseriaPlant => {
+                Some((Voxel::AlgaeDelesseria, Voxel::AlgaeDelesseriaPlant))
+            }
+            Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant => {
+                Some((Voxel::AlgaeSargassum, Voxel::AlgaeSargassumPlant))
+            }
+            _ => None,
+        } {
             let below_v = world.get_voxel(place_position - IVec3::Y);
-            let is_kelp = place_voxel_type == Voxel::AlgaeKelp || place_voxel_type == Voxel::AlgaeKelpPlant;
-            let (tip_voxel, plant_voxel) = if is_kelp {
-                (Voxel::AlgaeKelp, Voxel::AlgaeKelpPlant)
-            } else {
-                (Voxel::AlgaeBullwhip, Voxel::AlgaeBullwhipPlant)
-            };
             let has_support =
                 below_v.is_some_and(|v| v.is_solid_opaque() || v == tip_voxel || v == plant_voxel);
             if !has_support {
@@ -657,6 +728,46 @@ pub(super) fn edit_voxels(
                     let below_pos = place_position - IVec3::Y;
                     world.set_voxel(below_pos, plant_voxel);
                     modifications.record(below_pos, plant_voxel);
+                    placed.push(below_pos);
+                }
+            }
+            placed
+        } else if matches!(
+            place_voxel_type,
+            Voxel::WildSugarCaneTip | Voxel::WildSugarCaneBody
+        ) {
+            let below_pos = place_position - IVec3::Y;
+            let below_v = world.get_voxel(below_pos);
+            let is_cane =
+                |v: Voxel| matches!(v, Voxel::WildSugarCaneTip | Voxel::WildSugarCaneBody);
+            let has_support =
+                below_v.is_some_and(|v| is_cane(v) || v.is_fertile_soil() || v.is_sandy_soil());
+            if !has_support {
+                return;
+            }
+            let mut existing_height = 0u8;
+            let mut check = below_pos;
+            while let Some(v) = world.get_voxel(check)
+                && is_cane(v)
+            {
+                existing_height += 1;
+                if existing_height >= 5 {
+                    return; // Max stack height is 5 blocks
+                }
+                check -= IVec3::Y;
+            }
+            let mut placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::WildSugarCaneTip,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CrossBillboard, 0);
+                modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
+                if below_v == Some(Voxel::WildSugarCaneTip) {
+                    world.set_voxel(below_pos, Voxel::WildSugarCaneBody);
+                    modifications.record(below_pos, Voxel::WildSugarCaneBody);
                     placed.push(below_pos);
                 }
             }
@@ -858,8 +969,9 @@ pub(super) fn edit_voxels(
                 } else {
                     0 // Axis Y (vertical Upright)
                 };
-                world.set_shape(place_position, BlockShape::Full, orientation);
-                modifications.record_shape(place_position, BlockShape::Full, orientation);
+                let def_shape = place_voxel_type.default_shape();
+                world.set_shape(place_position, def_shape, orientation);
+                modifications.record_shape(place_position, def_shape, orientation);
             }
             placed
         } else if place_voxel_type.front_texture_name().is_some() {
@@ -893,8 +1005,9 @@ pub(super) fn edit_voxels(
                 } else {
                     0
                 };
-                world.set_shape(place_position, BlockShape::Full, orientation);
-                modifications.record_shape(place_position, BlockShape::Full, orientation);
+                let def_shape = place_voxel_type.default_shape();
+                world.set_shape(place_position, def_shape, orientation);
+                modifications.record_shape(place_position, def_shape, orientation);
             }
             placed
         } else {

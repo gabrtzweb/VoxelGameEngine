@@ -146,12 +146,12 @@ pub fn update_natural_mob_spawner(
     }
 
     if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
-        if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(27, 13, -4)).is_some() {
+        if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(27, 13, -22)).is_some() {
             spawner.block_lab_spawned = true;
             for (idx, &kind) in MobKind::ALL.iter().enumerate() {
                 let col = (idx % 18) as f32;
                 let row = (idx / 18) as f32;
-                let pos = Vec3::new(27.5 + col * 2.5, 14.02, -4.5 - row * 4.0);
+                let pos = Vec3::new(27.5 + col * 2.5, 14.02, -22.5 - row * 4.0);
                 spawn_mob_entity(
                     &mut commands,
                     &mut meshes,

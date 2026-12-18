@@ -153,9 +153,15 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::JellyBlock => vec![(Voxel::DropJelly, (next_rand() % 3) + 2)],
         Voxel::HoneyBlock => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 2)],
 
-        // Marine AlgaeKelp -> AlgaeKelp / Bull AlgaeKelp drops
+        // Marine AlgaeKelp -> Algae drops
         Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant => vec![(Voxel::DropAquaAlgaeKelp, 1)],
         Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant => vec![(Voxel::DropAquaAlgaeBullwhip, 1)],
+        Voxel::AlgaeDelesseria | Voxel::AlgaeDelesseriaPlant => {
+            vec![(Voxel::DropAquaAlgaeDelesseria, 1)]
+        }
+        Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant => {
+            vec![(Voxel::DropAquaAlgaeSargassum, 1)]
+        }
 
         // Moss Block -> Moss Clumps (MossCarpet still drops itself)
         Voxel::Moss => vec![(Voxel::DropSoilMossClump, (next_rand() % 3) + 2)],
@@ -221,8 +227,12 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
             leaf_drops
         }
 
-        // Lit Candle drops unlit Candle
+        // Lit Candles & Placed 3D Buckets -> canonical items
         Voxel::CandleLit => vec![(Voxel::Candle, 1)],
+        Voxel::CandleHolderLit => vec![(Voxel::CandleHolder, 1)],
+        Voxel::DecoBucketCeramic => vec![(Voxel::ToolBucketCeramicEmpty, 1)],
+        Voxel::DecoBucketIron => vec![(Voxel::ToolBucketIronEmpty, 1)],
+        Voxel::DecoBucketWood => vec![(Voxel::ToolBucketWoodEmpty, 1)],
 
         // Default: block drops itself
         _ => vec![(voxel, 1)],

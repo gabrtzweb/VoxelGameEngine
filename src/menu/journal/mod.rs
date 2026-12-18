@@ -527,7 +527,12 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
                 | Voxel::CampfireUnlit
                 | Voxel::Candle
                 | Voxel::CandleLit
+                | Voxel::CandleHolder
+                | Voxel::CandleHolderLit
                 | Voxel::ElementFire
+                | Voxel::ElementBlueFire
+                | Voxel::ElementGreenFire
+                | Voxel::ElementPurpleFire
         )
     {
         return Some((JournalTab::Decorations, "journal.deco_cat.lighting"));

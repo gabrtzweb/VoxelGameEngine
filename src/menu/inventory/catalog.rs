@@ -387,6 +387,15 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::VegeArcticMossHangingBody
                 || v == Voxel::AlgaeKelpPlant
                 || v == Voxel::AlgaeBullwhipPlant
+                || v == Voxel::AlgaeDelesseriaPlant
+                || v == Voxel::AlgaeSargassumPlant
+                || v == Voxel::WildSugarCaneBody
+                || matches!(
+                    v,
+                    Voxel::DecoBucketCeramic
+                        | Voxel::DecoBucketIron
+                        | Voxel::DecoBucketWood
+                )
                 || v.is_crop_stage()
                 || v.is_secondary_light_variant()
             {
