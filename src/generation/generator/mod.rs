@@ -82,6 +82,9 @@ pub struct TerrainGenerator {
     #[reflect(ignore)]
     pub laboratory_map: std::sync::Arc<LaboratoryWorldMap>,
 
+    // When true, generates a flat superflat showcase world with every block arranged in a grid
+    pub block_lab_mode: bool,
+
     // Generation version tracker to signal runtime remeshing when tweaked in inspector
     pub version: u32,
 }
@@ -97,6 +100,8 @@ impl Default for TerrainGenerator {
             strata: StrataGenerator::default(),
 
             laboratory_map: std::sync::Arc::new(LaboratoryWorldMap::new()),
+
+            block_lab_mode: false,
 
             version: 0,
         }

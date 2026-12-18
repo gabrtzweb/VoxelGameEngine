@@ -4,7 +4,9 @@ use crate::world::{Voxel, VoxelAccess};
 
 #[inline]
 pub fn is_same_fluid_type(a: Voxel, b: Voxel) -> bool {
-    (a.is_water() && b.is_water()) || (a.is_fluid() && a == b)
+    (a.is_water()
+        && (b.is_water() || b.is_marine_flora() || b.is_coral_plant() || b.is_coral_fan()))
+        || (a.is_fluid() && a == b)
 }
 
 pub fn compute_fluid_corner_offsets(world: &impl VoxelAccess, world_voxel: IVec3) -> [f32; 4] {

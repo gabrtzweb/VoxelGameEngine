@@ -26,6 +26,11 @@ pub fn start_lod_meshing_tasks(
         return;
     };
 
+    if terrain_generator.block_lab_mode {
+        queues.lod_load.clear();
+        return;
+    }
+
     let active_count = active_tasks.iter().count();
     if active_count >= MAX_LOD_TASKS_IN_FLIGHT {
         return;

@@ -96,6 +96,13 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
             out.world_position.x += (wind_dir.x * leaf_wave + leaf_flutter);
             out.world_position.z += (wind_dir.y * leaf_wave - leaf_flutter);
             out.world_position.y += sin(time * 1.9 + pos.x + pos.z) * 0.010 * wind_intensity;
+        } else if (anim_type > 7.5 && anim_type < 8.5) {
+            // Type 8: Floating aquatic pads synchronized with forward pass & water wave
+            let wave_time = time * 5.5;
+            let p = pos.xz * 13.0;
+            var wave = sin(wave_time * 0.72 - p.y * 0.135 + p.x * 0.065);
+            wave += sin(wave_time * 0.48 - p.y * 0.095 + p.x * 0.052);
+            out.world_position.y += (wave * 0.1) * 0.125 - 0.05;
         }
     }
 

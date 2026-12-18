@@ -1458,7 +1458,7 @@ pub(super) fn stamp_tree(
                 ry + height - 2,
                 rz,
                 4,
-                Voxel::VegeHangingMoss,
+                Voxel::VegeMossHangingTip,
                 7,
                 4,
                 h,
@@ -1497,7 +1497,7 @@ pub(super) fn stamp_tree(
                 BlockShape::Full
             };
             for dy in 0..height {
-                w.set_log_shaped(rx, ry + dy, rz, Voxel::TreeCharredLog, trunk_shape, 0);
+                w.set_log_shaped(rx, ry + dy, rz, Voxel::CharredLog, trunk_shape, 0);
             }
             if height >= 5 {
                 let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
@@ -1509,7 +1509,7 @@ pub(super) fn stamp_tree(
                     bx,
                     0,
                     1,
-                    Voxel::TreeCharredLog,
+                    Voxel::CharredLog,
                 );
             }
         }

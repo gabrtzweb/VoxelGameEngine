@@ -316,39 +316,39 @@ impl PocketRecipeStub {
 pub(super) const POCKET_RECIPES: [PocketRecipeStub; 9] = [
     PocketRecipeStub {
         voxel: Voxel::Campfire,
-        ingredients: &[(4, Voxel::OakLog), (2, Voxel::ItemFlintShard)],
+        ingredients: &[(4, Voxel::OakLog), (2, Voxel::DropRawCopper)],
     },
     PocketRecipeStub {
-        voxel: Voxel::EmitTorchFire,
-        ingredients: &[(1, Voxel::ItemStick), (1, Voxel::ItemPlantFiber)],
+        voxel: Voxel::TorchFire,
+        ingredients: &[(1, Voxel::DropStick), (1, Voxel::DropPlantFiber)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFireStarter,
-        ingredients: &[(2, Voxel::ItemFlintShard), (1, Voxel::ItemPlantString)],
+        voxel: Voxel::ToolWoodenFireStarter,
+        ingredients: &[(2, Voxel::DropRawCopper), (1, Voxel::CraftPlantString)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintPickaxe,
-        ingredients: &[(3, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperPickaxe,
+        ingredients: &[(3, Voxel::DropRawCopper), (2, Voxel::DropStick)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintAxe,
-        ingredients: &[(3, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperAxe,
+        ingredients: &[(3, Voxel::DropRawCopper), (2, Voxel::DropStick)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintShovel,
-        ingredients: &[(1, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperShovel,
+        ingredients: &[(1, Voxel::DropRawCopper), (2, Voxel::DropStick)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintHoe,
-        ingredients: &[(2, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperHoe,
+        ingredients: &[(2, Voxel::DropRawCopper), (2, Voxel::DropStick)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintKnife,
-        ingredients: &[(1, Voxel::ItemFlintShard), (1, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperKnife,
+        ingredients: &[(1, Voxel::DropRawCopper), (1, Voxel::DropStick)],
     },
     PocketRecipeStub {
-        voxel: Voxel::ToolFlintHammer,
-        ingredients: &[(4, Voxel::ItemFlintShard), (2, Voxel::ItemStick)],
+        voxel: Voxel::ToolCopperHammer,
+        ingredients: &[(4, Voxel::DropRawCopper), (2, Voxel::DropStick)],
     },
 ];
 

@@ -140,15 +140,11 @@ fn test_pillar_and_leaves_textures_and_tinting() {
     // 1. Pillar blocks must have distinct bark/side textures, never top rings on sides!
     assert_eq!(Voxel::OakLog.side_texture_name(), Some("tree_oak_bark"));
     assert_eq!(Voxel::OakLog.top_texture_name(), Some("tree_oak_log"));
-    assert_eq!(Voxel::BoneBlock.side_texture_name(), Some("bio_bone_side"));
-    assert_eq!(Voxel::BoneBlock.top_texture_name(), Some("bio_bone_top"));
+    assert_eq!(Voxel::BoneBlock.side_texture_name(), Some("organic_bone_side"));
+    assert_eq!(Voxel::BoneBlock.top_texture_name(), Some("organic_bone_top"));
     assert_eq!(
-        Voxel::BambooStalk.side_texture_name(),
-        Some("tree_bamboo_stalk")
-    );
-    assert_eq!(
-        Voxel::BambooStalk.top_texture_name(),
-        Some("tree_bamboo_stalk_top")
+        Voxel::WildBambooStalk.texture_name(),
+        Some("wild_bamboo_stalk")
     );
 
     // 2. Dead leaves, seasonal maple leaves, cherry, and aspen must NOT be tinted!
@@ -175,8 +171,8 @@ fn test_build_mask_texture_array() {
     let img = build_mask_texture_array();
     let depth = img.texture_descriptor.size.depth_or_array_layers;
     assert_eq!(
-        depth, 85,
-        "Mask texture array must have 85 layers (5 categories x 17 masks)"
+        depth, 119,
+        "Mask texture array must have 119 layers (7 categories x 17 masks)"
     );
     assert_eq!(img.texture_descriptor.size.width, 16);
     assert_eq!(img.texture_descriptor.size.height, 16);
@@ -191,13 +187,13 @@ fn test_connected_textures_priority_and_transition() {
 
     // 1. Verify priority levels:
     // Snow(10) > Grass(9) > Path(8) > Dirt(7) > Gravel(6) > SandCommon(5) > OtherSands(4) > Clay(3) > Rock(2) > Wood(1) > None(0)
-    assert_eq!(Voxel::SnowBlock.transition_priority(), 10);
+    assert_eq!(Voxel::Snow.transition_priority(), 10);
     assert_eq!(Voxel::Grass.transition_priority(), 9);
     assert_eq!(Voxel::LoamDirt.transition_priority(), 7);
     assert_eq!(Voxel::GravelSandy.transition_priority(), 6);
     assert_eq!(Voxel::SandCommon.transition_priority(), 5);
     assert_eq!(Voxel::SandDune.transition_priority(), 4);
-    assert_eq!(Voxel::ClayBlue.transition_priority(), 3);
+    assert_eq!(Voxel::ClayBluish.transition_priority(), 3);
     assert_eq!(Voxel::Granite.transition_priority(), 2);
     assert_eq!(Voxel::OakPlanks.transition_priority(), 1);
     assert_eq!(Voxel::LiquidWater.transition_priority(), 0);
@@ -238,8 +234,8 @@ fn test_connected_textures_priority_and_transition() {
         "Grass overlay must carry packed biome grass tint"
     );
 
-    // 3. Snow next to Grass: Snow (9) must spill onto Grass (8)
-    world.set_voxel(IVec3::new(6, 5, 4), Voxel::SnowBlock);
+    // 3. Snow next to Grass: Snow (10) must spill onto Grass (9)
+    world.set_voxel(IVec3::new(6, 5, 4), Voxel::Snow);
     let (snow_ov, grass_snow_mask, snow_tint) = compute_block_transition(
         &world,
         IVec3::new(5, 5, 4),
@@ -285,21 +281,21 @@ fn test_connected_textures_priority_and_transition() {
         "SandCommon (5) must spill onto SandDune (4)"
     );
 
-    world.set_voxel(IVec3::new(5, 5, 9), Voxel::ClayBlue);
+    world.set_voxel(IVec3::new(5, 5, 9), Voxel::ClayBluish);
     let (_, clay_mask, _) = compute_block_transition(
         &world,
         IVec3::new(5, 5, 9),
-        Voxel::ClayBlue,
+        Voxel::ClayBluish,
         FaceDirection::PositiveY,
         &reg,
     );
     assert!(
         (18..=34).contains(&clay_mask),
-        "SandDune (4) must spill onto ClayBlue (3)"
+        "SandDune (4) must spill onto ClayBluish (3)"
     );
 
-    // 5. Mossy rocks use Rocks mask category (35..=51), NOT Moss mask (which is only for MossForest)
-    world.set_voxel(IVec3::new(5, 5, 10), Voxel::MossyCobbledGranite);
+    // 5. Rocks use GenericRock mask category (35..=51)
+    world.set_voxel(IVec3::new(5, 5, 10), Voxel::CobbledGranite);
     world.set_voxel(IVec3::new(5, 5, 11), Voxel::OakPlanks);
     let (rock_ov, wood_rock_mask, _) = compute_block_transition(
         &world,
@@ -310,14 +306,13 @@ fn test_connected_textures_priority_and_transition() {
     );
     assert!(
         (35..=51).contains(&wood_rock_mask),
-        "Mossy rock must use Rocks mask category (35..=51)"
+        "Cobbled rock must use GenericRock mask category (35..=51)"
     );
-    assert!(rock_ov > 0, "Mossy rock receives rock texture via code");
+    assert!(rock_ov > 0, "Cobbled rock receives rock texture via code");
 
     // 6. Lateral wall transitions (e.g. PositiveX face on a vertical cave wall)
-    // Granite next to MossyGranite on wall: MossyGranite has higher rock rank and spills over Granite
     world.set_voxel(IVec3::new(10, 5, 5), Voxel::Granite);
-    world.set_voxel(IVec3::new(10, 6, 5), Voxel::MossyCobbledGranite); // Block above (+Y) on the wall
+    world.set_voxel(IVec3::new(10, 6, 5), Voxel::CobbledGranite); // Block above (+Y) on the wall
     let (lat_ov, lat_mask, _) = compute_block_transition(
         &world,
         IVec3::new(10, 5, 5),
@@ -327,7 +322,7 @@ fn test_connected_textures_priority_and_transition() {
     );
     assert!(
         (35..=51).contains(&lat_mask),
-        "MossyGranite must spill onto Granite on lateral wall"
+        "CobbledGranite must spill onto Granite on lateral wall"
     );
     assert!(lat_ov > 0, "Overlay texture for lateral face must be valid");
 
@@ -346,9 +341,9 @@ fn test_connected_textures_priority_and_transition() {
     );
     assert!(sand_lat_ov > 0);
 
-    // 7. Cave blocks participate in connected textures with rock mask category
-    assert_eq!(Voxel::CaveCalcite.transition_priority(), 2);
-    assert_eq!(Voxel::Flintstone.transition_priority(), 2);
+    // 7. Rock blocks participate in connected textures with rock mask category
+    assert_eq!(Voxel::Limestone.transition_priority(), 2);
+    assert_eq!(Voxel::Karst.transition_priority(), 2);
 
     // 8. Full 6-sided Grass block above raw dirt spills onto the vertical dirt face below it
     world.set_voxel(IVec3::new(26, 5, 5), Voxel::LoamDirt);

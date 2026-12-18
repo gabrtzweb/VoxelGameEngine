@@ -419,18 +419,22 @@ fn update_dev_stats(
             };
 
             let biome_text = if let Some(ref generator) = terrain_generator {
-                let (_, biome, _, climate) = generator.laboratory_map.sample_column_data(
-                    player_voxel.x,
-                    player_voxel.z,
-                    generator.seed,
-                );
-                format!(
-                    "{} (Cont: {:.2}, Temp: {:.2}, Hum: {:.2})",
-                    biome.name(),
-                    climate.continentalness,
-                    climate.temperature,
-                    climate.humidity,
-                )
+                if generator.block_lab_mode {
+                    "Display World".to_string()
+                } else {
+                    let (_, biome, _, climate) = generator.laboratory_map.sample_column_data(
+                        player_voxel.x,
+                        player_voxel.z,
+                        generator.seed,
+                    );
+                    format!(
+                        "{} (Cont: {:.2}, Temp: {:.2}, Hum: {:.2})",
+                        biome.name(),
+                        climate.continentalness,
+                        climate.temperature,
+                        climate.humidity,
+                    )
+                }
             } else {
                 "Unknown".to_string()
             };

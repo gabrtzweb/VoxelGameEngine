@@ -125,7 +125,7 @@ impl StrataGenerator {
                     | Voxel::LoamCoarse
                     | Voxel::Mud => Voxel::Granite,
                     Voxel::PeatDirt | Voxel::PeatCoarse => Voxel::Argillite,
-                    Voxel::SnowBlock | Voxel::SiltDirt | Voxel::SiltCoarse => Voxel::Limestone,
+                    Voxel::Snow | Voxel::SiltDirt | Voxel::SiltCoarse => Voxel::Limestone,
                     Voxel::CalicheDirt | Voxel::CalicheCoarse => Voxel::Limestone,
                     Voxel::LateriteDirt | Voxel::LateriteCoarse => Voxel::Basalt,
                     Voxel::SandRed => Voxel::Argillite,
@@ -203,7 +203,7 @@ impl StrataGenerator {
                     seed.wrapping_add(654_321),
                 );
                 if karst_noise > 0.65 {
-                    return Voxel::CaveKarst;
+                    return Voxel::Karst;
                 }
             }
 
@@ -216,7 +216,7 @@ impl StrataGenerator {
                     seed.wrapping_add(883_211),
                 );
                 if calcite_noise > 0.68 {
-                    return Voxel::CaveCalcite;
+                    return Voxel::Limestone;
                 }
             }
 
@@ -236,11 +236,11 @@ impl StrataGenerator {
                         seed.wrapping_add(772_139),
                     );
                     return if type_noise > 0.30 {
-                        Voxel::CrystalAmethystBlock
+                        Voxel::CrystalAmethystSolid
                     } else if type_noise > -0.25 {
-                        Voxel::CrystalAquamarineBlock
+                        Voxel::CrystalAquamarineSolid
                     } else {
-                        Voxel::CrystalCitrineBlock
+                        Voxel::CrystalCitrineSolid
                     };
                 }
             }
@@ -313,6 +313,6 @@ pub fn canyon_strata_voxel(world_y: i32, world_x: i32, world_z: i32, seed: u32) 
     match layer_coord.rem_euclid(14) {
         3 | 4 => Voxel::CobbledArgillite,
         8 => Voxel::SandCommon,
-        _ => Voxel::ClayRed,
+        _ => Voxel::ClayReddish,
     }
 }

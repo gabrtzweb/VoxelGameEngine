@@ -173,6 +173,7 @@ pub fn update_wind_streaks(
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     weather: Option<Res<WeatherManager>>,
     wind: Option<Res<WindState>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     mut batch_query: Query<&mut Visibility, With<WindStreakBatchMesh>>,
 ) {
@@ -183,6 +184,10 @@ pub fn update_wind_streaks(
     let Ok(mut batch_vis) = batch_query.single_mut() else {
         return;
     };
+    if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
+        *batch_vis = Visibility::Hidden;
+        return;
+    }
     let Some(ref voxel_world) = voxel_world else {
         return;
     };

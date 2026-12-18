@@ -336,7 +336,7 @@ impl MobKind {
                 half_width: 0.48,
                 height: 1.38,
                 disposition: MobDisposition::Passive,
-                drops: &[(Voxel::FoodBeef, 1, 3)],
+                drops: &[(Voxel::FoodBeefRaw, 1, 3)],
             },
             Self::Animal(AnimalKind::Pig) => MobSpec {
                 max_health: 28.0,
@@ -350,7 +350,7 @@ impl MobKind {
                 half_width: 0.42,
                 height: 0.92,
                 disposition: MobDisposition::Passive,
-                drops: &[(Voxel::FoodPorkchop, 1, 2), (Voxel::FoodBacon, 0, 2)],
+                drops: &[(Voxel::FoodPorkchopRaw, 1, 2), (Voxel::FoodBaconRaw, 0, 2)],
             },
             Self::Animal(AnimalKind::Sheep) => MobSpec {
                 max_health: 26.0,
@@ -378,7 +378,7 @@ impl MobKind {
                 half_width: 0.24,
                 height: 0.68,
                 disposition: MobDisposition::Passive,
-                drops: &[(Voxel::FoodChicken, 1, 1), (Voxel::FoodEgg, 0, 1)],
+                drops: &[(Voxel::FoodChickenRaw, 1, 1), (Voxel::DropEgg, 0, 1)],
             },
             Self::Animal(AnimalKind::Rabbit) => MobSpec {
                 max_health: 10.0,
@@ -392,7 +392,7 @@ impl MobKind {
                 half_width: 0.22,
                 height: 0.50,
                 disposition: MobDisposition::Skittish,
-                drops: &[(Voxel::FoodRabbit, 1, 1)],
+                drops: &[(Voxel::FoodRabbitRaw, 1, 1)],
             },
             Self::Animal(AnimalKind::Deer) => MobSpec {
                 max_health: 34.0,
@@ -406,7 +406,7 @@ impl MobKind {
                 half_width: 0.44,
                 height: 1.56,
                 disposition: MobDisposition::Skittish,
-                drops: &[(Voxel::FoodBeef, 1, 2)],
+                drops: &[(Voxel::FoodBeefRaw, 1, 2)],
             },
             Self::Animal(AnimalKind::Wolf) => MobSpec {
                 max_health: 36.0,
@@ -434,7 +434,7 @@ impl MobKind {
                 half_width: 0.56,
                 height: 1.42,
                 disposition: MobDisposition::Neutral,
-                drops: &[(Voxel::FoodBeef, 2, 4)],
+                drops: &[(Voxel::FoodBeefRaw, 2, 4)],
             },
             Self::Animal(AnimalKind::Fox) => MobSpec {
                 max_health: 18.0,
@@ -448,7 +448,7 @@ impl MobKind {
                 half_width: 0.28,
                 height: 0.62,
                 disposition: MobDisposition::Skittish,
-                drops: &[(Voxel::FoodRabbit, 0, 1)],
+                drops: &[(Voxel::FoodRabbitRaw, 0, 1)],
             },
             Self::Animal(AnimalKind::Boar) => MobSpec {
                 max_health: 42.0,
@@ -462,7 +462,7 @@ impl MobKind {
                 half_width: 0.44,
                 height: 0.96,
                 disposition: MobDisposition::Neutral,
-                drops: &[(Voxel::FoodPorkchop, 1, 3), (Voxel::FoodBacon, 1, 2)],
+                drops: &[(Voxel::FoodPorkchopRaw, 1, 3), (Voxel::FoodBaconRaw, 1, 2)],
             },
             Self::Animal(AnimalKind::Goat) => MobSpec {
                 max_health: 28.0,
@@ -490,7 +490,7 @@ impl MobKind {
                 half_width: 0.24,
                 height: 0.32,
                 disposition: MobDisposition::Skittish,
-                drops: &[(Voxel::FoodCod, 1, 1)],
+                drops: &[(Voxel::FoodCodRaw, 1, 1)],
             },
             Self::Animal(AnimalKind::Salmon) => MobSpec {
                 max_health: 10.0,
@@ -504,7 +504,7 @@ impl MobKind {
                 half_width: 0.26,
                 height: 0.36,
                 disposition: MobDisposition::Skittish,
-                drops: &[(Voxel::FoodSalmon, 1, 1)],
+                drops: &[(Voxel::FoodSalmonRaw, 1, 1)],
             },
             Self::Animal(AnimalKind::TropicalFish) => MobSpec {
                 max_health: 6.0,
@@ -532,7 +532,7 @@ impl MobKind {
                 half_width: 0.26,
                 height: 0.38,
                 disposition: MobDisposition::Passive,
-                drops: &[(Voxel::FoodPufferfish, 1, 1)],
+                drops: &[(Voxel::FoodFishFilletRaw, 1, 1)],
             },
             Self::Animal(AnimalKind::Songbird) => MobSpec {
                 max_health: 8.0,
@@ -602,7 +602,7 @@ impl MobKind {
                     half_width: 0.44,
                     height: 1.98,
                     disposition: MobDisposition::Hostile,
-                    drops: &[(Voxel::FoodBeef, 0, 1), (Voxel::ItemFlintShard, 1, 2)],
+                    drops: &[(Voxel::FoodBeefRaw, 0, 1), (Voxel::DropRawCopper, 1, 2)],
                 },
                 EnemyFamily::Goblin => MobSpec {
                     max_health: match subrace {
@@ -622,7 +622,7 @@ impl MobKind {
                     height: 1.22,
                     disposition: MobDisposition::Hostile,
                     drops: &[
-                        (Voxel::ItemFlintShard, 1, 2),
+                        (Voxel::DropRawCopper, 1, 2),
                         (Voxel::FoodRottenFlesh, 0, 1),
                     ],
                 },
@@ -645,7 +645,7 @@ impl MobKind {
                     disposition: MobDisposition::Hostile,
                     drops: &[
                         (Voxel::FoodRottenFlesh, 1, 3),
-                        (Voxel::ItemFlintShard, 1, 3),
+                        (Voxel::DropRawCopper, 1, 3),
                     ],
                 },
             },

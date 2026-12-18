@@ -70,11 +70,12 @@ pub fn mesh_shaped_voxels(
         };
         let is_shape_underwater = !voxel.is_fluid()
             && (voxel.is_marine_flora()
+                || voxel.is_coral_plant()
                 || voxel.is_coral_fan()
                 || is_submerged_fixture(world, world_voxel, voxel)
-                || world
-                    .get_voxel(world_voxel + IVec3::Y)
-                    .is_some_and(|v| v.is_fluid() || v.is_marine_flora() || v.is_coral_fan()));
+                || world.get_voxel(world_voxel + IVec3::Y).is_some_and(|v| {
+                    v.is_fluid() || v.is_marine_flora() || v.is_coral_plant() || v.is_coral_fan()
+                }));
         let frame_count_f32 = if is_shape_underwater {
             base_frame_count.signum() * (base_frame_count.abs() + 4096.0)
         } else {
@@ -117,12 +118,12 @@ pub fn mesh_shaped_voxels(
             2.0
         } else if voxel.is_leaves() {
             3.0
-        } else if voxel.is_marine_flora() {
-            4.0
-        } else if voxel.is_flora_billboard()
-            || voxel.is_crop_billboard()
-            || voxel == Voxel::BambooLeaves
+        } else if voxel.is_marine_flora()
+            || voxel.is_coral_fan()
+            || shape == BlockShape::CoralFan
         {
+            4.0
+        } else if voxel.is_flora_billboard() || voxel.is_crop_billboard() {
             5.0
         } else if voxel.is_cross_billboard()
             || shape == BlockShape::CrossBillboard
@@ -177,6 +178,9 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if voxel.is_torch() || shape == BlockShape::Torch {
+            let flame = (voxel == Voxel::TorchFire)
+                .then_some(textures.torch_flame)
+                .flatten();
             mesh_torch(
                 buffers,
                 fx,
@@ -186,6 +190,7 @@ pub fn mesh_shaped_voxels(
                 side_layer,
                 frame_count_f32,
                 side_tint,
+                flame,
             );
             continue;
         }
@@ -307,8 +312,8 @@ pub fn mesh_shaped_voxels(
         }
         if voxel.is_hanging_coconut() || shape == BlockShape::HangingFruit {
             let stage = match voxel {
-                Voxel::CropCoconutStage0 => 0,
-                Voxel::CropCoconutStage1 => 1,
+                Voxel::CropCoconutStage1 => 0,
+                Voxel::CropCoconutStage2 => 1,
                 _ => 2,
             };
             mesh_hanging_coconut(
@@ -366,22 +371,141 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if shape == BlockShape::Candle {
-            let (fire_layer, fire_frames) =
-                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::NegativeY);
-            fixtures::mesh_candle(
-                buffers,
-                fx,
-                fy,
-                fz,
-                voxel == Voxel::CandleLit,
-                side_layer,
-                fire_layer,
-                fire_frames,
-            );
+            if voxel == Voxel::CandleHolder {
+                let (candle_layer, _) = textures.get_face_texture_info(
+                    Voxel::Candle,
+                    world_voxel,
+                    FaceDirection::PositiveX,
+                );
+                fixtures::mesh_candle_holder(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    side_layer,
+                    candle_layer,
+                    textures.torch_flame,
+                );
+            } else {
+                fixtures::mesh_candle(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    voxel == Voxel::CandleLit,
+                    side_layer,
+                    textures.torch_flame,
+                );
+            }
             continue;
         }
         if voxel.is_mushroom() || shape == BlockShape::Mushroom {
             mushroom::mesh_mushroom(buffers, world_voxel, fx, fy, fz, voxel, side_layer);
+            continue;
+        }
+        if shape == BlockShape::CeramicPot {
+            fixtures::mesh_ceramic_pot(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+                top_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::Bucket {
+            fixtures::mesh_bucket(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                top_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::RecessedBox {
+            if voxel == Voxel::CrateEmpty {
+                fixtures::mesh_hollow_crate(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    top_layer,
+                    bottom_layer,
+                    side_layer,
+                    frame_count_f32,
+                    top_tint,
+                    bottom_tint,
+                    side_tint,
+                    &is_neighbor_solid,
+                );
+            } else {
+                let rim_px = if voxel == Voxel::Barrel { 1.0 } else { 2.0 };
+                fixtures::mesh_recessed_box(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    rim_px,
+                    top_layer,
+                    bottom_layer,
+                    side_layer,
+                    frame_count_f32,
+                    top_tint,
+                    bottom_tint,
+                    side_tint,
+                    &is_neighbor_solid,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::Nest {
+            fixtures::mesh_nest(
+                buffers,
+                fx,
+                fy,
+                fz,
+                top_layer,
+                bottom_layer,
+                side_layer,
+                frame_count_f32,
+                top_tint,
+                bottom_tint,
+                side_tint,
+                &is_neighbor_solid,
+            );
+            continue;
+        }
+        if shape == BlockShape::CoralFan {
+            fixtures::mesh_coral_fan(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            if voxel.is_coral_fan() {
+                mesh_waterlogged_envelope(
+                    world,
+                    transparent_buffers,
+                    Voxel::LiquidWater,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
             continue;
         }
         if voxel.is_speleothem() || shape == BlockShape::Speleothem {
@@ -420,57 +544,21 @@ pub fn mesh_shaped_voxels(
             };
             let cull_top = is_neighbor_bamboo(IVec3::Y) || is_neighbor_solid(IVec3::Y);
             let cull_bottom = is_neighbor_bamboo(IVec3::NEG_Y) || is_neighbor_solid(IVec3::NEG_Y);
-            if voxel == Voxel::BambooLeaves {
-                // Central 3px stalk inside the leaves block
-                let (stalk_side_layer, _) = textures.get_face_texture_info(
-                    Voxel::BambooStalk,
-                    world_voxel,
-                    FaceDirection::PositiveX,
-                );
-                let (stalk_top_layer, _) = textures.get_face_texture_info(
-                    Voxel::BambooStalk,
-                    world_voxel,
-                    FaceDirection::PositiveY,
-                );
-                let (stalk_bottom_layer, _) = textures.get_face_texture_info(
-                    Voxel::BambooStalk,
-                    world_voxel,
-                    FaceDirection::NegativeY,
-                );
-                mesh_bamboo(
-                    buffers,
-                    fx,
-                    fy,
-                    fz,
-                    stalk_side_layer,
-                    stalk_top_layer,
-                    stalk_bottom_layer,
-                    frame_count_f32,
-                    side_tint,
-                    top_tint,
-                    bottom_tint,
-                    cull_top,
-                    cull_bottom,
-                );
-                // Foliage leaves cross mesh surrounding the central stalk
-                mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count_f32, side_tint);
-            } else {
-                mesh_bamboo(
-                    buffers,
-                    fx,
-                    fy,
-                    fz,
-                    side_layer,
-                    top_layer,
-                    bottom_layer,
-                    frame_count_f32,
-                    side_tint,
-                    top_tint,
-                    bottom_tint,
-                    cull_top,
-                    cull_bottom,
-                );
-            }
+            mesh_bamboo(
+                buffers,
+                fx,
+                fy,
+                fz,
+                side_layer,
+                top_layer,
+                bottom_layer,
+                frame_count_f32,
+                side_tint,
+                top_tint,
+                bottom_tint,
+                cull_top,
+                cull_bottom,
+            );
             continue;
         }
         if matches!(
@@ -516,7 +604,35 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            if voxel.is_marine_flora() || voxel.is_coral_fan() {
+            if voxel.id().ends_with("_sapling")
+                && world
+                    .get_voxel(world_voxel - IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
+                && let Some(patch) = textures.dirt_patch_overlay
+            {
+                let mut h = (world_voxel.x as u32).wrapping_mul(0x85EB_CA6B);
+                h ^= (world_voxel.y as u32).wrapping_mul(0xC2B2_AE35);
+                h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
+                h ^= h >> 16;
+                let patch_layer =
+                    patch.start_layer + (h % patch.variant_count.max(1) as u32) as u16;
+                let py = fy + 0.004;
+                push_quad_face_uvs(
+                    buffers,
+                    [
+                        [fx, py, fz + 1.0],
+                        [fx + 1.0, py, fz + 1.0],
+                        [fx + 1.0, py, fz],
+                        [fx, py, fz],
+                    ],
+                    [0.0, 1.0, 0.0],
+                    patch_layer,
+                    1.0,
+                    [1.0, 1.0, 1.0, 1.0],
+                    [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+                );
+            }
+            if voxel.is_marine_flora() || voxel.is_coral_plant() || voxel.is_coral_fan() {
                 mesh_waterlogged_envelope(
                     world,
                     transparent_buffers,
@@ -531,8 +647,16 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if shape == BlockShape::FlatPad {
+            let on_water = matches!(
+                voxel,
+                Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+            ) && world
+                .get_voxel(world_voxel - IVec3::Y)
+                .is_some_and(Voxel::is_water);
             mesh_flat_pad(
                 buffers,
+                world_voxel,
+                on_water,
                 fx,
                 fy,
                 fz,
@@ -541,11 +665,13 @@ pub fn mesh_shaped_voxels(
                 side_layer,
                 frame_count_f32,
                 top_tint,
-                textures.flower_carpet_stem,
+                textures,
             );
             continue;
         }
         if shape == BlockShape::WallDecal {
+            let mut decal_tint = top_tint;
+            decal_tint[3] = 2.4;
             mesh_wall_decal(
                 buffers,
                 fx,
@@ -554,7 +680,7 @@ pub fn mesh_shaped_voxels(
                 orientation,
                 side_layer,
                 frame_count_f32,
-                top_tint,
+                decal_tint,
             );
             continue;
         }
@@ -563,7 +689,7 @@ pub fn mesh_shaped_voxels(
                 let neighbor_pos = world_voxel + offset;
                 world
                     .get_voxel(neighbor_pos)
-                    .is_some_and(|v| v == Voxel::VegeCactus || v.is_solid_opaque())
+                    .is_some_and(|v| v == Voxel::WildCactus || v.is_solid_opaque())
             };
             mesh_cactus(
                 buffers,
@@ -601,12 +727,13 @@ pub fn mesh_shaped_voxels(
             | BlockShape::FlowerPot
             | BlockShape::Globe
             | BlockShape::Candle
-            | BlockShape::Mushroom => unreachable!(),
-            BlockShape::Full
-            | BlockShape::Column
-            | BlockShape::Cocoon
-            | BlockShape::Carpet
-            | BlockShape::Nest => {
+            | BlockShape::Mushroom
+            | BlockShape::CoralFan
+            | BlockShape::CeramicPot
+            | BlockShape::Bucket
+            | BlockShape::RecessedBox
+            | BlockShape::Nest => unreachable!(),
+            BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(
                     world,
                     world_voxel,

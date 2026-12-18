@@ -4,6 +4,7 @@ use crate::world::{BlockShape, CHUNK_SIZE, Chunk, Voxel};
 pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
     if voxel.is_fluid() {
         if neighbor.is_marine_flora()
+            || neighbor.is_coral_plant()
             || neighbor.is_coral_fan()
             || neighbor.is_rubble()
             || neighbor.is_pebble()

@@ -215,6 +215,7 @@ pub fn update_mob_ai(
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
     game_mode: Res<GameMode>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     debug: Res<MobDebugSettings>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     mut vitals: Option<ResMut<PlayerVitals>>,
@@ -237,7 +238,7 @@ pub fn update_mob_ai(
         return;
     }
 
-    if debug.freeze_ai {
+    if debug.freeze_ai || generator.as_deref().is_some_and(|g| g.block_lab_mode) {
         for (_, _, mut phys, _) in &mut mob_q {
             phys.desired_velocity_xz = Vec2::ZERO;
         }
@@ -297,7 +298,7 @@ pub fn update_mob_ai(
             if mob.egg_timer <= 0.0 {
                 mob.egg_timer = 240.0 + ai.next_rand() * 120.0;
                 commands.trigger(SpawnItemDropEvent {
-                    voxel: Voxel::FoodEgg,
+                    voxel: Voxel::DropEgg,
                     position: tf.translation + Vec3::Y * 0.35,
                     velocity: Vec3::new(0.0, 1.8, 0.0),
                     pickup_delay: 0.35,

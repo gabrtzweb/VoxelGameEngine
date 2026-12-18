@@ -224,6 +224,20 @@ fn sync_block_light(
         .get_voxel(block_coord)
         .filter(|v| v.is_point_light_fixture())
     {
+        if voxel == Voxel::GeothermalVent
+            && world.get_voxel(block_coord + IVec3::Y) == Some(Voxel::GeothermalVent)
+        {
+            if let Some(existing) = registry.entries.remove(&block_coord) {
+                if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
+                    entity_cmds.despawn();
+                }
+                let (chunk_coord, _) = VoxelWorld::world_voxel_to_chunk(block_coord);
+                if let Some(blocks) = registry.chunk_to_blocks.get_mut(&chunk_coord) {
+                    blocks.retain(|&c| c != block_coord);
+                }
+            }
+            return;
+        }
         if let Some(&existing) = registry.entries.get(&block_coord) {
             if existing.voxel == voxel {
                 return;
@@ -233,10 +247,10 @@ fn sync_block_light(
             }
         }
 
-        let y_offset = if voxel == Voxel::Campfire {
-            VOXEL_SIZE * 0.90
-        } else {
-            VOXEL_SIZE * 0.5
+        let y_offset = match voxel {
+            Voxel::Campfire => VOXEL_SIZE * 0.90,
+            Voxel::GeothermalVent => VOXEL_SIZE * 1.20,
+            _ => VOXEL_SIZE * 0.5,
         };
         let pos = block_coord.as_vec3() * VOXEL_SIZE
             + Vec3::new(VOXEL_SIZE * 0.5, y_offset, VOXEL_SIZE * 0.5);

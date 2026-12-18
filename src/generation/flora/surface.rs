@@ -8,6 +8,7 @@ use crate::{
 pub(super) enum SurfaceFloraDecision {
     Cactus(i32),
     Bamboo(i32),
+    #[allow(dead_code)]
     FlatPad(Voxel),
     Cross { bot: Voxel, top: Option<Voxel> },
 }
@@ -58,7 +59,6 @@ pub(super) fn select_surface_flora_column(
         };
     }
 
-    let flower_patch = patch_noise(wx, wz, 16.0, seed ^ 0xF10E_5555);
     let grass_patch = patch_noise(wx, wz, 18.0, seed ^ 0x67A5_5111);
 
     // Tundra Grass Ground (`TundraGrass`):
@@ -66,9 +66,9 @@ pub(super) fn select_surface_flora_column(
     if ground == Voxel::TundraGrass {
         if grass_patch > 0.26 && roll < 0.12 {
             let vox = match (h >> 8) % 6 {
-                0..=2 => Voxel::VegeArcticGrass,
-                3 | 4 => Voxel::VegeArcticMoss,
-                _ => Voxel::VegeFern,
+                0..=2 => Voxel::VegeTundraWildgrass,
+                3 | 4 => Voxel::VegeArcticMossgrass,
+                _ => Voxel::VegeTundraBush,
             };
             return Some((
                 SurfaceFloraDecision::Cross {
@@ -89,10 +89,10 @@ pub(super) fn select_surface_flora_column(
         )
     {
         if matches!(ground, Voxel::GravelDirty) && grass_patch > 0.36 && roll < 0.095 {
-            let vox = match (h >> 8) % 4 {
-                0 | 1 => Voxel::VegeWildgrass,
-                2 => Voxel::VegeDrygrass,
-                _ => Voxel::VegeBluffGrass,
+            let vox = match (h >> 8) % 3 {
+                0 => Voxel::VegeWildgrass,
+                1 => Voxel::VegeDrygrass,
+                _ => Voxel::VegeSandyShrub,
             };
             return Some((
                 SurfaceFloraDecision::Cross {
@@ -104,8 +104,8 @@ pub(super) fn select_surface_flora_column(
         } else if ground.is_sandy_soil() && grass_patch > 0.60 && roll < 0.015 {
             return Some((
                 SurfaceFloraDecision::Cross {
-                    bot: Voxel::VegeSeaOatsBottom,
-                    top: Some(Voxel::VegeSeaOatsTop),
+                    bot: Voxel::VegeSeaOatsBody,
+                    top: Some(Voxel::VegeSeaOatsTip),
                 },
                 h,
             ));
@@ -129,12 +129,12 @@ pub(super) fn select_surface_flora_column(
     let cattail_prob = if is_wetland { 0.026 } else { 0.032 };
     if (col.river_factor > 0.14 || col.is_lake || is_wetland)
         && roll < cattail_prob
-        && Voxel::VegeCattailBottom.can_be_placed_on_ground(ground)
+        && Voxel::VegeCattailBody.can_be_placed_on_ground(ground)
     {
         return Some((
             SurfaceFloraDecision::Cross {
-                bot: Voxel::VegeCattailBottom,
-                top: Some(Voxel::VegeCattailTop),
+                bot: Voxel::VegeCattailBody,
+                top: Some(Voxel::VegeCattailTip),
             },
             h,
         ));
@@ -150,8 +150,8 @@ pub(super) fn select_surface_flora_column(
                 } else if roll < 0.012 {
                     let vox = match (h >> 12) % 5 {
                         0 => Voxel::VegeDeadBush,
-                        1 => Voxel::VegeBarrelCactus,
-                        2 => Voxel::VegePricklyPearCactus,
+                        1 => Voxel::VegeCactusBarrel,
+                        2 => Voxel::VegeCactusPrickly,
                         _ => Voxel::VegeDrygrass,
                     };
                     return Some((
@@ -169,11 +169,10 @@ pub(super) fn select_surface_flora_column(
         // --- SAVANNA & VOLCANIC WASTES ---
         BiomeType::Savanna | BiomeType::VolcanicWastes => {
             if roll < 0.085 && grass_patch > 0.34 {
-                let vox = match (h >> 8) % 5 {
-                    0 | 1 => Voxel::VegeDrygrass,
-                    2 => Voxel::VegeBluffGrass,
-                    3 => Voxel::VegeRedShrub,
-                    _ => Voxel::FlowerGlobeMallow,
+                let vox = match (h >> 8) % 3 {
+                    0 => Voxel::VegeDrygrass,
+                    1 => Voxel::VegeSandyShrub,
+                    _ => Voxel::VegeDeadBush,
                 };
                 if vox.can_be_placed_on_ground(ground) {
                     return Some((
@@ -191,25 +190,21 @@ pub(super) fn select_surface_flora_column(
         // --- MISTY WOODS (dark Mirkwood floor: ferns, mossgrass, mushrooms, bracken) ---
         BiomeType::MistyWoods => {
             if ground.is_fertile_soil() && roll < 0.11 {
-                let decision = match (h >> 8) % 6 {
+                let decision = match (h >> 8) % 5 {
                     0 | 1 => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeFern,
                         top: None,
                     },
                     2 => SurfaceFloraDecision::Cross {
-                        bot: Voxel::VegeTallFernBottom,
-                        top: Some(Voxel::VegeTallFernTop),
-                    },
-                    3 => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeBracken,
                         top: None,
                     },
-                    4 => SurfaceFloraDecision::Cross {
+                    3 => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeMossgrass,
                         top: None,
                     },
                     _ => SurfaceFloraDecision::Cross {
-                        bot: Voxel::FungiPorcini,
+                        bot: Voxel::MushroomPorcini,
                         top: None,
                     },
                 };
@@ -220,42 +215,11 @@ pub(super) fn select_surface_flora_column(
 
         // --- FLOWER MEADOW & GRASSLANDS ---
         BiomeType::FlowerMeadow | BiomeType::Grasslands => {
-            let flower_thresh = if col.biome == BiomeType::FlowerMeadow {
-                0.35
-            } else {
-                0.50
-            };
-            let flower_prob = if col.biome == BiomeType::FlowerMeadow {
-                0.085
-            } else {
-                0.055
-            };
-            if flower_patch > flower_thresh && roll < flower_prob {
-                let species = (hash2d(wx.div_euclid(8), wz.div_euclid(8), seed ^ 0xB100_0001)
-                    + ((h >> 10) % 2))
-                    % 12;
-                let (bot, top_opt) = match species {
-                    0 => (Voxel::FlowerPoppy, None),
-                    1 => (Voxel::FlowerDandelion, None),
-                    2 => (Voxel::FlowerCornflower, None),
-                    3 => (Voxel::FlowerOxeyeDaisy, None),
-                    4 => (Voxel::FlowerOrangeTulip, None),
-                    5 => (Voxel::FlowerPinkTulip, None),
-                    6 => (Voxel::FlowerAllium, None),
-                    7 => (Voxel::FlowerLavender, None),
-                    8 => (Voxel::FlowerIris, None),
-                    9 => (Voxel::FlowerLilacBottom, Some(Voxel::FlowerLilacTop)),
-                    10 => (Voxel::FlowerPeonyBottom, Some(Voxel::FlowerPeonyTop)),
-                    _ => (Voxel::FlowerRoseBushBottom, Some(Voxel::FlowerRoseBushTop)),
-                };
-                if bot.can_be_placed_on_ground(ground) {
-                    return Some((SurfaceFloraDecision::Cross { bot, top: top_opt }, h));
-                }
-            } else if roll < 0.085 && grass_patch > 0.34 && ground.is_fertile_soil() {
-                let vox = if (h >> 12).is_multiple_of(4) {
-                    Voxel::FlowerDandelion
-                } else {
-                    Voxel::VegeWildgrass
+            if roll < 0.085 && grass_patch > 0.34 && ground.is_fertile_soil() {
+                let vox = match (h >> 12) % 4 {
+                    0 | 1 => Voxel::VegeWildgrass,
+                    2 => Voxel::VegeFern,
+                    _ => Voxel::VegeBush,
                 };
                 return Some((
                     SurfaceFloraDecision::Cross {
@@ -270,26 +234,15 @@ pub(super) fn select_surface_flora_column(
 
         // --- SAKURA GROVE ---
         BiomeType::SakuraGrove => {
-            if flower_patch > 0.50 && roll < 0.060 && ground.is_fertile_soil() {
-                let vox = if (h >> 8).is_multiple_of(4) {
-                    Voxel::FlowerOxeyeDaisy
+            if roll < 0.070 && grass_patch > 0.34 && ground.is_fertile_soil() {
+                let vox = if (h >> 12).is_multiple_of(3) {
+                    Voxel::VegeFern
                 } else {
-                    Voxel::FlowerPinkTulip
+                    Voxel::VegeWildgrass
                 };
                 return Some((
                     SurfaceFloraDecision::Cross {
                         bot: vox,
-                        top: None,
-                    },
-                    h,
-                ));
-            } else if roll < 0.070 && grass_patch > 0.34 && ground.is_fertile_soil() {
-                if (h >> 12).is_multiple_of(3) {
-                    return Some((SurfaceFloraDecision::FlatPad(Voxel::FlowerClover), h));
-                }
-                return Some((
-                    SurfaceFloraDecision::Cross {
-                        bot: Voxel::VegeWildgrass,
                         top: None,
                     },
                     h,
@@ -332,19 +285,19 @@ pub(super) fn select_surface_flora_column(
                 } else if roll < 0.11 {
                     let decision = match (h >> 10) % 5 {
                         0 => SurfaceFloraDecision::Cross {
-                            bot: Voxel::VegeTallJungleFernBottom,
-                            top: Some(Voxel::VegeTallJungleFernTop),
+                            bot: Voxel::VegeJungleFernBody,
+                            top: Some(Voxel::VegeJungleFernTip),
                         },
                         1 => SurfaceFloraDecision::Cross {
                             bot: Voxel::VegeFern,
                             top: None,
                         },
                         2 => SurfaceFloraDecision::Cross {
-                            bot: Voxel::FlowerHibiscus,
+                            bot: Voxel::VegeBush,
                             top: None,
                         },
                         3 => SurfaceFloraDecision::Cross {
-                            bot: Voxel::FlowerOrchid,
+                            bot: Voxel::VegeMossgrass,
                             top: None,
                         },
                         _ => SurfaceFloraDecision::Cross {
@@ -361,11 +314,10 @@ pub(super) fn select_surface_flora_column(
         // --- SWAMPS & FRESHWATER SHORES ---
         BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => {
             if ground.is_fertile_soil() && roll < 0.095 {
-                let vox = match (h >> 8) % 5 {
-                    0 | 1 => Voxel::FlowerBlueOrchid,
-                    2 => Voxel::VegeFern,
-                    3 => Voxel::VegeMossgrass,
-                    _ => Voxel::FungiPorcini,
+                let vox = match (h >> 8) % 4 {
+                    0 => Voxel::VegeFern,
+                    1 | 2 => Voxel::VegeMossgrass,
+                    _ => Voxel::MushroomPorcini,
                 };
                 return Some((
                     SurfaceFloraDecision::Cross {
@@ -382,12 +334,12 @@ pub(super) fn select_surface_flora_column(
         BiomeType::Tundra | BiomeType::Taiga => {
             if ground.is_fertile_soil() && roll < 0.085 {
                 let vox = match (h >> 8) % 8 {
-                    0 | 1 => Voxel::VegeArcticGrass,
-                    2 | 3 => Voxel::VegeArcticMoss,
-                    4 => Voxel::VegeFern,
+                    0 | 1 => Voxel::VegeTundraWildgrass,
+                    2 | 3 => Voxel::VegeArcticMossgrass,
+                    4 => Voxel::VegeTundraBush,
                     5 => Voxel::VegeBracken,
-                    6 => Voxel::FungiAmanita,
-                    _ => Voxel::FungiPorcini,
+                    6 => Voxel::MushroomAmanita,
+                    _ => Voxel::MushroomPorcini,
                 };
                 return Some((
                     SurfaceFloraDecision::Cross {
@@ -412,43 +364,19 @@ pub(super) fn select_surface_flora_column(
             if !ground.is_fertile_soil() {
                 return None;
             }
-            if flower_patch > 0.68 && roll < 0.025 {
-                if ((h >> 8) % 8) == 2 {
-                    return Some((SurfaceFloraDecision::FlatPad(Voxel::FlowerClover), h));
-                }
-                let (bot, top_opt) = match (h >> 8) % 8 {
-                    0 => (Voxel::FlowerDandelion, None),
-                    1 => (Voxel::FlowerPoppy, None),
-                    3 => (Voxel::FlowerMarigold, None),
-                    4 => (Voxel::FlowerLilyOfTheValley, None),
-                    5 => (Voxel::FlowerFoxgloveBottom, Some(Voxel::FlowerFoxgloveTop)),
-                    6 => (
-                        Voxel::FlowerBlueHydrangeaBottom,
-                        Some(Voxel::FlowerBlueHydrangeaTop),
-                    ),
-                    _ => (
-                        Voxel::FlowerSnapdragonBottom,
-                        Some(Voxel::FlowerSnapdragonTop),
-                    ),
-                };
-                return Some((SurfaceFloraDecision::Cross { bot, top: top_opt }, h));
-            } else if grass_patch > 0.32 && roll < 0.095 {
-                let decision = match (h >> 12) % 6 {
+            if grass_patch > 0.32 && roll < 0.095 {
+                let decision = match (h >> 12) % 5 {
                     0 | 1 => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeWildgrass,
                         top: None,
                     },
                     2 => SurfaceFloraDecision::Cross {
-                        bot: Voxel::VegeTallWildgrassBottom,
-                        top: Some(Voxel::VegeTallWildgrassTop),
+                        bot: Voxel::VegeSilvergrassBody,
+                        top: Some(Voxel::VegeSilvergrassTip),
                     },
                     3 => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeFern,
                         top: None,
-                    },
-                    4 => SurfaceFloraDecision::Cross {
-                        bot: Voxel::VegeTallFernBottom,
-                        top: Some(Voxel::VegeTallFernTop),
                     },
                     _ => SurfaceFloraDecision::Cross {
                         bot: Voxel::VegeBush,
@@ -493,32 +421,15 @@ pub(super) fn populate_surface_flora_column(
                     lx,
                     place_y + dy,
                     lz,
-                    Voxel::VegeCactus,
+                    Voxel::WildCactus,
                     BlockShape::Cactus,
                     0,
                 );
             }
-            if (h >> 13).is_multiple_of(3) {
-                set_air_only_in_chunk(
-                    voxels,
-                    chunk_shapes,
-                    chunk_min_y,
-                    lx,
-                    place_y + height,
-                    lz,
-                    Voxel::FlowerCactusFlower,
-                    BlockShape::CrossBillboard,
-                    0,
-                );
-            }
+            let _ = h;
         }
         SurfaceFloraDecision::Bamboo(height) => {
             for dy in 0..height {
-                let vox = if dy + 1 >= height - 1 {
-                    Voxel::BambooLeaves
-                } else {
-                    Voxel::BambooStalk
-                };
                 set_air_only_in_chunk(
                     voxels,
                     chunk_shapes,
@@ -526,7 +437,7 @@ pub(super) fn populate_surface_flora_column(
                     lx,
                     place_y + dy,
                     lz,
-                    vox,
+                    Voxel::WildBambooStalk,
                     BlockShape::Bamboo,
                     0,
                 );

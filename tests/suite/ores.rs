@@ -89,9 +89,9 @@ fn test_surface_crust_mother_rocks() {
 
 #[test]
 fn test_crossmesh_marine_flora() {
-    assert!(Voxel::RedAlgae.is_cross_billboard());
+    assert!(Voxel::AlgaeDelesseria.is_cross_billboard());
     assert!(Voxel::Seaweed.is_cross_billboard());
-    assert!(Voxel::Sargassum.is_cross_billboard());
+    assert!(Voxel::AlgaeSargassum.is_cross_billboard());
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn test_lava_basin_generation_and_opaque_fluid_properties() {
     ));
     assert!(!should_render_face(
         Voxel::LiquidWater,
-        Voxel::FlintstonePebble
+        Voxel::KarstPebble
     ));
     assert!(Voxel::BasaltRubble.is_rubble());
     assert!(Voxel::BasaltRubble.has_custom_mesh());

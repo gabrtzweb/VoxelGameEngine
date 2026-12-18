@@ -612,7 +612,7 @@ fn update_minimap_ui(
     ),
     icons: (
         Query<
-            &mut ImageNode,
+            (&mut ImageNode, &mut Visibility),
             (
                 With<MinimapBiomeIcon>,
                 Without<MinimapWeatherIcon>,
@@ -641,8 +641,10 @@ fn update_minimap_ui(
         Option<Res<crate::environment::EnvironmentState>>,
         Option<Res<crate::environment::weather::WeatherManager>>,
         Option<Res<crate::core::Localization>>,
+        Option<Res<crate::generation::TerrainGenerator>>,
         Res<AssetServer>,
     ),
+    mut last_lab: Local<Option<bool>>,
     mut last_icons: Local<(
         Option<&'static str>,
         Option<&'static str>,
@@ -670,7 +672,7 @@ fn update_minimap_ui(
 
     let (mut coords_query, mut biome_query, mut weather_query, mut time_query) = texts;
     let (mut biome_icon_q, mut weather_icon_q, mut time_icon_q) = icons;
-    let (env_status, environment, weather, loc, asset_server) = resources;
+    let (env_status, environment, weather, loc, generator, asset_server) = resources;
     let locale_key = loc
         .as_ref()
         .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
@@ -691,26 +693,51 @@ fn update_minimap_ui(
         }
     }
 
-    let biome = env_status.map_or(crate::generation::BiomeType::Grasslands, |s| {
-        s.current_biome
-    });
-    if last_texts.1 != Some((biome, locale_key)) {
-        last_texts.1 = Some((biome, locale_key));
-        let biome_str = loc
-            .as_deref()
-            .map_or_else(|| biome.name(), |l| l.t(biome.translation_key()));
-        for mut text in &mut biome_query {
-            if **text != biome_str {
-                **text = biome_str.to_string();
+    let is_block_lab = generator.as_deref().is_some_and(|g| g.block_lab_mode);
+    if is_block_lab {
+        if *last_lab != Some(true) {
+            *last_lab = Some(true);
+            last_texts.1 = None;
+            last_icons.0 = None;
+            for mut text in &mut biome_query {
+                if !text.is_empty() {
+                    text.clear();
+                }
+            }
+            for (_img, mut vis) in &mut biome_icon_q {
+                *vis = Visibility::Hidden;
             }
         }
-    }
-    let biome_icon_path = biome.icon_asset_path();
-    if last_icons.0 != Some(biome_icon_path) {
-        last_icons.0 = Some(biome_icon_path);
-        let h = asset_server.load(biome_icon_path);
-        for mut img in &mut biome_icon_q {
-            img.image = h.clone();
+    } else {
+        if *last_lab != Some(false) {
+            *last_lab = Some(false);
+            last_texts.1 = None;
+            last_icons.0 = None;
+            for (_img, mut vis) in &mut biome_icon_q {
+                *vis = Visibility::Inherited;
+            }
+        }
+        let biome = env_status.map_or(crate::generation::BiomeType::Grasslands, |s| {
+            s.current_biome
+        });
+        if last_texts.1 != Some((biome, locale_key)) {
+            last_texts.1 = Some((biome, locale_key));
+            let biome_str = loc
+                .as_deref()
+                .map_or_else(|| biome.name(), |l| l.t(biome.translation_key()));
+            for mut text in &mut biome_query {
+                if **text != biome_str {
+                    **text = biome_str.to_string();
+                }
+            }
+        }
+        let biome_icon_path = biome.icon_asset_path();
+        if last_icons.0 != Some(biome_icon_path) {
+            last_icons.0 = Some(biome_icon_path);
+            let h = asset_server.load(biome_icon_path);
+            for (mut img, _vis) in &mut biome_icon_q {
+                img.image = h.clone();
+            }
         }
     }
 

@@ -6,7 +6,6 @@ This master document catalogs **all blocks and items currently implemented in th
 > **Project Grand Total: 623 Registry Entries (3 Internal System Markers + 620 Active Gameplay Blocks & Items in `Voxel::ALL`)**  
 > Backed by **532** block textures in `assets/textures/blocks/` and **209** item icons in `assets/textures/items/`.
 
-- **Rock Grass/Snow Outcrops Removed:** All 14 grass/snow rock outcrop blocks (`Andesite`, `Argillite`, `Basalt`, `Chalk`, `Dolomite`, `Granite`, `Limestone`) have been removed and their textures archived externally.
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present, but are no longer mandatory for every block.
 - **Connected Texture Overlays:** Live in `assets/textures/blocks/overlays/` and are composited without adding extra voxel IDs.
 

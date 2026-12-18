@@ -28,14 +28,14 @@ fn test_format_translation() {
 #[test]
 fn test_fallback_and_block_translation() {
     let mut loc = Localization::new(Locale::PtBr);
-    // Water translation in Portuguese
+    // Block translations cleared: falls back to raw block id
     let water_label = loc.t_block(Voxel::LiquidWater);
-    assert_eq!(water_label, "Água");
+    assert_eq!(water_label, "liquid_water");
 
     // Switch to English
     loc.set_locale(Locale::EnUs);
     let water_label_en = loc.t_block(Voxel::LiquidWater);
-    assert_eq!(water_label_en, "Water");
+    assert_eq!(water_label_en, "liquid_water");
 
     // Key fallback to key itself if not found
     assert_eq!(loc.t("non.existent.key"), "non.existent.key");

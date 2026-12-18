@@ -341,6 +341,141 @@ pub fn mesh_column_cocoon(
         return;
     }
 
+    if shape == BlockShape::Carpet {
+        // Solid carpet box uses top_layer on all faces so the 1px edge matches moss_carpet.json.
+        push_shape_box(
+            buffers,
+            fx,
+            fy,
+            fz,
+            box_a[0],
+            box_a[1],
+            internal_cull,
+            top_layer,
+            bottom_layer,
+            top_layer,
+            frame_count_f32,
+            top_tint,
+            bottom_tint,
+            top_tint,
+            is_neighbor_solid,
+            true,
+        );
+
+        // Drape moss overhang strips down over exposed side faces of the solid block underneath.
+        if voxel.side_texture_name().is_some()
+            && world
+                .get_voxel(world_voxel - IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque)
+        {
+            let h = 3.0 / 16.0;
+            let y_top = fy + 0.002;
+            let y_bot = fy - h + 0.002;
+            let off = 0.004;
+            let overhang_tint = [side_tint[0], side_tint[1], side_tint[2], 2.4];
+
+            let is_below_exposed = |offset: IVec3| -> bool {
+                !world
+                    .get_voxel(world_voxel - IVec3::Y + offset)
+                    .is_some_and(Voxel::is_solid_opaque)
+            };
+
+            // +X (East): rows 0..3
+            if is_below_exposed(IVec3::X) {
+                let uvs = [
+                    [0.0, 3.0 / 16.0],
+                    [0.0, 0.0],
+                    [1.0, 0.0],
+                    [1.0, 3.0 / 16.0],
+                ];
+                push_quad_face_uvs(
+                    buffers,
+                    [
+                        [fx + 1.0 + off, y_bot, fz],
+                        [fx + 1.0 + off, y_top, fz],
+                        [fx + 1.0 + off, y_top, fz + 1.0],
+                        [fx + 1.0 + off, y_bot, fz + 1.0],
+                    ],
+                    [1.0, 0.0, 0.0],
+                    side_layer,
+                    frame_count_f32,
+                    overhang_tint,
+                    uvs,
+                );
+            }
+            // -X (West): rows 8..11
+            if is_below_exposed(IVec3::NEG_X) {
+                let uvs = [
+                    [0.0, 11.0 / 16.0],
+                    [0.0, 8.0 / 16.0],
+                    [1.0, 8.0 / 16.0],
+                    [1.0, 11.0 / 16.0],
+                ];
+                push_quad_face_uvs(
+                    buffers,
+                    [
+                        [fx - off, y_bot, fz + 1.0],
+                        [fx - off, y_top, fz + 1.0],
+                        [fx - off, y_top, fz],
+                        [fx - off, y_bot, fz],
+                    ],
+                    [-1.0, 0.0, 0.0],
+                    side_layer,
+                    frame_count_f32,
+                    overhang_tint,
+                    uvs,
+                );
+            }
+            // +Z (South): rows 4..7
+            if is_below_exposed(IVec3::Z) {
+                let uvs = [
+                    [0.0, 7.0 / 16.0],
+                    [0.0, 4.0 / 16.0],
+                    [1.0, 4.0 / 16.0],
+                    [1.0, 7.0 / 16.0],
+                ];
+                push_quad_face_uvs(
+                    buffers,
+                    [
+                        [fx + 1.0, y_bot, fz + 1.0 + off],
+                        [fx + 1.0, y_top, fz + 1.0 + off],
+                        [fx, y_top, fz + 1.0 + off],
+                        [fx, y_bot, fz + 1.0 + off],
+                    ],
+                    [0.0, 0.0, 1.0],
+                    side_layer,
+                    frame_count_f32,
+                    overhang_tint,
+                    uvs,
+                );
+            }
+            // -Z (North): rows 12..15
+            if is_below_exposed(IVec3::NEG_Z) {
+                let uvs = [
+                    [0.0, 15.0 / 16.0],
+                    [0.0, 12.0 / 16.0],
+                    [1.0, 12.0 / 16.0],
+                    [1.0, 15.0 / 16.0],
+                ];
+                push_quad_face_uvs(
+                    buffers,
+                    [
+                        [fx, y_bot, fz - off],
+                        [fx, y_top, fz - off],
+                        [fx + 1.0, y_top, fz - off],
+                        [fx + 1.0, y_bot, fz - off],
+                    ],
+                    [0.0, 0.0, -1.0],
+                    side_layer,
+                    frame_count_f32,
+                    overhang_tint,
+                    uvs,
+                );
+            }
+        }
+        return;
+    }
+
     push_shape_box(
         buffers,
         fx,

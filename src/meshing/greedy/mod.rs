@@ -889,6 +889,7 @@ impl ChunkMesher {
 
                         if voxel.is_fluid()
                             && (neighbor.is_marine_flora()
+                                || neighbor.is_coral_plant()
                                 || neighbor.is_coral_fan()
                                 || is_submerged_fixture(world, neighbor_coordinate, neighbor))
                         {
@@ -1052,6 +1053,7 @@ impl ChunkMesher {
                             is_underwater: !voxel.is_fluid()
                                 && (neighbor.is_water()
                                     || neighbor.is_marine_flora()
+                                    || neighbor.is_coral_plant()
                                     || neighbor.is_coral_fan()
                                     || is_submerged_fixture(world, neighbor_coordinate, neighbor)),
                         });

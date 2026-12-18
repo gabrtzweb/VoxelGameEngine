@@ -372,7 +372,7 @@ impl BiomeType {
                 base_height_offset: 12.0,
                 amplitude_multiplier: 0.65,
                 primary_stone: Voxel::Granite,
-                cliff_material: Voxel::MossyCobbledGranite,
+                cliff_material: Voxel::CobbledGranite,
             },
             Self::AutumnForest => BiomeConfig {
                 biome_type: self,
@@ -405,7 +405,7 @@ impl BiomeType {
                 base_height_offset: 14.0,
                 amplitude_multiplier: 0.85,
                 primary_stone: Voxel::Gabbro,
-                cliff_material: Voxel::MossyCobbledGabbro,
+                cliff_material: Voxel::CobbledGabbro,
             },
             Self::WillowMarsh => BiomeConfig {
                 biome_type: self,
@@ -438,7 +438,7 @@ impl BiomeType {
                 base_height_offset: 14.0,
                 amplitude_multiplier: 0.90,
                 primary_stone: Voxel::Basalt,
-                cliff_material: Voxel::MossyCobbledBasalt,
+                cliff_material: Voxel::CobbledBasalt,
             },
             Self::BambooGrove => BiomeConfig {
                 biome_type: self,
@@ -487,7 +487,7 @@ impl BiomeType {
             Self::AlpinePeaks => BiomeConfig {
                 biome_type: self,
                 name,
-                surface_material: Voxel::SnowBlock,
+                surface_material: Voxel::Snow,
                 subsoil_material: Voxel::Andesite,
                 subsoil_depth: 3,
                 base_height_offset: 42.0,
@@ -531,7 +531,7 @@ impl BiomeType {
             Self::Glacier => BiomeConfig {
                 biome_type: self,
                 name,
-                surface_material: Voxel::SnowBlock,
+                surface_material: Voxel::Snow,
                 subsoil_material: Voxel::FrostIcePacked,
                 subsoil_depth: 5,
                 base_height_offset: 16.0,
@@ -553,13 +553,13 @@ impl BiomeType {
             Self::GeothermalBasin => BiomeConfig {
                 biome_type: self,
                 name,
-                surface_material: Voxel::Geyserite,
-                subsoil_material: Voxel::WhiteGeyserite,
+                surface_material: Voxel::GeyseriteYellow,
+                subsoil_material: Voxel::GeyseriteWhite,
                 subsoil_depth: 4,
                 base_height_offset: 11.0,
                 amplitude_multiplier: 0.55,
                 primary_stone: Voxel::Basalt,
-                cliff_material: Voxel::RedGeyserite,
+                cliff_material: Voxel::GeyseriteRed,
             },
         }
     }

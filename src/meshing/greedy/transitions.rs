@@ -14,10 +14,12 @@ pub fn pack_tint7(t: [f32; 4]) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransitionCategory {
     Grass = 0,
-    Sand = 1,
-    Rocks = 2,
+    GenericSoil = 1,
+    GenericRock = 2,
     Snow = 3,
     Moss = 4,
+    ArcticMoss = 5,
+    TundraGrass = 6,
 }
 
 impl TransitionCategory {
@@ -26,11 +28,14 @@ impl TransitionCategory {
     }
 
     pub fn from_voxel(voxel: Voxel) -> Self {
-        if matches!(voxel, Voxel::SnowBlock | Voxel::PathSnowy) {
+        if matches!(voxel, Voxel::Snow | Voxel::PathSnowy) {
             Self::Snow
-        } else if voxel == Voxel::MossForest {
-            // Moss mask is strictly for the MossForest block; mossy rocks use Rocks mask!
+        } else if voxel == Voxel::ArcticMoss {
+            Self::ArcticMoss
+        } else if voxel == Voxel::Moss {
             Self::Moss
+        } else if voxel == Voxel::TundraGrass {
+            Self::TundraGrass
         } else if voxel.is_grass_soil() {
             Self::Grass
         } else if matches!(
@@ -39,23 +44,34 @@ impl TransitionCategory {
                 | Voxel::SandDune
                 | Voxel::SandRed
                 | Voxel::PathSandy
+                | Voxel::PathDirty
                 | Voxel::SandWhite
                 | Voxel::GravelDirty
+                | Voxel::GravelRocky
                 | Voxel::GravelSandy
-                | Voxel::GravelSnowy
-                | Voxel::ClayBlue
-                | Voxel::ClayRed
+                | Voxel::Ash
+                | Voxel::Mycelium
+                | Voxel::ClayBluish
+                | Voxel::ClayReddish
                 | Voxel::Mud
+                | Voxel::PackedMud
+                | Voxel::Mulch
                 | Voxel::CalicheDirt
+                | Voxel::CalicheCoarse
                 | Voxel::LateriteDirt
+                | Voxel::LateriteCoarse
                 | Voxel::LoamDirt
+                | Voxel::LoamCoarse
                 | Voxel::PeatDirt
+                | Voxel::PeatCoarse
                 | Voxel::SiltDirt
+                | Voxel::SiltCoarse
                 | Voxel::PermafrostDirt
+                | Voxel::PermafrostCoarse
         ) {
-            Self::Sand
+            Self::GenericSoil
         } else {
-            Self::Rocks
+            Self::GenericRock
         }
     }
 }
@@ -156,24 +172,12 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
     let sub_tier: u32 = if p == 2 {
         if matches!(
             voxel,
-            Voxel::MossyCobbledAndesite
-                | Voxel::MossyCobbledArgillite
-                | Voxel::MossyCobbledBasalt
-                | Voxel::MossyCobbledFlintstone
-                | Voxel::MossyCobbledGabbro
-                | Voxel::MossyCobbledGranite
-                | Voxel::MossyCobbledLimestone
-                | Voxel::MossyCobbledMarble
-        ) {
-            4
-        } else if matches!(
-            voxel,
             Voxel::CobbledAndesite
                 | Voxel::CobbledArgillite
                 | Voxel::CobbledBasalt
-                | Voxel::CobbledFlintstone
                 | Voxel::CobbledGabbro
                 | Voxel::CobbledGranite
+                | Voxel::CobbledKarst
                 | Voxel::CobbledLimestone
                 | Voxel::CobbledMagma
                 | Voxel::CobbledMantle
@@ -183,7 +187,7 @@ pub fn transition_priority_rank(voxel: Voxel) -> u32 {
         } else {
             2
         }
-    } else if p == 7 && voxel == Voxel::MossForest {
+    } else if p == 7 && matches!(voxel, Voxel::Moss | Voxel::ArcticMoss) {
         2
     } else {
         1
@@ -339,13 +343,17 @@ pub fn compute_block_transition(
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,
-                if highest_neighbor == Voxel::Grass {
+                if matches!(highest_neighbor, Voxel::Grass) {
                     pack_tint7(highest_neighbor.tint_color_at(highest_pos))
                 } else {
                     0
                 },
             ),
-            TransitionCategory::Sand | TransitionCategory::Rocks | TransitionCategory::Moss => (
+            TransitionCategory::GenericSoil
+            | TransitionCategory::GenericRock
+            | TransitionCategory::Moss
+            | TransitionCategory::ArcticMoss
+            | TransitionCategory::TundraGrass => (
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,
@@ -431,13 +439,17 @@ pub fn compute_block_transition(
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,
-                if highest_neighbor == Voxel::Grass {
+                if matches!(highest_neighbor, Voxel::Grass) {
                     pack_tint7(highest_neighbor.tint_color_at(highest_pos))
                 } else {
                     0
                 },
             ),
-            TransitionCategory::Sand | TransitionCategory::Rocks | TransitionCategory::Moss => (
+            TransitionCategory::GenericSoil
+            | TransitionCategory::GenericRock
+            | TransitionCategory::Moss
+            | TransitionCategory::ArcticMoss
+            | TransitionCategory::TundraGrass => (
                 textures
                     .get_face_texture_info(highest_neighbor, highest_pos, direction)
                     .0,

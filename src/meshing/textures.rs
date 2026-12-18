@@ -59,6 +59,11 @@ pub struct VoxelTextureRegistry {
     speleothems: Arc<[Option<SpeleothemTextureLayers>; MAX_VOXEL_VARIANTS]>,
 
     pub flower_carpet_stem: Option<FaceTextureInfo>,
+    pub lily_pad_roots: [Option<u16>; 2],
+    pub lily_pad_lotus: [Option<u16>; 2],
+    pub duckweed_roots: [Option<u16>; 2],
+    pub dirt_patch_overlay: Option<FaceTextureInfo>,
+    pub torch_flame: Option<FaceTextureInfo>,
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -77,6 +82,11 @@ impl Default for VoxelTextureRegistry {
             speleothems: Arc::new([None; MAX_VOXEL_VARIANTS]),
 
             flower_carpet_stem: None,
+            lily_pad_roots: [None; 2],
+            lily_pad_lotus: [None; 2],
+            duckweed_roots: [None; 2],
+            dirt_patch_overlay: None,
+            torch_flame: None,
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -269,9 +279,9 @@ struct FaceCacheKey {
 fn detect_block_texture_resolution() -> u32 {
     const PROBE_TEXTURES: [&str; 4] = [
         "assets/textures/blocks/rock_granite.png",
-        "assets/textures/blocks/soil_loam.png",
-        "assets/textures/blocks/soil_grass_top.png",
-        "assets/textures/blocks/wood_oak_planks.png",
+        "assets/textures/blocks/soil_loam_dirt.png",
+        "assets/textures/blocks/soil_grass.png",
+        "assets/textures/blocks/tree_oak_planks.png",
     ];
     for path in PROBE_TEXTURES {
         if let Ok((w, _)) = image::image_dimensions(path) {
@@ -589,226 +599,8 @@ pub fn build_voxel_texture_array_with_resolution(
         );
     }
 
-    let stem_info = get_or_load_face(
-        "flower_carpet_stem",
-        None,
-        None,
-        "null_crossmesh",
-        [34, 139, 34, 255],
-        &mut raw_layers,
-        &mut current_layer,
-    );
-
-    registry.flower_carpet_stem = Some(stem_info);
-
-    // Register modular Speleothem texture layers
-    for (voxel, prefix) in [
-        (Voxel::SpeleothemKarst, "speleothem_karst"),
-        (Voxel::SpeleothemCalcite, "speleothem_calcite"),
-        (Voxel::SpeleothemBlueIce, "speleothem_blue_ice"),
-    ] {
-        let down_base = get_or_load_face(
-            &format!("{}_down_base", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_frustum = get_or_load_face(
-            &format!("{}_down_frustum", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_middle = get_or_load_face(
-            &format!("{}_down_middle", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_tip = get_or_load_face(
-            &format!("{}_down_tip", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_tip_merge = get_or_load_face(
-            &format!("{}_down_tip_merge", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-
-        let up_base = get_or_load_face(
-            &format!("{}_up_base", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_frustum = get_or_load_face(
-            &format!("{}_up_frustum", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_middle = get_or_load_face(
-            &format!("{}_up_middle", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_tip = get_or_load_face(
-            &format!("{}_up_tip", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_tip_merge = get_or_load_face(
-            &format!("{}_up_tip_merge", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-
-        registry.register_speleothem(
-            voxel,
-            SpeleothemTextureLayers {
-                down_base,
-                down_frustum,
-                down_middle,
-                down_tip,
-                down_tip_merge,
-                up_base,
-                up_frustum,
-                up_middle,
-                up_tip,
-                up_tip_merge,
-            },
-        );
-    }
-
-    {
-        let (voxel, prefix) = (Voxel::ObsidianSpike, "speleothem_obsidian_spike");
-        let down_bottom = get_or_load_face(
-            &format!("{}_down_bottom", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_middle = get_or_load_face(
-            &format!("{}_down_middle", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let down_top = get_or_load_face(
-            &format!("{}_down_top", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-
-        let up_bottom = get_or_load_face(
-            &format!("{}_up_bottom", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_middle = get_or_load_face(
-            &format!("{}_up_middle", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-        let up_top = get_or_load_face(
-            &format!("{}_up_top", prefix),
-            None,
-            None,
-            "null_crossmesh",
-            [128, 128, 128, 255],
-            &mut raw_layers,
-            &mut current_layer,
-        )
-        .start_layer;
-
-        registry.register_speleothem(
-            voxel,
-            SpeleothemTextureLayers {
-                down_base: down_bottom,
-                down_frustum: down_middle,
-                down_middle,
-                down_tip: down_top,
-                down_tip_merge: down_middle,
-                up_base: up_bottom,
-                up_frustum: up_middle,
-                up_middle,
-                up_tip: up_top,
-                up_tip_merge: up_middle,
-            },
-        );
-    }
-
     let grass_ov = get_or_load_face(
-        "soil_grass_colored",
+        "soil_grass",
         None,
         None,
         "soil_grass",
@@ -817,6 +609,51 @@ pub fn build_voxel_texture_array_with_resolution(
         &mut current_layer,
     );
     registry.grass_overlay_layer = grass_ov.start_layer;
+
+    let mut push_32x32_quadrant = |path: &str, qx: u32, qy: u32| -> Option<u16> {
+        let data = load_32x32_quadrant(path, qx, qy, target_res)?;
+        let layer_idx = current_layer;
+        raw_layers.extend_from_slice(&data);
+        current_layer += 1;
+        Some(layer_idx)
+    };
+
+    registry.lily_pad_lotus = [
+        push_32x32_quadrant("assets/textures/blocks/aqua_lily_pad_extra.png", 0, 0),
+        push_32x32_quadrant("assets/textures/blocks/aqua_lily_pad_extra.png", 1, 0),
+    ];
+    registry.lily_pad_roots = [
+        push_32x32_quadrant("assets/textures/blocks/aqua_lily_pad_extra.png", 0, 1),
+        push_32x32_quadrant("assets/textures/blocks/aqua_lily_pad_extra.png", 1, 1),
+    ];
+    registry.duckweed_roots = [
+        push_32x32_quadrant("assets/textures/blocks/aqua_duckweed_extra.png", 0, 1),
+        push_32x32_quadrant("assets/textures/blocks/aqua_duckweed_extra.png", 1, 1),
+    ];
+
+    if Path::new("assets/textures/blocks/soil_dirt_patch_overlay.png").exists() {
+        registry.dirt_patch_overlay = Some(get_or_load_face(
+            "soil_dirt_patch_overlay",
+            None,
+            None,
+            "soil_dirt_patch_overlay",
+            [115, 85, 58, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+
+    if Path::new("assets/textures/blocks/deco_torch_fire_flame.png").exists() {
+        registry.torch_flame = Some(get_or_load_face(
+            "deco_torch_fire_flame",
+            None,
+            None,
+            "deco_torch_fire_flame",
+            [255, 190, 60, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
 
     let total_layers = current_layer.max(1) as u32;
 
@@ -999,6 +836,29 @@ fn load_all_variants_for(
     variants
 }
 
+/// Extracts a native 16x16 sub-tile (qx, qy in 0..=1) from a 32x32 texture sheet
+/// without downscaling the whole sheet, preserving 1-pixel root and petal detail.
+fn load_32x32_quadrant(path: &str, qx: u32, qy: u32, target_res: u32) -> Option<Vec<u8>> {
+    if !Path::new(path).exists() {
+        return None;
+    }
+    let opened = image::open(path).ok()?;
+    let rgba = opened.into_rgba8();
+    if rgba.width() < 32 || rgba.height() < 32 {
+        return None;
+    }
+    let mut sub = image::imageops::crop_imm(&rgba, qx * 16, qy * 16, 16, 16).to_image();
+    if target_res != 16 {
+        sub = image::imageops::resize(
+            &sub,
+            target_res,
+            target_res,
+            image::imageops::FilterType::Nearest,
+        );
+    }
+    Some(sub.into_raw())
+}
+
 fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
     if !Path::new(path).exists() {
         return None;
@@ -1093,8 +953,16 @@ fn solid_color_texture(color: [u8; 4], target_res: u32) -> LoadedTexture {
 }
 
 pub const MASK_VARIANTS_PER_CATEGORY: usize = 17;
-pub const MASK_CATEGORIES: [&str; 5] = ["grass", "sand", "rocks", "snow", "moss"];
-pub const TOTAL_MASK_COUNT: usize = MASK_CATEGORIES.len() * MASK_VARIANTS_PER_CATEGORY; // 85
+pub const MASK_CATEGORIES: [&str; 7] = [
+    "mask_grass",
+    "mask_generic_soil",
+    "mask_generic_rock",
+    "mask_snow",
+    "mask_moss",
+    "mask_arctic_moss",
+    "mask_tundra_grass",
+];
+pub const TOTAL_MASK_COUNT: usize = MASK_CATEGORIES.len() * MASK_VARIANTS_PER_CATEGORY; // 119
 
 pub fn build_mask_texture_array() -> Image {
     let mut raw_data = Vec::with_capacity(

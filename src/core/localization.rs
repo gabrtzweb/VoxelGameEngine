@@ -169,7 +169,7 @@ pub trait LocalizedVoxel: Copy {
 }
 
 impl Localization {
-    /// Translates a voxel block label (`"block.<id>"`), falling back to `voxel.fallback_label()`.
+    /// Translates a voxel block label (`"block.<id>"`), falling back to `voxel.block_id()`.
     #[inline]
     pub fn t_block<V: LocalizedVoxel>(&self, voxel: V) -> &str {
         const PREFIX: &[u8] = b"block.";
@@ -185,7 +185,7 @@ impl Localization {
                 } else if let Some(val) = self.fallback.get(key) {
                     return val.as_str();
                 }
-                return voxel.fallback_label();
+                return voxel.block_id();
             }
         }
         let key = format!("block.{}", voxel.block_id());
@@ -194,7 +194,7 @@ impl Localization {
         } else if let Some(val) = self.fallback.get(&key) {
             val.as_str()
         } else {
-            voxel.fallback_label()
+            voxel.block_id()
         }
     }
 }

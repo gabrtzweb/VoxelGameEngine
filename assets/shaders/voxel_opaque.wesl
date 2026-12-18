@@ -122,6 +122,16 @@ fn safe_tile_uv(raw_uv: vec2<f32>) -> vec2<f32> {
     return clamp(frac, vec2<f32>(0.0005), vec2<f32>(0.9995));
 }
 
+// Synchronized with voxel_transparent.wesl surface_wave_offset so floating pads ride the water surface cleanly
+fn calculate_water_bob(pos_xz: vec2<f32>, time: f32) -> f32 {
+    let wave_time = time * 5.5;
+    let p = pos_xz * 13.0;
+    var wave = sin(wave_time * 0.72 - p.y * 0.135 + p.x * 0.065);
+    wave += sin(wave_time * 0.48 - p.y * 0.095 + p.x * 0.052);
+    wave *= 0.1;
+    return wave * 0.125 - 0.05;
+}
+
 @vertex
 fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     var out: VertexOutput;
@@ -203,6 +213,9 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
             out.world_position.x += (wind_dir.x * leaf_wave + leaf_flutter);
             out.world_position.z += (wind_dir.y * leaf_wave - leaf_flutter);
             out.world_position.y += sin(time * 1.9 + pos.x + pos.z) * 0.010 * wind_intensity;
+        } else if (anim_type > 7.5 && anim_type < 8.5) {
+            // Type 8: Floating aquatic pads & roots bobbing with water surface wave
+            out.world_position.y += calculate_water_bob(pos.xz, time);
         }
     }
 
@@ -416,7 +429,8 @@ fn fragment(
     // Dynamic item / held-block tag: vertex_output.color.a > 6.5 (7.0 = normal/tinted, 7.6 = painted).
     // Held blocks and dynamic 3D item drops rotate freely in space, so they must not use world-space
     // normal orientation checks, world-space coated noise projection, or screen-space texel snapping.
-    let is_item_entity = vertex_output.color.a > 6.5;
+    let is_item_entity = (vertex_output.color.a > 6.5) && (vertex_output.color.a < 7.85);
+    let is_floating_pad = (vertex_output.color.a > 7.5) && (vertex_output.color.a < 8.5);
 
     // Cross-billboard / fixture cutout model detection:
     // 1) Explicit vertex anim/model tag: 5.0 (flora) or 6.0 (rigid cross/speleothem/crystal)
@@ -521,7 +535,7 @@ fn fragment(
     // Snaps world position to 16x16 texel centers along screen derivative tangents on solid block faces.
     // Cross meshes and dynamic item meshes are exempted so non-orthogonal screen derivatives don't flicker surface lighting.
     let pixelated_shadows_enabled = voxel_params.z > 0.5;
-    if (pixelated_shadows_enabled && !is_cross_mesh && !is_item_entity) {
+    if (pixelated_shadows_enabled && !is_cross_mesh && !is_floating_pad && !is_item_entity) {
         let normal = normalize(vertex_output.world_normal);
         let abs_n = abs(normal);
         var planar_coord: vec2<f32>;
@@ -540,11 +554,18 @@ fn fragment(
         );
     }
 
+    let is_wall_decal = (vertex_output.color.a > 2.2) && (vertex_output.color.a < 2.6);
+    if (is_wall_decal && !is_horizontal) {
+        let decal_n = normalize(mix(norm, vec3<f32>(0.0, 1.0, 0.0), 0.65));
+        pbr_input.world_normal = decal_n;
+        pbr_input.N = decal_n;
+        pbr_input.world_position += vec4<f32>(norm * 0.12, 0.0);
+    }
+
     if (is_cross_mesh) {
-        // Lift the shadow-sampling position above double-tall cross-mesh canopies so intersecting 'X'
-        // planes never self-shadow (eliminating animated shadow-acne stripes), while still casting
-        // crisp alpha-cutout shadows onto the ground and receiving shadows from trees, cliffs, and caves.
-        pbr_input.world_position.y += 2.15;
+        // Nudge shadow sampling along sun direction so cross-mesh foliage never self-shadows
+        // and hanging ceiling plants do not sample upward into their solid ceiling support block.
+        pbr_input.world_position += vec4<f32>(normalize(sun_dir_and_factor.xyz) * 0.45, 0.0);
 
         if (vertex_output.color.a > 5.5 && vertex_output.color.a < 6.5) {
             // Rigid fixtures / speleothems / crystals: use a horizontal viewer-facing normal

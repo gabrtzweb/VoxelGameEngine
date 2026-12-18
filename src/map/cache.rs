@@ -138,6 +138,15 @@ pub fn generate_lod_map_chunk(
     col: IVec2,
     generator: &crate::generation::TerrainGenerator,
 ) -> MapChunk {
+    if generator.block_lab_mode
+        && (col.x < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN
+            || col.x > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX
+            || col.y < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN
+            || col.y > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX)
+    {
+        return MapChunk::default();
+    }
+
     let mut map_chunk = MapChunk::default();
     let chunk_size = CHUNK_SIZE as i32;
     let chunk_origin_x = col.x * chunk_size;
@@ -186,6 +195,10 @@ pub fn generate_lod_map_chunk(
             map_chunk.set(lx0, lz0 + 1, pixel);
             map_chunk.set(lx0 + 1, lz0 + 1, pixel);
         }
+    }
+
+    if generator.block_lab_mode {
+        return map_chunk;
     }
 
     // 2. Stamp procedural tree canopies onto the LOD map tile (with 4-block overhang margin)

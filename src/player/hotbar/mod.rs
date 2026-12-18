@@ -47,19 +47,9 @@ pub struct Hotbar {
 
 impl Default for Hotbar {
     fn default() -> Self {
-        let mut slots = [None; HOTBAR_SLOT_COUNT];
-        let mut counts = [0u16; HOTBAR_SLOT_COUNT];
-        slots[0] = Some(Voxel::ToolFlintPickaxe);
-        counts[0] = 1;
-        slots[1] = Some(Voxel::ToolFlintAxe);
-        counts[1] = 1;
-        slots[2] = Some(Voxel::ToolFlintShovel);
-        counts[2] = 1;
-        slots[HOTBAR_SLOT_COUNT - 1] = Some(Voxel::EmitTorchFire);
-        counts[HOTBAR_SLOT_COUNT - 1] = 8;
         Self {
-            slots,
-            counts,
+            slots: [None; HOTBAR_SLOT_COUNT],
+            counts: [0u16; HOTBAR_SLOT_COUNT],
             active_slot: 0,
         }
     }

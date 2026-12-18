@@ -176,12 +176,12 @@ where
                     Some(Voxel::YewLeaves),
                     false,
                 ),
-                TreeArchetype::Charred => (5.0, 0.0, 0.0, Voxel::TreeCharredBark, None, false),
+                TreeArchetype::Charred => (5.0, 0.0, 0.0, Voxel::CharredWood, None, false),
                 TreeArchetype::GiantMushroom(cap) => {
                     if ((h >> 22) % 10) >= 3 {
                         continue;
                     }
-                    (6.0, 2.8, 2.4, Voxel::FungiStem, Some(cap), false)
+                    (6.0, 2.8, 2.4, Voxel::MushroomStem, Some(cap), false)
                 }
             };
 

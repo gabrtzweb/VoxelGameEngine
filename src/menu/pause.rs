@@ -859,7 +859,22 @@ fn handle_pause_menu_buttons(
                     next_state.set(MenuState::None);
                 }
                 PauseMenuAction::SaveWorld => {
-                    info!("Save World placeholder triggered.");
+                    if let (Some(world), Some(terrain_gen)) =
+                        (world_query.as_deref(), terrain_generator_query.as_deref())
+                        && terrain_gen.block_lab_mode
+                    {
+                        match crate::generation::generator::chunk_fill::save_display_world_layout(
+                            world,
+                            terrain_gen,
+                        ) {
+                            Ok(count) => info!(
+                                "Saved Display World layout ({count} blocks) to assets/worlds/display_world.dworld"
+                            ),
+                            Err(err) => error!("Failed to save Display World layout: {err}"),
+                        }
+                    } else {
+                        info!("Save World placeholder triggered.");
+                    }
                 }
                 PauseMenuAction::Settings => {
                     *pause_submenu = PauseSubmenu::None;

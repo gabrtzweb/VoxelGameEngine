@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use super::super::push_quad_face_uvs;
 use super::flora_crops::mesh_cross_billboard;
 use crate::{
-    meshing::{greedy::MeshBuffers, textures::FaceTextureInfo},
+    meshing::{greedy::MeshBuffers, textures::VoxelTextureRegistry},
     world::{BlockShape, Voxel, VoxelAccess},
 };
 
@@ -234,8 +234,11 @@ pub(super) fn push_pebble_element(
         );
     }
 }
+#[allow(clippy::too_many_arguments)]
 pub fn mesh_flat_pad(
     buffers: &mut MeshBuffers,
+    world_voxel: IVec3,
+    on_water: bool,
     fx: f32,
     fy: f32,
     fz: f32,
@@ -244,7 +247,7 @@ pub fn mesh_flat_pad(
     texture_layer: u16,
     frame_count: f32,
     tint_color: [f32; 4],
-    stem_info: Option<FaceTextureInfo>,
+    textures: &VoxelTextureRegistry,
 ) {
     if voxel == Voxel::VegeLeafLitter {
         // Segmented Leaf Litter with slight 3D leaf-bed thickness:
@@ -389,14 +392,21 @@ pub fn mesh_flat_pad(
         return;
     }
 
+    let stem_info = textures.flower_carpet_stem;
     let is_petals = voxel.is_petal_carpet();
-    let y = if voxel == Voxel::FlowerClover {
-        fy + 3.0 / 16.0
+    let y = if on_water {
+        // Seated strictly above the animated water surface (water = fy - 0.10 + surface_wave_offset;
+        // anim_type = 8 applies the identical surface_wave_offset in both opaque & prepass shaders).
+        fy - 0.10 + 0.022
     } else if is_petals {
         fy + 2.5 / 16.0
     } else {
         fy + 0.02
     };
+    let mut pad_tint = tint_color;
+    if on_water {
+        pad_tint[3] = 8.0;
+    }
 
     // If petal/clover carpet, render supporting vertical stem underneath connecting ground to pad
     if is_petals && let Some(stem) = stem_info {
@@ -465,7 +475,7 @@ pub fn mesh_flat_pad(
         [0.0, 1.0, 0.0],
         texture_layer,
         frame_count,
-        tint_color,
+        pad_tint,
         uv_top,
     );
     // Bottom face
@@ -480,9 +490,216 @@ pub fn mesh_flat_pad(
         [0.0, -1.0, 0.0],
         texture_layer,
         frame_count,
-        tint_color,
+        pad_tint,
         uv_bot,
     );
+
+    // Submerged hanging roots & Excalibur 3D Lotus flower using native 16x16 sliced quadrants
+    if voxel == Voxel::LilyPad {
+        let underwater_flag = if frame_count.abs() >= 2048.0 {
+            4096.0
+        } else {
+            0.0
+        };
+        let root_fc = 1.0 + underwater_flag;
+        let pad_anim = if on_water { 8.0 } else { 6.0 };
+        let root_tint = [1.0, 1.0, 1.0, pad_anim];
+        let uv_full = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+
+        if let (Some(root_l), Some(root_r)) =
+            (textures.lily_pad_roots[0], textures.lily_pad_roots[1])
+        {
+            let y_top = y + 0.004;
+            let y_bot = y - 0.96;
+            let pad = 0.08;
+            let diag_a = (
+                [fx + pad, y_bot, fz + pad],
+                [fx + pad, y_top, fz + pad],
+                [fx + 1.0 - pad, y_top, fz + 1.0 - pad],
+                [fx + 1.0 - pad, y_bot, fz + 1.0 - pad],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [diag_a.0, diag_a.1, diag_a.2, diag_a.3],
+                [0.707, 0.0, -0.707],
+                root_l,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [diag_a.3, diag_a.2, diag_a.1, diag_a.0],
+                [-0.707, 0.0, 0.707],
+                root_l,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+
+            let diag_b = (
+                [fx + 1.0 - pad, y_bot, fz + pad],
+                [fx + 1.0 - pad, y_top, fz + pad],
+                [fx + pad, y_top, fz + 1.0 - pad],
+                [fx + pad, y_bot, fz + 1.0 - pad],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [diag_b.0, diag_b.1, diag_b.2, diag_b.3],
+                [0.707, 0.0, 0.707],
+                root_r,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [diag_b.3, diag_b.2, diag_b.1, diag_b.0],
+                [-0.707, 0.0, -0.707],
+                root_r,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+        }
+
+        // Excalibur Lotus Flower (open blossom or closed bud depending on world coordinate hash)
+        let hash = (world_voxel.x.wrapping_mul(31) ^ world_voxel.z.wrapping_mul(17)) & 3;
+        let lotus_layer = if hash == 0 {
+            textures.lily_pad_lotus[1]
+        } else if hash == 1 {
+            textures.lily_pad_lotus[0]
+        } else {
+            None
+        };
+        if let Some(flower_layer) = lotus_layer {
+            let fl_fc = 1.0;
+            let fl_tint = [1.0, 1.0, 1.0, pad_anim];
+            let fl_pad = 0.06;
+            let fl_top = y + 0.88;
+            let f_a = (
+                [fx + fl_pad, y, fz + fl_pad],
+                [fx + fl_pad, fl_top, fz + fl_pad],
+                [fx + 1.0 - fl_pad, fl_top, fz + 1.0 - fl_pad],
+                [fx + 1.0 - fl_pad, y, fz + 1.0 - fl_pad],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [f_a.0, f_a.1, f_a.2, f_a.3],
+                [0.707, 0.0, -0.707],
+                flower_layer,
+                fl_fc,
+                fl_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [f_a.3, f_a.2, f_a.1, f_a.0],
+                [-0.707, 0.0, 0.707],
+                flower_layer,
+                fl_fc,
+                fl_tint,
+                uv_full,
+            );
+            let f_b = (
+                [fx + 1.0 - fl_pad, y, fz + fl_pad],
+                [fx + 1.0 - fl_pad, fl_top, fz + fl_pad],
+                [fx + fl_pad, fl_top, fz + 1.0 - fl_pad],
+                [fx + fl_pad, y, fz + 1.0 - fl_pad],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [f_b.0, f_b.1, f_b.2, f_b.3],
+                [0.707, 0.0, 0.707],
+                flower_layer,
+                fl_fc,
+                fl_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [f_b.3, f_b.2, f_b.1, f_b.0],
+                [-0.707, 0.0, -0.707],
+                flower_layer,
+                fl_fc,
+                fl_tint,
+                uv_full,
+            );
+        }
+    } else if voxel == Voxel::Duckweed
+        && let (Some(dw_l), Some(dw_r)) =
+            (textures.duckweed_roots[0], textures.duckweed_roots[1])
+    {
+        let underwater_flag = if frame_count.abs() >= 2048.0 {
+            4096.0
+        } else {
+            0.0
+        };
+        let root_fc = 1.0 + underwater_flag;
+        let root_tint = [1.0, 1.0, 1.0, if on_water { 8.0 } else { 6.0 }];
+        let uv_full = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let y_top = y + 0.002;
+        let y_bot = y - 0.85;
+        for (idx, (cx, cz, layer)) in [
+            (0.32f32, 0.34f32, dw_l),
+            (0.68, 0.36, dw_r),
+            (0.50, 0.68, dw_l),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = 0.24f32;
+            let rot = if idx & 1 == 0 { r } else { -r };
+            let a = (
+                [fx + cx - r, y_bot, fz + cz - rot],
+                [fx + cx - r, y_top, fz + cz - rot],
+                [fx + cx + r, y_top, fz + cz + rot],
+                [fx + cx + r, y_bot, fz + cz + rot],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [a.0, a.1, a.2, a.3],
+                [0.707, 0.0, -0.707],
+                layer,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [a.3, a.2, a.1, a.0],
+                [-0.707, 0.0, 0.707],
+                layer,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+            let b = (
+                [fx + cx + rot, y_bot, fz + cz - r],
+                [fx + cx + rot, y_top, fz + cz - r],
+                [fx + cx - rot, y_top, fz + cz + r],
+                [fx + cx - rot, y_bot, fz + cz + r],
+            );
+            push_quad_face_uvs(
+                buffers,
+                [b.0, b.1, b.2, b.3],
+                [0.707, 0.0, 0.707],
+                layer,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [b.3, b.2, b.1, b.0],
+                [-0.707, 0.0, -0.707],
+                layer,
+                root_fc,
+                root_tint,
+                uv_full,
+            );
+        }
+    }
 }
 
 pub fn mesh_wall_decal(

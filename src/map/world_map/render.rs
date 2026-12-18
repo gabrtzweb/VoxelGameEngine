@@ -115,9 +115,15 @@ pub(super) fn sync_world_map_terrain(
     let lab_map = terrain_generator.as_deref().map(|g| &g.laboratory_map);
     let lab_bounds = lab_map.map(|l| l.half_extents());
     let preload_spec: Option<(u64, f32, f32)> = if preload_enabled {
-        lab_map.map(|lab| {
-            let (ww, wh) = lab.world_dimensions();
-            (lab.fingerprint(), ww, wh)
+        terrain_generator.as_deref().map(|g| {
+            let (ww, wh) = g.laboratory_map.world_dimensions();
+            let fp = g.laboratory_map.fingerprint()
+                ^ if g.block_lab_mode {
+                    0xB10C_41AB_0000_0001
+                } else {
+                    0
+                };
+            (fp, ww, wh)
         })
     } else {
         None
@@ -571,10 +577,14 @@ pub(super) fn update_world_map_ui(
                                         |l| l.t(key).to_string(),
                                     )
                                 };
-                                let biome = g
-                                    .laboratory_map
-                                    .sample_biome(cursor_world_x, cursor_world_z);
-                                format!("\n{}", tr(biome.translation_key(), biome.name()))
+                                if g.block_lab_mode {
+                                    "\nDisplay World".to_string()
+                                } else {
+                                    let biome = g
+                                        .laboratory_map
+                                        .sample_biome(cursor_world_x, cursor_world_z);
+                                    format!("\n{}", tr(biome.translation_key(), biome.name()))
+                                }
                             })
                             .unwrap_or_default();
 
@@ -655,6 +665,9 @@ pub(super) fn build_procedural_overlay_grid(
 ) -> Vec<[u8; 3]> {
     let lab = &generator.laboratory_map;
     let total = gw * gh;
+    if generator.block_lab_mode {
+        return vec![[242u8, 238, 222]; total];
+    }
     let mut rgb_out = vec![[34u8, 86, 146]; total];
 
     for gy in 0..gh {

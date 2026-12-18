@@ -118,9 +118,9 @@ pub(super) fn select_tree_for_column(
         BiomeType::VerdantWoods => {
             if (h >> 18).is_multiple_of(20) {
                 let cap = if (h >> 12).is_multiple_of(2) {
-                    Voxel::FungiAmanitaCap
+                    Voxel::MushroomAmanitaCap
                 } else {
-                    Voxel::FungiPorciniCap
+                    Voxel::MushroomPorciniCap
                 };
                 return Some((0.64, TreeArchetype::GiantMushroom(cap)));
             }
@@ -139,8 +139,8 @@ pub(super) fn select_tree_for_column(
         BiomeType::AutumnForest => {
             if (h >> 18).is_multiple_of(18) {
                 let cap = match (h >> 12) % 3 {
-                    0 | 2 => Voxel::FungiAmanitaCap,
-                    _ => Voxel::FungiPorciniCap,
+                    0 | 2 => Voxel::MushroomAmanitaCap,
+                    _ => Voxel::MushroomPorciniCap,
                 };
                 return Some((0.68, TreeArchetype::GiantMushroom(cap)));
             }
@@ -159,9 +159,9 @@ pub(super) fn select_tree_for_column(
         BiomeType::MistyWoods => {
             if (h >> 18).is_multiple_of(22) {
                 let cap = if (h >> 12).is_multiple_of(3) {
-                    Voxel::FungiAmanitaCap
+                    Voxel::MushroomAmanitaCap
                 } else {
-                    Voxel::FungiPorciniCap
+                    Voxel::MushroomPorciniCap
                 };
                 return Some((0.86, TreeArchetype::GiantMushroom(cap)));
             }
@@ -184,8 +184,8 @@ pub(super) fn select_tree_for_column(
         BiomeType::Taiga | BiomeType::Glacier => {
             if col.biome == BiomeType::Taiga && (h >> 18).is_multiple_of(20) {
                 let cap = match (h >> 12) % 3 {
-                    0 | 2 => Voxel::FungiAmanitaCap,
-                    _ => Voxel::FungiPorciniCap,
+                    0 | 2 => Voxel::MushroomAmanitaCap,
+                    _ => Voxel::MushroomPorciniCap,
                 };
                 return Some((0.72, TreeArchetype::GiantMushroom(cap)));
             }
@@ -211,9 +211,9 @@ pub(super) fn select_tree_for_column(
         BiomeType::Rainforest | BiomeType::BambooGrove => {
             if (h >> 18).is_multiple_of(16) {
                 let cap = if (h >> 12).is_multiple_of(3) {
-                    Voxel::FungiAmanitaCap
+                    Voxel::MushroomAmanitaCap
                 } else {
-                    Voxel::FungiPorciniCap
+                    Voxel::MushroomPorciniCap
                 };
                 return Some((0.82, TreeArchetype::GiantMushroom(cap)));
             }
@@ -232,9 +232,9 @@ pub(super) fn select_tree_for_column(
         BiomeType::MangroveSwamp => {
             if (h >> 18).is_multiple_of(14) && col.water_level.is_none() {
                 let cap = if (h >> 12).is_multiple_of(2) {
-                    Voxel::FungiPorciniCap
+                    Voxel::MushroomPorciniCap
                 } else {
-                    Voxel::FungiAmanitaCap
+                    Voxel::MushroomAmanitaCap
                 };
                 return Some((0.66, TreeArchetype::GiantMushroom(cap)));
             }
@@ -243,9 +243,9 @@ pub(super) fn select_tree_for_column(
         BiomeType::WillowMarsh | BiomeType::Mudflats => {
             if (h >> 18).is_multiple_of(12) && col.water_level.is_none() {
                 let cap = if (h >> 12).is_multiple_of(3) {
-                    Voxel::FungiAmanitaCap
+                    Voxel::MushroomAmanitaCap
                 } else {
-                    Voxel::FungiPorciniCap
+                    Voxel::MushroomPorciniCap
                 };
                 return Some((0.60, TreeArchetype::GiantMushroom(cap)));
             }
@@ -547,7 +547,7 @@ pub(super) fn archetype_bark(archetype: TreeArchetype) -> Voxel {
         TreeArchetype::Willow => Voxel::WillowWood,
         TreeArchetype::Mangrove => Voxel::MangroveWood,
         TreeArchetype::Yew => Voxel::YewWood,
-        TreeArchetype::Charred => Voxel::TreeCharredBark,
-        TreeArchetype::GiantMushroom(_) => Voxel::FungiStem,
+        TreeArchetype::Charred => Voxel::CharredWood,
+        TreeArchetype::GiantMushroom(_) => Voxel::MushroomStem,
     }
 }

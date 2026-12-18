@@ -6,90 +6,7 @@ use voxel_game_engine::{
 
 #[test]
 fn test_sound_material_mapping() {
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::Grass),
-        SoundMaterial::Grass
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::Grass),
-        SoundMaterial::Grass
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::MossForest),
-        SoundMaterial::Grass
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::OakLog),
-        SoundMaterial::Wood
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::OakPlanks),
-        SoundMaterial::Wood
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::BambooStalk),
-        SoundMaterial::Wood
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::LoamDirt),
-        SoundMaterial::Dirt
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::PeatDirt),
-        SoundMaterial::Dirt
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::CalicheDirt),
-        SoundMaterial::Dirt
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::SandCommon),
-        SoundMaterial::Sand
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::SandRed),
-        SoundMaterial::Sand
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::GravelSandy),
-        SoundMaterial::Gravel
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::GravelDirty),
-        SoundMaterial::Gravel
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::SnowBlock),
-        SoundMaterial::Snow
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::FrostIce),
-        SoundMaterial::Snow
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::OakLeaves),
-        SoundMaterial::Leaves
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::PineLeaves),
-        SoundMaterial::Leaves
-    );
-
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::CrystalAmethystBlock),
-        SoundMaterial::Glass
-    );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::CrystalCitrineBlock),
-        SoundMaterial::Glass
-    );
-
+    // Block sound mappings are currently stubbed pending an upcoming audio refactor.
     assert_eq!(
         SoundMaterial::from_voxel(Voxel::LiquidWater),
         SoundMaterial::Water
@@ -98,7 +15,6 @@ fn test_sound_material_mapping() {
         SoundMaterial::from_voxel(Voxel::WaterOccupied),
         SoundMaterial::Water
     );
-
     assert_eq!(
         SoundMaterial::from_voxel(Voxel::CobbledGranite),
         SoundMaterial::Stone

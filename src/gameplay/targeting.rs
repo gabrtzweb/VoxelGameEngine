@@ -85,7 +85,12 @@ fn update_current_target(
     let hits_fluid = hotbar
         .as_ref()
         .and_then(|h| h.slots.get(h.active_slot).copied().flatten())
-        .is_some_and(|v| v == Voxel::VegeLilyPad || v.is_empty_bucket());
+        .is_some_and(|v| {
+            matches!(
+                v,
+                Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+            ) || v.is_empty_bucket()
+        });
     let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);
     let ignore_fluids = camera_in_fluid || !hits_fluid;
 

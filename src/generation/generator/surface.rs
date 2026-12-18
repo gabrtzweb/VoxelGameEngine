@@ -42,6 +42,9 @@ impl TerrainGenerator {
         world_z: i32,
         column: TerrainColumn,
     ) -> (i32, Voxel) {
+        if self.block_lab_mode {
+            return (13, Voxel::NullBlockPrototypeBlack);
+        }
         let base_mat = self.surface_material_at(world_x, column.terrain_height, world_z, column);
 
         if column.water_level.is_some()
@@ -185,22 +188,22 @@ impl TerrainGenerator {
                     return Voxel::GeothermalVent;
                 }
                 if sp.is_acid && dither_noise < -0.10 {
-                    return Voxel::OreSulfurRaw;
+                    return Voxel::OreSulfur;
                 }
                 return if nd < 0.72 {
-                    Voxel::WhiteGeyserite
+                    Voxel::GeyseriteWhite
                 } else {
-                    Voxel::Geyserite
+                    Voxel::GeyseriteYellow
                 };
             }
             if nd < 1.18 {
-                return Voxel::WhiteGeyserite;
+                return Voxel::GeyseriteWhite;
             }
             if nd < 1.50 {
-                return Voxel::Geyserite;
+                return Voxel::GeyseriteYellow;
             }
             if nd < 1.92 {
-                return Voxel::RedGeyserite;
+                return Voxel::GeyseriteRed;
             }
             let crust_n = crate::core::noise::gradient_noise_2d(
                 world_x as f32 * 0.075,
@@ -212,13 +215,13 @@ impl TerrainGenerator {
             } else if crust_n > 0.14 {
                 Voxel::CalicheDirt
             } else if crust_n > -0.10 {
-                Voxel::WhiteGeyserite
+                Voxel::GeyseriteWhite
             } else if crust_n > -0.35 {
-                Voxel::Geyserite
+                Voxel::GeyseriteYellow
             } else if dither_noise < -0.35 {
                 Voxel::Basalt
             } else {
-                Voxel::RedGeyserite
+                Voxel::GeyseriteRed
             };
         }
 
@@ -280,7 +283,7 @@ impl TerrainGenerator {
                     if dither_noise > 0.15 {
                         Voxel::GravelDirty
                     } else if dither_noise > -0.20 {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     } else {
                         Voxel::GravelSandy
                     }
@@ -288,7 +291,7 @@ impl TerrainGenerator {
                     if dither_noise > 0.10 {
                         Voxel::Mud
                     } else {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     }
                 } else if matches!(
                     column.biome,
@@ -297,7 +300,7 @@ impl TerrainGenerator {
                     if dither_noise > 0.10 {
                         Voxel::SandRed
                     } else {
-                        Voxel::ClayRed
+                        Voxel::ClayReddish
                     }
                 } else {
                     if dither_noise > 0.20 {
@@ -305,7 +308,7 @@ impl TerrainGenerator {
                     } else if dither_noise > -0.20 {
                         Voxel::GravelSandy
                     } else {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     }
                 };
             }
@@ -315,7 +318,7 @@ impl TerrainGenerator {
                 let lake_depth = column.water_level.map(|wl| wl - world_y).unwrap_or(0);
                 return if lake_depth >= 3 {
                     if dither_noise > 0.15 {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     } else {
                         Voxel::Mud
                     }
@@ -325,7 +328,7 @@ impl TerrainGenerator {
                     } else if dither_noise > -0.20 {
                         Voxel::GravelSandy
                     } else {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     }
                 } else {
                     if dither_noise > 0.15 {
@@ -362,7 +365,7 @@ impl TerrainGenerator {
                         }
                     } else if seabed_macro > -0.18 {
                         if seabed_pocket > 0.24 {
-                            Voxel::ClayBlue
+                            Voxel::ClayBluish
                         } else if seabed_pocket < -0.25 {
                             Voxel::GravelDirty
                         } else {
@@ -383,7 +386,7 @@ impl TerrainGenerator {
                         }
                     } else if seabed_macro > -0.05 {
                         if seabed_pocket > 0.25 {
-                            Voxel::ClayBlue
+                            Voxel::ClayBluish
                         } else if seabed_pocket < -0.25 {
                             Voxel::Mud
                         } else {
@@ -402,7 +405,7 @@ impl TerrainGenerator {
                         if seabed_pocket > 0.10 {
                             Voxel::SandWhite
                         } else {
-                            Voxel::ClayRed
+                            Voxel::ClayReddish
                         }
                     } else if seabed_macro > -0.15 {
                         if seabed_pocket > 0.22 {
@@ -424,7 +427,7 @@ impl TerrainGenerator {
                 | BiomeType::MistyWoods
                 | BiomeType::Mudflats => {
                     if seabed_pocket > 0.25 {
-                        Voxel::ClayBlue
+                        Voxel::ClayBluish
                     } else {
                         Voxel::Mud
                     }
@@ -435,7 +438,7 @@ impl TerrainGenerator {
                         if seabed_macro > 0.15 {
                             Voxel::GravelSandy
                         } else if seabed_pocket > 0.15 {
-                            Voxel::ClayBlue
+                            Voxel::ClayBluish
                         } else {
                             Voxel::GravelDirty
                         }
@@ -445,7 +448,7 @@ impl TerrainGenerator {
                         if seabed_pocket > 0.20 {
                             Voxel::GravelSandy
                         } else if seabed_pocket < -0.20 {
-                            Voxel::ClayBlue
+                            Voxel::ClayBluish
                         } else {
                             Voxel::SandDune
                         }
@@ -580,7 +583,7 @@ impl TerrainGenerator {
                 if world_y as f32 >= snowline + 8.0 && slope_noise > 0.35 {
                     return column.biome.config().primary_stone;
                 }
-                return Voxel::SnowBlock;
+                return Voxel::Snow;
             } else if world_y as f32 >= snowline - 10.0 {
                 // Organic Alpine Transition Zone: gradual snow patches and snow-dusted rock outcrops
                 let trans_t = (world_y as f32 - (snowline - 10.0)) / 10.0;
@@ -591,7 +594,7 @@ impl TerrainGenerator {
                 );
                 let snow_threshold = 0.65 - trans_t * 0.50;
                 if trans_noise > snow_threshold {
-                    return Voxel::SnowBlock;
+                    return Voxel::Snow;
                 }
             }
         }
@@ -615,7 +618,7 @@ impl TerrainGenerator {
                     self.seed.wrapping_add(0x4D1F_3311),
                 ) + dither_noise * 0.22;
                 return if patch > 0.42 {
-                    Voxel::ClayBlue
+                    Voxel::ClayBluish
                 } else if patch > 0.14 {
                     Voxel::PeatDirt
                 } else {
@@ -906,12 +909,11 @@ impl TerrainGenerator {
                     | Voxel::SandWhite
                     | Voxel::GravelSandy
                     | Voxel::GravelDirty
-                    | Voxel::GravelSnowy
                     | Voxel::Mud
-                    | Voxel::WhiteGeyserite
-                    | Voxel::Geyserite
-                    | Voxel::RedGeyserite
-                    | Voxel::SnowBlock
+                    | Voxel::GeyseriteWhite
+                    | Voxel::GeyseriteYellow
+                    | Voxel::GeyseriteRed
+                    | Voxel::Snow
                     | Voxel::FrostIce
                     | Voxel::FrostIcePacked
             ) {

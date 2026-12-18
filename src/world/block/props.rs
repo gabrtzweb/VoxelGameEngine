@@ -82,49 +82,61 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_carpet()
         && !v.is_wall_decal_const()
         && !v.is_stick_pile()
-        && !is_occupied)
+        && !v.is_coral_fan_const()
+        && !is_occupied
+        && !v.is_inventory_only_item())
         || v.is_crystal_cluster_const()
         || v.is_rubble_const()
-        || matches!(v, Voxel::VegeLilyPad);
+        || matches!(v, Voxel::LilyPad | Voxel::VictoriaAmazonica);
     if is_collidable {
         flags |= FLAG_COLLIDABLE;
     }
 
-    const ROCKS_START: u16 = Voxel::Andesite as u16;
-    const ROCKS_END: u16 = Voxel::MarblePebble as u16;
-    const ORES_START: u16 = Voxel::GemDiamondRough as u16;
-    const ORES_END: u16 = Voxel::OreUraniumRaw as u16;
-    let is_solid_opaque = (matches!(id, ROCKS_START..=ROCKS_END | ORES_START..=ORES_END)
+    let is_solid_opaque = !is_empty
+        && !is_fluid
+        && (flags & FLAG_LEAVES) == 0
+        && (flags & FLAG_TRANSPARENT) == 0
+        && !is_torch
+        && (flags & FLAG_CROSS_BILLBOARD) == 0
         && !v.is_pebble_const()
-        && !v.is_rubble_const())
-        || (!is_empty
-            && !is_fluid
-            && (flags & FLAG_LEAVES) == 0
-            && (flags & FLAG_TRANSPARENT) == 0
-            && !is_torch
-            && (flags & FLAG_CROSS_BILLBOARD) == 0
-            && !v.is_pebble_const()
-            && !v.is_rubble_const()
-            && !v.is_speleothem_const()
-            && !v.is_stick_pile()
-            && !v.is_cocoa_pod()
-            && !v.is_hanging_coconut()
-            && !v.is_campfire()
-            && !v.is_carpet()
-            && !v.is_flat_pad_const()
-            && !v.is_wall_decal_const()
-            && !v.is_mushroom_const()
-            && !matches!(
-                v,
-                Voxel::BambooStalk
-                    | Voxel::BambooLeaves
-                    | Voxel::VegeCactus
-                    | Voxel::FlowerPot
-                    | Voxel::Globe
-                    | Voxel::Candle
-                    | Voxel::CandleLit
-            )
-            && !is_occupied);
+        && !v.is_rubble_const()
+        && !v.is_speleothem_const()
+        && !v.is_stick_pile()
+        && !v.is_cocoa_pod()
+        && !v.is_hanging_coconut()
+        && !v.is_campfire()
+        && !v.is_carpet()
+        && !v.is_flat_pad_const()
+        && !v.is_wall_decal_const()
+        && !v.is_mushroom_const()
+        && !v.is_bamboo_const()
+        && !v.is_coral_fan_const()
+        && !v.is_inventory_only_item()
+        && !matches!(
+            v,
+            Voxel::WildCactus
+                | Voxel::FlowerPot
+                | Voxel::CeramicPot
+                | Voxel::DecoBucketCeramic
+                | Voxel::DecoBucketIron
+                | Voxel::DecoBucketWood
+                | Voxel::Globe
+                | Voxel::Candle
+                | Voxel::CandleLit
+                | Voxel::CandleHolder
+                | Voxel::BirdNest
+                | Voxel::HayNest
+                | Voxel::Barrel
+                | Voxel::Tnt
+                | Voxel::CrateEmpty
+                | Voxel::CrateBeetroot
+                | Voxel::CrateCabbage
+                | Voxel::CrateCarrot
+                | Voxel::CrateOnion
+                | Voxel::CratePotato
+                | Voxel::CrateTomato
+        )
+        && !is_occupied;
 
     if is_solid_opaque {
         flags |= FLAG_SOLID_OPAQUE;
@@ -183,11 +195,12 @@ impl Voxel {
     pub const fn is_torch_const(self) -> bool {
         matches!(
             self,
-            Self::EmitTorchBlue
-                | Self::EmitTorchFire
-                | Self::EmitTorchGreen
-                | Self::EmitTorchRed
-                | Self::EmitTorchWarm
+            Self::TorchBlue
+                | Self::TorchCold
+                | Self::TorchFire
+                | Self::TorchGreen
+                | Self::TorchRed
+                | Self::TorchWarm
         )
     }
 
@@ -198,9 +211,9 @@ impl Voxel {
             Self::AndesitePebble
                 | Self::ArgillitePebble
                 | Self::BasaltPebble
-                | Self::FlintstonePebble
                 | Self::GabbroPebble
                 | Self::GranitePebble
+                | Self::KarstPebble
                 | Self::LimestonePebble
                 | Self::MarblePebble
         )
@@ -208,45 +221,45 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_speleothem_const(self) -> bool {
-        matches!(
-            self,
-            Self::SpeleothemBlueIce
-                | Self::SpeleothemCalcite
-                | Self::SpeleothemKarst
-                | Self::ObsidianSpike
-        )
+        false
     }
 
+    #[inline(always)]
     pub const fn is_rubble_const(self) -> bool {
         matches!(
             self,
             Self::AndesiteRubble
                 | Self::ArgilliteRubble
                 | Self::BasaltRubble
-                | Self::FlintstoneRubble
                 | Self::GabbroRubble
                 | Self::GraniteRubble
+                | Self::KarstRubble
                 | Self::LimestoneRubble
                 | Self::MarbleRubble
         )
     }
 
     #[inline(always)]
+    pub const fn is_bamboo_const(self) -> bool {
+        matches!(self, Self::WildBambooStalk)
+    }
+
+    #[inline(always)]
     pub const fn is_point_light_const(self) -> bool {
         matches!(
             self,
-            Self::Magma
-                | Self::CrystalCitrineGlinted
-                | Self::GeothermalVent
-                | Self::EmitLampWarm
-                | Self::EmitLampBlue
-                | Self::EmitLampGreen
-                | Self::EmitLampRed
-                | Self::EmitTorchBlue
-                | Self::EmitTorchFire
-                | Self::EmitTorchGreen
-                | Self::EmitTorchRed
-                | Self::EmitTorchWarm
+            Self::GeothermalVent
+                | Self::LampWarm
+                | Self::LampCold
+                | Self::LampBlue
+                | Self::LampGreen
+                | Self::LampRed
+                | Self::TorchBlue
+                | Self::TorchCold
+                | Self::TorchFire
+                | Self::TorchGreen
+                | Self::TorchRed
+                | Self::TorchWarm
                 | Self::Campfire
                 | Self::CandleLit
         )
@@ -256,30 +269,23 @@ impl Voxel {
     pub const fn emission_level(self) -> u8 {
         match self {
             Self::ElementFire => 15,
-            Self::TreeCharredLogLit | Self::TreeCharredBarkLit | Self::TreeCharredPlanksLit => 6,
-
-            Self::EmitLampWarm
-            | Self::EmitLampBlue
-            | Self::EmitLampGreen
-            | Self::EmitLampRed
+            Self::LampWarm
+            | Self::LampCold
+            | Self::LampBlue
+            | Self::LampGreen
+            | Self::LampRed
             | Self::Campfire
             | Self::LiquidLava
             | Self::LiquidCoreMagma
-            | Self::LiquidMolten
-            | Self::Magma => 15,
-
-            Self::EmitTorchBlue
-            | Self::EmitTorchFire
-            | Self::EmitTorchGreen
-            | Self::EmitTorchRed
-            | Self::EmitTorchWarm => 14,
-
+            | Self::LiquidMolten => 15,
+            Self::TorchBlue
+            | Self::TorchCold
+            | Self::TorchFire
+            | Self::TorchGreen
+            | Self::TorchRed
+            | Self::TorchWarm => 14,
+            Self::CandleLit => 12,
             Self::GeothermalVent => 12,
-
-            Self::CrystalCitrineGlinted
-            | Self::CrystalAmethystGlinted
-            | Self::CrystalAquamarineGlinted => 8,
-
             _ => 0,
         }
     }
@@ -290,7 +296,6 @@ impl Voxel {
             self,
             Self::AcaciaLeaves
                 | Self::AcaciaLeavesDead
-                | Self::BambooLeaves
                 | Self::BirchLeaves
                 | Self::BirchLeavesDead
                 | Self::CherryLeaves
@@ -299,10 +304,10 @@ impl Voxel {
                 | Self::MahoganyLeavesDead
                 | Self::MangroveLeaves
                 | Self::MangroveLeavesDead
-                | Self::MapleLeavesDead
                 | Self::MapleLeavesOrange
                 | Self::MapleLeavesRed
                 | Self::MapleLeavesYellow
+                | Self::MapleLeavesDead
                 | Self::OakLeaves
                 | Self::OakLeavesDead
                 | Self::PalmLeaves
@@ -330,28 +335,28 @@ impl Voxel {
     pub const fn is_flat_pad_const(self) -> bool {
         matches!(
             self,
-            Self::VegeLilyPad | Self::FlowerClover | Self::VegeLeafLitter
+            Self::Duckweed
+                | Self::LilyPad
+                | Self::VictoriaAmazonica
+                | Self::VegeLeafLitter
         )
     }
 
     #[inline(always)]
     pub const fn is_wall_decal_const(self) -> bool {
-        matches!(
-            self,
-            Self::VegeVines | Self::VegeLichen | Self::VegeHangingMoss | Self::VegeHangingRoots
-        )
+        matches!(self, Self::VegeVines)
     }
 
     #[inline(always)]
     pub const fn is_petal_carpet(self) -> bool {
-        matches!(self, Self::FlowerClover)
+        false
     }
 
     #[inline(always)]
     pub const fn is_crystal_solid_block_const(self) -> bool {
         matches!(
             self,
-            Self::CrystalAmethystBlock | Self::CrystalAquamarineBlock | Self::CrystalCitrineBlock
+            Self::CrystalAmethystSolid | Self::CrystalAquamarineSolid | Self::CrystalCitrineSolid
         )
     }
 
@@ -393,290 +398,219 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_crop_billboard(self) -> bool {
-        const DOMESTIC_START: u16 = Voxel::CropCarrotsStage0 as u16;
-        const DOMESTIC_END: u16 = Voxel::CropPumpkinStemAttached as u16;
-        const WILD_START: u16 = Voxel::WildCarrots as u16;
-        const WILD_END: u16 = Voxel::WildSugarCaneTop as u16;
-        const AGRI_ITEM_START: u16 = Voxel::ItemWheatSeeds as u16;
-        const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
-        const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
-        const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
-        const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
-        const NEW_ITEMS_END: u16 = Voxel::EquipRingTopaz as u16;
-        const BERRY_FOOD_START: u16 = Voxel::WildSweetBerries as u16;
-        const BERRY_FOOD_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
-        (id >= DOMESTIC_START && id <= DOMESTIC_END)
-            || (id >= WILD_START && id <= WILD_END)
-            || (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
-            || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
-            || (id >= NEW_ITEMS_START && id <= NEW_ITEMS_END)
-            || (id >= BERRY_FOOD_START && id <= BERRY_FOOD_END)
-            || id == Voxel::ItemStick as u16
-            || id == Voxel::ItemCocoaBeans as u16
-            || id == Voxel::ItemCoconut as u16
+        (id >= Self::CropCocoaStage0 as u16 && id <= Self::CropWheatStage3 as u16)
+            || (id >= Self::WildSugarCaneBody as u16 && id <= Self::WildWheat as u16)
     }
 
     #[inline(always)]
     pub const fn is_crop_stage(self) -> bool {
-        const DOMESTIC_START: u16 = Voxel::CropCarrotsStage0 as u16;
-        const DOMESTIC_END: u16 = Voxel::CropPumpkinStemAttached as u16;
-        const TREE_CROP_START: u16 = Voxel::CropCocoaStage0 as u16;
-        const TREE_CROP_END: u16 = Voxel::CropCoconutStage2 as u16;
         let id = self as u16;
-        (id >= DOMESTIC_START && id <= DOMESTIC_END)
-            || (id >= TREE_CROP_START && id <= TREE_CROP_END)
+        id >= Self::CropCocoaStage0 as u16 && id <= Self::CropWheatStage3 as u16
     }
 
-    /// Returns true for inventory-only items (drops, seeds, food slices, sticks, crafting materials, tools)
-    /// that must never be placed directly as world blocks.
     #[inline(always)]
     pub const fn is_inventory_only_item(self) -> bool {
-        const AGRI_ITEM_START: u16 = Voxel::ItemWheatSeeds as u16;
-        const AGRI_ITEM_END: u16 = Voxel::ItemBoneMeal as u16;
-        const CRAFT_TOOL_START: u16 = Voxel::ItemFlintShard as u16;
-        const CRAFT_TOOL_END: u16 = Voxel::ToolFlintShovel as u16;
-        const NEW_ITEMS_START: u16 = Voxel::ToolFlintSpear as u16;
-        const NEW_ITEMS_END: u16 = Voxel::EquipRingTopaz as u16;
-        const FOOD_DRINK_START: u16 = Voxel::CraftBowl as u16;
-        const FOOD_DRINK_END: u16 = Voxel::FoodWheatDough as u16;
         let id = self as u16;
-        (id >= AGRI_ITEM_START && id <= AGRI_ITEM_END)
-            || (id >= CRAFT_TOOL_START && id <= CRAFT_TOOL_END)
-            || (id >= NEW_ITEMS_START && id <= NEW_ITEMS_END)
-            || (id >= FOOD_DRINK_START && id <= FOOD_DRINK_END)
-            || id == Voxel::ItemStick as u16
-            || id == Voxel::ItemCocoaBeans as u16
-            || id == Voxel::ItemCoconut as u16
+        id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16
     }
 
     #[inline(always)]
     pub const fn is_tool(self) -> bool {
         let id = self as u16;
-        (id >= Voxel::ToolFireStarter as u16 && id <= Voxel::ToolFlintShovel as u16)
-            || (id >= Voxel::ToolFlintSpear as u16 && id <= Voxel::ToolIronBucketTar as u16)
+        id >= Self::ToolBucketCeramicBlood as u16 && id <= Self::ToolWoodenSword as u16
     }
 
     #[inline(always)]
     pub const fn max_stack_size(self) -> u16 {
-        if self.is_tool() || matches!(self, Self::EquipQuiver) || self.is_ring() {
+        if self.is_tool() || matches!(self, Self::EquipQuiver | Self::EquipQuiverEmpty) || self.is_ring() {
             1
         } else {
             64
         }
     }
 
-    /// Returns true for ground vegetation (wildgrass, ferns, bushes, etc.) that drops Plant Fiber
-    /// unless harvested directly with Shears.
     pub fn is_shearable_vegetation(self) -> bool {
         let id = self.id();
-        (id.starts_with("vege_")
-            && self != Voxel::VegeCactus
-            && self != Voxel::VegeLeafLitter
-            && self != Voxel::VegeLilyPad)
-            || self == Voxel::MossCarpet
+        (id.starts_with("vege_") && self != Voxel::VegeLeafLitter) || self.is_carpet()
     }
 
-    /// Base time in seconds to break this block in Survival mode with bare hands / neutral tool.
     pub fn base_break_time_secs(self) -> f32 {
-        if matches!(self, Voxel::Mantle | Voxel::CobbledMantle) {
+        if matches!(self, Self::Mantle | Self::CobbledMantle) {
             return f32::INFINITY;
         }
         let id = self.id();
-        let tex = self.texture_name().unwrap_or("");
-
         if self.is_torch()
             || self.is_flora_billboard()
             || self.is_crop_billboard()
             || self.is_carpet()
-            || self == Voxel::ElementFire
-            || self == Voxel::VegeLeafLitter
-            || self == Voxel::StickPile
-            || id.starts_with("fungi_")
-            || id.starts_with("pebble_")
-            || id.starts_with("flower_")
+            || self == Self::ElementFire
+            || self == Self::VegeLeafLitter
+            || self == Self::StickPile
+            || self.is_mushroom_const()
+            || self.is_pebble_const()
         {
             return 0.15;
         }
-
-        if self.is_leaves_const()
-            || tex.starts_with("frost_snow")
-            || matches!(
-                self,
-                Voxel::SnowBlock | Voxel::DropSnowPile | Voxel::GravelSnowy | Voxel::PathSnowy
-            )
-        {
+        if self.is_leaves_const() || matches!(self, Self::Snow | Self::PathSnowy) {
             return 0.45;
         }
-
-        if tex.starts_with("soil_") || id.starts_with("path_") || id.starts_with("moss_") {
+        if id.starts_with("soil_") || id.starts_with("deco_path_") {
             return 1.05;
         }
-
-        if tex.starts_with("tree_")
-            || self.is_campfire()
-            || matches!(
-                self,
-                Voxel::Barrel | Voxel::Crate | Voxel::Bookshelf | Voxel::BookshelfEmpty
-            )
-        {
+        if id.starts_with("tree_") || id.starts_with("util_") || self.is_campfire() {
             return 1.65;
         }
-
-        if id.starts_with("ore_")
-            || id.starts_with("gem_")
-            || id.starts_with("crystal_")
-            || matches!(self, Voxel::Obsidian | Voxel::ObsidianSpike)
-        {
+        if id.starts_with("ore_") || id.starts_with("crystal_") || self == Self::Obsidian {
             return 3.40;
         }
-
-        if tex.starts_with("rock_")
-            || tex.starts_with("cave_")
-            || tex.starts_with("deco_")
-            || tex.starts_with("frost_")
-            || id.starts_with("dripstone_")
-            || id.starts_with("speleothem_")
-            || id.starts_with("fossil_")
-        {
+        if id.starts_with("rock_") || id.starts_with("deco_") || id.starts_with("liquid_frost_") {
             return 2.40;
         }
-
         1.0
     }
 
-    /// Mining speed multiplier granted by the held tool against this target block.
     pub fn tool_speed_multiplier(self, held: Option<Voxel>) -> f32 {
         let id = self.id();
-        let tex = self.texture_name().unwrap_or("");
-
-        let is_rock_like = tex.starts_with("rock_")
-            || tex.starts_with("cave_")
+        let is_rock_like = id.starts_with("rock_")
             || id.starts_with("ore_")
-            || id.starts_with("gem_")
             || id.starts_with("crystal_")
-            || id.starts_with("dripstone_")
-            || id.starts_with("speleothem_")
-            || id.starts_with("fossil_")
-            || tex.starts_with("frost_");
-        let is_wood_like = tex.starts_with("tree_")
-            || self.is_campfire()
-            || matches!(
-                self,
-                Voxel::Barrel | Voxel::Crate | Voxel::Bookshelf | Voxel::BookshelfEmpty
-            );
-        let is_soil_like = tex.starts_with("soil_")
-            || id.starts_with("path_")
-            || id.starts_with("moss_")
-            || matches!(
-                self,
-                Voxel::SnowBlock | Voxel::DropSnowPile | Voxel::GravelSnowy | Voxel::PathSnowy
-            );
-        let is_crop_or_leaf = self.is_crop_billboard()
-            || self.is_leaves_const()
-            || id.starts_with("wild_")
-            || matches!(
-                self,
-                Voxel::MelonBlock
-                    | Voxel::WildMelon
-                    | Voxel::ItemMelonSeeds
-                    | Voxel::ItemMelonSlice
-                    | Voxel::DrinkMelonJuice
-                    | Voxel::CropMelonStemStage0
-                    | Voxel::CropMelonStemStage1
-                    | Voxel::CropMelonStemStage2
-                    | Voxel::CropMelonStemAttached
-                    | Voxel::PumpkinBlock
-                    | Voxel::WildPumpkin
-                    | Voxel::ItemPumpkinSeeds
-                    | Voxel::ItemPumpkinSlice
-                    | Voxel::FoodStuffedPumpkin
-                    | Voxel::CropPumpkinStemStage0
-                    | Voxel::CropPumpkinStemStage1
-                    | Voxel::CropPumpkinStemStage2
-                    | Voxel::CropPumpkinStemAttached
-            );
-        let is_organic =
-            tex.starts_with("bio_") || tex.starts_with("organic_") || tex.starts_with("nest_");
+            || id.starts_with("liquid_frost_");
+        let is_wood_like = id.starts_with("tree_") || id.starts_with("util_") || self.is_campfire();
+        let is_soil_like = id.starts_with("soil_") || id.starts_with("deco_path_");
+        let is_crop_or_leaf = self.is_crop_billboard() || self.is_leaves_const() || id.starts_with("wild_");
+        let is_organic = id.starts_with("organic_") || id.starts_with("nest_");
 
         match held {
-            Some(Voxel::ToolFlintPickaxe) if is_rock_like => 3.4,
-            Some(Voxel::ToolFlintAxe) if is_wood_like => 3.4,
-            Some(Voxel::ToolFlintShovel) if is_soil_like => 2.2,
-            Some(Voxel::ToolFlintHoe) if is_crop_or_leaf => 3.4,
-            Some(Voxel::ToolFlintShears)
+            Some(Self::ToolCopperPickaxe | Self::ToolIronPickaxe) if is_rock_like => 3.4,
+            Some(Self::ToolCopperAxe | Self::ToolIronAxe) if is_wood_like => 3.4,
+            Some(Self::ToolCopperShovel | Self::ToolIronShovel) if is_soil_like => 2.2,
+            Some(Self::ToolCopperHoe | Self::ToolIronHoe) if is_crop_or_leaf => 3.4,
+            Some(Self::ToolCopperShears | Self::ToolIronShears)
                 if self.is_shearable_vegetation() || self.is_leaves_const() =>
             {
                 4.0
             }
-            Some(Voxel::ToolFlintKnife) if is_organic || self.is_shearable_vegetation() => 3.0,
-            Some(Voxel::ToolFlintHammer) if is_rock_like || tex.starts_with("deco_") => 2.6,
-            _ => {
-                if is_rock_like {
-                    0.45
-                } else {
-                    1.0
-                }
+            Some(Self::ToolCopperKnife | Self::ToolIronKnife)
+                if is_organic || self.is_shearable_vegetation() =>
+            {
+                3.0
             }
+            Some(Self::ToolCopperHammer | Self::ToolIronHammer)
+                if is_rock_like || id.starts_with("deco_") =>
+            {
+                2.6
+            }
+            _ => if is_rock_like { 0.45 } else { 1.0 },
         }
     }
 
     #[inline(always)]
     pub const fn is_flora_billboard(self) -> bool {
-        const FLORA_START: u16 = Voxel::VegeWildgrass as u16;
-        const FLORA_END: u16 = Voxel::FlowerSnapdragonTop as u16;
         let id = self as u16;
-        ((id >= FLORA_START && id <= FLORA_END)
-            && id != (Self::VegeCactus as u16)
+        (id >= Self::VegeArcticMossHangingBody as u16 && id <= Self::VegeWildgrass as u16)
             && !self.is_flat_pad_const()
-            && !self.is_wall_decal_const())
-            || matches!(self, Self::VegeArcticMoss | Self::VegeArcticGrass)
+            && !self.is_wall_decal_const()
     }
 
     #[inline(always)]
     pub const fn is_mushroom_const(self) -> bool {
-        matches!(self, Self::FungiAmanita | Self::FungiPorcini)
+        matches!(
+            self,
+            Self::MushroomAmanita
+                | Self::MushroomField
+                | Self::MushroomIndigo
+                | Self::MushroomPorcini
+        )
     }
 
     #[inline(always)]
     pub const fn is_cross_billboard_const(self) -> bool {
         self.is_flora_billboard()
             || self.is_crop_billboard()
+            || self.is_crystal_cluster_const()
+            || self.is_marine_flora_const()
+            || self.is_coral_plant_const()
             || matches!(
                 self,
                 Self::ElementFire
-                    | Self::CrystalAmethystCluster
-                    | Self::CrystalAmethystGlinted
-                    | Self::CrystalAquamarineCluster
-                    | Self::CrystalAquamarineGlinted
-                    | Self::CrystalCitrineCluster
-                    | Self::CrystalCitrineGlinted
-                    | Self::BoneWorms
-                    | Self::BubbleCoralFan
-                    | Self::FireCoralFan
-                    | Self::HornCoralFan
-                    | Self::Seagrass
-                    | Self::TallSeagrassBottom
-                    | Self::TallSeagrassTop
-                    | Self::BullKelp
-                    | Self::BullKelpPlant
-                    | Self::Delesseria
-                    | Self::Kelp
-                    | Self::KelpPlant
-                    | Self::RedAlgae
-                    | Self::Sargassum
-                    | Self::Seaweed
-                    | Self::SpikeCoralFan
-                    | Self::StaghornCoralFan
-                    | Self::SunCoralFan
-                    | Self::TubeCoralFan
                     | Self::Cobweb
+                    | Self::AcaciaBranch
+                    | Self::BirchBranch
+                    | Self::CherryBranch
+                    | Self::MahoganyBranch
+                    | Self::MangroveBranch
+                    | Self::MapleBranch
+                    | Self::OakBranch
+                    | Self::PalmBranch
+                    | Self::PineBranch
+                    | Self::WillowBranch
+                    | Self::YewBranch
+                    | Self::CharredBranch
+                    | Self::AcaciaSapling
+                    | Self::BirchSapling
+                    | Self::CherrySapling
+                    | Self::MahoganySapling
+                    | Self::MangroveSapling
+                    | Self::MapleSapling
+                    | Self::OakSapling
+                    | Self::PalmSapling
+                    | Self::PineSapling
+                    | Self::WillowSapling
+                    | Self::YewSapling
             )
     }
 
     #[inline(always)]
+    pub const fn is_coral_plant_const(self) -> bool {
+        matches!(
+            self,
+            Self::CoralBrain
+                | Self::CoralBubble
+                | Self::CoralFire
+                | Self::CoralHorn
+                | Self::CoralStaghorn
+                | Self::CoralSun
+                | Self::CoralTube
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_coral_fan_const(self) -> bool {
+        matches!(
+            self,
+            Self::CoralBrainFan
+                | Self::CoralBubbleFan
+                | Self::CoralFireFan
+                | Self::CoralHornFan
+                | Self::CoralStaghornFan
+                | Self::CoralSunFan
+                | Self::CoralTubeFan
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_marine_flora_const(self) -> bool {
+        matches!(
+            self,
+            Self::AlgaeBullwhip
+                | Self::AlgaeBullwhipPlant
+                | Self::AlgaeDelesseria
+                | Self::AlgaeDelesseriaPlant
+                | Self::AlgaeKelp
+                | Self::AlgaeKelpPlant
+                | Self::AlgaeSargassum
+                | Self::AlgaeSargassumPlant
+                | Self::Seagrass
+                | Self::SeagrassBody
+                | Self::SeagrassTip
+                | Self::Seaweed
+        )
+    }
+
+    #[inline(always)]
     pub const fn is_slime_const(self) -> bool {
-        matches!(self, Self::SlimeGreen | Self::SlimeRed | Self::SlimeBlue)
+        matches!(self, Self::SlimeBlue | Self::SlimeGreen | Self::SlimeRed)
     }
 
     #[inline(always)]
@@ -692,26 +626,20 @@ impl Voxel {
         matches!(
             self,
             Self::ElementFire
-                | Self::TreeCharredLogLit
-                | Self::TreeCharredBarkLit
-                | Self::TreeCharredPlanksLit
                 | Self::LiquidLava
                 | Self::LiquidCoreMagma
                 | Self::LiquidMolten
-                | Self::Magma
-                | Self::CrystalAmethystGlinted
-                | Self::CrystalAquamarineGlinted
-                | Self::CrystalCitrineGlinted
-                | Self::GeothermalVent
-                | Self::EmitLampWarm
-                | Self::EmitLampBlue
-                | Self::EmitLampGreen
-                | Self::EmitLampRed
-                | Self::EmitTorchBlue
-                | Self::EmitTorchFire
-                | Self::EmitTorchGreen
-                | Self::EmitTorchRed
-                | Self::EmitTorchWarm
+                | Self::LampWarm
+                | Self::LampCold
+                | Self::LampBlue
+                | Self::LampGreen
+                | Self::LampRed
+                | Self::TorchBlue
+                | Self::TorchCold
+                | Self::TorchFire
+                | Self::TorchGreen
+                | Self::TorchRed
+                | Self::TorchWarm
                 | Self::Campfire
                 | Self::CandleLit
         )
@@ -771,7 +699,7 @@ impl Voxel {
 
     #[inline(always)]
     pub fn is_bamboo(self) -> bool {
-        matches!(self, Self::BambooStalk | Self::BambooLeaves)
+        self.is_bamboo_const()
     }
 
     #[inline(always)]
@@ -806,9 +734,29 @@ impl Voxel {
             || self.is_hanging_coconut()
             || self.is_campfire()
             || self.is_mushroom_const()
+            || self.is_coral_fan_const()
             || matches!(
                 self,
-                Self::FlowerPot | Self::Globe | Self::Candle | Self::CandleLit
+                Self::FlowerPot
+                    | Self::CeramicPot
+                    | Self::DecoBucketCeramic
+                    | Self::DecoBucketIron
+                    | Self::DecoBucketWood
+                    | Self::Globe
+                    | Self::Candle
+                    | Self::CandleLit
+                    | Self::CandleHolder
+                    | Self::BirdNest
+                    | Self::HayNest
+                    | Self::Barrel
+                    | Self::Tnt
+                    | Self::CrateEmpty
+                    | Self::CrateBeetroot
+                    | Self::CrateCabbage
+                    | Self::CrateCarrot
+                    | Self::CrateOnion
+                    | Self::CratePotato
+                    | Self::CrateTomato
             )
     }
 
@@ -818,46 +766,30 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub fn is_coral_plant(self) -> bool {
+        self.is_coral_plant_const()
+    }
+
+    #[inline(always)]
     pub fn is_coral_fan(self) -> bool {
-        matches!(
-            self,
-            Self::BubbleCoralFan
-                | Self::FireCoralFan
-                | Self::HornCoralFan
-                | Self::SpikeCoralFan
-                | Self::StaghornCoralFan
-                | Self::SunCoralFan
-                | Self::TubeCoralFan
-        )
+        self.is_coral_fan_const()
     }
 
     #[inline(always)]
     pub fn is_marine_flora(self) -> bool {
-        matches!(
-            self,
-            Self::Seagrass
-                | Self::TallSeagrassBottom
-                | Self::TallSeagrassTop
-                | Self::BullKelp
-                | Self::BullKelpPlant
-                | Self::Delesseria
-                | Self::Kelp
-                | Self::KelpPlant
-                | Self::RedAlgae
-                | Self::Sargassum
-                | Self::Seaweed
-                | Self::BoneWorms
-        )
+        self.is_marine_flora_const()
     }
 
     #[inline(always)]
     pub fn is_hanging_flora(self) -> bool {
         matches!(
             self,
-            Self::VegeCaveVines
-                | Self::VegeCaveVinesPlant
-                | Self::VegeHangingMoss
-                | Self::VegeHangingRoots
+            Self::VegeArcticMossHangingBody
+                | Self::VegeArcticMossHangingTip
+                | Self::VegeHangingCaveVinesBody
+                | Self::VegeHangingCaveVinesTip
+                | Self::VegeMossHangingBody
+                | Self::VegeMossHangingTip
                 | Self::VegeVines
         )
     }
@@ -872,11 +804,9 @@ impl Voxel {
             || self.is_crop_billboard()
             || self.is_leaf_litter()
             || self.is_carpet()
-            || self.is_petal_carpet()
             || (self.is_flora_billboard() && !self.is_hanging_flora())
     }
 
-    /// Returns true for sandy, coastal, or arid mineral substrates (sands, sandy gravel, caliche).
     #[inline(always)]
     pub fn is_sandy_soil(self) -> bool {
         matches!(
@@ -893,8 +823,6 @@ impl Voxel {
         )
     }
 
-    /// Returns true for fertile soil substrates capable of supporting lush temperate vegetation,
-    /// flowers, and wild crops (grasses, dirts, mulch, mud, tilled soils, moss).
     #[inline(always)]
     pub fn is_fertile_soil(self) -> bool {
         self.is_grass_soil()
@@ -902,9 +830,10 @@ impl Voxel {
                 self,
                 Self::LoamDirt
                     | Self::LoamCoarse
-                    | Self::Mud
-                    | Self::Mulch
                     | Self::LoamTilled
+                    | Self::Mud
+                    | Self::PackedMud
+                    | Self::Mulch
                     | Self::PeatDirt
                     | Self::PeatCoarse
                     | Self::PeatTilled
@@ -919,97 +848,24 @@ impl Voxel {
                     | Self::PermafrostCoarse
                     | Self::PathDirty
                     | Self::GravelDirty
-                    | Self::ClayBlue
-                    | Self::ClayRed
-                    | Self::MossForest
-                    | Self::MossyCobbledAndesite
-                    | Self::MossyCobbledArgillite
-                    | Self::MossyCobbledBasalt
-                    | Self::MossyCobbledFlintstone
-                    | Self::MossyCobbledGabbro
-                    | Self::MossyCobbledGranite
-                    | Self::MossyCobbledLimestone
-                    | Self::MossyCobbledMarble
+                    | Self::GravelRocky
+                    | Self::Ash
+                    | Self::Mycelium
+                    | Self::ClayBluish
+                    | Self::ClayReddish
+                    | Self::Moss
+                    | Self::ArcticMoss
             )
     }
 
-    /// Validates whether a floor-standing vegetation, flower, or wild crop block can be placed
-    /// on top of `ground`. Non-flora blocks always return true.
     pub fn can_be_placed_on_ground(self, ground: Voxel) -> bool {
-        // Cave flora & lichen can grow on any solid opaque stone/earth surface
-        if matches!(
-            self,
-            Self::VegeCaveGrowths
-                | Self::VegeGrainyCaveGrowths
-                | Self::VegeCaveHyssop
-                | Self::VegeLichen
-        ) {
-            return ground.is_solid_opaque();
+        if matches!(self, Self::WildCactus | Self::VegeCactusBarrel | Self::VegeCactusPrickly) {
+            return ground.is_sandy_soil() || ground == Self::WildCactus;
         }
-
-        // Cacti & desert succulents: sand or arid soils (and cactus stacking)
-        if matches!(
-            self,
-            Self::VegeCactus
-                | Self::VegeBarrelCactus
-                | Self::VegePricklyPearCactus
-                | Self::FlowerCactusFlower
-        ) {
-            return ground.is_sandy_soil() || ground == Self::VegeCactus;
-        }
-
-        // Coastal, arid, hardy grasses, rustic flowers, and adaptable wild crops:
-        // allowed on both sandy/arid soils and fertile soils/dirt/gravel
-        if matches!(
-            self,
-            Self::VegeSeaOatsBottom
-                | Self::VegeDeadBush
-                | Self::VegeDrygrass
-                | Self::VegeRedShrub
-                | Self::VegeBluffGrass
-                | Self::VegeBush
-                | Self::VegeBracken
-                | Self::VegeWildgrass
-                | Self::VegeTallWildgrassBottom
-                | Self::VegeCattailBottom
-                | Self::VegeArcticMoss
-                | Self::VegeArcticGrass
-                | Self::FlowerGlobeMallow
-                | Self::FlowerDandelion
-                | Self::FlowerPoppy
-                | Self::FlowerMarigold
-                | Self::FlowerLavender
-                | Self::FlowerOxeyeDaisy
-                | Self::FlowerAllium
-                | Self::WildSugarCaneBottom
-                | Self::WildWheatBottom
-                | Self::WildBarleyBottom
-                | Self::WildCarrots
-                | Self::WildOnions
-                | Self::WildGarlic
-                | Self::WildRiceBottom
-        ) {
+        let is_ground_flora = self.is_flora_billboard() && !self.is_hanging_flora();
+        if is_ground_flora {
             return ground.is_sandy_soil() || ground.is_fertile_soil();
         }
-
-        // Lush woodland / shade-loving flora, delicate flowers, and rich-soil wild crops
-        // require fertile soil (grass, dirt, dirty gravel, clay, mud, moss, tilled soil)
-        let is_ground_flora = (self.is_flora_billboard() && !self.is_hanging_flora())
-            || matches!(
-                self,
-                Self::WildPotatoes
-                    | Self::WildBeetroots
-                    | Self::WildCabbages
-                    | Self::WildLettuce
-                    | Self::WildTomatoes
-                    | Self::WildMelon
-                    | Self::WildPumpkin
-            );
-
-        if is_ground_flora {
-            return ground.is_fertile_soil();
-        }
-
         true
     }
 

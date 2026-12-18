@@ -131,14 +131,7 @@ pub fn setup_block_icons(
                 continue;
             }
         }
-        let mut raw_side = if voxel == Voxel::Grass {
-            load_raw_16x16_by_name(
-                "soil_grass_colored",
-                voxel.backup_texture_name(),
-                voxel.fallback_color(),
-                &mut png_cache,
-            )
-        } else if let Some(side_name) = voxel.side_texture_name() {
+        let mut raw_side = if let Some(side_name) = voxel.side_texture_name() {
             load_raw_16x16_by_name(
                 side_name,
                 voxel.backup_texture_name(),
@@ -148,7 +141,10 @@ pub fn setup_block_icons(
         } else {
             load_voxel_raw_16x16(voxel, &mut png_cache)
         };
-        let is_grass = voxel.is_grass_soil();
+        let has_grass_side_overlay = matches!(
+            voxel.overlay_texture_name(),
+            Some("soil_grass_side_overlay" | "rock_grass_side_overlay")
+        );
         if let Some(overlay_name) = voxel.overlay_texture_name() {
             let overlay_path = format!("assets/textures/blocks/{overlay_name}.png");
             if let Some(rgba) = open_cached_rgba(&mut png_cache, &overlay_path) {
@@ -188,7 +184,7 @@ pub fn setup_block_icons(
         if voxel.is_cross_billboard()
             || voxel.is_flat_pad_const()
             || voxel.is_wall_decal_const()
-            || voxel == Voxel::VegeCactus
+            || voxel == Voxel::WildCactus
         {
             let side_tint = voxel.tint_color();
             let all_frames = load_voxel_all_frames_16x16(voxel, &mut png_cache);
@@ -258,16 +254,12 @@ pub fn setup_block_icons(
         } else {
             raw_side.clone()
         };
-        let side_tint = if is_grass {
+        let side_tint = if has_grass_side_overlay {
             [1.0, 1.0, 1.0, 1.0]
         } else {
             voxel.tint_color()
         };
-        let top_tint = if voxel == Voxel::Grass {
-            [1.0, 1.0, 1.0, 1.0]
-        } else {
-            voxel.tint_color()
-        };
+        let top_tint = voxel.tint_color();
         let raw_front = if let Some(front_name) = voxel.front_texture_name() {
             load_raw_16x16_by_name(
                 front_name,

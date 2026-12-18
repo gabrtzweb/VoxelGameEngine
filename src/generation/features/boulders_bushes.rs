@@ -9,15 +9,15 @@ use crate::{
 /// Maps a biome's primary host rock to its `(cobble, mossy_cobble)` surface boulder pair.
 pub(super) fn rock_to_cobble_pair(primary_stone: Voxel) -> (Voxel, Voxel) {
     match primary_stone {
-        Voxel::Andesite => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
-        Voxel::Argillite => (Voxel::CobbledArgillite, Voxel::MossyCobbledArgillite),
-        Voxel::Basalt => (Voxel::CobbledBasalt, Voxel::MossyCobbledBasalt),
-        Voxel::Flintstone => (Voxel::CobbledFlintstone, Voxel::MossyCobbledFlintstone),
-        Voxel::Granite => (Voxel::CobbledGranite, Voxel::MossyCobbledGranite),
-        Voxel::Limestone => (Voxel::CobbledLimestone, Voxel::MossyCobbledLimestone),
-        Voxel::Gabbro => (Voxel::CobbledGabbro, Voxel::MossyCobbledGabbro),
-        Voxel::Marble => (Voxel::CobbledMarble, Voxel::MossyCobbledMarble),
-        _ => (Voxel::CobbledAndesite, Voxel::MossyCobbledAndesite),
+        Voxel::Andesite => (Voxel::CobbledAndesite, Voxel::CobbledAndesite),
+        Voxel::Argillite => (Voxel::CobbledArgillite, Voxel::CobbledArgillite),
+        Voxel::Basalt => (Voxel::CobbledBasalt, Voxel::CobbledBasalt),
+        Voxel::Granite => (Voxel::CobbledGranite, Voxel::CobbledGranite),
+        Voxel::Karst => (Voxel::CobbledKarst, Voxel::CobbledKarst),
+        Voxel::Limestone => (Voxel::CobbledLimestone, Voxel::CobbledLimestone),
+        Voxel::Gabbro => (Voxel::CobbledGabbro, Voxel::CobbledGabbro),
+        Voxel::Marble => (Voxel::CobbledMarble, Voxel::CobbledMarble),
+        _ => (Voxel::CobbledAndesite, Voxel::CobbledAndesite),
     }
 }
 
@@ -193,7 +193,7 @@ where
                 let (cobble, mossy) = rock_to_cobble_pair(col.biome.config().primary_stone);
                 let pick_mat = |dx: i32, dy: i32, dz: i32| -> Voxel {
                     if is_mineral_boulder {
-                        return Voxel::Flintstone;
+                        return Voxel::Karst;
                     }
                     let mh = hash_tree_cell(rx + dx * 7 + dy * 13, rz + dz * 11, h ^ 0x44A1);
                     if hash_f32(mh) < moss_prob {
@@ -223,7 +223,7 @@ where
                                 rx,
                                 ry + 3,
                                 rz,
-                                Voxel::FlintstonePebble,
+                                Voxel::KarstPebble,
                                 BlockShape::Pebble,
                                 orient,
                             );
@@ -276,7 +276,7 @@ where
                                 rx + dx,
                                 ry + 2,
                                 rz + dz,
-                                Voxel::FlintstonePebble,
+                                Voxel::KarstPebble,
                                 BlockShape::Pebble,
                                 orient,
                             );
@@ -341,7 +341,7 @@ where
                                         rx + pdx,
                                         pcol.terrain_height + 1,
                                         rz + pdz,
-                                        Voxel::FlintstonePebble,
+                                        Voxel::KarstPebble,
                                         BlockShape::Pebble,
                                         orient,
                                     );
@@ -1090,9 +1090,7 @@ where
                 if ((h >> 12) % 5) < 2 {
                     let main_h = 3 + ((h >> 14) % 3) as i32;
                     for dy in 1..=main_h {
-                        let stone = if dy <= 2 && (h >> (16 + dy)).is_multiple_of(2) {
-                            Voxel::MossyCobbledGabbro
-                        } else if (h >> (18 + dy)).is_multiple_of(3) {
+                        let stone = if (h >> (18 + dy)).is_multiple_of(3) {
                             Voxel::CobbledGabbro
                         } else {
                             Voxel::Gabbro
@@ -1112,11 +1110,7 @@ where
                                 && scol.water_level.is_none_or(|wl| scol.terrain_height > wl)
                             {
                                 let sy = scol.terrain_height + 1;
-                                let rock = if (h >> (25 + i)).is_multiple_of(2) {
-                                    Voxel::MossyCobbledGabbro
-                                } else {
-                                    Voxel::CobbledGabbro
-                                };
+                                let rock = Voxel::CobbledGabbro;
                                 writer.set_rock_shaped(sx, sy, sz, rock, BlockShape::Stair, orient);
                             }
                         }
@@ -1162,12 +1156,12 @@ where
                                     );
                                 }
                                 for s in 1..=spike_h {
-                                    writer.set_shaped(
+                                    writer.set_rock_shaped(
                                         wx,
                                         base_y + ped_h + s,
                                         wz,
-                                        Voxel::ObsidianSpike,
-                                        BlockShape::Speleothem,
+                                        Voxel::Obsidian,
+                                        BlockShape::Column,
                                         0,
                                     );
                                 }
@@ -1322,9 +1316,9 @@ where
                         let top_off = ((mh >> 5) & 1) as i32;
                         if mroll < 0.28 {
                             let mushroom = if (mh >> 8).is_multiple_of(2) {
-                                Voxel::FungiAmanita
+                                Voxel::MushroomAmanita
                             } else {
-                                Voxel::FungiPorcini
+                                Voxel::MushroomPorcini
                             };
                             writer.set_shaped(
                                 bx + px * top_off,
@@ -1358,9 +1352,9 @@ where
                         let mroll = hash_f32(mh);
                         if mroll < 0.24 {
                             let mushroom = if (mh >> 8).is_multiple_of(2) {
-                                Voxel::FungiAmanita
+                                Voxel::MushroomAmanita
                             } else {
-                                Voxel::FungiPorcini
+                                Voxel::MushroomPorcini
                             };
                             writer.set_shaped(sx, top_y, sz, mushroom, BlockShape::Mushroom, 0);
                         } else if mroll < 0.54 {
@@ -1385,7 +1379,7 @@ where
                                     mx,
                                     mcol.terrain_height,
                                     mz,
-                                    Voxel::MossForest,
+                                    Voxel::Moss,
                                 );
                             }
                         }

@@ -153,9 +153,9 @@ pub(super) fn edit_voxels(
     let offhand_voxel = player_inv.as_ref().and_then(|inv| inv.offhand_slot);
     let main_has_rmb_action = |v: Voxel| {
         !v.is_inventory_only_item()
-            || v == Voxel::ItemBoneMeal
-            || v == Voxel::ToolFireStarter
-            || v == Voxel::ToolFlintHoe
+            || v == Voxel::CraftBoneMeal
+            || v == Voxel::ToolWoodenFireStarter
+            || v == Voxel::ToolCopperHoe
             || v.is_bucket()
             || crate::gameplay::crops::seed_to_crop(v).is_some()
     };
@@ -188,6 +188,7 @@ pub(super) fn edit_voxels(
                 &mut modifications,
                 target.hit_voxel,
                 &mut edited,
+                *game_mode == GameMode::Creative,
             );
             if edited.is_empty() && prev_voxel.is_some() {
                 // Nothing broken
@@ -224,7 +225,7 @@ pub(super) fn edit_voxels(
             voxel: toggled,
         });
         (vec![target.hit_voxel], Vec::new(), true)
-    } else if place_action && active_place_voxel == Some(Voxel::ToolFireStarter) {
+    } else if place_action && active_place_voxel == Some(Voxel::ToolWoodenFireStarter) {
         if !place_just_pressed {
             return;
         }
@@ -330,7 +331,7 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
-    } else if place_action && active_place_voxel == Some(Voxel::ToolFlintHoe) {
+    } else if place_action && active_place_voxel == Some(Voxel::ToolCopperHoe) {
         if !place_just_pressed {
             return;
         }
@@ -384,8 +385,11 @@ pub(super) fn edit_voxels(
         let is_stacking_pebble =
             place_voxel_type.is_pebble() && existing_voxel == Some(place_voxel_type);
 
-        if place_voxel_type == Voxel::VegeLilyPad {
-            // Lily pads can ONLY be placed on water surface (+Y face of a water voxel)
+        if matches!(
+            place_voxel_type,
+            Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+        ) {
+            // Floating aquatic pads can ONLY be placed on water surface (+Y face of a water voxel)
             let is_on_water =
                 target.face_normal == IVec3::Y && existing_voxel.is_some_and(Voxel::is_water);
             if !is_on_water {
@@ -452,7 +456,7 @@ pub(super) fn edit_voxels(
                 modifications.record_shape(place_position, BlockShape::FlatPad, facing);
             }
             placed
-        } else if place_voxel_type == Voxel::ItemBoneMeal {
+        } else if place_voxel_type == Voxel::CraftBoneMeal {
             let hit_vox = world.get_voxel(target.hit_voxel);
             if crate::gameplay::crops::advance_crop(
                 &mut world,
@@ -484,7 +488,7 @@ pub(super) fn edit_voxels(
                 modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
             }
             placed
-        } else if place_voxel_type == Voxel::ItemCocoaBeans {
+        } else if place_voxel_type == Voxel::CraftCocoaBeans {
             // Plant Cocoa Pod laterally on MahoganyLog (or any jungle log)
             let is_side = target.face_normal.y == 0;
             if !is_side || existing_voxel != Some(Voxel::MahoganyLog) {
@@ -510,7 +514,7 @@ pub(super) fn edit_voxels(
                 modifications.record_shape(place_position, BlockShape::CocoaPod, orient);
             }
             placed
-        } else if place_voxel_type == Voxel::ItemCoconut {
+        } else if place_voxel_type == Voxel::DropCoconut {
             // Plant Hanging Coconut underneath PalmLeaves or PalmLog
             let is_under = target.face_normal == IVec3::NEG_Y;
             if !is_under || !matches!(existing_voxel, Some(Voxel::PalmLeaves | Voxel::PalmLog)) {
@@ -520,7 +524,7 @@ pub(super) fn edit_voxels(
                 &mut world,
                 &mut modifications,
                 place_position,
-                Voxel::CropCoconutStage0,
+                Voxel::CropCoconutStage1,
             );
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::HangingFruit, 0);
@@ -594,15 +598,17 @@ pub(super) fn edit_voxels(
                 }
                 placed
             }
-        } else if place_voxel_type == Voxel::VegeCaveVines
-            || place_voxel_type == Voxel::VegeCaveVinesPlant
+        } else if place_voxel_type == Voxel::VegeHangingCaveVinesTip
+            || place_voxel_type == Voxel::VegeHangingCaveVinesBody
         {
             if target.face_normal == IVec3::Y {
                 return; // cannot place hanging vines on floor
             }
             let above_v = world.get_voxel(place_position + IVec3::Y);
             let has_support = above_v.is_some_and(|v| {
-                v.is_solid_opaque() || v == Voxel::VegeCaveVines || v == Voxel::VegeCaveVinesPlant
+                v.is_solid_opaque()
+                    || v == Voxel::VegeHangingCaveVinesTip
+                    || v == Voxel::VegeHangingCaveVinesBody
             });
             if !has_support {
                 return;
@@ -611,30 +617,30 @@ pub(super) fn edit_voxels(
                 &mut world,
                 &mut modifications,
                 place_position,
-                Voxel::VegeCaveVines, // bottom tip
+                Voxel::VegeHangingCaveVinesTip, // bottom tip
             );
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::CrossBillboard, 0);
                 modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
-                if let Some(Voxel::VegeCaveVines) = above_v {
+                if let Some(Voxel::VegeHangingCaveVinesTip) = above_v {
                     let above_pos = place_position + IVec3::Y;
-                    world.set_voxel(above_pos, Voxel::VegeCaveVinesPlant);
-                    modifications.record(above_pos, Voxel::VegeCaveVinesPlant);
+                    world.set_voxel(above_pos, Voxel::VegeHangingCaveVinesBody);
+                    modifications.record(above_pos, Voxel::VegeHangingCaveVinesBody);
                     placed.push(above_pos);
                 }
             }
             placed
-        } else if place_voxel_type == Voxel::Kelp
-            || place_voxel_type == Voxel::KelpPlant
-            || place_voxel_type == Voxel::BullKelp
-            || place_voxel_type == Voxel::BullKelpPlant
+        } else if place_voxel_type == Voxel::AlgaeKelp
+            || place_voxel_type == Voxel::AlgaeKelpPlant
+            || place_voxel_type == Voxel::AlgaeBullwhip
+            || place_voxel_type == Voxel::AlgaeBullwhipPlant
         {
             let below_v = world.get_voxel(place_position - IVec3::Y);
-            let is_kelp = place_voxel_type == Voxel::Kelp || place_voxel_type == Voxel::KelpPlant;
+            let is_kelp = place_voxel_type == Voxel::AlgaeKelp || place_voxel_type == Voxel::AlgaeKelpPlant;
             let (tip_voxel, plant_voxel) = if is_kelp {
-                (Voxel::Kelp, Voxel::KelpPlant)
+                (Voxel::AlgaeKelp, Voxel::AlgaeKelpPlant)
             } else {
-                (Voxel::BullKelp, Voxel::BullKelpPlant)
+                (Voxel::AlgaeBullwhip, Voxel::AlgaeBullwhipPlant)
             };
             let has_support =
                 below_v.is_some_and(|v| v.is_solid_opaque() || v == tip_voxel || v == plant_voxel);
@@ -655,8 +661,8 @@ pub(super) fn edit_voxels(
                 }
             }
             placed
-        } else if place_voxel_type.is_crystal_cluster() || place_voxel_type.is_coral_fan() {
-            // Crystal clusters and coral fans can be placed on floor (+Y), ceiling (-Y), or horizontally on all 4 walls (±Z, ±X)
+        } else if place_voxel_type.is_crystal_cluster() {
+            // Crystal clusters can be placed on floor (+Y), ceiling (-Y), or horizontally on all 4 walls (±Z, ±X)
             let supporting_solid = existing_voxel.is_some_and(|v| {
                 v.is_solid_opaque()
                     || (v.is_collidable()
@@ -707,6 +713,74 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::WallDecal, orient);
                 modifications.record_shape(place_position, BlockShape::WallDecal, orient);
+            }
+            placed
+        } else if place_voxel_type.default_shape() == BlockShape::CoralFan {
+            if target.face_normal == -IVec3::Y {
+                Vec::new()
+            } else {
+                let fan_orient = match target.face_normal {
+                    IVec3::Y => 0,
+                    IVec3::Z => 1,     // Wall North (-Z)
+                    IVec3::NEG_Z => 2, // Wall South (+Z)
+                    IVec3::X => 3,     // Wall West (-X)
+                    IVec3::NEG_X => 4, // Wall East (+X)
+                    _ => 0,
+                };
+                let placed = place_block(
+                    &mut world,
+                    &mut modifications,
+                    place_position,
+                    place_voxel_type,
+                );
+                if !placed.is_empty() {
+                    world.set_shape(place_position, BlockShape::CoralFan, fan_orient);
+                    modifications.record_shape(place_position, BlockShape::CoralFan, fan_orient);
+                }
+                placed
+            }
+        } else if place_voxel_type.is_coral_plant() {
+            if target.face_normal != IVec3::Y || !existing_voxel.is_some_and(Voxel::is_solid_opaque)
+            {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CrossBillboard, 0);
+                modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
+            }
+            placed
+        } else if matches!(
+            place_voxel_type.default_shape(),
+            BlockShape::CeramicPot | BlockShape::Bucket
+        ) {
+            let def_shape = place_voxel_type.default_shape();
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                let orient: u8 = if let Ok(cam_tf) = camera_query.single() {
+                    let fwd = cam_tf.forward();
+                    if fwd.z.abs() >= fwd.x.abs() {
+                        if fwd.z < 0.0 { 0 } else { 2 }
+                    } else if fwd.x > 0.0 {
+                        3
+                    } else {
+                        1
+                    }
+                } else {
+                    0
+                };
+                world.set_shape(place_position, def_shape, orient);
+                modifications.record_shape(place_position, def_shape, orient);
             }
             placed
         } else if place_voxel_type.is_pebble()
@@ -853,7 +927,7 @@ pub(super) fn edit_voxels(
     }
 
     if break_action {
-        for (broken_pos, v, broken_orientation) in broken_details {
+        for &(broken_pos, v, broken_orientation) in &broken_details {
             commands.trigger(BlockBreakEvent {
                 position: broken_pos,
                 voxel: v.canonical_item_voxel(),
@@ -920,9 +994,33 @@ pub(super) fn edit_voxels(
         }
     }
 
+    let had_light_break = broken_details.iter().any(|(_, v, _)| v.is_light());
+    let mut light_dirty_chunks: Vec<IVec3> = Vec::new();
     for &edited_voxel in &edited_voxels {
         sync_voxel_light(&mut commands, &world, edited_voxel, &mut light_registry);
+        sync_voxel_light(
+            &mut commands,
+            &world,
+            edited_voxel - IVec3::Y,
+            &mut light_registry,
+        );
+        let (chunk_coord, _) = VoxelWorld::world_voxel_to_chunk(edited_voxel);
+        if (had_light_break
+            || world.get_voxel(edited_voxel).is_some_and(Voxel::is_light)
+            || light_registry.lava_lights.contains_key(&chunk_coord))
+            && !light_dirty_chunks.contains(&chunk_coord)
+        {
+            light_dirty_chunks.push(chunk_coord);
+        }
         dirty_chunks.extend(affected_chunks(edited_voxel));
+    }
+    for chunk_coord in light_dirty_chunks {
+        crate::simulation::lighting::sync_chunk_lava_light(
+            &mut commands,
+            &world,
+            chunk_coord,
+            &mut light_registry,
+        );
     }
 
     dirty_chunks.sort_by_key(|chunk| (chunk.x, chunk.y, chunk.z));

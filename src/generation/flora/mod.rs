@@ -148,7 +148,7 @@ pub fn populate_chunk_flora<F>(
                 continue;
             }
 
-            // Forest Moss ground patches (`MossForest`) across wooded & lush biomes
+            // Forest Moss ground patches (`Moss`) across wooded & lush biomes
             // Evaluated before the `surface_shape != Full` skip so patches flow seamlessly
             // across sculpted terrain slabs and stairs too.
             let mut is_moss_patch = false;
@@ -189,7 +189,7 @@ pub fn populate_chunk_flora<F>(
                     if (0..CHUNK_SIZE as i32).contains(&surf_ly) {
                         let sidx = chunk_idx(lx, surf_ly as usize, lz);
                         if voxels[sidx].is_solid_opaque() {
-                            voxels[sidx] = Voxel::MossForest;
+                            voxels[sidx] = Voxel::Moss;
                             is_moss_patch = true;
                         }
                     }
@@ -353,7 +353,7 @@ pub fn populate_chunk_flora<F>(
             }
 
             // Spawn Moss Carpet & Mossgrass naturally on top of Forest Moss patches
-            if is_moss_patch || ground == Voxel::MossForest {
+            if is_moss_patch || ground == Voxel::Moss {
                 let h_mg = hash2d(wx, wz, seed ^ 0x4055_67A5);
                 let mg_roll = hash_f32(h_mg);
                 if mg_roll < 0.16 {
@@ -383,19 +383,14 @@ pub fn populate_chunk_flora<F>(
                     );
                     continue;
                 }
-            } else if matches!(
-                ground,
-                Voxel::MossyCobbledAndesite
-                    | Voxel::MossyCobbledArgillite
-                    | Voxel::MossyCobbledBasalt
-                    | Voxel::MossyCobbledFlintstone
-                    | Voxel::MossyCobbledGabbro
-                    | Voxel::MossyCobbledGranite
-                    | Voxel::MossyCobbledLimestone
-                    | Voxel::MossyCobbledMarble
-            ) {
+            } else if matches!(ground, Voxel::Moss | Voxel::ArcticMoss) {
                 let h_mc = hash2d(wx, wz, seed ^ 0x4055_CA49);
                 if hash_f32(h_mc) < 0.18 {
+                    let carpet = if ground == Voxel::ArcticMoss {
+                        Voxel::ArcticMossCarpet
+                    } else {
+                        Voxel::MossCarpet
+                    };
                     set_air_only_in_chunk(
                         voxels,
                         chunk_shapes,
@@ -403,7 +398,7 @@ pub fn populate_chunk_flora<F>(
                         lx,
                         place_y,
                         lz,
-                        Voxel::MossCarpet,
+                        carpet,
                         BlockShape::Carpet,
                         0,
                     );
@@ -520,7 +515,7 @@ pub fn sample_lod_surface_prop(
             }
         }
         if let Some((bot, top_opt)) = sample_wild_crop_column(wx, wz, ground, col, seed) {
-            if matches!(bot, Voxel::WildPumpkin | Voxel::WildMelon) {
+            if matches!(bot, Voxel::PumpkinBlock | Voxel::MelonBlock) {
                 return Some(LodFloraKind::TallBox {
                     voxel: bot,
                     height: 0.75,
@@ -535,12 +530,12 @@ pub fn sample_lod_surface_prop(
 
     match decision {
         SurfaceFloraDecision::Cactus(height) => Some(LodFloraKind::TallBox {
-            voxel: Voxel::VegeCactus,
+            voxel: Voxel::WildCactus,
             height: height as f32,
             half_width: if is_lod1 { 0.38 } else { 0.42 },
         }),
         SurfaceFloraDecision::Bamboo(height) => Some(LodFloraKind::TallBox {
-            voxel: Voxel::BambooLeaves,
+            voxel: Voxel::WildBambooStalk,
             height: height as f32,
             half_width: if is_lod1 { 0.35 } else { 0.38 },
         }),
@@ -555,10 +550,8 @@ pub fn sample_lod_surface_prop(
                     bot,
                     Voxel::VegeWildgrass
                         | Voxel::VegeDrygrass
-                        | Voxel::VegeBluffGrass
                         | Voxel::VegeMossgrass
-                        | Voxel::VegeArcticGrass
-                        | Voxel::VegeArcticMoss
+                        | Voxel::VegeArcticMossgrass
                 )
                 && ((h_flora >> 15) & 1) != 0
             {

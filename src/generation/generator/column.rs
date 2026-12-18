@@ -58,6 +58,9 @@ impl TerrainGenerator {
         let mut h = (self.seed as u64) | ((self.version as u64) << 32);
         h ^= (self.sea_level as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         h ^= self.laboratory_map.fingerprint();
+        if self.block_lab_mode {
+            h ^= 0xB10C_41AB_0000_0001;
+        }
         h
     }
 
@@ -138,6 +141,9 @@ impl TerrainGenerator {
     /// Fast 5-point bounding evaluation returning `(min_height, max_height)` in a single pass.
     /// Used by chunk streaming to avoid evaluating the same 5 noise points twice per column.
     pub fn estimate_chunk_height_bounds(&self, chunk_x: i32, chunk_z: i32) -> (i32, i32) {
+        if self.block_lab_mode {
+            return (0, 16);
+        }
         let chunk_origin_x = chunk_x * CHUNK_SIZE as i32;
         let chunk_origin_z = chunk_z * CHUNK_SIZE as i32;
 
@@ -190,6 +196,9 @@ impl TerrainGenerator {
         world_x: i32,
         world_z: i32,
     ) -> (f32, BiomeType, bool, ClimateSample) {
+        if self.block_lab_mode {
+            return (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
+        }
         self.laboratory_map
             .sample_column_data(world_x, world_z, self.seed)
     }
@@ -210,6 +219,10 @@ impl TerrainGenerator {
         world_xs: [i32; 4],
         world_zs: [i32; 4],
     ) -> [(f32, BiomeType, bool, ClimateSample); 4] {
+        if self.block_lab_mode {
+            let flat = (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
+            return [flat; 4];
+        }
         let lab = &self.laboratory_map;
         [
             lab.sample_column_data(world_xs[0], world_zs[0], self.seed),
@@ -493,6 +506,12 @@ impl TerrainGenerator {
     }
 
     pub fn sample_column(&self, world_x: i32, world_z: i32) -> TerrainColumn {
+        if self.block_lab_mode {
+            return TerrainColumn {
+                terrain_height: 13,
+                ..Default::default()
+            };
+        }
         let ((raw_height, final_biome, _, climate), water_kind, bank) = self
             .laboratory_map
             .sample_column_all(world_x, world_z, self.seed);

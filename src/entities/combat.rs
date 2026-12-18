@@ -204,13 +204,13 @@ fn ray_aabb_distance(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
 
 fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
     match held {
-        Some(Voxel::ToolFlintSpear) => (14.5, 4.4),
-        Some(Voxel::ToolFlintAxe) => (14.0, 3.4),
-        Some(Voxel::ToolFlintKnife) => (11.5, 3.1),
-        Some(Voxel::ToolFlintHammer) => (12.0, 3.3),
-        Some(Voxel::ToolFlintPickaxe)
-        | Some(Voxel::ToolFlintShovel)
-        | Some(Voxel::ToolFlintHoe) => (8.5, 3.3),
+        Some(Voxel::ToolCopperSpear) => (14.5, 4.4),
+        Some(Voxel::ToolCopperAxe) => (14.0, 3.4),
+        Some(Voxel::ToolCopperKnife) => (11.5, 3.1),
+        Some(Voxel::ToolCopperHammer) => (12.0, 3.3),
+        Some(Voxel::ToolCopperPickaxe)
+        | Some(Voxel::ToolCopperShovel)
+        | Some(Voxel::ToolCopperHoe) => (8.5, 3.3),
         _ => (5.0, 3.1),
     }
 }
@@ -305,8 +305,8 @@ pub fn handle_player_mob_interaction(
             )
         {
             let filled = match selected.0 {
-                Some(Voxel::ToolCeramicBucketEmpty) => Some(Voxel::ToolCeramicBucketMilk),
-                Some(Voxel::ToolIronBucketEmpty) => Some(Voxel::ToolIronBucketMilk),
+                Some(Voxel::ToolBucketCeramicEmpty) => Some(Voxel::ToolBucketCeramicMilk),
+                Some(Voxel::ToolBucketIronEmpty) => Some(Voxel::ToolBucketIronMilk),
                 _ => None,
             };
             if let Some(milk_bucket) = filled {

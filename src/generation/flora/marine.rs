@@ -47,7 +47,7 @@ pub(super) fn populate_marine_column(
                 lx,
                 water_level + 1,
                 lz,
-                Voxel::VegeLilyPad,
+                Voxel::LilyPad,
                 BlockShape::FlatPad,
                 0,
             );
@@ -213,16 +213,16 @@ pub(super) fn populate_marine_column(
                 (colony_h >> 4) % 10
             };
             let (coral_block, coral_fan) = match variant {
-                0 => (Voxel::SunCoral, Voxel::SunCoralFan),
-                1 => (Voxel::BubbleCoral, Voxel::BubbleCoralFan),
-                2 => (Voxel::FireCoral, Voxel::FireCoralFan),
-                3 => (Voxel::SpikeCoral, Voxel::SpikeCoralFan),
-                4 => (Voxel::HornCoral, Voxel::HornCoralFan),
-                5 => (Voxel::StaghornCoral, Voxel::StaghornCoralFan),
-                6 => (Voxel::BubbleCoral, Voxel::BubbleCoralFan),
-                7 => (Voxel::StaghornCoral, Voxel::StaghornCoralFan),
-                8 => (Voxel::SunCoral, Voxel::SunCoralFan),
-                _ => (Voxel::TubeCoral, Voxel::TubeCoralFan),
+                0 => (Voxel::CoralSun, Voxel::CoralSunFan),
+                1 => (Voxel::CoralBubble, Voxel::CoralBubbleFan),
+                2 => (Voxel::CoralFire, Voxel::CoralFireFan),
+                3 => (Voxel::CoralBrain, Voxel::CoralBrainFan),
+                4 => (Voxel::CoralHorn, Voxel::CoralHornFan),
+                5 => (Voxel::CoralStaghorn, Voxel::CoralStaghornFan),
+                6 => (Voxel::CoralBubble, Voxel::CoralBubbleFan),
+                7 => (Voxel::CoralStaghorn, Voxel::CoralStaghornFan),
+                8 => (Voxel::CoralSun, Voxel::CoralSunFan),
+                _ => (Voxel::CoralTube, Voxel::CoralTubeFan),
             };
 
             let chunk_origin_x = wx - lx as i32;
@@ -453,7 +453,7 @@ pub(super) fn populate_marine_column(
         }
     }
 
-    // Kelp & Bull Kelp underwater forests in any deep coastal water or ocean (depth >= 4, ocean only)
+    // AlgaeKelp & Bull AlgaeKelp underwater forests in any deep coastal water or ocean (depth >= 4, ocean only)
     if depth >= 4 && !is_freshwater {
         let kelp_patch = patch_noise(wx, wz, 18.0, seed ^ 0x0E1F_4422);
         let (kelp_thresh, kelp_chance) = if col.biome == BiomeType::ColdOcean {
@@ -470,9 +470,9 @@ pub(super) fn populate_marine_column(
             let max_h = (depth - 2).clamp(2, 9);
             let stalk_h = 2 + ((h >> 16) as i32 % (max_h - 1).max(1));
             let (plant_vox, tip_vox) = if is_bull {
-                (Voxel::BullKelpPlant, Voxel::BullKelp)
+                (Voxel::AlgaeBullwhipPlant, Voxel::AlgaeBullwhip)
             } else {
-                (Voxel::KelpPlant, Voxel::Kelp)
+                (Voxel::AlgaeKelpPlant, Voxel::AlgaeKelp)
             };
             for dy in 0..stalk_h {
                 let v = if dy + 1 == stalk_h {
@@ -516,7 +516,7 @@ pub(super) fn populate_marine_column(
                 lx,
                 floor_y,
                 lz,
-                Voxel::TallSeagrassBottom,
+                Voxel::SeagrassBody,
                 BlockShape::CrossBillboard,
                 0,
             );
@@ -527,7 +527,7 @@ pub(super) fn populate_marine_column(
                 lx,
                 floor_y + 1,
                 lz,
-                Voxel::TallSeagrassTop,
+                Voxel::SeagrassTip,
                 BlockShape::CrossBillboard,
                 0,
             );
@@ -536,7 +536,7 @@ pub(super) fn populate_marine_column(
                 && (h >> 10).is_multiple_of(8)
                 && col.biome != BiomeType::WarmOcean
             {
-                Voxel::RedAlgae
+                Voxel::AlgaeDelesseria
             } else {
                 Voxel::Seagrass
             };

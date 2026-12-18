@@ -6,31 +6,20 @@ use crate::{
 
 pub(super) fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble: bool) -> Voxel {
     let ground_rock = match ground {
-        Voxel::Andesite | Voxel::CobbledAndesite | Voxel::MossyCobbledAndesite => {
-            Some(Voxel::Andesite)
-        }
-        Voxel::Argillite | Voxel::CobbledArgillite | Voxel::MossyCobbledArgillite => {
-            Some(Voxel::Argillite)
-        }
-        Voxel::Basalt | Voxel::CobbledBasalt | Voxel::MossyCobbledBasalt | Voxel::Obsidian => {
-            Some(Voxel::Basalt)
-        }
-        Voxel::Flintstone | Voxel::CobbledFlintstone | Voxel::MossyCobbledFlintstone => {
-            Some(Voxel::Flintstone)
-        }
-        Voxel::Gabbro | Voxel::CobbledGabbro | Voxel::MossyCobbledGabbro => Some(Voxel::Gabbro),
-        Voxel::Granite | Voxel::CobbledGranite | Voxel::MossyCobbledGranite => Some(Voxel::Granite),
-        Voxel::Limestone | Voxel::CobbledLimestone | Voxel::MossyCobbledLimestone => {
-            Some(Voxel::Limestone)
-        }
-        Voxel::Marble | Voxel::CobbledMarble | Voxel::MossyCobbledMarble => Some(Voxel::Marble),
+        Voxel::Andesite | Voxel::CobbledAndesite => Some(Voxel::Andesite),
+        Voxel::Argillite | Voxel::CobbledArgillite => Some(Voxel::Argillite),
+        Voxel::Basalt | Voxel::CobbledBasalt | Voxel::Obsidian => Some(Voxel::Basalt),
+        Voxel::Gabbro | Voxel::CobbledGabbro => Some(Voxel::Gabbro),
+        Voxel::Granite | Voxel::CobbledGranite => Some(Voxel::Granite),
+        Voxel::Karst | Voxel::CobbledKarst => Some(Voxel::Karst),
+        Voxel::Limestone | Voxel::CobbledLimestone => Some(Voxel::Limestone),
+        Voxel::Marble | Voxel::CobbledMarble => Some(Voxel::Marble),
         _ => None,
     };
     if let Some(rock) = ground_rock {
         return rock;
     }
 
-    // Keep starter Flintstone pebbles & occasional rubble findable across common biomes
     if is_pebble
         && !matches!(
             biome,
@@ -38,7 +27,7 @@ pub(super) fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble
         )
         && (h >> 14).is_multiple_of(4)
     {
-        return Voxel::Flintstone;
+        return Voxel::Karst;
     }
     if !is_pebble
         && matches!(
@@ -52,20 +41,20 @@ pub(super) fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble
         )
         && (h >> 14).is_multiple_of(10)
     {
-        return Voxel::Flintstone;
+        return Voxel::Karst;
     }
 
     match biome {
         BiomeType::GravelBeach | BiomeType::Mudflats => {
             if (h >> 11).is_multiple_of(2) {
-                Voxel::Flintstone
+                Voxel::Karst
             } else {
                 Voxel::Andesite
             }
         }
         BiomeType::SandyBeach | BiomeType::CoralReefs | BiomeType::WarmOcean => {
             if (h >> 11).is_multiple_of(5) {
-                Voxel::Flintstone
+                Voxel::Karst
             } else {
                 Voxel::Limestone
             }
@@ -81,9 +70,9 @@ pub(super) fn rock_family_for(ground: Voxel, biome: BiomeType, h: u32, is_pebble
             r @ (Voxel::Andesite
             | Voxel::Argillite
             | Voxel::Basalt
-            | Voxel::Flintstone
             | Voxel::Gabbro
             | Voxel::Granite
+            | Voxel::Karst
             | Voxel::Limestone
             | Voxel::Marble) => r,
             _ => Voxel::Granite,
@@ -97,9 +86,9 @@ pub(super) fn matching_rubble_for(ground: Voxel, biome: BiomeType, h: u32) -> Vo
         Voxel::Andesite => Voxel::AndesiteRubble,
         Voxel::Argillite => Voxel::ArgilliteRubble,
         Voxel::Basalt => Voxel::BasaltRubble,
-        Voxel::Flintstone => Voxel::FlintstoneRubble,
         Voxel::Gabbro => Voxel::GabbroRubble,
         Voxel::Granite => Voxel::GraniteRubble,
+        Voxel::Karst => Voxel::KarstRubble,
         Voxel::Limestone => Voxel::LimestoneRubble,
         Voxel::Marble => Voxel::MarbleRubble,
         _ => Voxel::GraniteRubble,
@@ -112,12 +101,12 @@ pub(super) fn matching_pebble_for(ground: Voxel, biome: BiomeType, h: u32) -> Vo
         Voxel::Andesite => Voxel::AndesitePebble,
         Voxel::Argillite => Voxel::ArgillitePebble,
         Voxel::Basalt => Voxel::BasaltPebble,
-        Voxel::Flintstone => Voxel::FlintstonePebble,
         Voxel::Gabbro => Voxel::GabbroPebble,
         Voxel::Granite => Voxel::GranitePebble,
+        Voxel::Karst => Voxel::KarstPebble,
         Voxel::Limestone => Voxel::LimestonePebble,
         Voxel::Marble => Voxel::MarblePebble,
-        _ => Voxel::FlintstonePebble,
+        _ => Voxel::KarstPebble,
     }
 }
 
@@ -130,26 +119,23 @@ pub(super) fn select_wild_crop(
 ) -> (Voxel, Option<Voxel>) {
     if is_wet_bank {
         return match patch_id % 3 {
-            0 => (Voxel::WildSugarCaneBottom, Some(Voxel::WildSugarCaneTop)),
-            1 => (Voxel::WildRiceBottom, Some(Voxel::WildRiceTop)),
-            _ => (Voxel::WildSugarCaneBottom, Some(Voxel::WildSugarCaneTop)),
+            0 => (Voxel::WildSugarCaneBody, Some(Voxel::WildSugarCaneTip)),
+            1 => (Voxel::WildRiceBody, Some(Voxel::WildRiceTip)),
+            _ => (Voxel::WildSugarCaneBody, Some(Voxel::WildSugarCaneTip)),
         };
     }
 
     match biome {
-        // Cold / Alpine / Taiga / Tundra
         BiomeType::Taiga
         | BiomeType::Glacier
         | BiomeType::Tundra
         | BiomeType::GravelBeach
         | BiomeType::AlpinePeaks
-        | BiomeType::HighlandPlateau => match patch_id % 4 {
+        | BiomeType::HighlandPlateau => match patch_id % 3 {
             0 => (Voxel::WildPotatoes, None),
             1 => (Voxel::WildBeetroots, None),
-            2 => (Voxel::WildGarlic, None),
-            _ => (Voxel::WildBarleyBottom, Some(Voxel::WildBarleyTop)),
+            _ => (Voxel::WildWheat, None),
         },
-        // Warm / Tropical / Savanna / Oasis
         BiomeType::Rainforest
         | BiomeType::BambooGrove
         | BiomeType::MangroveSwamp
@@ -159,17 +145,14 @@ pub(super) fn select_wild_crop(
         | BiomeType::SandyBeach
         | BiomeType::CoralReefs => match patch_id % 2 {
             0 => (Voxel::WildTomatoes, None),
-            _ => (Voxel::WildMelon, None),
+            _ => (Voxel::MelonBlock, None),
         },
-        // Temperate Meadows / Forests / Valleys
-        _ => match patch_id % 7 {
-            0 => (Voxel::WildWheatBottom, Some(Voxel::WildWheatTop)),
-            1 => (Voxel::WildBarleyBottom, Some(Voxel::WildBarleyTop)),
-            2 => (Voxel::WildCarrots, None),
-            3 => (Voxel::WildOnions, None),
-            4 => (Voxel::WildCabbages, None),
-            5 => (Voxel::WildLettuce, None),
-            _ => (Voxel::WildPumpkin, None),
+        _ => match patch_id % 5 {
+            0 => (Voxel::WildWheat, None),
+            1 => (Voxel::WildCarrots, None),
+            2 => (Voxel::WildOnions, None),
+            3 => (Voxel::WildCabbages, None),
+            _ => (Voxel::PumpkinBlock, None),
         },
     }
 }

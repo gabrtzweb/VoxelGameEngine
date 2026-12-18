@@ -57,6 +57,7 @@ pub(super) fn remove_voxel_collecting(
     modifications: &mut WorldModificationStore,
     world_voxel: IVec3,
     extra_edited: &mut Vec<IVec3>,
+    allow_unbreakable: bool,
 ) -> Option<(Voxel, u8)> {
     let prev_voxel = world.get_voxel(world_voxel)?;
     let (_, prev_orient) = world.get_shape(world_voxel);
@@ -74,7 +75,10 @@ pub(super) fn remove_voxel_collecting(
                         .get_voxel(world_voxel + off)
                         .is_some_and(Voxel::is_water)
                 }));
-    if prev_voxel.is_empty() || prev_voxel.is_fluid() || prev_voxel.is_unbreakable() {
+    if prev_voxel.is_empty()
+        || prev_voxel.is_fluid()
+        || (!allow_unbreakable && prev_voxel.is_unbreakable())
+    {
         return None;
     }
     let replacement = if prev_voxel == Voxel::WaterOccupied || is_submerged_fixture {
@@ -141,7 +145,7 @@ pub fn remove_block(
     block_pos: IVec3,
 ) -> Vec<IVec3> {
     let mut edited = Vec::new();
-    let _ = remove_block_detailed(world, modifications, block_pos, &mut edited);
+    let _ = remove_block_detailed(world, modifications, block_pos, &mut edited, false);
     edited
 }
 
@@ -150,11 +154,16 @@ pub(super) fn remove_block_detailed(
     modifications: &mut WorldModificationStore,
     block_pos: IVec3,
     edited_out: &mut Vec<IVec3>,
+    allow_unbreakable: bool,
 ) -> Vec<(IVec3, Voxel, u8)> {
     let mut extra_reverted = Vec::new();
-    let Some((target_voxel, target_orient)) =
-        remove_voxel_collecting(world, modifications, block_pos, &mut extra_reverted)
-    else {
+    let Some((target_voxel, target_orient)) = remove_voxel_collecting(
+        world,
+        modifications,
+        block_pos,
+        &mut extra_reverted,
+        allow_unbreakable,
+    ) else {
         return Vec::new();
     };
 
@@ -169,7 +178,8 @@ pub(super) fn remove_block_detailed(
                         edited_out: &mut Vec<IVec3>|
      -> bool {
         let mut extra = Vec::new();
-        if let Some((pv, po)) = remove_voxel_collecting(world, modifications, pos, &mut extra) {
+        if let Some((pv, po)) = remove_voxel_collecting(world, modifications, pos, &mut extra, false)
+        {
             edited_out.push(pos);
             edited_out.extend(extra);
             broken.push((pos, pv, po));
@@ -215,13 +225,13 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // Kelp cascading upwards
+    // AlgaeKelp cascading upwards
     let mut kelp_up_pos = block_pos + IVec3::Y;
     while let Some(v) = world.get_voxel(kelp_up_pos) {
-        if v == Voxel::Kelp
-            || v == Voxel::KelpPlant
-            || v == Voxel::BullKelp
-            || v == Voxel::BullKelpPlant
+        if v == Voxel::AlgaeKelp
+            || v == Voxel::AlgaeKelpPlant
+            || v == Voxel::AlgaeBullwhip
+            || v == Voxel::AlgaeBullwhipPlant
         {
             if push_removed(world, modifications, kelp_up_pos, &mut broken, edited_out) {
                 kelp_up_pos += IVec3::Y;
@@ -236,21 +246,21 @@ pub(super) fn remove_block_detailed(
     // If block directly below this was a kelp plant, it is now the top tip
     let kelp_below_pos = block_pos - IVec3::Y;
     if let Some(v) = world.get_voxel(kelp_below_pos) {
-        if v == Voxel::KelpPlant {
-            world.set_voxel(kelp_below_pos, Voxel::Kelp);
-            modifications.record(kelp_below_pos, Voxel::Kelp);
+        if v == Voxel::AlgaeKelpPlant {
+            world.set_voxel(kelp_below_pos, Voxel::AlgaeKelp);
+            modifications.record(kelp_below_pos, Voxel::AlgaeKelp);
             edited_out.push(kelp_below_pos);
-        } else if v == Voxel::BullKelpPlant {
-            world.set_voxel(kelp_below_pos, Voxel::BullKelp);
-            modifications.record(kelp_below_pos, Voxel::BullKelp);
+        } else if v == Voxel::AlgaeBullwhipPlant {
+            world.set_voxel(kelp_below_pos, Voxel::AlgaeBullwhip);
+            modifications.record(kelp_below_pos, Voxel::AlgaeBullwhip);
             edited_out.push(kelp_below_pos);
         }
     }
 
-    // Cave vines hanging below this block (cascade downwards)
+    // Hanging vines below this block (cascade downwards)
     let mut vine_down_pos = block_pos - IVec3::Y;
     while let Some(v) = world.get_voxel(vine_down_pos) {
-        if v == Voxel::VegeCaveVines || v == Voxel::VegeCaveVinesPlant {
+        if v == Voxel::VegeHangingCaveVinesTip || v == Voxel::VegeHangingCaveVinesBody {
             if push_removed(world, modifications, vine_down_pos, &mut broken, edited_out) {
                 vine_down_pos -= IVec3::Y;
             } else {
@@ -325,30 +335,29 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // If block directly above this was a cave vines plant, it is now the bottom tip
     let vine_above_pos = block_pos + IVec3::Y;
-    if let Some(Voxel::VegeCaveVinesPlant) = world.get_voxel(vine_above_pos) {
-        world.set_voxel(vine_above_pos, Voxel::VegeCaveVines);
-        modifications.record(vine_above_pos, Voxel::VegeCaveVines);
+    if let Some(Voxel::VegeHangingCaveVinesBody) = world.get_voxel(vine_above_pos) {
+        world.set_voxel(vine_above_pos, Voxel::VegeHangingCaveVinesTip);
+        modifications.record(vine_above_pos, Voxel::VegeHangingCaveVinesTip);
         edited_out.push(vine_above_pos);
     }
 
     // 2. Wall torches and directional 6-face crystal clusters / coral fans attached to this block:
     // Above (+Y): floor-mounted crystal cluster or coral fan (orientation 0)
     let above_pos = block_pos + IVec3::Y;
-    if let Some(v) = world.get_voxel(above_pos)
-        && (v.is_crystal_cluster() || v.is_coral_fan())
-    {
+    if let Some(v) = world.get_voxel(above_pos) {
         let (s, o) = world.get_shape(above_pos);
-        if s == BlockShape::CrossBillboard && o == 0 {
+        if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 0)
+            || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 0)
+        {
             push_removed(world, modifications, above_pos, &mut broken, edited_out);
         }
     }
 
-    // Below (-Y): ceiling-mounted crystal cluster or coral fan (orientation 1)
+    // Below (-Y): ceiling-mounted crystal cluster (orientation 1)
     let below_pos = block_pos - IVec3::Y;
     if let Some(v) = world.get_voxel(below_pos)
-        && (v.is_crystal_cluster() || v.is_coral_fan())
+        && v.is_crystal_cluster()
     {
         let (s, o) = world.get_shape(below_pos);
         if s == BlockShape::CrossBillboard && o == 1 {
@@ -356,53 +365,49 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // South neighbor (+Z) has torch (orientation 1) or crystal cluster/coral fan (orientation 2)
+    // South neighbor (+Z) has torch (orient 1), crystal cluster (orient 2), or coral fan (orient 1)
     let south_pos = block_pos + IVec3::Z;
     if let Some(v) = world.get_voxel(south_pos) {
         let (s, o) = world.get_shape(south_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 1)
-            || ((v.is_crystal_cluster() || v.is_coral_fan())
-                && s == BlockShape::CrossBillboard
-                && o == 2)
+            || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 2)
+            || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 1)
         {
             push_removed(world, modifications, south_pos, &mut broken, edited_out);
         }
     }
 
-    // North neighbor (-Z) has torch (orientation 2) or crystal cluster/coral fan (orientation 3)
+    // North neighbor (-Z) has torch (orient 2), crystal cluster (orient 3), or coral fan (orient 2)
     let north_pos = block_pos - IVec3::Z;
     if let Some(v) = world.get_voxel(north_pos) {
         let (s, o) = world.get_shape(north_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 2)
-            || ((v.is_crystal_cluster() || v.is_coral_fan())
-                && s == BlockShape::CrossBillboard
-                && o == 3)
+            || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 3)
+            || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 2)
         {
             push_removed(world, modifications, north_pos, &mut broken, edited_out);
         }
     }
 
-    // East neighbor (+X) has torch (orientation 3) or crystal cluster/coral fan (orientation 4)
+    // East neighbor (+X) has torch (orient 3), crystal cluster (orient 4), or coral fan (orient 3)
     let east_pos = block_pos + IVec3::X;
     if let Some(v) = world.get_voxel(east_pos) {
         let (s, o) = world.get_shape(east_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 3)
-            || ((v.is_crystal_cluster() || v.is_coral_fan())
-                && s == BlockShape::CrossBillboard
-                && o == 4)
+            || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 4)
+            || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 3)
         {
             push_removed(world, modifications, east_pos, &mut broken, edited_out);
         }
     }
 
-    // West neighbor (-X) has torch (orientation 4) or crystal cluster/coral fan (orientation 5)
+    // West neighbor (-X) has torch (orient 4), crystal cluster (orient 5), or coral fan (orient 4)
     let west_pos = block_pos - IVec3::X;
     if let Some(v) = world.get_voxel(west_pos) {
         let (s, o) = world.get_shape(west_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 4)
-            || ((v.is_crystal_cluster() || v.is_coral_fan())
-                && s == BlockShape::CrossBillboard
-                && o == 5)
+            || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 5)
+            || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 4)
         {
             push_removed(world, modifications, west_pos, &mut broken, edited_out);
         }

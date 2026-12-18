@@ -98,7 +98,12 @@ pub(super) fn sync_preloaded_world_map(
     // Authored Laboratory radial world preloads on `[M]`.
     let lab_map = &gen_res.laboratory_map;
     let (world_w, world_h) = lab_map.world_dimensions();
-    let fp = lab_map.fingerprint();
+    let fp = lab_map.fingerprint()
+        ^ if gen_res.block_lab_mode {
+            0xB10C_41AB_0000_0001
+        } else {
+            0
+        };
     let out_w = 1024u32;
     let out_h = 1024u32;
 

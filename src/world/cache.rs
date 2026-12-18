@@ -282,6 +282,10 @@ pub fn deserialize_chunk(bytes: &[u8]) -> Option<Chunk> {
                 23 => BlockShape::Globe,
                 24 => BlockShape::Candle,
                 25 => BlockShape::Mushroom,
+                26 => BlockShape::CoralFan,
+                27 => BlockShape::CeramicPot,
+                28 => BlockShape::Bucket,
+                29 => BlockShape::RecessedBox,
                 _ => BlockShape::Full,
             };
             chunk.set_shape_raw(idx, shape, orientation);

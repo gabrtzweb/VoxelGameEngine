@@ -178,25 +178,34 @@ pub(super) fn handle_main_menu_action_buttons(
                     };
                     commands.trigger(UiSound::Click);
                 }
-                MainMenuButtonAction::StartLaboratory => {
+                MainMenuButtonAction::StartLaboratory
+                | MainMenuButtonAction::StartBlockLaboratory => {
                     if *phase != MainMenuPhase::NewGameModeSelect
                         || !character_ready.as_ref().is_some_and(|r| r.0)
                     {
                         return;
                     }
+                    let is_block_lab =
+                        matches!(*action, MainMenuButtonAction::StartBlockLaboratory);
                     if let Some(ref mut gm) = launch.game_mode {
                         **gm = crate::player::GameMode::Creative;
                     }
 
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
                         let lab = crate::generation::LaboratoryWorldMap::new();
-                        let (sx, sz) = lab.spawn_world_xz();
                         terrain_gen.laboratory_map = Arc::new(lab);
+                        terrain_gen.block_lab_mode = is_block_lab;
                         terrain_gen.version = terrain_gen.version.wrapping_add(1);
 
-                        let col = terrain_gen.sample_column(sx, sz);
-                        let sy =
-                            (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32 * VOXEL_SIZE;
+                        let (sx, sz, sy) = if is_block_lab {
+                            (0, 0, 15.0 * VOXEL_SIZE)
+                        } else {
+                            let (lx, lz) = terrain_gen.laboratory_map.spawn_world_xz();
+                            let col = terrain_gen.sample_column(lx, lz);
+                            let ly = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
+                                * VOXEL_SIZE;
+                            (lx, lz, ly)
+                        };
                         let spawn_pos =
                             Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
                         if let Some(ref mut ws) = launch.world_spawn {

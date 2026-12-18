@@ -267,10 +267,10 @@ fn is_plantable_on_target(
         return hit.face_normal == IVec3::Y
             && existing.is_some_and(super::super::crops::is_tilled_soil);
     }
-    if voxel == Voxel::ItemCocoaBeans {
+    if voxel == Voxel::CraftCocoaBeans {
         return hit.face_normal.y == 0 && existing == Some(Voxel::MahoganyLog);
     }
-    if voxel == Voxel::ItemCoconut {
+    if voxel == Voxel::DropCoconut {
         return hit.face_normal == IVec3::NEG_Y
             && matches!(existing, Some(Voxel::PalmLeaves | Voxel::PalmLog));
     }

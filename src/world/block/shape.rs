@@ -32,6 +32,10 @@ pub enum BlockShape {
     Globe = 23,
     Candle = 24,
     Mushroom = 25,
+    CoralFan = 26,
+    CeramicPot = 27,
+    Bucket = 28,
+    RecessedBox = 29,
 }
 
 #[repr(u8)]
@@ -66,8 +70,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 26 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 26] {
+    /// All 30 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 30] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -95,6 +99,10 @@ impl BlockShape {
             BlockShape::Globe,
             BlockShape::Candle,
             BlockShape::Mushroom,
+            BlockShape::CoralFan,
+            BlockShape::CeramicPot,
+            BlockShape::Bucket,
+            BlockShape::RecessedBox,
         ]
     }
 
@@ -136,6 +144,10 @@ impl BlockShape {
             Self::Globe => "Globe",
             Self::Candle => "Candle",
             Self::Mushroom => "Mushroom",
+            Self::CoralFan => "Coral Fan",
+            Self::CeramicPot => "Ceramic Pot",
+            Self::Bucket => "Bucket",
+            Self::RecessedBox => "Recessed Box",
         }
     }
 
@@ -167,6 +179,10 @@ impl BlockShape {
             Self::Globe => "GLOBE",
             Self::Candle => "CANDLE",
             Self::Mushroom => "MUSHROOM",
+            Self::CoralFan => "CORAL_FAN",
+            Self::CeramicPot => "CERAMIC_POT",
+            Self::Bucket => "BUCKET",
+            Self::RecessedBox => "RECESSED_BOX",
         }
     }
 
@@ -185,17 +201,20 @@ impl BlockShape {
             | Self::Nest
             | Self::FlowerPot
             | Self::Candle
-            | Self::Mushroom => 1,
+            | Self::Mushroom
+            | Self::RecessedBox => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
-            Self::Torch => 5,
+            Self::Torch | Self::CoralFan => 5,
             Self::Pebble
             | Self::PebbleCluster
             | Self::Rubble
             | Self::StickPile
             | Self::CocoaPod
-            | Self::Globe => 4,
+            | Self::Globe
+            | Self::CeramicPot
+            | Self::Bucket => 4,
         }
     }
 
@@ -253,7 +272,7 @@ impl BlockShape {
                 6 => "Centered Horizontal (North-South)",
                 _ => "Unknown",
             },
-            Self::Torch => match orientation % 5 {
+            Self::Torch | Self::CoralFan => match orientation % 5 {
                 0 => "Floor (Standing)",
                 1 => "Wall North (-Z)",
                 2 => "Wall South (+Z)",
@@ -266,14 +285,21 @@ impl BlockShape {
             | Self::Rubble
             | Self::StickPile
             | Self::CocoaPod
-            | Self::Globe => match orientation % 4 {
+            | Self::Globe
+            | Self::CeramicPot
+            | Self::Bucket => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
                 3 => "West (270°)",
                 _ => "Unknown",
             },
-            Self::Carpet | Self::Nest | Self::FlowerPot | Self::Candle | Self::Mushroom => "Floor",
+            Self::Carpet
+            | Self::Nest
+            | Self::FlowerPot
+            | Self::Candle
+            | Self::Mushroom
+            | Self::RecessedBox => "Floor",
         }
     }
 
@@ -471,6 +497,31 @@ impl BlockShape {
                 ],
                 None,
             ),
+            Self::CoralFan => {
+                let bbox = match orientation % 5 {
+                    0 => [Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, 0.35, 0.9)],
+                    1 => [Vec3::new(0.1, 0.25, 0.0), Vec3::new(0.9, 0.75, 0.6)],
+                    2 => [Vec3::new(0.1, 0.25, 0.4), Vec3::new(0.9, 0.75, 1.0)],
+                    3 => [Vec3::new(0.0, 0.25, 0.1), Vec3::new(0.6, 0.75, 0.9)],
+                    _ => [Vec3::new(0.4, 0.25, 0.1), Vec3::new(1.0, 0.75, 0.9)],
+                };
+                (bbox, None)
+            }
+            Self::CeramicPot => (
+                [
+                    Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
+                    Vec3::new(15.0 / 16.0, 1.0, 15.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::Bucket => (
+                [
+                    Vec3::new(4.0 / 16.0, 0.0, 4.0 / 16.0),
+                    Vec3::new(12.0 / 16.0, 8.0 / 16.0, 12.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::RecessedBox => ([Vec3::ZERO, Vec3::ONE], None),
             Self::Speleothem => (
                 [
                     Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),

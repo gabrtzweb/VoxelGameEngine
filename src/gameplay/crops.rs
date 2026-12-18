@@ -24,19 +24,16 @@ pub fn is_tilled_soil(voxel: Voxel) -> bool {
 /// Converts a seed or agricultural planting item into its Stage 0 (or seedling) crop voxel.
 pub fn seed_to_crop(seed: Voxel) -> Option<Voxel> {
     match seed {
-        Voxel::ItemWheatSeeds | Voxel::ItemWheat => Some(Voxel::CropWheatStage0),
-        Voxel::ItemBarleySeeds | Voxel::ItemBarley => Some(Voxel::CropBarleyStage0),
-        Voxel::ItemRice => Some(Voxel::CropRiceStage0),
-        Voxel::ItemCarrot => Some(Voxel::CropCarrotsStage0),
-        Voxel::ItemPotato => Some(Voxel::CropPotatoesStage0),
-        Voxel::ItemBeetrootSeeds | Voxel::ItemBeetroot => Some(Voxel::CropBeetrootsStage0),
-        Voxel::ItemOnion => Some(Voxel::CropOnionsStage0),
-        Voxel::ItemGarlicBulb => Some(Voxel::CropGarlicStage0),
-        Voxel::ItemCabbageSeeds | Voxel::ItemCabbage => Some(Voxel::CropCabbagesStage0),
-        Voxel::ItemLettuce => Some(Voxel::CropLettuceStage0),
-        Voxel::ItemTomatoSeeds | Voxel::ItemTomato => Some(Voxel::CropTomatoesBuddingStage0),
-        Voxel::ItemMelonSeeds => Some(Voxel::CropMelonStemStage0),
-        Voxel::ItemPumpkinSeeds => Some(Voxel::CropPumpkinStemStage0),
+        Voxel::DropSeedWheat | Voxel::DropWheat => Some(Voxel::CropWheatStage0),
+        Voxel::CraftRice => Some(Voxel::CropRiceStage0),
+        Voxel::FoodCarrot => Some(Voxel::CropCarrotsStage0),
+        Voxel::FoodPotato => Some(Voxel::CropPotatoesStage0),
+        Voxel::DropSeedBeetroot | Voxel::FoodBeetroot => Some(Voxel::CropBeetrootsStage0),
+        Voxel::FoodOnion => Some(Voxel::CropOnionsStage0),
+        Voxel::DropSeedCabbage | Voxel::FoodCabbage => Some(Voxel::CropCabbagesStage0),
+        Voxel::DropSeedTomato | Voxel::FoodTomato => Some(Voxel::CropBuddingTomatoesStage0),
+        Voxel::DropSeedMelon => Some(Voxel::CropMelonStemStage0),
+        Voxel::DropSeedPumpkin => Some(Voxel::CropPumpkinStemStage0),
         _ => None,
     }
 }
@@ -88,10 +85,6 @@ pub fn advance_crop(
         Voxel::CropOnionsStage1 => set_block(world, modifications, pos, Voxel::CropOnionsStage2),
         Voxel::CropOnionsStage2 => set_block(world, modifications, pos, Voxel::CropOnionsStage3),
 
-        Voxel::CropGarlicStage0 => set_block(world, modifications, pos, Voxel::CropGarlicStage1),
-        Voxel::CropGarlicStage1 => set_block(world, modifications, pos, Voxel::CropGarlicStage2),
-        Voxel::CropGarlicStage2 => set_block(world, modifications, pos, Voxel::CropGarlicStage3),
-
         Voxel::CropCabbagesStage0 => {
             set_block(world, modifications, pos, Voxel::CropCabbagesStage1)
         }
@@ -102,54 +95,21 @@ pub fn advance_crop(
             set_block(world, modifications, pos, Voxel::CropCabbagesStage3)
         }
 
-        Voxel::CropLettuceStage0 => set_block(world, modifications, pos, Voxel::CropLettuceStage1),
-        Voxel::CropLettuceStage1 => set_block(world, modifications, pos, Voxel::CropLettuceStage2),
-        Voxel::CropLettuceStage2 => set_block(world, modifications, pos, Voxel::CropLettuceStage3),
-
         Voxel::CropWheatStage0 => set_block(world, modifications, pos, Voxel::CropWheatStage1),
         Voxel::CropWheatStage1 => set_block(world, modifications, pos, Voxel::CropWheatStage2),
         Voxel::CropWheatStage2 => set_block(world, modifications, pos, Voxel::CropWheatStage3),
 
-        // Barley: stage 0 -> 1 (single-block) -> 2 -> 3 (double-tall)
-        Voxel::CropBarleyStage0 => set_block(world, modifications, pos, Voxel::CropBarleyStage1),
-        Voxel::CropBarleyStage1 => {
-            let top_pos = pos + IVec3::Y;
-            if is_empty_for_plant(world, top_pos) {
-                set_double_tall(
-                    world,
-                    modifications,
-                    pos,
-                    Voxel::CropBarleyBottomStage2,
-                    top_pos,
-                    Voxel::CropBarleyTopStage2,
-                )
-            } else {
-                false
-            }
-        }
-        Voxel::CropBarleyBottomStage2 => {
-            let top_pos = pos + IVec3::Y;
-            set_double_tall(
-                world,
-                modifications,
-                pos,
-                Voxel::CropBarleyBottomStage3,
-                top_pos,
-                Voxel::CropBarleyTopStage3,
-            )
-        }
-
         // Tomatoes: trellis budding 0..3 -> climbing vine top 0..3
-        Voxel::CropTomatoesBuddingStage0 => {
-            set_block(world, modifications, pos, Voxel::CropTomatoesBuddingStage1)
+        Voxel::CropBuddingTomatoesStage0 => {
+            set_block(world, modifications, pos, Voxel::CropBuddingTomatoesStage1)
         }
-        Voxel::CropTomatoesBuddingStage1 => {
-            set_block(world, modifications, pos, Voxel::CropTomatoesBuddingStage2)
+        Voxel::CropBuddingTomatoesStage1 => {
+            set_block(world, modifications, pos, Voxel::CropBuddingTomatoesStage2)
         }
-        Voxel::CropTomatoesBuddingStage2 => {
-            set_block(world, modifications, pos, Voxel::CropTomatoesBuddingStage3)
+        Voxel::CropBuddingTomatoesStage2 => {
+            set_block(world, modifications, pos, Voxel::CropBuddingTomatoesStage3)
         }
-        Voxel::CropTomatoesBuddingStage3 => {
+        Voxel::CropBuddingTomatoesStage3 => {
             let top_pos = pos + IVec3::Y;
             let top_vox = world.get_voxel(top_pos);
             match top_vox {
@@ -157,18 +117,18 @@ pub fn advance_crop(
                     world,
                     modifications,
                     pos,
-                    Voxel::CropTomatoesBuddingStage3,
+                    Voxel::CropBuddingTomatoesStage3,
                     top_pos,
-                    Voxel::CropTomatoesVineStage0,
+                    Voxel::CropTomatoesStage0,
                 ),
-                Some(Voxel::CropTomatoesVineStage0) => {
-                    set_block(world, modifications, top_pos, Voxel::CropTomatoesVineStage1)
+                Some(Voxel::CropTomatoesStage0) => {
+                    set_block(world, modifications, top_pos, Voxel::CropTomatoesStage1)
                 }
-                Some(Voxel::CropTomatoesVineStage1) => {
-                    set_block(world, modifications, top_pos, Voxel::CropTomatoesVineStage2)
+                Some(Voxel::CropTomatoesStage1) => {
+                    set_block(world, modifications, top_pos, Voxel::CropTomatoesStage2)
                 }
-                Some(Voxel::CropTomatoesVineStage2) => {
-                    set_block(world, modifications, top_pos, Voxel::CropTomatoesVineStage3)
+                Some(Voxel::CropTomatoesStage2) => {
+                    set_block(world, modifications, top_pos, Voxel::CropTomatoesStage3)
                 }
                 _ => false,
             }
@@ -263,19 +223,19 @@ pub fn advance_crop(
         }
 
         // Arboreal Hanging Coconuts
-        Voxel::CropCoconutStage0 => set_shaped_block(
-            world,
-            modifications,
-            pos,
-            Voxel::CropCoconutStage1,
-            BlockShape::HangingFruit,
-            0,
-        ),
         Voxel::CropCoconutStage1 => set_shaped_block(
             world,
             modifications,
             pos,
             Voxel::CropCoconutStage2,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropCoconutStage2 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropCoconutStage3,
             BlockShape::HangingFruit,
             0,
         ),
@@ -501,7 +461,7 @@ pub fn update_crop_growth(
                 ]
                 .into_iter()
                 .any(|p| world.get_voxel(p) == Some(Voxel::MahoganyLog)),
-                Voxel::CropCoconutStage0 | Voxel::CropCoconutStage1 => world
+                Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 => world
                     .get_voxel(sample_pos + IVec3::Y)
                     .is_some_and(|v| matches!(v, Voxel::PalmLeaves | Voxel::PalmLog)),
                 _ => world

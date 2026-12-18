@@ -51,58 +51,80 @@ impl Voxel {
             Self::LiquidSpringWater => Some("liquid_spring_water_flow"),
             Self::LiquidTar => Some("liquid_tar_flow"),
             Self::LiquidWater => Some("liquid_water_flow"),
-
+            Self::MossCarpet => Some("soil_moss_carpet_side"),
+            Self::ArcticMossCarpet => Some("soil_arctic_moss_carpet_side"),
             Self::LoamTilled => Some("soil_loam_tilled_side"),
             Self::PeatTilled => Some("soil_peat_tilled_side"),
             Self::SiltTilled => Some("soil_silt_tilled_side"),
-
+            Self::Basalt => Some("rock_basalt_side"),
+            Self::GeothermalVent => Some("aqua_geothermal_vent_side"),
             Self::AcaciaLog => Some("tree_acacia_bark"),
             Self::BirchLog => Some("tree_birch_bark"),
             Self::CherryLog => Some("tree_cherry_bark"),
             Self::MahoganyLog => Some("tree_mahogany_bark"),
             Self::MangroveLog => Some("tree_mangrove_bark"),
+            Self::MangroveRoots => Some("tree_mangrove_roots_side"),
             Self::MapleLog => Some("tree_maple_bark"),
             Self::OakLog => Some("tree_oak_bark"),
             Self::PalmLog => Some("tree_palm_bark"),
             Self::PineLog => Some("tree_pine_bark"),
             Self::WillowLog => Some("tree_willow_bark"),
             Self::YewLog => Some("tree_yew_bark"),
-            Self::BambooStalk => Some("tree_bamboo_stalk"),
-            Self::MelonBlock | Self::WildMelon => Some("crops_melon_side"),
-            Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_side"),
-            Self::TreeCharredLog => Some("tree_charred_bark"),
-            Self::TreeCharredLogLit => Some("tree_charred_bark_lit"),
-            Self::GeothermalVent => Some("aqua_geothermal_vent_side"),
+            Self::CharredLog => Some("tree_charred_bark"),
+            Self::MushroomStem => Some("mushroom_stem"),
+            Self::WildCactus => Some("wild_cactus_side"),
+            Self::MelonBlock => Some("crops_melon_side"),
+            Self::PumpkinBlock => Some("crops_pumpkin_side"),
+            Self::BoneBlock => Some("organic_bone_side"),
+            Self::FleshBlock => Some("organic_flesh_side"),
+            Self::FurBlock => Some("organic_fur_side"),
+            Self::BeeNest => Some("nest_bee_nest_side"),
+            Self::BirdNest => Some("nest_bird_nest_side"),
+            Self::HayNest => Some("nest_hay_nest_side"),
+            Self::Campfire => Some("deco_campfire"),
+            Self::CampfireUnlit => Some("deco_campfire"),
+            Self::CeramicPot => Some("deco_ceramic_pot_side"),
+            Self::LampWarm => Some("deco_lamp_warm_side_on"),
+            Self::LampWarmOff => Some("deco_lamp_warm_side"),
+            Self::LampCold => Some("deco_lamp_cold_side_on"),
+            Self::LampColdOff => Some("deco_lamp_cold_side"),
+            Self::LampBlue => Some("deco_lamp_blue_side_on"),
+            Self::LampBlueOff => Some("deco_lamp_blue_side"),
+            Self::LampGreen => Some("deco_lamp_green_side_on"),
+            Self::LampGreenOff => Some("deco_lamp_green_side"),
+            Self::LampRed => Some("deco_lamp_red_side_on"),
+            Self::LampRedOff => Some("deco_lamp_red_side"),
             Self::Barrel => Some("util_barrel_side"),
-            Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_side"),
-            Self::Crate => Some("util_crate_side"),
-            Self::EmitLampWarm => Some("emit_lamp_warm_side_on"),
-            Self::EmitLampBlue => Some("emit_lamp_blue_side_on"),
-            Self::EmitLampGreen => Some("emit_lamp_green_side_on"),
-            Self::EmitLampRed => Some("emit_lamp_red_side_on"),
-            Self::EmitLampWarmOff => Some("emit_lamp_warm_side"),
-            Self::EmitLampBlueOff => Some("emit_lamp_blue_side"),
-            Self::EmitLampGreenOff => Some("emit_lamp_green_side"),
-            Self::EmitLampRedOff => Some("emit_lamp_red_side"),
-            Self::SpiderEgg => Some("nest_spider_egg_side"),
-            Self::SilkCocoon => Some("nest_silk_cocoon_side"),
-            Self::BoneBlock => Some("bio_bone_side"),
+            Self::Bookshelf => Some("util_bookshelf_side"),
+            Self::BookshelfEmpty => Some("util_bookshelf_side"),
+            Self::CrateEmpty => Some("util_crate_side_empty"),
+            Self::CrateBeetroot => Some("util_crate_side_beetroot"),
+            Self::CrateCabbage => Some("util_crate_side_cabbage"),
+            Self::CrateCarrot => Some("util_crate_side_carrot"),
+            Self::CrateOnion => Some("util_crate_side_onion"),
+            Self::CratePotato => Some("util_crate_side_potato"),
+            Self::CrateTomato => Some("util_crate_side_tomato"),
+            Self::HayBale => Some("util_hay_bale_side"),
+            Self::RiceBale => Some("util_rice_bale_side"),
+            Self::StrawBale => Some("util_straw_bale_side"),
+            Self::Tnt => Some("util_tnt_side"),
             _ => None,
         }
     }
 
     pub fn top_texture_name(self) -> Option<&'static str> {
         match self {
-            Self::SeagrassSand => Some("soil_seagrass_sand"),
-
-            Self::MelonBlock | Self::WildMelon => Some("crops_melon_top"),
-            Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_top"),
+            Self::SeagrassSand => Some("soil_seagrass"),
+            Self::Moss => Some("soil_moss"),
+            Self::MossCarpet => Some("soil_moss"),
+            Self::ArcticMoss => Some("soil_arctic_moss"),
+            Self::ArcticMossCarpet => Some("soil_arctic_moss"),
             Self::LoamTilled => Some("soil_loam_tilled_top"),
             Self::PeatTilled => Some("soil_peat_tilled_top"),
             Self::SiltTilled => Some("soil_silt_tilled_top"),
-
+            Self::Basalt => Some("rock_basalt_top"),
+            Self::GeothermalVent => Some("aqua_geothermal_vent_top"),
             Self::AcaciaLog => Some("tree_acacia_log"),
-            Self::BambooStalk => Some("tree_bamboo_stalk_top"),
             Self::BirchLog => Some("tree_birch_log"),
             Self::CherryLog => Some("tree_cherry_log"),
             Self::MahoganyLog => Some("tree_mahogany_log"),
@@ -114,39 +136,63 @@ impl Voxel {
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
-
-            Self::GeothermalVent => Some("aqua_geothermal_vent_top"),
-            Self::TreeCharredLog => Some("tree_charred_log"),
-            Self::TreeCharredLogLit => Some("tree_charred_log_lit"),
+            Self::CharredLog => Some("tree_charred_log"),
+            Self::MushroomStem => Some("mushroom_inside"),
+            Self::WildCactus => Some("wild_cactus_top"),
+            Self::MelonBlock => Some("crops_melon_top"),
+            Self::PumpkinBlock => Some("crops_pumpkin_top"),
+            Self::BoneBlock => Some("organic_bone_top"),
+            Self::FleshBlock => Some("organic_flesh_top"),
+            Self::FurBlock => Some("organic_fur_top"),
             Self::BeeNest => Some("nest_bee_nest_top"),
             Self::BirdNest => Some("nest_bird_nest_top"),
             Self::HayNest => Some("nest_hay_nest_top"),
-            Self::SilkCocoon => Some("nest_silk_cocoon_top"),
-            Self::SpiderEgg => Some("nest_spider_egg_top"),
-            Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_top"),
-            Self::Crate => Some("util_crate_top"),
-            Self::EmitLampWarm => Some("emit_lamp_warm_top_on"),
-            Self::EmitLampBlue => Some("emit_lamp_blue_top_on"),
-            Self::EmitLampGreen => Some("emit_lamp_green_top_on"),
-            Self::EmitLampRed => Some("emit_lamp_red_top_on"),
-            Self::EmitLampWarmOff => Some("emit_lamp_warm_top"),
-            Self::EmitLampBlueOff => Some("emit_lamp_blue_top"),
-            Self::EmitLampGreenOff => Some("emit_lamp_green_top"),
-            Self::EmitLampRedOff => Some("emit_lamp_red_top"),
             Self::Campfire => Some("deco_campfire_lit"),
             Self::CampfireUnlit => Some("deco_campfire"),
+            Self::CeramicPot => Some("deco_ceramic_pot_base"),
             Self::FlowerPot => Some("soil_loam_dirt"),
             Self::Globe => Some("deco_globe_ball_a"),
-            Self::VegeCactus => Some("vege_cactus_top"),
-            Self::BoneBlock => Some("bio_bone_top"),
+            Self::LampWarm => Some("deco_lamp_warm_top_on"),
+            Self::LampWarmOff => Some("deco_lamp_warm_top"),
+            Self::LampCold => Some("deco_lamp_cold_top_on"),
+            Self::LampColdOff => Some("deco_lamp_cold_top"),
+            Self::LampBlue => Some("deco_lamp_blue_top_on"),
+            Self::LampBlueOff => Some("deco_lamp_blue_top"),
+            Self::LampGreen => Some("deco_lamp_green_top_on"),
+            Self::LampGreenOff => Some("deco_lamp_green_top"),
+            Self::LampRed => Some("deco_lamp_red_top_on"),
+            Self::LampRedOff => Some("deco_lamp_red_top"),
+            Self::Barrel => Some("util_barrel_top"),
+            Self::Bookshelf => Some("util_bookshelf_top"),
+            Self::BookshelfEmpty => Some("util_bookshelf_top"),
+            Self::CrateEmpty => Some("util_crate_top_empty"),
+            Self::CrateBeetroot => Some("util_crate_top_beetroot"),
+            Self::CrateCabbage => Some("util_crate_top_cabbage"),
+            Self::CrateCarrot => Some("util_crate_top_carrot"),
+            Self::CrateOnion => Some("util_crate_top_onion"),
+            Self::CratePotato => Some("util_crate_top_potato"),
+            Self::CrateTomato => Some("util_crate_top_tomato"),
+            Self::HayBale => Some("util_hay_bale_top"),
+            Self::RiceBale => Some("util_rice_bale_top"),
+            Self::StrawBale => Some("util_straw_bale_top"),
+            Self::Tnt => Some("util_tnt_top"),
             _ => None,
         }
     }
 
     pub fn bottom_texture_name(self) -> Option<&'static str> {
         match self {
+            Self::SeagrassSand => Some("soil_sand_common"),
+            Self::Moss => Some("soil_moss_bot"),
+            Self::MossCarpet => Some("soil_moss_bot"),
+            Self::ArcticMoss => Some("soil_arctic_moss_bot"),
+            Self::ArcticMossCarpet => Some("soil_arctic_moss_bot"),
+            Self::LoamTilled => Some("soil_loam_dirt"),
+            Self::PeatTilled => Some("soil_peat_dirt"),
+            Self::SiltTilled => Some("soil_silt_dirt"),
+            Self::Basalt => Some("rock_basalt_top"),
+            Self::GeothermalVent => Some("aqua_geothermal_vent_bot"),
             Self::AcaciaLog => Some("tree_acacia_log"),
-            Self::BambooStalk => Some("tree_bamboo_stalk_top"),
             Self::BirchLog => Some("tree_birch_log"),
             Self::CherryLog => Some("tree_cherry_log"),
             Self::MahoganyLog => Some("tree_mahogany_log"),
@@ -158,40 +204,48 @@ impl Voxel {
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
-
-            Self::GeothermalVent => Some("aqua_geothermal_vent_bot"),
-            Self::VegeCactus => Some("vege_cactus_bottom"),
-            Self::TreeCharredLog => Some("tree_charred_log"),
-            Self::TreeCharredLogLit => Some("tree_charred_log_lit"),
-            Self::MelonBlock | Self::WildMelon => Some("crops_melon_bottom"),
-            Self::PumpkinBlock | Self::WildPumpkin => Some("crops_pumpkin_bottom"),
+            Self::CharredLog => Some("tree_charred_log"),
+            Self::MushroomStem => Some("mushroom_inside"),
+            Self::WildCactus => Some("wild_cactus_bot"),
+            Self::MelonBlock => Some("crops_melon_bot"),
+            Self::PumpkinBlock => Some("crops_pumpkin_bot"),
+            Self::BoneBlock => Some("organic_bone_top"),
+            Self::FleshBlock => Some("organic_flesh_top"),
+            Self::FurBlock => Some("organic_fur_bot"),
             Self::BeeNest => Some("nest_bee_nest_top"),
             Self::BirdNest => Some("nest_bird_nest_bot"),
             Self::HayNest => Some("nest_hay_nest_bot"),
-            Self::SilkCocoon => Some("nest_silk_cocoon_bot"),
-            Self::SpiderEgg => Some("nest_spider_egg_bot"),
-            Self::Barrel => Some("util_barrel_bot"),
-            Self::Bookshelf | Self::BookshelfEmpty => Some("util_bookshelf_top"),
-            Self::Crate => Some("util_crate_bot"),
-            Self::EmitLampWarm => Some("emit_lamp_warm_bot_on"),
-            Self::EmitLampBlue => Some("emit_lamp_blue_bot_on"),
-            Self::EmitLampGreen => Some("emit_lamp_green_bot_on"),
-            Self::EmitLampRed => Some("emit_lamp_red_bot_on"),
-            Self::EmitLampWarmOff => Some("emit_lamp_warm_bot"),
-            Self::EmitLampBlueOff => Some("emit_lamp_blue_bot"),
-            Self::EmitLampGreenOff => Some("emit_lamp_green_bot"),
-            Self::EmitLampRedOff => Some("emit_lamp_red_bot"),
             Self::Campfire => Some("deco_campfire_fire"),
-            Self::CampfireUnlit => Some("deco_campfire"),
+            Self::CampfireUnlit => Some("deco_campfire_fire"),
+            Self::Candle => Some("deco_torch_fire"),
+            Self::CandleLit => Some("deco_torch_fire"),
+            Self::CandleHolder => Some("deco_torch_fire"),
+            Self::CeramicPot => Some("deco_ceramic_pot_base"),
             Self::Globe => Some("deco_globe_ball_b"),
-            Self::Candle | Self::CandleLit => Some("element_fire"),
-            Self::BoneBlock => Some("bio_bone_top"),
-
-            Self::SeagrassSand => Some("soil_sand_common"),
-            Self::LoamTilled => Some("soil_loam_dirt"),
-            Self::PeatTilled => Some("soil_peat_dirt"),
-            Self::SiltTilled => Some("soil_silt_dirt"),
-
+            Self::LampWarm => Some("deco_lamp_warm_bot_on"),
+            Self::LampWarmOff => Some("deco_lamp_warm_bot"),
+            Self::LampCold => Some("deco_lamp_cold_bot_on"),
+            Self::LampColdOff => Some("deco_lamp_cold_bot"),
+            Self::LampBlue => Some("deco_lamp_blue_bot_on"),
+            Self::LampBlueOff => Some("deco_lamp_blue_bot"),
+            Self::LampGreen => Some("deco_lamp_green_bot_on"),
+            Self::LampGreenOff => Some("deco_lamp_green_bot"),
+            Self::LampRed => Some("deco_lamp_red_bot_on"),
+            Self::LampRedOff => Some("deco_lamp_red_bot"),
+            Self::Barrel => Some("util_barrel_bot"),
+            Self::Bookshelf => Some("util_bookshelf_top"),
+            Self::BookshelfEmpty => Some("util_bookshelf_top"),
+            Self::CrateEmpty => Some("util_crate_bot"),
+            Self::CrateBeetroot => Some("util_crate_bot"),
+            Self::CrateCabbage => Some("util_crate_bot"),
+            Self::CrateCarrot => Some("util_crate_bot"),
+            Self::CrateOnion => Some("util_crate_bot"),
+            Self::CratePotato => Some("util_crate_bot"),
+            Self::CrateTomato => Some("util_crate_bot"),
+            Self::HayBale => Some("util_hay_bale_bot"),
+            Self::RiceBale => Some("util_rice_bale_bot"),
+            Self::StrawBale => Some("util_straw_bale_bot"),
+            Self::Tnt => Some("util_tnt_bot"),
             _ => None,
         }
     }
@@ -208,63 +262,242 @@ impl Voxel {
     pub fn overlay_texture_name(&self) -> Option<&'static str> {
         match *self {
             Self::SeagrassSand => Some("soil_seagrass_side_overlay"),
-
-            Self::MossyCobbledAndesite
-            | Self::MossyCobbledArgillite
-            | Self::MossyCobbledBasalt
-            | Self::MossyCobbledFlintstone
-            | Self::MossyCobbledGabbro
-            | Self::MossyCobbledGranite
-            | Self::MossyCobbledLimestone
-            | Self::MossyCobbledMarble => Some("mossy_cobbled_overlay"),
-
             _ => None,
         }
     }
 
     pub fn default_shape(self) -> BlockShape {
-        if self.is_cross_billboard_const() {
-            BlockShape::CrossBillboard
-        } else if self.is_flat_pad_const() {
-            BlockShape::FlatPad
-        } else if self.is_wall_decal_const() {
-            BlockShape::WallDecal
-        } else if self == Self::VegeCactus {
-            BlockShape::Cactus
-        } else if self.is_torch_const() {
-            BlockShape::Torch
-        } else if self.is_pebble_const() {
-            BlockShape::Pebble
-        } else if self.is_rubble_const() {
-            BlockShape::Rubble
-        } else if self == Self::StickPile {
-            BlockShape::StickPile
-        } else if self.is_cocoa_pod() {
-            BlockShape::CocoaPod
-        } else if self.is_hanging_coconut() {
-            BlockShape::HangingFruit
-        } else if self.is_campfire() {
-            BlockShape::Campfire
-        } else if self == Self::FlowerPot {
-            BlockShape::FlowerPot
-        } else if self == Self::Globe {
-            BlockShape::Globe
-        } else if matches!(self, Self::Candle | Self::CandleLit) {
-            BlockShape::Candle
-        } else if self.is_mushroom_const() {
-            BlockShape::Mushroom
-        } else if self.is_carpet() {
-            BlockShape::Carpet
-        } else if self.is_speleothem_const() {
-            BlockShape::Speleothem
-        } else if matches!(self, Self::BirdNest | Self::HayNest) {
-            BlockShape::Nest
-        } else if matches!(self, Self::BambooStalk | Self::BambooLeaves) {
-            BlockShape::Bamboo
-        } else if matches!(self, Self::SpiderEgg | Self::SilkCocoon) {
-            BlockShape::Cocoon
-        } else {
-            BlockShape::Full
+        match self {
+            Self::MossCarpet => BlockShape::Carpet,
+            Self::ArcticMossCarpet => BlockShape::Carpet,
+            Self::AndesitePebble => BlockShape::Pebble,
+            Self::AndesiteRubble => BlockShape::Rubble,
+            Self::ArgillitePebble => BlockShape::Pebble,
+            Self::ArgilliteRubble => BlockShape::Rubble,
+            Self::BasaltPebble => BlockShape::Pebble,
+            Self::BasaltRubble => BlockShape::Rubble,
+            Self::GabbroPebble => BlockShape::Pebble,
+            Self::GabbroRubble => BlockShape::Rubble,
+            Self::GranitePebble => BlockShape::Pebble,
+            Self::GraniteRubble => BlockShape::Rubble,
+            Self::KarstPebble => BlockShape::Pebble,
+            Self::KarstRubble => BlockShape::Rubble,
+            Self::LimestonePebble => BlockShape::Pebble,
+            Self::LimestoneRubble => BlockShape::Rubble,
+            Self::MarblePebble => BlockShape::Pebble,
+            Self::MarbleRubble => BlockShape::Rubble,
+            Self::CrystalAmethystCluster => BlockShape::CrossBillboard,
+            Self::CrystalAmethystGlinted => BlockShape::CrossBillboard,
+            Self::CrystalAquamarineCluster => BlockShape::CrossBillboard,
+            Self::CrystalAquamarineGlinted => BlockShape::CrossBillboard,
+            Self::CrystalCitrineCluster => BlockShape::CrossBillboard,
+            Self::CrystalCitrineGlinted => BlockShape::CrossBillboard,
+            Self::AlgaeBullwhip => BlockShape::CrossBillboard,
+            Self::AlgaeBullwhipPlant => BlockShape::CrossBillboard,
+            Self::AlgaeDelesseria => BlockShape::CrossBillboard,
+            Self::AlgaeDelesseriaPlant => BlockShape::CrossBillboard,
+            Self::AlgaeKelp => BlockShape::CrossBillboard,
+            Self::AlgaeKelpPlant => BlockShape::CrossBillboard,
+            Self::AlgaeSargassum => BlockShape::CrossBillboard,
+            Self::AlgaeSargassumPlant => BlockShape::CrossBillboard,
+            Self::CoralBrain => BlockShape::CrossBillboard,
+            Self::CoralBrainFan => BlockShape::CoralFan,
+            Self::CoralBubble => BlockShape::CrossBillboard,
+            Self::CoralBubbleFan => BlockShape::CoralFan,
+            Self::CoralFire => BlockShape::CrossBillboard,
+            Self::CoralFireFan => BlockShape::CoralFan,
+            Self::CoralHorn => BlockShape::CrossBillboard,
+            Self::CoralHornFan => BlockShape::CoralFan,
+            Self::CoralStaghorn => BlockShape::CrossBillboard,
+            Self::CoralStaghornFan => BlockShape::CoralFan,
+            Self::CoralSun => BlockShape::CrossBillboard,
+            Self::CoralSunFan => BlockShape::CoralFan,
+            Self::CoralTube => BlockShape::CrossBillboard,
+            Self::CoralTubeFan => BlockShape::CoralFan,
+            Self::Duckweed => BlockShape::FlatPad,
+            Self::LilyPad => BlockShape::FlatPad,
+            Self::VictoriaAmazonica => BlockShape::FlatPad,
+            Self::Seagrass => BlockShape::CrossBillboard,
+            Self::SeagrassBody => BlockShape::CrossBillboard,
+            Self::SeagrassTip => BlockShape::CrossBillboard,
+            Self::Seaweed => BlockShape::CrossBillboard,
+            Self::AcaciaBranch => BlockShape::CrossBillboard,
+            Self::AcaciaSapling => BlockShape::CrossBillboard,
+            Self::BirchBranch => BlockShape::CrossBillboard,
+            Self::BirchSapling => BlockShape::CrossBillboard,
+            Self::CherryBranch => BlockShape::CrossBillboard,
+            Self::CherrySapling => BlockShape::CrossBillboard,
+            Self::MahoganyBranch => BlockShape::CrossBillboard,
+            Self::MahoganySapling => BlockShape::CrossBillboard,
+            Self::MangroveBranch => BlockShape::CrossBillboard,
+            Self::MangroveSapling => BlockShape::CrossBillboard,
+            Self::MapleBranch => BlockShape::CrossBillboard,
+            Self::MapleSapling => BlockShape::CrossBillboard,
+            Self::OakBranch => BlockShape::CrossBillboard,
+            Self::OakSapling => BlockShape::CrossBillboard,
+            Self::PalmBranch => BlockShape::CrossBillboard,
+            Self::PalmSapling => BlockShape::CrossBillboard,
+            Self::PineBranch => BlockShape::CrossBillboard,
+            Self::PineSapling => BlockShape::CrossBillboard,
+            Self::WillowBranch => BlockShape::CrossBillboard,
+            Self::WillowSapling => BlockShape::CrossBillboard,
+            Self::YewBranch => BlockShape::CrossBillboard,
+            Self::YewSapling => BlockShape::CrossBillboard,
+            Self::CharredBranch => BlockShape::CrossBillboard,
+            Self::StickPile => BlockShape::StickPile,
+            Self::MushroomAmanita => BlockShape::Mushroom,
+            Self::MushroomField => BlockShape::Mushroom,
+            Self::MushroomIndigo => BlockShape::Mushroom,
+            Self::MushroomPorcini => BlockShape::Mushroom,
+            Self::VegeArcticMossHangingBody => BlockShape::CrossBillboard,
+            Self::VegeArcticMossHangingTip => BlockShape::CrossBillboard,
+            Self::VegeArcticMossgrass => BlockShape::CrossBillboard,
+            Self::VegeBracken => BlockShape::CrossBillboard,
+            Self::VegeBush => BlockShape::CrossBillboard,
+            Self::VegeCactusBarrel => BlockShape::CrossBillboard,
+            Self::VegeCactusPrickly => BlockShape::CrossBillboard,
+            Self::VegeCattailBody => BlockShape::CrossBillboard,
+            Self::VegeCattailBush => BlockShape::CrossBillboard,
+            Self::VegeCattailTip => BlockShape::CrossBillboard,
+            Self::VegeDeadBush => BlockShape::CrossBillboard,
+            Self::VegeDrygrass => BlockShape::CrossBillboard,
+            Self::VegeFern => BlockShape::CrossBillboard,
+            Self::VegeHangingCaveVinesBody => BlockShape::CrossBillboard,
+            Self::VegeHangingCaveVinesTip => BlockShape::CrossBillboard,
+            Self::VegeJungleFernBody => BlockShape::CrossBillboard,
+            Self::VegeJungleFernTip => BlockShape::CrossBillboard,
+            Self::VegeLeafLitter => BlockShape::FlatPad,
+            Self::VegeMossHangingBody => BlockShape::CrossBillboard,
+            Self::VegeMossHangingTip => BlockShape::CrossBillboard,
+            Self::VegeMossgrass => BlockShape::CrossBillboard,
+            Self::VegeMyceliumSprouts => BlockShape::CrossBillboard,
+            Self::VegeSandyShrub => BlockShape::CrossBillboard,
+            Self::VegeSeaOatsBody => BlockShape::CrossBillboard,
+            Self::VegeSeaOatsTip => BlockShape::CrossBillboard,
+            Self::VegeSilvergrassBody => BlockShape::CrossBillboard,
+            Self::VegeSilvergrassTip => BlockShape::CrossBillboard,
+            Self::VegeTundraBush => BlockShape::CrossBillboard,
+            Self::VegeTundraWildgrass => BlockShape::CrossBillboard,
+            Self::VegeVines => BlockShape::WallDecal,
+            Self::VegeWildgrass => BlockShape::CrossBillboard,
+            Self::WildBambooStalk => BlockShape::Bamboo,
+            Self::WildCactus => BlockShape::Cactus,
+            Self::WildSugarCaneBody => BlockShape::CrossBillboard,
+            Self::WildSugarCaneTip => BlockShape::CrossBillboard,
+            Self::WildBeetroots => BlockShape::CrossBillboard,
+            Self::WildBeetrootsBase => BlockShape::CrossBillboard,
+            Self::WildCabbages => BlockShape::CrossBillboard,
+            Self::WildCabbageBase => BlockShape::CrossBillboard,
+            Self::WildCabbageLeaf => BlockShape::CrossBillboard,
+            Self::WildCarrots => BlockShape::CrossBillboard,
+            Self::WildOnions => BlockShape::CrossBillboard,
+            Self::WildOnionBase => BlockShape::CrossBillboard,
+            Self::WildOnionLeaf => BlockShape::CrossBillboard,
+            Self::WildPotatoes => BlockShape::CrossBillboard,
+            Self::WildPotatoBase => BlockShape::CrossBillboard,
+            Self::WildPotatoLeaf => BlockShape::CrossBillboard,
+            Self::WildRiceBody => BlockShape::CrossBillboard,
+            Self::WildRiceTip => BlockShape::CrossBillboard,
+            Self::WildTomatoes => BlockShape::CrossBillboard,
+            Self::WildWheat => BlockShape::CrossBillboard,
+            Self::CropCocoaStage0 => BlockShape::CocoaPod,
+            Self::CropCocoaStage1 => BlockShape::CocoaPod,
+            Self::CropCocoaStage2 => BlockShape::CocoaPod,
+            Self::CropCoconutStage1 => BlockShape::HangingFruit,
+            Self::CropCoconutStage2 => BlockShape::HangingFruit,
+            Self::CropCoconutStage3 => BlockShape::HangingFruit,
+            Self::CropBeetroot => BlockShape::CrossBillboard,
+            Self::CropBeetrootsBase => BlockShape::CrossBillboard,
+            Self::CropBeetrootsStage0 => BlockShape::CrossBillboard,
+            Self::CropBeetrootsStage1 => BlockShape::CrossBillboard,
+            Self::CropBeetrootsStage2 => BlockShape::CrossBillboard,
+            Self::CropBeetrootsStage3 => BlockShape::CrossBillboard,
+            Self::CropBuddingTomatoesStage0 => BlockShape::CrossBillboard,
+            Self::CropBuddingTomatoesStage1 => BlockShape::CrossBillboard,
+            Self::CropBuddingTomatoesStage2 => BlockShape::CrossBillboard,
+            Self::CropBuddingTomatoesStage3 => BlockShape::CrossBillboard,
+            Self::CropCabbage => BlockShape::CrossBillboard,
+            Self::CropCabbageBase => BlockShape::CrossBillboard,
+            Self::CropCabbageBaseLeafs => BlockShape::CrossBillboard,
+            Self::CropCabbagesStage0 => BlockShape::CrossBillboard,
+            Self::CropCabbagesStage1 => BlockShape::CrossBillboard,
+            Self::CropCabbagesStage2 => BlockShape::CrossBillboard,
+            Self::CropCabbagesStage3 => BlockShape::CrossBillboard,
+            Self::CropCarrot => BlockShape::CrossBillboard,
+            Self::CropCarrotsStage0 => BlockShape::CrossBillboard,
+            Self::CropCarrotsStage1 => BlockShape::CrossBillboard,
+            Self::CropCarrotsStage2 => BlockShape::CrossBillboard,
+            Self::CropCarrotsStage3 => BlockShape::CrossBillboard,
+            Self::CropMelonStemAttached => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage0 => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage1 => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage2 => BlockShape::CrossBillboard,
+            Self::CropOnion => BlockShape::CrossBillboard,
+            Self::CropOnionBase => BlockShape::CrossBillboard,
+            Self::CropOnionsStage0 => BlockShape::CrossBillboard,
+            Self::CropOnionsStage1 => BlockShape::CrossBillboard,
+            Self::CropOnionsStage2 => BlockShape::CrossBillboard,
+            Self::CropOnionsStage3 => BlockShape::CrossBillboard,
+            Self::CropPotato => BlockShape::CrossBillboard,
+            Self::CropPotatoesBase => BlockShape::CrossBillboard,
+            Self::CropPotatoesStage0 => BlockShape::CrossBillboard,
+            Self::CropPotatoesStage1 => BlockShape::CrossBillboard,
+            Self::CropPotatoesStage2 => BlockShape::CrossBillboard,
+            Self::CropPotatoesStage3 => BlockShape::CrossBillboard,
+            Self::CropPumpkinStemAttached => BlockShape::CrossBillboard,
+            Self::CropPumpkinStemStage0 => BlockShape::CrossBillboard,
+            Self::CropPumpkinStemStage1 => BlockShape::CrossBillboard,
+            Self::CropPumpkinStemStage2 => BlockShape::CrossBillboard,
+            Self::CropRicePaniclesStage0 => BlockShape::CrossBillboard,
+            Self::CropRicePaniclesStage1 => BlockShape::CrossBillboard,
+            Self::CropRicePaniclesStage2 => BlockShape::CrossBillboard,
+            Self::CropRicePaniclesStage3 => BlockShape::CrossBillboard,
+            Self::CropRiceStage0 => BlockShape::CrossBillboard,
+            Self::CropRiceStage1 => BlockShape::CrossBillboard,
+            Self::CropRiceStage2 => BlockShape::CrossBillboard,
+            Self::CropRiceStage3 => BlockShape::CrossBillboard,
+            Self::CropRiceSupporting => BlockShape::CrossBillboard,
+            Self::CropTomato => BlockShape::CrossBillboard,
+            Self::CropTomatoBase => BlockShape::CrossBillboard,
+            Self::CropTomatoesStage0 => BlockShape::CrossBillboard,
+            Self::CropTomatoesStage1 => BlockShape::CrossBillboard,
+            Self::CropTomatoesStage2 => BlockShape::CrossBillboard,
+            Self::CropTomatoesStage3 => BlockShape::CrossBillboard,
+            Self::CropWheatStage0 => BlockShape::CrossBillboard,
+            Self::CropWheatStage1 => BlockShape::CrossBillboard,
+            Self::CropWheatStage2 => BlockShape::CrossBillboard,
+            Self::CropWheatStage3 => BlockShape::CrossBillboard,
+            Self::Cobweb => BlockShape::CrossBillboard,
+            Self::BirdNest => BlockShape::Nest,
+            Self::HayNest => BlockShape::Nest,
+            Self::DecoBucketCeramic => BlockShape::Bucket,
+            Self::DecoBucketIron => BlockShape::Bucket,
+            Self::DecoBucketWood => BlockShape::Bucket,
+            Self::Campfire => BlockShape::Campfire,
+            Self::CampfireUnlit => BlockShape::Campfire,
+            Self::Candle => BlockShape::Candle,
+            Self::CandleLit => BlockShape::Candle,
+            Self::CandleHolder => BlockShape::Candle,
+            Self::CeramicPot => BlockShape::CeramicPot,
+            Self::FlowerPot => BlockShape::FlowerPot,
+            Self::Globe => BlockShape::Globe,
+            Self::TorchFire => BlockShape::Torch,
+            Self::TorchWarm => BlockShape::Torch,
+            Self::TorchCold => BlockShape::Torch,
+            Self::TorchBlue => BlockShape::Torch,
+            Self::TorchGreen => BlockShape::Torch,
+            Self::TorchRed => BlockShape::Torch,
+            Self::Barrel => BlockShape::RecessedBox,
+            Self::CrateEmpty => BlockShape::RecessedBox,
+            Self::CrateBeetroot => BlockShape::RecessedBox,
+            Self::CrateCabbage => BlockShape::RecessedBox,
+            Self::CrateCarrot => BlockShape::RecessedBox,
+            Self::CrateOnion => BlockShape::RecessedBox,
+            Self::CratePotato => BlockShape::RecessedBox,
+            Self::CrateTomato => BlockShape::RecessedBox,
+            Self::Tnt => BlockShape::RecessedBox,
+            Self::ElementFire => BlockShape::CrossBillboard,
+            _ => BlockShape::Full,
         }
     }
 
@@ -274,18 +507,21 @@ impl Voxel {
             || self.is_flat_pad_const()
             || self.is_wall_decal_const()
             || self.is_carpet()
-            || self == Self::VegeCactus
+            || self == Self::WildCactus
             || matches!(
                 self,
                 Self::BirdNest
                     | Self::HayNest
                     | Self::BeeNest
-                    | Self::SpiderEgg
-                    | Self::SilkCocoon
                     | Self::FlowerPot
+                    | Self::CeramicPot
+                    | Self::DecoBucketCeramic
+                    | Self::DecoBucketIron
+                    | Self::DecoBucketWood
                     | Self::Globe
                     | Self::Candle
                     | Self::CandleLit
+                    | Self::CandleHolder
             )
     }
 
@@ -299,7 +535,6 @@ impl Voxel {
         self.is_grass_soil() || matches!(self, Self::SeagrassSand)
     }
 
-    /// Returns the underlying internal base material (dirt or rock) for surface turf outcrop blocks.
     #[inline]
     pub const fn underlying_block(self) -> Self {
         match self {
@@ -316,17 +551,14 @@ impl Voxel {
         matches!(
             self,
             Self::VegeWildgrass
-                | Self::VegeTallWildgrassBottom
-                | Self::VegeTallWildgrassTop
                 | Self::VegeFern
                 | Self::VegeBracken
-                | Self::VegeTallFernBottom
-                | Self::VegeTallFernTop
-                | Self::VegeTallJungleFernBottom
-                | Self::VegeTallJungleFernTop
+                | Self::VegeJungleFernBody
+                | Self::VegeJungleFernTip
                 | Self::VegeBush
+                | Self::VegeSilvergrassBody
+                | Self::VegeSilvergrassTip
                 | Self::VegeVines
-                | Self::FlowerClover
         )
     }
 
@@ -365,6 +597,7 @@ impl Voxel {
                 | Self::PineLog
                 | Self::WillowLog
                 | Self::YewLog
+                | Self::CharredLog
                 | Self::AcaciaWood
                 | Self::BirchWood
                 | Self::CherryWood
@@ -376,30 +609,23 @@ impl Voxel {
                 | Self::PineWood
                 | Self::WillowWood
                 | Self::YewWood
+                | Self::CharredWood
                 | Self::BoneBlock
-                | Self::TreeCharredLog
-                | Self::TreeCharredBark
-                | Self::TreeCharredLogLit
-                | Self::TreeCharredBarkLit
+                | Self::FleshBlock
                 | Self::GeothermalVent
+                | Self::HayBale
+                | Self::RiceBale
+                | Self::StrawBale
+                | Self::MushroomStem
         )
     }
 
     #[inline]
     pub const fn is_wood_block(self) -> bool {
-        const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
-        const TREES_END: u16 = Voxel::YewWood as u16;
+        const TREES_START: u16 = Voxel::AcaciaLog as u16;
+        const TREES_END: u16 = Voxel::CharredPlanks as u16;
         let id = self as u16;
-        (matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const())
-            || matches!(
-                self,
-                Self::TreeCharredLog
-                    | Self::TreeCharredBark
-                    | Self::TreeCharredPlanks
-                    | Self::TreeCharredLogLit
-                    | Self::TreeCharredBarkLit
-                    | Self::TreeCharredPlanksLit
-            )
+        matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const()
     }
 
     #[inline]
@@ -416,34 +642,31 @@ impl Voxel {
         {
             return 0;
         }
-        // Priority 10: Snow Turf & Snow Block (Snow spills over Grass, Paths, Dirt, Sand, Stone, Wood)
-        if self == Self::SnowBlock {
+        if self == Self::Snow {
             return 10;
         }
-        // Priority 9: Grass Turf & Mulch (Grass spills over Paths, Dirt, Sand, Stone, Wood)
         if self.has_surface_turf() {
             return 9;
         }
-        // Priority 8: Decorative Paths (spills over all Soils, Gravels, Sands, Clay, Rocks, Wood)
-        if matches!(
-            self,
-            Self::PathDirty | Self::PathSandy | Self::PathSnowy | Self::PathStony
-        ) {
+        if matches!(self, Self::PathDirty | Self::PathSandy | Self::PathSnowy) {
             return 8;
         }
-        // Priority 7: Dirts / Soils / Mud / Moss (spills over Gravel, Sand, Clay, Rocks, Wood)
         if matches!(
             self,
-            Self::CalicheCoarse
+            Self::Moss
+                | Self::ArcticMoss
+                | Self::Ash
+                | Self::CalicheCoarse
                 | Self::CalicheDirt
                 | Self::LateriteCoarse
                 | Self::LateriteDirt
                 | Self::LoamCoarse
                 | Self::LoamDirt
-                | Self::Mud
-                | Self::Mulch
                 | Self::LoamTilled
-                | Self::MossForest
+                | Self::Mud
+                | Self::PackedMud
+                | Self::Mulch
+                | Self::Mycelium
                 | Self::PeatCoarse
                 | Self::PeatDirt
                 | Self::PeatTilled
@@ -455,66 +678,47 @@ impl Voxel {
         ) {
             return 7;
         }
-        // Priority 6: Gravels (Gravel spills over all Sands, Clay, Rocks, Wood)
-        if matches!(
-            self,
-            Self::GravelDirty | Self::GravelSandy | Self::GravelSnowy
-        ) {
+        if matches!(self, Self::GravelDirty | Self::GravelRocky | Self::GravelSandy) {
             return 6;
         }
-        // Priority 5: SandCommon (SandCommon spills over other sands, Clay, Rocks, Wood)
         if self == Self::SandCommon {
             return 5;
         }
-        // Priority 4: Other sands (spills over Clay, Rocks, Wood)
         if matches!(self, Self::SandDune | Self::SandRed | Self::SandWhite) {
             return 4;
         }
-        // Priority 3: Clays & Terracottas (spills over Rocks, Wood)
-        if matches!(self, Self::ClayBlue | Self::ClayRed | Self::Terracotta) {
+        if matches!(self, Self::ClayBluish | Self::ClayReddish | Self::Terracotta) {
             return 3;
         }
-        // Priority 2: Rocks / Stone
         if matches!(
             self,
             Self::Andesite
-                | Self::Geyserite
-                | Self::RedGeyserite
-                | Self::WhiteGeyserite
-                | Self::Argillite
-                | Self::Basalt
                 | Self::CobbledAndesite
+                | Self::Argillite
                 | Self::CobbledArgillite
+                | Self::Basalt
                 | Self::CobbledBasalt
-                | Self::CobbledFlintstone
-                | Self::CobbledGabbro
-                | Self::CobbledGranite
-                | Self::CobbledLimestone
-                | Self::CobbledMagma
-                | Self::CobbledMantle
-                | Self::CobbledMarble
                 | Self::Gabbro
+                | Self::CobbledGabbro
                 | Self::Granite
+                | Self::CobbledGranite
+                | Self::Karst
+                | Self::CobbledKarst
                 | Self::Limestone
+                | Self::CobbledLimestone
                 | Self::Magma
+                | Self::CobbledMagma
                 | Self::Mantle
+                | Self::CobbledMantle
                 | Self::Marble
-                | Self::MossyCobbledAndesite
-                | Self::MossyCobbledArgillite
-                | Self::MossyCobbledBasalt
-                | Self::MossyCobbledFlintstone
-                | Self::MossyCobbledGabbro
-                | Self::MossyCobbledGranite
-                | Self::MossyCobbledLimestone
-                | Self::MossyCobbledMarble
+                | Self::CobbledMarble
+                | Self::GeyseriteRed
+                | Self::GeyseriteWhite
+                | Self::GeyseriteYellow
                 | Self::Obsidian
-                | Self::CaveCalcite
-                | Self::CaveKarst
-                | Self::Flintstone
         ) {
             return 2;
         }
-        // Priority 1: Wood (Logs, Planks, Woods - Sand, Grass, Snow, Stone all spill over Wood)
         if self.is_wood_block() {
             return 1;
         }
@@ -538,52 +742,22 @@ impl Voxel {
         {
             return NaturalRotationMode::None;
         }
-
-        let id = self as u16;
-
-        const TREES_START: u16 = Voxel::AcaciaLeaves as u16;
-        const TREES_END: u16 = Voxel::YewWood as u16;
-        if matches!(id, TREES_START..=TREES_END) {
-            return NaturalRotationMode::None;
-        }
-
-        const ARCH_START: u16 = Voxel::AndesiteBricks as u16;
-        const ARCH_END: u16 = Voxel::Wool as u16;
-        if matches!(id, ARCH_START..=ARCH_END) {
-            return NaturalRotationMode::None;
-        }
-
         if self.is_grass_soil() {
             return NaturalRotationMode::Isotropic;
         }
-
-        // Soils with mulch/tilled/seagrass overlays on side (keep vertical side upright, mirror U only)
         if matches!(
             self,
             Self::SeagrassSand | Self::LoamTilled | Self::PeatTilled | Self::SiltTilled
         ) {
             return NaturalRotationMode::SoilSide;
         }
-
-        const SOILS_START: u16 = Voxel::CalicheCoarse as u16;
-        const SOILS_END: u16 = Voxel::SnowBlock as u16;
-        const ROCKS_START: u16 = Voxel::Andesite as u16;
-        const ROCKS_END: u16 = Voxel::MarblePebble as u16;
-        const ORES_START: u16 = Voxel::GemDiamondRough as u16;
-        const ORES_END: u16 = Voxel::OreUraniumRaw as u16;
-        const CAVERNS_START: u16 = Voxel::CaveCalcite as u16;
-        const CAVERNS_END: u16 = Voxel::SpeleothemKarst as u16;
-
-        if matches!(
-            id,
-            SOILS_START..=SOILS_END
-                | ROCKS_START..=ROCKS_END
-                | ORES_START..=ORES_END
-                | CAVERNS_START..=CAVERNS_END
-        ) {
+        let id = self as u16;
+        if (id >= Self::CalicheCoarse as u16 && id <= Self::Terracotta as u16)
+            || (id >= Self::Andesite as u16 && id <= Self::Obsidian as u16)
+            || (id >= Self::OreCoal as u16 && id <= Self::OreZinc as u16)
+        {
             return NaturalRotationMode::Isotropic;
         }
-
         NaturalRotationMode::None
     }
 
@@ -595,6 +769,7 @@ impl Voxel {
     pub const fn paint_color(self) -> Option<[f32; 4]> {
         None
     }
+
     pub fn tint_color(self) -> [f32; 4] {
         if let Some(paint) = self.paint_color() {
             return paint;
@@ -631,18 +806,10 @@ impl Voxel {
     }
 
     pub fn fallback_color(self) -> [u8; 4] {
-        if let Some(paint) = self.paint_color() {
-            return [
-                (paint[0] * 255.0).round().clamp(0.0, 255.0) as u8,
-                (paint[1] * 255.0).round().clamp(0.0, 255.0) as u8,
-                (paint[2] * 255.0).round().clamp(0.0, 255.0) as u8,
-                255,
-            ];
-        }
         match self {
             Self::Air | Self::Occupied | Self::WaterOccupied => [0, 0, 0, 0],
             Self::LiquidWater | Self::LiquidSpringWater => [60, 140, 220, 255],
-            Self::LiquidLava | Self::LiquidCoreMagma | Self::LiquidMolten | Self::Magma => {
+            Self::LiquidLava | Self::LiquidCoreMagma | Self::LiquidMolten | Self::Magma | Self::CobbledMagma => {
                 [230, 100, 20, 255]
             }
             Self::LiquidAcid => [120, 230, 40, 255],
@@ -651,376 +818,61 @@ impl Voxel {
             Self::LiquidOoze => [130, 50, 160, 255],
             Self::LiquidSludge => [70, 80, 50, 255],
             Self::LiquidTar => [25, 25, 30, 255],
-            // Snow & Cryology variants
-            Self::SnowBlock | Self::PathSnowy | Self::GravelSnowy => [245, 248, 252, 255],
+            Self::Snow | Self::PathSnowy => [245, 248, 252, 255],
+            Self::FrostBlackIce => [32, 42, 56, 255],
             Self::FrostBlueIce => [120, 180, 240, 255],
             Self::FrostIce | Self::FrostIcePacked => [180, 215, 245, 255],
-
-            // Sand variants
-            Self::SandCommon => [222, 202, 148, 255],
-            Self::SeagrassSand => [85, 138, 82, 255],
+            Self::Grass => [110, 160, 65, 255],
+            Self::NullBlockPrototypeBlack => [22, 22, 26, 255],
+            Self::NullBlockPrototypeBlue => [55, 110, 215, 255],
+            Self::NullBlockPrototypeGreen => [65, 175, 75, 255],
+            Self::NullBlockPrototypeOrange => [225, 130, 45, 255],
+            Self::NullBlockPrototypePink => [225, 120, 175, 255],
+            Self::NullBlockPrototypePurple => [150, 75, 200, 255],
+            Self::NullBlockPrototypeRed => [205, 55, 55, 255],
+            Self::NullBlockPrototypeWhite => [238, 238, 242, 255],
+            Self::NullBlockPrototypeYellow => [230, 205, 65, 255],
+            Self::TundraGrass => [135, 73, 32, 255],
+            Self::Moss | Self::MossCarpet => [60, 120, 45, 255],
+            Self::ArcticMoss | Self::ArcticMossCarpet => [118, 128, 68, 255],
+            Self::SandCommon | Self::SeagrassSand => [222, 202, 148, 255],
             Self::SandDune => [228, 188, 120, 255],
             Self::SandRed => [194, 102, 62, 255],
             Self::SandWhite => [242, 238, 222, 255],
-            Self::GravelSandy | Self::PathSandy => [204, 184, 138, 255],
-
-            // Clay & Terracotta variants
-            Self::ClayBlue => [90, 114, 114, 255],
-            Self::ClayRed => [102, 58, 48, 255],
+            Self::ClayBluish => [90, 114, 114, 255],
+            Self::ClayReddish => [102, 58, 48, 255],
+            Self::Ash => [145, 142, 138, 255],
+            Self::GravelRocky => [118, 114, 110, 255],
+            Self::Mycelium => [125, 108, 128, 255],
             Self::Terracotta => [162, 92, 68, 255],
-            // Geothermal Geyserite sinters
-            Self::Geyserite => [202, 182, 116, 255],
-            Self::RedGeyserite => [136, 62, 56, 255],
-            Self::WhiteGeyserite => [232, 228, 216, 255],
-
-            // Mulch & Mud
-            Self::Mulch => [72, 54, 38, 255],
-            Self::Mud => [74, 58, 44, 255],
-
-            // Dirt and soil variants
-            Self::LoamDirt | Self::LoamCoarse => [110, 80, 55, 255],
-            Self::LoamTilled => [95, 68, 45, 255],
-            Self::PeatDirt | Self::PeatCoarse => [70, 52, 40, 255],
-            Self::PeatTilled => [60, 45, 35, 255],
-            Self::SiltDirt | Self::SiltCoarse => [135, 110, 80, 255],
-            Self::SiltTilled => [115, 95, 70, 255],
-            Self::PermafrostDirt | Self::PermafrostCoarse => [150, 152, 151, 255],
-
-            // Gravels
-            Self::GravelDirty | Self::PathDirty => [120, 100, 80, 255],
-            Self::PathStony => [145, 140, 135, 255],
-
-            // Moss & Tundra Grass
-            Self::MossForest | Self::MossCarpet => [60, 120, 45, 255],
-            Self::TundraGrass => [135, 73, 32, 255],
-            Self::VegeArcticMoss | Self::VegeArcticGrass => [118, 128, 68, 255],
-
-            // Rock families (Raw, Cobbled, Bricks, Rubble, Pebbles, and Mossy)
-            Self::Andesite
-            | Self::CobbledAndesite
-            | Self::AndesiteBricks
-            | Self::AndesiteRubble
-            | Self::AndesitePebble => [135, 138, 142, 255],
-            Self::MossyCobbledAndesite => [118, 135, 110, 255],
-            Self::Argillite
-            | Self::CobbledArgillite
-            | Self::ArgilliteBricks
-            | Self::ArgilliteRubble
-            | Self::ArgillitePebble => [125, 78, 68, 255],
-            Self::MossyCobbledArgillite => [110, 85, 70, 255],
-            Self::Basalt
-            | Self::CobbledBasalt
-            | Self::BasaltBricks
-            | Self::BasaltRubble
-            | Self::BasaltPebble => [50, 48, 52, 255],
-            Self::MossyCobbledBasalt => [48, 58, 48, 255],
-            Self::Gabbro
-            | Self::CobbledGabbro
-            | Self::GabbroBricks
-            | Self::GabbroRubble
-            | Self::GabbroPebble => [45, 52, 50, 255],
-            Self::MossyCobbledGabbro => [55, 68, 52, 255],
-            Self::Granite
-            | Self::CobbledGranite
-            | Self::GraniteBricks
-            | Self::GraniteRubble
-            | Self::GranitePebble => [175, 138, 130, 255],
-            Self::MossyCobbledGranite => [145, 135, 110, 255],
-            Self::Limestone
-            | Self::CobbledLimestone
-            | Self::LimestoneBricks
-            | Self::LimestoneRubble
-            | Self::LimestonePebble => [205, 195, 165, 255],
-            Self::MossyCobbledLimestone => [170, 175, 135, 255],
-            Self::Marble
-            | Self::CobbledMarble
-            | Self::MarbleBricks
-            | Self::MarbleRubble
-            | Self::MarblePebble => [225, 228, 232, 255],
-            Self::MossyCobbledMarble => [165, 182, 158, 255],
-            Self::Mantle | Self::CobbledMantle => [22, 18, 28, 255],
-            Self::Obsidian | Self::ObsidianSpike => [28, 22, 36, 255],
-
-            // Cave speleothems & karst
-            Self::CaveCalcite | Self::SpeleothemCalcite => [210, 215, 220, 255],
-            Self::CaveKarst | Self::SpeleothemKarst => [130, 125, 120, 255],
-            Self::SpeleothemBlueIce => [140, 190, 245, 255],
-
-            // Grass fallback
-            Self::Grass => [110, 160, 65, 255],
-
-            // Wood logs and planks
-            Self::AcaciaLog | Self::AcaciaWood => [105, 95, 90, 255],
-            Self::AcaciaPlanks => [175, 90, 45, 255],
-            Self::BambooStalk => [125, 165, 55, 255],
-            Self::BambooPlanks => [190, 175, 105, 255],
-            Self::BirchLog | Self::BirchWood => [215, 215, 210, 255],
-            Self::BirchPlanks => [200, 185, 140, 255],
-            Self::CherryLog | Self::CherryWood => [70, 50, 50, 255],
-            Self::CherryPlanks => [215, 160, 170, 255],
-            Self::MahoganyLog | Self::MahoganyWood => [95, 55, 45, 255],
-            Self::MahoganyPlanks => [140, 75, 60, 255],
-            Self::MangroveLog | Self::MangroveWood | Self::MangroveRoots => [80, 50, 40, 255],
-            Self::MangrovePlanks => [125, 60, 50, 255],
-            Self::MapleLog | Self::MapleWood => [110, 70, 50, 255],
-            Self::MaplePlanks => [165, 105, 75, 255],
-            Self::OakLog | Self::OakWood => [105, 80, 50, 255],
-            Self::OakPlanks => [160, 130, 85, 255],
-            Self::PalmLog | Self::PalmWood => [100, 80, 55, 255],
-            Self::PalmPlanks => [175, 140, 95, 255],
-            Self::PineLog | Self::PineWood => [65, 45, 30, 255],
-            Self::PinePlanks => [115, 85, 55, 255],
-            Self::WillowLog | Self::WillowWood => [75, 70, 55, 255],
-            Self::WillowPlanks => [120, 110, 75, 255],
-            Self::YewLog | Self::YewWood => [52, 40, 32, 255],
-            Self::YewPlanks => [110, 78, 52, 255],
-            Self::TreeCharredLog
-            | Self::TreeCharredBark
-            | Self::TreeCharredLogLit
-            | Self::TreeCharredBarkLit => [35, 35, 35, 255],
-            Self::TreeCharredPlanks | Self::TreeCharredPlanksLit => [55, 55, 55, 255],
-
-            // Raw Ores & Minerals
-            Self::OreCoalRaw => [35, 35, 38, 255],
-            Self::OreCopperRaw => [185, 105, 70, 255],
-            Self::OreIronRaw => [165, 135, 115, 255],
-            Self::OreGoldRaw => [230, 185, 40, 255],
-            Self::OreSilverRaw => [200, 210, 220, 255],
-            Self::OreSulfurRaw => [220, 215, 60, 255],
-            Self::OreUraniumRaw => [90, 210, 50, 255],
-            Self::GemDiamondRough => [90, 220, 225, 255],
-            Self::GemEmeraldRough => [40, 190, 80, 255],
-            Self::GemJadeRough => [70, 160, 110, 255],
-            Self::GemRubyRough => [200, 30, 50, 255],
-            Self::GemSapphireRough => [40, 70, 200, 255],
-            Self::GemTopazRough => [220, 140, 40, 255],
-
-            // Crystal Geodes
-            Self::CrystalAmethystBlock
-            | Self::CrystalAmethystCluster
-            | Self::CrystalAmethystGlinted => [160, 80, 210, 255],
-            Self::CrystalAquamarineBlock
-            | Self::CrystalAquamarineCluster
-            | Self::CrystalAquamarineGlinted => [110, 205, 215, 255],
-            Self::CrystalCitrineBlock
-            | Self::CrystalCitrineCluster
-            | Self::CrystalCitrineGlinted => [225, 175, 35, 255],
-
-            // Fossils
-            Self::FossilAmber => [215, 145, 30, 255],
-            Self::FossilBitumen => [40, 38, 42, 255],
-            Self::FossilBones | Self::FossilMatrix => [215, 205, 185, 255],
-
-            // Pebbles & Flintstone
-            Self::FlintstonePebble
-            | Self::Flintstone
-            | Self::CobbledFlintstone
-            | Self::FlintstoneRubble => [120, 118, 115, 255],
-            Self::MossyCobbledFlintstone => [95, 120, 88, 255],
-            Self::StickPile | Self::ItemStick => [88, 68, 52, 255],
-            Self::ItemFlintShard => [78, 82, 88, 255],
-            Self::ItemPlantFiber => [102, 148, 66, 255],
-            Self::ItemPlantString => [176, 162, 118, 255],
-            Self::ToolFireStarter
-            | Self::ToolFlintAxe
-            | Self::ToolFlintHammer
-            | Self::ToolFlintHoe
-            | Self::ToolFlintKnife
-            | Self::ToolFlintPickaxe
-            | Self::ToolFlintShears
-            | Self::ToolFlintShovel => [128, 122, 112, 255],
-            Self::CropCocoaStage0
-            | Self::CropCocoaStage1
-            | Self::CropCocoaStage2
-            | Self::ItemCocoaBeans => [120, 72, 42, 255],
-            Self::CropCoconutStage0
-            | Self::CropCoconutStage1
-            | Self::CropCoconutStage2
-            | Self::ItemCoconut => [102, 72, 46, 255],
-
-            // Containers & Storage
-            Self::Barrel | Self::Crate | Self::Bookshelf | Self::BookshelfEmpty => {
-                [135, 95, 55, 255]
-            }
-
-            // Leaves
-            Self::AcaciaLeavesDead
-            | Self::BirchLeavesDead
-            | Self::CherryLeavesDead
-            | Self::MahoganyLeavesDead
-            | Self::MangroveLeavesDead
-            | Self::MapleLeavesDead
-            | Self::OakLeavesDead
-            | Self::PalmLeavesDead
-            | Self::PineLeavesDead
-            | Self::WillowLeavesDead
-            | Self::YewLeavesDead => [125, 95, 65, 255],
-            Self::MapleLeavesOrange => [215, 105, 30, 255],
-            Self::MapleLeavesRed => [195, 45, 35, 255],
-            Self::MapleLeavesYellow => [220, 185, 40, 255],
-            Self::CherryLeaves => [235, 165, 185, 255],
-            Self::AcaciaLeaves
-            | Self::BambooLeaves
-            | Self::BirchLeaves
-            | Self::MahoganyLeaves
-            | Self::MangroveLeaves
-            | Self::OakLeaves
-            | Self::PalmLeaves
-            | Self::PineLeaves
-            | Self::WillowLeaves
-            | Self::YewLeaves => [75, 140, 45, 255],
-
-            // Corals & Marine Flora
-            Self::Coralstone | Self::Reefstone => [165, 130, 120, 255],
-            Self::HornCoral | Self::HornCoralFan | Self::StaghornCoral | Self::StaghornCoralFan => {
-                [215, 130, 160, 255]
-            }
-            Self::BubbleCoral | Self::BubbleCoralFan | Self::SunCoral | Self::SunCoralFan => {
-                [225, 190, 55, 255]
-            }
-            Self::FireCoral | Self::FireCoralFan | Self::RedAlgae | Self::Delesseria => {
-                [185, 45, 55, 255]
-            }
-            Self::SpikeCoral | Self::SpikeCoralFan | Self::TubeCoral | Self::TubeCoralFan => {
-                [195, 115, 155, 255]
-            }
-            Self::BullKelp
-            | Self::BullKelpPlant
-            | Self::Kelp
-            | Self::KelpPlant
-            | Self::Seagrass
-            | Self::TallSeagrassBottom
-            | Self::TallSeagrassTop
-            | Self::Seaweed
-            | Self::Sargassum
-            | Self::BoneWorms => [76, 126, 44, 255],
-
-            // Organic, Biological & Nests
-            Self::BeeNest => [225, 160, 45, 255],
-            Self::Ceramic => [212, 200, 186, 255],
-            Self::SlimeGreen => [115, 175, 85, 255],
-            Self::SlimeRed => [205, 110, 115, 255],
-            Self::SlimeBlue => [110, 165, 215, 255],
-            Self::AntHill | Self::AntHillOpen => [155, 105, 70, 255],
-            Self::BirdNest | Self::HayNest => [180, 150, 85, 255],
-            Self::SpiderEgg => [210, 205, 190, 255],
-            Self::SilkCocoon => [230, 225, 215, 255],
-            Self::Cobweb => [225, 230, 235, 200],
-            Self::PoopBlock => [85, 55, 30, 255],
-
-            // Clay Bricks (2 Clay-Derived Variants)
-            Self::CobbledMagma => [140, 50, 25, 255],
-            Self::BrickRed => [108, 60, 48, 255],
-            Self::BrickBlue => [86, 108, 108, 255],
-
-            // Plaster
-
-            // Fabric & Wool
-
-            // Shingles
-
-            // Lighting & Fire
-            Self::ElementFire => [245, 125, 25, 255],
-            Self::EmitLampWarm | Self::EmitTorchWarm | Self::EmitTorchFire | Self::Campfire => {
-                [255, 205, 80, 255]
-            }
-            Self::CampfireUnlit => [95, 70, 50, 255],
-            Self::EmitLampBlue | Self::EmitTorchBlue => [75, 145, 255, 255],
-            Self::EmitLampGreen | Self::EmitTorchGreen => [75, 235, 75, 255],
-            Self::EmitLampRed | Self::EmitTorchRed => [245, 60, 60, 255],
-            Self::EmitLampWarmOff
-            | Self::EmitLampBlueOff
-            | Self::EmitLampGreenOff
-            | Self::EmitLampRedOff => [58, 62, 68, 255],
-            Self::GeothermalVent => [85, 70, 65, 255],
-
-            // Fungi & Mushrooms
-            Self::FungiAmanita | Self::FungiAmanitaCap => [200, 40, 40, 255],
-            Self::FungiPorcini | Self::FungiPorciniCap => [140, 95, 60, 255],
-            Self::FungiStem | Self::FungiInside => [225, 220, 205, 255],
-
-            // Wild Vegetation & Grasses
-            Self::VegeWildgrass
-            | Self::VegeTallWildgrassBottom
-            | Self::VegeTallWildgrassTop
-            | Self::VegeBluffGrass
-            | Self::VegeMossgrass
-            | Self::VegeFern
-            | Self::VegeBracken
-            | Self::VegeTallFernBottom
-            | Self::VegeTallFernTop
-            | Self::VegeTallJungleFernBottom
-            | Self::VegeTallJungleFernTop
-            | Self::VegeBush
-            | Self::FlowerClover => [95, 170, 55, 255],
-            Self::VegeDrygrass
-            | Self::VegeSeaOatsBottom
-            | Self::VegeSeaOatsTop
-            | Self::VegeDeadBush => [185, 165, 110, 255],
-            Self::VegeLeafLitter => [156, 118, 66, 255],
-            Self::VegeBarrelCactus
-            | Self::VegePricklyPearCactus
-            | Self::VegeCactus
-            | Self::FlowerCactusFlower => [90, 145, 60, 255],
-            Self::VegeRedShrub => [175, 60, 45, 255],
-            Self::VegeLilyPad => [55, 130, 45, 255],
-            Self::VegeCattailBottom | Self::VegeCattailTop => [120, 85, 50, 255],
-            Self::VegeVines | Self::VegeHangingMoss | Self::VegeHangingRoots | Self::VegeLichen => {
-                [80, 135, 55, 255]
-            }
-            Self::VegeCaveGrowths
-            | Self::VegeGrainyCaveGrowths
-            | Self::VegeCaveHyssop
-            | Self::VegeCaveVines
-            | Self::VegeCaveVinesPlant => [90, 160, 140, 255],
-
-            // Flowers
-            Self::FlowerAllium | Self::FlowerLavender => [165, 110, 215, 255],
-            Self::FlowerBlueHydrangeaBottom
-            | Self::FlowerBlueHydrangeaTop
-            | Self::FlowerBlueOrchid
-            | Self::FlowerCornflower
-            | Self::FlowerIris => [65, 125, 225, 255],
-            Self::FlowerDandelion => [235, 205, 50, 255],
-            Self::FlowerFoxgloveBottom
-            | Self::FlowerFoxgloveTop
-            | Self::FlowerLilacBottom
-            | Self::FlowerLilacTop
-            | Self::FlowerPeonyBottom
-            | Self::FlowerPeonyTop => [210, 115, 185, 255],
-            Self::FlowerGardeniaBottom
-            | Self::FlowerGardeniaTop
-            | Self::FlowerLilyOfTheValley
-            | Self::FlowerOxeyeDaisy => [240, 245, 250, 255],
-            Self::FlowerGlobeMallow | Self::FlowerMarigold | Self::FlowerOrangeTulip => {
-                [230, 125, 40, 255]
-            }
-            Self::FlowerHibiscus
-            | Self::FlowerPoppy
-            | Self::FlowerRoseBushBottom
-            | Self::FlowerRoseBushTop => [220, 45, 50, 255],
-            Self::FlowerOrchid | Self::FlowerPinkTulip => [235, 135, 175, 255],
-            Self::FlowerSnapdragonBottom | Self::FlowerSnapdragonTop => [225, 165, 60, 255],
-            Self::MelonBlock | Self::WildMelon => [100, 145, 45, 255],
-            Self::PumpkinBlock | Self::WildPumpkin => [215, 115, 25, 255],
-            _ => [95, 145, 50, 255],
+            Self::Limestone | Self::CobbledLimestone | Self::LimestoneBricks => [205, 195, 165, 255],
+            Self::Granite | Self::CobbledGranite | Self::GraniteBricks => [175, 138, 130, 255],
+            Self::Andesite | Self::CobbledAndesite | Self::AndesiteBricks => [135, 138, 142, 255],
+            Self::Argillite | Self::CobbledArgillite | Self::ArgilliteBricks => [125, 78, 68, 255],
+            Self::Basalt | Self::CobbledBasalt | Self::BasaltBricks => [50, 48, 52, 255],
+            Self::Gabbro | Self::CobbledGabbro | Self::GabbroBricks => [45, 52, 50, 255],
+            Self::Karst | Self::CobbledKarst | Self::KarstBricks => [130, 125, 120, 255],
+            Self::Marble | Self::CobbledMarble | Self::MarbleBricks => [225, 228, 232, 255],
+            Self::Mantle | Self::CobbledMantle | Self::Obsidian => [24, 20, 32, 255],
+            _ if self.is_leaves_const() => [75, 140, 45, 255],
+            _ if self.is_wood_block() => [140, 105, 65, 255],
+            Self::HoneyBlock => [235, 175, 42, 255],
+            _ => [130, 120, 110, 255],
         }
     }
 
     pub fn light_color(self) -> Color {
         match self {
-            Self::EmitLampWarm | Self::EmitTorchWarm | Self::Campfire => {
-                Color::srgb(1.0, 0.82, 0.42)
-            }
-            Self::EmitTorchFire => Color::srgb(1.0, 0.65, 0.25),
-            Self::EmitLampRed | Self::EmitTorchRed => Color::srgb(1.0, 0.25, 0.25),
-            Self::EmitLampGreen | Self::EmitTorchGreen => Color::srgb(0.25, 1.0, 0.25),
-            Self::EmitLampBlue | Self::EmitTorchBlue => Color::srgb(0.25, 0.50, 1.0),
-            Self::LiquidLava | Self::LiquidCoreMagma | Self::LiquidMolten | Self::Magma => {
+            Self::LampWarm | Self::TorchWarm | Self::Campfire => Color::srgb(1.0, 0.82, 0.42),
+            Self::LampCold | Self::TorchCold => Color::srgb(0.85, 0.94, 1.0),
+            Self::TorchFire | Self::ElementFire | Self::CandleLit => Color::srgb(1.0, 0.65, 0.25),
+            Self::LampRed | Self::TorchRed => Color::srgb(1.0, 0.25, 0.25),
+            Self::LampGreen | Self::TorchGreen => Color::srgb(0.25, 1.0, 0.25),
+            Self::LampBlue | Self::TorchBlue => Color::srgb(0.25, 0.50, 1.0),
+            Self::LiquidLava | Self::LiquidCoreMagma | Self::LiquidMolten => {
                 Color::srgb(1.0, 0.45, 0.15)
             }
             Self::GeothermalVent => Color::srgb(1.0, 0.55, 0.20),
-            Self::CrystalCitrineGlinted => Color::srgb(1.0, 0.85, 0.30),
             _ => Color::WHITE,
         }
     }

@@ -38,7 +38,7 @@ pub struct SelectedVoxel(pub Option<Voxel>);
 
 impl Default for SelectedVoxel {
     fn default() -> Self {
-        Self(Some(Voxel::ToolFlintPickaxe))
+        Self(Some(Voxel::ToolCopperPickaxe))
     }
 }
 

@@ -65,10 +65,10 @@ impl CreativeCategory {
             Self::Trees => Voxel::OakLog,
             Self::Soils => Voxel::LoamDirt,
             Self::Ores => Voxel::CrystalAmethystCluster,
-            Self::Vegetation => Voxel::FungiAmanita,
+            Self::Vegetation => Voxel::MushroomAmanita,
             Self::Organics => Voxel::BoneBlock,
-            Self::Decorations => Voxel::BrickRed,
-            Self::Lighting => Voxel::EmitTorchFire,
+            Self::Decorations => Voxel::ClayBricksReddish,
+            Self::Lighting => Voxel::TorchFire,
         }
     }
 
@@ -80,39 +80,29 @@ impl CreativeCategory {
         let id = voxel.id();
         let tex = voxel.texture_name().unwrap_or("");
 
-        // Ores & gems embedded in rocks reuse the host rock texture, so detect them by id.
-        let is_ore = id.starts_with("ore_") || id.starts_with("gem_") || id.starts_with("crystal_");
-        // Animal burrows reuse soil textures but belong with fauna.
-        let is_burrow = id.ends_with("_burrow");
-        // Paths are terrain even though their texture lives under deco_.
-        let is_path = id.starts_with("path_");
-        let is_moss = id.starts_with("moss_");
-        // Marine flora (kelp, seagrass, algae...) — vege_ textures that are not coral fans.
-        let is_marine_flora =
-            tex.starts_with("vege_") && !id.contains("coral") && id != "bone_worms";
-
-        let is_rock_outcrop = false;
+        let is_ore = id.starts_with("ore_") || id.starts_with("crystal_");
+        let is_path = id.starts_with("deco_path_");
+        let is_moss = matches!(
+            voxel,
+            Voxel::Moss | Voxel::MossCarpet | Voxel::ArcticMoss | Voxel::ArcticMossCarpet
+        );
+        let is_marine_flora = tex.starts_with("aqua_");
 
         match self {
             Self::All => true,
             Self::Rocks => {
                 !is_ore
                     && (tex.starts_with("rock_")
-                        || tex.starts_with("cave_")
-                        || is_rock_outcrop
                         || id.starts_with("pebble_")
-                        || id.starts_with("dripstone_")
-                        || id.starts_with("speleothem_")
-                        || id.starts_with("fossil_"))
+                        || id.starts_with("rubble_")
+                        || id.starts_with("organic_fossil_"))
             }
-            Self::Trees => tex.starts_with("tree_") || id == "stick_pile" || id == "item_stick",
+            Self::Trees => tex.starts_with("tree_") || id == "tree_stick_pile" || id == "drop_stick",
             Self::Soils => {
-                (tex.starts_with("soil_") && !is_burrow)
+                tex.starts_with("soil_")
                     || is_path
-                    || is_rock_outcrop
                     || id.starts_with("drop_clay_")
-                    || id.starts_with("drop_sand_")
-                    || id.starts_with("drop_mud_clump_")
+                    || id.starts_with("drop_mud_")
             }
             Self::Ores => {
                 is_ore
@@ -121,49 +111,46 @@ impl CreativeCategory {
                     || id.starts_with("drop_crystal_")
             }
             Self::Vegetation => {
-                tex.starts_with("fungi_")
+                tex.starts_with("mushroom_")
                     || is_moss
                     || is_marine_flora
-                    || tex.starts_with("aqua_")
                     || tex.starts_with("vege_")
-                    || tex.starts_with("flower_")
                     || id.starts_with("wild_")
-                    || id.starts_with("item_")
-                    || id.contains("melon")
-                    || id.contains("pumpkin")
-                    || id == "stick_pile"
-                    || id == "drop_kelp"
-                    || id == "drop_bull_kelp"
-                    || id == "drop_rice_panicle"
-                    || id == "drop_moss_clump"
+                    || id.starts_with("crops_")
+                    || id.starts_with("drop_aqua_")
+                    || id.starts_with("drop_seed_")
                     || id.starts_with("food_")
-                    || id.starts_with("drink_")
             }
             Self::Organics => {
-                tex.starts_with("bio_")
-                    || tex.starts_with("organic_")
+                tex.starts_with("organic_")
                     || tex.starts_with("nest_")
-                    || is_burrow
                     || id.starts_with("drop_slime")
-                    || id.starts_with("drop_jelly")
                     || id.starts_with("drop_honey")
                     || id == "drop_bone"
                     || id == "drop_feather"
                     || id == "drop_leather"
-                    || id == "drop_nautilus_shell"
-                    || id == "drop_tallow"
-                    || id.starts_with("drop_rabbit_")
+                    || id == "drop_rabbit_foot"
+                    || id == "drop_egg"
+                    || id == "drop_worm"
+                    || id == "drop_fish_bones"
+                    || id == "drop_poop"
             }
-            Self::Decorations => tex.starts_with("deco_") && !is_path,
+            Self::Decorations => {
+                tex.starts_with("deco_")
+                    && !is_path
+                    && !voxel.is_torch()
+                    && !voxel.is_light()
+                    && !voxel.is_campfire()
+            }
             Self::Lighting => {
-                tex.starts_with("emit_")
+                voxel.is_torch()
+                    || voxel.is_light()
+                    || voxel.is_campfire()
                     || tex.starts_with("util_")
                     || tex.starts_with("liquid_")
-                    || tex.starts_with("frost_")
                     || id.starts_with("tool_")
                     || id.starts_with("craft_")
                     || id.starts_with("equip_")
-                    || id == "deco_candle_lit"
             }
         }
     }
@@ -395,9 +382,11 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::Occupied
                 || v == Voxel::WaterOccupied
                 || v.is_double_tall_top()
-                || v == Voxel::VegeCaveVinesPlant
-                || v == Voxel::KelpPlant
-                || v == Voxel::BullKelpPlant
+                || v == Voxel::VegeHangingCaveVinesBody
+                || v == Voxel::VegeMossHangingBody
+                || v == Voxel::VegeArcticMossHangingBody
+                || v == Voxel::AlgaeKelpPlant
+                || v == Voxel::AlgaeBullwhipPlant
                 || v.is_crop_stage()
                 || v.is_secondary_light_variant()
             {

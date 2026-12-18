@@ -700,25 +700,52 @@ pub(super) fn spawn_main_menu(
                                                             ZIndex(2),
                                                         ));
 
-                                                        spawn_fantasy_button(
-                                                            card,
-                                                            MainMenuButtonAction::StartLaboratory,
-                                                            lab_cta_str,
-                                                            make_font(17.0),
-                                                            palette::TEXT_SILVER_BRIGHT,
-                                                            kit.button_accent.clone(),
-                                                            kit.hover_frame.clone(),
-                                                            Node {
-                                                                width: percent(100.0),
-                                                                height: px(46.0),
-                                                                margin: UiRect::top(px(6.0)),
-                                                                display: Display::Flex,
-                                                                justify_content:
-                                                                    JustifyContent::Center,
-                                                                align_items: AlignItems::Center,
-                                                                ..default()
-                                                            },
-                                                        );
+                                                        card.spawn(Node {
+                                                            width: percent(100.0),
+                                                            margin: UiRect::top(px(6.0)),
+                                                            display: Display::Flex,
+                                                            flex_direction: FlexDirection::Row,
+                                                            column_gap: px(10.0),
+                                                            ..default()
+                                                        })
+                                                        .with_children(|row| {
+                                                            spawn_fantasy_button(
+                                                                row,
+                                                                MainMenuButtonAction::StartLaboratory,
+                                                                lab_cta_str,
+                                                                make_font(16.0),
+                                                                palette::TEXT_SILVER_BRIGHT,
+                                                                kit.button_accent.clone(),
+                                                                kit.hover_frame.clone(),
+                                                                Node {
+                                                                    flex_grow: 1.0,
+                                                                    height: px(46.0),
+                                                                    display: Display::Flex,
+                                                                    justify_content:
+                                                                        JustifyContent::Center,
+                                                                    align_items: AlignItems::Center,
+                                                                    ..default()
+                                                                },
+                                                            );
+                                                            spawn_fantasy_button(
+                                                                row,
+                                                                MainMenuButtonAction::StartBlockLaboratory,
+                                                                "Display World  >",
+                                                                make_font(16.0),
+                                                                palette::TEXT_SILVER_BRIGHT,
+                                                                kit.button_accent.clone(),
+                                                                kit.hover_frame.clone(),
+                                                                Node {
+                                                                    flex_grow: 1.0,
+                                                                    height: px(46.0),
+                                                                    display: Display::Flex,
+                                                                    justify_content:
+                                                                        JustifyContent::Center,
+                                                                    align_items: AlignItems::Center,
+                                                                    ..default()
+                                                                },
+                                                            );
+                                                        });
                                                     });
                                             });
                                     });

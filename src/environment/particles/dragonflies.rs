@@ -158,6 +158,7 @@ pub fn update_dragonflies(
     env_state: Option<Res<EnvironmentState>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     weather: Option<Res<WeatherManager>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     mut batch_query: Query<&mut Visibility, With<DragonflyBatchMesh>>,
     mut scan_accum: Local<f32>,
@@ -169,6 +170,10 @@ pub fn update_dragonflies(
     let Ok(mut batch_vis) = batch_query.single_mut() else {
         return;
     };
+    if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
+        *batch_vis = Visibility::Hidden;
+        return;
+    }
     let Some(ref world) = voxel_world else {
         return;
     };

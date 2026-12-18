@@ -15,7 +15,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
 
     let spec = match voxel {
         // ==================== DRINKS ====================
-        Voxel::DrinkWaterBottle => ConsumableSpec {
+        Voxel::FoodDrinkWaterBottle => ConsumableSpec {
             category: Drink,
             hunger: 0.0,
             thirst: 36.0,
@@ -25,7 +25,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 180.0,
             return_container: bottle,
         },
-        Voxel::DrinkMilkBottle => ConsumableSpec {
+        Voxel::FoodDrinkMilkJar => ConsumableSpec {
             category: Drink,
             hunger: 8.0,
             thirst: 28.0,
@@ -35,7 +35,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 240.0,
             return_container: bottle,
         },
-        Voxel::DrinkHoneyBottle => ConsumableSpec {
+        Voxel::FoodDrinkHoneyBottle => ConsumableSpec {
             category: Drink,
             hunger: 12.0,
             thirst: 18.0,
@@ -45,27 +45,17 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 240.0,
             return_container: bottle,
         },
-        Voxel::DrinkCoconutWater => ConsumableSpec {
+        Voxel::FoodDrinkCactusJuice | Voxel::FoodDrinkAppleJuice => ConsumableSpec {
             category: Drink,
-            hunger: 4.0,
-            thirst: 42.0,
+            hunger: 6.0,
+            thirst: 36.0,
             heal: 4.0,
-            thermal: -14.0,
-            buff: HeatResist(0.35),
-            buff_duration_secs: 300.0,
+            thermal: -10.0,
+            buff: HeatResist(0.30),
+            buff_duration_secs: 240.0,
             return_container: None,
         },
-        Voxel::DrinkAppleCider => ConsumableSpec {
-            category: Drink,
-            hunger: 8.0,
-            thirst: 30.0,
-            heal: 4.0,
-            thermal: 8.0,
-            buff: StaminaRegen(0.28),
-            buff_duration_secs: 300.0,
-            return_container: None,
-        },
-        Voxel::DrinkBerryJuice => ConsumableSpec {
+        Voxel::FoodDrinkBerryJuice => ConsumableSpec {
             category: Drink,
             hunger: 6.0,
             thirst: 32.0,
@@ -75,7 +65,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 240.0,
             return_container: None,
         },
-        Voxel::DrinkMelonJuice => ConsumableSpec {
+        Voxel::FoodDrinkMelonJuice => ConsumableSpec {
             category: Drink,
             hunger: 6.0,
             thirst: 38.0,
@@ -85,7 +75,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 240.0,
             return_container: None,
         },
-        Voxel::DrinkHotCocoa => ConsumableSpec {
+        Voxel::FoodDrinkHotChocolate => ConsumableSpec {
             category: Drink,
             hunger: 10.0,
             thirst: 26.0,
@@ -95,29 +85,19 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 360.0,
             return_container: None,
         },
-        Voxel::DrinkHerbalTea => ConsumableSpec {
+        Voxel::FoodDrinkWaterCanteen => ConsumableSpec {
             category: Drink,
-            hunger: 2.0,
-            thirst: 32.0,
-            heal: 8.0,
-            thermal: 10.0,
-            buff: ColdResist(0.25),
-            buff_duration_secs: 300.0,
-            return_container: None,
+            hunger: 0.0,
+            thirst: 35.0,
+            heal: 2.0,
+            thermal: -6.0,
+            buff: ConsumableBuff::None,
+            buff_duration_secs: 0.0,
+            return_container: Some(Voxel::FoodDrinkWaterCanteenEmpty),
         },
 
         // ==================== FRESH FRUITS, BERRIES & RAW CROPS ====================
-        Voxel::FoodApple => ConsumableSpec {
-            category: Food,
-            hunger: 14.0,
-            thirst: 8.0,
-            heal: 3.0,
-            thermal: -2.0,
-            buff: StaminaRegen(0.12),
-            buff_duration_secs: 150.0,
-            return_container: None,
-        },
-        Voxel::FoodSweetBerries | Voxel::FoodBlueBerries => ConsumableSpec {
+        Voxel::FoodSweetBerries => ConsumableSpec {
             category: Food,
             hunger: 8.0,
             thirst: 6.0,
@@ -127,7 +107,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 120.0,
             return_container: None,
         },
-        Voxel::ItemMelonSlice => ConsumableSpec {
+        Voxel::FoodMelonSlice => ConsumableSpec {
             category: Food,
             hunger: 8.0,
             thirst: 14.0,
@@ -137,7 +117,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 120.0,
             return_container: None,
         },
-        Voxel::ItemCoconut => ConsumableSpec {
+        Voxel::DropCoconut => ConsumableSpec {
             category: Food,
             hunger: 10.0,
             thirst: 12.0,
@@ -147,15 +127,13 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 0.0,
             return_container: None,
         },
-        Voxel::ItemCarrot
-        | Voxel::ItemPotato
-        | Voxel::ItemBeetroot
-        | Voxel::ItemOnion
-        | Voxel::ItemGarlicBulb
-        | Voxel::ItemCabbage
-        | Voxel::ItemLettuce
-        | Voxel::ItemTomato
-        | Voxel::ItemPumpkinSlice => ConsumableSpec {
+        Voxel::FoodCarrot
+        | Voxel::FoodPotato
+        | Voxel::FoodBeetroot
+        | Voxel::FoodOnion
+        | Voxel::FoodCabbage
+        | Voxel::FoodTomato
+        | Voxel::FoodPumpkinSlice => ConsumableSpec {
             category: Food,
             hunger: 8.0,
             thirst: 3.0,
@@ -165,7 +143,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 0.0,
             return_container: None,
         },
-        Voxel::ItemSugar => ConsumableSpec {
+        Voxel::CraftSugar => ConsumableSpec {
             category: Food,
             hunger: 4.0,
             thirst: -2.0,
@@ -177,13 +155,13 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
         },
 
         // ==================== RAW MEATS, FISH & EGGS ====================
-        Voxel::FoodBeef
-        | Voxel::FoodPorkchop
+        Voxel::FoodBeefRaw
+        | Voxel::FoodPorkchopRaw
         | Voxel::FoodMutton
-        | Voxel::FoodChicken
-        | Voxel::FoodRabbit
-        | Voxel::FoodHam
-        | Voxel::FoodBacon
+        | Voxel::FoodChickenRaw
+        | Voxel::FoodRabbitRaw
+        | Voxel::FoodHamRaw
+        | Voxel::FoodBaconRaw
         | Voxel::FoodChickenCuts
         | Voxel::FoodMuttonChops => ConsumableSpec {
             category: Food,
@@ -195,7 +173,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 0.0,
             return_container: None,
         },
-        Voxel::FoodCod | Voxel::FoodSalmon | Voxel::FoodSalmonSlice | Voxel::FoodTropicalFish => {
+        Voxel::FoodCodRaw | Voxel::FoodSalmonRaw | Voxel::FoodSalmonSlice | Voxel::FoodTropicalFish => {
             ConsumableSpec {
                 category: Food,
                 hunger: 8.0,
@@ -207,7 +185,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
                 return_container: None,
             }
         }
-        Voxel::FoodEgg | Voxel::FoodWheatDough => ConsumableSpec {
+        Voxel::DropEgg => ConsumableSpec {
             category: Food,
             hunger: 6.0,
             thirst: 0.0,
@@ -217,7 +195,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 0.0,
             return_container: None,
         },
-        Voxel::FoodRottenFlesh | Voxel::FoodPufferfish => ConsumableSpec {
+        Voxel::FoodRottenFlesh => ConsumableSpec {
             category: Food,
             hunger: 10.0,
             thirst: -8.0,
@@ -229,7 +207,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
         },
 
         // ==================== COOKED MEATS & FISH ====================
-        Voxel::FoodBeefCooked | Voxel::FoodPorkchopCooked | Voxel::FoodHamSmoked => {
+        Voxel::FoodBeefCooked | Voxel::FoodPorkchopCooked | Voxel::FoodHamCooked => {
             ConsumableSpec {
                 category: Food,
                 hunger: 32.0,
@@ -287,7 +265,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
         },
 
         // ==================== BAKED GOODS, ROASTS & SWEETS ====================
-        Voxel::FoodBakedPotato => ConsumableSpec {
+        Voxel::FoodPotatoBaked => ConsumableSpec {
             category: Food,
             hunger: 20.0,
             thirst: 0.0,
@@ -297,7 +275,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 270.0,
             return_container: None,
         },
-        Voxel::FoodBread => ConsumableSpec {
+        Voxel::FoodBread | Voxel::FoodChocolateBar => ConsumableSpec {
             category: Food,
             hunger: 22.0,
             thirst: -2.0,
@@ -307,17 +285,7 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             buff_duration_secs: 300.0,
             return_container: None,
         },
-        Voxel::FoodGarlicBread => ConsumableSpec {
-            category: Food,
-            hunger: 26.0,
-            thirst: -2.0,
-            heal: 9.0,
-            thermal: 8.0,
-            buff: MiningSpeed(0.25),
-            buff_duration_secs: 360.0,
-            return_container: None,
-        },
-        Voxel::FoodCookie => ConsumableSpec {
+        Voxel::FoodCookie | Voxel::FoodCheeseSlice | Voxel::FoodCheeseWheel => ConsumableSpec {
             category: Food,
             hunger: 16.0,
             thirst: -2.0,
@@ -325,28 +293,6 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             thermal: 3.0,
             buff: StaminaRegen(0.25),
             buff_duration_secs: 240.0,
-            return_container: None,
-        },
-        Voxel::FoodCakeSlice | Voxel::FoodApplePieSlice | Voxel::FoodSweetBerryCheesecakeSlice => {
-            ConsumableSpec {
-                category: Food,
-                hunger: 20.0,
-                thirst: 2.0,
-                heal: 7.0,
-                thermal: 0.0,
-                buff: MaxStamina(25.0),
-                buff_duration_secs: 300.0,
-                return_container: None,
-            }
-        }
-        Voxel::FoodCake | Voxel::FoodApplePie | Voxel::FoodSweetBerryCheesecake => ConsumableSpec {
-            category: Food,
-            hunger: 42.0,
-            thirst: 4.0,
-            heal: 16.0,
-            thermal: 2.0,
-            buff: MaxStamina(40.0),
-            buff_duration_secs: 480.0,
             return_container: None,
         },
         Voxel::FoodSalmonRoll => ConsumableSpec {
@@ -357,16 +303,6 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             thermal: -3.0,
             buff: MoveSpeed(0.14),
             buff_duration_secs: 300.0,
-            return_container: None,
-        },
-        Voxel::FoodStuffedPumpkin => ConsumableSpec {
-            category: Food,
-            hunger: 48.0,
-            thirst: 8.0,
-            heal: 22.0,
-            thermal: 16.0,
-            buff: MaxHealth(40.0),
-            buff_duration_secs: 480.0,
             return_container: None,
         },
 
@@ -399,16 +335,6 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
             thermal: 10.0,
             buff: MaxHealth(30.0),
             buff_duration_secs: 420.0,
-            return_container: bowl,
-        },
-        Voxel::FoodFruitSalad => ConsumableSpec {
-            category: Food,
-            hunger: 24.0,
-            thirst: 18.0,
-            heal: 10.0,
-            thermal: -10.0,
-            buff: StaminaRegen(0.32),
-            buff_duration_secs: 360.0,
             return_container: bowl,
         },
         Voxel::FoodMixedSalad => ConsumableSpec {

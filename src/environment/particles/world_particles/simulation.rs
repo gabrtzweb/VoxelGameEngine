@@ -27,6 +27,7 @@ pub fn update_world_particles(
     env_state: Option<Res<EnvironmentState>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     light_registry: Option<Res<VoxelLightRegistry>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     mut burst_queue: ResMut<WorldParticleBurstQueue>,
     mut pool: Option<ResMut<WorldParticlePool>>,
     mut splash_3d_pool: Option<ResMut<WaterSplash3DPool>>,
@@ -469,11 +470,18 @@ pub fn update_world_particles(
         }
     }
 
+    let is_block_lab = generator.as_deref().is_some_and(|g| g.block_lab_mode);
+
     // -------------------------------------------------------------
     // 3. Blinking Fireflies (Evening & Night in Forest / Swamp Biomes)
     // -------------------------------------------------------------
     let is_firefly_time = matches!(day_phase, DayPhase::Evening | DayPhase::Night);
-    if is_firefly_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+    if !is_block_lab
+        && is_firefly_time
+        && !status.is_underground
+        && !status.is_camera_in_water
+        && !is_stormy
+    {
         let firefly_rate = match status.current_biome {
             BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => 7.5,
             BiomeType::VerdantWoods
@@ -550,7 +558,12 @@ pub fn update_world_particles(
     // 4. Daytime Ambient Pollen (Morning & Noon in Floral / Lush Biomes)
     // -------------------------------------------------------------
     let is_pollen_time = matches!(day_phase, DayPhase::Morning | DayPhase::Noon);
-    if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+    if !is_block_lab
+        && is_pollen_time
+        && !status.is_underground
+        && !status.is_camera_in_water
+        && !is_stormy
+    {
         let pollen_rate = match status.current_biome {
             BiomeType::FlowerMeadow | BiomeType::Grasslands | BiomeType::SakuraGrove => 9.0,
             BiomeType::VerdantWoods
@@ -617,7 +630,12 @@ pub fn update_world_particles(
     // -------------------------------------------------------------
     // 5. Daytime Butterflies (Floral Meadows, Sakura, Lavender & Lush Forests)
     // -------------------------------------------------------------
-    if is_pollen_time && !status.is_underground && !status.is_camera_in_water && !is_stormy {
+    if !is_block_lab
+        && is_pollen_time
+        && !status.is_underground
+        && !status.is_camera_in_water
+        && !is_stormy
+    {
         let butterfly_rate = match status.current_biome {
             BiomeType::FlowerMeadow | BiomeType::SakuraGrove | BiomeType::Grasslands => 1.65,
             BiomeType::VerdantWoods

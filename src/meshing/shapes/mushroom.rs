@@ -653,6 +653,339 @@ const BROWN_MUSHROOM_VARIANTS: &[&[MushroomBox]] = &[
     ],
 ];
 
+const FIELD_MUSHROOM_VARIANTS: &[&[MushroomBox]] = &[
+    // field_mushroom.json
+    &[
+        MushroomBox {
+            min: [7.0, 3.0, 5.0],
+            max: [11.0, 4.0, 9.0],
+            up: Some([2.0, 4.0, 6.0, 8.0]),
+            down: Some([2.0, 0.0, 6.0, 4.0]),
+            sides: [
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [8.5, 0.0, 6.5],
+            max: [9.5, 3.0, 7.5],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [7.0, 0.0, 11.0],
+            max: [8.0, 2.0, 12.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [5.0, 0.0, 7.0],
+            max: [6.0, 1.0, 8.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [4.0, 1.0, 6.0],
+            max: [7.0, 2.0, 9.0],
+            up: Some([2.0, 4.0, 5.0, 7.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 11.0, 5.0, 12.0]),
+                Some([2.0, 11.0, 5.0, 12.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [6.0, 2.0, 10.0],
+            max: [9.0, 3.0, 13.0],
+            up: Some([3.0, 5.0, 6.0, 8.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 10.0, 5.0, 11.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 9.0, 5.0, 10.0]),
+            ],
+        },
+    ],
+    // field_mushroom1.json
+    &[
+        MushroomBox {
+            min: [8.0, 0.0, 7.0],
+            max: [9.0, 1.0, 8.0],
+            up: None,
+            down: Some([3.0, 12.0, 4.0, 13.0]),
+            sides: [
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [7.0, 1.0, 6.0],
+            max: [10.0, 2.0, 9.0],
+            up: Some([3.0, 5.0, 6.0, 8.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 10.0, 5.0, 11.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 9.0, 5.0, 10.0]),
+            ],
+        },
+    ],
+    // field_mushroom2.json
+    &[
+        MushroomBox {
+            min: [7.0, 2.0, 4.0],
+            max: [11.0, 3.0, 8.0],
+            up: Some([2.0, 4.0, 6.0, 8.0]),
+            down: Some([2.0, 0.0, 6.0, 4.0]),
+            sides: [
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [8.5, 0.0, 5.5],
+            max: [9.5, 2.0, 6.5],
+            up: None,
+            down: Some([3.0, 13.0, 4.0, 14.0]),
+            sides: [
+                Some([3.0, 12.0, 4.0, 14.0]),
+                Some([3.0, 12.0, 4.0, 14.0]),
+                Some([3.0, 12.0, 4.0, 14.0]),
+                Some([3.0, 12.0, 4.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [7.0, 0.0, 10.0],
+            max: [8.0, 1.0, 11.0],
+            up: None,
+            down: Some([3.0, 12.0, 4.0, 13.0]),
+            sides: [
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+                Some([3.0, 13.0, 4.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [6.0, 1.0, 9.0],
+            max: [9.0, 2.0, 12.0],
+            up: Some([3.0, 5.0, 6.0, 8.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 10.0, 5.0, 11.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 9.0, 5.0, 10.0]),
+            ],
+        },
+    ],
+];
+
+const INDIGO_MUSHROOM_VARIANTS: &[&[MushroomBox]] = &[
+    // warped_fungus.json
+    &[
+        MushroomBox {
+            min: [10.0, 3.0, 5.0],
+            max: [14.0, 4.0, 9.0],
+            up: Some([2.0, 4.0, 6.0, 8.0]),
+            down: Some([2.0, 0.0, 6.0, 4.0]),
+            sides: [
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [4.0, 6.0, 4.0],
+            max: [12.0, 8.0, 12.0],
+            up: Some([8.0, 0.0, 16.0, 8.0]),
+            down: Some([8.0, 0.0, 16.0, 8.0]),
+            sides: [
+                Some([8.0, 9.0, 16.0, 11.0]),
+                Some([8.0, 9.0, 16.0, 11.0]),
+                Some([8.0, 9.0, 16.0, 11.0]),
+                Some([8.0, 9.0, 16.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [7.0, 0.0, 7.0],
+            max: [9.0, 6.0, 9.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([11.0, 10.0, 13.0, 16.0]),
+                Some([11.0, 10.0, 13.0, 16.0]),
+                Some([11.0, 10.0, 13.0, 16.0]),
+                Some([11.0, 10.0, 13.0, 16.0]),
+            ],
+        },
+        MushroomBox {
+            min: [11.5, 0.0, 6.5],
+            max: [12.5, 3.0, 7.5],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+                Some([12.0, 11.0, 13.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [7.0, 0.0, 11.0],
+            max: [8.0, 2.0, 12.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [3.0, 0.0, 4.0],
+            max: [4.0, 1.0, 5.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [2.0, 1.0, 3.0],
+            max: [5.0, 2.0, 6.0],
+            up: Some([2.0, 4.0, 5.0, 7.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 11.0, 5.0, 12.0]),
+                Some([2.0, 11.0, 5.0, 12.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [6.0, 2.0, 10.0],
+            max: [9.0, 3.0, 13.0],
+            up: Some([3.0, 5.0, 6.0, 8.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 10.0, 5.0, 11.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 9.0, 5.0, 10.0]),
+            ],
+        },
+    ],
+    // warped_fungus1.json
+    &[
+        MushroomBox {
+            min: [2.0, 2.0, 11.0],
+            max: [6.0, 3.0, 15.0],
+            up: Some([2.0, 4.0, 6.0, 8.0]),
+            down: Some([2.0, 0.0, 6.0, 4.0]),
+            sides: [
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 10.0, 6.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [6.0, 4.0, 2.0],
+            max: [12.0, 6.0, 8.0],
+            up: Some([9.0, 1.0, 15.0, 7.0]),
+            down: Some([9.0, 1.0, 15.0, 7.0]),
+            sides: [
+                Some([9.0, 9.0, 15.0, 11.0]),
+                Some([9.0, 9.0, 15.0, 11.0]),
+                Some([9.0, 9.0, 15.0, 11.0]),
+                Some([9.0, 9.0, 15.0, 11.0]),
+            ],
+        },
+        MushroomBox {
+            min: [8.0, 0.0, 4.0],
+            max: [10.0, 4.0, 6.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([11.0, 12.0, 13.0, 16.0]),
+                Some([11.0, 13.0, 13.0, 16.0]),
+                Some([11.0, 12.0, 13.0, 16.0]),
+                Some([11.0, 12.0, 13.0, 16.0]),
+            ],
+        },
+        MushroomBox {
+            min: [3.5, 0.0, 12.5],
+            max: [4.5, 2.0, 13.5],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+                Some([4.0, 12.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [12.0, 0.0, 10.0],
+            max: [13.0, 1.0, 11.0],
+            up: None,
+            down: Some([3.0, 1.0, 5.0, 3.0]),
+            sides: [
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+                Some([4.0, 13.0, 5.0, 14.0]),
+            ],
+        },
+        MushroomBox {
+            min: [11.0, 1.0, 9.0],
+            max: [14.0, 2.0, 12.0],
+            up: Some([3.0, 5.0, 6.0, 8.0]),
+            down: Some([3.0, 0.0, 6.0, 3.0]),
+            sides: [
+                Some([3.0, 9.0, 6.0, 10.0]),
+                Some([2.0, 10.0, 5.0, 11.0]),
+                Some([3.0, 10.0, 6.0, 11.0]),
+                Some([2.0, 9.0, 5.0, 10.0]),
+            ],
+        },
+    ],
+];
+
 #[inline]
 fn hash_voxel_pos(p: IVec3) -> u32 {
     let mut h = (p.x as u32).wrapping_mul(374_761_393)
@@ -668,8 +1001,7 @@ fn uv_rect(r: [f32; 4]) -> [[f32; 2]; 4] {
     [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
 }
 
-/// Emits a 3D multi-variant mushroom cluster (`FungiAmanita` = 4 variants, `FungiPorcini` = 3 variants)
-/// with deterministic position-based variant selection and 90-degree XZ rotation.
+/// Emits a 3D multi-variant mushroom cluster matching the Excalibur mushroom models.
 pub fn mesh_mushroom(
     buffers: &mut MeshBuffers,
     world_voxel: IVec3,
@@ -680,7 +1012,9 @@ pub fn mesh_mushroom(
     layer: u16,
 ) {
     let variants = match voxel {
-        Voxel::FungiAmanita => RED_MUSHROOM_VARIANTS,
+        Voxel::MushroomAmanita => RED_MUSHROOM_VARIANTS,
+        Voxel::MushroomField => FIELD_MUSHROOM_VARIANTS,
+        Voxel::MushroomIndigo => INDIGO_MUSHROOM_VARIANTS,
         _ => BROWN_MUSHROOM_VARIANTS,
     };
     let h = hash_voxel_pos(world_voxel);

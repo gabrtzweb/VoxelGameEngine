@@ -6,7 +6,6 @@ use bevy::{
 };
 
 use crate::{
-    audio::SoundMaterial,
     menu::MenuState,
     meshing::{ChunkMaterial, greedy::FaceDirection},
     player::{GameMode, Player, PlayerInventory, hotbar::Hotbar},
@@ -342,6 +341,9 @@ pub fn create_voxel_item_mesh(
         BlockShape::Slab => (1.0, 0.5, 1.0),
         BlockShape::Nest => (1.0, 0.25, 1.0),
         BlockShape::FlowerPot => (0.55, 0.55, 0.55),
+        BlockShape::CeramicPot => (0.85, 0.90, 0.85),
+        BlockShape::Bucket => (0.65, 0.65, 0.65),
+        BlockShape::CoralFan => (0.85, 0.35, 0.85),
         BlockShape::Globe => (0.75, 0.85, 0.75),
         BlockShape::Candle => (0.35, 0.55, 0.35),
         BlockShape::Mushroom => (0.55, 0.50, 0.55),
@@ -368,22 +370,16 @@ pub fn create_voxel_item_mesh(
     for (face_dir, quad_positions, normal, face_uvs) in &ITEM_CUBE_FACES {
         let base_index = positions.len() as u32;
 
-        let (layer, frames) = if voxel == Voxel::Grass {
-            (chunk_material.texture_registry.grass_overlay_layer, 1)
-        } else {
-            chunk_material
-                .texture_registry
-                .get_face_texture_info(voxel, IVec3::ZERO, *face_dir)
-        };
+        let (layer, frames) = chunk_material
+            .texture_registry
+            .get_face_texture_info(voxel, IVec3::ZERO, *face_dir);
         let frame_count = if voxel.is_light() {
             -(frames.max(1) as f32)
         } else {
             frames as f32
         };
 
-        let mut color = if voxel == Voxel::Grass {
-            [1.0, 1.0, 1.0, 1.0]
-        } else if voxel.is_grass_soil() {
+        let mut color = if voxel.is_grass_soil() && voxel != Voxel::Grass {
             if *face_dir == FaceDirection::PositiveY {
                 voxel.tint_color()
             } else {
@@ -502,16 +498,20 @@ fn create_cross_flora_item_mesh(
 
 /// Determines whether a dropped voxel item floats upward in water/fluids or sinks.
 pub fn is_voxel_buoyant(voxel: Voxel) -> bool {
-    if voxel.is_leaves_const()
+    voxel.is_leaves_const()
         || voxel.is_flora_billboard()
+        || voxel.is_wood_block()
+        || voxel.is_stick_pile()
         || voxel.default_shape() == BlockShape::CrossBillboard
-    {
-        return true;
-    }
-    matches!(
-        SoundMaterial::from_voxel(voxel),
-        SoundMaterial::Wood | SoundMaterial::Leaves | SoundMaterial::Snow
-    )
+        || matches!(
+            voxel,
+            Voxel::DropStick
+                | Voxel::Snow
+                | Voxel::FrostIce
+                | Voxel::FrostBlackIce
+                | Voxel::FrostBlueIce
+                | Voxel::FrostIcePacked
+        )
 }
 
 fn handle_spawn_item_drop(
@@ -608,9 +608,9 @@ fn handle_block_break_spawn_drop(
 
     // Vegetation blocks drop Plant Fiber unless harvested directly with Shears;
     // Tree leaves drop sticks/apples (or nothing) unless harvested directly with Shears.
-    let using_shears = selected.as_ref().and_then(|s| s.0) == Some(Voxel::ToolFlintShears);
+    let using_shears = selected.as_ref().and_then(|s| s.0) == Some(Voxel::ToolCopperShears);
     if drop_source_voxel.is_shearable_vegetation() && !using_shears {
-        drop_source_voxel = Voxel::ItemPlantFiber;
+        drop_source_voxel = Voxel::DropPlantFiber;
     }
 
     let drops = if drop_source_voxel.is_leaves() && using_shears {

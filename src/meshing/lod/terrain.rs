@@ -288,7 +288,11 @@ pub fn build_lod_mesh(
             let local_x1 = ((i + w) * stride) as f32;
             let local_z0 = (j * stride) as f32;
             let local_z1 = ((j + d) * stride) as f32;
-            let top_y = (h0 + 1) as f32;
+            let top_y = if generator.block_lab_mode {
+                (h0 + 1) as f32 - 0.04
+            } else {
+                (h0 + 1) as f32
+            };
 
             push_lod_quad(
                 &mut opaque_buffers,
@@ -426,28 +430,32 @@ pub fn build_lod_mesh(
         idx(gi, gj)
     };
 
-    let lod_trees = crate::generation::features::sample_lod_trees_in_region(
-        min_wx,
-        min_wz,
-        max_wx,
-        max_wz,
-        generator.seed,
-        |wx, wz| cols[sample_grid_idx(wx, wz)],
-        |wx, _wy, wz, _col| {
-            let g = materials[sample_grid_idx(wx, wz)];
-            if g.is_solid_opaque() && !g.is_fluid() && !g.is_empty() {
-                Some(g)
-            } else {
-                None
-            }
-        },
-    );
+    let lod_trees = if generator.block_lab_mode {
+        Vec::new()
+    } else {
+        crate::generation::features::sample_lod_trees_in_region(
+            min_wx,
+            min_wz,
+            max_wx,
+            max_wz,
+            generator.seed,
+            |wx, wz| cols[sample_grid_idx(wx, wz)],
+            |wx, _wy, wz, _col| {
+                let g = materials[sample_grid_idx(wx, wz)];
+                if g.is_solid_opaque() && !g.is_fluid() && !g.is_empty() {
+                    Some(g)
+                } else {
+                    None
+                }
+            },
+        )
+    };
 
     let is_lod1 = lod == ChunkLod::Lod1;
     let is_lod3 = lod == ChunkLod::Lod3;
 
     // --- D1. Lightweight LOD Surface Flora & Rubble (Lod1 full detail, Lod2 macro cacti/bamboo) ---
-    if is_lod1 || lod == ChunkLod::Lod2 {
+    if !generator.block_lab_mode && (is_lod1 || lod == ChunkLod::Lod2) {
         for i in 0..num_cells {
             let world_x = chunk_origin_x + i * stride + sample_offset;
             let lx_center = (i * stride) as f32 + (stride as f32 * 0.5);
@@ -504,7 +512,7 @@ pub fn build_lod_mesh(
                             .get_face_texture_info(voxel, world_pos, FaceDirection::PositiveX)
                             .0 as f32;
                         let mut tint = voxel.tint_color_at(world_pos);
-                        tint[3] = if voxel == Voxel::BambooLeaves {
+                        tint[3] = if voxel == Voxel::WildBambooStalk {
                             2.0
                         } else {
                             1.0

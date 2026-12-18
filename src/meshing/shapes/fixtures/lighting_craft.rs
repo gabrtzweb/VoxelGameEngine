@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use super::super::{push_quad_face_uvs, push_shape_box};
 use super::geology::push_pebble_element;
-use crate::meshing::greedy::MeshBuffers;
+use crate::meshing::{greedy::MeshBuffers, textures::FaceTextureInfo};
 
 pub fn mesh_basket(
     buffers: &mut MeshBuffers,
@@ -266,6 +266,50 @@ fn push_torch_stick_box(
         ],
     );
 }
+#[allow(clippy::too_many_arguments)]
+fn push_flame_cross_quads(
+    buffers: &mut MeshBuffers,
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    half_w: f32,
+    height: f32,
+    flame: FaceTextureInfo,
+    flame_tint: [f32; 4],
+) {
+    let x0 = cx - half_w;
+    let x1 = cx + half_w;
+    let y0 = cy;
+    let y1 = cy + height;
+    let z0 = cz - half_w;
+    let z1 = cz + half_w;
+    let emissive_frames = -(flame.frame_count.max(1) as f32);
+    // Bounding rect of the flame sprite inside each 16x16 frame of deco_torch_fire_flame.png
+    let flame_uv = [
+        [6.0 / 16.0, 1.0],
+        [6.0 / 16.0, 9.0 / 16.0],
+        [10.0 / 16.0, 9.0 / 16.0],
+        [10.0 / 16.0, 1.0],
+    ];
+    for verts in [
+        [[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+        [[x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [x0, y0, z0]],
+        [[x0, y0, z1], [x0, y1, z1], [x1, y1, z0], [x1, y0, z0]],
+        [[x1, y0, z0], [x1, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+    ] {
+        push_quad_face_uvs(
+            buffers,
+            verts,
+            [0.0, 1.0, 0.0],
+            flame.start_layer,
+            emissive_frames,
+            flame_tint,
+            flame_uv,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn mesh_torch(
     buffers: &mut MeshBuffers,
     fx: f32,
@@ -275,6 +319,7 @@ pub fn mesh_torch(
     texture_layer: u16,
     frame_count: f32,
     tint_color: [f32; 4],
+    flame_info: Option<FaceTextureInfo>,
 ) {
     let stick_w = 2.0 / 16.0;
     let half_w = stick_w * 0.5;
@@ -282,7 +327,7 @@ pub fn mesh_torch(
     let b_u_max = 6.0 / 16.0;
     let b_v_min = 3.0 / 16.0;
     let b_v_max = 11.0 / 16.0;
-    match orientation % 5 {
+    let (flame_cx, flame_cy, flame_cz) = match orientation % 5 {
         0 => {
             // Floor torch (standing centered on floor, compact 10-pixel height)
             let x0 = fx + 0.5 - half_w;
@@ -303,6 +348,7 @@ pub fn mesh_torch(
                 frame_count,
                 tint_color,
             );
+            (fx + 0.5, y1 - 0.5 / 16.0, fz + 0.5)
         }
         1 => {
             // Wall North (-Z): wall is at z = fz + 0.0
@@ -368,6 +414,7 @@ pub fn mesh_torch(
                     [b_u_max, b_v_max],
                 ],
             );
+            (fx + 0.5, y1 - 0.5 / 16.0, fz + 5.0 / 16.0)
         }
         2 => {
             // Wall South (+Z): wall is at z = fz + 1.0
@@ -434,6 +481,7 @@ pub fn mesh_torch(
                     [b_u_min, b_v_max],
                 ],
             );
+            (fx + 0.5, y1 - 0.5 / 16.0, fz + 11.0 / 16.0)
         }
         3 => {
             // Wall West (-X): wall is at x = fx + 0.0
@@ -499,6 +547,7 @@ pub fn mesh_torch(
                     [b_u_min, b_v_max],
                 ],
             );
+            (fx + 5.0 / 16.0, y1 - 0.5 / 16.0, fz + 0.5)
         }
         _ => {
             // Wall East (+X): wall is at x = fx + 1.0
@@ -565,7 +614,20 @@ pub fn mesh_torch(
                     [b_u_max, b_v_max],
                 ],
             );
+            (fx + 11.0 / 16.0, y1 - 0.5 / 16.0, fz + 0.5)
         }
+    };
+    if let Some(flame) = flame_info {
+        push_flame_cross_quads(
+            buffers,
+            flame_cx,
+            flame_cy,
+            flame_cz,
+            1.6 / 16.0,
+            6.0 / 16.0,
+            flame,
+            [1.0, 1.0, 1.0, 0.0],
+        );
     }
 }
 /// Renders a 3D Campfire:
@@ -1066,6 +1128,8 @@ pub fn mesh_globe(
 }
 
 /// Minecraft-style standing wax candle (`2x6x2` body + crossed wick + optional emissive flame).
+/// Unlit candles sample the left U column (`0..2`) of `deco_candle.png`;
+/// lit candles sample the right U column (`14..16`) plus an emissive flame.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_candle(
     buffers: &mut MeshBuffers,
@@ -1074,10 +1138,11 @@ pub fn mesh_candle(
     fz: f32,
     is_lit: bool,
     candle_layer: u16,
-    fire_layer: u16,
-    fire_frames: u16,
+    flame_info: Option<FaceTextureInfo>,
 ) {
     let tint = [1.0, 1.0, 1.0, 0.0];
+    let u0 = if is_lit { 14.0 } else { 0.0 };
+    let u1 = u0 + 2.0;
     // Wax cylinder [7..9, 0..6, 7..9]
     emit_pixel_box(
         buffers,
@@ -1089,9 +1154,9 @@ pub fn mesh_candle(
         candle_layer,
         1.0,
         tint,
-        [0.0, 6.0, 2.0, 8.0],
-        [0.0, 14.0, 2.0, 16.0],
-        [0.0, 8.0, 2.0, 14.0],
+        [u0, 6.0, u1, 8.0],
+        [u0, 14.0, u1, 16.0],
+        [u0, 8.0, u1, 14.0],
     );
 
     // Crossed wick [7.5..8.5, 6..7, 7.5..8.5]
@@ -1101,11 +1166,13 @@ pub fn mesh_candle(
     let wy1 = fy + 7.0 / 16.0;
     let wz0 = fz + 7.5 / 16.0;
     let wz1 = fz + 8.5 / 16.0;
+    let wu0 = u0 / 16.0;
+    let wu1 = (u0 + 1.0) / 16.0;
     let wick_uv = [
-        [0.0, 6.0 / 16.0],
-        [0.0, 5.0 / 16.0],
-        [1.0 / 16.0, 5.0 / 16.0],
-        [1.0 / 16.0, 6.0 / 16.0],
+        [wu0, 6.0 / 16.0],
+        [wu0, 5.0 / 16.0],
+        [wu1, 5.0 / 16.0],
+        [wu1, 6.0 / 16.0],
     ];
     for (a, b) in [
         (
@@ -1148,52 +1215,1085 @@ pub fn mesh_candle(
         push_quad_face_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
     }
 
-    // Warm glowing flame cross-quad when lit
-    if is_lit {
-        let fl_x0 = fx + 7.1 / 16.0;
-        let fl_x1 = fx + 8.9 / 16.0;
-        let fl_y0 = fy + 6.8 / 16.0;
-        let fl_y1 = fy + 9.4 / 16.0;
-        let fl_z0 = fz + 7.1 / 16.0;
-        let fl_z1 = fz + 8.9 / 16.0;
-        let emissive_frames = -(fire_frames.max(1) as f32);
-        let flame_uv = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
-        let flame_tint = [1.0, 0.96, 0.85, 0.0];
-        for verts in [
+    // Warm glowing animated flame cross-quad using deco_torch_fire_flame.png when lit
+    if is_lit && let Some(flame) = flame_info {
+        push_flame_cross_quads(
+            buffers,
+            fx + 0.5,
+            fy + 6.5 / 16.0,
+            fz + 0.5,
+            1.4 / 16.0,
+            4.8 / 16.0,
+            flame,
+            [1.0, 1.0, 1.0, 0.0],
+        );
+    }
+}
+
+/// Meshes a 3D Excalibur-style Ceramic Pot (`decorated_pot` geometry):
+/// tapered 14×16 body (`deco_ceramic_pot_side`) topped by a 6×1 neck and 8×3 rim (`deco_ceramic_pot_base`).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_ceramic_pot(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    side_layer: u16,
+    base_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    // Helper converting 32x32 pixel UV rects to 0..16 UV coords expected by `push_pebble_element`.
+    let uv32 = |x0: f32, y0: f32, x1: f32, y1: f32| -> [f32; 4] {
+        [x0 * 0.5, y0 * 0.5, x1 * 0.5, y1 * 0.5]
+    };
+
+    // 1. Body walls (side_layer, 14px opaque center of 16x16 texture)
+    let full_side = [1.0, 0.0, 15.0, 16.0];
+    let body_cap_uv = uv32(1.0, 14.0, 27.0, 25.5);
+    // Emit sides with 14x16 inset body bounds [1..15, 0..16, 1..15]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [1.0, 0.0, 1.0],
+        [15.0, 16.0, 15.0],
+        full_side,
+        full_side,
+        full_side,
+        full_side,
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        side_layer,
+        frame_count,
+        tint_color,
+    );
+    // Body top & bottom caps from `deco_ceramic_pot_base` (slightly inset vertically to avoid z-fighting)
+    let rot_xz = |px: f32, pz: f32| -> (f32, f32) {
+        match orientation % 4 {
+            0 => (fx + px / 16.0, fz + pz / 16.0),
+            1 => (fx + 1.0 - pz / 16.0, fz + px / 16.0),
+            2 => (fx + 1.0 - px / 16.0, fz + 1.0 - pz / 16.0),
+            _ => (fx + pz / 16.0, fz + 1.0 - px / 16.0),
+        }
+    };
+    let cap_uv = [
+        [body_cap_uv[0] / 16.0, body_cap_uv[3] / 16.0],
+        [body_cap_uv[2] / 16.0, body_cap_uv[3] / 16.0],
+        [body_cap_uv[2] / 16.0, body_cap_uv[1] / 16.0],
+        [body_cap_uv[0] / 16.0, body_cap_uv[1] / 16.0],
+    ];
+    let (bx0, bz0) = rot_xz(1.0, 1.0);
+    let (bx1, bz1) = rot_xz(15.0, 15.0);
+    let (xmin, xmax) = (bx0.min(bx1), bx0.max(bx1));
+    let (zmin, zmax) = (bz0.min(bz1), bz0.max(bz1));
+    push_quad_face_uvs(
+        buffers,
+        [
+            [xmin, fy + 1.0, zmax],
+            [xmax, fy + 1.0, zmax],
+            [xmax, fy + 1.0, zmin],
+            [xmin, fy + 1.0, zmin],
+        ],
+        [0.0, 1.0, 0.0],
+        base_layer,
+        frame_count,
+        tint_color,
+        cap_uv,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [
+            [xmin, fy, zmin],
+            [xmax, fy, zmin],
+            [xmax, fy, zmax],
+            [xmin, fy, zmax],
+        ],
+        [0.0, -1.0, 0.0],
+        base_layer,
+        frame_count,
+        tint_color,
+        cap_uv,
+    );
+
+    // 2. Narrow neck [5..11, 16..17, 5..11]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [5.0, 16.0, 5.0],
+        [11.0, 17.0, 11.0],
+        uv32(0.0, 11.0, 6.0, 12.0),
+        uv32(6.0, 11.0, 12.0, 12.0),
+        uv32(12.0, 11.0, 18.0, 12.0),
+        uv32(18.0, 11.0, 24.0, 12.0),
+        uv32(8.0, 0.0, 16.0, 8.0),
+        uv32(16.0, 0.0, 24.0, 8.0),
+        base_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // 3. Flared rim collar [4..12, 17..20, 4..12]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [4.0, 17.0, 4.0],
+        [12.0, 20.0, 12.0],
+        uv32(0.0, 8.0, 8.0, 11.0),
+        uv32(8.0, 8.0, 16.0, 11.0),
+        uv32(16.0, 8.0, 24.0, 11.0),
+        uv32(24.0, 8.0, 32.0, 11.0),
+        uv32(8.0, 0.0, 16.0, 8.0),
+        uv32(16.0, 0.0, 24.0, 8.0),
+        base_layer,
+        frame_count,
+        tint_color,
+    );
+}
+
+/// Meshes a 3D Excalibur Additions open Bucket with walls, recessed floor, and angled handle.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_bucket(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    // Bottom disk [5..11, 0..1, 5..11]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [5.0, 0.0, 5.0],
+        [11.0, 1.0, 11.0],
+        [0.0, 1.0, 6.0, 2.0],
+        [0.0, 1.0, 6.0, 2.0],
+        [0.0, 1.0, 6.0, 2.0],
+        [0.0, 1.0, 6.0, 2.0],
+        [9.0, 6.0, 15.0, 12.0],
+        [1.0, 10.0, 7.0, 16.0],
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // North wall (-Z) [4..12, 0..8, 4..5]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [4.0, 0.0, 4.0],
+        [12.0, 8.0, 5.0],
+        [0.0, 8.0, 8.0, 16.0],
+        [7.0, 8.0, 8.0, 16.0],
+        [0.0, 8.0, 8.0, 16.0],
+        [0.0, 8.0, 1.0, 16.0],
+        [0.0, 0.0, 8.0, 1.0],
+        [0.0, 15.0, 8.0, 16.0],
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // South wall (+Z) [4..12, 0..8, 11..12]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [4.0, 0.0, 11.0],
+        [12.0, 8.0, 12.0],
+        [0.0, 8.0, 8.0, 16.0],
+        [0.0, 8.0, 1.0, 16.0],
+        [0.0, 8.0, 8.0, 16.0],
+        [7.0, 8.0, 8.0, 16.0],
+        [0.0, 7.0, 8.0, 8.0],
+        [0.0, 15.0, 8.0, 16.0],
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // East wall (+X) [11..12, 0..8, 5..11]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [11.0, 0.0, 5.0],
+        [12.0, 8.0, 11.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 8.0, 7.0, 16.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 8.0, 7.0, 16.0],
+        [7.0, 1.0, 8.0, 7.0],
+        [1.0, 15.0, 7.0, 16.0],
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // West wall (-X) [4..5, 0..8, 5..11]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [4.0, 0.0, 5.0],
+        [5.0, 8.0, 11.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 8.0, 7.0, 16.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 8.0, 7.0, 16.0],
+        [0.0, 1.0, 1.0, 7.0],
+        [1.0, 15.0, 7.0, 16.0],
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // 45-degree slanted handle ([3, -2.1, 5]..[13, -1.1, 11.9] rotated +45 deg around X at origin (8, -1, 15))
+    let c = std::f32::consts::FRAC_1_SQRT_2;
+    let oy = -1.0f32;
+    let oz = 15.0f32;
+    let xform = |px: f32, py: f32, pz: f32| -> [f32; 3] {
+        let dy = py - oy;
+        let dz = pz - oz;
+        let ry = (oy + dy * c - dz * c) / 16.0;
+        let rz = (oz + dy * c + dz * c) / 16.0;
+        let rx = px / 16.0;
+        let (ax, az) = match orientation % 4 {
+            0 => (rx, rz),
+            1 => (1.0 - rz, rx),
+            2 => (1.0 - rx, 1.0 - rz),
+            _ => (rz, 1.0 - rx),
+        };
+        [fx + ax, fy + ry.max(0.002), fz + az]
+    };
+    let h_u0 = 8.0 / 16.0;
+    let h_u1 = 16.0 / 16.0;
+    let h_v0 = 1.0 / 16.0;
+    let h_v1 = 2.0 / 16.0;
+    let h_uv = [[h_u0, h_v1], [h_u1, h_v1], [h_u1, h_v0], [h_u0, h_v0]];
+    let s_uv = [
+        [9.0 / 16.0, 1.0 / 16.0],
+        [16.0 / 16.0, 1.0 / 16.0],
+        [16.0 / 16.0, 0.0],
+        [9.0 / 16.0, 0.0],
+    ];
+
+    let emit_handle_part = |buf: &mut MeshBuffers, x0: f32, x1: f32, z0: f32, z1: f32| {
+        let y0 = -2.1;
+        let y1 = -1.1;
+        // Top/Bottom faces of handle bar
+        push_quad_face_uvs(
+            buf,
             [
-                [fl_x0, fl_y0, fl_z0],
-                [fl_x0, fl_y1, fl_z0],
-                [fl_x1, fl_y1, fl_z1],
-                [fl_x1, fl_y0, fl_z1],
+                xform(x0, y1, z1),
+                xform(x1, y1, z1),
+                xform(x1, y1, z0),
+                xform(x0, y1, z0),
             ],
+            [0.0, c, c],
+            texture_layer,
+            frame_count,
+            tint_color,
+            h_uv,
+        );
+        push_quad_face_uvs(
+            buf,
             [
-                [fl_x1, fl_y0, fl_z1],
-                [fl_x1, fl_y1, fl_z1],
-                [fl_x0, fl_y1, fl_z0],
-                [fl_x0, fl_y0, fl_z0],
+                xform(x0, y0, z0),
+                xform(x1, y0, z0),
+                xform(x1, y0, z1),
+                xform(x0, y0, z1),
             ],
+            [0.0, -c, -c],
+            texture_layer,
+            frame_count,
+            tint_color,
+            h_uv,
+        );
+        // Front/Back faces
+        push_quad_face_uvs(
+            buf,
             [
-                [fl_x0, fl_y0, fl_z1],
-                [fl_x0, fl_y1, fl_z1],
-                [fl_x1, fl_y1, fl_z0],
-                [fl_x1, fl_y0, fl_z0],
+                xform(x0, y0, z1),
+                xform(x1, y0, z1),
+                xform(x1, y1, z1),
+                xform(x0, y1, z1),
             ],
+            [0.0, -c, c],
+            texture_layer,
+            frame_count,
+            tint_color,
+            h_uv,
+        );
+        push_quad_face_uvs(
+            buf,
             [
-                [fl_x1, fl_y0, fl_z0],
-                [fl_x1, fl_y1, fl_z0],
-                [fl_x0, fl_y1, fl_z1],
-                [fl_x0, fl_y0, fl_z1],
+                xform(x1, y0, z0),
+                xform(x0, y0, z0),
+                xform(x0, y1, z0),
+                xform(x1, y1, z0),
             ],
-        ] {
+            [0.0, c, -c],
+            texture_layer,
+            frame_count,
+            tint_color,
+            h_uv,
+        );
+        // Left/Right faces
+        push_quad_face_uvs(
+            buf,
+            [
+                xform(x1, y0, z1),
+                xform(x1, y0, z0),
+                xform(x1, y1, z0),
+                xform(x1, y1, z1),
+            ],
+            [1.0, 0.0, 0.0],
+            texture_layer,
+            frame_count,
+            tint_color,
+            s_uv,
+        );
+        push_quad_face_uvs(
+            buf,
+            [
+                xform(x0, y0, z0),
+                xform(x0, y0, z1),
+                xform(x0, y1, z1),
+                xform(x0, y1, z0),
+            ],
+            [-1.0, 0.0, 0.0],
+            texture_layer,
+            frame_count,
+            tint_color,
+            s_uv,
+        );
+    };
+
+    // Outer grip bar [3..13, 10.9..11.9]
+    emit_handle_part(buffers, 3.0, 4.0, 5.0, 11.9);
+    emit_handle_part(buffers, 12.0, 13.0, 5.0, 11.9);
+    emit_handle_part(buffers, 3.0, 13.0, 10.9, 11.9);
+}
+
+/// Meshes an iron/brass saucer Candle Holder with socket cup, side ring handle,
+/// and a seated wax candle inside.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_candle_holder(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    holder_layer: u16,
+    candle_layer: u16,
+    flame_info: Option<FaceTextureInfo>,
+) {
+    let tint = [1.0, 1.0, 1.0, 0.0];
+    // Saucer base [5..11, 0..1, 5..11]
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 5.0],
+        [11.0, 1.0, 11.0],
+        holder_layer,
+        1.0,
+        tint,
+        [0.0, 10.0, 6.0, 16.0],
+        [0.0, 10.0, 6.0, 16.0],
+        [0.0, 12.0, 6.0, 13.0],
+    );
+    // Socket cup [6.5..9.5, 1..2.5, 6.5..9.5]
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [6.5, 1.0, 6.5],
+        [9.5, 2.5, 9.5],
+        holder_layer,
+        1.0,
+        tint,
+        [7.0, 7.0, 10.0, 10.0],
+        [7.0, 7.0, 10.0, 10.0],
+        [8.0, 13.0, 12.0, 15.0],
+    );
+    // Side ring handle [11..13, 0.5..2.5, 7.5..8.5]
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [11.0, 0.5, 7.5],
+        [13.0, 2.5, 8.5],
+        holder_layer,
+        1.0,
+        tint,
+        [0.0, 2.0, 3.0, 3.0],
+        [0.0, 4.0, 3.0, 5.0],
+        [0.0, 2.0, 3.0, 5.0],
+    );
+    // Seated candle resting inside the cup
+    mesh_candle(
+        buffers,
+        fx,
+        fy + 2.0 / 16.0,
+        fz,
+        false,
+        candle_layer,
+        flame_info,
+    );
+}
+
+/// Meshes a full-footprint block with a recessed top rim (Barrel, Crates, TNT).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_recessed_box(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    rim_px: f32,
+    top_layer: u16,
+    bottom_layer: u16,
+    side_layer: u16,
+    frame_count: f32,
+    top_tint: [f32; 4],
+    bottom_tint: [f32; 4],
+    side_tint: [f32; 4],
+    is_neighbor_solid: &impl Fn(IVec3) -> bool,
+) {
+    let r = rim_px / 16.0;
+    let y0 = fy;
+    let y_top = fy + 1.0;
+    let y_in = fy + 1.0 - r;
+    let full_uv = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+
+    // Outer 4 side walls
+    if !is_neighbor_solid(IVec3::X) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0, y0, fz],
+                [fx + 1.0, y_top, fz],
+                [fx + 1.0, y_top, fz + 1.0],
+                [fx + 1.0, y0, fz + 1.0],
+            ],
+            [1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_X) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz + 1.0],
+                [fx, y_top, fz + 1.0],
+                [fx, y_top, fz],
+                [fx, y0, fz],
+            ],
+            [-1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::Z) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0, y0, fz + 1.0],
+                [fx + 1.0, y_top, fz + 1.0],
+                [fx, y_top, fz + 1.0],
+                [fx, y0, fz + 1.0],
+            ],
+            [0.0, 0.0, 1.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_Z) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz],
+                [fx, y_top, fz],
+                [fx + 1.0, y_top, fz],
+                [fx + 1.0, y0, fz],
+            ],
+            [0.0, 0.0, -1.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            full_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_Y) {
+        let bot_uv = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz],
+                [fx + 1.0, y0, fz],
+                [fx + 1.0, y0, fz + 1.0],
+                [fx, y0, fz + 1.0],
+            ],
+            [0.0, -1.0, 0.0],
+            bottom_layer,
+            frame_count,
+            bottom_tint,
+            bot_uv,
+        );
+    }
+
+    if !is_neighbor_solid(IVec3::Y) {
+        let emit_top = |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
+            let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
             push_quad_face_uvs(
-                buffers,
-                verts,
+                buf,
+                [
+                    [fx + u0, y, fz + v1],
+                    [fx + u1, y, fz + v1],
+                    [fx + u1, y, fz + v0],
+                    [fx + u0, y, fz + v0],
+                ],
                 [0.0, 1.0, 0.0],
-                fire_layer,
-                emissive_frames,
-                flame_tint,
-                flame_uv,
+                top_layer,
+                frame_count,
+                t,
+                uvs,
+            );
+        };
+        // 4 top rim strips
+        emit_top(buffers, 0.0, 0.0, r, 1.0, y_top, top_tint);
+        emit_top(buffers, 1.0 - r, 0.0, 1.0, 1.0, y_top, top_tint);
+        emit_top(buffers, r, 0.0, 1.0 - r, r, y_top, top_tint);
+        emit_top(buffers, r, 1.0 - r, 1.0 - r, 1.0, y_top, top_tint);
+
+        // Recessed inner top face (slightly darkened for depth)
+        let inner_tint = [top_tint[0] * 0.90, top_tint[1] * 0.90, top_tint[2] * 0.90, top_tint[3]];
+        emit_top(buffers, r, r, 1.0 - r, 1.0 - r, y_in, inner_tint);
+
+        // 4 inner vertical recess step walls using top rim rows of side_layer
+        let step_uv = [[r, r], [r, 0.0], [1.0 - r, 0.0], [1.0 - r, r]];
+        let step_tint = [side_tint[0] * 0.80, side_tint[1] * 0.80, side_tint[2] * 0.80, side_tint[3]];
+        // West step (+X)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + r, y_in, fz + r],
+                [fx + r, y_top, fz + r],
+                [fx + r, y_top, fz + 1.0 - r],
+                [fx + r, y_in, fz + 1.0 - r],
+            ],
+            [1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            step_tint,
+            step_uv,
+        );
+        // East step (-X)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0 - r, y_in, fz + 1.0 - r],
+                [fx + 1.0 - r, y_top, fz + 1.0 - r],
+                [fx + 1.0 - r, y_top, fz + r],
+                [fx + 1.0 - r, y_in, fz + r],
+            ],
+            [-1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            step_tint,
+            step_uv,
+        );
+        // North step (+Z)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0 - r, y_in, fz + r],
+                [fx + 1.0 - r, y_top, fz + r],
+                [fx + r, y_top, fz + r],
+                [fx + r, y_in, fz + r],
+            ],
+            [0.0, 0.0, 1.0],
+            side_layer,
+            frame_count,
+            step_tint,
+            step_uv,
+        );
+        // South step (-Z)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + r, y_in, fz + 1.0 - r],
+                [fx + r, y_top, fz + 1.0 - r],
+                [fx + 1.0 - r, y_top, fz + 1.0 - r],
+                [fx + 1.0 - r, y_in, fz + 1.0 - r],
+            ],
+            [0.0, 0.0, -1.0],
+            side_layer,
+            frame_count,
+            step_tint,
+            step_uv,
+        );
+    }
+}
+
+/// Emits a 3D pixel-coordinate box allowing separate top, bottom, and side texture layers.
+#[allow(clippy::too_many_arguments)]
+fn emit_box_layered(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    min_px: [f32; 3],
+    max_px: [f32; 3],
+    top_layer: u16,
+    bot_layer: u16,
+    side_layer: u16,
+    frame_count: f32,
+    top_tint: [f32; 4],
+    bot_tint: [f32; 4],
+    side_tint: [f32; 4],
+    uv_top: [f32; 4],
+    uv_bot: [f32; 4],
+    uv_side: [f32; 4],
+) {
+    let x0 = fx + min_px[0] / 16.0;
+    let y0 = fy + min_px[1] / 16.0;
+    let z0 = fz + min_px[2] / 16.0;
+    let x1 = fx + max_px[0] / 16.0;
+    let y1 = fy + max_px[1] / 16.0;
+    let z1 = fz + max_px[2] / 16.0;
+
+    let rect = |r: [f32; 4]| {
+        let [u0, v0, u1, v1] = [r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0];
+        [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
+    };
+    let s_uv = rect(uv_side);
+    let t_uv = rect(uv_top);
+    let b_uv = rect(uv_bot);
+
+    // +Y (top)
+    push_quad_face_uvs(
+        buffers,
+        [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+        [0.0, 1.0, 0.0],
+        top_layer,
+        frame_count,
+        top_tint,
+        t_uv,
+    );
+    // -Y (bottom)
+    push_quad_face_uvs(
+        buffers,
+        [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+        [0.0, -1.0, 0.0],
+        bot_layer,
+        frame_count,
+        bot_tint,
+        b_uv,
+    );
+    // +Z (south)
+    push_quad_face_uvs(
+        buffers,
+        [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+        [0.0, 0.0, 1.0],
+        side_layer,
+        frame_count,
+        side_tint,
+        s_uv,
+    );
+    // -Z (north)
+    push_quad_face_uvs(
+        buffers,
+        [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+        [0.0, 0.0, -1.0],
+        side_layer,
+        frame_count,
+        side_tint,
+        s_uv,
+    );
+    // +X (east)
+    push_quad_face_uvs(
+        buffers,
+        [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
+        [1.0, 0.0, 0.0],
+        side_layer,
+        frame_count,
+        side_tint,
+        s_uv,
+    );
+    // -X (west)
+    push_quad_face_uvs(
+        buffers,
+        [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
+        [-1.0, 0.0, 0.0],
+        side_layer,
+        frame_count,
+        side_tint,
+        s_uv,
+    );
+}
+
+/// Meshes a solid 3D open-slat Empty Crate (`util_crate_side_empty` + inside floor `util_crate_top_empty`)
+/// where the bottom floor, 4 corner posts, and every horizontal wooden slat have true 2px 3D depth.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_hollow_crate(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    inside_layer: u16,
+    bottom_layer: u16,
+    side_layer: u16,
+    frame_count: f32,
+    top_tint: [f32; 4],
+    bottom_tint: [f32; 4],
+    side_tint: [f32; 4],
+    _is_neighbor_solid: &impl Fn(IVec3) -> bool,
+) {
+    let floor_top_tint = [top_tint[0] * 0.90, top_tint[1] * 0.90, top_tint[2] * 0.90, top_tint[3]];
+    // 1. Solid 2px-thick base floor [0..16, 0..2, 0..16]
+    emit_box_layered(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [0.0, 0.0, 0.0],
+        [16.0, 2.0, 16.0],
+        inside_layer,
+        bottom_layer,
+        side_layer,
+        frame_count,
+        floor_top_tint,
+        bottom_tint,
+        side_tint,
+        [0.0, 0.0, 16.0, 16.0],
+        [0.0, 0.0, 16.0, 16.0],
+        [0.0, 14.0, 16.0, 16.0],
+    );
+
+    // 2. Four 2x14x2 solid vertical corner posts [y = 2..16]
+    for (x0, x1, z0, z1) in [
+        (0.0, 2.0, 0.0, 2.0),
+        (14.0, 16.0, 0.0, 2.0),
+        (0.0, 2.0, 14.0, 16.0),
+        (14.0, 16.0, 14.0, 16.0),
+    ] {
+        emit_box_layered(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [x0, 2.0, z0],
+            [x1, 16.0, z1],
+            inside_layer,
+            bottom_layer,
+            side_layer,
+            frame_count,
+            top_tint,
+            bottom_tint,
+            side_tint,
+            [x0, z0, x1, z1],
+            [x0, z0, x1, z1],
+            [0.0, 0.0, 2.0, 14.0],
+        );
+    }
+
+    // 3. Solid 2px-thick horizontal wooden slats along all 4 walls matching util_crate_side_empty.png
+    // (3D Y bands: [2..4] bottom rail, [6..8] lower slat, [10..12] upper slat, [13..16] top rail)
+    let slat_bands: [(f32, f32, f32, f32, bool); 4] = [
+        (2.0, 4.0, 12.0, 14.0, false),
+        (6.0, 8.0, 8.0, 10.0, false),
+        (10.0, 12.0, 4.0, 6.0, false),
+        (13.0, 16.0, 0.0, 3.0, true),
+    ];
+
+    for (y0, y1, v0, v1, is_top_rail) in slat_bands {
+        let cap_top_layer = if is_top_rail { inside_layer } else { side_layer };
+        let cap_top_tint = if is_top_rail { top_tint } else { side_tint };
+        // North (-Z: [2..14, y, 0..2]) & South (+Z: [2..14, y, 14..16])
+        for (z0, z1) in [(0.0, 2.0), (14.0, 16.0)] {
+            let cap_top_uv = if is_top_rail {
+                [2.0, z0, 14.0, z1]
+            } else {
+                [2.0, v0, 14.0, (v0 + 2.0).min(v1)]
+            };
+            let cap_bot_uv = [2.0, (v1 - 2.0).max(v0), 14.0, v1];
+            emit_box_layered(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [2.0, y0, z0],
+                [14.0, y1, z1],
+                cap_top_layer,
+                side_layer,
+                side_layer,
+                frame_count,
+                cap_top_tint,
+                side_tint,
+                side_tint,
+                cap_top_uv,
+                cap_bot_uv,
+                [2.0, v0, 14.0, v1],
+            );
+        }
+        // West (-X: [0..2, y, 2..14]) & East (+X: [14..16, y, 2..14])
+        for (x0, x1) in [(0.0, 2.0), (14.0, 16.0)] {
+            let cap_top_uv = if is_top_rail {
+                [x0, 2.0, x1, 14.0]
+            } else {
+                [2.0, v0, 14.0, (v0 + 2.0).min(v1)]
+            };
+            let cap_bot_uv = [2.0, (v1 - 2.0).max(v0), 14.0, v1];
+            emit_box_layered(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [x0, y0, 2.0],
+                [x1, y1, 14.0],
+                cap_top_layer,
+                side_layer,
+                side_layer,
+                frame_count,
+                cap_top_tint,
+                side_tint,
+                side_tint,
+                cap_top_uv,
+                cap_bot_uv,
+                [2.0, v0, 14.0, v1],
             );
         }
     }
+}
+
+/// Meshes a 3D recessed Bird/Hay Nest (`4px` height, `2px` woven outer rim, `1px` recessed basin).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_nest(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    top_layer: u16,
+    bottom_layer: u16,
+    side_layer: u16,
+    frame_count: f32,
+    top_tint: [f32; 4],
+    bottom_tint: [f32; 4],
+    side_tint: [f32; 4],
+    is_neighbor_solid: &impl Fn(IVec3) -> bool,
+) {
+    let r = 2.0 / 16.0;
+    let y0 = fy;
+    let y_top = fy + 4.0 / 16.0;
+    let y_in = fy + 3.0 / 16.0;
+    let side_uv = [[0.0, 1.0], [0.0, 12.0 / 16.0], [1.0, 12.0 / 16.0], [1.0, 1.0]];
+
+    if !is_neighbor_solid(IVec3::X) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0, y0, fz],
+                [fx + 1.0, y_top, fz],
+                [fx + 1.0, y_top, fz + 1.0],
+                [fx + 1.0, y0, fz + 1.0],
+            ],
+            [1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            side_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_X) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz + 1.0],
+                [fx, y_top, fz + 1.0],
+                [fx, y_top, fz],
+                [fx, y0, fz],
+            ],
+            [-1.0, 0.0, 0.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            side_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::Z) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx + 1.0, y0, fz + 1.0],
+                [fx + 1.0, y_top, fz + 1.0],
+                [fx, y_top, fz + 1.0],
+                [fx, y0, fz + 1.0],
+            ],
+            [0.0, 0.0, 1.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            side_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_Z) {
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz],
+                [fx, y_top, fz],
+                [fx + 1.0, y_top, fz],
+                [fx + 1.0, y0, fz],
+            ],
+            [0.0, 0.0, -1.0],
+            side_layer,
+            frame_count,
+            side_tint,
+            side_uv,
+        );
+    }
+    if !is_neighbor_solid(IVec3::NEG_Y) {
+        let bot_uv = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        push_quad_face_uvs(
+            buffers,
+            [
+                [fx, y0, fz],
+                [fx + 1.0, y0, fz],
+                [fx + 1.0, y0, fz + 1.0],
+                [fx, y0, fz + 1.0],
+            ],
+            [0.0, -1.0, 0.0],
+            bottom_layer,
+            frame_count,
+            bottom_tint,
+            bot_uv,
+        );
+    }
+
+    let emit_top = |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
+        let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+        push_quad_face_uvs(
+            buf,
+            [
+                [fx + u0, y, fz + v1],
+                [fx + u1, y, fz + v1],
+                [fx + u1, y, fz + v0],
+                [fx + u0, y, fz + v0],
+            ],
+            [0.0, 1.0, 0.0],
+            top_layer,
+            frame_count,
+            t,
+            uvs,
+        );
+    };
+    // 4 top 2px rim strips
+    emit_top(buffers, 0.0, 0.0, r, 1.0, y_top, top_tint);
+    emit_top(buffers, 1.0 - r, 0.0, 1.0, 1.0, y_top, top_tint);
+    emit_top(buffers, r, 0.0, 1.0 - r, r, y_top, top_tint);
+    emit_top(buffers, r, 1.0 - r, 1.0 - r, 1.0, y_top, top_tint);
+
+    // Recessed inner basin (1px deep)
+    let inner_tint = [top_tint[0] * 0.88, top_tint[1] * 0.88, top_tint[2] * 0.88, top_tint[3]];
+    emit_top(buffers, r, r, 1.0 - r, 1.0 - r, y_in, inner_tint);
+
+    // 4 inner 1px step walls
+    let step_uv = [
+        [r, 13.0 / 16.0],
+        [r, 12.0 / 16.0],
+        [1.0 - r, 12.0 / 16.0],
+        [1.0 - r, 13.0 / 16.0],
+    ];
+    let step_tint = [side_tint[0] * 0.80, side_tint[1] * 0.80, side_tint[2] * 0.80, side_tint[3]];
+    push_quad_face_uvs(
+        buffers,
+        [
+            [fx + r, y_in, fz + r],
+            [fx + r, y_top, fz + r],
+            [fx + r, y_top, fz + 1.0 - r],
+            [fx + r, y_in, fz + 1.0 - r],
+        ],
+        [1.0, 0.0, 0.0],
+        side_layer,
+        frame_count,
+        step_tint,
+        step_uv,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [
+            [fx + 1.0 - r, y_in, fz + 1.0 - r],
+            [fx + 1.0 - r, y_top, fz + 1.0 - r],
+            [fx + 1.0 - r, y_top, fz + r],
+            [fx + 1.0 - r, y_in, fz + r],
+        ],
+        [-1.0, 0.0, 0.0],
+        side_layer,
+        frame_count,
+        step_tint,
+        step_uv,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [
+            [fx + 1.0 - r, y_in, fz + r],
+            [fx + 1.0 - r, y_top, fz + r],
+            [fx + r, y_top, fz + r],
+            [fx + r, y_in, fz + r],
+        ],
+        [0.0, 0.0, 1.0],
+        side_layer,
+        frame_count,
+        step_tint,
+        step_uv,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [
+            [fx + r, y_in, fz + 1.0 - r],
+            [fx + r, y_top, fz + 1.0 - r],
+            [fx + 1.0 - r, y_top, fz + 1.0 - r],
+            [fx + 1.0 - r, y_in, fz + 1.0 - r],
+        ],
+        [0.0, 0.0, -1.0],
+        side_layer,
+        frame_count,
+        step_tint,
+        step_uv,
+    );
 }

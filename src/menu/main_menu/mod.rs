@@ -46,6 +46,7 @@ pub struct MainMenuQuitModal;
 pub enum MainMenuButtonAction {
     NewGame,
     StartLaboratory,
+    StartBlockLaboratory,
     SelectCharacter,
     SelectRosterSlot(usize),
     EditActiveCharacter,

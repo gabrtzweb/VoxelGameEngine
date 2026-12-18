@@ -171,6 +171,7 @@ pub fn update_ambient_fish(
     voxel_world: Option<Res<VoxelWorld>>,
     env_state: Option<Res<EnvironmentState>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     mut batch_query: Query<&mut Visibility, With<AmbientFishBatchMesh>>,
     mut scan_accum: Local<f32>,
@@ -182,6 +183,10 @@ pub fn update_ambient_fish(
     let Ok(mut batch_vis) = batch_query.single_mut() else {
         return;
     };
+    if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
+        *batch_vis = Visibility::Hidden;
+        return;
+    }
     let Some(ref world) = voxel_world else {
         return;
     };

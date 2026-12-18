@@ -391,7 +391,7 @@ fn leaf_particle_spec(voxel: Voxel) -> (usize, usize, bool) {
         Voxel::MapleLeavesRed => (15, 3, false),
         Voxel::MapleLeavesYellow => (18, 3, false),
         Voxel::AcaciaLeaves => (21, 3, true),
-        Voxel::BambooLeaves => (24, 3, false),
+        Voxel::WildBambooStalk => (24, 3, false),
         Voxel::BirchLeaves => (27, 3, true),
         Voxel::MahoganyLeaves => (30, 3, true),
         Voxel::MangroveLeaves => (33, 3, true),
@@ -449,7 +449,7 @@ pub fn update_falling_leaf_particles(
         let Some(voxel) = voxel_world.get_voxel(pos) else {
             continue;
         };
-        if !voxel.is_leaves() && voxel != Voxel::BambooLeaves {
+        if !voxel.is_leaves() && voxel != Voxel::WildBambooStalk {
             continue;
         }
         // Only shed from exposed undersides (Air directly below)

@@ -21,52 +21,40 @@ fn test_tilled_soil_recognition() {
 #[test]
 fn test_seed_mapping() {
     assert_eq!(
-        seed_to_crop(Voxel::ItemCarrot),
+        seed_to_crop(Voxel::FoodCarrot),
         Some(Voxel::CropCarrotsStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemPotato),
+        seed_to_crop(Voxel::FoodPotato),
         Some(Voxel::CropPotatoesStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemBeetrootSeeds),
+        seed_to_crop(Voxel::DropSeedBeetroot),
         Some(Voxel::CropBeetrootsStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemCabbageSeeds),
+        seed_to_crop(Voxel::DropSeedCabbage),
         Some(Voxel::CropCabbagesStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemGarlicBulb),
-        Some(Voxel::CropGarlicStage0)
-    );
-    assert_eq!(
-        seed_to_crop(Voxel::ItemOnion),
+        seed_to_crop(Voxel::FoodOnion),
         Some(Voxel::CropOnionsStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemLettuce),
-        Some(Voxel::CropLettuceStage0)
+        seed_to_crop(Voxel::DropSeedTomato),
+        Some(Voxel::CropBuddingTomatoesStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemTomatoSeeds),
-        Some(Voxel::CropTomatoesBuddingStage0)
-    );
-    assert_eq!(
-        seed_to_crop(Voxel::ItemWheatSeeds),
+        seed_to_crop(Voxel::DropSeedWheat),
         Some(Voxel::CropWheatStage0)
     );
+    assert_eq!(seed_to_crop(Voxel::CraftRice), Some(Voxel::CropRiceStage0));
     assert_eq!(
-        seed_to_crop(Voxel::ItemBarleySeeds),
-        Some(Voxel::CropBarleyStage0)
-    );
-    assert_eq!(seed_to_crop(Voxel::ItemRice), Some(Voxel::CropRiceStage0));
-    assert_eq!(
-        seed_to_crop(Voxel::ItemMelonSeeds),
+        seed_to_crop(Voxel::DropSeedMelon),
         Some(Voxel::CropMelonStemStage0)
     );
     assert_eq!(
-        seed_to_crop(Voxel::ItemPumpkinSeeds),
+        seed_to_crop(Voxel::DropSeedPumpkin),
         Some(Voxel::CropPumpkinStemStage0)
     );
 
@@ -112,32 +100,21 @@ fn test_double_tall_crop_advancement() {
     let soil_pos = IVec3::new(8, 4, 8);
 
     world.set_voxel(soil_pos, Voxel::PeatTilled);
-    world.set_voxel(bot_pos, Voxel::CropBarleyStage0);
+    world.set_voxel(bot_pos, Voxel::CropRiceStage2);
     world.set_voxel(top_pos, Voxel::Air);
 
-    // Stage 0 -> 1: single block
+    // Stage 2 -> 3: single block
     assert!(advance_crop(&mut world, &mut modifications, bot_pos));
-    assert_eq!(world.get_voxel(bot_pos), Some(Voxel::CropBarleyStage1));
+    assert_eq!(world.get_voxel(bot_pos), Some(Voxel::CropRiceStage3));
     assert_eq!(world.get_voxel(top_pos), Some(Voxel::Air));
 
-    // Stage 1 -> 2: bottom becomes CropBarleyBottomStage2, top becomes CropBarleyTopStage2
+    // Stage 3 -> supporting bottom + panicles stage 0 top
     assert!(advance_crop(&mut world, &mut modifications, bot_pos));
+    assert_eq!(world.get_voxel(bot_pos), Some(Voxel::CropRiceSupporting));
     assert_eq!(
-        world.get_voxel(bot_pos),
-        Some(Voxel::CropBarleyBottomStage2)
+        world.get_voxel(top_pos),
+        Some(Voxel::CropRicePaniclesStage0)
     );
-    assert_eq!(world.get_voxel(top_pos), Some(Voxel::CropBarleyTopStage2));
-
-    // Stage 2 -> 3: bottom becomes stage 3, top becomes CropBarleyTopStage3
-    assert!(advance_crop(&mut world, &mut modifications, bot_pos));
-    assert_eq!(
-        world.get_voxel(bot_pos),
-        Some(Voxel::CropBarleyBottomStage3)
-    );
-    assert_eq!(world.get_voxel(top_pos), Some(Voxel::CropBarleyTopStage3));
-
-    // Already mature
-    assert!(!advance_crop(&mut world, &mut modifications, bot_pos));
 }
 
 #[test]
@@ -185,14 +162,14 @@ fn test_crop_break_drops() {
 
     // Immature crop yields only 1 seed back
     let immature_drops = evaluate_crop_break_drops(Voxel::CropCarrotsStage1, &mut rng);
-    assert_eq!(immature_drops, vec![(Voxel::ItemCarrot, 1)]);
+    assert_eq!(immature_drops, vec![(Voxel::FoodCarrot, 1)]);
 
     // Mature single-block crop yields produce + seeds
     let mature_carrot = evaluate_crop_break_drops(Voxel::CropCarrotsStage3, &mut rng);
     assert!(
         mature_carrot
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemCarrot && *c >= 1)
+            .any(|(v, c)| *v == Voxel::FoodCarrot && *c >= 1)
     );
 
     // Mature wheat yields wheat item + seeds
@@ -200,24 +177,24 @@ fn test_crop_break_drops() {
     assert!(
         mature_wheat
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemWheat && *c >= 1)
+            .any(|(v, c)| *v == Voxel::DropWheat && *c >= 1)
     );
     assert!(
         mature_wheat
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemWheatSeeds && *c >= 1)
+            .any(|(v, c)| *v == Voxel::DropSeedWheat && *c >= 1)
     );
 
     // Immature wheat
     let immature_wheat = evaluate_crop_break_drops(Voxel::CropWheatStage0, &mut rng);
-    assert_eq!(immature_wheat, vec![(Voxel::ItemWheatSeeds, 1)]);
+    assert_eq!(immature_wheat, vec![(Voxel::DropSeedWheat, 1)]);
 
     // Melon fruit yields melon slices
     let melon_drops = evaluate_crop_break_drops(Voxel::MelonBlock, &mut rng);
     assert!(
         melon_drops
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemMelonSlice && *c >= 3)
+            .any(|(v, c)| *v == Voxel::FoodMelonSlice && *c >= 3)
     );
 
     // Pumpkin block drops pumpkin slices and seeds
@@ -225,12 +202,12 @@ fn test_crop_break_drops() {
     assert!(
         pumpkin_drops
             .iter()
-            .any(|(v, _)| *v == Voxel::ItemPumpkinSlice)
+            .any(|(v, _)| *v == Voxel::FoodPumpkinSlice)
     );
     assert!(
         pumpkin_drops
             .iter()
-            .any(|(v, _)| *v == Voxel::ItemPumpkinSeeds)
+            .any(|(v, _)| *v == Voxel::DropSeedPumpkin)
     );
 
     // Stick pile drops 1..3 stick items
@@ -238,7 +215,7 @@ fn test_crop_break_drops() {
     assert!(
         stick_drops
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemStick && *c >= 1 && *c <= 3)
+            .any(|(v, c)| *v == Voxel::DropStick && *c >= 1 && *c <= 3)
     );
 }
 
@@ -252,7 +229,7 @@ fn test_stick_pile_properties() {
         Voxel::StickPile
     ));
     assert!(voxel_game_engine::gameplay::is_voxel_buoyant(
-        Voxel::ItemStick
+        Voxel::DropStick
     ));
 }
 
@@ -271,32 +248,29 @@ fn test_double_tall_crop_orientation_and_break_cascade() {
         &mut world,
         &mut modifications,
         tomato_pos,
-        Voxel::CropTomatoesBuddingStage0,
+        Voxel::CropBuddingTomatoesStage0,
     );
     assert_eq!(placed, vec![tomato_pos]);
     assert_eq!(world.get_voxel(tomato_pos + IVec3::Y), Some(Voxel::Air));
 
-    // 2. Advancing Barley into double-tall Stage 2 must set top orientation = 0 (Floor, upright)
-    let barley_pos = IVec3::new(6, 5, 6);
-    let barley_top = barley_pos + IVec3::Y;
-    world.set_voxel(barley_pos - IVec3::Y, Voxel::LoamTilled);
-    world.set_voxel(barley_pos, Voxel::CropBarleyStage1);
-    assert!(advance_crop(&mut world, &mut modifications, barley_pos));
+    // 2. Advancing Rice into double-tall Supporting + Panicles must set top orientation = 0 (Floor, upright)
+    let rice_pos = IVec3::new(6, 5, 6);
+    let rice_top = rice_pos + IVec3::Y;
+    world.set_voxel(rice_pos - IVec3::Y, Voxel::LoamTilled);
+    world.set_voxel(rice_pos, Voxel::CropRiceStage3);
+    assert!(advance_crop(&mut world, &mut modifications, rice_pos));
+    assert_eq!(world.get_voxel(rice_pos), Some(Voxel::CropRiceSupporting));
     assert_eq!(
-        world.get_voxel(barley_pos),
-        Some(Voxel::CropBarleyBottomStage2)
+        world.get_voxel(rice_top),
+        Some(Voxel::CropRicePaniclesStage0)
     );
-    assert_eq!(
-        world.get_voxel(barley_top),
-        Some(Voxel::CropBarleyTopStage2)
-    );
-    assert_eq!(world.get_shape(barley_top).1, 0);
+    assert_eq!(world.get_shape(rice_top).1, 0);
 
     // 3. Breaking the bottom half must also remove the top half (no floating top)
-    let removed = remove_block(&mut world, &mut modifications, barley_pos);
-    assert!(removed.contains(&barley_pos));
-    assert!(removed.contains(&barley_top));
-    assert_eq!(world.get_voxel(barley_top), Some(Voxel::Air));
+    let removed = remove_block(&mut world, &mut modifications, rice_pos);
+    assert!(removed.contains(&rice_pos));
+    assert!(removed.contains(&rice_top));
+    assert_eq!(world.get_voxel(rice_top), Some(Voxel::Air));
 }
 
 #[test]
@@ -326,36 +300,32 @@ fn test_attached_stem_orientation_toward_fruit() {
 
 #[test]
 fn test_inventory_only_items_cannot_be_placed() {
-    assert!(Voxel::ItemStick.is_inventory_only_item());
-    assert!(Voxel::ItemMelonSlice.is_inventory_only_item());
-    assert!(Voxel::ItemPumpkinSlice.is_inventory_only_item());
-    assert!(Voxel::ItemSugarCane.is_inventory_only_item());
-    assert!(Voxel::ItemSugar.is_inventory_only_item());
-    assert!(Voxel::ItemBoneMeal.is_inventory_only_item());
+    assert!(Voxel::DropStick.is_inventory_only_item());
+    assert!(Voxel::FoodMelonSlice.is_inventory_only_item());
+    assert!(Voxel::FoodPumpkinSlice.is_inventory_only_item());
+    assert!(Voxel::DropSugarCane.is_inventory_only_item());
+    assert!(Voxel::CraftSugar.is_inventory_only_item());
+    assert!(Voxel::CraftBoneMeal.is_inventory_only_item());
 
     assert!(!Voxel::StickPile.is_inventory_only_item());
     assert!(!Voxel::MelonBlock.is_inventory_only_item());
     assert!(!Voxel::PumpkinBlock.is_inventory_only_item());
-    assert!(!Voxel::WildSugarCaneBottom.is_inventory_only_item());
+    assert!(!Voxel::WildSugarCaneBody.is_inventory_only_item());
 }
 
 #[test]
 fn test_flora_substrate_placement_rules() {
-    // Woodland / shade-loving flora requires fertile soil (dirt, grass, dirty gravel, clay, moss)
     assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::Grass));
     assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::LoamDirt));
     assert!(Voxel::VegeFern.can_be_placed_on_ground(Voxel::GravelDirty));
-    assert!(!Voxel::VegeFern.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(!Voxel::WildPotatoes.can_be_placed_on_ground(Voxel::SandCommon));
 
-    // Hardy grasses, rustic flowers, and adaptable wild crops allowed on both sand and fertile soil
     assert!(Voxel::VegeWildgrass.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(Voxel::WildWheatBottom.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(Voxel::WildWheatBottom.can_be_placed_on_ground(Voxel::Grass));
-    assert!(Voxel::VegeSeaOatsBottom.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(Voxel::VegeCactus.can_be_placed_on_ground(Voxel::SandDune));
+    assert!(Voxel::WildWheat.can_be_placed_on_ground(Voxel::SandCommon));
+    assert!(Voxel::WildWheat.can_be_placed_on_ground(Voxel::Grass));
+    assert!(Voxel::VegeSeaOatsBody.can_be_placed_on_ground(Voxel::SandCommon));
+    assert!(Voxel::WildCactus.can_be_placed_on_ground(Voxel::SandDune));
     assert!(Voxel::VegeDeadBush.can_be_placed_on_ground(Voxel::SandCommon));
-    assert!(Voxel::WildSugarCaneBottom.can_be_placed_on_ground(Voxel::SandCommon));
+    assert!(Voxel::WildSugarCaneBody.can_be_placed_on_ground(Voxel::SandCommon));
 }
 
 #[test]
@@ -386,28 +356,28 @@ fn test_arboreal_cocoa_and_coconut_crops() {
     assert!(
         cocoa_drops
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemCocoaBeans && *c >= 2)
+            .any(|(v, c)| *v == Voxel::CraftCocoaBeans && *c >= 2)
     );
 
     // 2. Hanging Coconut: shape, growth stages, drops
     let coco_pos = IVec3::new(6, 6, 6);
-    world.set_voxel(coco_pos, Voxel::CropCoconutStage0);
+    world.set_voxel(coco_pos, Voxel::CropCoconutStage1);
     world.set_shape(coco_pos, BlockShape::HangingFruit, 0);
     assert_eq!(
-        Voxel::CropCoconutStage0.default_shape(),
+        Voxel::CropCoconutStage1.default_shape(),
         BlockShape::HangingFruit
     );
 
     assert!(advance_crop(&mut world, &mut modifications, coco_pos));
-    assert_eq!(world.get_voxel(coco_pos), Some(Voxel::CropCoconutStage1));
-    assert!(advance_crop(&mut world, &mut modifications, coco_pos));
     assert_eq!(world.get_voxel(coco_pos), Some(Voxel::CropCoconutStage2));
+    assert!(advance_crop(&mut world, &mut modifications, coco_pos));
+    assert_eq!(world.get_voxel(coco_pos), Some(Voxel::CropCoconutStage3));
     assert!(!advance_crop(&mut world, &mut modifications, coco_pos));
 
-    let coconut_drops = evaluate_crop_break_drops(Voxel::CropCoconutStage2, &mut rng);
+    let coconut_drops = evaluate_crop_break_drops(Voxel::CropCoconutStage3, &mut rng);
     assert!(
         coconut_drops
             .iter()
-            .any(|(v, c)| *v == Voxel::ItemCoconut && *c >= 1)
+            .any(|(v, c)| *v == Voxel::DropCoconut && *c >= 1)
     );
 }

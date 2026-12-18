@@ -711,3 +711,187 @@ pub fn mesh_hanging_coconut(
         tint_color,
     );
 }
+
+/// Meshes a Coral Fan: 4 low-angle radiating blades when on the floor (`orientation % 5 == 0`)
+/// or 2 vertically fanned blades projecting from a wall (`orientation % 5 == 1..=4`).
+pub fn mesh_coral_fan(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    // Tip of fan (v=0) is outer edge; base (v=1) is attachment point.
+    let uv = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+    let emit_double = |buf: &mut MeshBuffers, pts: [[f32; 3]; 4], norm: [f32; 3]| {
+        push_quad_face_uvs(buf, pts, norm, texture_layer, frame_count, tint_color, uv);
+        push_quad_face_uvs(
+            buf,
+            [pts[3], pts[2], pts[1], pts[0]],
+            [-norm[0], -norm[1], -norm[2]],
+            texture_layer,
+            frame_count,
+            tint_color,
+            uv,
+        );
+    };
+
+    match orientation % 5 {
+        0 => {
+            // Floor fan: 4 splayed low-angle petals radiating out from center
+            let yc = fy + 0.02;
+            let yt = fy + 0.34;
+            // North petal (-Z)
+            emit_double(
+                buffers,
+                [
+                    [fx, yc, fz + 0.5],
+                    [fx, yt, fz + 0.02],
+                    [fx + 1.0, yt, fz + 0.02],
+                    [fx + 1.0, yc, fz + 0.5],
+                ],
+                [0.0, 0.85, 0.52],
+            );
+            // South petal (+Z)
+            emit_double(
+                buffers,
+                [
+                    [fx + 1.0, yc, fz + 0.5],
+                    [fx + 1.0, yt, fz + 0.98],
+                    [fx, yt, fz + 0.98],
+                    [fx, yc, fz + 0.5],
+                ],
+                [0.0, 0.85, -0.52],
+            );
+            // West petal (-X)
+            emit_double(
+                buffers,
+                [
+                    [fx + 0.5, yc, fz + 1.0],
+                    [fx + 0.02, yt, fz + 1.0],
+                    [fx + 0.02, yt, fz],
+                    [fx + 0.5, yc, fz],
+                ],
+                [0.52, 0.85, 0.0],
+            );
+            // East petal (+X)
+            emit_double(
+                buffers,
+                [
+                    [fx + 0.5, yc, fz],
+                    [fx + 0.98, yt, fz],
+                    [fx + 0.98, yt, fz + 1.0],
+                    [fx + 0.5, yc, fz + 1.0],
+                ],
+                [-0.52, 0.85, 0.0],
+            );
+        }
+        1 => {
+            // North Wall (-Z support -> extends +Z)
+            let yb = fy + 0.5;
+            let zb = fz + 0.02;
+            let zt = fz + 0.86;
+            emit_double(
+                buffers,
+                [
+                    [fx, yb, zb],
+                    [fx, yb + 0.24, zt],
+                    [fx + 1.0, yb + 0.24, zt],
+                    [fx + 1.0, yb, zb],
+                ],
+                [0.0, 0.95, -0.28],
+            );
+            emit_double(
+                buffers,
+                [
+                    [fx + 1.0, yb, zb],
+                    [fx + 1.0, yb - 0.24, zt],
+                    [fx, yb - 0.24, zt],
+                    [fx, yb, zb],
+                ],
+                [0.0, -0.95, -0.28],
+            );
+        }
+        2 => {
+            // South Wall (+Z support -> extends -Z)
+            let yb = fy + 0.5;
+            let zb = fz + 0.98;
+            let zt = fz + 0.14;
+            emit_double(
+                buffers,
+                [
+                    [fx + 1.0, yb, zb],
+                    [fx + 1.0, yb + 0.24, zt],
+                    [fx, yb + 0.24, zt],
+                    [fx, yb, zb],
+                ],
+                [0.0, 0.95, 0.28],
+            );
+            emit_double(
+                buffers,
+                [
+                    [fx, yb, zb],
+                    [fx, yb - 0.24, zt],
+                    [fx + 1.0, yb - 0.24, zt],
+                    [fx + 1.0, yb, zb],
+                ],
+                [0.0, -0.95, 0.28],
+            );
+        }
+        3 => {
+            // West Wall (-X support -> extends +X)
+            let yb = fy + 0.5;
+            let xb = fx + 0.02;
+            let xt = fx + 0.86;
+            emit_double(
+                buffers,
+                [
+                    [xb, yb, fz + 1.0],
+                    [xt, yb + 0.24, fz + 1.0],
+                    [xt, yb + 0.24, fz],
+                    [xb, yb, fz],
+                ],
+                [-0.28, 0.95, 0.0],
+            );
+            emit_double(
+                buffers,
+                [
+                    [xb, yb, fz],
+                    [xt, yb - 0.24, fz],
+                    [xt, yb - 0.24, fz + 1.0],
+                    [xb, yb, fz + 1.0],
+                ],
+                [-0.28, -0.95, 0.0],
+            );
+        }
+        _ => {
+            // East Wall (+X support -> extends -X)
+            let yb = fy + 0.5;
+            let xb = fx + 0.98;
+            let xt = fx + 0.14;
+            emit_double(
+                buffers,
+                [
+                    [xb, yb, fz],
+                    [xt, yb + 0.24, fz],
+                    [xt, yb + 0.24, fz + 1.0],
+                    [xb, yb, fz + 1.0],
+                ],
+                [0.28, 0.95, 0.0],
+            );
+            emit_double(
+                buffers,
+                [
+                    [xb, yb, fz + 1.0],
+                    [xt, yb - 0.24, fz + 1.0],
+                    [xt, yb - 0.24, fz],
+                    [xb, yb, fz],
+                ],
+                [0.28, -0.95, 0.0],
+            );
+        }
+    }
+}

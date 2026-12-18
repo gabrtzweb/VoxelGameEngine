@@ -355,6 +355,7 @@ pub(super) fn on_journal_item_drop(
 pub(super) fn track_journal_progress(
     time: Res<Time>,
     world_session: Option<Res<WorldSession>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     menu_state: Option<Res<State<MenuState>>>,
     player_q: Query<(&Transform, &PlayerMotion), With<Player>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
@@ -404,7 +405,8 @@ pub(super) fn track_journal_progress(
         progress.last_player_pos = Some(pos);
     }
 
-    if let Some(env) = env_status
+    if !generator.as_deref().is_some_and(|g| g.block_lab_mode)
+        && let Some(env) = env_status
         && progress.discovered_biomes.insert(env.current_biome)
     {
         if banner.active.is_some() {
@@ -469,22 +471,19 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if id.starts_with("food_")
         || matches!(
             voxel,
-            Voxel::ItemWheat
-                | Voxel::ItemBarley
-                | Voxel::ItemRice
-                | Voxel::ItemCarrot
-                | Voxel::ItemPotato
-                | Voxel::ItemBeetroot
-                | Voxel::ItemOnion
-                | Voxel::ItemGarlicBulb
-                | Voxel::ItemCabbage
-                | Voxel::ItemLettuce
-                | Voxel::ItemTomato
-                | Voxel::ItemMelonSlice
-                | Voxel::ItemPumpkinSlice
-                | Voxel::ItemSugar
-                | Voxel::ItemCocoaBeans
-                | Voxel::ItemCoconut
+            Voxel::DropWheat
+                | Voxel::CraftRice
+                | Voxel::FoodCarrot
+                | Voxel::FoodPotato
+                | Voxel::FoodBeetroot
+                | Voxel::FoodOnion
+                | Voxel::FoodCabbage
+                | Voxel::FoodTomato
+                | Voxel::FoodMelonSlice
+                | Voxel::FoodPumpkinSlice
+                | Voxel::CraftSugar
+                | Voxel::CraftCocoaBeans
+                | Voxel::DropCoconut
         )
     {
         return Some((JournalTab::Agriculture, "journal.agri_cat.foods"));
@@ -492,7 +491,7 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if id.starts_with("wild_")
         || matches!(
             voxel,
-            Voxel::MelonBlock | Voxel::PumpkinBlock | Voxel::ItemSugarCane | Voxel::DropRicePanicle
+            Voxel::MelonBlock | Voxel::PumpkinBlock | Voxel::DropSugarCane | Voxel::DropRicePanicle
         )
     {
         return Some((JournalTab::Agriculture, "journal.agri_cat.crops"));
@@ -511,12 +510,12 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if id.starts_with("craft_")
         || matches!(
             voxel,
-            Voxel::ItemFlintShard | Voxel::ItemPlantString | Voxel::ItemBoneMeal
+            Voxel::CraftPlantString | Voxel::CraftBoneMeal
         )
     {
         return Some((JournalTab::Items, "journal.items_cat.crafting"));
     }
-    if id.starts_with("drop_") || matches!(voxel, Voxel::ItemPlantFiber | Voxel::ItemStick) {
+    if id.starts_with("drop_") || matches!(voxel, Voxel::DropPlantFiber | Voxel::DropStick) {
         return Some((JournalTab::Items, "journal.items_cat.drops"));
     }
 

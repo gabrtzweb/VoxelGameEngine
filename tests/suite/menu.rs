@@ -219,7 +219,7 @@ fn test_item_drop_buoyancy_and_mesh_generation() {
     assert!(is_voxel_buoyant(Voxel::OakLog));
     assert!(is_voxel_buoyant(Voxel::OakPlanks));
     assert!(is_voxel_buoyant(Voxel::OakLeaves));
-    assert!(is_voxel_buoyant(Voxel::SnowBlock));
+    assert!(is_voxel_buoyant(Voxel::Snow));
     assert!(is_voxel_buoyant(Voxel::FrostIce));
 
     // Dense mineral materials (stone, gravel, dirt, sand) sink

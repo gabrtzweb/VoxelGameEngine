@@ -39,7 +39,7 @@ where
         return Ok(Voxel::Grass);
     }
     if name.ends_with("Snow") {
-        return Ok(Voxel::SnowBlock);
+        return Ok(Voxel::Snow);
     }
     Ok(Voxel::Air)
 }

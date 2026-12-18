@@ -5,7 +5,7 @@ use crate::{
 };
 
 /// Stamps a forest mushroom: ~70% compact small/medium mushrooms (often with `Column` stems)
-/// and ~30% rare true Giant Mushrooms with hollow recessed `FungiInside` gill cavities.
+/// and ~30% rare true Giant Mushrooms with hollow recessed `MushroomInside` gill cavities.
 pub(super) fn stamp_giant_mushroom(
     w: &mut ChunkWriter,
     rx: i32,
@@ -28,7 +28,7 @@ pub(super) fn stamp_giant_mushroom(
         };
 
         for dy in 0..stem_h {
-            w.set_log_shaped(rx, ry + dy, rz, Voxel::FungiStem, stem_shape, 0);
+            w.set_log_shaped(rx, ry + dy, rz, Voxel::MushroomStem, stem_shape, 0);
         }
 
         let cap_y = ry + stem_h;
@@ -51,9 +51,9 @@ pub(super) fn stamp_giant_mushroom(
         return;
     }
 
-    // Rare Giant Mushroom (5..=8 blocks tall) with recessed hollow underside & `FungiInside` ceiling
+    // Rare Giant Mushroom (5..=8 blocks tall) with recessed hollow underside & `MushroomInside` ceiling
     let height = 5 + ((h >> 16) % 4) as i32;
-    let is_wide_umbrella = cap == Voxel::FungiPorciniCap;
+    let is_wide_umbrella = cap == Voxel::MushroomPorciniCap;
 
     let mut tx = rx;
     let mut tz = rz;
@@ -68,18 +68,18 @@ pub(super) fn stamp_giant_mushroom(
 
     for dy in 0..height {
         if bends && dy == 2 {
-            w.set_log_shaped(tx, ry + dy, tz, Voxel::FungiStem, BlockShape::Stair, up_st);
+            w.set_log_shaped(tx, ry + dy, tz, Voxel::MushroomStem, BlockShape::Stair, up_st);
             tx += lean_x;
             tz += lean_z;
-            w.set_log_shaped(tx, ry + dy, tz, Voxel::FungiStem, BlockShape::Stair, inv_st);
+            w.set_log_shaped(tx, ry + dy, tz, Voxel::MushroomStem, BlockShape::Stair, inv_st);
         } else {
-            w.set_log(tx, ry + dy, tz, Voxel::FungiStem);
+            w.set_log(tx, ry + dy, tz, Voxel::MushroomStem);
         }
     }
 
     if is_wide_umbrella {
         // Wide umbrella cap with recessed hollow underside: drooping outer lip at `cap_y`,
-        // `FungiInside` gill ceiling tucked up at `cap_y + 1`, and sculpted `cap` dome on top
+        // `MushroomInside` gill ceiling tucked up at `cap_y + 1`, and sculpted `cap` dome on top
         let cap_y = ry + height - 1;
         let radius = 3i32;
 
@@ -93,7 +93,7 @@ pub(super) fn stamp_giant_mushroom(
             }
         }
 
-        // Recessed `FungiInside` gill ceiling + outer `cap` rim at `cap_y + 1`
+        // Recessed `MushroomInside` gill ceiling + outer `cap` rim at `cap_y + 1`
         for dz in -radius..=radius {
             for dx in -radius..=radius {
                 let d2 = dx * dx + dz * dz;
@@ -101,7 +101,7 @@ pub(super) fn stamp_giant_mushroom(
                     continue;
                 }
                 if d2 <= 5 {
-                    w.set_leaf(tx + dx, cap_y + 1, tz + dz, Voxel::FungiInside);
+                    w.set_leaf(tx + dx, cap_y + 1, tz + dz, Voxel::MushroomInside);
                 } else {
                     let inward_orient: u8 = if dx.abs() >= dz.abs() {
                         if dx < 0 { 0 } else { 1 }
@@ -137,7 +137,7 @@ pub(super) fn stamp_giant_mushroom(
             }
         }
     } else {
-        // Classic domed bell cap with OPEN hollow lower skirt & recessed `FungiInside` ceiling
+        // Classic domed bell cap with OPEN hollow lower skirt & recessed `MushroomInside` ceiling
         let cap_base_y = ry + height - 2;
         let radius = 2i32;
 
@@ -155,7 +155,7 @@ pub(super) fn stamp_giant_mushroom(
             }
         }
 
-        // Recessed upper interior (`cap_base_y + 1`): outer `cap` wall + `FungiInside` gill ceiling
+        // Recessed upper interior (`cap_base_y + 1`): outer `cap` wall + `MushroomInside` gill ceiling
         let mid_y = cap_base_y + 1;
         for dz in -radius..=radius {
             for dx in -radius..=radius {
@@ -167,7 +167,7 @@ pub(super) fn stamp_giant_mushroom(
                 if adx == radius || adz == radius {
                     w.set_leaf(tx + dx, mid_y, tz + dz, cap);
                 } else {
-                    w.set_leaf(tx + dx, mid_y, tz + dz, Voxel::FungiInside);
+                    w.set_leaf(tx + dx, mid_y, tz + dz, Voxel::MushroomInside);
                 }
             }
         }
@@ -219,8 +219,8 @@ pub(super) fn stamp_under_giant_mushroom<F, G>(
     G: Fn(i32, i32, i32, TerrainColumn) -> Option<Voxel>,
 {
     let small_shroom = match cap_voxel {
-        Voxel::FungiAmanitaCap => Voxel::FungiAmanita,
-        _ => Voxel::FungiPorcini,
+        Voxel::MushroomAmanitaCap => Voxel::MushroomAmanita,
+        _ => Voxel::MushroomPorcini,
     };
 
     for dz in -2..=2 {
@@ -237,7 +237,7 @@ pub(super) fn stamp_under_giant_mushroom<F, G>(
                 continue;
             }
             if hash_f32(mh) < 0.45 {
-                w.replace_ground(wx, col.terrain_height, wz, Voxel::MossForest);
+                w.replace_ground(wx, col.terrain_height, wz, Voxel::Moss);
             }
             if col.surface_shape == BlockShape::Full
                 && hash_f32(mh.rotate_right(9)) < 0.22

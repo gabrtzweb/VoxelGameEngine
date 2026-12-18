@@ -397,12 +397,25 @@ fn adapt_weather_to_biome(target: WeatherType, biome: BiomeType) -> WeatherType 
 pub fn advance_weather_simulation(
     time: Res<Time>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
     env_state: Option<Res<EnvironmentState>>,
     player_env: Option<Res<PlayerEnvironmentStatus>>,
     mut weather: ResMut<WeatherManager>,
 ) {
     let delta = time.delta_secs();
     if !world_session.as_ref().is_some_and(|s| s.is_active) || delta <= 0.0 {
+        return;
+    }
+    if generator.as_deref().is_some_and(|g| g.block_lab_mode) && !weather.is_manual_override {
+        if weather.target != WeatherType::Clear || weather.current != WeatherType::Clear {
+            weather.set_target_weather(WeatherType::Clear);
+            weather.current = WeatherType::Clear;
+            weather.transition = 1.0;
+            weather.rain_intensity = 0.0;
+            weather.snow_intensity = 0.0;
+            weather.dust_intensity = 0.0;
+            weather.thunder_intensity = 0.0;
+        }
         return;
     }
     let current_biome = player_env

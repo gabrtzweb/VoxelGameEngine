@@ -25,6 +25,7 @@ const DESPAWN_DIST: f32 = 82.0;
 pub struct MobSpawnerState {
     pub timer: f32,
     pub rng: u32,
+    pub block_lab_spawned: bool,
 }
 
 impl Default for MobSpawnerState {
@@ -32,6 +33,7 @@ impl Default for MobSpawnerState {
         Self {
             timer: 3.0,
             rng: 0x5EED_9001,
+            block_lab_spawned: false,
         }
     }
 }
@@ -85,13 +87,12 @@ pub(super) fn find_surface_spawn_y(
                 || floor.is_wood_block()
                 || matches!(
                     floor,
-                    Voxel::VegeCactus
-                        | Voxel::BambooStalk
-                        | Voxel::BambooLeaves
-                        | Voxel::FungiStem
-                        | Voxel::FungiAmanitaCap
-                        | Voxel::FungiPorciniCap
-                        | Voxel::FungiInside
+                    Voxel::WildCactus
+                        | Voxel::WildBambooStalk
+                        | Voxel::MushroomStem
+                        | Voxel::MushroomAmanitaCap
+                        | Voxel::MushroomPorciniCap
+                        | Voxel::MushroomInside
                 ))
         {
             continue;
@@ -130,6 +131,7 @@ pub fn update_natural_mob_spawner(
 ) {
     // Despawn all mobs cleanly when returning to Main Menu
     if !world_session.as_ref().is_some_and(|s| s.is_active) {
+        spawner.block_lab_spawned = false;
         for (entity, _, _) in &mob_q {
             commands.entity(entity).despawn();
         }
@@ -140,6 +142,30 @@ pub fn update_natural_mob_spawner(
         .as_ref()
         .is_some_and(|s| *s.get() != MenuState::None)
     {
+        return;
+    }
+
+    if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
+        if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(27, 13, -4)).is_some() {
+            spawner.block_lab_spawned = true;
+            for (idx, &kind) in MobKind::ALL.iter().enumerate() {
+                let col = (idx % 18) as f32;
+                let row = (idx / 18) as f32;
+                let pos = Vec3::new(27.5 + col * 2.5, 14.02, -4.5 - row * 4.0);
+                spawn_mob_entity(
+                    &mut commands,
+                    &mut meshes,
+                    &mut images,
+                    &mut materials,
+                    &asset_server,
+                    &mut mat_cache,
+                    kind,
+                    0,
+                    pos,
+                    0.0,
+                );
+            }
+        }
         return;
     }
 

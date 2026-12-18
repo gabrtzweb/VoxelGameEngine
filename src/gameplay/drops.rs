@@ -16,48 +16,36 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         // Mature root / tuber crops (Stage 3)
         Voxel::CropCarrotsStage3 => {
             let bonus = (next_rand() % 3) + 1; // 1..3
-            vec![(Voxel::ItemCarrot, 1 + bonus)]
+            vec![(Voxel::FoodCarrot, 1 + bonus)]
         }
         Voxel::CropPotatoesStage3 => {
             let bonus = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemPotato, 1 + bonus)]
+            vec![(Voxel::FoodPotato, 1 + bonus)]
         }
         Voxel::CropBeetrootsStage3 => {
             let seeds = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemBeetroot, 1), (Voxel::ItemBeetrootSeeds, seeds)]
+            vec![(Voxel::FoodBeetroot, 1), (Voxel::DropSeedBeetroot, seeds)]
         }
         Voxel::CropOnionsStage3 => {
             let bonus = (next_rand() % 2) + 1;
-            vec![(Voxel::ItemOnion, 1 + bonus)]
-        }
-        Voxel::CropGarlicStage3 => {
-            let bonus = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemGarlicBulb, 1 + bonus)]
+            vec![(Voxel::FoodOnion, 1 + bonus)]
         }
         Voxel::CropCabbagesStage3 => {
             let seeds = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemCabbage, 1), (Voxel::ItemCabbageSeeds, seeds)]
-        }
-        Voxel::CropLettuceStage3 => {
-            let bonus = (next_rand() % 2) + 1;
-            vec![(Voxel::ItemLettuce, 1 + bonus)]
+            vec![(Voxel::FoodCabbage, 1), (Voxel::DropSeedCabbage, seeds)]
         }
         Voxel::CropWheatStage3 => {
             let seeds = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemWheat, 1), (Voxel::ItemWheatSeeds, seeds)]
+            vec![(Voxel::DropWheat, 1), (Voxel::DropSeedWheat, seeds)]
         }
 
         // Mature double-tall crops
-        Voxel::CropBarleyBottomStage3 | Voxel::CropBarleyTopStage3 => {
-            let seeds = (next_rand() % 3) + 1;
-            vec![(Voxel::ItemBarley, 1), (Voxel::ItemBarleySeeds, seeds)]
-        }
-        Voxel::CropTomatoesVineStage3 | Voxel::CropTomatoesBuddingStage3 => {
+        Voxel::CropTomatoesStage3 | Voxel::CropBuddingTomatoesStage3 => {
             let tomatoes = (next_rand() % 3) + 1;
             let seeds = (next_rand() % 2) + 1;
             vec![
-                (Voxel::ItemTomato, tomatoes),
-                (Voxel::ItemTomatoSeeds, seeds),
+                (Voxel::FoodTomato, tomatoes),
+                (Voxel::DropSeedTomato, seeds),
             ]
         }
         Voxel::CropRicePaniclesStage3 => {
@@ -67,39 +55,29 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
 
         // Immature crops (drop seed recovery)
         Voxel::CropCarrotsStage0 | Voxel::CropCarrotsStage1 | Voxel::CropCarrotsStage2 => {
-            vec![(Voxel::ItemCarrot, 1)]
+            vec![(Voxel::FoodCarrot, 1)]
         }
         Voxel::CropPotatoesStage0 | Voxel::CropPotatoesStage1 | Voxel::CropPotatoesStage2 => {
-            vec![(Voxel::ItemPotato, 1)]
+            vec![(Voxel::FoodPotato, 1)]
         }
         Voxel::CropBeetrootsStage0 | Voxel::CropBeetrootsStage1 | Voxel::CropBeetrootsStage2 => {
-            vec![(Voxel::ItemBeetrootSeeds, 1)]
+            vec![(Voxel::DropSeedBeetroot, 1)]
         }
         Voxel::CropOnionsStage0 | Voxel::CropOnionsStage1 | Voxel::CropOnionsStage2 => {
-            vec![(Voxel::ItemOnion, 1)]
-        }
-        Voxel::CropGarlicStage0 | Voxel::CropGarlicStage1 | Voxel::CropGarlicStage2 => {
-            vec![(Voxel::ItemGarlicBulb, 1)]
+            vec![(Voxel::FoodOnion, 1)]
         }
         Voxel::CropCabbagesStage0 | Voxel::CropCabbagesStage1 | Voxel::CropCabbagesStage2 => {
-            vec![(Voxel::ItemCabbageSeeds, 1)]
-        }
-        Voxel::CropLettuceStage0 | Voxel::CropLettuceStage1 | Voxel::CropLettuceStage2 => {
-            vec![(Voxel::ItemLettuce, 1)]
+            vec![(Voxel::DropSeedCabbage, 1)]
         }
         Voxel::CropWheatStage0 | Voxel::CropWheatStage1 | Voxel::CropWheatStage2 => {
-            vec![(Voxel::ItemWheatSeeds, 1)]
+            vec![(Voxel::DropSeedWheat, 1)]
         }
-        Voxel::CropBarleyStage0
-        | Voxel::CropBarleyStage1
-        | Voxel::CropBarleyBottomStage2
-        | Voxel::CropBarleyTopStage2 => vec![(Voxel::ItemBarleySeeds, 1)],
-        Voxel::CropTomatoesBuddingStage0
-        | Voxel::CropTomatoesBuddingStage1
-        | Voxel::CropTomatoesBuddingStage2
-        | Voxel::CropTomatoesVineStage0
-        | Voxel::CropTomatoesVineStage1
-        | Voxel::CropTomatoesVineStage2 => vec![(Voxel::ItemTomatoSeeds, 1)],
+        Voxel::CropBuddingTomatoesStage0
+        | Voxel::CropBuddingTomatoesStage1
+        | Voxel::CropBuddingTomatoesStage2
+        | Voxel::CropTomatoesStage0
+        | Voxel::CropTomatoesStage1
+        | Voxel::CropTomatoesStage2 => vec![(Voxel::DropSeedTomato, 1)],
         Voxel::CropRiceStage0
         | Voxel::CropRiceStage1
         | Voxel::CropRiceStage2
@@ -113,77 +91,78 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CropMelonStemStage0
         | Voxel::CropMelonStemStage1
         | Voxel::CropMelonStemStage2
-        | Voxel::CropMelonStemAttached => vec![(Voxel::ItemMelonSeeds, 1)],
+        | Voxel::CropMelonStemAttached => vec![(Voxel::DropSeedMelon, 1)],
         Voxel::CropPumpkinStemStage0
         | Voxel::CropPumpkinStemStage1
         | Voxel::CropPumpkinStemStage2
-        | Voxel::CropPumpkinStemAttached => vec![(Voxel::ItemPumpkinSeeds, 1)],
+        | Voxel::CropPumpkinStemAttached => vec![(Voxel::DropSeedPumpkin, 1)],
 
         // Cucurbit Fruit Blocks
-        Voxel::MelonBlock | Voxel::WildMelon => {
+        Voxel::MelonBlock => {
             let slices = (next_rand() % 5) + 3; // 3..7 slices
-            vec![(Voxel::ItemMelonSlice, slices)]
+            vec![(Voxel::FoodMelonSlice, slices)]
         }
-        Voxel::PumpkinBlock | Voxel::WildPumpkin => {
+        Voxel::PumpkinBlock => {
             let slices = (next_rand() % 3) + 2; // 2..4 slices
             let seeds = (next_rand() % 3) + 1; // 1..3 seeds
             vec![
-                (Voxel::ItemPumpkinSlice, slices),
-                (Voxel::ItemPumpkinSeeds, seeds),
+                (Voxel::FoodPumpkinSlice, slices),
+                (Voxel::DropSeedPumpkin, seeds),
             ]
         }
 
         // Ancestral Wild Varieties
-        Voxel::WildCarrots => vec![(Voxel::ItemCarrot, 2)],
-        Voxel::WildPotatoes => vec![(Voxel::ItemPotato, 2)],
-        Voxel::WildBeetroots => vec![(Voxel::ItemBeetroot, 1), (Voxel::ItemBeetrootSeeds, 1)],
-        Voxel::WildOnions => vec![(Voxel::ItemOnion, 2)],
-        Voxel::WildGarlic => vec![(Voxel::ItemGarlicBulb, 2)],
-        Voxel::WildCabbages => vec![(Voxel::ItemCabbage, 1), (Voxel::ItemCabbageSeeds, 1)],
-        Voxel::WildLettuce => vec![(Voxel::ItemLettuce, 2)],
-        Voxel::WildTomatoes => vec![(Voxel::ItemTomato, 2), (Voxel::ItemTomatoSeeds, 1)],
-        Voxel::WildWheatBottom | Voxel::WildWheatTop => {
-            vec![(Voxel::ItemWheat, 1), (Voxel::ItemWheatSeeds, 1)]
+        Voxel::WildCarrots => vec![(Voxel::FoodCarrot, 2)],
+        Voxel::WildPotatoes => vec![(Voxel::FoodPotato, 2)],
+        Voxel::WildBeetroots => vec![(Voxel::FoodBeetroot, 1), (Voxel::DropSeedBeetroot, 1)],
+        Voxel::WildOnions => vec![(Voxel::FoodOnion, 2)],
+        Voxel::WildCabbages => vec![(Voxel::FoodCabbage, 1), (Voxel::DropSeedCabbage, 1)],
+        Voxel::WildTomatoes => vec![(Voxel::FoodTomato, 2), (Voxel::DropSeedTomato, 1)],
+        Voxel::WildWheat => {
+            vec![(Voxel::DropWheat, 1), (Voxel::DropSeedWheat, 1)]
         }
-        Voxel::WildBarleyBottom | Voxel::WildBarleyTop => {
-            vec![(Voxel::ItemBarley, 1), (Voxel::ItemBarleySeeds, 1)]
-        }
-        Voxel::WildRiceBottom | Voxel::WildRiceTop => vec![(Voxel::DropRicePanicle, 2)],
-        Voxel::WildSugarCaneBottom | Voxel::WildSugarCaneTop => vec![(Voxel::ItemSugarCane, 2)],
+        Voxel::WildRiceBody | Voxel::WildRiceTip => vec![(Voxel::DropRicePanicle, 2)],
+        Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip => vec![(Voxel::DropSugarCane, 2)],
 
         // Forest Floor Ground Loot
         Voxel::StickPile => {
             let count = (next_rand() % 3) + 1; // 1..3 sticks
-            vec![(Voxel::ItemStick, count)]
+            vec![(Voxel::DropStick, count)]
         }
 
         // Arboreal Crops (Cocoa & Coconut)
         Voxel::CropCocoaStage2 => {
             let count = (next_rand() % 2) + 2; // 2..3 cocoa beans
-            vec![(Voxel::ItemCocoaBeans, count)]
+            vec![(Voxel::CraftCocoaBeans, count)]
         }
-        Voxel::CropCocoaStage0 | Voxel::CropCocoaStage1 => vec![(Voxel::ItemCocoaBeans, 1)],
-        Voxel::CropCoconutStage2 => {
+        Voxel::CropCocoaStage0 | Voxel::CropCocoaStage1 => vec![(Voxel::CraftCocoaBeans, 1)],
+        Voxel::CropCoconutStage3 => {
             let count = (next_rand() % 2) + 1; // 1..2 coconuts
-            vec![(Voxel::ItemCoconut, count)]
+            vec![(Voxel::DropCoconut, count)]
         }
-        Voxel::CropCoconutStage0 | Voxel::CropCoconutStage1 => vec![(Voxel::ItemCoconut, 1)],
+        Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 => vec![(Voxel::DropCoconut, 1)],
 
         // Clay Blocks -> Clay Clumps
-        Voxel::ClayBlue => vec![(Voxel::DropClayClumpBlue, (next_rand() % 3) + 2)],
-        Voxel::ClayRed => vec![(Voxel::DropClayClumpRed, (next_rand() % 3) + 2)],
+        Voxel::ClayBluish => vec![(Voxel::DropClayBallBluish, (next_rand() % 3) + 2)],
+        Voxel::ClayReddish => vec![(Voxel::DropClayBallReddish, (next_rand() % 3) + 2)],
 
-        // Organic Slime Blocks -> Slime Balls
-        Voxel::SlimeGreen => vec![(Voxel::SlimeBallGreen, (next_rand() % 3) + 2)],
-        Voxel::SlimeRed => vec![(Voxel::SlimeBallRed, (next_rand() % 3) + 2)],
-        Voxel::SlimeBlue => vec![(Voxel::SlimeBallBlue, (next_rand() % 3) + 2)],
+        // Organic Slime, Jelly & Honey Blocks -> Drops
+        Voxel::SlimeGreen => vec![(Voxel::DropSlimeBallGreen, (next_rand() % 3) + 2)],
+        Voxel::SlimeRed => vec![(Voxel::DropSlimeBallRed, (next_rand() % 3) + 2)],
+        Voxel::SlimeBlue => vec![(Voxel::DropSlimeBallBlue, (next_rand() % 3) + 2)],
+        Voxel::JellyBlock => vec![(Voxel::DropJelly, (next_rand() % 3) + 2)],
+        Voxel::HoneyBlock => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 2)],
 
-        // Marine Kelp -> Kelp / Bull Kelp drops
-        Voxel::Kelp | Voxel::KelpPlant => vec![(Voxel::DropKelp, 1)],
-        Voxel::BullKelp | Voxel::BullKelpPlant => vec![(Voxel::DropBullKelp, 1)],
+        // Marine AlgaeKelp -> AlgaeKelp / Bull AlgaeKelp drops
+        Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant => vec![(Voxel::DropAquaAlgaeKelp, 1)],
+        Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant => vec![(Voxel::DropAquaAlgaeBullwhip, 1)],
 
         // Moss Block -> Moss Clumps (MossCarpet still drops itself)
-        Voxel::MossForest => vec![(Voxel::DropMossClump, (next_rand() % 3) + 2)],
+        Voxel::Moss => vec![(Voxel::DropSoilMossClump, (next_rand() % 3) + 2)],
+
+        // Grass Blocks -> Grass Clumps
+        Voxel::Grass => vec![(Voxel::DropGrassClump, 1)],
+        Voxel::TundraGrass => vec![(Voxel::DropTundraGrassClump, 1)],
 
         // Flesh Blocks -> Tallow drops (rendered animal fat)
 
@@ -191,60 +170,53 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::Mud => vec![(Voxel::DropMudClump, (next_rand() % 3) + 2)],
 
         // Snow, Poop, BeeNest & BoneBlock -> Drops
-        Voxel::SnowBlock => vec![(Voxel::DropSnowPile, (next_rand() % 3) + 2)],
+        Voxel::Snow => vec![(Voxel::DropSnowPile, (next_rand() % 3) + 2)],
         Voxel::PoopBlock => vec![(Voxel::DropPoop, (next_rand() % 3) + 2)],
         Voxel::BeeNest => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 1)],
         Voxel::BoneBlock => vec![(Voxel::DropBone, (next_rand() % 3) + 2)],
 
         // Raw Ore Blocks -> Raw Ore Drops
-        Voxel::OreCoalRaw => vec![(Voxel::DropRawCoal, (next_rand() % 2) + 1)],
-        Voxel::OreCopperRaw => vec![(Voxel::DropRawCopper, (next_rand() % 2) + 1)],
-        Voxel::OreIronRaw => vec![(Voxel::DropRawIron, (next_rand() % 2) + 1)],
-        Voxel::OreSilverRaw => vec![(Voxel::DropRawSilver, (next_rand() % 2) + 1)],
-        Voxel::OreGoldRaw => vec![(Voxel::DropRawGold, (next_rand() % 2) + 1)],
-        Voxel::OreSulfurRaw => vec![(Voxel::DropRawSulfur, (next_rand() % 2) + 1)],
-        Voxel::OreUraniumRaw => vec![(Voxel::DropRawUranium, (next_rand() % 2) + 1)],
+        Voxel::OreCoal => vec![(Voxel::DropRawCoal, (next_rand() % 2) + 1)],
+        Voxel::OreCopper => vec![(Voxel::DropRawCopper, (next_rand() % 2) + 1)],
+        Voxel::OreIron => vec![(Voxel::DropRawIron, (next_rand() % 2) + 1)],
+        Voxel::OreSilver => vec![(Voxel::DropRawSilver, (next_rand() % 2) + 1)],
+        Voxel::OreGold => vec![(Voxel::DropRawGold, (next_rand() % 2) + 1)],
+        Voxel::OreSulfur => vec![(Voxel::DropRawSulfur, (next_rand() % 2) + 1)],
+        Voxel::OreUranium => vec![(Voxel::DropRawUranium, (next_rand() % 2) + 1)],
 
         // Rough Gem Blocks -> Gem Drops
-        Voxel::GemDiamondRough => vec![(Voxel::DropGemDiamond, 1)],
-        Voxel::GemEmeraldRough => vec![(Voxel::DropGemEmerald, 1)],
-        Voxel::GemJadeRough => vec![(Voxel::DropGemJade, 1)],
-        Voxel::GemRubyRough => vec![(Voxel::DropGemRuby, 1)],
-        Voxel::GemSapphireRough => vec![(Voxel::DropGemSapphire, 1)],
-        Voxel::GemTopazRough => vec![(Voxel::DropGemTopaz, 1)],
+        Voxel::OreDiamond => vec![(Voxel::DropGemDiamond, 1)],
+        Voxel::OreEmerald => vec![(Voxel::DropGemEmerald, 1)],
+        Voxel::OreJade => vec![(Voxel::DropGemJade, 1)],
+        Voxel::OreRuby => vec![(Voxel::DropGemRuby, 1)],
+        Voxel::OreSapphire => vec![(Voxel::DropGemSapphire, 1)],
+        Voxel::OreTopaz => vec![(Voxel::DropGemTopaz, 1)],
 
         // Crystal Clusters & Solid Blocks -> Crystal Shards
         Voxel::CrystalAmethystCluster => {
             vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalAmethystGlinted | Voxel::CrystalAmethystBlock => {
+        Voxel::CrystalAmethystGlinted | Voxel::CrystalAmethystSolid => {
             vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 2)]
         }
         Voxel::CrystalAquamarineCluster => {
             vec![(Voxel::DropCrystalAquamarineShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalAquamarineGlinted | Voxel::CrystalAquamarineBlock => {
+        Voxel::CrystalAquamarineGlinted | Voxel::CrystalAquamarineSolid => {
             vec![(Voxel::DropCrystalAquamarineShard, (next_rand() % 2) + 2)]
         }
         Voxel::CrystalCitrineCluster => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineBlock => {
+        Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineSolid => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 2)]
         }
 
-        // Wild Berry Bushes -> Sweet Berries / Blueberries
-        Voxel::WildSweetBerries => vec![(Voxel::FoodSweetBerries, (next_rand() % 2) + 2)],
-        Voxel::WildBlueBerries => vec![(Voxel::FoodBlueBerries, (next_rand() % 2) + 2)],
-
-        // Tree Leaves (without shears): nothing by default, occasional sticks, and apples from Oak
+        // Tree Leaves (without shears): nothing by default, occasional sticks
         v if v.is_leaves() => {
             let mut leaf_drops = Vec::new();
             if next_rand() % 100 < 18 {
-                leaf_drops.push((Voxel::ItemStick, 1));
-            }
-            if v == Voxel::OakLeaves && next_rand() % 100 < 8 {
-                leaf_drops.push((Voxel::FoodApple, 1));
+                leaf_drops.push((Voxel::DropStick, 1));
             }
             leaf_drops
         }

@@ -403,7 +403,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
         if above.is_fluid() {
             return Some(above);
         }
-        if above.is_marine_flora() || above.is_coral_fan() {
+        if above.is_marine_flora() || above.is_coral_plant() || above.is_coral_fan() {
             return Some(Voxel::LiquidWater);
         }
     }
@@ -436,6 +436,25 @@ pub fn mesh_waterlogged_envelope(
     fz: f32,
     textures: &VoxelTextureRegistry,
 ) {
+    // Only emit a waterlogged fluid envelope if at least one adjacent block actually contains fluid
+    let has_adjacent_fluid = [
+        IVec3::Y,
+        IVec3::NEG_Y,
+        IVec3::X,
+        IVec3::NEG_X,
+        IVec3::Z,
+        IVec3::NEG_Z,
+    ]
+    .into_iter()
+    .any(|offset| {
+        world.get_voxel(world_voxel + offset).is_some_and(|v| {
+            (fluid_voxel.is_water() && v.is_water()) || (!fluid_voxel.is_water() && v == fluid_voxel)
+        })
+    });
+    if !has_adjacent_fluid {
+        return;
+    }
+
     let (fluid_layer, fluid_frames) =
         textures.get_face_texture_info(fluid_voxel, world_voxel, FaceDirection::PositiveY);
     let mut fluid_tint = fluid_voxel.tint_color_at(world_voxel);
@@ -455,7 +474,10 @@ pub fn mesh_waterlogged_envelope(
         let n_voxel = world.get_voxel(n_pos).unwrap_or(Voxel::Air);
         n_voxel == fluid_voxel
             || (fluid_voxel.is_water()
-                && (n_voxel.is_water() || n_voxel.is_marine_flora() || n_voxel.is_coral_fan()))
+                && (n_voxel.is_water()
+                    || n_voxel.is_marine_flora()
+                    || n_voxel.is_coral_plant()
+                    || n_voxel.is_coral_fan()))
             || submerged_fluid_for(world, n_pos, n_voxel) == Some(fluid_voxel)
     };
 
