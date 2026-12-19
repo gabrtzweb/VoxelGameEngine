@@ -21,9 +21,9 @@ fn test_main_menu_localization() {
     let keys = [
         "menu.main.title",
         "menu.main.press_any_key",
-        "menu.main.play",
-        "menu.main.settings",
-        "menu.main.controls",
+        "menu.main.new_game",
+        "menu.main.mode.laboratory.title",
+        "menu.main.create_character",
         "menu.main.quit",
         "menu.main.version",
         "menu.loading.title",

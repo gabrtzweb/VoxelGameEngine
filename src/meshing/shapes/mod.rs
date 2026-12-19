@@ -118,10 +118,7 @@ pub fn mesh_shaped_voxels(
             2.0
         } else if voxel.is_leaves() {
             3.0
-        } else if voxel.is_marine_flora()
-            || voxel.is_coral_fan()
-            || shape == BlockShape::CoralFan
-        {
+        } else if voxel.is_marine_flora() || voxel.is_coral_fan() || shape == BlockShape::CoralFan {
             4.0
         } else if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
             6.0
@@ -436,7 +433,7 @@ pub fn mesh_shaped_voxels(
         if shape == BlockShape::RecessedBox {
             if matches!(voxel, Voxel::Bookshelf | Voxel::BookshelfEmpty) {
                 let depth_px = if voxel == Voxel::BookshelfEmpty {
-                    5.0
+                    8.0
                 } else {
                     1.0
                 };
