@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 
 use super::super::push_quad_face_uvs;
-use super::flora_crops::mesh_cross_billboard;
 use crate::{
     meshing::{greedy::MeshBuffers, textures::VoxelTextureRegistry},
     world::{BlockShape, Voxel, VoxelAccess},
@@ -627,8 +626,7 @@ pub fn mesh_flat_pad(
             );
         }
     } else if voxel == Voxel::Duckweed
-        && let (Some(dw_l), Some(dw_r)) =
-            (textures.duckweed_roots[0], textures.duckweed_roots[1])
+        && let (Some(dw_l), Some(dw_r)) = (textures.duckweed_roots[0], textures.duckweed_roots[1])
     {
         let underwater_flag = if frame_count.abs() >= 2048.0 {
             4096.0
@@ -699,6 +697,77 @@ pub fn mesh_flat_pad(
                 uv_full,
             );
         }
+    }
+
+    // Submerged hanging stems beneath Water Lilies
+    if matches!(
+        voxel,
+        Voxel::WaterLiliesPink | Voxel::WaterLiliesWhite | Voxel::WaterLiliesYellow
+    ) && let Some(stem_info) = textures.water_lilies_stem
+    {
+        let underwater_flag = if frame_count.abs() >= 2048.0 {
+            4096.0
+        } else {
+            0.0
+        };
+        let stem_fc = stem_info.frame_count.max(1) as f32 + underwater_flag;
+        let pad_anim = if on_water { 8.0 } else { 6.0 };
+        let stem_tint = [1.0, 1.0, 1.0, pad_anim];
+        let layer = stem_info.start_layer;
+        let y_top = y + 0.002;
+        let y_bot = y - 0.65;
+        let pad = 0.08;
+        let uv_full = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+
+        let diag_a = (
+            [fx + pad, y_bot, fz + pad],
+            [fx + pad, y_top, fz + pad],
+            [fx + 1.0 - pad, y_top, fz + 1.0 - pad],
+            [fx + 1.0 - pad, y_bot, fz + 1.0 - pad],
+        );
+        push_quad_face_uvs(
+            buffers,
+            [diag_a.0, diag_a.1, diag_a.2, diag_a.3],
+            [0.707, 0.0, -0.707],
+            layer,
+            stem_fc,
+            stem_tint,
+            uv_full,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [diag_a.3, diag_a.2, diag_a.1, diag_a.0],
+            [-0.707, 0.0, 0.707],
+            layer,
+            stem_fc,
+            stem_tint,
+            uv_full,
+        );
+
+        let diag_b = (
+            [fx + 1.0 - pad, y_bot, fz + pad],
+            [fx + 1.0 - pad, y_top, fz + pad],
+            [fx + pad, y_top, fz + 1.0 - pad],
+            [fx + pad, y_bot, fz + 1.0 - pad],
+        );
+        push_quad_face_uvs(
+            buffers,
+            [diag_b.0, diag_b.1, diag_b.2, diag_b.3],
+            [0.707, 0.0, 0.707],
+            layer,
+            stem_fc,
+            stem_tint,
+            uv_full,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [diag_b.3, diag_b.2, diag_b.1, diag_b.0],
+            [-0.707, 0.0, -0.707],
+            layer,
+            stem_fc,
+            stem_tint,
+            uv_full,
+        );
     }
 }
 
@@ -1125,16 +1194,157 @@ pub fn determine_speleothem_part(
     }
 }
 
+/// Meshes an Excalibur-style 3D pointed dripstone / rock spike using the mother rock's full
+/// 16x16 texture directly (`pointed_dripstone_up_*.json`, mirrored vertically when `Down`).
+#[allow(clippy::too_many_arguments)]
 pub fn mesh_speleothem(
     buffers: &mut MeshBuffers,
     fx: f32,
     fy: f32,
     fz: f32,
+    dir: SpeleothemDirection,
+    piece: SpeleothemPiece,
     texture_layer: u16,
     frame_count: f32,
     tint_color: [f32; 4],
 ) {
-    mesh_cross_billboard(buffers, fx, fy, fz, texture_layer, frame_count, tint_color);
+    // Each entry: (from [x0, y0, z0], to [x1, y1, z1], side_uv, top_uv, bot_uv)
+    type BoxSpec = ([f32; 3], [f32; 3], [f32; 4], [f32; 4], [f32; 4]);
+    let boxes: &[BoxSpec] = match piece {
+        SpeleothemPiece::Tip => &[
+            (
+                [6.0, 0.0, 6.0],
+                [10.0, 4.0, 10.0],
+                [6.0, 12.0, 10.0, 16.0],
+                [6.0, 12.0, 10.0, 16.0],
+                [6.0, 12.0, 10.0, 16.0],
+            ),
+            (
+                [7.0, 4.0, 6.0],
+                [10.0, 8.0, 9.0],
+                [7.0, 8.0, 10.0, 12.0],
+                [7.0, 8.0, 10.0, 11.0],
+                [7.0, 8.0, 10.0, 11.0],
+            ),
+            (
+                [7.0, 8.0, 7.0],
+                [9.0, 11.0, 9.0],
+                [7.0, 0.0, 9.0, 3.0],
+                [7.0, 0.0, 9.0, 2.0],
+                [7.0, 0.0, 9.0, 2.0],
+            ),
+        ],
+        SpeleothemPiece::Frustum => &[
+            (
+                [4.0, 0.0, 4.0],
+                [12.0, 7.0, 12.0],
+                [4.0, 9.0, 12.0, 16.0],
+                [4.0, 4.0, 12.0, 12.0],
+                [4.0, 4.0, 12.0, 12.0],
+            ),
+            (
+                [4.0, 7.0, 4.0],
+                [11.0, 12.0, 11.0],
+                [5.0, 4.0, 12.0, 9.0],
+                [5.0, 4.0, 12.0, 9.0],
+                [5.0, 4.0, 12.0, 9.0],
+            ),
+            (
+                [5.0, 12.0, 5.0],
+                [11.0, 16.0, 11.0],
+                [5.0, 0.0, 11.0, 4.0],
+                [5.0, 5.0, 11.0, 11.0],
+                [5.0, 5.0, 11.0, 11.0],
+            ),
+        ],
+        SpeleothemPiece::Middle => &[
+            (
+                [3.0, 4.0, 3.0],
+                [13.0, 12.0, 13.0],
+                [2.0, 4.0, 12.0, 12.0],
+                [3.0, 3.0, 13.0, 13.0],
+                [3.0, 3.0, 13.0, 13.0],
+            ),
+            (
+                [3.0, 0.0, 3.0],
+                [12.0, 16.0, 12.0],
+                [3.0, 0.0, 12.0, 16.0],
+                [3.0, 4.0, 12.0, 13.0],
+                [3.0, 3.0, 12.0, 12.0],
+            ),
+        ],
+        SpeleothemPiece::Base => &[
+            (
+                [2.0, 0.0, 2.0],
+                [14.0, 7.0, 14.0],
+                [0.0, 9.0, 12.0, 16.0],
+                [0.0, 4.0, 12.0, 16.0],
+                [0.0, 4.0, 12.0, 16.0],
+            ),
+            (
+                [2.0, 7.0, 2.0],
+                [13.0, 12.0, 13.0],
+                [0.0, 4.0, 11.0, 9.0],
+                [0.0, 4.0, 11.0, 15.0],
+                [0.0, 4.0, 11.0, 15.0],
+            ),
+            (
+                [3.0, 12.0, 3.0],
+                [13.0, 16.0, 13.0],
+                [0.0, 0.0, 10.0, 4.0],
+                [0.0, 0.0, 10.0, 10.0],
+                [0.0, 0.0, 10.0, 10.0],
+            ),
+        ],
+        SpeleothemPiece::TipMerge => &[
+            (
+                [6.0, 0.0, 6.0],
+                [10.0, 7.0, 10.0],
+                [0.0, 7.0, 4.0, 14.0],
+                [0.0, 7.0, 4.0, 11.0],
+                [0.0, 7.0, 4.0, 11.0],
+            ),
+            (
+                [6.0, 7.0, 6.0],
+                [9.0, 12.0, 9.0],
+                [0.0, 4.0, 3.0, 9.0],
+                [0.0, 4.0, 3.0, 7.0],
+                [0.0, 4.0, 3.0, 7.0],
+            ),
+            (
+                [7.0, 12.0, 7.0],
+                [9.0, 16.0, 9.0],
+                [7.0, 0.0, 9.0, 4.0],
+                [0.0, 0.0, 2.0, 2.0],
+                [0.0, 0.0, 2.0, 2.0],
+            ),
+        ],
+    };
+
+    for &(from, to, side_uv, top_uv, bot_uv) in boxes {
+        let (y0, y1, up_uv, dn_uv) = match dir {
+            SpeleothemDirection::Up => (from[1], to[1], top_uv, bot_uv),
+            SpeleothemDirection::Down => (16.0 - to[1], 16.0 - from[1], bot_uv, top_uv),
+        };
+        push_pebble_element(
+            buffers,
+            fx,
+            fy,
+            fz,
+            0,
+            [from[0], y0, from[2]],
+            [to[0], y1, to[2]],
+            side_uv,
+            side_uv,
+            side_uv,
+            side_uv,
+            up_uv,
+            dn_uv,
+            texture_layer,
+            frame_count,
+            tint_color,
+        );
+    }
 }
 
 /// Meshes a "Pile of Sticks" ground fixture with 3 distinct geometric layouts

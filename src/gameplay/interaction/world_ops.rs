@@ -208,6 +208,12 @@ pub(super) fn remove_block_detailed(
             } else {
                 break;
             }
+        } else if v == Voxel::VegeRootlet {
+            let (_, o) = world.get_shape(check_pos);
+            if o == 0 {
+                push_removed(world, modifications, check_pos, &mut broken, edited_out);
+            }
+            break;
         } else if v.is_torch() {
             let (s, o) = world.get_shape(check_pos);
             if s == BlockShape::Torch && o == 0 {
@@ -280,6 +286,8 @@ pub(super) fn remove_block_detailed(
                 | Voxel::VegeMossHangingBody
                 | Voxel::VegeArcticMossHangingTip
                 | Voxel::VegeArcticMossHangingBody
+                | Voxel::VegeHangingRootsTip
+                | Voxel::VegeHangingRootsBody
         ) {
             if push_removed(world, modifications, vine_down_pos, &mut broken, edited_out) {
                 vine_down_pos -= IVec3::Y;
@@ -361,6 +369,7 @@ pub(super) fn remove_block_detailed(
             Voxel::VegeHangingCaveVinesBody => Some(Voxel::VegeHangingCaveVinesTip),
             Voxel::VegeMossHangingBody => Some(Voxel::VegeMossHangingTip),
             Voxel::VegeArcticMossHangingBody => Some(Voxel::VegeArcticMossHangingTip),
+            Voxel::VegeHangingRootsBody => Some(Voxel::VegeHangingRootsTip),
             _ => None,
         };
         if let Some(tip) = converted_tip {
@@ -382,13 +391,14 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // Below (-Y): ceiling-mounted crystal cluster (orientation 1)
+    // Below (-Y): ceiling-mounted crystal cluster (orientation 1), hanging cobweb/roots/arch, or hanging rootlet (orient 1)
     let below_pos = block_pos - IVec3::Y;
-    if let Some(v) = world.get_voxel(below_pos)
-        && v.is_crystal_cluster()
-    {
+    if let Some(v) = world.get_voxel(below_pos) {
         let (s, o) = world.get_shape(below_pos);
-        if s == BlockShape::CrossBillboard && o == 1 {
+        if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 1)
+            || matches!(v, Voxel::CobwebHanging | Voxel::CobwebArch)
+            || (v == Voxel::VegeRootlet && o == 1)
+        {
             push_removed(world, modifications, below_pos, &mut broken, edited_out);
         }
     }

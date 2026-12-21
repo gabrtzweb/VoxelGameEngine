@@ -88,7 +88,12 @@ fn update_current_target(
         .is_some_and(|v| {
             matches!(
                 v,
-                Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+                Voxel::LilyPad
+                    | Voxel::Duckweed
+                    | Voxel::VictoriaAmazonica
+                    | Voxel::WaterLiliesPink
+                    | Voxel::WaterLiliesWhite
+                    | Voxel::WaterLiliesYellow
             ) || v.is_empty_bucket()
         });
     let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);

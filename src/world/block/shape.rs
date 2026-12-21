@@ -36,6 +36,10 @@ pub enum BlockShape {
     CeramicPot = 27,
     Bucket = 28,
     RecessedBox = 29,
+    Book = 30,
+    Explosive = 31,
+    CobwebArch = 32,
+    BookOpen = 33,
 }
 
 #[repr(u8)]
@@ -70,8 +74,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 30 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 30] {
+    /// All 34 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 34] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -103,6 +107,10 @@ impl BlockShape {
             BlockShape::CeramicPot,
             BlockShape::Bucket,
             BlockShape::RecessedBox,
+            BlockShape::Book,
+            BlockShape::Explosive,
+            BlockShape::CobwebArch,
+            BlockShape::BookOpen,
         ]
     }
 
@@ -148,6 +156,10 @@ impl BlockShape {
             Self::CeramicPot => "Ceramic Pot",
             Self::Bucket => "Bucket",
             Self::RecessedBox => "Recessed Box",
+            Self::Book => "Book",
+            Self::Explosive => "Explosive",
+            Self::CobwebArch => "Cobweb Arch",
+            Self::BookOpen => "Open Book",
         }
     }
 
@@ -183,6 +195,10 @@ impl BlockShape {
             Self::CeramicPot => "CERAMIC_POT",
             Self::Bucket => "BUCKET",
             Self::RecessedBox => "RECESSED_BOX",
+            Self::Book => "BOOK",
+            Self::Explosive => "EXPLOSIVE",
+            Self::CobwebArch => "COBWEB_ARCH",
+            Self::BookOpen => "BOOK_OPEN",
         }
     }
 
@@ -214,7 +230,11 @@ impl BlockShape {
             | Self::CocoaPod
             | Self::Globe
             | Self::CeramicPot
-            | Self::Bucket => 4,
+            | Self::Bucket
+            | Self::Book
+            | Self::BookOpen
+            | Self::Explosive => 4,
+            Self::CobwebArch => 2,
         }
     }
 
@@ -287,7 +307,11 @@ impl BlockShape {
             | Self::CocoaPod
             | Self::Globe
             | Self::CeramicPot
-            | Self::Bucket => match orientation % 4 {
+            | Self::Bucket
+            | Self::Book
+            | Self::BookOpen
+            | Self::Explosive
+            | Self::CobwebArch => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
@@ -522,6 +546,37 @@ impl BlockShape {
                 None,
             ),
             Self::RecessedBox => ([Vec3::ZERO, Vec3::ONE], None),
+            Self::Book => (
+                rotate_aabb_y(
+                    Vec3::new(4.0 / 16.0, 0.0, 3.0 / 16.0),
+                    Vec3::new(12.0 / 16.0, 3.0 / 16.0, 13.0 / 16.0),
+                    orientation,
+                ),
+                None,
+            ),
+            Self::BookOpen => (
+                rotate_aabb_y(
+                    Vec3::new(0.0, 0.0, 3.0 / 16.0),
+                    Vec3::new(1.0, 2.0 / 16.0, 14.0 / 16.0),
+                    orientation,
+                ),
+                None,
+            ),
+            Self::Explosive => (
+                [
+                    Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
+                    Vec3::new(11.0 / 16.0, 14.0 / 16.0, 11.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::CobwebArch => (
+                rotate_aabb_y(
+                    Vec3::new(0.0, 0.25, 0.35),
+                    Vec3::new(1.0, 1.0, 0.65),
+                    orientation,
+                ),
+                None,
+            ),
             Self::Speleothem => (
                 [
                     Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),

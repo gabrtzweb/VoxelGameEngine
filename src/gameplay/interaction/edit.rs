@@ -156,6 +156,8 @@ pub(super) fn edit_voxels(
             || v == Voxel::CraftBoneMeal
             || v == Voxel::ToolWoodenFireStarter
             || v == Voxel::ToolCopperHoe
+            || v == Voxel::ItemBook
+            || v == Voxel::ToolThrowableExplosives
             || v.is_bucket()
             || crate::gameplay::crops::seed_to_crop(v).is_some()
     };
@@ -207,6 +209,34 @@ pub(super) fn edit_voxels(
         commands.trigger(BlockPlaceEvent {
             position: target.hit_voxel,
             voxel: Voxel::Globe,
+        });
+        (vec![target.hit_voxel], Vec::new(), true)
+    } else if place_action
+        && place_just_pressed
+        && !(control_settings.as_ref().is_some_and(|c| {
+            c.is_action_pressed(crate::core::InputAction::Crouch, &keyboard, &mouse)
+        }) || keyboard.pressed(KeyCode::ControlLeft)
+            || keyboard.pressed(KeyCode::ControlRight)
+            || keyboard.pressed(KeyCode::ShiftLeft)
+            || keyboard.pressed(KeyCode::ShiftRight))
+        && let Some(hit_book) = world.get_voxel(target.hit_voxel)
+        && matches!(hit_book, Voxel::DecoBook | Voxel::DecoBookOpen)
+    {
+        // Right-click toggles a placed Book between its closed and open 3D models
+        // (hold Crouch/Shift to place blocks against it instead).
+        let (_, cur_orient) = world.get_shape(target.hit_voxel);
+        let (next_voxel, next_shape) = if hit_book == Voxel::DecoBook {
+            (Voxel::DecoBookOpen, BlockShape::BookOpen)
+        } else {
+            (Voxel::DecoBook, BlockShape::Book)
+        };
+        world.set_voxel(target.hit_voxel, next_voxel);
+        modifications.record(target.hit_voxel, next_voxel);
+        world.set_shape(target.hit_voxel, next_shape, cur_orient);
+        modifications.record_shape(target.hit_voxel, next_shape, cur_orient);
+        commands.trigger(BlockPlaceEvent {
+            position: target.hit_voxel,
+            voxel: next_voxel,
         });
         (vec![target.hit_voxel], Vec::new(), true)
     } else if place_action
@@ -276,6 +306,68 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
+    } else if place_action
+        && matches!(
+            active_place_voxel,
+            Some(Voxel::ItemBook | Voxel::ToolThrowableExplosives)
+        )
+    {
+        if !place_just_pressed {
+            return;
+        }
+        let item_vox = active_place_voxel.unwrap();
+        let Some(place_pos) = target.place_voxel else {
+            return;
+        };
+        if !world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
+            || !world
+                .get_voxel(place_pos - IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque)
+        {
+            return;
+        }
+        let (placed_vox, placed_shape) = if item_vox == Voxel::ItemBook {
+            (Voxel::DecoBook, BlockShape::Book)
+        } else {
+            (Voxel::DecoExplosive, BlockShape::Explosive)
+        };
+        let placed = place_block(&mut world, &mut modifications, place_pos, placed_vox);
+        if !placed.is_empty() {
+            let orient: u8 = if let Ok(cam_tf) = camera_query.single() {
+                let fwd = cam_tf.forward();
+                if fwd.z.abs() >= fwd.x.abs() {
+                    if fwd.z < 0.0 { 0 } else { 2 }
+                } else if fwd.x > 0.0 {
+                    3
+                } else {
+                    1
+                }
+            } else {
+                0
+            };
+            world.set_shape(place_pos, placed_shape, orient);
+            modifications.record_shape(place_pos, placed_shape, orient);
+            commands.trigger(BlockPlaceEvent {
+                position: place_pos,
+                voxel: placed_vox,
+            });
+            if *game_mode == GameMode::Survival {
+                if using_offhand {
+                    if let Some(ref mut inv) = player_inv {
+                        if inv.offhand_count <= 1 {
+                            inv.offhand_slot = None;
+                            inv.offhand_count = 0;
+                        } else {
+                            inv.offhand_count -= 1;
+                        }
+                    }
+                } else if let Some(ref mut hb) = hotbar {
+                    hb.consume_active(1);
+                    selected.0 = hb.slots[hb.active_slot];
+                }
+            }
+        }
+        (placed, Vec::new(), true)
     } else if place_action && active_place_voxel.is_some_and(Voxel::is_bucket) {
         if !place_just_pressed {
             return;
@@ -452,7 +544,12 @@ pub(super) fn edit_voxels(
 
         if matches!(
             place_voxel_type,
-            Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+            Voxel::LilyPad
+                | Voxel::Duckweed
+                | Voxel::VictoriaAmazonica
+                | Voxel::WaterLiliesPink
+                | Voxel::WaterLiliesWhite
+                | Voxel::WaterLiliesYellow
         ) {
             // Floating aquatic pads can ONLY be placed on water surface (+Y face of a water voxel)
             let is_on_water =
@@ -465,6 +562,7 @@ pub(super) fn edit_voxels(
         if !is_stacking_leaf_litter
             && !is_stacking_pebble
             && !place_voxel_type.is_hanging_flora()
+            && place_voxel_type != Voxel::VegeRootlet
             && !place_voxel_type.is_inventory_only_item()
         {
             let ground_voxel = world
@@ -674,6 +772,9 @@ pub(super) fn edit_voxels(
                 Voxel::VegeArcticMossHangingTip,
                 Voxel::VegeArcticMossHangingBody,
             )),
+            Voxel::VegeHangingRootsTip | Voxel::VegeHangingRootsBody => {
+                Some((Voxel::VegeHangingRootsTip, Voxel::VegeHangingRootsBody))
+            }
             _ => None,
         } {
             if target.face_normal == IVec3::Y {
@@ -824,6 +925,103 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::WallDecal, orient);
                 modifications.record_shape(place_position, BlockShape::WallDecal, orient);
+            }
+            placed
+        } else if place_voxel_type == Voxel::CobwebFloor {
+            if target.face_normal != IVec3::Y || !existing_voxel.is_some_and(Voxel::is_solid_opaque)
+            {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::CobwebFloor,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CoralFan, 0);
+                modifications.record_shape(place_position, BlockShape::CoralFan, 0);
+            }
+            placed
+        } else if place_voxel_type == Voxel::CobwebArch {
+            if target.face_normal == IVec3::Y {
+                return; // cannot place arch cobweb on floor
+            }
+            let above_ok = world
+                .get_voxel(place_position + IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque);
+            if !above_ok {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::CobwebArch,
+            );
+            if !placed.is_empty() {
+                let orient: u8 = if let Ok(cam_tf) = camera_query.single() {
+                    let fwd = cam_tf.forward();
+                    if fwd.z.abs() >= fwd.x.abs() {
+                        if fwd.z < 0.0 { 0 } else { 2 }
+                    } else if fwd.x > 0.0 {
+                        3
+                    } else {
+                        1
+                    }
+                } else {
+                    0
+                };
+                world.set_shape(place_position, BlockShape::CobwebArch, orient);
+                modifications.record_shape(place_position, BlockShape::CobwebArch, orient);
+            }
+            placed
+        } else if matches!(place_voxel_type, Voxel::CobwebHanging) {
+            if target.face_normal == IVec3::Y {
+                return;
+            }
+            let above_ok = world
+                .get_voxel(place_position + IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque);
+            if !above_ok {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CrossBillboard, 0);
+                modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
+            }
+            placed
+        } else if place_voxel_type == Voxel::VegeRootlet {
+            let orient = if target.face_normal == IVec3::Y
+                && world
+                    .get_voxel(place_position - IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
+            {
+                0u8
+            } else if target.face_normal == -IVec3::Y
+                && world
+                    .get_voxel(place_position + IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
+            {
+                1u8
+            } else {
+                return;
+            };
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::VegeRootlet,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CrossBillboard, orient);
+                modifications.record_shape(place_position, BlockShape::CrossBillboard, orient);
             }
             placed
         } else if place_voxel_type.default_shape() == BlockShape::CoralFan {

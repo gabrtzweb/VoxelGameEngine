@@ -83,6 +83,15 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_wall_decal_const()
         && !v.is_stick_pile()
         && !v.is_coral_fan_const()
+        && !matches!(
+            v,
+            Voxel::DecoBook
+            | Voxel::DecoBookOpen
+                | Voxel::DecoExplosive
+                | Voxel::CobwebArch
+                | Voxel::CobwebFloor
+                | Voxel::CobwebHanging
+        )
         && !is_occupied
         && !v.is_inventory_only_item())
         || v.is_crystal_cluster_const()
@@ -117,9 +126,15 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             Voxel::WildCactus
                 | Voxel::FlowerPot
                 | Voxel::CeramicPot
+                | Voxel::DecoBook
+                | Voxel::DecoBookOpen
                 | Voxel::DecoBucketCeramic
                 | Voxel::DecoBucketIron
                 | Voxel::DecoBucketWood
+                | Voxel::DecoExplosive
+                | Voxel::CobwebArch
+                | Voxel::CobwebFloor
+                | Voxel::CobwebHanging
                 | Voxel::Globe
                 | Voxel::Candle
                 | Voxel::CandleLit
@@ -225,7 +240,17 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_speleothem_const(self) -> bool {
-        false
+        matches!(
+            self,
+            Self::AndesiteSpike
+                | Self::ArgilliteSpike
+                | Self::BasaltSpike
+                | Self::GabbroSpike
+                | Self::GraniteSpike
+                | Self::KarstSpike
+                | Self::LimestoneSpike
+                | Self::MarbleSpike
+        )
     }
 
     #[inline(always)]
@@ -346,13 +371,16 @@ impl Voxel {
             Self::Duckweed
                 | Self::LilyPad
                 | Self::VictoriaAmazonica
+                | Self::WaterLiliesPink
+                | Self::WaterLiliesWhite
+                | Self::WaterLiliesYellow
                 | Self::VegeLeafLitter
         )
     }
 
     #[inline(always)]
     pub const fn is_wall_decal_const(self) -> bool {
-        matches!(self, Self::VegeVines)
+        matches!(self, Self::VegeVines | Self::VegeMossVines)
     }
 
     #[inline(always)]
@@ -549,6 +577,8 @@ impl Voxel {
                     | Self::ElementGreenFire
                     | Self::ElementPurpleFire
                     | Self::Cobweb
+                    | Self::CobwebHanging
+                    | Self::WildBambooSapling
                     | Self::AcaciaBranch
                     | Self::BirchBranch
                     | Self::CherryBranch
@@ -561,6 +591,7 @@ impl Voxel {
                     | Self::WillowBranch
                     | Self::YewBranch
                     | Self::CharredBranch
+                    | Self::RootswoodBranch
                     | Self::AcaciaSapling
                     | Self::BirchSapling
                     | Self::CherrySapling
@@ -759,9 +790,15 @@ impl Voxel {
                 self,
                 Self::FlowerPot
                     | Self::CeramicPot
+                    | Self::DecoBook
+                    | Self::DecoBookOpen
                     | Self::DecoBucketCeramic
                     | Self::DecoBucketIron
                     | Self::DecoBucketWood
+                    | Self::DecoExplosive
+                    | Self::CobwebArch
+                    | Self::CobwebFloor
+                    | Self::CobwebHanging
                     | Self::Globe
                     | Self::Candle
                     | Self::CandleLit
@@ -811,9 +848,14 @@ impl Voxel {
                 | Self::VegeArcticMossHangingTip
                 | Self::VegeHangingCaveVinesBody
                 | Self::VegeHangingCaveVinesTip
+                | Self::VegeHangingRootsBody
+                | Self::VegeHangingRootsTip
                 | Self::VegeMossHangingBody
                 | Self::VegeMossHangingTip
+                | Self::VegeMossVines
                 | Self::VegeVines
+                | Self::CobwebHanging
+                | Self::CobwebArch
         )
     }
 
@@ -827,7 +869,9 @@ impl Voxel {
             || self.is_crop_billboard()
             || self.is_leaf_litter()
             || self.is_carpet()
-            || (self.is_flora_billboard() && !self.is_hanging_flora())
+            || self == Self::WildBambooSapling
+            || self == Self::CobwebFloor
+            || (self.is_flora_billboard() && !self.is_hanging_flora() && self != Self::VegeRootlet)
     }
 
     #[inline(always)]

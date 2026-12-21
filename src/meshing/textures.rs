@@ -62,6 +62,7 @@ pub struct VoxelTextureRegistry {
     pub lily_pad_roots: [Option<u16>; 2],
     pub lily_pad_lotus: [Option<u16>; 2],
     pub duckweed_roots: [Option<u16>; 2],
+    pub water_lilies_stem: Option<FaceTextureInfo>,
     pub dirt_patch_overlay: Option<FaceTextureInfo>,
     pub torch_flame: Option<FaceTextureInfo>,
     pub grass_overlay_layer: u16,
@@ -85,6 +86,7 @@ impl Default for VoxelTextureRegistry {
             lily_pad_roots: [None; 2],
             lily_pad_lotus: [None; 2],
             duckweed_roots: [None; 2],
+            water_lilies_stem: None,
             dirt_patch_overlay: None,
             torch_flame: None,
             grass_overlay_layer: 0,
@@ -630,6 +632,18 @@ pub fn build_voxel_texture_array_with_resolution(
         push_32x32_quadrant("assets/textures/blocks/aqua_duckweed_extra.png", 0, 1),
         push_32x32_quadrant("assets/textures/blocks/aqua_duckweed_extra.png", 1, 1),
     ];
+
+    if Path::new("assets/textures/blocks/aqua_water_lilies_stem.png").exists() {
+        registry.water_lilies_stem = Some(get_or_load_face(
+            "aqua_water_lilies_stem",
+            None,
+            None,
+            "aqua_water_lilies_stem",
+            [70, 115, 40, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
 
     if Path::new("assets/textures/blocks/soil_dirt_patch_overlay.png").exists() {
         registry.dirt_patch_overlay = Some(get_or_load_face(

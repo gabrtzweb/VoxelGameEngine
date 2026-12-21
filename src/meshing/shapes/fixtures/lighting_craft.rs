@@ -1778,23 +1778,24 @@ pub fn mesh_recessed_box(
     }
 
     if !is_neighbor_solid(IVec3::Y) {
-        let emit_top = |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
-            let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
-            push_quad_face_uvs(
-                buf,
-                [
-                    [fx + u0, y, fz + v1],
-                    [fx + u1, y, fz + v1],
-                    [fx + u1, y, fz + v0],
-                    [fx + u0, y, fz + v0],
-                ],
-                [0.0, 1.0, 0.0],
-                top_layer,
-                frame_count,
-                t,
-                uvs,
-            );
-        };
+        let emit_top =
+            |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
+                let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+                push_quad_face_uvs(
+                    buf,
+                    [
+                        [fx + u0, y, fz + v1],
+                        [fx + u1, y, fz + v1],
+                        [fx + u1, y, fz + v0],
+                        [fx + u0, y, fz + v0],
+                    ],
+                    [0.0, 1.0, 0.0],
+                    top_layer,
+                    frame_count,
+                    t,
+                    uvs,
+                );
+            };
         // 4 top rim strips
         emit_top(buffers, 0.0, 0.0, r, 1.0, y_top, top_tint);
         emit_top(buffers, 1.0 - r, 0.0, 1.0, 1.0, y_top, top_tint);
@@ -1802,12 +1803,22 @@ pub fn mesh_recessed_box(
         emit_top(buffers, r, 1.0 - r, 1.0 - r, 1.0, y_top, top_tint);
 
         // Recessed inner top face (slightly darkened for depth)
-        let inner_tint = [top_tint[0] * 0.90, top_tint[1] * 0.90, top_tint[2] * 0.90, top_tint[3]];
+        let inner_tint = [
+            top_tint[0] * 0.90,
+            top_tint[1] * 0.90,
+            top_tint[2] * 0.90,
+            top_tint[3],
+        ];
         emit_top(buffers, r, r, 1.0 - r, 1.0 - r, y_in, inner_tint);
 
         // 4 inner vertical recess step walls using top rim rows of side_layer
         let step_uv = [[r, r], [r, 0.0], [1.0 - r, 0.0], [1.0 - r, r]];
-        let step_tint = [side_tint[0] * 0.80, side_tint[1] * 0.80, side_tint[2] * 0.80, side_tint[3]];
+        let step_tint = [
+            side_tint[0] * 0.80,
+            side_tint[1] * 0.80,
+            side_tint[2] * 0.80,
+            side_tint[3],
+        ];
         // West step (+X)
         push_quad_face_uvs(
             buffers,
@@ -1985,7 +1996,12 @@ pub fn mesh_hollow_crate(
     side_tint: [f32; 4],
     _is_neighbor_solid: &impl Fn(IVec3) -> bool,
 ) {
-    let floor_top_tint = [top_tint[0] * 0.90, top_tint[1] * 0.90, top_tint[2] * 0.90, top_tint[3]];
+    let floor_top_tint = [
+        top_tint[0] * 0.90,
+        top_tint[1] * 0.90,
+        top_tint[2] * 0.90,
+        top_tint[3],
+    ];
     // 1. Solid 2px-thick base floor [0..16, 0..2, 0..16]
     emit_box_layered(
         buffers,
@@ -2043,7 +2059,11 @@ pub fn mesh_hollow_crate(
     ];
 
     for (y0, y1, v0, v1, is_top_rail) in slat_bands {
-        let cap_top_layer = if is_top_rail { inside_layer } else { side_layer };
+        let cap_top_layer = if is_top_rail {
+            inside_layer
+        } else {
+            side_layer
+        };
         let cap_top_tint = if is_top_rail { top_tint } else { side_tint };
         // North (-Z: [2..14, y, 0..2]) & South (+Z: [2..14, y, 14..16])
         for (z0, z1) in [(0.0, 2.0), (14.0, 16.0)] {
@@ -2122,7 +2142,12 @@ pub fn mesh_nest(
     let y0 = fy;
     let y_top = fy + 4.0 / 16.0;
     let y_in = fy + 3.0 / 16.0;
-    let side_uv = [[0.0, 1.0], [0.0, 12.0 / 16.0], [1.0, 12.0 / 16.0], [1.0, 1.0]];
+    let side_uv = [
+        [0.0, 1.0],
+        [0.0, 12.0 / 16.0],
+        [1.0, 12.0 / 16.0],
+        [1.0, 1.0],
+    ];
 
     if !is_neighbor_solid(IVec3::X) {
         push_quad_face_uvs(
@@ -2206,23 +2231,24 @@ pub fn mesh_nest(
         );
     }
 
-    let emit_top = |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
-        let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
-        push_quad_face_uvs(
-            buf,
-            [
-                [fx + u0, y, fz + v1],
-                [fx + u1, y, fz + v1],
-                [fx + u1, y, fz + v0],
-                [fx + u0, y, fz + v0],
-            ],
-            [0.0, 1.0, 0.0],
-            top_layer,
-            frame_count,
-            t,
-            uvs,
-        );
-    };
+    let emit_top =
+        |buf: &mut MeshBuffers, u0: f32, v0: f32, u1: f32, v1: f32, y: f32, t: [f32; 4]| {
+            let uvs = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+            push_quad_face_uvs(
+                buf,
+                [
+                    [fx + u0, y, fz + v1],
+                    [fx + u1, y, fz + v1],
+                    [fx + u1, y, fz + v0],
+                    [fx + u0, y, fz + v0],
+                ],
+                [0.0, 1.0, 0.0],
+                top_layer,
+                frame_count,
+                t,
+                uvs,
+            );
+        };
     // 4 top 2px rim strips
     emit_top(buffers, 0.0, 0.0, r, 1.0, y_top, top_tint);
     emit_top(buffers, 1.0 - r, 0.0, 1.0, 1.0, y_top, top_tint);
@@ -2230,7 +2256,12 @@ pub fn mesh_nest(
     emit_top(buffers, r, 1.0 - r, 1.0 - r, 1.0, y_top, top_tint);
 
     // Recessed inner basin (1px deep)
-    let inner_tint = [top_tint[0] * 0.88, top_tint[1] * 0.88, top_tint[2] * 0.88, top_tint[3]];
+    let inner_tint = [
+        top_tint[0] * 0.88,
+        top_tint[1] * 0.88,
+        top_tint[2] * 0.88,
+        top_tint[3],
+    ];
     emit_top(buffers, r, r, 1.0 - r, 1.0 - r, y_in, inner_tint);
 
     // 4 inner 1px step walls
@@ -2240,7 +2271,12 @@ pub fn mesh_nest(
         [1.0 - r, 12.0 / 16.0],
         [1.0 - r, 13.0 / 16.0],
     ];
-    let step_tint = [side_tint[0] * 0.80, side_tint[1] * 0.80, side_tint[2] * 0.80, side_tint[3]];
+    let step_tint = [
+        side_tint[0] * 0.80,
+        side_tint[1] * 0.80,
+        side_tint[2] * 0.80,
+        side_tint[3],
+    ];
     push_quad_face_uvs(
         buffers,
         [
@@ -2479,7 +2515,12 @@ pub fn mesh_bookshelf(
         top_tint[3],
     ];
     let d_uv = depth_px / 16.0;
-    let wall_h_uv = [[1.0 / 16.0, 0.0], [15.0 / 16.0, 0.0], [15.0 / 16.0, d_uv], [1.0 / 16.0, d_uv]];
+    let wall_h_uv = [
+        [1.0 / 16.0, 0.0],
+        [15.0 / 16.0, 0.0],
+        [15.0 / 16.0, d_uv],
+        [1.0 / 16.0, d_uv],
+    ];
     let wall_v_uv = [
         [0.0, 1.0 / 16.0],
         [d_uv, 1.0 / 16.0],
@@ -2552,4 +2593,325 @@ pub fn mesh_bookshelf(
             wall_v_uv,
         );
     }
+}
+
+/// Meshes a closed 3D Book.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_book(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [4.0, 0.0, 3.0],
+        [12.0, 3.0, 13.0],
+        [9.0, 13.0, 1.0, 16.0],  // north
+        [2.0, 13.0, 12.0, 16.0], // east
+        [1.0, 13.0, 9.0, 16.0],  // south
+        [1.0, 10.0, 11.0, 13.0], // west
+        [4.0, 0.0, 12.0, 10.0],  // up
+        [4.0, 10.0, 12.0, 0.0],  // down
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+}
+
+/// Meshes an open 3D Excalibur Book (`open_book.json`, 9 boxes: two page halves, covers, spine).
+/// UVs map directly in the model's 0..16 UV space of `deco_book_open.png`.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_book_open(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    // (from, to, [north, east, south, west, up, down])
+    type Part = ([f32; 3], [f32; 3], [[f32; 4]; 6]);
+    const PARTS: [Part; 9] = [
+        (
+            [0.0, 0.0, 3.0],
+            [8.0, 1.0, 13.0],
+            [
+                [6.0, 0.0, 2.0, 0.5],
+                [0.0, 0.0, 10.0, 2.0],
+                [2.0, 4.5, 6.0, 5.0],
+                [2.0, 0.0, 2.5, 4.0],
+                [2.0, 0.0, 6.0, 5.0],
+                [6.0, 5.0, 2.0, 0.0],
+            ],
+        ),
+        (
+            [8.0, 0.0, 3.0],
+            [16.0, 1.0, 13.0],
+            [
+                [2.0, 0.0, 6.0, 0.5],
+                [2.0, 0.0, 2.5, 4.0],
+                [6.0, 4.5, 2.0, 5.0],
+                [0.0, 0.0, 10.0, 2.0],
+                [6.0, 0.0, 2.0, 5.0],
+                [2.0, 5.0, 6.0, 0.0],
+            ],
+        ),
+        (
+            [1.0, 1.0, 4.0],
+            [2.0, 2.0, 13.0],
+            [
+                [7.5, 9.0, 8.0, 9.5],
+                [7.5, 9.0, 8.0, 14.0],
+                [7.5, 13.5, 8.0, 14.0],
+                [7.5, 14.0, 8.0, 9.0],
+                [7.5, 9.0, 8.0, 14.0],
+                [7.5, 14.0, 8.0, 9.0],
+            ],
+        ),
+        (
+            [14.0, 1.0, 4.0],
+            [15.0, 2.0, 13.0],
+            [
+                [8.0, 9.0, 7.5, 9.5],
+                [7.5, 9.0, 8.0, 14.0],
+                [8.0, 13.5, 7.5, 14.0],
+                [7.5, 14.0, 8.0, 9.0],
+                [8.0, 9.0, 7.5, 14.0],
+                [8.0, 14.0, 7.5, 9.0],
+            ],
+        ),
+        (
+            [2.0, 1.0, 3.0],
+            [7.0, 2.0, 13.0],
+            [
+                [8.0, 8.5, 10.5, 9.0],
+                [10.0, 8.5, 10.5, 14.0],
+                [8.0, 13.5, 10.5, 14.0],
+                [8.0, 8.5, 8.5, 9.0],
+                [8.0, 8.5, 10.5, 14.0],
+                [8.0, 8.5, 10.5, 14.0],
+            ],
+        ),
+        (
+            [9.0, 1.0, 3.0],
+            [14.0, 2.0, 13.0],
+            [
+                [10.5, 8.5, 8.0, 9.0],
+                [8.5, 8.5, 8.0, 9.0],
+                [10.5, 13.5, 8.0, 14.0],
+                [10.0, 14.0, 10.5, 8.5],
+                [10.5, 8.5, 8.0, 14.0],
+                [10.5, 8.5, 8.0, 14.0],
+            ],
+        ),
+        (
+            [7.0, 1.0, 4.0],
+            [9.0, 2.0, 13.0],
+            [
+                [11.5, 9.0, 10.5, 9.5],
+                [11.0, 9.0, 11.5, 14.0],
+                [10.5, 13.5, 11.5, 14.0],
+                [10.5, 14.0, 11.0, 9.0],
+                [10.5, 9.0, 11.5, 14.0],
+                [10.5, 14.0, 11.5, 9.0],
+            ],
+        ),
+        (
+            [0.0, 0.0, 13.0],
+            [8.0, 1.0, 14.0],
+            [
+                [6.0, 5.0, 2.0, 4.5],
+                [5.5, 4.5, 6.0, 5.0],
+                [2.0, 5.0, 6.0, 4.5],
+                [2.0, 4.5, 2.5, 5.0],
+                [2.0, 5.0, 6.0, 4.5],
+                [2.0, 4.5, 6.0, 5.0],
+            ],
+        ),
+        (
+            [8.0, 0.0, 13.0],
+            [16.0, 1.0, 14.0],
+            [
+                [2.0, 5.0, 6.0, 4.5],
+                [2.5, 4.5, 2.0, 5.0],
+                [6.0, 5.0, 2.0, 4.5],
+                [6.0, 4.5, 5.5, 5.0],
+                [6.0, 5.0, 2.0, 4.5],
+                [6.0, 4.5, 2.0, 5.0],
+            ],
+        ),
+    ];
+    for (from, to, uv) in PARTS {
+        push_pebble_element(
+            buffers,
+            fx,
+            fy,
+            fz,
+            orientation,
+            from,
+            to,
+            uv[0],
+            uv[1],
+            uv[2],
+            uv[3],
+            uv[4],
+            uv[5],
+            texture_layer,
+            frame_count,
+            tint_color,
+        );
+    }
+}
+
+/// Meshes a standing 3D dynamite Explosive bundle using `deco_throwable_explosives.png` (`32x32`).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_explosive(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    // Convert 32x32 pixel UV rects to 0..16 UV coords expected by `push_pebble_element`.
+    let uv32 = |x0: f32, y0: f32, x1: f32, y1: f32| -> [f32; 4] {
+        [x0 * 0.5, y0 * 0.5, x1 * 0.5, y1 * 0.5]
+    };
+
+    // Main dynamite stick bundle [5.5..10.5, 0..13, 5.5..10.5]
+    push_pebble_element(
+        buffers,
+        fx,
+        fy,
+        fz,
+        orientation,
+        [5.5, 0.0, 5.5],
+        [10.5, 13.0, 10.5],
+        uv32(0.0, 5.0, 5.0, 18.0),   // north
+        uv32(5.0, 5.0, 10.0, 18.0),  // east
+        uv32(10.0, 5.0, 15.0, 18.0), // south
+        uv32(15.0, 5.0, 20.0, 18.0), // west
+        uv32(5.0, 0.0, 10.0, 5.0),   // top
+        uv32(10.0, 0.0, 15.0, 5.0),  // bottom
+        texture_layer,
+        frame_count,
+        tint_color,
+    );
+
+    // Crossed curved fuse protruding from the top [5.5..10.5, 13..18, 5.5..10.5]
+    let fuse_uv = [
+        [15.0 / 32.0, 5.0 / 32.0],
+        [15.0 / 32.0, 0.0],
+        [20.0 / 32.0, 0.0],
+        [20.0 / 32.0, 5.0 / 32.0],
+    ];
+    let x0 = fx + 5.5 / 16.0;
+    let x1 = fx + 10.5 / 16.0;
+    let y0 = fy + 13.0 / 16.0;
+    let y1 = fy + 18.0 / 16.0;
+    let z0 = fz + 5.5 / 16.0;
+    let z1 = fz + 10.5 / 16.0;
+    let fuse_tint = [tint_color[0], tint_color[1], tint_color[2], 6.0];
+    for (verts, normal) in [
+        (
+            [[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+            [0.707, 0.0, -0.707],
+        ),
+        (
+            [[x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [x0, y0, z0]],
+            [-0.707, 0.0, 0.707],
+        ),
+        (
+            [[x0, y0, z1], [x0, y1, z1], [x1, y1, z0], [x1, y0, z0]],
+            [0.707, 0.0, 0.707],
+        ),
+        (
+            [[x1, y0, z0], [x1, y1, z0], [x0, y1, z1], [x0, y0, z1]],
+            [-0.707, 0.0, -0.707],
+        ),
+    ] {
+        push_quad_face_uvs(
+            buffers,
+            verts,
+            normal,
+            texture_layer,
+            frame_count,
+            fuse_tint,
+            fuse_uv,
+        );
+    }
+}
+
+/// Meshes a ceiling-mounted arch cobweb plane oriented along `orientation % 4`.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_cobweb_arch(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    let rot_pt = |lx: f32, ly: f32, lz: f32| -> [f32; 3] {
+        let (rx, rz) = match orientation % 4 {
+            0 => (lx, lz),
+            1 => (lz, 1.0 - lx),
+            2 => (1.0 - lx, 1.0 - lz),
+            _ => (1.0 - lz, lx),
+        };
+        [fx + rx, fy + ly, fz + rz]
+    };
+    let rot_n = |n: [f32; 3]| -> [f32; 3] {
+        match orientation % 4 {
+            0 => n,
+            1 => [n[2], n[1], -n[0]],
+            2 => [-n[0], n[1], -n[2]],
+            _ => [-n[2], n[1], n[0]],
+        }
+    };
+    let web_tint = [tint_color[0], tint_color[1], tint_color[2], 6.0];
+    let uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    push_quad_face_uvs(
+        buffers,
+        [
+            rot_pt(0.0, 0.0, 0.5),
+            rot_pt(1.0, 0.0, 0.5),
+            rot_pt(1.0, 1.0, 0.5),
+            rot_pt(0.0, 1.0, 0.5),
+        ],
+        rot_n([0.0, 0.0, 1.0]),
+        texture_layer,
+        frame_count,
+        web_tint,
+        uv,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [
+            rot_pt(1.0, 0.0, 0.5),
+            rot_pt(0.0, 0.0, 0.5),
+            rot_pt(0.0, 1.0, 0.5),
+            rot_pt(1.0, 1.0, 0.5),
+        ],
+        rot_n([0.0, 0.0, -1.0]),
+        texture_layer,
+        frame_count,
+        web_tint,
+        uv,
+    );
 }

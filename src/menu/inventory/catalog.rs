@@ -95,6 +95,7 @@ impl CreativeCategory {
                     && (tex.starts_with("rock_")
                         || id.starts_with("pebble_")
                         || id.starts_with("rubble_")
+                        || id.starts_with("spike_")
                         || id.starts_with("organic_fossil_"))
             }
             Self::Trees => tex.starts_with("tree_") || id == "tree_stick_pile" || id == "drop_stick",
@@ -136,11 +137,12 @@ impl CreativeCategory {
                     || id == "drop_poop"
             }
             Self::Decorations => {
-                tex.starts_with("deco_")
-                    && !is_path
-                    && !voxel.is_torch()
-                    && !voxel.is_light()
-                    && !voxel.is_campfire()
+                id == "item_book"
+                    || (tex.starts_with("deco_")
+                        && !is_path
+                        && !voxel.is_torch()
+                        && !voxel.is_light()
+                        && !voxel.is_campfire())
             }
             Self::Lighting => {
                 voxel.is_torch()
@@ -216,6 +218,7 @@ pub(super) fn sub_family_rank(v: Voxel) -> u8 {
         }
         if id.starts_with("speleothem_")
             || id.starts_with("dripstone_")
+            || id.starts_with("spike_")
             || id.starts_with("fossil_")
         {
             return 9;
@@ -385,6 +388,7 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::VegeHangingCaveVinesBody
                 || v == Voxel::VegeMossHangingBody
                 || v == Voxel::VegeArcticMossHangingBody
+                || v == Voxel::VegeHangingRootsBody
                 || v == Voxel::AlgaeKelpPlant
                 || v == Voxel::AlgaeBullwhipPlant
                 || v == Voxel::AlgaeDelesseriaPlant
@@ -392,9 +396,12 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::WildSugarCaneBody
                 || matches!(
                     v,
-                    Voxel::DecoBucketCeramic
+                    Voxel::DecoBook
+                        | Voxel::DecoBookOpen
+                        | Voxel::DecoBucketCeramic
                         | Voxel::DecoBucketIron
                         | Voxel::DecoBucketWood
+                        | Voxel::DecoExplosive
                 )
                 || v.is_crop_stage()
                 || v.is_secondary_light_variant()

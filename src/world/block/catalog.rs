@@ -70,10 +70,11 @@ impl Voxel {
             Self::PineLog => Some("tree_pine_bark"),
             Self::WillowLog => Some("tree_willow_bark"),
             Self::YewLog => Some("tree_yew_bark"),
+            Self::RootswoodLog => Some("tree_rootswood_bark"),
             Self::CharredLog => Some("tree_charred_bark"),
             Self::MushroomStem => Some("mushroom_stem"),
             Self::WildCactus => Some("wild_cactus_side"),
-            Self::MelonBlock => Some("crops_melon_side"),
+            Self::MelonBlock => Some("crops_watermelon_side"),
             Self::PumpkinBlock => Some("crops_pumpkin_side"),
             Self::BoneBlock => Some("organic_bone_side"),
             Self::FleshBlock => Some("organic_flesh_side"),
@@ -136,10 +137,12 @@ impl Voxel {
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
+            Self::RootswoodLog => Some("tree_rootswood_log"),
             Self::CharredLog => Some("tree_charred_log"),
             Self::MushroomStem => Some("mushroom_stem_top"),
+            Self::VegeRootlet => Some("vege_rootlet_hanging"),
             Self::WildCactus => Some("wild_cactus_top"),
-            Self::MelonBlock => Some("crops_melon_top"),
+            Self::MelonBlock => Some("crops_watermelon_top"),
             Self::PumpkinBlock => Some("crops_pumpkin_top"),
             Self::BoneBlock => Some("organic_bone_top"),
             Self::FleshBlock => Some("organic_flesh_top"),
@@ -204,10 +207,11 @@ impl Voxel {
             Self::PineLog => Some("tree_pine_log"),
             Self::WillowLog => Some("tree_willow_log"),
             Self::YewLog => Some("tree_yew_log"),
+            Self::RootswoodLog => Some("tree_rootswood_log"),
             Self::CharredLog => Some("tree_charred_log"),
             Self::MushroomStem => Some("mushroom_stem_top"),
             Self::WildCactus => Some("wild_cactus_bot"),
-            Self::MelonBlock => Some("crops_melon_bot"),
+            Self::MelonBlock => Some("crops_watermelon_bot"),
             Self::PumpkinBlock => Some("crops_pumpkin_bot"),
             Self::BoneBlock => Some("organic_bone_top"),
             Self::FleshBlock => Some("organic_flesh_top"),
@@ -273,20 +277,28 @@ impl Voxel {
             Self::ArcticMossCarpet => BlockShape::Carpet,
             Self::AndesitePebble => BlockShape::Pebble,
             Self::AndesiteRubble => BlockShape::Rubble,
+            Self::AndesiteSpike => BlockShape::Speleothem,
             Self::ArgillitePebble => BlockShape::Pebble,
             Self::ArgilliteRubble => BlockShape::Rubble,
+            Self::ArgilliteSpike => BlockShape::Speleothem,
             Self::BasaltPebble => BlockShape::Pebble,
             Self::BasaltRubble => BlockShape::Rubble,
+            Self::BasaltSpike => BlockShape::Speleothem,
             Self::GabbroPebble => BlockShape::Pebble,
             Self::GabbroRubble => BlockShape::Rubble,
+            Self::GabbroSpike => BlockShape::Speleothem,
             Self::GranitePebble => BlockShape::Pebble,
             Self::GraniteRubble => BlockShape::Rubble,
+            Self::GraniteSpike => BlockShape::Speleothem,
             Self::KarstPebble => BlockShape::Pebble,
             Self::KarstRubble => BlockShape::Rubble,
+            Self::KarstSpike => BlockShape::Speleothem,
             Self::LimestonePebble => BlockShape::Pebble,
             Self::LimestoneRubble => BlockShape::Rubble,
+            Self::LimestoneSpike => BlockShape::Speleothem,
             Self::MarblePebble => BlockShape::Pebble,
             Self::MarbleRubble => BlockShape::Rubble,
+            Self::MarbleSpike => BlockShape::Speleothem,
             Self::CrystalAmethystCluster => BlockShape::CrossBillboard,
             Self::CrystalAmethystGlinted => BlockShape::CrossBillboard,
             Self::CrystalAquamarineCluster => BlockShape::CrossBillboard,
@@ -320,6 +332,9 @@ impl Voxel {
             Self::Duckweed => BlockShape::FlatPad,
             Self::LilyPad => BlockShape::FlatPad,
             Self::VictoriaAmazonica => BlockShape::FlatPad,
+            Self::WaterLiliesPink => BlockShape::FlatPad,
+            Self::WaterLiliesWhite => BlockShape::FlatPad,
+            Self::WaterLiliesYellow => BlockShape::FlatPad,
             Self::Seagrass => BlockShape::CrossBillboard,
             Self::SeagrassBody => BlockShape::CrossBillboard,
             Self::SeagrassTip => BlockShape::CrossBillboard,
@@ -346,6 +361,7 @@ impl Voxel {
             Self::WillowSapling => BlockShape::CrossBillboard,
             Self::YewBranch => BlockShape::CrossBillboard,
             Self::YewSapling => BlockShape::CrossBillboard,
+            Self::RootswoodBranch => BlockShape::CrossBillboard,
             Self::CharredBranch => BlockShape::CrossBillboard,
             Self::StickPile => BlockShape::StickPile,
             Self::MushroomAmanita => BlockShape::Mushroom,
@@ -367,13 +383,19 @@ impl Voxel {
             Self::VegeFern => BlockShape::CrossBillboard,
             Self::VegeHangingCaveVinesBody => BlockShape::CrossBillboard,
             Self::VegeHangingCaveVinesTip => BlockShape::CrossBillboard,
+            Self::VegeHangingRootsBody => BlockShape::CrossBillboard,
+            Self::VegeHangingRootsTip => BlockShape::CrossBillboard,
             Self::VegeJungleFernBody => BlockShape::CrossBillboard,
             Self::VegeJungleFernTip => BlockShape::CrossBillboard,
             Self::VegeLeafLitter => BlockShape::FlatPad,
             Self::VegeMossHangingBody => BlockShape::CrossBillboard,
             Self::VegeMossHangingTip => BlockShape::CrossBillboard,
+            Self::VegeMossSetaeBody => BlockShape::CrossBillboard,
+            Self::VegeMossSetaeTip => BlockShape::CrossBillboard,
+            Self::VegeMossVines => BlockShape::WallDecal,
             Self::VegeMossgrass => BlockShape::CrossBillboard,
             Self::VegeMyceliumSprouts => BlockShape::CrossBillboard,
+            Self::VegeRootlet => BlockShape::CrossBillboard,
             Self::VegeSandyShrub => BlockShape::CrossBillboard,
             Self::VegeSeaOatsBody => BlockShape::CrossBillboard,
             Self::VegeSeaOatsTip => BlockShape::CrossBillboard,
@@ -383,6 +405,7 @@ impl Voxel {
             Self::VegeTundraWildgrass => BlockShape::CrossBillboard,
             Self::VegeVines => BlockShape::WallDecal,
             Self::VegeWildgrass => BlockShape::CrossBillboard,
+            Self::WildBambooSapling => BlockShape::CrossBillboard,
             Self::WildBambooStalk => BlockShape::Bamboo,
             Self::WildCactus => BlockShape::Cactus,
             Self::WildSugarCaneBody => BlockShape::CrossBillboard,
@@ -431,10 +454,6 @@ impl Voxel {
             Self::CropCarrotsStage1 => BlockShape::CrossBillboard,
             Self::CropCarrotsStage2 => BlockShape::CrossBillboard,
             Self::CropCarrotsStage3 => BlockShape::CrossBillboard,
-            Self::CropMelonStemAttached => BlockShape::CrossBillboard,
-            Self::CropMelonStemStage0 => BlockShape::CrossBillboard,
-            Self::CropMelonStemStage1 => BlockShape::CrossBillboard,
-            Self::CropMelonStemStage2 => BlockShape::CrossBillboard,
             Self::CropOnion => BlockShape::CrossBillboard,
             Self::CropOnionBase => BlockShape::CrossBillboard,
             Self::CropOnionsStage0 => BlockShape::CrossBillboard,
@@ -466,16 +485,26 @@ impl Voxel {
             Self::CropTomatoesStage1 => BlockShape::CrossBillboard,
             Self::CropTomatoesStage2 => BlockShape::CrossBillboard,
             Self::CropTomatoesStage3 => BlockShape::CrossBillboard,
+            Self::CropMelonStemAttached => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage0 => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage1 => BlockShape::CrossBillboard,
+            Self::CropMelonStemStage2 => BlockShape::CrossBillboard,
             Self::CropWheatStage0 => BlockShape::CrossBillboard,
             Self::CropWheatStage1 => BlockShape::CrossBillboard,
             Self::CropWheatStage2 => BlockShape::CrossBillboard,
             Self::CropWheatStage3 => BlockShape::CrossBillboard,
             Self::Cobweb => BlockShape::CrossBillboard,
+            Self::CobwebArch => BlockShape::CobwebArch,
+            Self::CobwebFloor => BlockShape::CoralFan,
+            Self::CobwebHanging => BlockShape::CrossBillboard,
             Self::BirdNest => BlockShape::Nest,
             Self::HayNest => BlockShape::Nest,
+            Self::DecoBook => BlockShape::Book,
+            Self::DecoBookOpen => BlockShape::BookOpen,
             Self::DecoBucketCeramic => BlockShape::Bucket,
             Self::DecoBucketIron => BlockShape::Bucket,
             Self::DecoBucketWood => BlockShape::Bucket,
+            Self::DecoExplosive => BlockShape::Explosive,
             Self::Campfire => BlockShape::Campfire,
             Self::CampfireUnlit => BlockShape::Campfire,
             Self::Candle => BlockShape::Candle,
@@ -524,9 +553,15 @@ impl Voxel {
                     | Self::BeeNest
                     | Self::FlowerPot
                     | Self::CeramicPot
+                    | Self::DecoBook
+                    | Self::DecoBookOpen
                     | Self::DecoBucketCeramic
                     | Self::DecoBucketIron
                     | Self::DecoBucketWood
+                    | Self::DecoExplosive
+                    | Self::CobwebArch
+                    | Self::CobwebFloor
+                    | Self::CobwebHanging
                     | Self::Globe
                     | Self::Candle
                     | Self::CandleLit
@@ -622,6 +657,8 @@ impl Voxel {
                 | Self::WillowWood
                 | Self::YewWood
                 | Self::CharredWood
+                | Self::RootswoodLog
+                | Self::RootswoodWood
                 | Self::BoneBlock
                 | Self::FleshBlock
                 | Self::GeothermalVent

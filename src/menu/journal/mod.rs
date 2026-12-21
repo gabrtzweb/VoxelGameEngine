@@ -562,6 +562,7 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
         || id.starts_with("pebble_")
         || id.starts_with("dripstone_")
         || id.starts_with("speleothem_")
+        || id.starts_with("spike_")
         || id.starts_with("fossil_")
     {
         return Some((JournalTab::Blocks, "journal.blocks_cat.rocks"));

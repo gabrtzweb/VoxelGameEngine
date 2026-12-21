@@ -120,7 +120,14 @@ pub fn mesh_shaped_voxels(
             3.0
         } else if voxel.is_marine_flora() || voxel.is_coral_fan() || shape == BlockShape::CoralFan {
             4.0
-        } else if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
+        } else if matches!(
+            voxel,
+            Voxel::WildSugarCaneBody
+                | Voxel::WildSugarCaneTip
+                | Voxel::CobwebHanging
+                | Voxel::CobwebArch
+                | Voxel::CobwebFloor
+        ) {
             6.0
         } else if voxel.is_flora_billboard() || voxel.is_crop_billboard() {
             5.0
@@ -518,13 +525,70 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
-        if shape == BlockShape::CoralFan {
-            fixtures::mesh_coral_fan(
+        if shape == BlockShape::Book {
+            fixtures::mesh_book(
                 buffers,
                 fx,
                 fy,
                 fz,
                 orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::BookOpen {
+            fixtures::mesh_book_open(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::Explosive {
+            fixtures::mesh_explosive(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::CobwebArch {
+            fixtures::mesh_cobweb_arch(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::CoralFan {
+            let fan_orient = if voxel == Voxel::CobwebFloor {
+                0
+            } else {
+                orientation
+            };
+            fixtures::mesh_coral_fan(
+                buffers,
+                fx,
+                fy,
+                fz,
+                fan_orient,
                 side_layer,
                 frame_count_f32,
                 side_tint,
@@ -566,9 +630,11 @@ pub fn mesh_shaped_voxels(
                 fx,
                 fy,
                 fz,
+                dir,
+                piece,
                 layer,
                 frame_count_f32,
-                [0.92, 0.92, 0.92, 6.0],
+                [1.0, 1.0, 1.0, 1.0],
             );
             continue;
         }
@@ -629,13 +695,18 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if voxel.is_cross_billboard() || shape == BlockShape::CrossBillboard {
+            let (cross_layer, cross_orient) = if voxel == Voxel::VegeRootlet && orientation == 1 {
+                (top_layer, 0)
+            } else {
+                (side_layer, orientation)
+            };
             mesh_cross_billboard_oriented(
                 buffers,
                 fx,
                 fy,
                 fz,
-                orientation,
-                side_layer,
+                cross_orient,
+                cross_layer,
                 frame_count_f32,
                 side_tint,
             );
@@ -684,7 +755,12 @@ pub fn mesh_shaped_voxels(
         if shape == BlockShape::FlatPad {
             let on_water = matches!(
                 voxel,
-                Voxel::LilyPad | Voxel::Duckweed | Voxel::VictoriaAmazonica
+                Voxel::LilyPad
+                    | Voxel::Duckweed
+                    | Voxel::VictoriaAmazonica
+                    | Voxel::WaterLiliesPink
+                    | Voxel::WaterLiliesWhite
+                    | Voxel::WaterLiliesYellow
             ) && world
                 .get_voxel(world_voxel - IVec3::Y)
                 .is_some_and(Voxel::is_water);
@@ -767,6 +843,10 @@ pub fn mesh_shaped_voxels(
             | BlockShape::CeramicPot
             | BlockShape::Bucket
             | BlockShape::RecessedBox
+            | BlockShape::Book
+            | BlockShape::BookOpen
+            | BlockShape::Explosive
+            | BlockShape::CobwebArch
             | BlockShape::Nest => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(

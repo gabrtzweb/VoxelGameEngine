@@ -236,12 +236,38 @@ fn handle_block_rotation(
     let Some(voxel) = world.get_voxel(origin) else {
         return;
     };
-    if voxel.is_empty() || voxel.is_fluid() || voxel.is_unbreakable() || voxel.is_shape_locked() {
+    // Shape-locked 3D fixtures normally ignore the shape wheel, but a few placeables
+    // (cobweb arch, books, explosives, buckets) can still be rotated with the Invert key (T).
+    let rotatable_fixture = matches!(
+        voxel,
+        crate::world::Voxel::CobwebArch
+            | crate::world::Voxel::DecoBook
+            | crate::world::Voxel::DecoBookOpen
+            | crate::world::Voxel::DecoExplosive
+            | crate::world::Voxel::DecoBucketCeramic
+            | crate::world::Voxel::DecoBucketIron
+            | crate::world::Voxel::DecoBucketWood
+    );
+    if voxel.is_empty() || voxel.is_fluid() || voxel.is_unbreakable() {
+        return;
+    }
+    if voxel.is_shape_locked() && !rotatable_fixture {
         return;
     }
 
     let (current_shape, current_orientation) = world.get_shape(origin);
     let next_orientation = (current_orientation + 1) % current_shape.orientation_count();
+
+    if rotatable_fixture {
+        world.set_shape(origin, current_shape, next_orientation);
+        modifications.record_shape(origin, current_shape, next_orientation);
+        for coordinate in affected_chunks(origin) {
+            if world.get_chunk(coordinate).is_some() {
+                queues.enqueue_priority_remesh(coordinate);
+            }
+        }
+        return;
+    }
 
     apply_block_shape(
         &mut commands,
