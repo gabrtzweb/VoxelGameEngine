@@ -1371,6 +1371,7 @@ pub fn mesh_bucket(
     texture_layer: u16,
     frame_count: f32,
     tint_color: [f32; 4],
+    liquid_surface: Option<(u16, f32, [f32; 4])>,
 ) {
     // Bottom disk [5..11, 0..1, 5..11]
     push_pebble_element(
@@ -1598,6 +1599,29 @@ pub fn mesh_bucket(
     emit_handle_part(buffers, 3.0, 4.0, 5.0, 11.9);
     emit_handle_part(buffers, 12.0, 13.0, 5.0, 11.9);
     emit_handle_part(buffers, 3.0, 13.0, 10.9, 11.9);
+
+    // Optional filled liquid surface inside the bucket cavity [5..11, 6.5, 5..11]
+    if let Some((liq_layer, liq_fc, liq_tint)) = liquid_surface {
+        let min_x = fx + 5.0 / 16.0;
+        let max_x = fx + 11.0 / 16.0;
+        let min_z = fz + 5.0 / 16.0;
+        let max_z = fz + 11.0 / 16.0;
+        let ly = fy + 6.5 / 16.0;
+        push_quad_face_uvs(
+            buffers,
+            [
+                [min_x, ly, max_z],
+                [max_x, ly, max_z],
+                [max_x, ly, min_z],
+                [min_x, ly, min_z],
+            ],
+            [0.0, 1.0, 0.0],
+            liq_layer,
+            liq_fc,
+            liq_tint,
+            [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+        );
+    }
 }
 
 /// Meshes an iron/brass saucer Candle Holder with socket cup, side ring handle,

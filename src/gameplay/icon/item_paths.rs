@@ -52,6 +52,7 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::TorchRed => Some("assets/textures/items/item_torch_red.png"),
         Voxel::TorchWarm => Some("assets/textures/items/item_torch_warm.png"),
         Voxel::VegeLeafLitter => Some("assets/textures/items/item_leaf_litter.png"),
+        Voxel::VegeVines => Some("assets/textures/items/item_vines.png"),
         Voxel::WildBambooStalk => Some("assets/textures/items/item_bamboo.png"),
         Voxel::CraftArrow => Some("assets/textures/items/craft_arrow.png"),
         Voxel::CraftBoneMeal => Some("assets/textures/items/craft_bone_meal.png"),
@@ -79,16 +80,26 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::CraftUraniumRod => Some("assets/textures/items/craft_uranium_rod.png"),
         Voxel::CraftWheatFlour => Some("assets/textures/items/craft_wheat_flour.png"),
         Voxel::DropAquaAlgaeBullwhip => Some("assets/textures/items/drop_aqua_algae_bullwhip.png"),
-        Voxel::DropAquaAlgaeDelesseria => Some("assets/textures/items/drop_aqua_algae_delesseria.png"),
+        Voxel::DropAquaAlgaeDelesseria => {
+            Some("assets/textures/items/drop_aqua_algae_delesseria.png")
+        }
         Voxel::DropAquaAlgaeKelp => Some("assets/textures/items/drop_aqua_algae_kelp.png"),
-        Voxel::DropAquaAlgaeSargassum => Some("assets/textures/items/drop_aqua_algae_sargassum.png"),
+        Voxel::DropAquaAlgaeSargassum => {
+            Some("assets/textures/items/drop_aqua_algae_sargassum.png")
+        }
         Voxel::DropBone => Some("assets/textures/items/drop_bone.png"),
         Voxel::DropClayBallBluish => Some("assets/textures/items/drop_clay_ball_bluish.png"),
         Voxel::DropClayBallReddish => Some("assets/textures/items/drop_clay_ball_reddish.png"),
         Voxel::DropCoconut => Some("assets/textures/items/drop_coconut.png"),
-        Voxel::DropCrystalAmethystShard => Some("assets/textures/items/drop_crystal_amethyst_shard.png"),
-        Voxel::DropCrystalAquamarineShard => Some("assets/textures/items/drop_crystal_aquamarine_shard.png"),
-        Voxel::DropCrystalCitrineShard => Some("assets/textures/items/drop_crystal_citrine_shard.png"),
+        Voxel::DropCrystalAmethystShard => {
+            Some("assets/textures/items/drop_crystal_amethyst_shard.png")
+        }
+        Voxel::DropCrystalAquamarineShard => {
+            Some("assets/textures/items/drop_crystal_aquamarine_shard.png")
+        }
+        Voxel::DropCrystalCitrineShard => {
+            Some("assets/textures/items/drop_crystal_citrine_shard.png")
+        }
         Voxel::DropEgg => Some("assets/textures/items/drop_egg.png"),
         Voxel::DropFeather => Some("assets/textures/items/drop_feather.png"),
         Voxel::DropFishBones => Some("assets/textures/items/drop_fish_bones.png"),
@@ -126,7 +137,9 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropSlimeBallGreen => Some("assets/textures/items/drop_slime_ball_green.png"),
         Voxel::DropSlimeBallRed => Some("assets/textures/items/drop_slime_ball_red.png"),
         Voxel::DropSnowPile => Some("assets/textures/items/drop_snow_pile.png"),
-        Voxel::DropSoilArcticMossClump => Some("assets/textures/items/drop_soil_arctic_moss_clump.png"),
+        Voxel::DropSoilArcticMossClump => {
+            Some("assets/textures/items/drop_soil_arctic_moss_clump.png")
+        }
         Voxel::DropSoilMossClump => Some("assets/textures/items/drop_soil_moss_clump.png"),
         Voxel::DropStick => Some("assets/textures/items/drop_stick.png"),
         Voxel::DropSugarCane => Some("assets/textures/items/drop_sugar_cane.png"),
@@ -179,7 +192,14 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::FoodCodRaw => Some("assets/textures/items/food_cod_raw.png"),
         Voxel::FoodCookedRice => Some("assets/textures/items/food_cooked_rice.png"),
         Voxel::FoodCookie => Some("assets/textures/items/food_cookie.png"),
-        Voxel::FoodDrinkAppleJuice => Some("assets/textures/items/food_drink_apple_juice_png.png"),
+        Voxel::FoodDrinkAppleJuice => Some("assets/textures/items/food_drink_apple_juice.png"),
+        Voxel::FoodApple => Some("assets/textures/items/food_apple.png"),
+        Voxel::FoodLemon => Some("assets/textures/items/food_lemon.png"),
+        Voxel::FoodOrange => Some("assets/textures/items/food_orange.png"),
+        Voxel::FoodPear => Some("assets/textures/items/food_pear.png"),
+        Voxel::FoodDrinkLemonJuice => Some("assets/textures/items/food_drink_lemon_juice.png"),
+        Voxel::FoodDrinkOrangeJuice => Some("assets/textures/items/food_drink_orange_juice.png"),
+        Voxel::FoodDrinkPearJuice => Some("assets/textures/items/food_drink_pear_juice.png"),
         Voxel::FoodDrinkBerryJuice => Some("assets/textures/items/food_drink_berry_juice.png"),
         Voxel::FoodDrinkCactusJuice => Some("assets/textures/items/food_drink_cactus_juice.png"),
         Voxel::FoodDrinkHoneyBottle => Some("assets/textures/items/food_drink_honey_bottle.png"),
@@ -188,7 +208,9 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::FoodDrinkMilkJar => Some("assets/textures/items/food_drink_milk_jar.png"),
         Voxel::FoodDrinkWaterBottle => Some("assets/textures/items/food_drink_water_bottle.png"),
         Voxel::FoodDrinkWaterCanteen => Some("assets/textures/items/food_drink_water_canteen.png"),
-        Voxel::FoodDrinkWaterCanteenEmpty => Some("assets/textures/items/food_drink_water_canteen_empty.png"),
+        Voxel::FoodDrinkWaterCanteenEmpty => {
+            Some("assets/textures/items/food_drink_water_canteen_empty.png")
+        }
         Voxel::FoodFishFilletCooked => Some("assets/textures/items/food_fish_fillet_cooked.png"),
         Voxel::FoodFishFilletRaw => Some("assets/textures/items/food_fish_fillet_raw.png"),
         Voxel::FoodFriedEgg => Some("assets/textures/items/food_fried_egg.png"),
@@ -219,27 +241,41 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::FoodTomato => Some("assets/textures/items/food_tomato.png"),
         Voxel::FoodTropicalFish => Some("assets/textures/items/food_tropical_fish.png"),
         Voxel::FoodVegetableSoup => Some("assets/textures/items/food_vegetable_soup.png"),
-        Voxel::ToolBucketCeramicBlood => Some("assets/textures/items/tool_bucket_ceramic_blood.png"),
-        Voxel::ToolBucketCeramicEmpty => Some("assets/textures/items/tool_bucket_ceramic_empty.png"),
+        Voxel::ToolBucketCeramicBlood => {
+            Some("assets/textures/items/tool_bucket_ceramic_blood.png")
+        }
+        Voxel::ToolBucketCeramicEmpty => {
+            Some("assets/textures/items/tool_bucket_ceramic_empty.png")
+        }
         Voxel::ToolBucketCeramicMilk => Some("assets/textures/items/tool_bucket_ceramic_milk.png"),
-        Voxel::ToolBucketCeramicSpringWater => Some("assets/textures/items/tool_bucket_ceramic_spring_water.png"),
-        Voxel::ToolBucketCeramicWater => Some("assets/textures/items/tool_bucket_ceramic_water.png"),
+        Voxel::ToolBucketCeramicSpringWater => {
+            Some("assets/textures/items/tool_bucket_ceramic_spring_water.png")
+        }
+        Voxel::ToolBucketCeramicWater => {
+            Some("assets/textures/items/tool_bucket_ceramic_water.png")
+        }
         Voxel::ToolBucketIronAcid => Some("assets/textures/items/tool_bucket_iron_acid.png"),
         Voxel::ToolBucketIronBlood => Some("assets/textures/items/tool_bucket_iron_blood.png"),
-        Voxel::ToolBucketIronCoreMagma => Some("assets/textures/items/tool_bucket_iron_core_magma.png"),
+        Voxel::ToolBucketIronCoreMagma => {
+            Some("assets/textures/items/tool_bucket_iron_core_magma.png")
+        }
         Voxel::ToolBucketIronEmpty => Some("assets/textures/items/tool_bucket_iron_empty.png"),
         Voxel::ToolBucketIronLava => Some("assets/textures/items/tool_bucket_iron_lava.png"),
         Voxel::ToolBucketIronMilk => Some("assets/textures/items/tool_bucket_iron_milk.png"),
         Voxel::ToolBucketIronMolten => Some("assets/textures/items/tool_bucket_iron_molten.png"),
         Voxel::ToolBucketIronOoze => Some("assets/textures/items/tool_bucket_iron_ooze.png"),
         Voxel::ToolBucketIronSludge => Some("assets/textures/items/tool_bucket_iron_sludge.png"),
-        Voxel::ToolBucketIronSpringWater => Some("assets/textures/items/tool_bucket_iron_spring_water.png"),
+        Voxel::ToolBucketIronSpringWater => {
+            Some("assets/textures/items/tool_bucket_iron_spring_water.png")
+        }
         Voxel::ToolBucketIronTar => Some("assets/textures/items/tool_bucket_iron_tar.png"),
         Voxel::ToolBucketIronWater => Some("assets/textures/items/tool_bucket_iron_water.png"),
         Voxel::ToolBucketWoodBlood => Some("assets/textures/items/tool_bucket_wood_blood.png"),
         Voxel::ToolBucketWoodEmpty => Some("assets/textures/items/tool_bucket_wood_empty.png"),
         Voxel::ToolBucketWoodMilk => Some("assets/textures/items/tool_bucket_wood_milk.png"),
-        Voxel::ToolBucketWoodSpringWater => Some("assets/textures/items/tool_bucket_wood_spring_water.png"),
+        Voxel::ToolBucketWoodSpringWater => {
+            Some("assets/textures/items/tool_bucket_wood_spring_water.png")
+        }
         Voxel::ToolBucketWoodWater => Some("assets/textures/items/tool_bucket_wood_water.png"),
         Voxel::ToolCopperAxe => Some("assets/textures/items/tool_copper_axe.png"),
         Voxel::ToolCopperChisel => Some("assets/textures/items/tool_copper_chisel.png"),
@@ -278,7 +314,9 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::ToolPaintBrushRed => Some("assets/textures/items/tool_paint_brush_red.png"),
         Voxel::ToolPaintBrushYellow => Some("assets/textures/items/tool_paint_brush_yellow.png"),
         Voxel::ToolThrowableBomb => Some("assets/textures/items/tool_throwable_bomb.png"),
-        Voxel::ToolThrowableExplosives => Some("assets/textures/items/tool_throwable_explosives.png"),
+        Voxel::ToolThrowableExplosives => {
+            Some("assets/textures/items/tool_throwable_explosives.png")
+        }
         Voxel::ToolWandAmethyst => Some("assets/textures/items/tool_wand_amethyst.png"),
         Voxel::ToolWandAquamarine => Some("assets/textures/items/tool_wand_aquamarine.png"),
         Voxel::ToolWandCitrine => Some("assets/textures/items/tool_wand_citrine.png"),

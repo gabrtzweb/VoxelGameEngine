@@ -16,6 +16,37 @@ pub const TEXTURE_RESOLUTION: u32 = 16;
 
 pub const MAX_VOXEL_VARIANTS: usize = 2048;
 
+static AUTO_MAP_COLORS: std::sync::OnceLock<[[u8; 4]; MAX_VOXEL_VARIANTS]> =
+    std::sync::OnceLock::new();
+
+/// Returns the average opaque sRGB color extracted from the voxel's loaded texture for map rendering.
+#[inline(always)]
+pub fn auto_voxel_map_color(voxel: Voxel) -> Option<[u8; 4]> {
+    let table = AUTO_MAP_COLORS.get()?;
+    let c = table.get(voxel as usize).copied()?;
+    (c[3] > 0).then_some(c)
+}
+
+fn compute_layer_avg_rgba(raw_layers: &[u8], layer_idx: u16, res: u32) -> Option<[u8; 4]> {
+    let px_count = (res * res) as usize;
+    let byte_len = px_count * 4;
+    let start = layer_idx as usize * byte_len;
+    let slice = raw_layers.get(start..start + byte_len)?;
+    let (mut sr, mut sg, mut sb, mut n) = (0u64, 0u64, 0u64, 0u64);
+    for px in slice.chunks_exact(4) {
+        if px[3] >= 128 {
+            sr += px[0] as u64;
+            sg += px[1] as u64;
+            sb += px[2] as u64;
+            n += 1;
+        }
+    }
+    if n < 4 {
+        return None;
+    }
+    Some([(sr / n) as u8, (sg / n) as u8, (sb / n) as u8, 255])
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 
 pub struct FaceTextureInfo {
@@ -52,11 +83,27 @@ pub struct SpeleothemTextureLayers {
     pub up_tip_merge: u16,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct PadSideQuad {
+    /// Outward face direction: 0 = -Z (North), 1 = +Z (South), 2 = -X (West), 3 = +X (East).
+    pub normal_dir: u8,
+    pub x0: f32,
+    pub z0: f32,
+    pub x1: f32,
+    pub z1: f32,
+    pub u0: f32,
+    pub v0: f32,
+    pub u1: f32,
+    pub v1: f32,
+}
+
 #[derive(Resource, Clone, Debug)]
 
 pub struct VoxelTextureRegistry {
     mappings: Arc<[Option<VoxelTextureMapping>; MAX_VOXEL_VARIANTS]>,
     speleothems: Arc<[Option<SpeleothemTextureLayers>; MAX_VOXEL_VARIANTS]>,
+    bushy_leaves: Arc<[Option<FaceTextureInfo>; MAX_VOXEL_VARIANTS]>,
+    pub pad_side_edges: Arc<std::collections::HashMap<u16, Vec<PadSideQuad>>>,
 
     pub flower_carpet_stem: Option<FaceTextureInfo>,
     pub lily_pad_roots: [Option<u16>; 2],
@@ -65,6 +112,15 @@ pub struct VoxelTextureRegistry {
     pub water_lilies_stem: Option<FaceTextureInfo>,
     pub dirt_patch_overlay: Option<FaceTextureInfo>,
     pub torch_flame: Option<FaceTextureInfo>,
+    pub pumpkin_growing: Option<FaceTextureInfo>,
+    pub pumpkin_stem_bottom: Option<FaceTextureInfo>,
+    pub watermelon_growing: Option<FaceTextureInfo>,
+    pub watermelon_stem_bottom: Option<FaceTextureInfo>,
+    pub bamboo_single_leaf: Option<FaceTextureInfo>,
+    pub bamboo_small_leaves: Option<FaceTextureInfo>,
+    pub bamboo_large_leaves: Option<FaceTextureInfo>,
+    pub sugarcane_leaves: Option<FaceTextureInfo>,
+    pub vine_flaps: Option<FaceTextureInfo>,
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -81,6 +137,8 @@ impl Default for VoxelTextureRegistry {
         Self {
             mappings: Arc::new([None; MAX_VOXEL_VARIANTS]),
             speleothems: Arc::new([None; MAX_VOXEL_VARIANTS]),
+            bushy_leaves: Arc::new([None; MAX_VOXEL_VARIANTS]),
+            pad_side_edges: Arc::new(std::collections::HashMap::new()),
 
             flower_carpet_stem: None,
             lily_pad_roots: [None; 2],
@@ -89,6 +147,15 @@ impl Default for VoxelTextureRegistry {
             water_lilies_stem: None,
             dirt_patch_overlay: None,
             torch_flame: None,
+            pumpkin_growing: None,
+            pumpkin_stem_bottom: None,
+            watermelon_growing: None,
+            watermelon_stem_bottom: None,
+            bamboo_single_leaf: None,
+            bamboo_small_leaves: None,
+            bamboo_large_leaves: None,
+            sugarcane_leaves: None,
+            vine_flaps: None,
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -128,6 +195,29 @@ impl VoxelTextureRegistry {
         self.speleothems
             .get(voxel as usize)
             .and_then(|opt| opt.as_ref())
+    }
+
+    pub fn register_bushy_leaf(&mut self, voxel: Voxel, info: FaceTextureInfo) {
+        let index = voxel as usize;
+        if index < MAX_VOXEL_VARIANTS {
+            Arc::make_mut(&mut self.bushy_leaves)[index] = Some(info);
+        }
+    }
+
+    #[inline(always)]
+    pub fn get_bushy_leaf_info(&self, voxel: Voxel, world_voxel: IVec3) -> (u16, u16) {
+        let Some(face) = self.bushy_leaves.get(voxel as usize).and_then(|f| *f) else {
+            return self.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
+        };
+        if face.variant_count <= 1 {
+            return (face.start_layer, face.frame_count);
+        }
+        let mut h = (world_voxel.x as u32).wrapping_mul(0x85EB_CA6B);
+        h ^= (world_voxel.y as u32).wrapping_mul(0xC2B2_AE35);
+        h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
+        h ^= h >> 16;
+        let variant = (h as usize % face.variant_count as usize) as u16;
+        (face.start_layer + variant * face.frame_count, face.frame_count)
     }
 
     pub fn register_multi_face_directional(
@@ -279,6 +369,9 @@ struct FaceCacheKey {
 /// Auto-detects whether `assets/textures/blocks/` uses 16x16 or 32x32 block textures
 /// so 32x32 texture packs work automatically without extra configuration.
 fn detect_block_texture_resolution() -> u32 {
+    if Path::new("assets/textures/blocks/tree_oak_leaves_bushy.png").exists() {
+        return 32;
+    }
     const PROBE_TEXTURES: [&str; 4] = [
         "assets/textures/blocks/rock_granite.png",
         "assets/textures/blocks/soil_loam_dirt.png",
@@ -302,6 +395,7 @@ pub fn build_voxel_texture_array_with_resolution(
 ) -> (Image, VoxelTextureRegistry) {
     let target_res = if requested_resolution >= 32 { 32 } else { 16 };
     let mut raw_layers = Vec::new();
+    let mut map_colors = [[0u8; 4]; MAX_VOXEL_VARIANTS];
 
     let mut registry = VoxelTextureRegistry::default();
 
@@ -343,6 +437,20 @@ pub fn build_voxel_texture_array_with_resolution(
         }
 
         let mut variants = load_all_variants_for(tex_name, backup_name, fallback, target_res);
+
+        // Render Liquid Tar as thick, dark, opaque pitch in-memory without altering PNG files on disk
+        if tex_name.starts_with("liquid_tar") {
+            for variant in &mut variants {
+                for frame in &mut variant.frames {
+                    for px in frame.chunks_exact_mut(4) {
+                        px[0] = ((px[0] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;
+                        px[1] = ((px[1] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;
+                        px[2] = ((px[2] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;
+                        px[3] = 255;
+                    }
+                }
+            }
+        }
 
         if let Some(ov_name) = overlay_name
             && let Some(overlay) =
@@ -599,6 +707,60 @@ pub fn build_voxel_texture_array_with_resolution(
             bottom_info,
             front_info,
         );
+
+        if let Some(avg) = compute_layer_avg_rgba(&raw_layers, top_info.start_layer, target_res)
+            .or_else(|| compute_layer_avg_rgba(&raw_layers, side_info.start_layer, target_res))
+            && (voxel as usize) < MAX_VOXEL_VARIANTS
+        {
+            map_colors[voxel as usize] = avg;
+        }
+
+        // Load dedicated 32x32 Rainbow's Foliage-style bushy leaf texture when available,
+        // falling back to procedural starburst masking of the native 16x16 texture.
+        if voxel.is_leaves_const() {
+            let bushy_path = format!("assets/textures/blocks/{base_name}_bushy.png");
+            if let Some(bushy) = try_load_image(&bushy_path, target_res) {
+                let start_layer = current_layer;
+                let frame_count = bushy.frames.len() as u16;
+                for frame in bushy.frames {
+                    raw_layers.extend_from_slice(&frame);
+                    current_layer += 1;
+                }
+                registry.register_bushy_leaf(
+                    voxel,
+                    FaceTextureInfo {
+                        start_layer,
+                        variant_count: 1,
+                        frame_count,
+                    },
+                );
+            } else {
+                let variants = load_all_variants_for(
+                    base_name,
+                    backup_tex,
+                    voxel.fallback_color(),
+                    target_res,
+                );
+                let start_layer = current_layer;
+                let variant_count = variants.len() as u16;
+                let frame_count = variants.first().map_or(1, |v| v.frames.len() as u16);
+                for variant in variants {
+                    for frame in variant.frames {
+                        let masked = apply_bushy_leaf_mask(&frame, target_res);
+                        raw_layers.extend_from_slice(&masked);
+                        current_layer += 1;
+                    }
+                }
+                registry.register_bushy_leaf(
+                    voxel,
+                    FaceTextureInfo {
+                        start_layer,
+                        variant_count,
+                        frame_count,
+                    },
+                );
+            }
+        }
     }
 
     let grass_ov = get_or_load_face(
@@ -669,6 +831,226 @@ pub fn build_voxel_texture_array_with_resolution(
         ));
     }
 
+    if Path::new("assets/textures/blocks/crops_pumpkin_growing.png").exists() {
+        registry.pumpkin_growing = Some(get_or_load_face(
+            "crops_pumpkin_growing",
+            None,
+            None,
+            "crops_pumpkin_growing",
+            [210, 120, 40, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/crops_pumpkin_stem_bottom.png").exists() {
+        registry.pumpkin_stem_bottom = Some(get_or_load_face(
+            "crops_pumpkin_stem_bottom",
+            None,
+            None,
+            "crops_pumpkin_stem_bottom",
+            [110, 140, 50, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/crops_watermelon_growing.png").exists() {
+        registry.watermelon_growing = Some(get_or_load_face(
+            "crops_watermelon_growing",
+            None,
+            None,
+            "crops_watermelon_growing",
+            [90, 160, 60, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/crops_watermelon_stem_bottom.png").exists() {
+        registry.watermelon_stem_bottom = Some(get_or_load_face(
+            "crops_watermelon_stem_bottom",
+            None,
+            None,
+            "crops_watermelon_stem_bottom",
+            [110, 140, 50, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+
+    if Path::new("assets/textures/blocks/wild_bamboo_singleleaf.png").exists() {
+        registry.bamboo_single_leaf = Some(get_or_load_face(
+            "wild_bamboo_singleleaf",
+            None,
+            None,
+            "wild_bamboo_singleleaf",
+            [90, 145, 55, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/wild_bamboo_small_leaves.png").exists() {
+        registry.bamboo_small_leaves = Some(get_or_load_face(
+            "wild_bamboo_small_leaves",
+            None,
+            None,
+            "wild_bamboo_small_leaves",
+            [90, 145, 55, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/wild_bamboo_large_leaves.png").exists() {
+        registry.bamboo_large_leaves = Some(get_or_load_face(
+            "wild_bamboo_large_leaves",
+            None,
+            None,
+            "wild_bamboo_large_leaves",
+            [90, 145, 55, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/wild_sugar_cane_leaves.png").exists() {
+        registry.sugarcane_leaves = Some(get_or_load_face(
+            "wild_sugar_cane_leaves",
+            None,
+            None,
+            "wild_sugar_cane_leaves",
+            [95, 165, 65, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+    if Path::new("assets/textures/blocks/vege_vines1.png").exists() {
+        registry.vine_flaps = Some(get_or_load_face(
+            "vege_vines1",
+            None,
+            None,
+            "vege_vines1",
+            [80, 120, 50, 255],
+            &mut raw_layers,
+            &mut current_layer,
+        ));
+    }
+
+    // Build greedy-merged extruded side pixel quads for the 7 floating aquatic surface pads
+    // so they render as true 1-pixel-thick 3D meshes matching their exact alpha silhouette.
+    let mut pad_edges_map: std::collections::HashMap<u16, Vec<PadSideQuad>> =
+        std::collections::HashMap::new();
+    let res = target_res as usize;
+    let r = target_res as f32;
+    let layer_stride = res * res * 4;
+    let is_solid_px = |layer_idx: usize, px: isize, py: isize| -> bool {
+        if px < 0 || py < 0 || px >= res as isize || py >= res as isize {
+            return false;
+        }
+        let off = layer_idx * layer_stride + (py as usize * res + px as usize) * 4 + 3;
+        raw_layers.get(off).is_some_and(|&a| a > 128)
+    };
+    const AQUATIC_PADS: [Voxel; 7] = [
+        Voxel::LilyPad,
+        Voxel::Duckweed,
+        Voxel::VictoriaAmazonica,
+        Voxel::WaterLiliesPink,
+        Voxel::WaterLiliesWhite,
+        Voxel::WaterLiliesYellow,
+        Voxel::AquaConferva,
+    ];
+    for pad_voxel in AQUATIC_PADS {
+        if let Some(Some(mapping)) = registry.mappings.get(pad_voxel as usize) {
+            let side = mapping.side;
+            for v_idx in 0..side.variant_count {
+                let layer_u16 = side.start_layer + v_idx * side.frame_count;
+                if pad_edges_map.contains_key(&layer_u16) {
+                    continue;
+                }
+                let layer_idx = layer_u16 as usize;
+                let mut quads = Vec::new();
+                // 0 = -Z (North), 1 = +Z (South): scan rows py, merge contiguous px runs
+                for py in 0..res {
+                    let pyi = py as isize;
+                    for (normal_dir, ny, z_edge) in [
+                        (0u8, pyi - 1, py as f32 / r),
+                        (1u8, pyi + 1, (py + 1) as f32 / r),
+                    ] {
+                        let mut px = 0usize;
+                        while px < res {
+                            let pxi = px as isize;
+                            if is_solid_px(layer_idx, pxi, pyi) && !is_solid_px(layer_idx, pxi, ny)
+                            {
+                                let start = px;
+                                px += 1;
+                                while px < res
+                                    && is_solid_px(layer_idx, px as isize, pyi)
+                                    && !is_solid_px(layer_idx, px as isize, ny)
+                                {
+                                    px += 1;
+                                }
+                                let u0 = start as f32 / r;
+                                let u1 = px as f32 / r;
+                                quads.push(PadSideQuad {
+                                    normal_dir,
+                                    x0: u0,
+                                    z0: z_edge,
+                                    x1: u1,
+                                    z1: z_edge,
+                                    u0,
+                                    v0: (py as f32 + 0.05) / r,
+                                    u1,
+                                    v1: (py as f32 + 0.95) / r,
+                                });
+                            } else {
+                                px += 1;
+                            }
+                        }
+                    }
+                }
+                // 2 = -X (West), 3 = +X (East): scan cols px, merge contiguous py runs
+                for px in 0..res {
+                    let pxi = px as isize;
+                    for (normal_dir, nx, x_edge) in [
+                        (2u8, pxi - 1, px as f32 / r),
+                        (3u8, pxi + 1, (px + 1) as f32 / r),
+                    ] {
+                        let mut py = 0usize;
+                        while py < res {
+                            let pyi = py as isize;
+                            if is_solid_px(layer_idx, pxi, pyi) && !is_solid_px(layer_idx, nx, pyi)
+                            {
+                                let start = py;
+                                py += 1;
+                                while py < res
+                                    && is_solid_px(layer_idx, pxi, py as isize)
+                                    && !is_solid_px(layer_idx, nx, py as isize)
+                                {
+                                    py += 1;
+                                }
+                                let v0 = start as f32 / r;
+                                let v1 = py as f32 / r;
+                                quads.push(PadSideQuad {
+                                    normal_dir,
+                                    x0: x_edge,
+                                    z0: v0,
+                                    x1: x_edge,
+                                    z1: v1,
+                                    u0: (px as f32 + 0.05) / r,
+                                    v0,
+                                    u1: (px as f32 + 0.95) / r,
+                                    v1,
+                                });
+                            } else {
+                                py += 1;
+                            }
+                        }
+                    }
+                }
+                pad_edges_map.insert(layer_u16, quads);
+            }
+        }
+    }
+    registry.pad_side_edges = Arc::new(pad_edges_map);
+
+    let _ = AUTO_MAP_COLORS.get_or_init(|| map_colors);
+
     let total_layers = current_layer.max(1) as u32;
 
     let mut image = Image::new(
@@ -694,6 +1076,32 @@ pub fn build_voxel_texture_array_with_resolution(
 
 pub struct LoadedTexture {
     pub frames: Vec<Vec<u8>>,
+}
+
+fn apply_bushy_leaf_mask(frame: &[u8], res: u32) -> Vec<u8> {
+    let mut out = frame.to_vec();
+    let r_f = res as f32;
+    for y in 0..res {
+        for x in 0..res {
+            let u = ((x as f32) + 0.5) / r_f * 2.0 - 1.0;
+            let v = ((y as f32) + 0.5) / r_f * 2.0 - 1.0;
+            let dist = (u * u + v * v).sqrt();
+            let angle = v.atan2(u);
+            // Organic starburst edge (inspired by Rainbow's Foliage bushy silhouette):
+            // keeps core intact while clipping harsh 90-degree square corners into feathery tufts.
+            let lobe = 0.11 * (angle * 5.0).sin() + 0.08 * (angle * 7.0 + 1.1).cos();
+            let pixel_hash = (((x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263))) >> 8) & 15;
+            let jitter = ((pixel_hash as f32) / 15.0 - 0.5) * 0.14;
+            let cutoff = 0.80 + lobe + jitter;
+            if dist > cutoff {
+                let idx = ((y * res + x) * 4) as usize;
+                if idx + 3 < out.len() {
+                    out[idx + 3] = 0;
+                }
+            }
+        }
+    }
+    out
 }
 
 fn blend_single_overlay_frame(frame: &mut [u8], overlay_frame: &[u8]) {

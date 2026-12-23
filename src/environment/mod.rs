@@ -66,9 +66,9 @@ impl Plugin for EnvironmentPlugin {
                     particles::setup_water_godrays_3d,
                     particles::setup_ambient_fish,
                     particles::setup_dragonflies,
-                    configure_gpu_cluster_capacity,
                 ),
             )
+            .add_systems(PreStartup, configure_gpu_cluster_capacity)
             .add_systems(
                 Update,
                 (
@@ -222,7 +222,7 @@ fn sync_celestial_system(
     );
 }
 
-/// Pre-allocates GPU view clustering Z slice and index capacities to 8192
+/// Pre-allocates GPU view clustering Z slice and index capacities
 /// to completely prevent terminal resize warnings during deep cavern exploration.
 fn configure_gpu_cluster_capacity(
     mut cluster_settings: Option<ResMut<bevy::light::cluster::GlobalClusterSettings>>,
@@ -230,8 +230,8 @@ fn configure_gpu_cluster_capacity(
     if let Some(ref mut settings) = cluster_settings
         && let Some(ref mut gpu) = settings.gpu_clustering
     {
-        gpu.initial_z_slice_list_capacity = 8192;
-        gpu.initial_index_list_capacity = 8192;
+        gpu.initial_z_slice_list_capacity = 32768;
+        gpu.initial_index_list_capacity = 65536;
     }
 }
 

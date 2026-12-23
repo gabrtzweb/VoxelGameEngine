@@ -33,7 +33,7 @@ pub fn mesh_shaped_voxels(
     for (&index, &(shape, orientation)) in chunk.shapes() {
         let (x, y, z) = Chunk::index_to_xyz(index);
         let voxel = chunk.get(x, y, z);
-        if voxel.is_empty() || shape == BlockShape::Full {
+        if voxel.is_empty() || shape == BlockShape::Full || voxel.is_leaves() {
             continue;
         }
         let is_transparent_pass = (voxel.is_transparent() || voxel.is_fluid_transparent())
@@ -316,22 +316,35 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
-        if voxel.is_hanging_coconut() || shape == BlockShape::HangingFruit {
-            let stage = match voxel {
-                Voxel::CropCoconutStage1 => 0,
-                Voxel::CropCoconutStage2 => 1,
-                _ => 2,
-            };
-            mesh_hanging_coconut(
-                buffers,
-                fx,
-                fy,
-                fz,
-                stage,
-                side_layer,
-                frame_count_f32,
-                side_tint,
-            );
+        if voxel.is_hanging_fruit() || shape == BlockShape::HangingFruit {
+            if voxel.is_hanging_coconut() {
+                let stage = match voxel {
+                    Voxel::CropCoconutStage1 => 0,
+                    Voxel::CropCoconutStage2 => 1,
+                    _ => 2,
+                };
+                mesh_hanging_coconut(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    stage,
+                    side_layer,
+                    frame_count_f32,
+                    side_tint,
+                );
+            } else {
+                mesh_hanging_tree_fruit(
+                    buffers,
+                    voxel,
+                    fx,
+                    fy,
+                    fz,
+                    side_layer,
+                    frame_count_f32,
+                    side_tint,
+                );
+            }
             continue;
         }
         if voxel.is_campfire() || shape == BlockShape::Campfire {
@@ -425,15 +438,29 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if shape == BlockShape::Bucket {
+            let fluid_code = orientation >> 2;
+            let liquid_surface = Voxel::bucket_code_to_fluid(fluid_code).map(|fluid_v| {
+                let (liq_layer, liq_fc) =
+                    textures.get_face_texture_info(fluid_v, world_voxel, FaceDirection::PositiveY);
+                let fc_f32 = if fluid_v.is_light() {
+                    -(liq_fc.max(1) as f32)
+                } else {
+                    liq_fc.max(1) as f32
+                };
+                let mut liq_tint = fluid_v.tint_color_at(world_voxel);
+                liq_tint[3] = 1.0;
+                (liq_layer, fc_f32, liq_tint)
+            });
             fixtures::mesh_bucket(
                 buffers,
                 fx,
                 fy,
                 fz,
-                orientation,
+                orientation & 3,
                 side_layer,
                 frame_count_f32,
                 top_tint,
+                liquid_surface,
             );
             continue;
         }
@@ -645,14 +672,44 @@ pub fn mesh_shaped_voxels(
             };
             let cull_top = is_neighbor_bamboo(IVec3::Y) || is_neighbor_solid(IVec3::Y);
             let cull_bottom = is_neighbor_bamboo(IVec3::NEG_Y) || is_neighbor_solid(IVec3::NEG_Y);
+
+            // Deterministic XZ stalk offset shared across the entire vertical column (Minecraft-style)
+            let (offset_x, offset_z) =
+                BlockShape::bamboo_column_offset(world_voxel.x, world_voxel.z);
+
+            let mut above_count = 0usize;
+            while above_count < 3 && is_neighbor_bamboo(IVec3::Y * (above_count as i32 + 1)) {
+                above_count += 1;
+            }
+            let mut below_count = 0usize;
+            while below_count < 12 && is_neighbor_bamboo(IVec3::NEG_Y * (below_count as i32 + 1)) {
+                below_count += 1;
+            }
+            let total_height = below_count + 1 + above_count;
+            let (leaf_layer, is_large_leaves) = if total_height == 1 {
+                (textures.bamboo_single_leaf.map(|i| i.start_layer), false)
+            } else if total_height <= 3 && above_count == 0 {
+                (textures.bamboo_small_leaves.map(|i| i.start_layer), false)
+            } else if total_height >= 4 && above_count <= 1 {
+                (textures.bamboo_large_leaves.map(|i| i.start_layer), true)
+            } else if total_height >= 4 && above_count == 2 {
+                (textures.bamboo_small_leaves.map(|i| i.start_layer), false)
+            } else {
+                (None, false)
+            };
+
             mesh_bamboo(
                 buffers,
                 fx,
                 fy,
                 fz,
+                offset_x,
+                offset_z,
                 side_layer,
                 top_layer,
                 bottom_layer,
+                leaf_layer,
+                is_large_leaves,
                 frame_count_f32,
                 side_tint,
                 top_tint,
@@ -689,6 +746,142 @@ pub fn mesh_shaped_voxels(
                 fz,
                 stem_orient,
                 side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            mesh_attached_stem_leaves(buffers, fx, fy, fz, voxel, textures, side_tint);
+            continue;
+        }
+        if mesh_3d_crop(
+            buffers,
+            voxel,
+            world_voxel,
+            fx,
+            fy,
+            fz,
+            orientation,
+            side_layer,
+            frame_count_f32,
+            side_tint,
+            textures,
+        ) {
+            continue;
+        }
+        if voxel.id().ends_with("_branch") {
+            let ext_dir = match orientation % 6 {
+                0 => IVec3::Z,
+                1 => IVec3::NEG_Z,
+                2 => IVec3::X,
+                3 => IVec3::NEG_X,
+                4 => IVec3::Y,
+                _ => IVec3::NEG_Y,
+            };
+            let mut dist_to_tip: u8 = 0;
+            while dist_to_tip < 3
+                && world
+                    .get_voxel(world_voxel + ext_dir * (dist_to_tip as i32 + 1))
+                    .is_some_and(|v| v.id().ends_with("_branch"))
+            {
+                dist_to_tip += 1;
+            }
+            // Compute 6-way connection mask for seamless L/T/cross joints between branches
+            let dirs: [(u8, IVec3); 6] = [
+                (0, IVec3::Z),
+                (1, IVec3::NEG_Z),
+                (2, IVec3::X),
+                (3, IVec3::NEG_X),
+                (4, IVec3::Y),
+                (5, IVec3::NEG_Y),
+            ];
+            let mut connect_mask: u8 = 0;
+            for (d, dir) in dirs {
+                if dir != ext_dir
+                    && dir != -ext_dir
+                    && world
+                        .get_voxel(world_voxel + dir)
+                        .is_some_and(|v| v.id().ends_with("_branch"))
+                {
+                    connect_mask |= 1 << d;
+                }
+            }
+            let log_voxel = match voxel.id() {
+                "tree_acacia_branch" => Some(Voxel::AcaciaLog),
+                "tree_birch_branch" => Some(Voxel::BirchLog),
+                "tree_cherry_branch" => Some(Voxel::CherryLog),
+                "tree_mahogany_branch" => Some(Voxel::MahoganyLog),
+                "tree_mangrove_branch" => Some(Voxel::MangroveLog),
+                "tree_maple_branch" => Some(Voxel::MapleLog),
+                "tree_oak_branch" => Some(Voxel::OakLog),
+                "tree_palm_branch" => Some(Voxel::PalmLog),
+                "tree_pine_branch" => Some(Voxel::PineLog),
+                "tree_willow_branch" => Some(Voxel::WillowLog),
+                "tree_yew_branch" => Some(Voxel::YewLog),
+                "tree_roots_branch" => Some(Voxel::RootswoodLog),
+                "tree_charred_branch" => Some(Voxel::CharredLog),
+                _ => None,
+            };
+            let bark_layer = log_voxel
+                .map(|lv| {
+                    textures
+                        .get_face_texture_info(lv, world_voxel, FaceDirection::PositiveX)
+                        .0
+                })
+                .unwrap_or(side_layer);
+            fixtures::mesh_tree_branch(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                dist_to_tip,
+                connect_mask,
+                bark_layer,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
+            let is_cane = |v: Voxel| {
+                matches!(v, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip)
+            };
+            let mut below_count = 0usize;
+            while below_count < 8
+                && world
+                    .get_voxel(world_voxel - IVec3::Y * (below_count as i32 + 1))
+                    .is_some_and(is_cane)
+            {
+                below_count += 1;
+            }
+            let mut above_count = 0usize;
+            while above_count < 8
+                && world
+                    .get_voxel(world_voxel + IVec3::Y * (above_count as i32 + 1))
+                    .is_some_and(is_cane)
+            {
+                above_count += 1;
+            }
+            let total_height = below_count + 1 + above_count;
+            let show_leaves = if total_height == 1 {
+                true
+            } else if total_height <= 3 {
+                above_count == 0
+            } else if total_height == 4 {
+                above_count <= 1 && below_count > 0
+            } else {
+                above_count <= 2 && below_count > 0
+            };
+            fixtures::mesh_sugarcane_3d(
+                buffers,
+                world_voxel,
+                fx,
+                fy,
+                fz,
+                voxel == Voxel::WildSugarCaneTip,
+                show_leaves,
+                side_layer,
+                textures.sugarcane_leaves,
                 frame_count_f32,
                 side_tint,
             );
@@ -761,6 +954,7 @@ pub fn mesh_shaped_voxels(
                     | Voxel::WaterLiliesPink
                     | Voxel::WaterLiliesWhite
                     | Voxel::WaterLiliesYellow
+                    | Voxel::AquaConferva
             ) && world
                 .get_voxel(world_voxel - IVec3::Y)
                 .is_some_and(Voxel::is_water);
@@ -783,16 +977,42 @@ pub fn mesh_shaped_voxels(
         if shape == BlockShape::WallDecal {
             let mut decal_tint = top_tint;
             decal_tint[3] = 2.4;
-            mesh_wall_decal(
-                buffers,
-                fx,
-                fy,
-                fz,
-                orientation,
-                side_layer,
-                frame_count_f32,
-                decal_tint,
-            );
+            if matches!(voxel, Voxel::VegeVines | Voxel::VegeMossVines) {
+                let flap_layer = if voxel == Voxel::VegeVines {
+                    textures
+                        .vine_flaps
+                        .map(|f| f.start_layer)
+                        .unwrap_or(side_layer)
+                } else {
+                    side_layer
+                };
+                let has_air_below = world
+                    .get_voxel(world_voxel - IVec3::Y)
+                    .is_some_and(Voxel::is_empty);
+                mesh_fresh_vines(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    orientation,
+                    side_layer,
+                    flap_layer,
+                    has_air_below,
+                    frame_count_f32,
+                    decal_tint,
+                );
+            } else {
+                mesh_wall_decal(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    orientation,
+                    side_layer,
+                    frame_count_f32,
+                    decal_tint,
+                );
+            }
             continue;
         }
         if shape == BlockShape::Cactus {
@@ -957,6 +1177,165 @@ pub fn mesh_shaped_voxels(
                         textures,
                     );
                 }
+            }
+        }
+    }
+}
+
+/// Meshes tree leaves using Rainbow's Foliage-style volumetric cards:
+/// 3 intersecting oversized double-sided planes (`1.72 x 1.72`) per leaf voxel, deterministically tilted
+/// around their orthogonal axes by ±8°..±38°, with softly up-biased rotated normals and canopy AO.
+pub fn mesh_bushy_leaves(
+    world: &impl VoxelAccess,
+    chunk: &Chunk,
+    chunk_coordinate: IVec3,
+    textures: &VoxelTextureRegistry,
+    opaque_buffers: &mut MeshBuffers,
+) {
+    let chunk_voxel_origin = chunk_coordinate * CHUNK_SIZE as i32;
+    const HALF: f32 = 0.86;
+    const ANGLES_DEG: [f32; 10] = [-38.0, -30.0, -22.0, -14.0, -8.0, 8.0, 14.0, 22.0, 30.0, 38.0];
+    const UV_FULL: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    const UV_REV: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    const CARD_DIRS: [IVec3; 6] = [
+        IVec3::X,
+        IVec3::NEG_X,
+        IVec3::Y,
+        IVec3::NEG_Y,
+        IVec3::Z,
+        IVec3::NEG_Z,
+    ];
+
+    let rot_axis = |v: [f32; 3], axis: u8, angle_rad: f32| -> [f32; 3] {
+        let (s, c) = angle_rad.sin_cos();
+        match axis {
+            0 => [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c], // X
+            1 => [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c], // Y
+            _ => [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]], // Z
+        }
+    };
+
+    for y in 0..CHUNK_SIZE {
+        for z in 0..CHUNK_SIZE {
+            for x in 0..CHUNK_SIZE {
+                let voxel = chunk.get(x, y, z);
+                if !voxel.is_leaves() {
+                    continue;
+                }
+                let world_voxel = chunk_voxel_origin + IVec3::new(x as i32, y as i32, z as i32);
+
+                let solid_neighbors = CARD_DIRS
+                    .into_iter()
+                    .filter(|&dir| {
+                        world
+                            .get_voxel(world_voxel + dir)
+                            .is_some_and(|adj| adj.is_leaves() || adj.is_solid_opaque())
+                    })
+                    .count();
+
+                if textures.leaf_culling && solid_neighbors == 6 {
+                    continue;
+                }
+
+                let (layer, frame_count) = textures.get_bushy_leaf_info(voxel, world_voxel);
+                let fc = frame_count.max(1) as f32;
+
+                let ao = (1.0 - (solid_neighbors as f32) * 0.065).clamp(0.58, 1.0);
+                let mut tint = voxel.tint_color_at(world_voxel);
+                tint[0] *= ao;
+                tint[1] *= ao;
+                tint[2] *= ao;
+                tint[3] = 3.0; // Type 3: leaf wind rustle + alpha-cutout shading
+
+                let mut h = (world_voxel.x as u32).wrapping_mul(0x85EB_CA6B);
+                h ^= (world_voxel.y as u32).wrapping_mul(0xC2B2_AE35);
+                h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
+                h ^= h >> 16;
+                h = h.wrapping_mul(0x1656_67B1);
+                h ^= h >> 13;
+
+                let jx = (((h & 0x0F) as f32) / 15.0 - 0.5) * 0.08;
+                let jy = ((((h >> 4) & 0x0F) as f32) / 15.0 - 0.5) * 0.08;
+                let jz = ((((h >> 8) & 0x0F) as f32) / 15.0 - 0.5) * 0.08;
+                let cx = x as f32 + 0.5 + jx;
+                let cy = y as f32 + 0.5 + jy;
+                let cz = z as f32 + 0.5 + jz;
+
+                let a1 = ANGLES_DEG[((h >> 12) as usize) % ANGLES_DEG.len()].to_radians();
+                let a2 = ANGLES_DEG[((h >> 16) as usize) % ANGLES_DEG.len()].to_radians();
+                let a3 = ANGLES_DEG[((h >> 20) as usize) % ANGLES_DEG.len()].to_radians();
+
+                let ax1 = if ((h >> 24) & 1) == 0 { 0u8 } else { 2u8 }; // X or Z for up_down
+                let ax2 = if ((h >> 25) & 1) == 0 { 0u8 } else { 1u8 }; // X or Y for north_south
+                let ax3 = if ((h >> 26) & 1) == 0 { 1u8 } else { 2u8 }; // Y or Z for east_west
+
+                let emit_card = |buf: &mut MeshBuffers,
+                                 corners: [[f32; 3]; 4],
+                                 base_normal: [f32; 3],
+                                 axis: u8,
+                                 angle: f32| {
+                    let pts = corners.map(|c| {
+                        let r = rot_axis(c, axis, angle);
+                        [cx + r[0], cy + r[1], cz + r[2]]
+                    });
+                    let rn = Vec3::from_array(rot_axis(base_normal, axis, angle));
+                    let nf = (rn * 0.60 + Vec3::new(0.0, 0.40, 0.0))
+                        .normalize_or(Vec3::Y)
+                        .to_array();
+                    let nb = (-rn * 0.60 + Vec3::new(0.0, 0.40, 0.0))
+                        .normalize_or(Vec3::Y)
+                        .to_array();
+                    push_quad_face_uvs(buf, pts, nf, layer, fc, tint, UV_FULL);
+                    push_quad_face_uvs(
+                        buf,
+                        [pts[3], pts[2], pts[1], pts[0]],
+                        nb,
+                        layer,
+                        fc,
+                        tint,
+                        UV_REV,
+                    );
+                };
+
+                // 1. Horizontal card (up_down)
+                emit_card(
+                    opaque_buffers,
+                    [
+                        [-HALF, 0.0, HALF],
+                        [HALF, 0.0, HALF],
+                        [HALF, 0.0, -HALF],
+                        [-HALF, 0.0, -HALF],
+                    ],
+                    [0.0, 1.0, 0.0],
+                    ax1,
+                    a1,
+                );
+                // 2. Vertical north_south card
+                emit_card(
+                    opaque_buffers,
+                    [
+                        [-HALF, -HALF, 0.0],
+                        [HALF, -HALF, 0.0],
+                        [HALF, HALF, 0.0],
+                        [-HALF, HALF, 0.0],
+                    ],
+                    [0.0, 0.0, 1.0],
+                    ax2,
+                    a2,
+                );
+                // 3. Vertical east_west card
+                emit_card(
+                    opaque_buffers,
+                    [
+                        [0.0, -HALF, -HALF],
+                        [0.0, -HALF, HALF],
+                        [0.0, HALF, HALF],
+                        [0.0, HALF, -HALF],
+                    ],
+                    [1.0, 0.0, 0.0],
+                    ax3,
+                    a3,
+                );
             }
         }
     }

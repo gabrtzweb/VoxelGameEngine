@@ -1081,6 +1081,16 @@ impl ChunkMesher {
             );
         }
 
+        if !is_fully_solid {
+            crate::meshing::shapes::mesh_bushy_leaves(
+                world,
+                chunk,
+                chunk_coordinate,
+                textures,
+                opaque_buffers,
+            );
+        }
+
         let should_emit_grass = textures.grass_enabled
             && !chunk.is_subterranean()
             && chunk.has_any_grass_turf();

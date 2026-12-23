@@ -105,6 +105,10 @@ impl Voxel {
             Self::CrateOnion => Some("util_crate_side_onion"),
             Self::CratePotato => Some("util_crate_side_potato"),
             Self::CrateTomato => Some("util_crate_side_tomato"),
+            Self::CrateApple => Some("util_crate_side_apple"),
+            Self::CrateLemon => Some("util_crate_side_lemon"),
+            Self::CrateOrange => Some("util_crate_side_orange"),
+            Self::CratePear => Some("util_crate_side_pear"),
             Self::HayBale => Some("util_hay_bale_side"),
             Self::RiceBale => Some("util_rice_bale_side"),
             Self::StrawBale => Some("util_straw_bale_side"),
@@ -175,6 +179,10 @@ impl Voxel {
             Self::CrateOnion => Some("util_crate_top_onion"),
             Self::CratePotato => Some("util_crate_top_potato"),
             Self::CrateTomato => Some("util_crate_top_tomato"),
+            Self::CrateApple => Some("util_crate_top_apple"),
+            Self::CrateLemon => Some("util_crate_top_lemon"),
+            Self::CrateOrange => Some("util_crate_top_orange"),
+            Self::CratePear => Some("util_crate_top_pear"),
             Self::HayBale => Some("util_hay_bale_top"),
             Self::RiceBale => Some("util_rice_bale_top"),
             Self::StrawBale => Some("util_straw_bale_top"),
@@ -246,7 +254,11 @@ impl Voxel {
             Self::CrateCarrot => Some("util_crate_bot"),
             Self::CrateOnion => Some("util_crate_bot"),
             Self::CratePotato => Some("util_crate_bot"),
-            Self::CrateTomato => Some("util_crate_bot"),
+            Self::CrateTomato
+            | Self::CrateApple
+            | Self::CrateLemon
+            | Self::CrateOrange
+            | Self::CratePear => Some("util_crate_bot"),
             Self::HayBale => Some("util_hay_bale_bot"),
             Self::RiceBale => Some("util_rice_bale_bot"),
             Self::StrawBale => Some("util_straw_bale_bot"),
@@ -335,6 +347,7 @@ impl Voxel {
             Self::WaterLiliesPink => BlockShape::FlatPad,
             Self::WaterLiliesWhite => BlockShape::FlatPad,
             Self::WaterLiliesYellow => BlockShape::FlatPad,
+            Self::AquaConferva => BlockShape::FlatPad,
             Self::Seagrass => BlockShape::CrossBillboard,
             Self::SeagrassBody => BlockShape::CrossBillboard,
             Self::SeagrassTip => BlockShape::CrossBillboard,
@@ -431,7 +444,19 @@ impl Voxel {
             Self::CropCocoaStage2 => BlockShape::CocoaPod,
             Self::CropCoconutStage1 => BlockShape::HangingFruit,
             Self::CropCoconutStage2 => BlockShape::HangingFruit,
-            Self::CropCoconutStage3 => BlockShape::HangingFruit,
+            Self::CropCoconutStage3
+            | Self::CropHangingAppleStage1
+            | Self::CropHangingAppleStage2
+            | Self::CropHangingAppleStage3
+            | Self::CropHangingLemonStage1
+            | Self::CropHangingLemonStage2
+            | Self::CropHangingLemonStage3
+            | Self::CropHangingOrangeStage1
+            | Self::CropHangingOrangeStage2
+            | Self::CropHangingOrangeStage3
+            | Self::CropHangingPearStage1
+            | Self::CropHangingPearStage2
+            | Self::CropHangingPearStage3 => BlockShape::HangingFruit,
             Self::CropBeetroot => BlockShape::CrossBillboard,
             Self::CropBeetrootsBase => BlockShape::CrossBillboard,
             Self::CropBeetrootsStage0 => BlockShape::CrossBillboard,
@@ -529,7 +554,11 @@ impl Voxel {
             Self::CrateCarrot => BlockShape::RecessedBox,
             Self::CrateOnion => BlockShape::RecessedBox,
             Self::CratePotato => BlockShape::RecessedBox,
-            Self::CrateTomato => BlockShape::RecessedBox,
+            Self::CrateTomato
+            | Self::CrateApple
+            | Self::CrateLemon
+            | Self::CrateOrange
+            | Self::CratePear => BlockShape::RecessedBox,
             Self::Tnt => BlockShape::RecessedBox,
             Self::ElementFire => BlockShape::CrossBillboard,
             Self::ElementBlueFire => BlockShape::CrossBillboard,
@@ -541,6 +570,7 @@ impl Voxel {
 
     pub fn is_shape_locked(self) -> bool {
         self.has_custom_mesh()
+            || self.is_leaves_const()
             || self.is_speleothem_const()
             || self.is_flat_pad_const()
             || self.is_wall_decal_const()

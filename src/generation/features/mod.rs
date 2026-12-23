@@ -327,8 +327,8 @@ impl<'a> ChunkWriter<'a> {
         wy: i32,
         wz: i32,
         leaf: Voxel,
-        shape: BlockShape,
-        orient: u8,
+        _shape: BlockShape,
+        _orient: u8,
     ) {
         let lx = wx - self.origin.x;
         let ly = wy - self.origin.y;
@@ -342,9 +342,6 @@ impl<'a> ChunkWriter<'a> {
         let idx = chunk_idx(lx as usize, ly as usize, lz as usize);
         if self.voxels[idx].is_empty() {
             self.voxels[idx] = leaf;
-            if shape != BlockShape::Full || orient != 0 {
-                self.chunk_shapes.push((idx, shape, orient));
-            }
             self.wrote_any = true;
         }
     }

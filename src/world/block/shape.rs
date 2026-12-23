@@ -338,6 +338,16 @@ impl BlockShape {
         }
     }
 
+    /// Deterministic XZ offset shared by the entire vertical bamboo column (Minecraft-style).
+    pub fn bamboo_column_offset(x: i32, z: i32) -> (f32, f32) {
+        let mut bh = (x as u32).wrapping_mul(0x9E37_79B1);
+        bh ^= (z as u32).wrapping_mul(0x85EB_CA6B);
+        bh ^= bh >> 15;
+        let offset_x = ((((bh & 0xFF) as f32) / 255.0) * 2.0 - 1.0) * (3.0 / 16.0);
+        let offset_z = (((((bh >> 8) & 0xFF) as f32) / 255.0) * 2.0 - 1.0) * (3.0 / 16.0);
+        (offset_x, offset_z)
+    }
+
     pub fn local_boxes(self, orientation: u8) -> ([Vec3; 2], Option<[Vec3; 2]>) {
         match self {
             Self::Full | Self::Basket => ([Vec3::ZERO, Vec3::ONE], None),

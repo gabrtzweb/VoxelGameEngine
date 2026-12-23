@@ -402,8 +402,29 @@ pub fn filtered_creative_blocks(
                         | Voxel::DecoBucketIron
                         | Voxel::DecoBucketWood
                         | Voxel::DecoExplosive
+                        | Voxel::WildBeetrootsBase
+                        | Voxel::WildCabbageBase
+                        | Voxel::WildCabbageLeaf
+                        | Voxel::WildOnionBase
+                        | Voxel::WildOnionLeaf
+                        | Voxel::WildPotatoBase
+                        | Voxel::WildPotatoLeaf
+                        | Voxel::CropBeetroot
+                        | Voxel::CropBeetrootsBase
+                        | Voxel::CropCabbage
+                        | Voxel::CropCabbageBase
+                        | Voxel::CropCabbageBaseLeafs
+                        | Voxel::CropCarrot
+                        | Voxel::CropOnion
+                        | Voxel::CropOnionBase
+                        | Voxel::CropPotato
+                        | Voxel::CropPotatoesBase
+                        | Voxel::CropTomato
+                        | Voxel::CropTomatoBase
+                        | Voxel::CropRiceSupporting
                 )
                 || v.is_crop_stage()
+                || v.is_hanging_fruit()
                 || v.is_secondary_light_variant()
             {
                 return None;

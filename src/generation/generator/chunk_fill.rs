@@ -354,8 +354,8 @@ impl TerrainGenerator {
     }
 }
 
-pub const DISPLAY_WORLD_CHUNK_MIN: i32 = -2;
-pub const DISPLAY_WORLD_CHUNK_MAX: i32 = 7;
+pub const DISPLAY_WORLD_CHUNK_MIN: i32 = -5;
+pub const DISPLAY_WORLD_CHUNK_MAX: i32 = 4;
 pub const DISPLAY_WORLD_LAYOUT_PATH: &str = "assets/worlds/display_world.dworld";
 
 #[derive(Clone)]
@@ -376,7 +376,7 @@ pub fn display_world_base_voxel(wx: i32, wy: i32, wz: i32) -> Voxel {
         7..=9 => Voxel::Limestone,
         10..=12 => Voxel::LoamDirt,
         13 => {
-            if (25..=71).contains(&wx) && (-30..=-20).contains(&wz) {
+            if (10..=66).contains(&wx) && (-74..=-64).contains(&wz) {
                 Voxel::Grass
             } else {
                 Voxel::NullBlockPrototypeBlack

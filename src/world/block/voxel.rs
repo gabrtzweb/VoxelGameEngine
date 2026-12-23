@@ -762,6 +762,30 @@ pub enum Voxel {
     ToolWoodenFireStarter = 741,
     ToolWoodenFishingRod = 742,
     ToolWoodenSword = 743,
+    CrateApple = 744,
+    CrateLemon = 745,
+    CrateOrange = 746,
+    CratePear = 747,
+    CropHangingAppleStage1 = 748,
+    CropHangingAppleStage2 = 749,
+    CropHangingAppleStage3 = 750,
+    CropHangingLemonStage1 = 751,
+    CropHangingLemonStage2 = 752,
+    CropHangingLemonStage3 = 753,
+    CropHangingOrangeStage1 = 754,
+    CropHangingOrangeStage2 = 755,
+    CropHangingOrangeStage3 = 756,
+    FoodApple = 757,
+    FoodLemon = 758,
+    FoodOrange = 759,
+    FoodPear = 760,
+    FoodDrinkLemonJuice = 761,
+    FoodDrinkOrangeJuice = 762,
+    FoodDrinkPearJuice = 763,
+    CropHangingPearStage1 = 764,
+    CropHangingPearStage2 = 765,
+    CropHangingPearStage3 = 766,
+    AquaConferva = 767,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -947,6 +971,7 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::WaterLiliesPink,
     Voxel::WaterLiliesWhite,
     Voxel::WaterLiliesYellow,
+    Voxel::AquaConferva,
     Voxel::Seagrass,
     Voxel::SeagrassBody,
     Voxel::SeagrassTip,
@@ -1130,6 +1155,18 @@ const GROUP_CROPS: &[Voxel] = &[
     Voxel::CropCoconutStage1,
     Voxel::CropCoconutStage2,
     Voxel::CropCoconutStage3,
+    Voxel::CropHangingAppleStage1,
+    Voxel::CropHangingAppleStage2,
+    Voxel::CropHangingAppleStage3,
+    Voxel::CropHangingLemonStage1,
+    Voxel::CropHangingLemonStage2,
+    Voxel::CropHangingLemonStage3,
+    Voxel::CropHangingOrangeStage1,
+    Voxel::CropHangingOrangeStage2,
+    Voxel::CropHangingOrangeStage3,
+    Voxel::CropHangingPearStage1,
+    Voxel::CropHangingPearStage2,
+    Voxel::CropHangingPearStage3,
     Voxel::CropBeetroot,
     Voxel::CropBeetrootsBase,
     Voxel::CropBeetrootsStage0,
@@ -1294,6 +1331,10 @@ const GROUP_UTILITY_STORAGE: &[Voxel] = &[
     Voxel::CrateOnion,
     Voxel::CratePotato,
     Voxel::CrateTomato,
+    Voxel::CrateApple,
+    Voxel::CrateLemon,
+    Voxel::CrateOrange,
+    Voxel::CratePear,
     Voxel::HayBale,
     Voxel::RiceBale,
     Voxel::StrawBale,
@@ -1335,10 +1376,10 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=743).
-    pub const ALL: [Voxel; 741] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=767).
+    pub const ALL: [Voxel; 765] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 507;
+    pub const WORLD_BLOCK_COUNT: usize = 524;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1348,8 +1389,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 743 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 743.
+        if val <= 767 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 767.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1530,6 +1571,42 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub const fn bucket_fluid_to_code(fluid: Self) -> u8 {
+        match fluid {
+            Self::LiquidWater | Self::WaterOccupied => 1,
+            Self::LiquidSpringWater => 2,
+            Self::LiquidLava => 3,
+            Self::LiquidAcid => 4,
+            Self::LiquidBlood => 5,
+            Self::LiquidMilk => 6,
+            Self::LiquidOoze => 7,
+            Self::LiquidSludge => 8,
+            Self::LiquidTar => 9,
+            Self::LiquidMolten => 10,
+            Self::LiquidCoreMagma => 11,
+            _ => 0,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn bucket_code_to_fluid(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::LiquidWater),
+            2 => Some(Self::LiquidSpringWater),
+            3 => Some(Self::LiquidLava),
+            4 => Some(Self::LiquidAcid),
+            5 => Some(Self::LiquidBlood),
+            6 => Some(Self::LiquidMilk),
+            7 => Some(Self::LiquidOoze),
+            8 => Some(Self::LiquidSludge),
+            9 => Some(Self::LiquidTar),
+            10 => Some(Self::LiquidMolten),
+            11 => Some(Self::LiquidCoreMagma),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
     pub const fn is_ring(self) -> bool {
         matches!(
             self,
@@ -1565,6 +1642,28 @@ impl Voxel {
         matches!(
             self,
             Self::CropCoconutStage1 | Self::CropCoconutStage2 | Self::CropCoconutStage3
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_hanging_fruit(self) -> bool {
+        matches!(
+            self,
+            Self::CropCoconutStage1
+                | Self::CropCoconutStage2
+                | Self::CropCoconutStage3
+                | Self::CropHangingAppleStage1
+                | Self::CropHangingAppleStage2
+                | Self::CropHangingAppleStage3
+                | Self::CropHangingLemonStage1
+                | Self::CropHangingLemonStage2
+                | Self::CropHangingLemonStage3
+                | Self::CropHangingOrangeStage1
+                | Self::CropHangingOrangeStage2
+                | Self::CropHangingOrangeStage3
+                | Self::CropHangingPearStage1
+                | Self::CropHangingPearStage2
+                | Self::CropHangingPearStage3
         )
     }
 
@@ -1643,8 +1742,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 741] {
-    let mut arr = [Voxel::Air; 741];
+const fn generate_all_voxels() -> [Voxel; 765] {
+    let mut arr = [Voxel::Air; 765];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1655,5 +1754,5 @@ const fn generate_all_voxels() -> [Voxel; 741] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 743);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 767);
 };

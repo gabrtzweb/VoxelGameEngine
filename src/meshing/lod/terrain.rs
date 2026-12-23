@@ -611,98 +611,67 @@ pub fn build_lod_mesh(
             tree.leaf_voxel.is_none(),
         );
 
-        // Canopy cuboid(s) with solid opaque LOD leaf tag (alpha = 2.0: no discard, no wind sway, full 6-face tint)
+        // Canopy: LOD1 uses lightweight 3-card bushy crowns matching LOD0 silhouettes (alpha = 1.7:
+        // inside is_leaves_block, outside is_lod_leaves/is_wall_decal, no wind sway).
+        // LOD2/LOD3 stay solid opaque Early-Z proxies (alpha = 2.0) with 2-tier rounded crowns on LOD2.
         if let Some(leaf_voxel) = tree.leaf_voxel {
-            let leaf_layer = textures
-                .get_face_texture_info(leaf_voxel, world_pos, FaceDirection::PositiveY)
-                .0 as f32;
             let mut leaf_tint = leaf_voxel.tint_color_at(world_pos);
-            leaf_tint[3] = 2.0;
-
             let r_scale = if is_lod3 { 1.3 } else { 1.0 };
 
-            if tree.is_conifer && !is_lod3 {
-                // Two-tiered conical silhouette for Lod1/Lod2 pines/redwoods
-                let r1 = tree.canopy_radius;
-                let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
-                let y_mid = y0 + tree.canopy_height * 0.55;
-                let y_top = base_y + tree.trunk_height + 1.5;
-                push_lod_box(
-                    &mut opaque_buffers,
-                    lx - r1,
-                    y0,
-                    lz - r1,
-                    lx + r1,
-                    y_mid,
-                    lz + r1,
-                    leaf_layer,
-                    leaf_tint,
-                    true,
-                );
-                let r2 = (r1 * 0.58).max(1.2);
-                push_lod_box(
-                    &mut opaque_buffers,
-                    lx - r2,
-                    y_mid,
-                    lz - r2,
-                    lx + r2,
-                    y_top,
-                    lz + r2,
-                    leaf_layer,
-                    leaf_tint,
-                    true,
-                );
-            } else if is_lod1 {
-                // Near 1x1 Lod1 broadleaf/palm trees: crisp 2-layer rounded crown matching LOD0 silhouette
-                let r1 = tree.canopy_radius;
-                let r2 = (r1 * 0.65).max(1.2);
-                let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.45;
-                let y_mid = y0 + tree.canopy_height * 0.72;
-                let y1 = y0 + tree.canopy_height + 0.6;
-                push_lod_box(
-                    &mut opaque_buffers,
-                    lx - r1,
-                    y0,
-                    lz - r1,
-                    lx + r1,
-                    y_mid,
-                    lz + r1,
-                    leaf_layer,
-                    leaf_tint,
-                    true,
-                );
-                push_lod_box(
-                    &mut opaque_buffers,
-                    lx - r2,
-                    y_mid,
-                    lz - r2,
-                    lx + r2,
-                    y1,
-                    lz + r2,
-                    leaf_layer,
-                    leaf_tint,
-                    true,
-                );
-            } else {
-                let r = tree.canopy_radius * r_scale;
-                let y0 = if tree.is_conifer {
-                    base_y + (tree.trunk_height - tree.canopy_height).max(2.5)
+            if is_lod1 {
+                let bushy_layer = textures.get_bushy_leaf_info(leaf_voxel, world_pos).0 as f32;
+                leaf_tint[3] = 1.7;
+                if tree.is_conifer {
+                    let r1 = tree.canopy_radius * 1.15;
+                    let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
+                    let y_mid = y0 + tree.canopy_height * 0.56;
+                    let y_top = base_y + tree.trunk_height + 1.6;
+                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y0, y_mid, lz, r1, bushy_layer, leaf_tint);
+                    let r2 = (r1 * 0.62).max(1.4);
+                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y_mid - 0.5, y_top, lz, r2, bushy_layer, leaf_tint);
                 } else {
-                    base_y + tree.trunk_height - tree.canopy_height * 0.45
-                };
-                let y1 = y0 + tree.canopy_height;
-                push_lod_box(
-                    &mut opaque_buffers,
-                    lx - r,
-                    y0,
-                    lz - r,
-                    lx + r,
-                    y1,
-                    lz + r,
-                    leaf_layer,
-                    leaf_tint,
-                    true,
-                );
+                    let r1 = tree.canopy_radius * 1.18;
+                    let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.50;
+                    let y_mid = y0 + tree.canopy_height * 0.72;
+                    let y1 = y0 + tree.canopy_height + 0.7;
+                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y0, y_mid, lz, r1, bushy_layer, leaf_tint);
+                    let r2 = (r1 * 0.72).max(1.4);
+                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y_mid - 0.6, y1, lz, r2, bushy_layer, leaf_tint);
+                }
+            } else {
+                let leaf_layer = textures
+                    .get_face_texture_info(leaf_voxel, world_pos, FaceDirection::PositiveY)
+                    .0 as f32;
+                leaf_tint[3] = 2.0;
+                let ao_tint = [leaf_tint[0] * 0.86, leaf_tint[1] * 0.86, leaf_tint[2] * 0.86, 2.0];
+
+                if tree.is_conifer && !is_lod3 {
+                    let r1 = tree.canopy_radius;
+                    let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
+                    let y_mid = y0 + tree.canopy_height * 0.55;
+                    let y_top = base_y + tree.trunk_height + 1.5;
+                    push_lod_box(&mut opaque_buffers, lx - r1, y0, lz - r1, lx + r1, y_mid, lz + r1, leaf_layer, ao_tint, true);
+                    let r2 = (r1 * 0.58).max(1.2);
+                    push_lod_box(&mut opaque_buffers, lx - r2, y_mid, lz - r2, lx + r2, y_top, lz + r2, leaf_layer, leaf_tint, true);
+                } else if !is_lod3 {
+                    // LOD2 rounded 2-tier broadleaf crown with lower canopy AO
+                    let r1 = tree.canopy_radius;
+                    let r2 = (r1 * 0.68).max(1.2);
+                    let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.45;
+                    let y_mid = y0 + tree.canopy_height * 0.70;
+                    let y1 = y0 + tree.canopy_height + 0.6;
+                    push_lod_box(&mut opaque_buffers, lx - r1, y0, lz - r1, lx + r1, y_mid, lz + r1, leaf_layer, ao_tint, true);
+                    push_lod_box(&mut opaque_buffers, lx - r2, y_mid, lz - r2, lx + r2, y1, lz + r2, leaf_layer, leaf_tint, true);
+                } else {
+                    let r = tree.canopy_radius * r_scale;
+                    let y0 = if tree.is_conifer {
+                        base_y + (tree.trunk_height - tree.canopy_height).max(2.5)
+                    } else {
+                        base_y + tree.trunk_height - tree.canopy_height * 0.45
+                    };
+                    let y1 = y0 + tree.canopy_height;
+                    push_lod_box(&mut opaque_buffers, lx - r, y0, lz - r, lx + r, y1, lz + r, leaf_layer, leaf_tint, true);
+                }
             }
         }
     }
@@ -713,4 +682,49 @@ pub fn build_lod_mesh(
         grass: None,
         visibility_mask: (1u64 << 36) - 1,
     }
+}
+
+/// Emits 3 double-sided intersecting oversized bushy-leaf cards (2 diagonal vertical + 1 mid horizontal)
+/// for LOD1 trees so mid-range forests match LOD0 organic silhouettes without per-voxel card overhead.
+#[allow(clippy::too_many_arguments)]
+fn push_lod1_bushy_crown(
+    buffers: &mut MeshBuffers,
+    cx: f32,
+    y0: f32,
+    y1: f32,
+    cz: f32,
+    r: f32,
+    layer: f32,
+    color: [f32; 4],
+) {
+    const UV_FWD: [[f32; 2]; 4] = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+    const UV_REV: [[f32; 2]; 4] = [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]];
+    const UV_FLAT: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    let d = r * 0.92;
+    let n_up = [0.0, 1.0, 0.0];
+
+    // Diagonal card A (-X,-Z to +X,+Z)
+    let a0 = [cx - d, y0, cz - d];
+    let a1 = [cx - d, y1, cz - d];
+    let a2 = [cx + d, y1, cz + d];
+    let a3 = [cx + d, y0, cz + d];
+    push_lod_textured_quad(buffers, [a0, a1, a2, a3], n_up, UV_FWD, layer, color);
+    push_lod_textured_quad(buffers, [a3, a2, a1, a0], n_up, UV_REV, layer, color);
+
+    // Diagonal card B (-X,+Z to +X,-Z)
+    let b0 = [cx - d, y0, cz + d];
+    let b1 = [cx - d, y1, cz + d];
+    let b2 = [cx + d, y1, cz - d];
+    let b3 = [cx + d, y0, cz - d];
+    push_lod_textured_quad(buffers, [b0, b1, b2, b3], n_up, UV_FWD, layer, color);
+    push_lod_textured_quad(buffers, [b3, b2, b1, b0], n_up, UV_REV, layer, color);
+
+    // Horizontal crown card (double-sided)
+    let ym = (y0 + y1) * 0.5;
+    let c0 = [cx - r, ym, cz + r];
+    let c1 = [cx + r, ym, cz + r];
+    let c2 = [cx + r, ym, cz - r];
+    let c3 = [cx - r, ym, cz - r];
+    push_lod_textured_quad(buffers, [c0, c1, c2, c3], n_up, UV_FLAT, layer, color);
+    push_lod_textured_quad(buffers, [c3, c2, c1, c0], n_up, UV_FLAT, layer, color);
 }

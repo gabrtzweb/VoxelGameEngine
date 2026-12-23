@@ -19,7 +19,8 @@ pub fn voxel_map_color(voxel: Voxel, water_depth: u8) -> [u8; 4] {
                 [25, 70, 160, 255]
             }
         }
-        _ => voxel.fallback_color(),
+        _ => crate::meshing::textures::auto_voxel_map_color(voxel)
+            .unwrap_or_else(|| voxel.fallback_color()),
     }
 }
 
@@ -65,6 +66,13 @@ pub fn voxel_map_color_at(voxel: Voxel, water_depth: u8, world_x: i32, world_z: 
                 (tint[0] * 120.0).clamp(0.0, 255.0) as u8,
                 (tint[1] * 130.0).clamp(0.0, 255.0) as u8,
                 (tint[2] * 110.0).clamp(0.0, 255.0) as u8,
+                255,
+            ];
+        } else if let Some(avg) = crate::meshing::textures::auto_voxel_map_color(voxel) {
+            return [
+                ((avg[0] as f32) * tint[0]).round().clamp(0.0, 255.0) as u8,
+                ((avg[1] as f32) * tint[1]).round().clamp(0.0, 255.0) as u8,
+                ((avg[2] as f32) * tint[2]).round().clamp(0.0, 255.0) as u8,
                 255,
             ];
         }

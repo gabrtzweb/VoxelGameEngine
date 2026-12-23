@@ -417,7 +417,7 @@ fn fragment(
     // GPU Early-Z, avoid distant alpha-cutout shimmer, and skip wind animation.
     let is_lod_leaves = (vertex_output.color.a > 1.8) && (vertex_output.color.a < 2.2);
     if (is_lod_leaves && tex_color.a < 0.99) {
-        tex_color = vec4<f32>(mix(vec3<f32>(0.22, 0.26, 0.20), tex_color.rgb, tex_color.a), 1.0);
+        tex_color = vec4<f32>(mix(vec3<f32>(0.16, 0.21, 0.14), tex_color.rgb, tex_color.a), 1.0);
     }
 
     // Alpha Cutout: Discard see-through pixels (e.g. foliage leaves, alpha-cutout quads)
@@ -431,6 +431,7 @@ fn fragment(
     // normal orientation checks, world-space coated noise projection, or screen-space texel snapping.
     let is_item_entity = (vertex_output.color.a > 6.5) && (vertex_output.color.a < 7.85);
     let is_floating_pad = (vertex_output.color.a > 7.5) && (vertex_output.color.a < 8.5);
+    let is_leaves_block = (vertex_output.color.a > 1.5) && (vertex_output.color.a < 3.5);
 
     // Cross-billboard / fixture cutout model detection:
     // 1) Explicit vertex anim/model tag: 5.0 (flora) or 6.0 (rigid cross/speleothem/crystal)
@@ -440,7 +441,7 @@ fn fragment(
     let dp_y = dpdy(vertex_output.world_position.xyz);
     let geo_norm = cross(dp_x, dp_y);
     let geo_len_sq = dot(geo_norm, geo_norm);
-    let is_diagonal_plane = !is_item_entity && geo_len_sq > 0.00001 && (abs(geo_norm.x) * abs(geo_norm.z) > 0.05 * geo_len_sq);
+    let is_diagonal_plane = !is_item_entity && !is_leaves_block && geo_len_sq > 0.00001 && (abs(geo_norm.x) * abs(geo_norm.z) > 0.05 * geo_len_sq);
     let is_cross_mesh = (vertex_output.color.a > 3.5 && vertex_output.color.a < 6.5) || is_diagonal_plane;
 
     // Ambient environment color variation:
@@ -464,7 +465,6 @@ fn fragment(
     // On vertical side faces of foliage-tinted terrain blocks (grass/turf, NOT tree leaves),
     // only tint the green grass fringe hanging down so it matches the top face, leaving natural
     // dirt and stone underneath untouched. Tree leaves (color.a ~ 2.0 or 3.0) keep full biome tint on all 6 faces.
-    let is_leaves_block = (vertex_output.color.a > 1.5) && (vertex_output.color.a < 3.5);
     let is_full_grass_side = (vertex_output.color.a > 1.2) && (vertex_output.color.a < 1.5);
     var final_tint = tint_color.rgb;
     if (!is_mask_face && !is_horizontal && !is_item_entity && is_foliage_tinted && !is_leaves_block && !is_full_grass_side) {
@@ -636,6 +636,18 @@ fn fragment(
         }
     }
 
+    if (is_leaves_block && !is_item_entity) {
+        let leaf_dist = length(vertex_output.world_position.xz - view.world_position.xz);
+        let leaf_dist_fade = smoothstep(48.0, 112.0, leaf_dist);
+        let blended_n = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), leaf_dist_fade * 0.65));
+        pbr_input.world_normal = blended_n;
+        pbr_input.N = blended_n;
+        pbr_input.material.base_color = vec4<f32>(
+            pbr_input.material.base_color.rgb * mix(1.0, 0.86, leaf_dist_fade),
+            pbr_input.material.base_color.a
+        );
+    }
+
     var out: FragmentOutput;
     if (is_emissive) {
         // Light-emitting blocks are self-illuminated into HDR bloom range (> 1.0):
@@ -695,10 +707,17 @@ fn fragment(
             let v_dot_l = max(dot(-pbr_input.V, sun_dir), 0.0);
             let v2 = v_dot_l * v_dot_l;
             let v4 = v2 * v2;
-            let sss_peak = (v4 * v4) * 0.72;
-            let sss_wrap = v2 * 0.14 + 0.06;
             let sss_tint = pbr_input.material.base_color.rgb * sun_color_and_cloud.rgb * vec3<f32>(1.18, 1.24, 0.80);
-            out.color = vec4<f32>(out.color.rgb + sss_tint * (sss_peak + sss_wrap) * sun_strength * 0.58, out.color.a);
+            if (is_leaves_block) {
+                let leaf_wrap = max(dot(pbr_input.N, sun_dir) * 0.5 + 0.5, 0.15);
+                let sss_peak = (v4 * v4) * 0.22;
+                let sss_wrap = v2 * 0.08 + 0.03;
+                out.color = vec4<f32>(out.color.rgb + sss_tint * (sss_peak + sss_wrap) * sun_strength * 0.22 * leaf_wrap, out.color.a);
+            } else {
+                let sss_peak = (v4 * v4) * 0.72;
+                let sss_wrap = v2 * 0.14 + 0.06;
+                out.color = vec4<f32>(out.color.rgb + sss_tint * (sss_peak + sss_wrap) * sun_strength * 0.58, out.color.a);
+            }
         }
 
         // Lightweight smooth 1-octave procedural cloud shadows drifting across sunlit terrain

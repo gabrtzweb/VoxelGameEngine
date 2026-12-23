@@ -454,37 +454,89 @@ pub(super) fn edit_voxels(
                 return;
             }
         } else if let Some((fluid_voxel, empty_bucket)) = bucket.bucket_fluid() {
-            // Pour fluid source block at place_pos (replaces air or partial fluid flows)
+            let is_crouching = keyboard.pressed(KeyCode::ControlLeft)
+                || keyboard.pressed(KeyCode::ControlRight)
+                || keyboard.pressed(KeyCode::ShiftLeft)
+                || keyboard.pressed(KeyCode::ShiftRight);
             let Some(place_pos) = target.place_voxel else {
                 return;
             };
-            let existing = world.get_voxel(place_pos).unwrap_or(Voxel::Air);
-            if !existing.is_empty() && !existing.is_fluid() {
-                return;
-            }
-            let placed = place_block(&mut world, &mut modifications, place_pos, fluid_voxel);
-            if !placed.is_empty() {
-                world.set_fluid_level(place_pos, 0);
-                modifications.record_fluid_level(place_pos, 0);
-                commands.trigger(BlockPlaceEvent {
-                    position: place_pos,
-                    voxel: fluid_voxel,
-                });
-                if *game_mode == GameMode::Survival {
-                    if using_offhand {
-                        if let Some(ref mut inv) = player_inv {
-                            inv.offhand_slot = Some(empty_bucket);
-                            inv.offhand_count = 1;
+            if is_crouching
+                && world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
+                && world
+                    .get_voxel(place_pos - IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
+            {
+                let deco_bucket = match empty_bucket {
+                    Voxel::ToolBucketCeramicEmpty => Voxel::DecoBucketCeramic,
+                    Voxel::ToolBucketWoodEmpty => Voxel::DecoBucketWood,
+                    _ => Voxel::DecoBucketIron,
+                };
+                let facing: u8 = if let Ok(cam_tf) = camera_query.single() {
+                    let fwd = cam_tf.forward();
+                    if fwd.z.abs() >= fwd.x.abs() {
+                        if fwd.z < 0.0 { 0 } else { 2 }
+                    } else if fwd.x > 0.0 {
+                        3
+                    } else {
+                        1
+                    }
+                } else {
+                    0
+                };
+                let fluid_code = Voxel::bucket_fluid_to_code(fluid_voxel);
+                let packed_orient = (facing & 3) | (fluid_code << 2);
+                let placed = place_block(&mut world, &mut modifications, place_pos, deco_bucket);
+                if !placed.is_empty() {
+                    world.set_shape(place_pos, BlockShape::Bucket, packed_orient);
+                    modifications.record_shape(place_pos, BlockShape::Bucket, packed_orient);
+                    commands.trigger(BlockPlaceEvent {
+                        position: place_pos,
+                        voxel: deco_bucket,
+                    });
+                    if *game_mode == GameMode::Survival {
+                        if using_offhand {
+                            if let Some(ref mut inv) = player_inv {
+                                inv.offhand_slot = None;
+                                inv.offhand_count = 0;
+                            }
+                        } else if let Some(ref mut hb) = hotbar {
+                            hb.consume_active(1);
+                            selected.0 = hb.slots[hb.active_slot];
                         }
-                    } else if let Some(ref mut hb) = hotbar {
-                        let slot = hb.active_slot;
-                        hb.slots[slot] = Some(empty_bucket);
-                        hb.counts[slot] = 1;
-                        selected.0 = Some(empty_bucket);
                     }
                 }
+                (placed, Vec::new(), true)
+            } else {
+                // Pour fluid source block at place_pos (replaces air or partial fluid flows)
+                let existing = world.get_voxel(place_pos).unwrap_or(Voxel::Air);
+                if !existing.is_empty() && !existing.is_fluid() {
+                    return;
+                }
+                let placed = place_block(&mut world, &mut modifications, place_pos, fluid_voxel);
+                if !placed.is_empty() {
+                    world.set_fluid_level(place_pos, 0);
+                    modifications.record_fluid_level(place_pos, 0);
+                    commands.trigger(BlockPlaceEvent {
+                        position: place_pos,
+                        voxel: fluid_voxel,
+                    });
+                    if *game_mode == GameMode::Survival {
+                        if using_offhand {
+                            if let Some(ref mut inv) = player_inv {
+                                inv.offhand_slot = Some(empty_bucket);
+                                inv.offhand_count = 1;
+                            }
+                        } else if let Some(ref mut hb) = hotbar {
+                            let slot = hb.active_slot;
+                            hb.slots[slot] = Some(empty_bucket);
+                            hb.counts[slot] = 1;
+                            selected.0 = Some(empty_bucket);
+                        }
+                    }
+                }
+                (placed, Vec::new(), true)
             }
-            (placed, Vec::new(), true)
         } else {
             return;
         }
@@ -550,6 +602,7 @@ pub(super) fn edit_voxels(
                 | Voxel::WaterLiliesPink
                 | Voxel::WaterLiliesWhite
                 | Voxel::WaterLiliesYellow
+                | Voxel::AquaConferva
         ) {
             // Floating aquatic pads can ONLY be placed on water surface (+Y face of a water voxel)
             let is_on_water =
@@ -675,6 +728,28 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::CocoaPod, orient);
                 modifications.record_shape(place_position, BlockShape::CocoaPod, orient);
+            }
+            placed
+        } else if matches!(
+            place_voxel_type,
+            Voxel::FoodApple | Voxel::FoodLemon | Voxel::FoodOrange | Voxel::FoodPear
+        ) {
+            let is_under = target.face_normal == IVec3::NEG_Y;
+            if !is_under
+                || !existing_voxel.is_some_and(|v| v.is_leaves() || v.is_solid_opaque())
+            {
+                return;
+            }
+            let crop_v = match place_voxel_type {
+                Voxel::FoodApple => Voxel::CropHangingAppleStage1,
+                Voxel::FoodLemon => Voxel::CropHangingLemonStage1,
+                Voxel::FoodOrange => Voxel::CropHangingOrangeStage1,
+                _ => Voxel::CropHangingPearStage1,
+            };
+            let placed = place_block(&mut world, &mut modifications, place_position, crop_v);
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::HangingFruit, 0);
+                modifications.record_shape(place_position, BlockShape::HangingFruit, 0);
             }
             placed
         } else if place_voxel_type == Voxel::DropCoconut {
@@ -1114,11 +1189,111 @@ pub(super) fn edit_voxels(
                 modifications.record_shape(place_position, pebble_shape, orient);
             }
             placed
+        } else if place_voxel_type.id().ends_with("_branch") {
+            let face_orient = match target.face_normal {
+                IVec3::Z => 0u8,
+                IVec3::NEG_Z => 1,
+                IVec3::X => 2,
+                IVec3::NEG_X => 3,
+                IVec3::Y => 4,
+                IVec3::NEG_Y => 5,
+                _ => 0,
+            };
+            let orient = if existing_voxel.is_some_and(|v| v.id().ends_with("_branch")) {
+                let hit_orient = world.get_shape(target.hit_voxel).1 % 6;
+                let hit_ext = match hit_orient {
+                    0 => IVec3::Z,
+                    1 => IVec3::NEG_Z,
+                    2 => IVec3::X,
+                    3 => IVec3::NEG_X,
+                    4 => IVec3::Y,
+                    _ => IVec3::NEG_Y,
+                };
+                if target.face_normal == hit_ext {
+                    hit_orient
+                } else {
+                    face_orient
+                }
+            } else {
+                face_orient
+            };
+            let back_dir = match orient {
+                0 => IVec3::NEG_Z,
+                1 => IVec3::Z,
+                2 => IVec3::NEG_X,
+                3 => IVec3::X,
+                4 => IVec3::NEG_Y,
+                _ => IVec3::Y,
+            };
+            // Enforce max chain reach of 4 blocks in the same branch direction
+            let mut chain_len = 0usize;
+            while chain_len < 5
+                && world
+                    .get_voxel(place_position + back_dir * (chain_len as i32 + 1))
+                    .is_some_and(|v| v.id().ends_with("_branch"))
+                && world.get_shape(place_position + back_dir * (chain_len as i32 + 1)).1 % 6
+                    == orient
+            {
+                chain_len += 1;
+            }
+            if chain_len >= 4 {
+                return;
+            }
+            let mut placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::CrossBillboard, orient);
+                modifications.record_shape(place_position, BlockShape::CrossBillboard, orient);
+                for i in 1..=3 {
+                    let p = place_position + back_dir * i;
+                    if world
+                        .get_voxel(p)
+                        .is_some_and(|v| v.id().ends_with("_branch"))
+                    {
+                        placed.push(p);
+                    } else {
+                        break;
+                    }
+                }
+                for pd in [
+                    IVec3::X,
+                    IVec3::NEG_X,
+                    IVec3::Y,
+                    IVec3::NEG_Y,
+                    IVec3::Z,
+                    IVec3::NEG_Z,
+                ] {
+                    let np = place_position + pd;
+                    if np != place_position + back_dir
+                        && world
+                            .get_voxel(np)
+                            .is_some_and(|v| v.id().ends_with("_branch"))
+                    {
+                        placed.push(np);
+                    }
+                }
+            }
+            placed
         } else if place_voxel_type.is_bamboo() {
             if target.face_normal != IVec3::Y {
                 return;
             }
-            let placed = place_block(
+            let mut below_count = 0usize;
+            while below_count < 12
+                && world
+                    .get_voxel(place_position - IVec3::Y * (below_count as i32 + 1))
+                    .is_some_and(Voxel::is_bamboo)
+            {
+                below_count += 1;
+            }
+            if below_count >= 12 {
+                return;
+            }
+            let mut placed = place_block(
                 &mut world,
                 &mut modifications,
                 place_position,
@@ -1127,6 +1302,10 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::Bamboo, 0);
                 modifications.record_shape(place_position, BlockShape::Bamboo, 0);
+                // Refresh up to 3 stalks below so height-based bamboo leaves update immediately
+                for dy in 1..=3.min(below_count) {
+                    placed.push(place_position - IVec3::Y * dy as i32);
+                }
             }
             placed
         } else if place_voxel_type.is_speleothem() {
@@ -1239,9 +1418,22 @@ pub(super) fn edit_voxels(
 
     if break_action {
         for &(broken_pos, v, broken_orientation) in &broken_details {
+            let break_voxel = if let Some(fluid) = Voxel::bucket_code_to_fluid(broken_orientation >> 2)
+                && let Some(empty_b) = match v {
+                    Voxel::DecoBucketCeramic => Some(Voxel::ToolBucketCeramicEmpty),
+                    Voxel::DecoBucketIron => Some(Voxel::ToolBucketIronEmpty),
+                    Voxel::DecoBucketWood => Some(Voxel::ToolBucketWoodEmpty),
+                    _ => None,
+                }
+                && let Some(filled_b) = empty_b.bucket_filled_with(fluid)
+            {
+                filled_b
+            } else {
+                v.canonical_item_voxel()
+            };
             commands.trigger(BlockBreakEvent {
                 position: broken_pos,
-                voxel: v.canonical_item_voxel(),
+                voxel: break_voxel,
             });
             // Stacked Leaf Litter or Pebbles (1..=4 segments) drop 1 item per segment when broken in Survival
             if (v == Voxel::VegeLeafLitter || v.is_pebble()) && *game_mode == GameMode::Survival {

@@ -94,6 +94,7 @@ fn update_current_target(
                     | Voxel::WaterLiliesPink
                     | Voxel::WaterLiliesWhite
                     | Voxel::WaterLiliesYellow
+                    | Voxel::AquaConferva
             ) || v.is_empty_bucket()
         });
     let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);
@@ -178,7 +179,13 @@ fn draw_current_target_highlight(
     let (shape, orientation) = world.get_shape(target.block_origin);
     let origin = target.block_origin.as_vec3() * VOXEL_SIZE;
 
-    let (box_a, maybe_box_b) = shape.local_boxes(orientation);
+    let (mut box_a, maybe_box_b) = shape.local_boxes(orientation);
+    if shape == BlockShape::Bamboo {
+        let (ox, oz) = BlockShape::bamboo_column_offset(target.block_origin.x, target.block_origin.z);
+        let off = Vec3::new(ox, 0.0, oz);
+        box_a[0] += off;
+        box_a[1] += off;
+    }
     draw_box_outline(&mut gizmos, origin, box_a[0], box_a[1], color);
     if let Some(box_b) = maybe_box_b {
         draw_box_outline(&mut gizmos, origin, box_b[0], box_b[1], color);
@@ -274,7 +281,13 @@ fn raycast_world(
                         return Some(RaycastHit { voxel, face_normal });
                     }
 
-                    let (box_a, maybe_box_b) = shape.local_boxes(orientation);
+                    let (mut box_a, maybe_box_b) = shape.local_boxes(orientation);
+                    if shape == BlockShape::Bamboo {
+                        let (ox, oz) = BlockShape::bamboo_column_offset(voxel.x, voxel.z);
+                        let off = Vec3::new(ox, 0.0, oz);
+                        box_a[0] += off;
+                        box_a[1] += off;
+                    }
                     let mut best =
                         ray_hit_local_box(grid_origin, direction, voxel, box_a[0], box_a[1]);
                     if let Some(box_b) = maybe_box_b

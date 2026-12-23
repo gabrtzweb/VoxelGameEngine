@@ -96,7 +96,15 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_inventory_only_item())
         || v.is_crystal_cluster_const()
         || v.is_rubble_const()
-        || matches!(v, Voxel::LilyPad | Voxel::VictoriaAmazonica);
+        || v.is_cocoa_pod()
+        || v.is_hanging_fruit()
+        || matches!(
+            v,
+            Voxel::LilyPad
+                | Voxel::VictoriaAmazonica
+                | Voxel::WildSugarCaneBody
+                | Voxel::WildSugarCaneTip
+        );
     if is_collidable {
         flags |= FLAG_COLLIDABLE;
     }
@@ -112,7 +120,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_speleothem_const()
         && !v.is_stick_pile()
         && !v.is_cocoa_pod()
-        && !v.is_hanging_coconut()
+        && !v.is_hanging_fruit()
         && !v.is_campfire()
         && !v.is_carpet()
         && !v.is_flat_pad_const()
@@ -374,6 +382,7 @@ impl Voxel {
                 | Self::WaterLiliesPink
                 | Self::WaterLiliesWhite
                 | Self::WaterLiliesYellow
+                | Self::AquaConferva
                 | Self::VegeLeafLitter
         )
     }
@@ -448,7 +457,8 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_inventory_only_item(self) -> bool {
         let id = self as u16;
-        id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16
+        (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
+            || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
     }
 
     #[inline(always)]
@@ -776,13 +786,14 @@ impl Voxel {
     #[inline(always)]
     pub fn has_custom_mesh(self) -> bool {
         (VOXEL_PROPS[self as usize].flags & (FLAG_TORCH | FLAG_CROSS_BILLBOARD)) != 0
+            || self.is_leaves_const()
             || self.is_pebble_const()
             || self.is_rubble_const()
             || self.is_speleothem_const()
             || self.is_bamboo()
             || self.is_stick_pile()
             || self.is_cocoa_pod()
-            || self.is_hanging_coconut()
+            || self.is_hanging_fruit()
             || self.is_campfire()
             || self.is_mushroom_const()
             || self.is_coral_fan_const()

@@ -93,7 +93,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 | **07** | **[Dedicated Character Creator](#phase-7-dedicated-character-creator-completed)** | **Completed** | Hybrid `128×128` (`16×16` face) procedural pixel-art skin compositor (`src/player/appearance.rs`), 27 curated skin tone ramps (3 locked per Origin), 3 body builds + tasteful gender expression, 6 3D voxel hairstyles + 5 modular 3D beards, 10 hair/eye/outfit colors, Settings-style cascading creator drawers, 360° drag & scroll-wheel zoom, dynamic sunrise/daylight diorama time-lapse (`CampfireUnlit` remesh), `Origin` terminology, creation confirmation modal, and persistent 3-slot Character Roster (`characters.json`) |
 | **08** | **[Survival Mode Core Systems](#phase-8-survival-mode-core-systems-completed)** | **Completed** | Default Survival mode (`S → C → E`), floating GUI-scaled Vitals HUD + active food buff & Rested pills, non-lethal Hunger/Thirst/Climate Temperature & Campfire Comfort loop, racial cold/heat resistance, hold-RMB eating/drinking with container return & 3-slot Enshrouded-style timed buffs, Journal Compendium food stats, flint tools & 9-stage block cracking |
 | **09** | **[Mobs, Wildlife & Entity AI](#phase-9-mobs-wildlife--entity-ai-completed)** | **Completed** | Dedicated `src/entities/` module: 17 blocky animals (11 land + 4 aquatic fish + 2 flying birds: `Songbird`, `Owl`), 9 hostile enemy subraces (3 Orcs, 3 Goblins, 3 Trolls with 27 skin tones), 9 randomized playable-race neutral NPCs, editable UV PNGs in `assets/textures/entities/`, land/aquatic/aerial physics & stealth AI, melee combat with red hit-flash & pixel-art blood/impact particles, Target HUD + overhead HP bars, biome spawner, Bestiary, and F1 Inspector |
-| **10** | **[Quests, Objectives & Progression Engine](#phase-10-quests-objectives--progression-engine-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, XP/leveling, skill point spending, and rewards |
+| **10** | **[Adventure World Return (Scope TBD)](#phase-10-adventure-world-return-planned)** | **Planned** | Return of the primary Adventure World mode (exact scope to be defined; Quests & Progression moved to Version 0.4 Phase 3) |
 | **11** | **[Subterranean World, Caves & Underground Biomes Refactor](#phase-11-subterranean-world-caves--underground-biomes-refactor-planned)** | **Planned** | Ground-up redesign of subterranean caverns, underground biomes, surface cave entrances, crystal geodes, speleothems, subterranean fluids, and depth-based ore progression (legacy caves removed; world below surface is currently 100% solid rock & ores) |
 | **12** | **[Dual-Mode World Architecture, Discovery & Weather](#phase-12-dual-mode-world-architecture-discovery--weather-completed)** | **Completed** | Dual-Mode (`Laboratory` radial `2,880×2,880` 26-biome atlas + infinite procedural `Sandbox` with random seeds, elevated lakes & stepped rivers), World Map Biome Overlay, async Laboratory Map Preload, HUD Biome Discovery Banner, and per-biome automatic weather rules *(legacy Adventure Mode archived externally to focus on Sandbox + Laboratory)* |
 | **13** | **[Architecture Audit, Codebase Cleanup & Modular Refactor](#phase-13-architecture-audit-codebase-cleanup--modular-refactor-completed)** | **Completed** | Dead code & legacy system removal (`Sandbox`, `PerformancePreset`, `GrassStyle`, `gui_scale`, FSR 1.0), lifecycle/persistence fixes (`fps_hud_mode`, `TimeFlow`, `MenuPauseMode::Never`, `SoundMaterial`), UI/HUD dirty-checking & hot-path optimization, `LocalConfig`/`CoreRuntimeBridge`/`VoxelEnginePlugins` + `dev-tools` flag, and full monolith modularization (`generation/features/`, `menu/inventory/`, `player/hud/`, `meshing/`, `entities/`, `environment/`, `gameplay/`, `map/`, `menu/`) |
@@ -274,10 +274,10 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 10: Quests, Objectives & Progression Engine (Planned)
+### Phase 10: Adventure World Return (Planned)
 
-- [ ] **Functional Quests & RPG Progression**:
-  - Power the `Quests` screen with real quest definitions, multi-step objectives, world/gathering/combat triggers, XP & leveling progression, spendable Skill Points across the 60-skill catalog, and quest rewards.
+- [ ] **Curated Adventure World Foundation** *(Quests, Objectives & Progression Engine moved to Version 0.4 Phase 3)*:
+  - Bring back the finite, handcrafted 3-continent Adventure World as the game's primary world mode with maintainable region definitions and biomes.
 
 ---
 
@@ -430,6 +430,9 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Add a dedicated World Selection & Save Management screen allowing players to create, load, rename, and delete multiple saved worlds cleanly separated by mode (`Laboratory`, `Adventure`) with world thumbnails, timestamps, and character links.
 - [ ] **Cross-System Polish & Version 0.3 Wrap-Up**:
   - Final bug-fix sweep, cross-mechanic integration polish, performance verification, and full documentation sync closing the 20-phase Version 0.3 cycle.
+- [ ] **Hybrid PBR Materials (Material Presets & Optional `_n`/`_s` Maps)**:
+  - Add shader-level per-material roughness/metallic presets in `assets/shaders/voxel_opaque.wesl` (matte stone/wood/foliage vs. reflective ores/crystals/metals/ice) with zero extra texture authoring overhead.
+  - Later extend the texture loader (`src/meshing/textures.rs`) with optional LabPBR-style `_n` (Normal Map) and `_s` (Specular/Roughness/Metallic) texture support strictly for high-impact blocks (bricks, carved stone, ores, metals, crystals), falling back cleanly to flat normals and default presets when absent.
 
 ---
 
@@ -448,6 +451,10 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Updated the top Menu Bar with dark banner backing, text-only tabs, non-stretching crimson underlines, fixed-width clock, and removed coins; cascaded Dark Fantasy banners across Pause, Settings, Controls, Skills, Journal, and Quests (with overhanging torn edges); applied right-docked torn-edge banner sidebar to World Map; redesigned the Loading screen card & tip box; and stripped Quest detail placeholders.
 - [x] **Sandbox / Infinite Procedural Mode Removal**:
   - Removed infinite random-seed **Sandbox** world generation and menu options so **Laboratory** remains as the inspection showcase while paving the way for the curated 3-continent **Adventure Mode**.
+- [x] **Full Block, Shape & Texture Overhaul (`src/world/block/`, `src/meshing/`, `assets/textures/`, `assets/worlds/display_world.dworld`)**:
+  - Rebuilt the voxel catalog from the ground up (`765` active voxels, `524` world blocks), removing legacy/unused blocks and aligning naming conventions across `blocks/`, `items/`, and `masks/`.
+  - Added bespoke 3D models inspired by Excalibur, Bountiful Fares, FreshVines, Rays Better Sugarcane, and Rainbow's Foliage: 3D bushy leaves (with hybrid LOD1 crowns), 3-stage crops, hanging tree fruits (apple, lemon, orange, pear), bamboo (column offset + height-based leaves), 3D sugarcane (collision + upper-only leaves), seamless L/T/cross tree branches (4-block max, 1:1 bark UVs, cascade break), FreshVines 3D (wall flaps + fringe + ceiling drapes), rock spikes (Z-fighting fix + exact stepped collision), 3D filled buckets (all 11 liquids), ceramic/flower pots, recessed crates/barrels/bookshelves, and true 1-pixel extruded 3D floating aquatic surface pads.
+  - Added automatic real-texture map colors (`AUTO_MAP_COLORS`) and rebuilt the centered 10×10 `Display World` campus (`assets/worlds/display_world.dworld`) displaying every block, state variant, fluid, bucket, and mob line-up.
 - [ ] **Inventory & Creative Catalog Visual Rework (`src/menu/inventory/`)**:
   - Increased default inventory scale (`inventory_scale_factor`) and removed legacy rounded borders as step one; a dedicated full visual pass on the 9×4 storage, pocket crafting, equipment silhouettes, and creative catalog layout remains upcoming.
 
@@ -459,3 +466,19 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Replace generic placeholder names (Western/Central/Eastern Continents, Southern/Volcano Archipelagos, 12 Official Regions) with official lore names, history, and flavor descriptions across `assets/lang/en_us.json`, `assets/lang/pt_br.json`, World Map tooltips, Discovery Banners, and the Journal.
 - [ ] **Landmarks, Ruins & Cultural Identity**:
   - Define named points of interest (POIs), ancient ruins, trade routes, faction territories, and regional storytelling hooks tied directly to the Adventure Mode continents and regions.
+
+---
+
+### Phase 3: Quests, Objectives & Progression Engine (Planned)
+
+- [ ] **Quest State Machine & Tracking** *(moved from v0.3 Phase 10)*:
+  - Functional quest state machine, objective tracking, exploration/gathering/combat triggers, XP/leveling, skill point spending, and rewards integrated with the Adventure World.
+
+---
+
+### Phase 4: Display World — Feature & Schematic Asset Library (Planned)
+
+- [ ] **Editable Worldgen Feature Plots (ArdaCraft-Inspired)**:
+  - Expand the `Display World` with a dedicated Asset Library wing arranged in standardized labeled plots per feature family (e.g., Oak tree variants 1–6, boulders, bushes, giant mushrooms, coral formations, small structures).
+- [ ] **Live Schematic Round-Trip Export & Worldgen Binding**:
+  - Save edits made inside each plot directly to compact schematic files (e.g., `assets/features/*.schem` or `.dfeat`) and feed those schematics directly into procedural world generation so the `Display World` becomes the single live source of truth for worldgen assets.

@@ -117,7 +117,28 @@ fn aabb_overlap(min_a: Vec3, max_a: Vec3, min_b: Vec3, max_b: Vec3) -> bool {
 fn for_each_voxel_box<F: FnMut(Vec3, Vec3)>(world: &VoxelWorld, voxel: IVec3, mut f: F) {
     let (shape, orientation) = world.get_shape(voxel);
     let v_pos = voxel.as_vec3() * VOXEL_SIZE;
-    let (box_a, maybe_box_b) = shape.local_boxes(orientation);
+    if shape == BlockShape::Speleothem
+        && let Some(v) = world.get_voxel(voxel)
+        && v.is_speleothem()
+    {
+        let (dir, piece) = crate::meshing::shapes::fixtures::determine_speleothem_part(world, voxel, v);
+        for (b_min, b_max) in
+            crate::meshing::shapes::fixtures::speleothem_local_boxes(dir, piece)
+        {
+            f(
+                v_pos + Vec3::from_array(b_min) * VOXEL_SIZE,
+                v_pos + Vec3::from_array(b_max) * VOXEL_SIZE,
+            );
+        }
+        return;
+    }
+    let (mut box_a, maybe_box_b) = shape.local_boxes(orientation);
+    if shape == BlockShape::Bamboo {
+        let (ox, oz) = BlockShape::bamboo_column_offset(voxel.x, voxel.z);
+        let off = Vec3::new(ox, 0.0, oz);
+        box_a[0] += off;
+        box_a[1] += off;
+    }
     f(v_pos + box_a[0] * VOXEL_SIZE, v_pos + box_a[1] * VOXEL_SIZE);
     if let Some(box_b) = maybe_box_b {
         f(v_pos + box_b[0] * VOXEL_SIZE, v_pos + box_b[1] * VOXEL_SIZE);

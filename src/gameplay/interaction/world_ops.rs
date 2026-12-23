@@ -451,6 +451,29 @@ pub(super) fn remove_block_detailed(
         }
     }
 
+    // 3. Cascade-remove any dangling tree branches whose support face was broken
+    let mut branch_queue = vec![block_pos];
+    let branch_dirs: [(IVec3, u8); 6] = [
+        (IVec3::Z, 0),
+        (IVec3::NEG_Z, 1),
+        (IVec3::X, 2),
+        (IVec3::NEG_X, 3),
+        (IVec3::Y, 4),
+        (IVec3::NEG_Y, 5),
+    ];
+    while let Some(removed_pos) = branch_queue.pop() {
+        for &(offset, required_orient) in &branch_dirs {
+            let np = removed_pos + offset;
+            if let Some(v) = world.get_voxel(np)
+                && v.id().ends_with("_branch")
+                && world.get_shape(np).1 % 6 == required_orient
+                && push_removed(world, modifications, np, &mut broken, edited_out)
+            {
+                branch_queue.push(np);
+            }
+        }
+    }
+
     broken
 }
 
