@@ -5,61 +5,37 @@ use std::path::Path;
 use update::*;
 
 use bevy::prelude::*;
-use serde::{Deserialize, Serialize};
 
 use crate::{
     player::{GameMode, PlayerInventory, hotbar::Hotbar},
     world::{BlockShape, Voxel, VoxelWorld, WorldSession},
 };
 
-pub(super) const DIORAMA_PATH: &str = "assets/scenes/menu_diorama.json";
-pub(super) const DIORAMA_VERSION: u32 = 3;
-// Place clearing near the East (+X) edge so looking West (-X) reveals ~45 blocks of deep forest!
-pub(super) const DIORAMA_MIN_CX: i32 = -3;
-pub(super) const DIORAMA_MAX_CX: i32 = 0;
+pub(super) const DIORAMA_PATH: &str = "assets/scenes/menu_diorama.dworld";
+pub(super) const DIORAMA_VERSION: u32 = 5;
+pub(super) const DIORAMA_MIN_CX: i32 = -4;
+pub(super) const DIORAMA_MAX_CX: i32 = 1;
 pub(super) const DIORAMA_MIN_CY: i32 = 0;
 pub(super) const DIORAMA_MAX_CY: i32 = 3;
-pub(super) const DIORAMA_MIN_CZ: i32 = -3;
-pub(super) const DIORAMA_MAX_CZ: i32 = 2;
-/// Skip deep solid underground stone below Y=14 when saving so the diorama stays slim and fast.
-pub(super) const DIORAMA_MIN_Y: i32 = 14;
+pub(super) const DIORAMA_MIN_CZ: i32 = -4;
+pub(super) const DIORAMA_MAX_CZ: i32 = 1;
+/// Skip deep solid underground stone below Y=12 when saving so lake beds and hills stay complete.
+pub(super) const DIORAMA_MIN_Y: i32 = 12;
+/// Fixed display time for the Main Menu panorama: **04:10 AM** exact (`0.0 = 06:00`).
+pub(super) const DIORAMA_DISPLAY_TIME: f32 = 0.75 + (4.0 + 10.0 / 60.0) / 24.0 + 0.0001;
 
-/// Deserializes a `Voxel` resiliently with minimal allocations so removing obsolete block variants
-/// from the enum never invalidates the user's hand-edited diorama scene.
-pub(super) fn deserialize_voxel_resilient<'de, D>(deserializer: D) -> Result<Voxel, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let name = String::deserialize(deserializer)?;
-    let quoted = format!("\"{name}\"");
-    if let Ok(v) = serde_json::from_str::<Voxel>(&quoted) {
-        return Ok(v);
-    }
-    if name.ends_with("Grass") {
-        return Ok(Voxel::Grass);
-    }
-    if name.ends_with("Snow") {
-        return Ok(Voxel::Snow);
-    }
-    Ok(Voxel::Air)
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DioramaBlockEntry {
     pub x: i16,
     pub y: i16,
     pub z: i16,
-    #[serde(deserialize_with = "deserialize_voxel_resilient")]
     pub v: Voxel,
-    #[serde(default)]
     pub s: BlockShape,
-    #[serde(default)]
     pub o: u8,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct MenuDioramaData {
-    #[serde(default)]
     pub version: u32,
     pub camera_splash_pos: [f32; 3],
     pub camera_splash_look: [f32; 3],
@@ -76,14 +52,14 @@ impl Default for MenuDioramaData {
     fn default() -> Self {
         Self {
             version: DIORAMA_VERSION,
-            camera_splash_pos: [6.6, 21.85, 1.0],
-            camera_splash_look: [-4.0, 21.65, -0.2],
-            camera_action_pos: [5.4, 21.45, 0.8],
-            camera_action_look: [-4.0, 21.45, -0.3],
-            seat_pos: [0.3, 20.5, -2.5],
-            seat_yaw: 0.28, // Sitting on the right-side bench facing campfire & camera
-            campfire_pos: [0.5, 20.92, 0.5],
-            time_of_day: 0.75 + (3.0 + 40.0 / 60.0) / 24.0, // 03:40 AM — Full Moon clear of campfire smoke
+            camera_splash_pos: [7.8, 23.0, 1.2],
+            camera_splash_look: [-8.0, 23.8, -0.5],
+            camera_action_pos: [6.4, 22.6, 1.0],
+            camera_action_look: [-8.0, 23.4, -0.6],
+            seat_pos: [8.5, 21.5, 2.5],
+            seat_yaw: 0.35, // Sitting on the center of the oak slab bench facing campfire & camera
+            campfire_pos: [8.5, 21.92, 5.5],
+            time_of_day: DIORAMA_DISPLAY_TIME,
             blocks: Vec::new(),
         }
     }
@@ -101,6 +77,7 @@ pub struct MenuDioramaState {
     pub loaded: bool,
     pub editing: bool,
     pub request_enter_edit: bool,
+    pub request_exit_edit: bool,
     pub intro_ui_alpha: f32,
     pub data: MenuDioramaData,
     pub cam_pos: Vec3,
@@ -117,6 +94,7 @@ impl Default for MenuDioramaState {
             loaded: false,
             editing: false,
             request_enter_edit: false,
+            request_exit_edit: false,
             intro_ui_alpha: 0.0,
             cam_pos: Vec3::from_array(data.camera_splash_pos),
             cam_look: Vec3::from_array(data.camera_splash_look),
@@ -130,15 +108,6 @@ impl Default for MenuDioramaState {
 
 #[derive(Component)]
 pub(super) struct DioramaCampfireLight;
-
-#[derive(Component)]
-pub(super) struct DioramaDistantLight;
-
-#[derive(Component)]
-pub(super) struct DioramaEditorBanner;
-
-#[derive(Component)]
-pub(super) struct DioramaEditorStatusText;
 
 #[derive(Component)]
 pub(super) struct DioramaIntroCurtain {
@@ -250,30 +219,186 @@ pub(super) fn update_intro_curtain(
     }
 }
 
+pub(super) fn serialize_diorama_dworld(data: &MenuDioramaData) -> String {
+    use std::collections::HashMap;
+    use std::fmt::Write as _;
+
+    let mut palette: Vec<Voxel> = Vec::new();
+    let mut pal_map: HashMap<Voxel, usize> = HashMap::new();
+    for entry in &data.blocks {
+        if let std::collections::hash_map::Entry::Vacant(e) = pal_map.entry(entry.v) {
+            let idx = palette.len();
+            e.insert(idx);
+            palette.push(entry.v);
+        }
+    }
+
+    let mut out = String::with_capacity(data.blocks.len() * 20 + 256);
+    let _ = writeln!(out, "SCENE_WORLD_V1");
+    let _ = writeln!(out, "VERSION {}", data.version);
+    let _ = writeln!(
+        out,
+        "CAM_SPLASH {} {} {} {} {} {}",
+        data.camera_splash_pos[0],
+        data.camera_splash_pos[1],
+        data.camera_splash_pos[2],
+        data.camera_splash_look[0],
+        data.camera_splash_look[1],
+        data.camera_splash_look[2],
+    );
+    let _ = writeln!(
+        out,
+        "CAM_ACTION {} {} {} {} {} {}",
+        data.camera_action_pos[0],
+        data.camera_action_pos[1],
+        data.camera_action_pos[2],
+        data.camera_action_look[0],
+        data.camera_action_look[1],
+        data.camera_action_look[2],
+    );
+    let _ = writeln!(
+        out,
+        "SEAT {} {} {} {}",
+        data.seat_pos[0], data.seat_pos[1], data.seat_pos[2], data.seat_yaw,
+    );
+    let _ = writeln!(
+        out,
+        "CAMPFIRE {} {} {}",
+        data.campfire_pos[0], data.campfire_pos[1], data.campfire_pos[2],
+    );
+    let _ = writeln!(out, "TIME {}", data.time_of_day);
+    let _ = writeln!(out, "PALETTE {}", palette.len());
+    for v in &palette {
+        let _ = writeln!(out, "{}", v.id());
+    }
+    let _ = writeln!(out, "BLOCKS {}", data.blocks.len());
+    for entry in &data.blocks {
+        let pi = pal_map[&entry.v];
+        let _ = writeln!(
+            out,
+            "{} {} {} {pi} {} {}",
+            entry.x, entry.y, entry.z, entry.s as u8, entry.o,
+        );
+    }
+    out
+}
+
+pub(super) fn parse_diorama_dworld(raw: &str) -> Option<MenuDioramaData> {
+    let mut lines = raw.lines();
+    if lines.next()?.trim() != "SCENE_WORLD_V1" {
+        return None;
+    }
+
+    let mut data = MenuDioramaData::default();
+    let mut palette: Vec<Voxel> = Vec::new();
+    let mut blocks: Vec<DioramaBlockEntry> = Vec::new();
+    let mut parsing_blocks = false;
+
+    while let Some(line) = lines.next() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !parsing_blocks {
+            if let Some(rest) = trimmed.strip_prefix("VERSION ") {
+                data.version = rest.parse().ok()?;
+            } else if let Some(rest) = trimmed.strip_prefix("CAM_SPLASH ") {
+                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                if vals.len() == 6 {
+                    data.camera_splash_pos = [vals[0], vals[1], vals[2]];
+                    data.camera_splash_look = [vals[3], vals[4], vals[5]];
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("CAM_ACTION ") {
+                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                if vals.len() == 6 {
+                    data.camera_action_pos = [vals[0], vals[1], vals[2]];
+                    data.camera_action_look = [vals[3], vals[4], vals[5]];
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("SEAT ") {
+                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                if vals.len() == 4 {
+                    data.seat_pos = [vals[0], vals[1], vals[2]];
+                    data.seat_yaw = vals[3];
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("CAMPFIRE ") {
+                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                if vals.len() == 3 {
+                    data.campfire_pos = [vals[0], vals[1], vals[2]];
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("TIME ") {
+                if let Ok(t) = rest.parse::<f32>() {
+                    data.time_of_day = t;
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("PALETTE ") {
+                let count: usize = rest.parse().ok()?;
+                palette.reserve(count);
+                for _ in 0..count {
+                    let id = lines.next()?.trim();
+                    palette.push(Voxel::from_id(id).unwrap_or(Voxel::Air));
+                }
+            } else if let Some(rest) = trimmed.strip_prefix("BLOCKS ") {
+                let count: usize = rest.parse().ok()?;
+                blocks.reserve(count);
+                parsing_blocks = true;
+            }
+        } else {
+            let mut parts = trimmed.split_whitespace();
+            let (Some(xs), Some(ys), Some(zs), Some(ps), Some(ss), Some(os)) = (
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+                parts.next(),
+            ) else {
+                continue;
+            };
+            let (Ok(x), Ok(y), Ok(z), Ok(pi), Ok(sh_u8), Ok(o)) = (
+                xs.parse::<i16>(),
+                ys.parse::<i16>(),
+                zs.parse::<i16>(),
+                ps.parse::<usize>(),
+                ss.parse::<usize>(),
+                os.parse::<u8>(),
+            ) else {
+                continue;
+            };
+            if let Some(&v) = palette.get(pi)
+                && v != Voxel::Air
+            {
+                let s = BlockShape::all()
+                    .get(sh_u8)
+                    .copied()
+                    .unwrap_or(BlockShape::Full);
+                blocks.push(DioramaBlockEntry { x, y, z, v, s, o });
+            }
+        }
+    }
+
+    data.blocks = blocks;
+    Some(data)
+}
+
 pub(super) fn load_or_generate_diorama() -> MenuDioramaData {
     let path = Path::new(DIORAMA_PATH);
     if path.exists()
         && let Ok(raw) = std::fs::read_to_string(path)
-        && let Ok(mut parsed) = serde_json::from_str::<MenuDioramaData>(&raw)
+        && let Some(mut parsed) = parse_diorama_dworld(&raw)
         && parsed.version >= DIORAMA_VERSION
         && !parsed.blocks.is_empty()
     {
-        // Always lock diorama time to 03:40 AM and seat on the right-side bench if migrated from earlier v3
-        parsed.time_of_day = 0.75 + (3.0 + 40.0 / 60.0) / 24.0;
-        if parsed.seat_pos[0] < -1.0 {
-            parsed.seat_pos = [
-                parsed.campfire_pos[0] - 0.2,
-                parsed.campfire_pos[1] - 0.42,
-                parsed.campfire_pos[2] - 3.0,
-            ];
-            parsed.seat_yaw = 0.28;
-        }
+        parsed.time_of_day = DIORAMA_DISPLAY_TIME;
         return parsed;
     }
-    build_default_campfire_diorama()
+    let data = build_default_campfire_diorama();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, serialize_diorama_dworld(&data));
+    data
 }
 
-pub(super) fn save_diorama_from_world(
+pub fn save_diorama_from_world(
     world: &VoxelWorld,
     data: &mut MenuDioramaData,
 ) -> Result<usize, String> {
@@ -297,16 +422,24 @@ pub(super) fn save_diorama_from_world(
                             if v == Voxel::Air {
                                 continue;
                             }
-                            let (s, o) = chunk.get_shape(lx, ly, lz);
+                            let (s, raw_o) = chunk.get_shape(lx, ly, lz);
+                            let o = if v.is_fluid() {
+                                chunk.get_fluid_level(lx, ly, lz)
+                            } else {
+                                raw_o
+                            };
                             let wx = (ox + lx as i32) as i16;
                             let wy = (oy + ly as i32) as i16;
-                            if (wy as i32) < DIORAMA_MIN_Y || (wx as i32) < -45 {
+                            if (wy as i32) < DIORAMA_MIN_Y
+                                || !(-64..=31).contains(&(wx as i32))
+                                || !(-64..=31).contains(&(oz + lz as i32))
+                            {
                                 continue;
                             }
                             let wz = (oz + lz as i32) as i16;
                             if v == Voxel::Campfire {
                                 let d_sq = (wx as f32).powi(2) + (wz as f32).powi(2);
-                                if d_sq < 64.0 {
+                                if d_sq < 400.0 {
                                     found_campfire =
                                         Some([wx as f32 + 0.5, wy as f32 + 0.92, wz as f32 + 0.5]);
                                 }
@@ -335,7 +468,73 @@ pub(super) fn save_diorama_from_world(
     if let Some(parent) = Path::new(DIORAMA_PATH).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let json = serde_json::to_string(data).map_err(|e| e.to_string())?;
-    std::fs::write(DIORAMA_PATH, json).map_err(|e| e.to_string())?;
+    let text = serialize_diorama_dworld(data);
+    std::fs::write(DIORAMA_PATH, text).map_err(|e| e.to_string())?;
     Ok(data.blocks.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_diorama_dworld_round_trip() {
+        let sample = MenuDioramaData {
+            version: DIORAMA_VERSION,
+            camera_splash_pos: [6.6, 22.85, 1.0],
+            camera_splash_look: [-4.0, 22.65, -0.2],
+            camera_action_pos: [5.4, 22.45, 0.8],
+            camera_action_look: [-4.0, 22.45, -0.3],
+            seat_pos: [0.3, 21.5, -2.5],
+            seat_yaw: 0.28,
+            campfire_pos: [0.5, 21.92, 0.5],
+            time_of_day: 0.9027778,
+            blocks: vec![
+                DioramaBlockEntry {
+                    x: 0,
+                    y: 20,
+                    z: 0,
+                    v: Voxel::Grass,
+                    s: BlockShape::Full,
+                    o: 0,
+                },
+                DioramaBlockEntry {
+                    x: 0,
+                    y: 21,
+                    z: 0,
+                    v: Voxel::Campfire,
+                    s: BlockShape::Campfire,
+                    o: 0,
+                },
+                DioramaBlockEntry {
+                    x: -3,
+                    y: 21,
+                    z: 0,
+                    v: Voxel::OakWood,
+                    s: BlockShape::Slab,
+                    o: 0,
+                },
+            ],
+        };
+        let serialized = serialize_diorama_dworld(&sample);
+        assert!(serialized.starts_with("SCENE_WORLD_V1\n"));
+        let parsed = parse_diorama_dworld(&serialized).expect("parse must succeed");
+        assert_eq!(parsed.version, sample.version);
+        assert_eq!(parsed.camera_splash_pos, sample.camera_splash_pos);
+        assert_eq!(parsed.camera_action_look, sample.camera_action_look);
+        assert_eq!(parsed.seat_pos, sample.seat_pos);
+        assert_eq!(parsed.seat_yaw, sample.seat_yaw);
+        assert_eq!(parsed.campfire_pos, sample.campfire_pos);
+        assert_eq!(parsed.blocks, sample.blocks);
+    }
+
+    #[test]
+    fn test_default_diorama_dworld_in_memory() {
+        let data = build_default_campfire_diorama();
+        let text = serialize_diorama_dworld(&data);
+        assert!(!data.blocks.is_empty());
+        assert!(text.starts_with("SCENE_WORLD_V1\n"));
+        let parsed = parse_diorama_dworld(&text).expect("round-trip parse must succeed");
+        assert_eq!(parsed.blocks.len(), data.blocks.len());
+    }
 }

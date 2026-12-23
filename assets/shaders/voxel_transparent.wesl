@@ -516,7 +516,7 @@ fn fragment(
             let normal_sign = sign(orig_normal.y);
             wave_normal = normalize(vec3<f32>(-wave.gradient.x, normal_sign, -wave.gradient.y));
         } else {
-            let flow = 0.05 * cos(vertex_output.world_position.y * 5.0 - time * 6.0 + (vertex_output.world_position.x + vertex_output.world_position.z) * 2.0);
+            let flow = 0.11 * cos(vertex_output.world_position.y * 5.0 - time * 6.0 + (vertex_output.world_position.x + vertex_output.world_position.z) * 2.0);
             wave_normal = normalize(orig_normal + vec3<f32>(0.0, flow, 0.0));
         }
         pbr_input.material.perceptual_roughness = 0.04;
@@ -541,12 +541,22 @@ fn fragment(
     let is_emissive = frame_count < -0.5;
     let actual_frame_count = abs(frame_count);
     if (actual_frame_count > 1.5) {
-        let fps = 2.0;
         let count = max(1, i32(round(actual_frame_count)));
+        var fps = 2.0;
+        var blend_scale = 1.0;
+        if (!is_horizontal && surface_type > 0.5 && surface_type < 1.5) {
+            // Crisp downward waterfall stepping (1.5 blocks/sec across 8 frames)
+            fps = 12.0;
+            blend_scale = 0.0;
+        } else if (!is_horizontal && surface_type > 1.5 && surface_type < 4.5) {
+            // Flowing vertical viscous fluids (lava, acid, spring water, etc.)
+            fps = 6.0;
+            blend_scale = 0.35;
+        }
         let t = max(time, 0.0) * fps;
         let frame_cur = (i32(floor(t)) % count + count) % count;
         let frame_next = (frame_cur + 1) % count;
-        frame_blend = fract(t);
+        frame_blend = fract(t) * blend_scale;
         layer = layer + frame_cur;
         next_layer = i32(round(base_layer)) + frame_next;
     }
@@ -634,7 +644,7 @@ fn fragment(
         let fresnel4 = fresnel * fresnel * fresnel * fresnel;
         var water_alpha = mix(water_alpha_base, 1.0, fresnel4 * 0.65);
 
-        // Organic Animated Shoreline Foam (activates organic_foam_noise)
+        // Organic Animated Shoreline & Waterfall Foam (activates organic_foam_noise)
         var foam: f32 = 0.0;
         if (orig_normal.y > 0.99 && is_front) {
             let foam_threshold = 0.24;
@@ -643,6 +653,14 @@ fn fragment(
             let organic_edge = smoothstep(0.28, 0.82, raw_edge * (0.55 + foam_noise * 0.85));
             foam = organic_edge * 0.72;
             foam *= clamp((fract(vertex_output.world_position.y) - 0.7) * 10.0, 0.0, 1.0);
+        } else if (!is_horizontal && is_front) {
+            // Animated downward waterfall crest streaks + plunge-pool foam near lake surface
+            let horiz_coord = vertex_output.world_position.x + vertex_output.world_position.z;
+            let vert_coord = vertex_output.world_position.y + time * 2.4;
+            let stream_noise = organic_foam_noise(vec2<f32>(horiz_coord * 2.2, vert_coord * 1.35), time);
+            let streak = smoothstep(0.56, 0.82, stream_noise) * 0.24;
+            let plunge = select(0.0, smoothstep(-0.35, 0.05, y_pos_dif) * 0.42, y_pos_dif > -0.35 && y_pos_dif < 0.15);
+            foam = clamp(streak + plunge, 0.0, 0.65);
         }
         let foam_color = vec3<f32>(0.92, 0.96, 1.02);
         water_base = mix(water_base, foam_color, foam);

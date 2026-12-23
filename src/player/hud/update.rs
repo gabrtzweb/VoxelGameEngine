@@ -469,12 +469,14 @@ pub(super) fn update_game_mode_toast(
     loc: Option<Res<Localization>>,
     menu_state: Option<Res<State<MenuState>>>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     mut state: ResMut<GameModeToastState>,
     mut root_q: Query<&mut Visibility, With<GameModeToastRoot>>,
     mut pill_q: Query<(&mut BackgroundColor, &mut BorderColor), With<GameModeToastPill>>,
     mut text_q: Query<(&mut Text, &mut TextColor), With<GameModeToastText>>,
 ) {
-    let is_playing = world_session.as_ref().is_some_and(|s| s.is_active)
+    let is_playing = (world_session.as_ref().is_some_and(|s| s.is_active)
+        || diorama.as_ref().is_some_and(|d| d.editing))
         && menu_state
             .as_ref()
             .is_some_and(|s| *s.get() == MenuState::None);

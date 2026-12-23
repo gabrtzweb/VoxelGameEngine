@@ -13,6 +13,7 @@ pub use micro_biomes::{
 use bevy::prelude::*;
 
 use super::{
+    adventure::AdventureWorldMap,
     biome::{BiomeType, ClimateSample},
     laboratory_map::LaboratoryWorldMap,
     strata::StrataGenerator,
@@ -82,6 +83,10 @@ pub struct TerrainGenerator {
     #[reflect(ignore)]
     pub laboratory_map: std::sync::Arc<LaboratoryWorldMap>,
 
+    // When Some, generates the curated 3-continent Adventure World instead of Laboratory
+    #[reflect(ignore)]
+    pub adventure_map: Option<std::sync::Arc<AdventureWorldMap>>,
+
     // When true, generates a flat superflat showcase world with every block arranged in a grid
     pub block_lab_mode: bool,
 
@@ -101,6 +106,8 @@ impl Default for TerrainGenerator {
 
             laboratory_map: std::sync::Arc::new(LaboratoryWorldMap::new()),
 
+            adventure_map: None,
+
             block_lab_mode: false,
 
             version: 0,
@@ -110,4 +117,128 @@ impl Default for TerrainGenerator {
 
 pub(super) fn column_index(x: usize, z: usize) -> usize {
     x + z * CHUNK_SIZE
+}
+
+impl TerrainGenerator {
+    #[inline]
+    pub fn is_adventure_mode(&self) -> bool {
+        !self.block_lab_mode && self.adventure_map.is_some()
+    }
+
+    #[inline]
+    pub fn active_half_extents(&self) -> (f32, f32) {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.half_extents()
+        } else {
+            self.laboratory_map.half_extents()
+        }
+    }
+
+    #[inline]
+    pub fn active_world_dimensions(&self) -> (f32, f32) {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.world_dimensions()
+        } else {
+            self.laboratory_map.world_dimensions()
+        }
+    }
+
+    #[inline]
+    pub fn active_fingerprint(&self) -> u64 {
+        if self.block_lab_mode {
+            self.laboratory_map.fingerprint() ^ 0xB10C_41AB_0000_0001
+        } else if let Some(ref adv) = self.adventure_map {
+            adv.fingerprint()
+        } else {
+            self.laboratory_map.fingerprint()
+        }
+    }
+
+    pub fn active_spawn_world_xz(&self) -> (i32, i32) {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.spawn_world_xz()
+        } else {
+            self.laboratory_map.spawn_world_xz()
+        }
+    }
+
+    #[inline]
+    pub fn active_sample_biome(&self, wx: i32, wz: i32) -> BiomeType {
+        if self.block_lab_mode {
+            BiomeType::Grasslands
+        } else if let Some(ref adv) = self.adventure_map {
+            adv.sample_biome(wx, wz)
+        } else {
+            self.laboratory_map.sample_biome(wx, wz)
+        }
+    }
+
+    pub fn active_sample_column_data(
+        &self,
+        wx: i32,
+        wz: i32,
+    ) -> (f32, BiomeType, bool, ClimateSample) {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.sample_column_data(wx, wz, self.seed)
+        } else {
+            self.laboratory_map.sample_column_data(wx, wz, self.seed)
+        }
+    }
+
+    pub fn active_sample_column_all(
+        &self,
+        wx: i32,
+        wz: i32,
+    ) -> (
+        (f32, BiomeType, bool, ClimateSample),
+        Option<(i32, bool, bool)>,
+        Option<(bool, bool, f32)>,
+    ) {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.sample_column_all(wx, wz, self.seed)
+        } else {
+            self.laboratory_map.sample_column_all(wx, wz, self.seed)
+        }
+    }
+
+    pub fn active_sample_water_kind(&self, wx: i32, wz: i32) -> Option<(i32, bool, bool)> {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.sample_water_kind(wx, wz, self.seed)
+        } else {
+            self.laboratory_map.sample_water_kind(wx, wz, self.seed)
+        }
+    }
+
+    pub fn active_sample_inland_bank(&self, wx: i32, wz: i32) -> Option<(bool, bool, f32)> {
+        if let Some(ref adv) = self.adventure_map
+            && !self.block_lab_mode
+        {
+            adv.sample_inland_bank(wx, wz)
+        } else {
+            self.laboratory_map.sample_inland_bank(wx, wz)
+        }
+    }
+
+    pub fn active_region_label(&self, wx: i32, wz: i32) -> Option<(&'static str, &'static str)> {
+        if !self.block_lab_mode
+            && let Some(ref adv) = self.adventure_map
+        {
+            let (region, continent) = adv.sample_region_and_continent(wx, wz);
+            Some((continent.name(), region))
+        } else {
+            None
+        }
+    }
 }

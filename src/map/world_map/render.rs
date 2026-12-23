@@ -112,17 +112,13 @@ pub(super) fn sync_world_map_terrain(
     } else {
         [1.0, 1.0, 1.0]
     };
-    let lab_map = terrain_generator.as_deref().map(|g| &g.laboratory_map);
-    let lab_bounds = lab_map.map(|l| l.half_extents());
+    let lab_bounds = terrain_generator
+        .as_deref()
+        .map(|g| g.active_half_extents());
     let preload_spec: Option<(u64, f32, f32)> = if preload_enabled {
         terrain_generator.as_deref().map(|g| {
-            let (ww, wh) = g.laboratory_map.world_dimensions();
-            let fp = g.laboratory_map.fingerprint()
-                ^ if g.block_lab_mode {
-                    0xB10C_41AB_0000_0001
-                } else {
-                    0
-                };
+            let (ww, wh) = g.active_world_dimensions();
+            let fp = g.active_fingerprint();
             (fp, ww, wh)
         })
     } else {
@@ -580,10 +576,18 @@ pub(super) fn update_world_map_ui(
                                 if g.block_lab_mode {
                                     "\nDisplay World".to_string()
                                 } else {
-                                    let biome = g
-                                        .laboratory_map
-                                        .sample_biome(cursor_world_x, cursor_world_z);
-                                    format!("\n{}", tr(biome.translation_key(), biome.name()))
+                                    let biome =
+                                        g.active_sample_biome(cursor_world_x, cursor_world_z);
+                                    if let Some((cont, region)) =
+                                        g.active_region_label(cursor_world_x, cursor_world_z)
+                                    {
+                                        format!(
+                                            "\n{cont}  •  {region}\n{}",
+                                            tr(biome.translation_key(), biome.name())
+                                        )
+                                    } else {
+                                        format!("\n{}", tr(biome.translation_key(), biome.name()))
+                                    }
                                 }
                             })
                             .unwrap_or_default();
@@ -663,7 +667,6 @@ pub(super) fn build_procedural_overlay_grid(
     gw: usize,
     gh: usize,
 ) -> Vec<[u8; 3]> {
-    let lab = &generator.laboratory_map;
     let total = gw * gh;
     if generator.block_lab_mode {
         return vec![[242u8, 238, 222]; total];
@@ -680,7 +683,7 @@ pub(super) fn build_procedural_overlay_grid(
             let wx = (center.x + (px - half_w) / zoom_x)
                 .clamp(-2_000_000.0, 2_000_000.0)
                 .floor() as i32;
-            rgb_out[gy * gw + gx] = lab.sample_biome(wx, wz).legend_rgb();
+            rgb_out[gy * gw + gx] = generator.active_sample_biome(wx, wz).legend_rgb();
         }
     }
     rgb_out

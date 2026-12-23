@@ -91,14 +91,38 @@ fn test_locale_keys_and_placeholders_match() {
 #[test]
 fn test_fallback_and_block_translation() {
     let mut loc = Localization::new(Locale::PtBr);
-    // Block translations cleared: falls back to raw block id
-    let water_label = loc.t_block(Voxel::LiquidWater);
-    assert_eq!(water_label, "liquid_water");
+    assert_eq!(loc.t_block(Voxel::LiquidWater), "Água");
+    assert_eq!(loc.t_block(Voxel::VegeMossHangingTip), "Musgo Pendente");
+    assert_eq!(loc.t_block(Voxel::VegeMossHangingBody), "Musgo Pendente");
+    assert_eq!(loc.t_block(Voxel::Air), "air");
 
     // Switch to English
     loc.set_locale(Locale::EnUs);
-    let water_label_en = loc.t_block(Voxel::LiquidWater);
-    assert_eq!(water_label_en, "liquid_water");
+    assert_eq!(loc.t_block(Voxel::LiquidWater), "Water");
+    assert_eq!(loc.t_block(Voxel::VegeMossHangingTip), "Hanging Moss");
+    assert_eq!(loc.t_block(Voxel::VegeMossHangingBody), "Hanging Moss");
+    assert_eq!(loc.t_block(Voxel::Air), "air");
+
+    // Every non-item block must be translated in both EN and PT with no component/stage suffix leaks
+    let item_prefixes = ["craft_", "drop_", "equip_", "food_", "item_", "tool_"];
+    let bad_suffixes = [" Tip", " Body", " Stage0", " Stage1", " Stage2", " Stage3", " Stage 1", " Stage 2", " Stage 3", " (Off)", " Plant", " Attached", " Supporting"];
+    for locale in [Locale::EnUs, Locale::PtBr] {
+        loc.set_locale(locale);
+        for voxel in Voxel::ALL {
+            let id = voxel.id();
+            if id == "air" || id == "occupied" || item_prefixes.iter().any(|p| id.starts_with(p)) {
+                continue;
+            }
+            let label = loc.t_block(voxel);
+            assert_ne!(label, id, "Missing block translation for {id} in {locale:?}");
+            for suffix in bad_suffixes {
+                assert!(
+                    !label.ends_with(suffix),
+                    "Component/stage suffix '{suffix}' leaked into {locale:?} label '{label}' for {id}"
+                );
+            }
+        }
+    }
 
     // Key fallback to key itself if not found
     assert_eq!(loc.t("non.existent.key"), "non.existent.key");

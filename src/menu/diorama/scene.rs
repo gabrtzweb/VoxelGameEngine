@@ -1,287 +1,410 @@
 use super::*;
-use std::sync::Arc;
 
 use bevy::prelude::*;
 
 use crate::{
     environment::EnvironmentState,
-    generation::{BiomeType, LaboratoryWorldMap, TerrainGenerator},
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
     simulation::{VoxelLightRegistry, lighting::LightState},
-    world::{BlockShape, CHUNK_SIZE, Chunk, Voxel, VoxelWorld, WorldSession},
+    world::{BlockShape, Chunk, Voxel, VoxelWorld, WorldSession},
 };
 
 use super::super::MenuState;
 
-/// Generates a lush, dense **Verdant Woods** forest diorama directly from the real
-/// `TerrainGenerator` + `LaboratoryWorldMap` biome generator (towering multi-species trees,
-/// giant mushrooms, wildflowers, ferns, mossy terrain, and procedural grass blades),
-/// then carves a cozy central campfire clearing with a lit campfire and oak log slab bench.
+/// Generates a square `96×96` (`x, z ∈ -64..=31`) **Verdant Woods** panorama diorama with ZERO trees:
+/// - Level foreground campfire clearing (`y = 20`) with Campfire, oak benches, A-frame tent,
+///   lantern post, barrels & crates
+/// - Flowing creek opening into a moonlit lake on the left (`+Z`) with lily pads & seagrass
+/// - 2-tier background relief: rocky mossy Tier 1 ruins terrace (`x ∈ -10..-25`) + tall rolling
+///   Tier 2 ridge (`x ∈ -27..-62`) with a central saddle framing the Full Moon
+/// - Natural Verdant Woods ground patches (`Grass`, `Moss`, `LoamCoarse`, `LoamDirt`, `Mulch`,
+///   `PathDirty`, pebbles, grass tufts, ferns) and 4-sided `NullBlockPrototypeBlack` + `OakLeaves` walls.
 pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
-    let lab = Arc::new(LaboratoryWorldMap::new());
-    let terrain_gen = TerrainGenerator {
-        laboratory_map: lab.clone(),
-        ..Default::default()
+    use crate::core::noise::{fractal_noise_2d, hash_2d};
+    use std::collections::HashMap;
+
+    let min_x = -64i32;
+    let max_x = 31i32;
+    let min_z = -64i32;
+    let max_z = 31i32;
+    let w = (max_x - min_x + 1) as usize;
+    let h = (max_z - min_z + 1) as usize;
+    let water_y = 19i32;
+    let camp_y = 20i32;
+
+    let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
+        let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
     };
 
-    // Locate a pure Verdant Woods chunk inside LaboratoryWorldMap (Slice 1, Ring 1)
-    let mut base_cx = 4i32;
-    let mut base_cz = 14i32;
-    'search: for r_step in [240.0f32, 215.0, 270.0, 300.0] {
-        for a_deg in (45..135).step_by(5) {
-            let rad = (a_deg as f32).to_radians();
-            let wx = (r_step * rad.cos()).round() as i32;
-            let wz = (r_step * rad.sin()).round() as i32;
-            let all_verdant = [
-                (wx, wz),
-                (wx + 32, wz),
-                (wx - 32, wz),
-                (wx, wz + 32),
-                (wx, wz - 32),
-            ]
-            .iter()
-            .all(|&(x, z)| lab.sample_biome(x, z) == BiomeType::VerdantWoods);
-            if all_verdant {
-                base_cx = wx.div_euclid(CHUNK_SIZE as i32);
-                base_cz = wz.div_euclid(CHUNK_SIZE as i32);
-                break 'search;
-            }
-        }
-    }
+    let mut heights = vec![camp_y; w * h];
+    let mut is_water_col = vec![false; w * h];
 
-    let mut temp_world = VoxelWorld::default();
-    for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
-        for cz in DIORAMA_MIN_CZ..=DIORAMA_MAX_CZ {
-            for cx in DIORAMA_MIN_CX..=DIORAMA_MAX_CX {
-                let src_cc = IVec3::new(base_cx + cx, cy, base_cz + cz);
-                let chunk = terrain_gen.generate_chunk(src_cc);
-                temp_world.insert_chunk(IVec3::new(cx, cy, cz), chunk);
-            }
-        }
-    }
+    // 1. Compute terrain heightfield & creek/lake carving
+    for z in min_z..=max_z {
+        for x in min_x..=max_x {
+            let fx = x as f32;
+            let fz = z as f32;
+            let n1 = fractal_noise_2d(fx, fz, 0.04, 3, 0.5, 42_137);
+            let n2 = fractal_noise_2d(fx, fz, 0.11, 2, 0.5, 77_311);
 
-    let center_wx = base_cx * CHUNK_SIZE as i32;
-    let center_wz = base_cz * CHUNK_SIZE as i32;
-    let center_h = terrain_gen
-        .sample_column(center_wx, center_wz)
-        .terrain_height
-        .clamp(14, 28);
+            // Base gently rolling foreground
+            let mut y = camp_y as f32 + n1 * 1.6 + n2 * 0.6;
 
-    // Gently carve a cozy small forest glade around (0, center_h, 0) while preserving
-    // all towering Verdant Woods trees, mushrooms, and dense canopy immediately around it.
-    let max_y = (DIORAMA_MAX_CY + 1) * CHUNK_SIZE as i32 - 1;
-    for dz in -5..=5i32 {
-        for dx in -5..=5i32 {
-            let dist = (dx as f32).hypot(dz as f32);
-            if dist <= 4.4 {
-                // Clear trunks, bushes, and low obstacles inside the campfire glade
-                for y in (center_h + 1)..=max_y {
-                    temp_world.set_voxel(IVec3::new(dx, y, dz), Voxel::Air);
-                }
-            }
-            if dist <= 3.7 {
-                // Smooth grassy clearing floor (sprouts dense procedural grass blades!)
-                for y in (center_h - 3)..center_h {
-                    temp_world.set_voxel(IVec3::new(dx, y, dz), Voxel::LoamDirt);
-                }
-                temp_world.set_voxel(IVec3::new(dx, center_h, dz), Voxel::Grass);
-            }
-        }
-    }
+            // Tier 1: Midground ruins terrace escarpment rising steeply around x = -10..-14
+            let tier1 = smoothstep(-9.0, -14.0, fx);
+            y += tier1 * 5.2;
 
-    // Central lit Campfire at (0, center_h + 1, 0)
-    let cf_pos = IVec3::new(0, center_h + 1, 0);
-    temp_world.set_voxel(cf_pos, Voxel::Campfire);
-    temp_world.set_shape(cf_pos, BlockShape::Campfire, 0);
+            // Tier 2: Tall rolling mountain/hill ridge behind the ruins (x = -26..-60)
+            let tier2 = smoothstep(-24.0, -40.0, fx);
+            let saddle = smoothstep(5.0, 26.0, fz.abs()); // Lower central saddle framing the Full Moon
+            y += tier2 * (7.5 + saddle * 6.5) + tier2 * n1 * 3.0;
 
-    // Two cozy Oak Bark (OakWood) Slab Benches around the fire (facing West):
-    // 1. Right-side bench (North, z = -3, x = -1..=1)
-    for bx in -1..=1i32 {
-        let bp = IVec3::new(bx, center_h + 1, -3);
-        temp_world.set_voxel(bp, Voxel::OakWood);
-        temp_world.set_shape(bp, BlockShape::Slab, 0);
-    }
-    // 2. Across-the-fire bench (West, x = -3, z = -1..=1) where the hero sits facing the fire & camera
-    for bz in -1..=1i32 {
-        let bp = IVec3::new(-3, center_h + 1, bz);
-        temp_world.set_voxel(bp, Voxel::OakWood);
-        temp_world.set_shape(bp, BlockShape::Slab, 0);
-    }
+            // Slight natural rise along far North (-Z) flank so camp feels nestled in a valley
+            let north_rise = smoothstep(-16.0, -44.0, fz) * 4.5 * (1.0 - tier2 * 0.5);
+            y += north_rise;
 
-    // Cozy mossy water puddle on the left foreground (South, +Z) reflecting fire & moonlight
-    for (px, pz) in [(1, 3), (2, 3), (2, 4), (3, 4), (1, 4), (2, 5), (3, 5)] {
-        temp_world.set_voxel(IVec3::new(px, center_h - 1, pz), Voxel::LoamDirt);
-        temp_world.set_voxel(IVec3::new(px, center_h, pz), Voxel::LiquidWater);
-        temp_world.set_voxel(IVec3::new(px, center_h + 1, pz), Voxel::Air);
-    }
-
-    // Densify BOTH the far Western horizon (-70..-22) AND the left/right flanking corners
-    // (-68..-6 on |z| >= 11) so no bare skybox gaps appear at ground level anywhere in frame.
-    for iz in (-42..=42i32).step_by(5) {
-        for ix in (-70..=-6i32).step_by(6) {
-            // Leave the central clearing & immediate foreground view cone completely untouched
-            if ix > -22 && iz.abs() < 11 {
-                continue;
-            }
-            // Deterministic jitter
-            let hash = ((ix.wrapping_mul(73856093) ^ iz.wrapping_mul(19349663)) as u32) % 97;
-            let tx = ix + (hash % 5) as i32 - 2;
-            let tz = iz + ((hash / 5) % 5) as i32 - 2;
-            // Find ground surface at (tx, tz)
-            let mut surf_y = None;
-            for y in (12..=36i32).rev() {
-                let v = temp_world
-                    .get_voxel(IVec3::new(tx, y, tz))
-                    .unwrap_or(Voxel::Air);
-                if v.has_grass_turf() || v == Voxel::LoamDirt {
-                    surf_y = Some(y);
-                    break;
-                }
-            }
-            let Some(ty) = surf_y else { continue };
-            // Skip if a trunk/tree is already here
-            if temp_world
-                .get_voxel(IVec3::new(tx, ty + 2, tz))
-                .unwrap_or(Voxel::Air)
-                != Voxel::Air
-            {
-                continue;
-            }
-            let is_pine = !hash.is_multiple_of(3);
-            let trunk_h = 7 + (hash % 5) as i32;
-            let (log, leaves) = if is_pine {
-                (Voxel::PineLog, Voxel::PineLeaves)
+            // Flatten central camp clearing (x in -7..10, z in -13..4) smoothly around y = 20
+            let dx_c = if fx < -6.0 {
+                -6.0 - fx
+            } else if fx > 9.0 {
+                fx - 9.0
             } else {
-                (Voxel::OakLog, Voxel::OakLeaves)
+                0.0
             };
-            for dy in 1..=trunk_h {
-                temp_world.set_voxel(IVec3::new(tx, ty + dy, tz), log);
+            let dz_c = if fz < -12.0 {
+                -12.0 - fz
+            } else if fz > 3.0 {
+                fz - 3.0
+            } else {
+                0.0
+            };
+            let camp_dist = dx_c.hypot(dz_c);
+            let camp_blend = 1.0 - smoothstep(0.0, 4.5, camp_dist);
+            y = y + (camp_y as f32 - y) * camp_blend;
+
+            // Flatten ruins terrace pockets slightly around Tier 1 (x in -15..-24, z in -16..10)
+            if (-25.0..=-14.0).contains(&fx) && (-16.0..=10.0).contains(&fz) {
+                let ruin_flat = 1.0 - smoothstep(3.0, 7.0, ((fx + 19.0) * 0.9).abs());
+                y = y + (25.0 - y) * (ruin_flat * 0.65);
             }
-            let top = ty + trunk_h;
-            for ly in (top - 4)..=(top + 2) {
-                let rad: i32 = if ly >= top + 2 {
-                    0
-                } else if ly >= top {
-                    1
-                } else if ly >= top - 2 {
-                    2
+
+            // Creek & Moonlit Lake on the left (South, +Z) side of camp
+            let creek_center_z = 7.5 + (fx * 0.14).sin() * 1.4;
+            let creek_half_w = 2.4 + n2 * 0.6;
+            let in_creek = (-22.0..=12.0).contains(&fx) && (fz - creek_center_z).abs() < creek_half_w;
+            let lake_d = ((fx + 8.0) / 21.0).powi(2) + ((fz - 17.5) / 8.8).powi(2);
+            let in_lake = lake_d < 1.0 + n1 * 0.16;
+
+            let idx = (z - min_z) as usize * w + (x - min_x) as usize;
+            if in_lake || in_creek {
+                let bed_depth = if in_lake {
+                    ((1.0 - lake_d).clamp(0.0, 1.0) * 2.4 + 0.8) as i32
                 } else {
-                    3
+                    1 + ((1.0 - (fz - creek_center_z).abs() / creek_half_w).clamp(0.0, 1.0) * 1.2)
+                        as i32
                 };
-                for dz in -rad..=rad {
-                    for dx in -rad..=rad {
-                        if dx.abs() + dz.abs() <= rad + 1 && (dx != 0 || dz != 0 || ly > top) {
-                            let lp = IVec3::new(tx + dx, ly, tz + dz);
-                            if temp_world.get_voxel(lp).unwrap_or(Voxel::Air) == Voxel::Air {
-                                temp_world.set_voxel(lp, leaves);
-                            }
-                        }
+                heights[idx] = (water_y - bed_depth).max(15);
+                is_water_col[idx] = true;
+            } else {
+                heights[idx] = y.round().clamp(16.0, 40.0) as i32;
+            }
+        }
+    }
+
+    let mut map: HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)> =
+        HashMap::with_capacity(64_000);
+    let mut set_b = |x: i32, y: i32, z: i32, v: Voxel, s: BlockShape, o: u8| {
+        if (min_x..=max_x).contains(&x) && (min_z..=max_z).contains(&z) && (12..=62).contains(&y) {
+            map.insert((x, y, z), (v, s, o));
+        }
+    };
+
+    // 2. Build 4-layer ground stack + natural Verdant Woods ground patches + cliff rock faces
+    for z in min_z..=max_z {
+        for x in min_x..=max_x {
+            let idx = (z - min_z) as usize * w + (x - min_x) as usize;
+            let sy = heights[idx];
+            let wet = is_water_col[idx];
+            let h = hash_2d(x, z, 0xD10A_7711);
+            let patch_n = fractal_noise_2d(x as f32, z as f32, 0.11, 2, 0.5, 91_237);
+            let moss_n = fractal_noise_2d(x as f32, z as f32, 0.09, 2, 0.5, 33_445);
+
+            // Detect steep slope to expose dirt/cobble cliff face instead of solid grass walls
+            let mut min_nb = sy;
+            for (nx, nz) in [(x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)] {
+                if (min_x..=max_x).contains(&nx) && (min_z..=max_z).contains(&nz) {
+                    let ni = (nz - min_z) as usize * w + (nx - min_x) as usize;
+                    min_nb = min_nb.min(heights[ni]);
+                }
+            }
+            let drop = sy - min_nb;
+
+            let surf_v = if wet {
+                match h % 4 {
+                    0 => Voxel::GravelSandy,
+                    1 => Voxel::SandCommon,
+                    _ => Voxel::LoamDirt,
+                }
+            } else if (-3..=4).contains(&x) && (-10..=-4).contains(&z) && (h % 3 == 0) {
+                Voxel::PathDirty
+            } else if drop >= 2 {
+                if h % 3 == 0 {
+                    Voxel::CobbledAndesite
+                } else if h % 5 == 0 {
+                    Voxel::CobbledLimestone
+                } else {
+                    Voxel::LoamCoarse
+                }
+            } else if moss_n > 0.34 {
+                Voxel::Moss
+            } else if patch_n > 0.38 {
+                if h % 2 == 0 {
+                    Voxel::LoamCoarse
+                } else {
+                    Voxel::Mulch
+                }
+            } else if patch_n < -0.45 && (x < -8 || z > 3) {
+                Voxel::LoamDirt
+            } else {
+                Voxel::Grass
+            };
+
+            let fill_bottom = (sy - 3).min(min_nb - 1).max(12);
+            for y in fill_bottom..sy {
+                let v = if y == fill_bottom {
+                    Voxel::NullBlockPrototypeBlack
+                } else if y == sy - 2 && drop < 2 {
+                    Voxel::Granite
+                } else if y == sy - 1 {
+                    if drop >= 2 && h % 2 == 0 {
+                        Voxel::CobbledAndesite
+                    } else {
+                        Voxel::LoamDirt
+                    }
+                } else {
+                    Voxel::LoamDirt
+                };
+                set_b(x, y, z, v, BlockShape::Full, 0);
+            }
+            set_b(x, sy, z, surf_v, BlockShape::Full, 0);
+
+            if wet {
+                for wy in (sy + 1)..=water_y {
+                    set_b(x, wy, z, Voxel::LiquidWater, BlockShape::Full, 0);
+                }
+                // Sparse underwater seagrass & floating lily pads
+                if sy <= water_y - 2 && (h % 19 == 0) {
+                    set_b(x, sy + 1, z, Voxel::Seagrass, BlockShape::CrossBillboard, 0);
+                }
+                if (-22..=8).contains(&x) && (12..=22).contains(&z) && (h % 29 == 0) {
+                    set_b(x, water_y + 1, z, Voxel::LilyPad, BlockShape::FlatPad, 0);
+                }
+            } else {
+                // Shoreline cobble stones & scattered flora/pebbles (clear of camp benches/tent/camera)
+                let near_camp = (-4..=4).contains(&x) && (-12..=4).contains(&z);
+                let in_cam_line = (1..=10).contains(&x) && (-2..=4).contains(&z);
+                let is_border = x <= min_x + 2 || x >= max_x - 2 || z <= min_z + 2 || z >= max_z - 2;
+                if !near_camp && !in_cam_line && !is_border && drop <= 1 {
+                    if sy == water_y && (h % 9 == 0) {
+                        set_b(x, sy, z, Voxel::CobbledLimestone, BlockShape::Full, 0);
+                    } else if surf_v == Voxel::Grass && (h % 17 == 0) {
+                        set_b(x, sy + 1, z, Voxel::VegeWildgrass, BlockShape::CrossBillboard, 0);
+                    } else if surf_v == Voxel::Grass && (h % 31 == 0) {
+                        set_b(x, sy + 1, z, Voxel::VegeFern, BlockShape::CrossBillboard, 0);
+                    } else if (surf_v == Voxel::Moss || moss_n > 0.28) && (h % 14 == 0) {
+                        set_b(x, sy + 1, z, Voxel::MossCarpet, BlockShape::Carpet, 0);
+                    } else if h % 27 == 0 {
+                        let pv = if h % 2 == 0 {
+                            Voxel::AndesitePebble
+                        } else {
+                            Voxel::LimestonePebble
+                        };
+                        set_b(
+                            x,
+                            sy + 1,
+                            z,
+                            pv,
+                            BlockShape::Pebble,
+                            ((h % 4) as u8) | (((h >> 4) % 3) as u8) << 2,
+                        );
                     }
                 }
             }
         }
     }
 
-    // 3-sided perimeter backdrop wall (West x=-45/-44, North z=-48/-47, South z=47/46, East x=15/14):
-    // Outer 1-block Basalt light-blocker + inner 1-block PineLeaves hedge (~9 blocks tall above terrain)
-    // so zero bare skybox ever leaks between tree trunks!
-    let mut build_border_col = |bx: i32, bz: i32, lx: i32, lz: i32| {
-        let mut surf_y = center_h;
-        for y in (10..=38i32).rev() {
-            let v = temp_world
-                .get_voxel(IVec3::new(lx, y, lz))
-                .unwrap_or(Voxel::Air);
-            if v.is_solid_opaque()
-                && !matches!(
-                    v,
-                    Voxel::OakLog
-                        | Voxel::PineLog
-                        | Voxel::BirchLog
-                        | Voxel::OakLeaves
-                        | Voxel::PineLeaves
-                        | Voxel::BirchLeaves
-                )
-            {
-                surf_y = y;
+    // 3. Weathered stone ruins on Tier 1 terrace (x in -14..-24, z in -16..10)
+    let ruin_y = |rx: i32, rz: i32| -> i32 {
+        heights[(rz - min_z) as usize * w + (rx - min_x) as usize]
+    };
+    let brick_var = |x: i32, y: i32, z: i32| -> Voxel {
+        let h = hash_2d(x + y * 13, z - y * 7, 0x7011_4412);
+        match h % 4 {
+            0 => Voxel::AndesiteBricks,
+            1 => Voxel::CobbledAndesite,
+            _ => Voxel::LimestoneBricks,
+        }
+    };
+
+    // 3a. Left Ruined Archway (x = -16, z = 2..=6)
+    let la_base = ruin_y(-16, 4).max(24);
+    for pz in [2, 6] {
+        for py in 0..=4 {
+            set_b(-16, la_base + py, pz, brick_var(-16, py, pz), BlockShape::Full, 0);
+        }
+    }
+    set_b(-16, la_base + 3, 3, Voxel::LimestoneBricks, BlockShape::Stair, 7);
+    set_b(-16, la_base + 3, 5, Voxel::LimestoneBricks, BlockShape::Stair, 6);
+    for pz in 2..=6 {
+        set_b(-16, la_base + 4, pz, brick_var(-16, 4, pz), BlockShape::Full, 0);
+    }
+    set_b(-16, la_base + 5, 3, Voxel::LimestoneBricks, BlockShape::Slab, 0);
+    set_b(-16, la_base + 5, 4, Voxel::AndesiteBricks, BlockShape::Full, 0);
+    set_b(-16, la_base + 5, 5, Voxel::LimestoneBricks, BlockShape::Slab, 0);
+    // Hanging vines facing +X toward the camera
+    for (vy, vz) in [(4, 2), (3, 2), (4, 6), (3, 6), (2, 6)] {
+        set_b(-15, la_base + vy, vz, Voxel::VegeVines, BlockShape::WallDecal, 4);
+    }
+    // Crumbling wing stones
+    set_b(-16, la_base + 1, 7, Voxel::CobbledLimestone, BlockShape::Full, 0);
+    set_b(-16, la_base + 2, 7, Voxel::CobbledAndesite, BlockShape::Slab, 0);
+    set_b(-16, la_base + 1, 1, Voxel::CobbledLimestone, BlockShape::Full, 0);
+    set_b(-16, la_base + 2, 1, Voxel::MossCarpet, BlockShape::Carpet, 0);
+
+    // 3b. Central Standing Broken Column (x = -23, z = -1)
+    let cc_base = ruin_y(-23, -1).max(25);
+    for py in 0..=4 {
+        set_b(-23, cc_base + py, -1, Voxel::LimestoneBricks, BlockShape::Column, 0);
+    }
+    set_b(-23, cc_base + 5, -1, Voxel::AndesiteBricks, BlockShape::Slab, 0);
+    set_b(-22, cc_base + 4, -1, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+    set_b(-22, cc_base + 3, -1, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+
+    // 3c. Right Standing Pillar + Ruined Arch Wall (x = -16, z = -6..-13)
+    let rp_base = ruin_y(-16, -6).max(24);
+    for py in 0..=5 {
+        set_b(-16, rp_base + py, -6, Voxel::LimestoneBricks, BlockShape::Column, 0);
+    }
+    set_b(-16, rp_base + 6, -6, Voxel::AndesiteBricks, BlockShape::Slab, 0);
+    let rw_base = ruin_y(-17, -10).max(24);
+    for pz in [-9, -13] {
+        for py in 0..=3 {
+            set_b(-17, rw_base + py, pz, brick_var(-17, py, pz), BlockShape::Full, 0);
+        }
+    }
+    set_b(-17, rw_base + 3, -10, Voxel::LimestoneBricks, BlockShape::Stair, 7);
+    set_b(-17, rw_base + 3, -12, Voxel::LimestoneBricks, BlockShape::Stair, 6);
+    set_b(-17, rw_base + 4, -10, Voxel::LimestoneBricks, BlockShape::Full, 0);
+    set_b(-17, rw_base + 4, -11, Voxel::AndesiteBricks, BlockShape::Full, 0);
+    set_b(-17, rw_base + 4, -12, Voxel::LimestoneBricks, BlockShape::Slab, 0);
+    set_b(-16, rw_base + 4, -10, Voxel::VegeVines, BlockShape::WallDecal, 4);
+    set_b(-16, rw_base + 3, -10, Voxel::VegeVines, BlockShape::WallDecal, 4);
+    set_b(-16, rw_base + 3, -12, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+
+    // Hanging cliff vines along Tier 1 escarpment face (x = -10..-13)
+    for vz in (-12..=5).step_by(3) {
+        for vx in (-14..=-9).rev() {
+            let cy = ruin_y(vx, vz);
+            let nb_y = ruin_y(vx + 1, vz);
+            if cy - nb_y >= 2 {
+                set_b(vx + 1, cy, vz, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+                set_b(vx + 1, cy - 1, vz, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
                 break;
             }
         }
-        let h_var = ((bx.wrapping_mul(31) ^ bz.wrapping_mul(17)) & 3) % 3;
-        let top_y = (surf_y + 8 + h_var).min(62);
-        for y in surf_y..=top_y {
-            temp_world.set_voxel(IVec3::new(bx, y, bz), Voxel::Basalt);
-            if temp_world
-                .get_voxel(IVec3::new(lx, y, lz))
-                .unwrap_or(Voxel::Air)
-                == Voxel::Air
-            {
-                temp_world.set_voxel(IVec3::new(lx, y, lz), Voxel::PineLeaves);
-            }
-        }
-    };
-    // West border (x = -45 Basalt, x = -44 PineLeaves)
-    for z in -48..=47i32 {
-        build_border_col(-45, z, -44, z);
-    }
-    // North border (z = -48 Basalt, z = -47 PineLeaves)
-    for x in -44..=15i32 {
-        build_border_col(x, -48, x, -47);
-    }
-    // South border (z = 47 Basalt, z = 46 PineLeaves)
-    for x in -44..=15i32 {
-        build_border_col(x, 47, x, 46);
-    }
-    // East border (x = 15 Basalt, x = 14 PineLeaves) so turning the camera in Create Character has full 360° depth
-    for z in -47..=46i32 {
-        build_border_col(15, z, 14, z);
     }
 
-    // Collect all non-Air voxels from the 6x4x6 Verdant Woods forest chunks
-    let mut blocks = Vec::with_capacity(96_000);
-    for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
-        for cz in DIORAMA_MIN_CZ..=DIORAMA_MAX_CZ {
-            for cx in DIORAMA_MIN_CX..=DIORAMA_MAX_CX {
-                let cc = IVec3::new(cx, cy, cz);
-                let Some(chunk) = temp_world.get_chunk(cc) else {
-                    continue;
-                };
-                let ox = cx * CHUNK_SIZE as i32;
-                let oy = cy * CHUNK_SIZE as i32;
-                let oz = cz * CHUNK_SIZE as i32;
-                for ly in 0..CHUNK_SIZE {
-                    for lz in 0..CHUNK_SIZE {
-                        for lx in 0..CHUNK_SIZE {
-                            let v = chunk.get(lx, ly, lz);
-                            if v == Voxel::Air {
-                                continue;
-                            }
-                            let (s, o) = chunk.get_shape(lx, ly, lz);
-                            blocks.push(DioramaBlockEntry {
-                                x: (ox + lx as i32) as i16,
-                                y: (oy + ly as i32) as i16,
-                                z: (oz + lz as i32) as i16,
-                                v,
-                                s,
-                                o,
-                            });
-                        }
-                    }
-                }
+    // 4. Camp Clearing: Campfire + Benches + A-Frame Tent + Lantern Post + Barrels & Crates
+    // Campfire at (0, 21, 1)
+    set_b(0, 21, 1, Voxel::Campfire, BlockShape::Campfire, 0);
+    // Across-the-fire bench (West, x = -3, z = 0..=2)
+    for bz in 0..=2 {
+        set_b(-3, 21, bz, Voxel::OakWood, BlockShape::Slab, 0);
+    }
+    // Right-side Hero sitting bench (North, z = -2, x = -1..=2)
+    for bx in -1..=2 {
+        set_b(bx, 21, -2, Voxel::OakWood, BlockShape::Slab, 0);
+    }
+
+    // A-Frame Canvas Tent (x = -2..=1, z = -9..=-6, ridge running along X at z = -7.5)
+    for tx in -2..=1 {
+        set_b(tx, 21, -9, Voxel::Fabric, BlockShape::Stair, 2);
+        set_b(tx, 22, -8, Voxel::Fabric, BlockShape::Stair, 2);
+        set_b(tx, 21, -6, Voxel::Fabric, BlockShape::Stair, 3);
+        set_b(tx, 22, -7, Voxel::Fabric, BlockShape::Stair, 3);
+        set_b(tx, 23, -8, Voxel::Fabric, BlockShape::Slab, 0);
+        set_b(tx, 23, -7, Voxel::Fabric, BlockShape::Slab, 0);
+    }
+    // Tent wooden poles at front (+X) & back (-X) openings
+    for py in 21..=23 {
+        set_b(1, py, -8, Voxel::OakWood, BlockShape::Column, 0);
+    }
+    // Warm cozy dirt patch right in front of tent entrance
+    set_b(1, 20, -5, Voxel::PathDirty, BlockShape::Full, 0);
+    set_b(2, 20, -5, Voxel::PathDirty, BlockShape::Full, 0);
+    set_b(2, 20, -6, Voxel::PathDirty, BlockShape::Full, 0);
+
+    // Wooden Lantern Post beside the tent (x = 1, z = -10, arm extending +Z to z = -9)
+    for py in 21..=24 {
+        set_b(1, py, -10, Voxel::OakWood, BlockShape::Column, 0);
+    }
+    set_b(1, 24, -9, Voxel::OakWood, BlockShape::Column, 6);
+    set_b(1, 23, -9, Voxel::LampWarm, BlockShape::Full, 0);
+
+    // Barrels & Crates cluster beside tent & lantern post
+    set_b(2, 21, -9, Voxel::Barrel, BlockShape::RecessedBox, 0);
+    set_b(3, 21, -9, Voxel::CrateApple, BlockShape::RecessedBox, 0);
+    set_b(3, 21, -10, Voxel::CrateEmpty, BlockShape::RecessedBox, 0);
+    set_b(3, 22, -10, Voxel::CratePotato, BlockShape::RecessedBox, 0);
+    set_b(2, 21, -10, Voxel::Barrel, BlockShape::RecessedBox, 0);
+
+    // 5. 4-sided perimeter walls (outer NullBlockPrototypeBlack, inner OakLeaves hedge)
+    for z in min_z..=max_z {
+        for x in min_x..=max_x {
+            let is_outer = x == min_x || x == max_x || z == min_z || z == max_z;
+            let is_inner = !is_outer
+                && (x == min_x + 1 || x == max_x - 1 || z == min_z + 1 || z == max_z - 1);
+            if !is_outer && !is_inner {
+                continue;
+            }
+            let sy = heights[(z - min_z) as usize * w + (x - min_x) as usize];
+            let wall_v = if is_outer {
+                Voxel::NullBlockPrototypeBlack
+            } else {
+                Voxel::OakLeaves
+            };
+            let wall_top = (sy + 12).min(62);
+            for y in (sy + 1)..=wall_top {
+                set_b(x, y, z, wall_v, BlockShape::Full, 0);
             }
         }
     }
 
-    let ground_y = center_h as f32 + 1.0;
+    let mut blocks = Vec::with_capacity(map.len());
+    for ((x, y, z), (v, s, o)) in map {
+        blocks.push(DioramaBlockEntry {
+            x: x as i16,
+            y: y as i16,
+            z: z as i16,
+            v,
+            s,
+            o,
+        });
+    }
+    blocks.sort_by_key(|b| (b.y, b.z, b.x));
+
+    let ground_y = 21.0;
     MenuDioramaData {
         version: DIORAMA_VERSION,
-        camera_splash_pos: [6.6, ground_y + 1.85, 1.0],
-        camera_splash_look: [-4.0, ground_y + 1.65, -0.2],
-        camera_action_pos: [5.4, ground_y + 1.45, 0.8],
-        camera_action_look: [-4.0, ground_y + 1.45, -0.3],
-        seat_pos: [0.3, ground_y + 0.5, -2.5],
-        seat_yaw: 0.28,
-        campfire_pos: [0.5, ground_y + 0.92, 0.5],
-        time_of_day: 0.75 + (3.0 + 40.0 / 60.0) / 24.0, // 03:40 AM — Full Moon clear of campfire smoke
+        camera_splash_pos: [7.8, ground_y + 2.0, 1.2],
+        camera_splash_look: [-8.0, ground_y + 2.8, -0.5],
+        camera_action_pos: [6.4, ground_y + 1.6, 1.0],
+        camera_action_look: [-8.0, ground_y + 2.4, -0.6],
+        seat_pos: [0.5, ground_y + 0.5, -1.5],
+        seat_yaw: 0.35,
+        campfire_pos: [0.5, ground_y + 0.92, 1.5],
+        time_of_day: DIORAMA_DISPLAY_TIME,
         blocks,
     }
 }
@@ -293,9 +416,13 @@ pub(super) fn populate_world_with_diorama(
     meshes: &mut Assets<Mesh>,
     material: &ChunkMaterial,
     data: &MenuDioramaData,
+    mut fluid_queue: Option<&mut crate::simulation::fluid::FluidUpdateQueue>,
 ) {
     registry.clear(commands);
     world.clear();
+    if let Some(ref mut fq) = fluid_queue {
+        fq.clear();
+    }
 
     // Ensure all diorama chunks exist
     for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
@@ -309,8 +436,20 @@ pub(super) fn populate_world_with_diorama(
     for entry in &data.blocks {
         let wp = IVec3::new(entry.x as i32, entry.y as i32, entry.z as i32);
         world.set_voxel(wp, entry.v);
-        if entry.s != BlockShape::Full || entry.o != 0 {
+        if entry.v.is_fluid() {
+            if entry.o > 0 {
+                world.set_fluid_level(wp, entry.o);
+            }
+        } else if entry.s != BlockShape::Full || entry.o != 0 {
             world.set_shape(wp, entry.s, entry.o);
+        }
+    }
+
+    if let Some(ref mut fq) = fluid_queue {
+        for entry in &data.blocks {
+            if entry.v.is_fluid() {
+                fq.enqueue(IVec3::new(entry.x as i32, entry.y as i32, entry.z as i32));
+            }
         }
     }
 
@@ -344,8 +483,8 @@ pub(super) fn sync_diorama_lifecycle(
     mut env_state: Option<ResMut<EnvironmentState>>,
     local_config: Option<Res<crate::core::LocalConfig>>,
     mut light_registry: Option<ResMut<VoxelLightRegistry>>,
-    campfire_lights: Query<Entity, Or<(With<DioramaCampfireLight>, With<DioramaDistantLight>)>>,
-    editor_banners: Query<Entity, With<DioramaEditorBanner>>,
+    mut fluid_queue: Option<ResMut<crate::simulation::fluid::FluidUpdateQueue>>,
+    campfire_lights: Query<Entity, With<DioramaCampfireLight>>,
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
     let returning_to_menu = *menu_state.get() == MenuState::Loading
@@ -368,9 +507,6 @@ pub(super) fn sync_diorama_lifecycle(
             for e in &campfire_lights {
                 commands.entity(e).despawn();
             }
-            for e in &editor_banners {
-                commands.entity(e).despawn();
-            }
             if let Some(ref mut lr) = light_registry {
                 let cf = diorama.data.campfire_pos;
                 let cf_block = IVec3::new(
@@ -380,9 +516,13 @@ pub(super) fn sync_diorama_lifecycle(
                 );
                 lr.entries.remove(&cf_block);
             }
+            if let Some(ref mut fq) = fluid_queue {
+                fq.clear();
+            }
             diorama.loaded = false;
             diorama.editing = false;
             diorama.cam_initialized = false;
+            crate::generation::biome::set_forced_biome_tint(None);
             if let Some(ref mut env) = env_state {
                 env.day_count = 1;
                 env.time_of_day = crate::environment::time::NEW_WORLD_START_TIME;
@@ -397,6 +537,9 @@ pub(super) fn sync_diorama_lifecycle(
     if !diorama.loaded
         && let Some(ref mat) = chunk_material
     {
+        crate::generation::biome::set_forced_biome_tint(Some(
+            crate::generation::BiomeType::VerdantWoods,
+        ));
         let data = load_or_generate_diorama();
         populate_world_with_diorama(
             &mut commands,
@@ -405,6 +548,7 @@ pub(super) fn sync_diorama_lifecycle(
             &mut meshes,
             mat,
             &data,
+            fluid_queue.as_deref_mut(),
         );
 
         // Spawn warm flickering campfire PointLight right inside the roaring flames (no log self-shadow)
@@ -437,17 +581,31 @@ pub(super) fn sync_diorama_lifecycle(
                 },
             );
         }
-        commands.spawn((
-            DioramaDistantLight,
-            PointLight {
-                color: Color::srgb(1.0, 0.45, 0.14),
-                intensity: 45_000.0,
-                range: 18.0,
-                shadow_maps_enabled: false,
-                ..default()
-            },
-            Transform::from_translation(Vec3::new(-22.0, cf.y + 1.5, -4.0)),
-        ));
+        // Spawn soft warm PointLights dynamically on up to 3 actual lamps/lit candle holders in the scene
+        let mut spawned_lamps = 0usize;
+        for entry in &data.blocks {
+            if matches!(entry.v, Voxel::LampWarm | Voxel::CandleHolderLit) {
+                commands.spawn((
+                    DioramaCampfireLight,
+                    PointLight {
+                        color: Color::srgb(1.0, 0.68, 0.28),
+                        intensity: 75_000.0,
+                        range: 13.0,
+                        shadow_maps_enabled: false,
+                        ..default()
+                    },
+                    Transform::from_translation(Vec3::new(
+                        entry.x as f32 + 0.5,
+                        entry.y as f32 + 0.55,
+                        entry.z as f32 + 0.5,
+                    )),
+                ));
+                spawned_lamps += 1;
+                if spawned_lamps >= 3 {
+                    break;
+                }
+            }
+        }
 
         if let Some(ref mut env) = env_state {
             env.time_of_day = data.time_of_day;

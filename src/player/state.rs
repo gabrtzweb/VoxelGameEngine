@@ -29,6 +29,7 @@ pub fn update_player_environment_status(
     time: Option<Res<Time>>,
     world: Option<Res<VoxelWorld>>,
     generator: Option<Res<TerrainGenerator>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     selected_race: Option<Res<super::SelectedRace>>,
     player_query: Option<Single<(&Transform, &super::PlayerMotion), With<Player>>>,
     camera_query: CameraTransformQuery,
@@ -167,7 +168,11 @@ pub fn update_player_environment_status(
     status.camera_fluid = camera_fluid;
     status.submerged_fluid = submerged_fluid;
     status.submersion = submersion;
-    status.current_biome = current_biome;
+    status.current_biome = if diorama.as_ref().is_some_and(|d| d.loaded) {
+        BiomeType::VerdantWoods
+    } else {
+        current_biome
+    };
     status.is_underground = is_underground;
     status.depth_below_surface = depth_below_surface;
     status.has_roof_overhead = has_roof;

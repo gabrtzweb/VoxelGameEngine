@@ -1300,6 +1300,35 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
         return None;
     }
 
+    // Double-width Minecraft/Excalibur flow strips (e.g. 32x256, 32x512, 32x1024) contain a 2x2 tile
+    // of target_res x target_res per frame. Crop the top-left tile directly instead of downscaling so
+    // pixel art stays 1:1 and downward scrolling motion is preserved, striding evenly across the cycle
+    // when capped at 8 GPU array layers.
+    let is_double_flow_strip = path.contains("_flow") && width == target_res * 2 && height % width == 0;
+    if is_double_flow_strip {
+        let raw_frame_count = (height / width) as usize;
+        let frame_count = raw_frame_count.min(8);
+        let mut frames = Vec::with_capacity(frame_count);
+        let frame_pixel_count = (target_res * target_res) as usize;
+        let raw = rgba.into_raw();
+        let row_stride = (width as usize) * 4;
+        let tile_row_bytes = (target_res as usize) * 4;
+
+        for f in 0..frame_count {
+            let src_f = (f * raw_frame_count) / frame_count;
+            let start_y = src_f * (width as usize);
+            let mut frame_data = Vec::with_capacity(frame_pixel_count * 4);
+            for y in 0..target_res as usize {
+                let row_start = (start_y + y) * row_stride;
+                let row_end = row_start + tile_row_bytes;
+                frame_data.extend_from_slice(&raw[row_start..row_end]);
+            }
+            frames.push(frame_data);
+        }
+
+        return Some(LoadedTexture { frames });
+    }
+
     if width != target_res {
         if height % width == 0 {
             let frame_count = height / width;
@@ -1333,9 +1362,10 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
         return None;
     }
 
-    // Cap animation frames to max 8 to respect GPU texture array layer limits
-
-    let frame_count = ((final_height / target_res) as usize).min(8);
+    // Cap animation frames to max 8 to respect GPU texture array layer limits, striding evenly
+    // across longer strips so looping remains seamless.
+    let raw_frame_count = (final_height / target_res) as usize;
+    let frame_count = raw_frame_count.min(8);
 
     let mut frames = Vec::with_capacity(frame_count);
 
@@ -1346,7 +1376,8 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
     for f in 0..frame_count {
         let mut frame_data = Vec::with_capacity(frame_pixel_count * 4);
 
-        let start_y = f * target_res as usize;
+        let src_f = (f * raw_frame_count) / frame_count;
+        let start_y = src_f * target_res as usize;
 
         for y in 0..target_res as usize {
             let row_start = ((start_y + y) * target_res as usize) * 4;

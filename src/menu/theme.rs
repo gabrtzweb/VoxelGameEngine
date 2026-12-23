@@ -922,11 +922,13 @@ pub fn spawn_divider_v(
         });
 }
 
+/// Spawns the left banner logo and version header.
+/// `heading_font_handle` must be `AppFont::heading()` (matching `MainMenu`) to prevent layout shifts across screens.
 pub fn spawn_banner_header(
     parent: &mut ChildSpawnerCommands,
     kit: &DarkFantasyUiKit,
     loc: Option<&crate::core::Localization>,
-    font_handle: Option<&crate::core::FontSource>,
+    heading_font_handle: Option<&crate::core::FontSource>,
 ) {
     let title_str = loc.map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
     let version_str = loc.map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
@@ -945,7 +947,7 @@ pub fn spawn_banner_header(
                 bevy::picking::Pickable::IGNORE,
                 Text::new(title_str),
                 TextLayout::justify(Justify::Center),
-                ui_text_font(font_handle, 50.0),
+                ui_text_font(heading_font_handle, 50.0),
                 TextColor(palette::TEXT_SILVER_BRIGHT),
                 TextShadow {
                     offset: Vec2::new(3.0, 3.0),
@@ -956,7 +958,7 @@ pub fn spawn_banner_header(
                 bevy::picking::Pickable::IGNORE,
                 Text::new(version_str),
                 TextLayout::justify(Justify::Center),
-                ui_text_font(font_handle, 15.0),
+                ui_text_font(heading_font_handle, 15.0),
                 TextColor(palette::TEXT_ACCENT),
                 crate::core::text_shadow_default(),
             ));

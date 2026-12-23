@@ -83,6 +83,7 @@ impl Plugin for FluidSimulationPlugin {
 fn run_fluid_simulation(
     time: Res<Time>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     mut timer: ResMut<FluidTickTimer>,
     mut queue: ResMut<FluidUpdateQueue>,
     mut commands: Commands,
@@ -93,7 +94,9 @@ fn run_fluid_simulation(
     player_query: Query<&Transform, With<Player>>,
     settings: Option<Res<ChunkStreamingSettings>>,
 ) {
-    if !world_session.as_ref().is_some_and(|s| s.is_active) || time.delta_secs() <= 0.0 {
+    let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
+    let diorama_active = diorama.as_ref().is_some_and(|d| d.loaded);
+    if (!session_active && !diorama_active) || time.delta_secs() <= 0.0 {
         return;
     }
 
@@ -105,14 +108,18 @@ fn run_fluid_simulation(
         return;
     }
 
-    let player_sim_ctx = player_query.iter().next().map(|transform| {
-        let player_voxel = (transform.translation / VOXEL_SIZE).floor().as_ivec3();
-        let (player_chunk, _) = VoxelWorld::world_voxel_to_chunk(player_voxel);
-        let sim_distance = settings
-            .as_ref()
-            .map_or(DEFAULT_SIMULATION_DISTANCE, |s| s.simulation_distance);
-        (player_chunk, sim_distance)
-    });
+    let player_sim_ctx = if session_active {
+        player_query.iter().next().map(|transform| {
+            let player_voxel = (transform.translation / VOXEL_SIZE).floor().as_ivec3();
+            let (player_chunk, _) = VoxelWorld::world_voxel_to_chunk(player_voxel);
+            let sim_distance = settings
+                .as_ref()
+                .map_or(DEFAULT_SIMULATION_DISTANCE, |s| s.simulation_distance);
+            (player_chunk, sim_distance)
+        })
+    } else {
+        None
+    };
 
     let mut edited_voxels = Vec::with_capacity(32);
     let count = queue.queue.len();
@@ -163,6 +170,10 @@ fn run_fluid_simulation(
 
     if edited_voxels.is_empty() {
         return;
+    }
+
+    if !session_active {
+        modifications.clear();
     }
 
     let mut dirty_chunks = Vec::with_capacity(16);
@@ -274,16 +285,20 @@ fn process_fluid(
         }
     }
 
-    // 3. Falling column check:
-    // A falling stream descending through mid-air must not branch sideways until it hits solid ground.
+    // 3. Falling column / mid-air lip check:
+    // A falling stream descending through mid-air or flowing water directly over another fluid
+    // block must not branch sideways into a floating sheet over a waterfall or lake.
     let is_falling_column = world
         .get_voxel(pos + IVec3::Y)
         .is_some_and(|v| is_same_fluid_type(current_voxel, v));
     let below_is_solid = world
         .get_voxel(below)
         .is_some_and(|v| !v.is_empty() && !v.is_fluid());
+    let below_is_same_fluid = world
+        .get_voxel(below)
+        .is_some_and(|v| is_same_fluid_type(current_voxel, v));
 
-    if is_falling_column && !below_is_solid {
+    if (is_falling_column && !below_is_solid) || (below_is_same_fluid && current_level > 0) {
         return;
     }
 

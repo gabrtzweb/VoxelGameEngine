@@ -95,17 +95,14 @@ pub(super) fn sync_preloaded_world_map(
         return;
     };
 
-    // Authored Laboratory radial world preloads on `[M]`.
-    let lab_map = &gen_res.laboratory_map;
-    let (world_w, world_h) = lab_map.world_dimensions();
-    let fp = lab_map.fingerprint()
-        ^ if gen_res.block_lab_mode {
-            0xB10C_41AB_0000_0001
-        } else {
-            0
-        };
-    let out_w = 1024u32;
-    let out_h = 1024u32;
+    // Authored world map preloads asynchronously on `[M]`.
+    let (world_w, world_h) = gen_res.active_world_dimensions();
+    let fp = gen_res.active_fingerprint();
+    let (out_w, out_h) = if gen_res.is_adventure_mode() {
+        (1024u32, 576u32)
+    } else {
+        (1024u32, 1024u32)
+    };
 
     let already_ready = preloaded.data.as_ref().is_some_and(|d| d.fingerprint == fp);
     let already_running = preloaded.in_flight_fingerprint == Some(fp);

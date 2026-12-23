@@ -99,6 +99,7 @@ fn sync_pause_sidebar_visibility(
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     mut pause_submenu: ResMut<PauseSubmenu>,
     root_query: Query<Entity, With<PauseMenuRoot>>,
     loc: Option<Res<Localization>>,
@@ -109,7 +110,7 @@ fn sync_pause_sidebar_visibility(
     let in_active_session = world_session.as_ref().map_or_else(
         || menu_return_target.0 != MenuState::MainMenu,
         |s| s.is_active,
-    );
+    ) || diorama.as_ref().is_some_and(|d| d.editing);
     let current = *menu_state.get();
     let should_show = in_active_session
         && matches!(
@@ -812,7 +813,11 @@ type PauseRestartParams<'w, 's> = (
     Option<Res<'w, crate::player::WorldSpawnPoint>>,
 );
 
-type PauseSessionParams<'w> = (Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,);
+type PauseSessionParams<'w> = (
+    Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,
+    Option<ResMut<'w, crate::menu::diorama::MenuDioramaState>>,
+    Option<ResMut<'w, crate::player::hud::GameModeToastState>>,
+);
 
 fn handle_pause_menu_buttons(
     buttons_query: Query<(&Hovered, &PauseMenuAction), With<Button>>,
@@ -833,7 +838,7 @@ fn handle_pause_menu_buttons(
         game_mode_query,
         world_spawn_query,
     ): PauseRestartParams,
-    (mut main_menu_phase,): PauseSessionParams,
+    (mut main_menu_phase, mut diorama_state, mut toast_state): PauseSessionParams,
     lightning_entities_query: Query<
         Entity,
         Or<(
@@ -859,7 +864,30 @@ fn handle_pause_menu_buttons(
                     next_state.set(MenuState::None);
                 }
                 PauseMenuAction::SaveWorld => {
-                    if let (Some(world), Some(terrain_gen)) =
+                    if let (Some(world), Some(ref mut diorama)) =
+                        (world_query.as_deref(), diorama_state.as_deref_mut())
+                        && diorama.editing
+                    {
+                        match crate::menu::diorama::save_diorama_from_world(
+                            world,
+                            &mut diorama.data,
+                        ) {
+                            Ok(count) => {
+                                info!(
+                                    "Saved menu panorama ({count} blocks) to assets/scenes/menu_diorama.dworld"
+                                );
+                                if let Some(ref mut toast) = toast_state {
+                                    toast.show_message("Panorama saved!");
+                                }
+                            }
+                            Err(err) => {
+                                error!("Failed to save menu panorama: {err}");
+                                if let Some(ref mut toast) = toast_state {
+                                    toast.show_message("Failed to save panorama!");
+                                }
+                            }
+                        }
+                    } else if let (Some(world), Some(terrain_gen)) =
                         (world_query.as_deref(), terrain_generator_query.as_deref())
                         && terrain_gen.block_lab_mode
                     {
@@ -867,9 +895,14 @@ fn handle_pause_menu_buttons(
                             world,
                             terrain_gen,
                         ) {
-                            Ok(count) => info!(
-                                "Saved Display World layout ({count} blocks) to assets/worlds/display_world.dworld"
-                            ),
+                            Ok(count) => {
+                                info!(
+                                    "Saved Display World layout ({count} blocks) to assets/worlds/display_world.dworld"
+                                );
+                                if let Some(ref mut toast) = toast_state {
+                                    toast.show_message("Display World saved!");
+                                }
+                            }
                             Err(err) => error!("Failed to save Display World layout: {err}"),
                         }
                     } else {
@@ -983,6 +1016,18 @@ fn handle_pause_menu_buttons(
                     next_state.set(MenuState::None);
                 }
                 PauseMenuAction::Quit => {
+                    if let Some(ref mut diorama) = diorama_state
+                        && diorama.editing
+                    {
+                        // Exit panorama editor cleanly back to Main Menu without tearing down the backdrop
+                        diorama.request_exit_edit = true;
+                        if let Some(ref mut phase) = main_menu_phase {
+                            **phase = crate::menu::main_menu::MainMenuPhase::ActionMenu;
+                        }
+                        *pause_submenu = PauseSubmenu::None;
+                        menu_return_target.0 = MenuState::MainMenu;
+                        return;
+                    }
                     // Defer all world/mesh cleanup until the opaque Loading Screen is ALREADY
                     // covering 100% of the screen so zero unloaded-void frame is ever visible!
                     if let Some(ref mut phase) = main_menu_phase {

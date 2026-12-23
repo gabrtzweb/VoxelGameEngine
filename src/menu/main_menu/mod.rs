@@ -45,6 +45,7 @@ pub struct MainMenuQuitModal;
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainMenuButtonAction {
     NewGame,
+    StartAdventure,
     StartLaboratory,
     StartBlockLaboratory,
     SelectCharacter,

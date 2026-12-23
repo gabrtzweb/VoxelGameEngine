@@ -239,10 +239,13 @@ pub fn handle_environment_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     controls: Option<Res<crate::core::ControlSettings>>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut state: ResMut<EnvironmentState>,
 ) {
-    if !world_session.as_ref().is_some_and(|s| s.is_active)
+    let allow_time_input = world_session.as_ref().is_some_and(|s| s.is_active)
+        || diorama.as_ref().is_some_and(|d| d.editing);
+    if !allow_time_input
         || menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None)
         || controls.as_ref().is_some_and(|c| {
             c.bindings

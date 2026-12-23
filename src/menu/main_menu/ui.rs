@@ -234,19 +234,33 @@ pub(super) fn spawn_main_menu(
         .map_or("Choose how you want to begin your journey", |l| {
             l.t("menu.main.new_game.subtitle")
         });
+    let campaign_title_str = loc
+        .as_ref()
+        .map_or("Campaign Mode", |l| l.t("menu.main.mode.campaign.title"));
+    let campaign_cta_str = loc
+        .as_ref()
+        .map_or("Start Adventure  >", |l| l.t("menu.main.mode.campaign.cta"));
+    let campaign_desc_str = loc.as_ref().map_or(
+        "Explore a handcrafted 3-continent world with declarative regions, mountain spines, reefs, and planned landmarks.",
+        |l| l.t("menu.main.mode.campaign.desc"),
+    );
     let lab_title_str = loc
         .as_ref()
         .map_or("Laboratory", |l| l.t("menu.main.mode.laboratory.title"));
-    let lab_tag_str = loc
-        .as_ref()
-        .map_or("BIOME ATLAS", |l| l.t("menu.main.mode.laboratory.tag"));
     let lab_desc_str = loc.as_ref().map_or(
         "A compact circular world showcasing all 26 biomes side-by-side in radial slices for rapid inspection.",
         |l| l.t("menu.main.mode.laboratory.desc"),
     );
-    let lab_cta_str = loc.as_ref().map_or("Start Laboratory  >", |l| {
+    let lab_cta_str = loc.as_ref().map_or("Biome Laboratory  >", |l| {
         l.t("menu.main.mode.laboratory.cta")
     });
+    let display_cta_str = loc
+        .as_ref()
+        .map_or("Display World  >", |l| l.t("menu.main.mode.display.cta"));
+    let display_desc_str = loc.as_ref().map_or(
+        "A flat showcase gallery displaying every block, liquid, crop, and 3D model side-by-side for visual testing.",
+        |l| l.t("menu.main.mode.display.desc"),
+    );
     let settings_str = "Settings & Options";
     let controls_str = "Controls & Keybinds";
     let quit_str = loc
@@ -567,11 +581,11 @@ pub(super) fn spawn_main_menu(
 
                                 ng_outer
                                     .spawn(Node {
-                                        width: px(420.0),
+                                        width: px(540.0),
                                         height: percent(100.0),
                                         padding: UiRect::new(
                                             px(24.0),
-                                            px(44.0),
+                                            px(48.0),
                                             px(88.0),
                                             px(44.0),
                                         ),
@@ -620,105 +634,103 @@ pub(super) fn spawn_main_menu(
                                                 display: Display::Flex,
                                                 flex_direction: FlexDirection::Column,
                                                 align_items: AlignItems::Stretch,
-                                                row_gap: px(16.0),
+                                                row_gap: px(18.0),
                                                 ..default()
                                             })
-                                            .with_children(|cards| {
-                                                cards
-                                                    .spawn((
-                                                        Pickable::IGNORE,
-                                                        Node {
-                                                            position_type: PositionType::Relative,
-                                                            width: percent(100.0),
-                                                            padding: UiRect::all(px(24.0)),
-                                                            display: Display::Flex,
-                                                            flex_direction: FlexDirection::Column,
-                                                            align_items: AlignItems::FlexStart,
-                                                            row_gap: px(12.0),
-                                                            ..default()
-                                                        },
-                                                    ))
-                                                    .with_children(|card| {
-                                                        spawn_nine_slice_panel(card, &kit);
-
-                                                        card.spawn((
+                                            .with_children(|sections| {
+                                                // --- Section 1: Campaign Mode ---
+                                                sections
+                                                    .spawn(Node {
+                                                        width: percent(100.0),
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Column,
+                                                        align_items: AlignItems::Stretch,
+                                                        row_gap: px(10.0),
+                                                        ..default()
+                                                    })
+                                                    .with_children(|campaign| {
+                                                        campaign.spawn((
                                                             Pickable::IGNORE,
-                                                            Node {
-                                                                padding: UiRect::axes(
-                                                                    px(10.0),
-                                                                    px(4.0),
-                                                                ),
-                                                                border: UiRect {
-                                                                    left: px(2.0),
-                                                                    right: px(1.0),
-                                                                    top: px(1.0),
-                                                                    bottom: px(1.0),
-                                                                },
-                                                                ..default()
-                                                            },
-                                                            BackgroundColor(Color::srgba(
-                                                                0.05, 0.04, 0.07, 0.88,
-                                                            )),
-                                                            BorderColor {
-                                                                left: palette::CRIMSON_BORDER,
-                                                                right: palette::PANEL_BORDER_SUBTLE,
-                                                                top: palette::PANEL_BORDER_SUBTLE,
-                                                                bottom:
-                                                                    palette::PANEL_BORDER_SUBTLE,
-                                                            },
-                                                            ZIndex(2),
-                                                        ))
-                                                        .with_child((
-                                                            Pickable::IGNORE,
-                                                            Text::new(lab_tag_str),
-                                                            make_font(11.5),
-                                                            TextColor(palette::TEXT_SILVER_BRIGHT),
-                                                        ));
-
-                                                        card.spawn((
-                                                            Pickable::IGNORE,
-                                                            Text::new(lab_title_str),
-                                                            make_font(26.0),
+                                                            Text::new(campaign_title_str),
+                                                            make_font(22.0),
                                                             TextColor(palette::TEXT_SILVER_BRIGHT),
                                                             text_shadow_default(),
-                                                            ZIndex(2),
                                                         ));
 
-                                                        spawn_divider_h(
-                                                            card,
-                                                            &kit,
-                                                            percent(100.0),
-                                                            UiRect::vertical(px(2.0)),
-                                                            Color::WHITE,
+                                                        spawn_fantasy_button(
+                                                            campaign,
+                                                            MainMenuButtonAction::StartAdventure,
+                                                            campaign_cta_str,
+                                                            make_font(16.5),
+                                                            palette::TEXT_SILVER_BRIGHT,
+                                                            kit.button_accent.clone(),
+                                                            kit.hover_frame.clone(),
+                                                            Node {
+                                                                width: percent(100.0),
+                                                                height: px(48.0),
+                                                                display: Display::Flex,
+                                                                justify_content:
+                                                                    JustifyContent::Center,
+                                                                align_items: AlignItems::Center,
+                                                                ..default()
+                                                            },
                                                         );
 
-                                                        card.spawn((
+                                                        campaign.spawn((
                                                             Pickable::IGNORE,
-                                                            Text::new(lab_desc_str),
-                                                            make_font(14.5),
+                                                            Text::new(campaign_desc_str),
+                                                            make_font(14.0),
                                                             TextColor(palette::TEXT_MUTED),
-                                                            ZIndex(2),
+                                                        ));
+                                                    });
+
+                                                spawn_divider_h(
+                                                    sections,
+                                                    &kit,
+                                                    percent(100.0),
+                                                    UiRect::vertical(px(6.0)),
+                                                    Color::WHITE,
+                                                );
+
+                                                // --- Section 2: Laboratory ---
+                                                sections
+                                                    .spawn(Node {
+                                                        width: percent(100.0),
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Column,
+                                                        align_items: AlignItems::Stretch,
+                                                        row_gap: px(16.0),
+                                                        ..default()
+                                                    })
+                                                    .with_children(|lab| {
+                                                        lab.spawn((
+                                                            Pickable::IGNORE,
+                                                            Text::new(lab_title_str),
+                                                            make_font(22.0),
+                                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                            text_shadow_default(),
                                                         ));
 
-                                                        card.spawn(Node {
+                                                        // Laboratory Item 1: Biome Laboratory
+                                                        lab.spawn(Node {
                                                             width: percent(100.0),
-                                                            margin: UiRect::top(px(6.0)),
                                                             display: Display::Flex,
-                                                            flex_direction: FlexDirection::Row,
-                                                            column_gap: px(10.0),
+                                                            flex_direction: FlexDirection::Column,
+                                                            align_items: AlignItems::Stretch,
+                                                            row_gap: px(8.0),
                                                             ..default()
                                                         })
-                                                        .with_children(|row| {
+                                                        .with_children(|item| {
                                                             spawn_fantasy_button(
-                                                                row,
+                                                                item,
                                                                 MainMenuButtonAction::StartLaboratory,
                                                                 lab_cta_str,
                                                                 make_font(16.0),
                                                                 palette::TEXT_SILVER_BRIGHT,
-                                                                kit.button_accent.clone(),
+                                                                kit.button_idle.clone(),
                                                                 kit.hover_frame.clone(),
                                                                 Node {
-                                                                    flex_grow: 1.0,
+                                                                    width: percent(100.0),
                                                                     height: px(46.0),
                                                                     display: Display::Flex,
                                                                     justify_content:
@@ -727,16 +739,35 @@ pub(super) fn spawn_main_menu(
                                                                     ..default()
                                                                 },
                                                             );
+
+                                                            item.spawn((
+                                                                Pickable::IGNORE,
+                                                                Text::new(lab_desc_str),
+                                                                make_font(14.0),
+                                                                TextColor(palette::TEXT_MUTED),
+                                                            ));
+                                                        });
+
+                                                        // Laboratory Item 2: Display World
+                                                        lab.spawn(Node {
+                                                            width: percent(100.0),
+                                                            display: Display::Flex,
+                                                            flex_direction: FlexDirection::Column,
+                                                            align_items: AlignItems::Stretch,
+                                                            row_gap: px(8.0),
+                                                            ..default()
+                                                        })
+                                                        .with_children(|item| {
                                                             spawn_fantasy_button(
-                                                                row,
+                                                                item,
                                                                 MainMenuButtonAction::StartBlockLaboratory,
-                                                                "Display World  >",
+                                                                display_cta_str,
                                                                 make_font(16.0),
                                                                 palette::TEXT_SILVER_BRIGHT,
-                                                                kit.button_accent.clone(),
+                                                                kit.button_idle.clone(),
                                                                 kit.hover_frame.clone(),
                                                                 Node {
-                                                                    flex_grow: 1.0,
+                                                                    width: percent(100.0),
                                                                     height: px(46.0),
                                                                     display: Display::Flex,
                                                                     justify_content:
@@ -745,6 +776,13 @@ pub(super) fn spawn_main_menu(
                                                                     ..default()
                                                                 },
                                                             );
+
+                                                            item.spawn((
+                                                                Pickable::IGNORE,
+                                                                Text::new(display_desc_str),
+                                                                make_font(14.0),
+                                                                TextColor(palette::TEXT_MUTED),
+                                                            ));
                                                         });
                                                     });
                                             });

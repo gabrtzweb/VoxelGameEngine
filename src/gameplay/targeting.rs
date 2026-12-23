@@ -48,12 +48,15 @@ fn update_current_target(
     camera: Single<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
     world: Res<VoxelWorld>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
     hotbar: Option<Res<crate::player::hotbar::Hotbar>>,
     mut current_target: ResMut<CurrentTarget>,
 ) {
-    if !world_session.as_ref().is_some_and(|s| s.is_active)
+    let active = world_session.as_ref().is_some_and(|s| s.is_active)
+        || diorama.as_ref().is_some_and(|d| d.editing);
+    if !active
         || menu_state
             .as_ref()
             .is_some_and(|s| *s.get() != crate::menu::MenuState::None)

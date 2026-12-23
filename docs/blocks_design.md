@@ -3,11 +3,12 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 623 Registry Entries (3 Internal System Markers + 620 Active Gameplay Blocks & Items in `Voxel::ALL`)**  
-> Backed by **532** block textures in `assets/textures/blocks/` and **209** item icons in `assets/textures/items/`.
+> **Project Grand Total: 768 Registry Entries (3 Internal System Markers + 765 Active Gameplay Entries in `Voxel::ALL`: 524 Blocks + 241 Items)**  
+> Backed by **885** block textures in `assets/textures/blocks/`, **285** item icons in `assets/textures/items/`, and **128** connected-texture masks in `assets/textures/masks/`.
 
-- **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present, but are no longer mandatory for every block.
-- **Connected Texture Overlays:** Live in `assets/textures/blocks/overlays/` and are composited without adding extra voxel IDs.
+- **Unified Display Localization:** All 525 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
+- **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
+- **Connected Texture Overlays:** Stored in `assets/textures/masks/` and composited without adding extra voxel IDs.
 
 ---
 
@@ -15,25 +16,24 @@ This master document catalogs **all blocks and items currently implemented in th
 
 | Section | Domain | Entries | Share |
 | :---: | :--- | :---: | :---: |
-| **01** | **Technical & System Markers** (`systems`) | **3** | 0.5% |
-| **02** | **Hydrosphere, Ice & Liquids** (`fluids`) | **15** | 2.4% |
-| **03** | **Soils, Sands, Clays, Gravel & Snow** (`soils`) | **38** | 6.1% |
-| **04** | **Geology, Rocks, Cobble & Rubble** (`rocks`) | **51** | 8.2% |
-| **05** | **Ores, Mineral Veins & Gem Blocks** (`ores`) | **7** | 1.1% |
-| **06** | **Caverns, Crystals & Speleothems** (`caverns`) | **14** | 2.2% |
-| **07** | **Trees, Logs, Leaves & Timber** (`trees`) | **67** | 10.8% |
-| **08** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **25** | 4.0% |
-| **09** | **Wild Flora, Grasses & Groundcover** (`vegetation`) | **37** | 5.9% |
-| **10** | **Flowers & Flowering Plants** (`flowers`) | **32** | 5.1% |
-| **11** | **Mushrooms & Fungi** (`mushrooms`) | **6** | 1.0% |
-| **12** | **Organics, Nests & Biomaterials** (`organics`) | **10** | 1.6% |
-| **13** | **Agriculture: Cultivated & Wild Crops** (`crops`) | **89** | 14.3% |
-| **14** | **Lighting, Furniture & Decorations** (`decorations`) | **80** | 12.8% |
-| **15** | **Tools, Buckets & Weapons** (`tools`) | **24** | 3.9% |
-| **16** | **Equipment, Rings & Necklaces** (`equipment`) | **18** | 2.9% |
-| **17** | **Crafting Materials, Ingots, Gems & Drops** (`materials`) | **44** | 7.1% |
-| **18** | **Foods, Drinks & Culinary Containers** (`consumables`) | **63** | 10.1% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=622`)** | **623** | **100%** |
+| **01** | **Technical & System Markers** (`systems`) | **3** | 0.4% |
+| **02** | **Hydrosphere, Ice & Liquids** (`fluids`) | **15** | 2.0% |
+| **03** | **Soils, Sands, Clays, Gravel & Snow** (`soils`) | **38** | 4.9% |
+| **04** | **Geology, Rocks, Cobble, Pebbles, Rubble & Spikes** (`rocks`) | **48** | 6.2% |
+| **05** | **Ores & Crystals** (`ores_crystals`) | **24** | 3.1% |
+| **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **47** | 6.1% |
+| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **88** | 11.5% |
+| **08** | **Mushrooms & Fungi** (`mushrooms`) | **10** | 1.3% |
+| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **37** | 4.8% |
+| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 13.3% |
+| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **22** | 2.9% |
+| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **62** | 8.1% |
+| **13** | **Utilities, Crates, Elements & Prototype Blocks** (`utilities`) | **31** | 4.0% |
+| **14** | **Crafting Materials & Drops** (`materials`) | **80** | 10.4% |
+| **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **24** | 3.1% |
+| **16** | **Foods & Drinks** (`consumables`) | **69** | 9.0% |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **68** | 8.9% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=767`)** | **768** | **100%** |
 
 ---
 
@@ -45,779 +45,913 @@ Internal non-placeable engine state markers excluded from `Voxel::ALL`.
 | :-: | :--- | :--- | :--- | :--- |
 | `0` | `Air` | `air` | Air | *(Internal)* |
 | `1` | `Occupied` | `occupied` | Occupied | *(Internal)* |
-| `2` | `WaterOccupied` | `water_occupied` | Waterlogged Occupied | *(Internal)* |
+| `2` | `WaterOccupied` | `water_occupied` | Water | `liquid_water_still` |
 
 ---
 
 ## 02. Hydrosphere, Ice & Liquids (`fluids`) — 15 Entries
 
-Cryogenic ice variants and dynamic physical liquids.
+Cryogenic ice variants and dynamic physical liquids (32px 2×2 animated flow strips cropped 1:1 with steady-state waterfall simulation).
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `3` | `FrostBlueIce` | `frost_blue_ice` | Blue Ice | `frost_blue_ice` |
-| `4` | `FrostIce` | `frost_ice` | Ice | `frost_ice` |
-| `5` | `FrostIcePacked` | `frost_ice_packed` | Packed Ice | `frost_ice_packed` |
-| `6` | `LiquidAcid` | `liquid_acid` | Acid | `liquid_acid` |
-| `7` | `LiquidBlood` | `liquid_blood` | Blood | `liquid_blood` |
-| `8` | `LiquidCoreMagma` | `liquid_core_magma` | Core Magma | `liquid_core_magma` |
-| `9` | `LiquidLava` | `liquid_lava` | Lava | `liquid_lava` |
-| `10` | `LiquidMolten` | `liquid_molten` | Molten | `liquid_molten` |
-| `11` | `LiquidOoze` | `liquid_ooze` | Ooze | `liquid_ooze` |
-| `12` | `LiquidSludge` | `liquid_sludge` | Sludge | `liquid_sludge` |
-| `13` | `LiquidSpringWater` | `liquid_spring_water` | Spring Water | `liquid_spring_water` |
-| `14` | `LiquidTar` | `liquid_tar` | Tar | `liquid_tar` |
-| `15` | `LiquidWater` | `liquid_water` | Water | `liquid_water` |
-| `170` | `SpeleothemBlueIce` | `speleothem_blue_ice` | Blue Ice Icicle | `speleothem_blue_ice_up_tip` |
-| `475` | `LiquidMilk` | `liquid_milk` | Milk | `liquid_milk` |
+| `3` | `LiquidAcid` | `liquid_acid` | Acid | `liquid_acid_still` |
+| `4` | `LiquidBlood` | `liquid_blood` | Blood | `liquid_blood_still` |
+| `5` | `LiquidCoreMagma` | `liquid_core_magma` | Core Magma | `liquid_core_magma_still` |
+| `6` | `LiquidLava` | `liquid_lava` | Lava | `liquid_lava_still` |
+| `7` | `LiquidMilk` | `liquid_milk` | Milk | `liquid_milk_still` |
+| `8` | `LiquidMolten` | `liquid_molten` | Molten Metal | `liquid_molten_still` |
+| `9` | `LiquidOoze` | `liquid_ooze` | Ooze | `liquid_ooze_still` |
+| `10` | `LiquidSludge` | `liquid_sludge` | Sludge | `liquid_sludge_still` |
+| `11` | `LiquidSpringWater` | `liquid_spring_water` | Spring Water | `liquid_spring_water_still` |
+| `12` | `LiquidTar` | `liquid_tar` | Tar | `liquid_tar_still` |
+| `13` | `LiquidWater` | `liquid_water` | Water | `liquid_water_still` |
+| `14` | `FrostBlackIce` | `liquid_frost_black_ice` | Black Ice | `liquid_frost_black_ice` |
+| `15` | `FrostBlueIce` | `liquid_frost_blue_ice` | Blue Ice | `liquid_frost_blue_ice` |
+| `16` | `FrostIce` | `liquid_frost_ice` | Ice | `liquid_frost_ice` |
+| `17` | `FrostIcePacked` | `liquid_frost_ice_packed` | Packed Ice | `liquid_frost_ice_packed` |
 
 ---
 
 ## 03. Soils, Sands, Clays, Gravel & Snow (`soils`) — 38 Entries
 
-Surface soils, grass/snow turfs, sands, clays, muds, gravels, and snow.
+Surface soils, grass/snow turfs, moss carpets with side overlays, tilled farmland, sands, clays, muds, gravels, mycelium, and ash.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `16` | `CalicheCoarse` | `caliche_coarse` | Caliche Coarse | `soil_caliche_coarse` |
-| `17` | `CalicheDirt` | `caliche_dirt` | Caliche Dirt | `soil_caliche_dirt` |
-| `18` | `ClayBlue` | `clay_blue` | Bluish Clay | `soil_clay_bluish` |
-| `19` | `ClayRed` | `clay_red` | Reddish Clay | `soil_clay_reddish` |
-| `20` | `GravelDirty` | `gravel_dirty` | Dirty Gravel | `soil_gravel_dirty` |
-| `21` | `GravelSandy` | `gravel_sandy` | Sandy Gravel | `soil_gravel_sandy` |
-| `22` | `GravelSnowy` | `gravel_snowy` | Snowy Gravel | `soil_gravel_snowy` |
-| `23` | `LateriteCoarse` | `laterite_coarse` | Laterite Coarse | `soil_laterite_coarse` |
-| `24` | `LateriteDirt` | `laterite_dirt` | Laterite Dirt | `soil_laterite_dirt` |
-| `25` | `LoamCoarse` | `loam_coarse` | Loam Coarse | `soil_loam_coarse` |
-| `26` | `LoamDirt` | `loam_dirt` | Loam Dirt | `soil_loam_dirt` |
-| `27` | `Grass` | `grass` | Grass | `soil_grass` |
-| `28` | `Mud` | `mud` | Mud | `soil_mud` |
-| `29` | `Mulch` | `mulch` | Mulch | `soil_mulch` |
-| `30` | `LoamTilled` | `loam_tilled` | Loam Tilled | `soil_loam_tilled_top` |
-| `32` | `PeatCoarse` | `peat_coarse` | Peat Coarse | `soil_peat_coarse` |
-| `33` | `PeatDirt` | `peat_dirt` | Peat Dirt | `soil_peat_dirt` |
-| `34` | `PeatTilled` | `peat_tilled` | Peat Tilled | `soil_peat_tilled_top` |
-| `35` | `PermafrostCoarse` | `permafrost_coarse` | Permafrost Coarse | `soil_permafrost_coarse` |
-| `36` | `PermafrostDirt` | `permafrost_dirt` | Permafrost Dirt | `soil_permafrost_dirt` |
-| `37` | `SandCommon` | `sand_common` | Sand | `soil_sand_common` |
-| `38` | `SandDune` | `sand_dune` | Dune Sand | `soil_sand_dune` |
-| `39` | `SandRed` | `sand_red` | Red Sand | `soil_sand_red` |
-| `40` | `SandWhite` | `sand_white` | White Sand | `soil_sand_white` |
-| `41` | `SiltCoarse` | `silt_coarse` | Silt Coarse | `soil_silt_coarse` |
-| `42` | `SiltDirt` | `silt_dirt` | Silt Dirt | `soil_silt_dirt` |
-| `43` | `SiltTilled` | `silt_tilled` | Silt Tilled | `soil_silt_tilled_top` |
-| `44` | `SnowBlock` | `snow_block` | Snow | `soil_snow` |
-| `189` | `Seagrass` | `seagrass` | Seagrass | `vege_seagrass` |
-| `461` | `SeagrassSand` | `seagrass_sand` | Seagrass Sand | `soil_sand_common` |
-| `462` | `TundraGrass` | `tundra_grass` | Tundra Grass | `soil_tundra_grass` |
-| `465` | `TallSeagrassBottom` | `tall_seagrass_bottom` | Tall Seagrass | `vege_tall_seagrass_bottom` |
-| `466` | `TallSeagrassTop` | `tall_seagrass_top` | Tall Seagrass Top | `vege_tall_seagrass_top` |
-| `467` | `Terracotta` | `terracotta` | Terracotta | `soil_terracotta` |
-| `502` | `DropClayClumpBlue` | `drop_clay_ball_bluish` | Bluish Clay Ball | `drop_clay_ball_bluish` |
-| `503` | `DropClayClumpRed` | `drop_clay_ball_reddish` | Reddish Clay Ball | `drop_clay_ball_reddish` |
-| `542` | `DropMudClump` | `drop_mud_clump` | Mud Clump | `drop_mud_clump` |
-| `543` | `DropSnowPile` | `drop_snow_pile` | Snow Pile | `drop_snow_pile` |
+| `18` | `Grass` | `soil_grass` | Grass | `soil_grass` |
+| `19` | `TundraGrass` | `soil_tundra_grass` | Tundra Grass | `soil_tundra_grass` |
+| `20` | `SeagrassSand` | `soil_seagrass` | Seagrass Sand | `soil_sand_common` |
+| `21` | `Snow` | `soil_snow` | Snow | `soil_snow` |
+| `22` | `Moss` | `soil_moss` | Moss | `soil_moss` |
+| `23` | `MossCarpet` | `soil_moss_carpet` | Moss Carpet | `soil_moss` |
+| `24` | `ArcticMoss` | `soil_arctic_moss` | Arctic Moss | `soil_arctic_moss` |
+| `25` | `ArcticMossCarpet` | `soil_arctic_moss_carpet` | Arctic Moss Carpet | `soil_arctic_moss` |
+| `26` | `Ash` | `soil_ash` | Ash | `soil_ash` |
+| `27` | `CalicheCoarse` | `soil_caliche_coarse` | Coarse Caliche | `soil_caliche_coarse` |
+| `28` | `CalicheDirt` | `soil_caliche_dirt` | Caliche Dirt | `soil_caliche_dirt` |
+| `29` | `ClayBluish` | `soil_clay_bluish` | Bluish Clay | `soil_clay_bluish` |
+| `30` | `ClayReddish` | `soil_clay_reddish` | Reddish Clay | `soil_clay_reddish` |
+| `31` | `GravelDirty` | `soil_gravel_dirty` | Dirty Gravel | `soil_gravel_dirty` |
+| `32` | `GravelRocky` | `soil_gravel_rocky` | Rocky Gravel | `soil_gravel_rocky` |
+| `33` | `GravelSandy` | `soil_gravel_sandy` | Sandy Gravel | `soil_gravel_sandy` |
+| `34` | `LateriteCoarse` | `soil_laterite_coarse` | Coarse Laterite | `soil_laterite_coarse` |
+| `35` | `LateriteDirt` | `soil_laterite_dirt` | Laterite Dirt | `soil_laterite_dirt` |
+| `36` | `LoamCoarse` | `soil_loam_coarse` | Coarse Loam | `soil_loam_coarse` |
+| `37` | `LoamDirt` | `soil_loam_dirt` | Loam Dirt | `soil_loam_dirt` |
+| `38` | `LoamTilled` | `soil_loam_tilled` | Tilled Loam | `soil_loam_dirt` |
+| `39` | `Mud` | `soil_mud` | Mud | `soil_mud` |
+| `40` | `PackedMud` | `soil_packed_mud` | Packed Mud | `soil_packed_mud` |
+| `41` | `Mulch` | `soil_mulch` | Mulch | `soil_mulch` |
+| `42` | `Mycelium` | `soil_mycelium` | Mycelium | `soil_mycelium` |
+| `43` | `PeatCoarse` | `soil_peat_coarse` | Coarse Peat | `soil_peat_coarse` |
+| `44` | `PeatDirt` | `soil_peat_dirt` | Peat Dirt | `soil_peat_dirt` |
+| `45` | `PeatTilled` | `soil_peat_tilled` | Tilled Peat | `soil_peat_dirt` |
+| `46` | `PermafrostCoarse` | `soil_permafrost_coarse` | Coarse Permafrost | `soil_permafrost_coarse` |
+| `47` | `PermafrostDirt` | `soil_permafrost_dirt` | Permafrost Dirt | `soil_permafrost_dirt` |
+| `48` | `SandCommon` | `soil_sand_common` | Common Sand | `soil_sand_common` |
+| `49` | `SandDune` | `soil_sand_dune` | Dune Sand | `soil_sand_dune` |
+| `50` | `SandRed` | `soil_sand_red` | Red Sand | `soil_sand_red` |
+| `51` | `SandWhite` | `soil_sand_white` | White Sand | `soil_sand_white` |
+| `52` | `SiltCoarse` | `soil_silt_coarse` | Coarse Silt | `soil_silt_coarse` |
+| `53` | `SiltDirt` | `soil_silt_dirt` | Silt Dirt | `soil_silt_dirt` |
+| `54` | `SiltTilled` | `soil_silt_tilled` | Tilled Silt | `soil_silt_dirt` |
+| `55` | `Terracotta` | `soil_terracotta` | Terracotta | `soil_terracotta` |
 
 ---
 
-## 04. Geology, Rocks, Cobble & Rubble (`rocks`) — 51 Entries
+## 04. Geology, Rocks, Cobble, Pebbles, Rubble & Spikes (`rocks`) — 48 Entries
 
-Natural stone strata, cobbled/mossy rocks, bricks, sandstone, and surface rubble (grass/snow rock outcrops removed).
+Natural stone strata, cobbled variants, geyserites, obsidian, pebbles, rubble, and 3D speleothem spikes with exact stepped collision.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `45` | `Andesite` | `andesite` | Andesite | `rock_andesite` |
-| `46` | `Argillite` | `argillite` | Argillite | `rock_argillite` |
-| `47` | `Basalt` | `basalt` | Basalt | `rock_basalt` |
-| `48` | `CobbledAndesite` | `cobbled_andesite` | Cobbled Andesite | `rock_andesite_cobbled` |
-| `49` | `CobbledArgillite` | `cobbled_argillite` | Cobbled Argillite | `rock_argillite_cobbled` |
-| `50` | `CobbledBasalt` | `cobbled_basalt` | Cobbled Basalt | `rock_basalt_cobbled` |
-| `51` | `CobbledFlintstone` | `cobbled_flintstone` | Cobbled Flintstone | `rock_flintstone_cobbled` |
-| `52` | `CobbledGabbro` | `cobbled_gabbro` | Cobbled Gabbro | `rock_gabbro_cobbled` |
-| `53` | `CobbledGranite` | `cobbled_granite` | Cobbled Granite | `rock_granite_cobbled` |
-| `54` | `CobbledLimestone` | `cobbled_limestone` | Cobbled Limestone | `rock_limestone_cobbled` |
-| `55` | `CobbledMagma` | `cobbled_magma` | Cobbled Magma | `rock_magma_cobbled` |
-| `56` | `CobbledMantle` | `cobbled_mantle` | Cobbled Mantle | `rock_mantle_cobbled` |
-| `57` | `CobbledMarble` | `cobbled_marble` | Cobbled Marble | `rock_marble_cobbled` |
-| `58` | `Gabbro` | `gabbro` | Gabbro | `rock_gabbro` |
-| `59` | `Granite` | `granite` | Granite | `rock_granite` |
-| `60` | `Limestone` | `limestone` | Limestone | `rock_limestone` |
-| `61` | `Magma` | `magma` | Magma | `rock_magma` |
-| `62` | `Mantle` | `mantle` | Mantle | `rock_mantle` |
-| `63` | `Marble` | `marble` | Marble | `rock_marble` |
-| `64` | `MossyCobbledAndesite` | `mossy_cobbled_andesite` | Mossy Cobbled Andesite | `rock_andesite_cobbled` |
-| `65` | `MossyCobbledArgillite` | `mossy_cobbled_argillite` | Mossy Cobbled Argillite | `rock_argillite_cobbled` |
-| `66` | `MossyCobbledBasalt` | `mossy_cobbled_basalt` | Mossy Cobbled Basalt | `rock_basalt_cobbled` |
-| `67` | `MossyCobbledFlintstone` | `mossy_cobbled_flintstone` | Mossy Cobbled Flintstone | `rock_flintstone_cobbled` |
-| `68` | `MossyCobbledGabbro` | `mossy_cobbled_gabbro` | Mossy Cobbled Gabbro | `rock_gabbro_cobbled` |
-| `69` | `MossyCobbledGranite` | `mossy_cobbled_granite` | Mossy Cobbled Granite | `rock_granite_cobbled` |
-| `70` | `MossyCobbledLimestone` | `mossy_cobbled_limestone` | Mossy Cobbled Limestone | `rock_limestone_cobbled` |
-| `71` | `MossyCobbledMarble` | `mossy_cobbled_marble` | Mossy Cobbled Marble | `rock_marble_cobbled` |
-| `72` | `FlintstonePebble` | `flintstone_pebble` | Flintstone Pebble | `rock_flintstone` |
-| `73` | `AndesitePebble` | `andesite_pebble` | Andesite Pebble | `rock_andesite` |
-| `74` | `ArgillitePebble` | `argillite_pebble` | Argillite Pebble | `rock_argillite` |
-| `75` | `BasaltPebble` | `basalt_pebble` | Basalt Pebble | `rock_basalt` |
-| `76` | `GabbroPebble` | `gabbro_pebble` | Gabbro Pebble | `rock_gabbro` |
-| `77` | `GranitePebble` | `granite_pebble` | Granite Pebble | `rock_granite` |
-| `78` | `LimestonePebble` | `limestone_pebble` | Limestone Pebble | `rock_limestone` |
-| `79` | `MarblePebble` | `marble_pebble` | Marble Pebble | `rock_marble` |
-| `154` | `CaveCalcite` | `rock_calcite` | Calcite | `rock_calcite` |
-| `155` | `CaveKarst` | `rock_karst` | Karst | `rock_karst` |
-| `156` | `Obsidian` | `rock_obsidian` | Obsidian | `rock_obsidian` |
-| `316` | `AndesiteRubble` | `andesite_rubble` | Andesite Rubble | `rock_andesite` |
-| `317` | `ArgilliteRubble` | `argillite_rubble` | Argillite Rubble | `rock_argillite` |
-| `318` | `BasaltRubble` | `basalt_rubble` | Basalt Rubble | `rock_basalt` |
-| `319` | `GabbroRubble` | `gabbro_rubble` | Gabbro Rubble | `rock_gabbro` |
-| `320` | `GraniteRubble` | `granite_rubble` | Granite Rubble | `rock_granite` |
-| `321` | `LimestoneRubble` | `limestone_rubble` | Limestone Rubble | `rock_limestone` |
-| `322` | `MarbleRubble` | `marble_rubble` | Marble Rubble | `rock_marble` |
-| `323` | `ObsidianSpike` | `obsidian_spike` | Obsidian Spike | `speleothem_obsidian_spike_up_top` |
-| `324` | `Flintstone` | `flintstone` | Flintstone | `rock_flintstone` |
-| `325` | `FlintstoneRubble` | `flintstone_rubble` | Flintstone Rubble | `rock_flintstone` |
-| `468` | `Geyserite` | `geyserite` | Yellow Geyserite | `rock_geyserite` |
-| `469` | `RedGeyserite` | `red_geyserite` | Red Geyserite | `rock_geyserite_red` |
-| `470` | `WhiteGeyserite` | `white_geyserite` | White Geyserite | `rock_geyserite_white` |
+| `56` | `Andesite` | `rock_andesite` | Andesite | `rock_andesite` |
+| `57` | `CobbledAndesite` | `rock_andesite_cobbled` | Cobbled Andesite | `rock_andesite_cobbled` |
+| `58` | `Argillite` | `rock_argillite` | Argillite | `rock_argillite` |
+| `59` | `CobbledArgillite` | `rock_argillite_cobbled` | Cobbled Argillite | `rock_argillite_cobbled` |
+| `60` | `Basalt` | `rock_basalt` | Basalt | `rock_basalt_top` |
+| `61` | `CobbledBasalt` | `rock_basalt_cobbled` | Cobbled Basalt | `rock_basalt_cobbled` |
+| `62` | `Gabbro` | `rock_gabbro` | Gabbro | `rock_gabbro` |
+| `63` | `CobbledGabbro` | `rock_gabbro_cobbled` | Cobbled Gabbro | `rock_gabbro_cobbled` |
+| `64` | `Granite` | `rock_granite` | Granite | `rock_granite` |
+| `65` | `CobbledGranite` | `rock_granite_cobbled` | Cobbled Granite | `rock_granite_cobbled` |
+| `66` | `Karst` | `rock_karst` | Karst | `rock_karst` |
+| `67` | `CobbledKarst` | `rock_karst_cobbled` | Cobbled Karst | `rock_karst_cobbled` |
+| `68` | `Limestone` | `rock_limestone` | Limestone | `rock_limestone` |
+| `69` | `CobbledLimestone` | `rock_limestone_cobbled` | Cobbled Limestone | `rock_limestone_cobbled` |
+| `70` | `Magma` | `rock_magma` | Magma Rock | `rock_magma` |
+| `71` | `CobbledMagma` | `rock_magma_cobbled` | Cobbled Magma | `rock_magma_cobbled` |
+| `72` | `Mantle` | `rock_mantle` | Mantle | `rock_mantle` |
+| `73` | `CobbledMantle` | `rock_mantle_cobbled` | Cobbled Mantle | `rock_mantle_cobbled` |
+| `74` | `Marble` | `rock_marble` | Marble | `rock_marble` |
+| `75` | `CobbledMarble` | `rock_marble_cobbled` | Cobbled Marble | `rock_marble_cobbled` |
+| `76` | `GeyseriteRed` | `rock_geyserite_red` | Red Geyserite | `rock_geyserite_red` |
+| `77` | `GeyseriteWhite` | `rock_geyserite_white` | White Geyserite | `rock_geyserite_white` |
+| `78` | `GeyseriteYellow` | `rock_geyserite_yellow` | Yellow Geyserite | `rock_geyserite_yellow` |
+| `79` | `Obsidian` | `rock_obsidian` | Obsidian | `rock_obsidian` |
+| `80` | `AndesitePebble` | `pebble_andesite` | Andesite Pebble | `rock_andesite` |
+| `81` | `AndesiteRubble` | `rubble_andesite` | Andesite Rubble | `rock_andesite` |
+| `82` | `AndesiteSpike` | `spike_andesite` | Andesite Spike | `rock_andesite` |
+| `83` | `ArgillitePebble` | `pebble_argillite` | Argillite Pebble | `rock_argillite` |
+| `84` | `ArgilliteRubble` | `rubble_argillite` | Argillite Rubble | `rock_argillite` |
+| `85` | `ArgilliteSpike` | `spike_argillite` | Argillite Spike | `rock_argillite` |
+| `86` | `BasaltPebble` | `pebble_basalt` | Basalt Pebble | `rock_basalt_side` |
+| `87` | `BasaltRubble` | `rubble_basalt` | Basalt Rubble | `rock_basalt_side` |
+| `88` | `BasaltSpike` | `spike_basalt` | Basalt Spike | `rock_basalt_side` |
+| `89` | `GabbroPebble` | `pebble_gabbro` | Gabbro Pebble | `rock_gabbro` |
+| `90` | `GabbroRubble` | `rubble_gabbro` | Gabbro Rubble | `rock_gabbro` |
+| `91` | `GabbroSpike` | `spike_gabbro` | Gabbro Spike | `rock_gabbro` |
+| `92` | `GranitePebble` | `pebble_granite` | Granite Pebble | `rock_granite` |
+| `93` | `GraniteRubble` | `rubble_granite` | Granite Rubble | `rock_granite` |
+| `94` | `GraniteSpike` | `spike_granite` | Granite Spike | `rock_granite` |
+| `95` | `KarstPebble` | `pebble_karst` | Karst Pebble | `rock_karst` |
+| `96` | `KarstRubble` | `rubble_karst` | Karst Rubble | `rock_karst` |
+| `97` | `KarstSpike` | `spike_karst` | Karst Spike | `rock_karst` |
+| `98` | `LimestonePebble` | `pebble_limestone` | Limestone Pebble | `rock_limestone` |
+| `99` | `LimestoneRubble` | `rubble_limestone` | Limestone Rubble | `rock_limestone` |
+| `100` | `LimestoneSpike` | `spike_limestone` | Limestone Spike | `rock_limestone` |
+| `101` | `MarblePebble` | `pebble_marble` | Marble Pebble | `rock_marble` |
+| `102` | `MarbleRubble` | `rubble_marble` | Marble Rubble | `rock_marble` |
+| `103` | `MarbleSpike` | `spike_marble` | Marble Spike | `rock_marble` |
 
 ---
 
-## 05. Ores, Mineral Veins & Gem Blocks (`ores`) — 7 Entries
+## 05. Ores & Crystals (`ores_crystals`) — 24 Entries
 
-Raw ore blocks, metal/mineral deposits, and geological ore hosts.
+Standalone ore blocks (chemical, gem, and metal) plus crystal solid blocks, clusters, and glinted clusters.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `147` | `OreCoalRaw` | `ore_coal_raw` | Raw Coal Block | `ore_coal_raw` |
-| `148` | `OreCopperRaw` | `ore_copper_raw` | Raw Copper Block | `ore_copper_raw` |
-| `149` | `OreGoldRaw` | `ore_gold_raw` | Raw Gold Block | `ore_gold_raw` |
-| `150` | `OreIronRaw` | `ore_iron_raw` | Raw Iron Block | `ore_iron_raw` |
-| `151` | `OreSilverRaw` | `ore_silver_raw` | Raw Silver Block | `ore_silver_raw` |
-| `152` | `OreSulfurRaw` | `ore_sulfur_raw` | Raw Sulfur Block | `ore_sulfur_raw` |
-| `153` | `OreUraniumRaw` | `ore_uranium_raw` | Raw Uranium Block | `ore_uranium_raw` |
+| `104` | `OreCoal` | `ore_chem_coal_raw` | Coal Ore | `ore_chem_coal_raw` |
+| `105` | `OreSulfur` | `ore_chem_sulfur_raw` | Sulfur Ore | `ore_chem_sulfur_raw` |
+| `106` | `OreUranium` | `ore_chem_uranium_raw` | Uranium Ore | `ore_chem_uranium_raw` |
+| `107` | `OreDiamond` | `ore_gem_diamond_rough` | Diamond Ore | `ore_gem_diamond_rough` |
+| `108` | `OreEmerald` | `ore_gem_emerald_rough` | Emerald Ore | `ore_gem_emerald_rough` |
+| `109` | `OreJade` | `ore_gem_jade_rough` | Jade Ore | `ore_gem_jade_rough` |
+| `110` | `OreRuby` | `ore_gem_ruby_rough` | Ruby Ore | `ore_gem_ruby_rough` |
+| `111` | `OreSapphire` | `ore_gem_sapphire_rough` | Sapphire Ore | `ore_gem_sapphire_rough` |
+| `112` | `OreTopaz` | `ore_gem_topaz_rough` | Topaz Ore | `ore_gem_topaz_rough` |
+| `113` | `OreCopper` | `ore_metal_copper_raw` | Copper Ore | `ore_metal_copper_raw` |
+| `114` | `OreGold` | `ore_metal_gold_raw` | Gold Ore | `ore_metal_gold_raw` |
+| `115` | `OreIron` | `ore_metal_iron_raw` | Iron Ore | `ore_metal_iron_raw` |
+| `116` | `OreSilver` | `ore_metal_silver_raw` | Silver Ore | `ore_metal_silver_raw` |
+| `117` | `OreTungsten` | `ore_metal_tungsten_raw` | Tungsten Ore | `ore_metal_tungsten_raw` |
+| `118` | `OreZinc` | `ore_metal_zinc_raw` | Zinc Ore | `ore_metal_zinc_raw` |
+| `119` | `CrystalAmethystSolid` | `crystal_solid_amethyst` | Amethyst Block | `crystal_solid_amethyst` |
+| `120` | `CrystalAmethystCluster` | `crystal_amethyst_cluster` | Amethyst Cluster | `crystal_amethyst_cluster` |
+| `121` | `CrystalAmethystGlinted` | `crystal_glinted_cluster_amethyst` | Glinted Amethyst Cluster | `crystal_glinted_cluster_amethyst` |
+| `122` | `CrystalAquamarineSolid` | `crystal_solid_aquamarine` | Aquamarine Block | `crystal_solid_aquamarine` |
+| `123` | `CrystalAquamarineCluster` | `crystal_aquamarine_cluster` | Aquamarine Cluster | `crystal_aquamarine_cluster` |
+| `124` | `CrystalAquamarineGlinted` | `crystal_glinted_cluster_aquamarine` | Glinted Aquamarine Cluster | `crystal_glinted_cluster_aquamarine` |
+| `125` | `CrystalCitrineSolid` | `crystal_solid_citrine` | Citrine Block | `crystal_solid_citrine` |
+| `126` | `CrystalCitrineCluster` | `crystal_citrine_cluster` | Citrine Cluster | `crystal_citrine_cluster` |
+| `127` | `CrystalCitrineGlinted` | `crystal_glinted_cluster_citrine` | Glinted Citrine Cluster | `crystal_glinted_cluster_citrine` |
 
 ---
 
-## 06. Caverns, Crystals & Speleothems (`caverns`) — 14 Entries
+## 06. Oceans, Coral Reefs & Marine Flora (`oceans`) — 47 Entries
 
-Crystal clusters, geodes, cave stones, and stalactites/stalagmites.
+Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal vents/cobble, algae, seagrass, floating aquatic pads with 1px 3D extruded edges, and water lilies.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `157` | `CrystalAmethystBlock` | `crystal_amethyst_block` | Amethyst Block | `crystal_solid_amethyst` |
-| `158` | `CrystalAmethystCluster` | `crystal_amethyst_cluster` | Amethyst Cluster | `crystal_amethyst_cluster` |
-| `159` | `CrystalAmethystGlinted` | `crystal_amethyst_glinted` | Glinted Amethyst Cluster | `crystal_glinted_cluster_amethyst` |
-| `160` | `CrystalAquamarineBlock` | `crystal_aquamarine_block` | Aquamarine Block | `crystal_solid_aquamarine` |
-| `161` | `CrystalAquamarineCluster` | `crystal_aquamarine_cluster` | Aquamarine Cluster | `crystal_aquamarine_cluster` |
-| `162` | `CrystalAquamarineGlinted` | `crystal_aquamarine_glinted` | Glinted Aquamarine Cluster | `crystal_glinted_cluster_aquamarine` |
-| `163` | `CrystalCitrineBlock` | `crystal_citrine_block` | Citrine Block | `crystal_solid_citrine` |
-| `164` | `CrystalCitrineCluster` | `crystal_citrine_cluster` | Citrine Cluster | `crystal_citrine_cluster` |
-| `165` | `CrystalCitrineGlinted` | `crystal_citrine_glinted` | Glinted Citrine Cluster | `crystal_glinted_cluster_citrine` |
-| `171` | `SpeleothemCalcite` | `speleothem_calcite` | Calcite Flowstone | `speleothem_calcite_up_tip` |
-| `172` | `SpeleothemKarst` | `speleothem_karst` | Karst Dripstone | `speleothem_karst_up_tip` |
-| `539` | `DropCrystalAmethystShard` | `drop_crystal_amethyst_shard` | Amethyst Shard | `drop_crystal_amethyst_shard` |
-| `540` | `DropCrystalAquamarineShard` | `drop_crystal_aquamarine_shard` | Aquamarine Shard | `drop_crystal_aquamarine_shard` |
-| `541` | `DropCrystalCitrineShard` | `drop_crystal_citrine_shard` | Citrine Shard | `drop_crystal_citrine_shard` |
+| `128` | `AlgaeBullwhip` | `aqua_algae_bullwhip` | Bullwhip Algae | `aqua_algae_bullwhip` |
+| `129` | `AlgaeBullwhipPlant` | `aqua_algae_bullwhip_plant` | Bullwhip Algae | `aqua_algae_bullwhip_plant` |
+| `130` | `AlgaeDelesseria` | `aqua_algae_delesseria` | Delesseria Algae | `aqua_algae_delesseria` |
+| `131` | `AlgaeDelesseriaPlant` | `aqua_algae_delesseria_plant` | Delesseria Algae | `aqua_algae_delesseria_plant` |
+| `132` | `AlgaeKelp` | `aqua_algae_kelp` | Kelp | `aqua_algae_kelp` |
+| `133` | `AlgaeKelpPlant` | `aqua_algae_kelp_plant` | Kelp | `aqua_algae_kelp_plant` |
+| `134` | `AlgaeSargassum` | `aqua_algae_sargassum` | Sargassum Algae | `aqua_algae_sargassum` |
+| `135` | `AlgaeSargassumPlant` | `aqua_algae_sargassum_plant` | Sargassum Algae | `aqua_algae_sargassum_plant` |
+| `136` | `CoralBrain` | `aqua_coral_brain` | Brain Coral | `aqua_coral_brain` |
+| `137` | `CoralBrainColony` | `aqua_coral_brain_colony` | Brain Coral Colony | `aqua_coral_brain_colony` |
+| `138` | `CoralBrainFan` | `aqua_coral_brain_fan` | Brain Coral Fan | `aqua_coral_brain_fan` |
+| `139` | `CoralBubble` | `aqua_coral_bubble` | Bubble Coral | `aqua_coral_bubble` |
+| `140` | `CoralBubbleColony` | `aqua_coral_bubble_colony` | Bubble Coral Colony | `aqua_coral_bubble_colony` |
+| `141` | `CoralBubbleFan` | `aqua_coral_bubble_fan` | Bubble Coral Fan | `aqua_coral_bubble_fan` |
+| `142` | `CoralFire` | `aqua_coral_fire` | Fire Coral | `aqua_coral_fire` |
+| `143` | `CoralFireColony` | `aqua_coral_fire_colony` | Fire Coral Colony | `aqua_coral_fire_colony` |
+| `144` | `CoralFireFan` | `aqua_coral_fire_fan` | Fire Coral Fan | `aqua_coral_fire_fan` |
+| `145` | `CoralHorn` | `aqua_coral_horn` | Horn Coral | `aqua_coral_horn` |
+| `146` | `CoralHornColony` | `aqua_coral_horn_colony` | Horn Coral Colony | `aqua_coral_horn_colony` |
+| `147` | `CoralHornFan` | `aqua_coral_horn_fan` | Horn Coral Fan | `aqua_coral_horn_fan` |
+| `148` | `CoralStaghorn` | `aqua_coral_staghorn` | Staghorn Coral | `aqua_coral_staghorn` |
+| `149` | `CoralStaghornColony` | `aqua_coral_staghorn_colony` | Staghorn Coral Colony | `aqua_coral_staghorn_colony` |
+| `150` | `CoralStaghornFan` | `aqua_coral_staghorn_fan` | Staghorn Coral Fan | `aqua_coral_staghorn_fan` |
+| `151` | `CoralSun` | `aqua_coral_sun` | Sun Coral | `aqua_coral_sun` |
+| `152` | `CoralSunColony` | `aqua_coral_sun_colony` | Sun Coral Colony | `aqua_coral_sun_colony` |
+| `153` | `CoralSunFan` | `aqua_coral_sun_fan` | Sun Coral Fan | `aqua_coral_sun_fan` |
+| `154` | `CoralThorn` | `aqua_coral_thorn` | Thorn Coral | `aqua_coral_thorn` |
+| `155` | `CoralThornColony` | `aqua_coral_thorn_colony` | Thorn Coral Colony | `aqua_coral_thorn_colony` |
+| `156` | `CoralThornFan` | `aqua_coral_thorn_fan` | Thorn Coral Fan | `aqua_coral_thorn_fan` |
+| `157` | `CoralTube` | `aqua_coral_tube` | Tube Coral | `aqua_coral_tube` |
+| `158` | `CoralTubeColony` | `aqua_coral_tube_colony` | Tube Coral Colony | `aqua_coral_tube_colony` |
+| `159` | `CoralTubeFan` | `aqua_coral_tube_fan` | Tube Coral Fan | `aqua_coral_tube_fan` |
+| `160` | `Coralstone` | `aqua_coralstone` | Coralstone | `aqua_coralstone` |
+| `161` | `Reefstone` | `aqua_reefstone` | Reefstone | `aqua_reefstone` |
+| `162` | `GeothermalCobbled` | `aqua_geothermal_cobbled` | Geothermal Cobble | `aqua_geothermal_cobbled` |
+| `163` | `GeothermalVent` | `aqua_geothermal_vent` | Geothermal Vent | `aqua_geothermal_vent_side` |
+| `164` | `Duckweed` | `aqua_duckweed` | Duckweed | `aqua_duckweed` |
+| `165` | `LilyPad` | `aqua_lily_pad` | Lily Pad | `aqua_lily_pad` |
+| `166` | `VictoriaAmazonica` | `aqua_victoria_amazonica` | Victoria Amazonica | `aqua_victoria_amazonica` |
+| `167` | `WaterLiliesPink` | `aqua_water_lilies_pink` | Pink Water Lily | `aqua_water_lilies_pink` |
+| `168` | `WaterLiliesWhite` | `aqua_water_lilies_white` | White Water Lily | `aqua_water_lilies_white` |
+| `169` | `WaterLiliesYellow` | `aqua_water_lilies_yellow` | Yellow Water Lily | `aqua_water_lilies_yellow` |
+| `170` | `Seagrass` | `aqua_seagrass` | Seagrass | `aqua_seagrass` |
+| `171` | `SeagrassBody` | `aqua_seagrass_body` | Tall Seagrass | `aqua_seagrass_body` |
+| `172` | `SeagrassTip` | `aqua_seagrass_tip` | Tall Seagrass | `aqua_seagrass_tip` |
+| `173` | `Seaweed` | `aqua_seaweed` | Seaweed | `aqua_seaweed` |
+| `767` | `AquaConferva` | `aqua_conferva` | Conferva | `aqua_conferva` |
 
 ---
 
-## 07. Trees, Logs, Leaves & Timber (`trees`) — 67 Entries
+## 07. Trees, Logs, Branches, Leaves & Timber (`trees`) — 88 Entries
 
-Logs, barks, leaves, planks, and arboreal timber families.
+Logs, bark/wood blocks, seamless L/T/cross connectable branches, bushy 3D leaves & dead leaves, planks, saplings, mangrove roots, and stick piles.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `80` | `AcaciaLeaves` | `acacia_leaves` | Acacia Leaves | `tree_acacia_leaves` |
-| `81` | `AcaciaLeavesDead` | `acacia_leaves_dead` | Dead Acacia Leaves | `tree_acacia_leaves_dead` |
-| `82` | `AcaciaLog` | `acacia_log` | Acacia Log | `tree_acacia_log` |
-| `83` | `AcaciaPlanks` | `acacia_planks` | Acacia Planks | `tree_acacia_planks` |
-| `84` | `AcaciaWood` | `acacia_wood` | Acacia Wood | `tree_acacia_bark` |
-| `85` | `BambooLeaves` | `bamboo_leaves` | Bamboo Leaves | `tree_bamboo_leaves` |
-| `86` | `BambooPlanks` | `bamboo_planks` | Bamboo Planks | `tree_bamboo_planks` |
-| `87` | `BambooStalk` | `bamboo_stalk` | Bamboo Stalk | `tree_bamboo_stalk_top` |
-| `88` | `BirchLeaves` | `birch_leaves` | Birch Leaves | `tree_birch_leaves` |
-| `89` | `BirchLeavesDead` | `birch_leaves_dead` | Dead Birch Leaves | `tree_birch_leaves_dead` |
-| `90` | `BirchLog` | `birch_log` | Birch Log | `tree_birch_log` |
-| `91` | `BirchPlanks` | `birch_planks` | Birch Planks | `tree_birch_planks` |
-| `92` | `BirchWood` | `birch_wood` | Birch Wood | `tree_birch_bark` |
-| `93` | `CherryLeaves` | `cherry_leaves` | Cherry Blossom Leaves | `tree_cherry_leaves` |
-| `94` | `CherryLeavesDead` | `cherry_leaves_dead` | Dead Cherry Leaves | `tree_cherry_leaves_dead` |
-| `95` | `CherryLog` | `cherry_log` | Cherry Log | `tree_cherry_log` |
-| `96` | `CherryPlanks` | `cherry_planks` | Cherry Planks | `tree_cherry_planks` |
-| `97` | `CherryWood` | `cherry_wood` | Cherry Wood | `tree_cherry_bark` |
-| `98` | `MahoganyLeaves` | `mahogany_leaves` | Mahogany Leaves | `tree_mahogany_leaves` |
-| `99` | `MahoganyLeavesDead` | `mahogany_leaves_dead` | Dead Mahogany Leaves | `tree_mahogany_leaves_dead` |
-| `100` | `MahoganyLog` | `mahogany_log` | Mahogany Log | `tree_mahogany_log` |
-| `101` | `MahoganyPlanks` | `mahogany_planks` | Mahogany Planks | `tree_mahogany_planks` |
-| `102` | `MahoganyWood` | `mahogany_wood` | Mahogany Wood | `tree_mahogany_bark` |
-| `103` | `MangroveLeaves` | `mangrove_leaves` | Mangrove Leaves | `tree_mangrove_leaves` |
-| `104` | `MangroveLeavesDead` | `mangrove_leaves_dead` | Dead Mangrove Leaves | `tree_mangrove_leaves_dead` |
-| `105` | `MangroveLog` | `mangrove_log` | Mangrove Log | `tree_mangrove_log` |
-| `106` | `MangrovePlanks` | `mangrove_planks` | Mangrove Planks | `tree_mangrove_planks` |
-| `107` | `MangroveRoots` | `mangrove_roots` | Mangrove Aerial Roots | `tree_mangrove_roots_top` |
-| `108` | `MangroveWood` | `mangrove_wood` | Mangrove Wood | `tree_mangrove_bark` |
-| `109` | `MapleLeavesDead` | `maple_leaves_dead` | Dead Maple Leaves | `tree_maple_leaves_dead` |
-| `110` | `MapleLeavesOrange` | `maple_leaves_orange` | Orange Maple Leaves | `tree_maple_leaves_orange` |
-| `111` | `MapleLeavesRed` | `maple_leaves_red` | Red Maple Leaves | `tree_maple_leaves_red` |
-| `112` | `MapleLeavesYellow` | `maple_leaves_yellow` | Yellow Maple Leaves | `tree_maple_leaves_yellow` |
-| `113` | `MapleLog` | `maple_log` | Maple Log | `tree_maple_log` |
-| `114` | `MaplePlanks` | `maple_planks` | Maple Planks | `tree_maple_planks` |
-| `115` | `MapleWood` | `maple_wood` | Maple Wood | `tree_maple_bark` |
-| `116` | `OakLeaves` | `oak_leaves` | Oak Leaves | `tree_oak_leaves` |
-| `117` | `OakLeavesDead` | `oak_leaves_dead` | Dead Oak Leaves | `tree_oak_leaves_dead` |
-| `118` | `OakLog` | `oak_log` | Oak Log | `tree_oak_log` |
-| `119` | `OakPlanks` | `oak_planks` | Oak Planks | `tree_oak_planks` |
-| `120` | `OakWood` | `oak_wood` | Oak Wood | `tree_oak_bark` |
-| `121` | `PalmLeaves` | `palm_leaves` | Palm Leaves | `tree_palm_leaves` |
-| `122` | `PalmLeavesDead` | `palm_leaves_dead` | Dead Palm Leaves | `tree_palm_leaves_dead` |
-| `123` | `PalmLog` | `palm_log` | Palm Log | `tree_palm_log` |
-| `124` | `PalmPlanks` | `palm_planks` | Palm Planks | `tree_palm_planks` |
-| `125` | `PalmWood` | `palm_wood` | Palm Wood | `tree_palm_bark` |
-| `126` | `PineLeaves` | `pine_leaves` | Pine Needles | `tree_pine_leaves` |
-| `127` | `PineLeavesDead` | `pine_leaves_dead` | Dead Pine Needles | `tree_pine_leaves_dead` |
-| `128` | `PineLog` | `pine_log` | Pine Log | `tree_pine_log` |
-| `129` | `PinePlanks` | `pine_planks` | Pine Planks | `tree_pine_planks` |
-| `130` | `PineWood` | `pine_wood` | Pine Wood | `tree_pine_bark` |
-| `131` | `WillowLeaves` | `willow_leaves` | Weeping Willow Leaves | `tree_willow_leaves` |
-| `132` | `WillowLeavesDead` | `willow_leaves_dead` | Dead Willow Leaves | `tree_willow_leaves_dead` |
-| `133` | `WillowLog` | `willow_log` | Willow Log | `tree_willow_log` |
-| `134` | `WillowPlanks` | `willow_planks` | Willow Planks | `tree_willow_planks` |
-| `135` | `WillowWood` | `willow_wood` | Willow Wood | `tree_willow_bark` |
-| `136` | `YewLeaves` | `yew_leaves` | Yew Leaves | `tree_yew_leaves` |
-| `137` | `YewLeavesDead` | `yew_leaves_dead` | Dead Yew Leaves | `tree_yew_leaves_dead` |
-| `138` | `YewLog` | `yew_log` | Yew Log | `tree_yew_log` |
-| `139` | `YewPlanks` | `yew_planks` | Yew Planks | `tree_yew_planks` |
-| `140` | `YewWood` | `yew_wood` | Yew Wood | `tree_yew_bark` |
-| `312` | `TreeCharredLog` | `tree_charred_log` | Charred Log | `tree_charred_log` |
-| `313` | `TreeCharredBark` | `tree_charred_bark` | Charred Wood | `tree_charred_bark` |
-| `314` | `TreeCharredPlanks` | `tree_charred_planks` | Charred Planks | `tree_charred_planks` |
-| `471` | `TreeCharredLogLit` | `tree_charred_log_lit` | Charred Log (Lit) | `tree_charred_log_lit` |
-| `472` | `TreeCharredBarkLit` | `tree_charred_bark_lit` | Charred Wood (Lit) | `tree_charred_bark_lit` |
-| `473` | `TreeCharredPlanksLit` | `tree_charred_planks_lit` | Charred Planks (Lit) | `tree_charred_planks_lit` |
+| `174` | `AcaciaLog` | `tree_acacia_log` | Acacia Log | `tree_acacia_log` |
+| `175` | `AcaciaWood` | `tree_acacia_bark` | Acacia Wood | `tree_acacia_bark` |
+| `176` | `AcaciaBranch` | `tree_acacia_branch` | Acacia Branch | `tree_acacia_branch` |
+| `177` | `AcaciaLeaves` | `tree_acacia_leaves` | Acacia Leaves | `tree_acacia_leaves` |
+| `178` | `AcaciaLeavesDead` | `tree_acacia_leaves_dead` | Dead Acacia Leaves | `tree_acacia_leaves_dead` |
+| `179` | `AcaciaPlanks` | `tree_acacia_planks` | Acacia Planks | `tree_acacia_planks` |
+| `180` | `AcaciaSapling` | `tree_acacia_sapling` | Acacia Sapling | `tree_acacia_sapling` |
+| `181` | `BirchLog` | `tree_birch_log` | Birch Log | `tree_birch_log` |
+| `182` | `BirchWood` | `tree_birch_bark` | Birch Wood | `tree_birch_bark` |
+| `183` | `BirchBranch` | `tree_birch_branch` | Birch Branch | `tree_birch_branch` |
+| `184` | `BirchLeaves` | `tree_birch_leaves` | Birch Leaves | `tree_birch_leaves` |
+| `185` | `BirchLeavesDead` | `tree_birch_leaves_dead` | Dead Birch Leaves | `tree_birch_leaves_dead` |
+| `186` | `BirchPlanks` | `tree_birch_planks` | Birch Planks | `tree_birch_planks` |
+| `187` | `BirchSapling` | `tree_birch_sapling` | Birch Sapling | `tree_birch_sapling` |
+| `188` | `CherryLog` | `tree_cherry_log` | Cherry Log | `tree_cherry_log` |
+| `189` | `CherryWood` | `tree_cherry_bark` | Cherry Wood | `tree_cherry_bark` |
+| `190` | `CherryBranch` | `tree_cherry_branch` | Cherry Branch | `tree_cherry_branch` |
+| `191` | `CherryLeaves` | `tree_cherry_leaves` | Cherry Leaves | `tree_cherry_leaves` |
+| `192` | `CherryLeavesDead` | `tree_cherry_leaves_dead` | Dead Cherry Leaves | `tree_cherry_leaves_dead` |
+| `193` | `CherryPlanks` | `tree_cherry_planks` | Cherry Planks | `tree_cherry_planks` |
+| `194` | `CherrySapling` | `tree_cherry_sapling` | Cherry Sapling | `tree_cherry_sapling` |
+| `195` | `MahoganyLog` | `tree_mahogany_log` | Mahogany Log | `tree_mahogany_log` |
+| `196` | `MahoganyWood` | `tree_mahogany_bark` | Mahogany Wood | `tree_mahogany_bark` |
+| `197` | `MahoganyBranch` | `tree_mahogany_branch` | Mahogany Branch | `tree_mahogany_branch` |
+| `198` | `MahoganyLeaves` | `tree_mahogany_leaves` | Mahogany Leaves | `tree_mahogany_leaves` |
+| `199` | `MahoganyLeavesDead` | `tree_mahogany_leaves_dead` | Dead Mahogany Leaves | `tree_mahogany_leaves_dead` |
+| `200` | `MahoganyPlanks` | `tree_mahogany_planks` | Mahogany Planks | `tree_mahogany_planks` |
+| `201` | `MahoganySapling` | `tree_mahogany_sapling` | Mahogany Sapling | `tree_mahogany_sapling` |
+| `202` | `MangroveLog` | `tree_mangrove_log` | Mangrove Log | `tree_mangrove_log` |
+| `203` | `MangroveWood` | `tree_mangrove_bark` | Mangrove Wood | `tree_mangrove_bark` |
+| `204` | `MangroveBranch` | `tree_mangrove_branch` | Mangrove Branch | `tree_mangrove_branch` |
+| `205` | `MangroveLeaves` | `tree_mangrove_leaves` | Mangrove Leaves | `tree_mangrove_leaves` |
+| `206` | `MangroveLeavesDead` | `tree_mangrove_leaves_dead` | Dead Mangrove Leaves | `tree_mangrove_leaves_dead` |
+| `207` | `MangrovePlanks` | `tree_mangrove_planks` | Mangrove Planks | `tree_mangrove_planks` |
+| `208` | `MangroveSapling` | `tree_mangrove_sapling` | Mangrove Sapling | `tree_mangrove_sapling` |
+| `209` | `MangroveRoots` | `tree_mangrove_roots` | Mangrove Roots | `tree_mangrove_roots_top` |
+| `210` | `MapleLog` | `tree_maple_log` | Maple Log | `tree_maple_log` |
+| `211` | `MapleWood` | `tree_maple_bark` | Maple Wood | `tree_maple_bark` |
+| `212` | `MapleBranch` | `tree_maple_branch` | Maple Branch | `tree_maple_branch` |
+| `213` | `MapleLeavesOrange` | `tree_maple_leaves_orange` | Orange Maple Leaves | `tree_maple_leaves_orange` |
+| `214` | `MapleLeavesRed` | `tree_maple_leaves_red` | Red Maple Leaves | `tree_maple_leaves_red` |
+| `215` | `MapleLeavesYellow` | `tree_maple_leaves_yellow` | Yellow Maple Leaves | `tree_maple_leaves_yellow` |
+| `216` | `MapleLeavesDead` | `tree_maple_leaves_dead` | Dead Maple Leaves | `tree_maple_leaves_dead` |
+| `217` | `MaplePlanks` | `tree_maple_planks` | Maple Planks | `tree_maple_planks` |
+| `218` | `MapleSapling` | `tree_maple_sapling` | Maple Sapling | `tree_maple_sapling` |
+| `219` | `OakLog` | `tree_oak_log` | Oak Log | `tree_oak_log` |
+| `220` | `OakWood` | `tree_oak_bark` | Oak Wood | `tree_oak_bark` |
+| `221` | `OakBranch` | `tree_oak_branch` | Oak Branch | `tree_oak_branch` |
+| `222` | `OakLeaves` | `tree_oak_leaves` | Oak Leaves | `tree_oak_leaves` |
+| `223` | `OakLeavesDead` | `tree_oak_leaves_dead` | Dead Oak Leaves | `tree_oak_leaves_dead` |
+| `224` | `OakPlanks` | `tree_oak_planks` | Oak Planks | `tree_oak_planks` |
+| `225` | `OakSapling` | `tree_oak_sapling` | Oak Sapling | `tree_oak_sapling` |
+| `226` | `PalmLog` | `tree_palm_log` | Palm Log | `tree_palm_log` |
+| `227` | `PalmWood` | `tree_palm_bark` | Palm Wood | `tree_palm_bark` |
+| `228` | `PalmBranch` | `tree_palm_branch` | Palm Branch | `tree_palm_branch` |
+| `229` | `PalmLeaves` | `tree_palm_leaves` | Palm Leaves | `tree_palm_leaves` |
+| `230` | `PalmLeavesDead` | `tree_palm_leaves_dead` | Dead Palm Leaves | `tree_palm_leaves_dead` |
+| `231` | `PalmPlanks` | `tree_palm_planks` | Palm Planks | `tree_palm_planks` |
+| `232` | `PalmSapling` | `tree_palm_sapling` | Palm Sapling | `tree_palm_sapling` |
+| `233` | `PineLog` | `tree_pine_log` | Pine Log | `tree_pine_log` |
+| `234` | `PineWood` | `tree_pine_bark` | Pine Wood | `tree_pine_bark` |
+| `235` | `PineBranch` | `tree_pine_branch` | Pine Branch | `tree_pine_branch` |
+| `236` | `PineLeaves` | `tree_pine_leaves` | Pine Leaves | `tree_pine_leaves` |
+| `237` | `PineLeavesDead` | `tree_pine_leaves_dead` | Dead Pine Leaves | `tree_pine_leaves_dead` |
+| `238` | `PinePlanks` | `tree_pine_planks` | Pine Planks | `tree_pine_planks` |
+| `239` | `PineSapling` | `tree_pine_sapling` | Pine Sapling | `tree_pine_sapling` |
+| `240` | `WillowLog` | `tree_willow_log` | Willow Log | `tree_willow_log` |
+| `241` | `WillowWood` | `tree_willow_bark` | Willow Wood | `tree_willow_bark` |
+| `242` | `WillowBranch` | `tree_willow_branch` | Willow Branch | `tree_willow_branch` |
+| `243` | `WillowLeaves` | `tree_willow_leaves` | Willow Leaves | `tree_willow_leaves` |
+| `244` | `WillowLeavesDead` | `tree_willow_leaves_dead` | Dead Willow Leaves | `tree_willow_leaves_dead` |
+| `245` | `WillowPlanks` | `tree_willow_planks` | Willow Planks | `tree_willow_planks` |
+| `246` | `WillowSapling` | `tree_willow_sapling` | Willow Sapling | `tree_willow_sapling` |
+| `247` | `YewLog` | `tree_yew_log` | Yew Log | `tree_yew_log` |
+| `248` | `YewWood` | `tree_yew_bark` | Yew Wood | `tree_yew_bark` |
+| `249` | `YewBranch` | `tree_yew_branch` | Yew Branch | `tree_yew_branch` |
+| `250` | `YewLeaves` | `tree_yew_leaves` | Yew Leaves | `tree_yew_leaves` |
+| `251` | `YewLeavesDead` | `tree_yew_leaves_dead` | Dead Yew Leaves | `tree_yew_leaves_dead` |
+| `252` | `YewPlanks` | `tree_yew_planks` | Yew Planks | `tree_yew_planks` |
+| `253` | `YewSapling` | `tree_yew_sapling` | Yew Sapling | `tree_yew_sapling` |
+| `254` | `RootswoodLog` | `tree_rootswood_log` | Rootswood Log | `tree_rootswood_log` |
+| `255` | `RootswoodWood` | `tree_rootswood_bark` | Rootswood Wood | `tree_rootswood_bark` |
+| `256` | `RootswoodBranch` | `tree_roots_branch` | Rootswood Branch | `tree_roots_branch` |
+| `257` | `CharredLog` | `tree_charred_log` | Charred Log | `tree_charred_log` |
+| `258` | `CharredWood` | `tree_charred_bark` | Charred Wood | `tree_charred_bark` |
+| `259` | `CharredBranch` | `tree_charred_branch` | Charred Branch | `tree_charred_branch` |
+| `260` | `CharredPlanks` | `tree_charred_planks` | Charred Planks | `tree_charred_planks` |
+| `261` | `StickPile` | `tree_stick_pile` | Stick Pile | `tree_stick_pile` |
 
 ---
 
-## 08. Oceans, Coral Reefs & Marine Flora (`oceans`) — 25 Entries
+## 08. Mushrooms & Fungi (`mushrooms`) — 10 Entries
 
-Corals, coral fans, reefstone, kelp, seagrass, and benthic formations.
+Species-specific 3D mushrooms (Amanita, Field, Indigo, Porcini), cap blocks, directional stem, and inside flesh.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `174` | `BubbleCoral` | `bubble_coral` | Bubble Coral | `aqua_coral_bubble` |
-| `175` | `BubbleCoralFan` | `bubble_coral_fan` | Bubble Coral Fan | `aqua_bubble_coral_fan` |
-| `176` | `BullKelp` | `bull_kelp` | Bull Kelp | `vege_bull_kelp` |
-| `177` | `Coralstone` | `coralstone` | Coralstone | `aqua_coralstone` |
-| `179` | `FireCoral` | `fire_coral` | Fire Coral | `aqua_coral_fire` |
-| `180` | `FireCoralFan` | `fire_coral_fan` | Fire Coral Fan | `aqua_fire_coral_fan` |
-| `181` | `GeothermalVent` | `geothermal_vent` | Geothermal Vent | `aqua_geothermal_vent_side` |
-| `182` | `HornCoral` | `horn_coral` | Horn Coral | `aqua_coral_horn` |
-| `183` | `HornCoralFan` | `horn_coral_fan` | Horn Coral Fan | `aqua_horn_coral_fan` |
-| `184` | `Kelp` | `kelp` | Giant Kelp | `vege_kelp` |
-| `186` | `Reefstone` | `reefstone` | Reefstone | `aqua_reefstone` |
-| `187` | `Sargassum` | `sargassum` | Sargassum | `vege_sargassum` |
-| `188` | `KelpPlant` | `vege_kelp_plant` | Giant Kelp Stalk | `vege_kelp_plant` |
-| `190` | `Seaweed` | `seaweed` | Seaweed | `vege_seaweed` |
-| `191` | `SpikeCoral` | `spike_coral` | Spike Coral | `aqua_coral_spike` |
-| `192` | `SpikeCoralFan` | `spike_coral_fan` | Spike Coral Fan | `aqua_spike_coral_fan` |
-| `193` | `BullKelpPlant` | `vege_bull_kelp_plant` | Bull Kelp Stalk | `vege_bull_kelp_plant` |
-| `194` | `StaghornCoral` | `staghorn_coral` | Staghorn Coral | `aqua_coral_staghorn` |
-| `195` | `StaghornCoralFan` | `staghorn_coral_fan` | Staghorn Coral Fan | `aqua_staghorn_coral_fan` |
-| `196` | `SunCoral` | `sun_coral` | Sun Coral | `aqua_coral_sun` |
-| `197` | `SunCoralFan` | `sun_coral_fan` | Sun Coral Fan | `aqua_sun_coral_fan` |
-| `198` | `TubeCoral` | `tube_coral` | Tube Coral | `aqua_coral_tube` |
-| `199` | `TubeCoralFan` | `tube_coral_fan` | Tube Coral Fan | `aqua_tube_coral_fan` |
-| `504` | `DropKelp` | `drop_kelp` | Kelp | `drop_kelp` |
-| `505` | `DropBullKelp` | `drop_bull_kelp` | Bull Kelp | `drop_bull_kelp` |
+| `262` | `MushroomAmanita` | `mushroom_amanita` | Amanita Mushroom | `mushroom_amanita` |
+| `263` | `MushroomAmanitaCap` | `mushroom_amanita_cap` | Amanita Mushroom Cap | `mushroom_amanita_cap` |
+| `264` | `MushroomField` | `mushroom_field` | Field Mushroom | `mushroom_field` |
+| `265` | `MushroomFieldCap` | `mushroom_field_cap` | Field Mushroom Cap | `mushroom_field_cap` |
+| `266` | `MushroomIndigo` | `mushroom_indigo` | Indigo Mushroom | `mushroom_indigo` |
+| `267` | `MushroomIndigoCap` | `mushroom_indigo_cap` | Indigo Mushroom Cap | `mushroom_indigo_cap` |
+| `268` | `MushroomPorcini` | `mushroom_porcini` | Porcini Mushroom | `mushroom_porcini` |
+| `269` | `MushroomPorciniCap` | `mushroom_porcini_cap` | Porcini Mushroom Cap | `mushroom_porcini_cap` |
+| `270` | `MushroomStem` | `mushroom_stem` | Mushroom Stem | `mushroom_stem` |
+| `271` | `MushroomInside` | `mushroom_inside` | Mushroom Flesh | `mushroom_inside` |
 
 ---
 
-## 09. Wild Flora, Grasses & Groundcover (`vegetation`) — 37 Entries
+## 09. Wild Flora, Vines, Grasses & Groundcover (`vegetation`) — 37 Entries
 
-Wild grasses, ferns, bushes, vines, moss, and leaf litter.
+Hanging mosses/vines/roots, tall multi-part grasses, ferns, bushes, desert cacti, leaf litter, rootlets, and FreshVines 3D wall vines.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `31` | `MossForest` | `moss_forest` | Moss | `soil_moss_forest` |
-| `249` | `VegeWildgrass` | `vege_wildgrass` | Wildgrass | `vege_wildgrass` |
-| `250` | `VegeDrygrass` | `vege_drygrass` | Drygrass | `vege_drygrass` |
-| `251` | `VegeBluffGrass` | `vege_bluff_grass` | Bluff Grass | `vege_bluff_grass` |
-| `252` | `VegeMossgrass` | `vege_mossgrass` | Mossgrass | `vege_mossgrass` |
-| `253` | `VegeTallWildgrassBottom` | `vege_tall_wildgrass_bottom` | Tall Wildgrass | `vege_tall_wildgrass_bottom` |
-| `254` | `VegeTallWildgrassTop` | `vege_tall_wildgrass_top` | Tall Wildgrass | `vege_tall_wildgrass_top` |
-| `255` | `VegeSeaOatsBottom` | `vege_sea_oats_bottom` | Sea Oats | `vege_sea_oats_bottom` |
-| `256` | `VegeSeaOatsTop` | `vege_sea_oats_top` | Sea Oats | `vege_sea_oats_top` |
-| `257` | `VegeFern` | `vege_fern` | Common Fern | `vege_fern` |
-| `258` | `VegeBracken` | `vege_bracken` | Bracken Fern | `vege_bracken` |
-| `259` | `VegeTallFernBottom` | `vege_tall_fern_bottom` | Tall Fern | `vege_tall_fern_bottom` |
-| `260` | `VegeTallFernTop` | `vege_tall_fern_top` | Tall Fern | `vege_tall_fern_top` |
-| `261` | `VegeTallJungleFernBottom` | `vege_tall_jungle_fern_bottom` | Tall Jungle Fern | `vege_tall_jungle_fern_bottom` |
-| `262` | `VegeTallJungleFernTop` | `vege_tall_jungle_fern_top` | Tall Jungle Fern | `vege_tall_jungle_fern_top` |
-| `263` | `VegeBush` | `vege_bush` | Temperate Bush | `vege_bush` |
-| `264` | `VegeRedShrub` | `vege_red_shrub` | Red Shrub | `vege_red_shrub` |
-| `265` | `VegeDeadBush` | `vege_dead_bush` | Dead Bush | `vege_dead_bush` |
-| `266` | `VegeBarrelCactus` | `vege_barrel_cactus` | Barrel Cactus | `vege_barrel_cactus` |
-| `267` | `VegePricklyPearCactus` | `vege_prickly_pear_cactus` | Prickly Pear Cactus | `vege_prickly_pear_cactus` |
-| `268` | `VegeCactus` | `vege_cactus` | Saguaro Cactus | `vege_cactus_side` |
-| `269` | `VegeCattailBottom` | `vege_cattail_bottom` | Cattail | `vege_cattail_bottom` |
-| `270` | `VegeCattailTop` | `vege_cattail_top` | Cattail | `vege_cattail_top` |
-| `271` | `VegeLilyPad` | `vege_lily_pad` | Water Lily Pad | `vege_lily_pad` |
-| `272` | `VegeVines` | `vege_vines` | Vines | `vege_vines` |
-| `273` | `VegeHangingMoss` | `vege_hanging_moss` | Hanging Moss | `vege_hanging_moss` |
-| `274` | `VegeHangingRoots` | `vege_hanging_roots` | Hanging Roots | `vege_hanging_roots` |
-| `275` | `VegeLichen` | `vege_lichen` | Lichen | `vege_lichen` |
-| `276` | `VegeCaveGrowths` | `vege_cave_growths` | Cave Growths | `vege_cave_growths` |
-| `277` | `VegeGrainyCaveGrowths` | `vege_grainy_cave_growths` | Grainy Cave Growths | `vege_grainy_cave_growths` |
-| `278` | `VegeCaveHyssop` | `vege_cave_hyssop` | Cave Hyssop | `vege_cave_hyssop` |
-| `279` | `VegeCaveVines` | `vege_cave_vines` | Cave Vines | `vege_cave_vines` |
-| `280` | `VegeCaveVinesPlant` | `vege_cave_vines_plant` | Cave Vines (Plant) | `vege_cave_vines_plant` |
-| `442` | `VegeLeafLitter` | `vege_leaf_litter` | Leaf Litter | `vege_leaf_litter` |
-| `449` | `MossCarpet` | `moss_carpet` | Moss Carpet | `soil_moss_forest` |
-| `463` | `VegeArcticMoss` | `vege_arctic_moss` | Arctic Moss | `vege_arctic_moss` |
-| `464` | `VegeArcticGrass` | `vege_arctic_grass` | Arctic Grass | `vege_arctic_grass` |
+| `272` | `VegeArcticMossHangingBody` | `vege_arctic_moss_hanging_body` | Hanging Arctic Moss | `vege_arctic_moss_hanging_body` |
+| `273` | `VegeArcticMossHangingTip` | `vege_arctic_moss_hanging_tip` | Hanging Arctic Moss | `vege_arctic_moss_hanging_tip` |
+| `274` | `VegeArcticMossgrass` | `vege_arctic_mossgrass` | Arctic Mossgrass | `vege_arctic_mossgrass` |
+| `275` | `VegeBracken` | `vege_bracken` | Bracken | `vege_bracken` |
+| `276` | `VegeBush` | `vege_bush` | Bush | `vege_bush` |
+| `277` | `VegeCactusBarrel` | `vege_cactus_barrel` | Barrel Cactus | `vege_cactus_barrel` |
+| `278` | `VegeCactusPrickly` | `vege_cactus_prickly` | Prickly Pear | `vege_cactus_prickly` |
+| `279` | `VegeCattailBody` | `vege_cattail_body` | Cattail | `vege_cattail_body` |
+| `280` | `VegeCattailBush` | `vege_cattail_bush` | Cattail Bush | `vege_cattail_bush` |
+| `281` | `VegeCattailTip` | `vege_cattail_tip` | Cattail | `vege_cattail_tip` |
+| `282` | `VegeDeadBush` | `vege_dead_bush` | Dead Bush | `vege_dead_bush` |
+| `283` | `VegeDrygrass` | `vege_drygrass` | Dry Grass | `vege_drygrass` |
+| `284` | `VegeFern` | `vege_fern` | Fern | `vege_fern` |
+| `285` | `VegeHangingCaveVinesBody` | `vege_hanging_cave_vines_body` | Cave Vines | `vege_hanging_cave_vines_body` |
+| `286` | `VegeHangingCaveVinesTip` | `vege_hanging_cave_vines_tip` | Cave Vines | `vege_hanging_cave_vines_tip` |
+| `287` | `VegeHangingRootsBody` | `vege_hanging_roots_body` | Hanging Roots | `vege_hanging_roots_body` |
+| `288` | `VegeHangingRootsTip` | `vege_hanging_roots_tip` | Hanging Roots | `vege_hanging_roots_tip` |
+| `289` | `VegeJungleFernBody` | `vege_jungle_fern_body` | Jungle Fern | `vege_jungle_fern_body` |
+| `290` | `VegeJungleFernTip` | `vege_jungle_fern_tip` | Jungle Fern | `vege_jungle_fern_tip` |
+| `291` | `VegeLeafLitter` | `vege_leaf_litter` | Leaf Litter | `vege_leaf_litter` |
+| `292` | `VegeMossHangingBody` | `vege_moss_hanging_body` | Hanging Moss | `vege_moss_hanging_body` |
+| `293` | `VegeMossHangingTip` | `vege_moss_hanging_tip` | Hanging Moss | `vege_moss_hanging_tip` |
+| `294` | `VegeMossSetaeBody` | `vege_moss_setae_body` | Moss Setae | `vege_moss_setae_body` |
+| `295` | `VegeMossSetaeTip` | `vege_moss_setae_tip` | Moss Setae | `vege_moss_setae_tip` |
+| `296` | `VegeMossVines` | `vege_moss_vines` | Moss Vines | `vege_moss_vines` |
+| `297` | `VegeMossgrass` | `vege_mossgrass` | Mossgrass | `vege_mossgrass` |
+| `298` | `VegeMyceliumSprouts` | `vege_mycelium_sprouts` | Mycelium Sprouts | `vege_mycelium_sprouts` |
+| `299` | `VegeRootlet` | `vege_rootlet` | Rootlet | `vege_rootlet` |
+| `300` | `VegeSandyShrub` | `vege_sandy_shrub` | Sandy Shrub | `vege_sandy_shrub` |
+| `301` | `VegeSeaOatsBody` | `vege_sea_oats_body` | Sea Oats | `vege_sea_oats_body` |
+| `302` | `VegeSeaOatsTip` | `vege_sea_oats_tip` | Sea Oats | `vege_sea_oats_tip` |
+| `303` | `VegeSilvergrassBody` | `vege_silvergrass_body` | Silvergrass | `vege_silvergrass_body` |
+| `304` | `VegeSilvergrassTip` | `vege_silvergrass_tip` | Silvergrass | `vege_silvergrass_tip` |
+| `305` | `VegeTundraBush` | `vege_tundra_bush` | Tundra Bush | `vege_tundra_bush` |
+| `306` | `VegeTundraWildgrass` | `vege_tundra_wildgrass` | Tundra Wildgrass | `vege_tundra_wildgrass` |
+| `307` | `VegeVines` | `vege_vines` | Vines | `vege_vines` |
+| `308` | `VegeWildgrass` | `vege_wildgrass` | Wildgrass | `vege_wildgrass` |
 
 ---
 
-## 10. Flowers & Flowering Plants (`flowers`) — 32 Entries
+## 10. Agriculture: Wild & Cultivated Crops (`crops`) — 102 Entries
 
-Single and double-tall wildflowers and ornamental blooms.
+Wild crop patches, bamboo, sugarcane (3D upper-only leaves with collision), cultivated 3D multi-stage crops, stems, hanging fruits, cocoa, and coconuts.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `281` | `FlowerAllium` | `flower_allium` | Allium | `flower_allium` |
-| `282` | `FlowerBlueHydrangeaBottom` | `flower_blue_hydrangea_bottom` | Blue Hydrangea | `flower_blue_hydrangea_bottom` |
-| `283` | `FlowerBlueHydrangeaTop` | `flower_blue_hydrangea_top` | Blue Hydrangea | `flower_blue_hydrangea_top` |
-| `284` | `FlowerBlueOrchid` | `flower_blue_orchid` | Blue Orchid | `flower_blue_orchid` |
-| `285` | `FlowerCactusFlower` | `flower_cactus_flower` | Cactus Flower | `flower_cactus_flower` |
-| `286` | `FlowerClover` | `flower_clover` | Clover | `flower_clover` |
-| `287` | `FlowerCornflower` | `flower_cornflower` | Cornflower | `flower_cornflower` |
-| `288` | `FlowerDandelion` | `flower_dandelion` | Dandelion | `flower_dandelion` |
-| `289` | `FlowerFoxgloveBottom` | `flower_foxglove_bottom` | Foxglove | `flower_foxglove_bottom` |
-| `290` | `FlowerFoxgloveTop` | `flower_foxglove_top` | Foxglove | `flower_foxglove_top` |
-| `291` | `FlowerGardeniaBottom` | `flower_gardenia_bottom` | Gardenia | `flower_gardenia_bottom` |
-| `292` | `FlowerGardeniaTop` | `flower_gardenia_top` | Gardenia | `flower_gardenia_top` |
-| `293` | `FlowerGlobeMallow` | `flower_globe_mallow` | Globe Mallow | `flower_globe_mallow` |
-| `294` | `FlowerHibiscus` | `flower_hibiscus` | Hibiscus | `flower_hibiscus` |
-| `295` | `FlowerIris` | `flower_iris` | Iris | `flower_iris` |
-| `296` | `FlowerLavender` | `flower_lavender` | Lavender | `flower_lavender` |
-| `297` | `FlowerLilacBottom` | `flower_lilac_bottom` | Lilac | `flower_lilac_bottom` |
-| `298` | `FlowerLilacTop` | `flower_lilac_top` | Lilac | `flower_lilac_top` |
-| `299` | `FlowerLilyOfTheValley` | `flower_lily_of_the_valley` | Lily of the Valley | `flower_lily_of_the_valley` |
-| `300` | `FlowerMarigold` | `flower_marigold` | Marigold | `flower_marigold` |
-| `301` | `FlowerOrangeTulip` | `flower_orange_tulip` | Orange Tulip | `flower_orange_tulip` |
-| `302` | `FlowerOrchid` | `flower_orchid` | Classic Orchid | `flower_orchid` |
-| `303` | `FlowerOxeyeDaisy` | `flower_oxeye_daisy` | Oxeye Daisy | `flower_oxeye_daisy` |
-| `304` | `FlowerPeonyBottom` | `flower_peony_bottom` | Peony | `flower_peony_bottom` |
-| `305` | `FlowerPeonyTop` | `flower_peony_top` | Peony | `flower_peony_top` |
-| `306` | `FlowerPinkTulip` | `flower_pink_tulip` | Pink Tulip | `flower_pink_tulip` |
-| `307` | `FlowerPoppy` | `flower_poppy` | Poppy | `flower_poppy` |
-| `308` | `FlowerRoseBushBottom` | `flower_rose_bush_bottom` | Rose Bush | `flower_rose_bush_bottom` |
-| `309` | `FlowerRoseBushTop` | `flower_rose_bush_top` | Rose Bush | `flower_rose_bush_top` |
-| `310` | `FlowerSnapdragonBottom` | `flower_snapdragon_bottom` | Snapdragon | `flower_snapdragon_bottom` |
-| `311` | `FlowerSnapdragonTop` | `flower_snapdragon_top` | Snapdragon | `flower_snapdragon_top` |
-| `476` | `FlowerPot` | `deco_flower_pot` | Flower Pot | `deco_flower_pot` |
+| `309` | `WildBambooSapling` | `wild_bamboo_sapling` | Bamboo Sapling | `wild_bamboo_sapling` |
+| `310` | `WildBambooStalk` | `wild_bamboo_stalk` | Bamboo | `wild_bamboo_stalk` |
+| `311` | `WildCactus` | `wild_cactus` | Cactus | `wild_cactus_side` |
+| `312` | `WildSugarCaneBody` | `wild_sugar_cane_body` | Sugar Cane | `wild_sugar_cane_body` |
+| `313` | `WildSugarCaneTip` | `wild_sugar_cane_tip` | Sugar Cane | `wild_sugar_cane_tip` |
+| `314` | `WildBeetroots` | `wild_crops_beetroots` | Wild Beetroots | `wild_crops_beetroots` |
+| `315` | `WildBeetrootsBase` | `wild_crops_beetroots_base` | Wild Beetroots | `wild_crops_beetroots_base` |
+| `316` | `WildCabbages` | `wild_crops_cabbages` | Wild Cabbages | `wild_crops_cabbages` |
+| `317` | `WildCabbageBase` | `wild_crops_cabbage_base` | Wild Cabbages | `wild_crops_cabbage_base` |
+| `318` | `WildCabbageLeaf` | `wild_crops_cabbage_leaf` | Wild Cabbages | `wild_crops_cabbage_leaf` |
+| `319` | `WildCarrots` | `wild_crops_carrots` | Wild Carrots | `wild_crops_carrots` |
+| `320` | `WildOnions` | `wild_crops_onions` | Wild Onions | `wild_crops_onions` |
+| `321` | `WildOnionBase` | `wild_crops_onion_base` | Wild Onions | `wild_crops_onion_base` |
+| `322` | `WildOnionLeaf` | `wild_crops_onion_leaf` | Wild Onions | `wild_crops_onion_leaf` |
+| `323` | `WildPotatoes` | `wild_crops_potatoes` | Wild Potatoes | `wild_crops_potatoes` |
+| `324` | `WildPotatoBase` | `wild_crops_potato_base` | Wild Potatoes | `wild_crops_potato_base` |
+| `325` | `WildPotatoLeaf` | `wild_crops_potato_leaf` | Wild Potatoes | `wild_crops_potato_leaf` |
+| `326` | `WildRiceBody` | `wild_crops_rice_body` | Wild Rice | `wild_crops_rice_body` |
+| `327` | `WildRiceTip` | `wild_crops_rice_tip` | Wild Rice | `wild_crops_rice_tip` |
+| `328` | `WildTomatoes` | `wild_crops_tomatoes` | Wild Tomatoes | `wild_crops_tomatoes` |
+| `329` | `WildWheat` | `wild_crops_wheat` | Wild Wheat | `wild_crops_wheat` |
+| `330` | `MelonBlock` | `crops_melon` | Watermelon | `crops_watermelon_side` |
+| `331` | `PumpkinBlock` | `crops_pumpkin` | Pumpkin | `crops_pumpkin_side` |
+| `332` | `CropCocoaStage0` | `crops_cocoa_stage0` | Cocoa Pod | `crops_cocoa_stage0` |
+| `333` | `CropCocoaStage1` | `crops_cocoa_stage1` | Cocoa Pod | `crops_cocoa_stage1` |
+| `334` | `CropCocoaStage2` | `crops_cocoa_stage2` | Cocoa Pod | `crops_cocoa_stage2` |
+| `335` | `CropCoconutStage1` | `crops_coconut_hanging_stage1` | Coconut | `crops_coconut_hanging_stage1` |
+| `336` | `CropCoconutStage2` | `crops_coconut_hanging_stage2` | Coconut | `crops_coconut_hanging_stage2` |
+| `337` | `CropCoconutStage3` | `crops_coconut_hanging_stage3` | Coconut | `crops_coconut_hanging_stage3` |
+| `338` | `CropBeetroot` | `crops_beetroot` | Beetroots | `crops_beetroot` |
+| `339` | `CropBeetrootsBase` | `crops_beetroots_base` | Beetroots | `crops_beetroots_base` |
+| `340` | `CropBeetrootsStage0` | `crops_beetroots_stage0` | Beetroots | `crops_beetroots_stage0` |
+| `341` | `CropBeetrootsStage1` | `crops_beetroots_stage1` | Beetroots | `crops_beetroots_stage1` |
+| `342` | `CropBeetrootsStage2` | `crops_beetroots_stage2` | Beetroots | `crops_beetroots_stage2` |
+| `343` | `CropBeetrootsStage3` | `crops_beetroots_stage3` | Beetroots | `crops_beetroots_stage3` |
+| `344` | `CropBuddingTomatoesStage0` | `crops_budding_tomatoes_stage0` | Tomatoes | `crops_budding_tomatoes_stage0` |
+| `345` | `CropBuddingTomatoesStage1` | `crops_budding_tomatoes_stage1` | Tomatoes | `crops_budding_tomatoes_stage1` |
+| `346` | `CropBuddingTomatoesStage2` | `crops_budding_tomatoes_stage2` | Tomatoes | `crops_budding_tomatoes_stage2` |
+| `347` | `CropBuddingTomatoesStage3` | `crops_budding_tomatoes_stage3` | Tomatoes | `crops_budding_tomatoes_stage3` |
+| `348` | `CropCabbage` | `crops_cabbage` | Cabbages | `crops_cabbage` |
+| `349` | `CropCabbageBase` | `crops_cabbage_base` | Cabbages | `crops_cabbage_base` |
+| `350` | `CropCabbageBaseLeafs` | `crops_cabbage_base_leafs` | Cabbages | `crops_cabbage_base_leafs` |
+| `351` | `CropCabbagesStage0` | `crops_cabbages_stage0` | Cabbages | `crops_cabbages_stage0` |
+| `352` | `CropCabbagesStage1` | `crops_cabbages_stage1` | Cabbages | `crops_cabbages_stage1` |
+| `353` | `CropCabbagesStage2` | `crops_cabbages_stage2` | Cabbages | `crops_cabbages_stage2` |
+| `354` | `CropCabbagesStage3` | `crops_cabbages_stage3` | Cabbages | `crops_cabbages_stage3` |
+| `355` | `CropCarrot` | `crops_carrot` | Carrots | `crops_carrot` |
+| `356` | `CropCarrotsStage0` | `crops_carrots_stage0` | Carrots | `crops_carrots_stage0` |
+| `357` | `CropCarrotsStage1` | `crops_carrots_stage1` | Carrots | `crops_carrots_stage1` |
+| `358` | `CropCarrotsStage2` | `crops_carrots_stage2` | Carrots | `crops_carrots_stage2` |
+| `359` | `CropCarrotsStage3` | `crops_carrots_stage3` | Carrots | `crops_carrots_stage3` |
+| `360` | `CropOnion` | `crops_onion` | Onions | `crops_onion` |
+| `361` | `CropOnionBase` | `crops_onion_base` | Onions | `crops_onion_base` |
+| `362` | `CropOnionsStage0` | `crops_onions_stage0` | Onions | `crops_onions_stage0` |
+| `363` | `CropOnionsStage1` | `crops_onions_stage1` | Onions | `crops_onions_stage1` |
+| `364` | `CropOnionsStage2` | `crops_onions_stage2` | Onions | `crops_onions_stage2` |
+| `365` | `CropOnionsStage3` | `crops_onions_stage3` | Onions | `crops_onions_stage3` |
+| `366` | `CropPotato` | `crops_potato` | Potatoes | `crops_potato` |
+| `367` | `CropPotatoesBase` | `crops_potatoes_base` | Potatoes | `crops_potatoes_base` |
+| `368` | `CropPotatoesStage0` | `crops_potatoes_stage0` | Potatoes | `crops_potatoes_stage0` |
+| `369` | `CropPotatoesStage1` | `crops_potatoes_stage1` | Potatoes | `crops_potatoes_stage1` |
+| `370` | `CropPotatoesStage2` | `crops_potatoes_stage2` | Potatoes | `crops_potatoes_stage2` |
+| `371` | `CropPotatoesStage3` | `crops_potatoes_stage3` | Potatoes | `crops_potatoes_stage3` |
+| `372` | `CropPumpkinStemAttached` | `crops_pumpkin_stem_attached` | Pumpkin Stem | `crops_pumpkin_stem_attached` |
+| `373` | `CropPumpkinStemStage0` | `crops_pumpkin_stem_stage0` | Pumpkin Stem | `crops_pumpkin_stem_stage0` |
+| `374` | `CropPumpkinStemStage1` | `crops_pumpkin_stem_stage1` | Pumpkin Stem | `crops_pumpkin_stem_stage1` |
+| `375` | `CropPumpkinStemStage2` | `crops_pumpkin_stem_stage2` | Pumpkin Stem | `crops_pumpkin_stem_stage2` |
+| `376` | `CropRicePaniclesStage0` | `crops_rice_panicles_stage0` | Rice | `crops_rice_panicles_stage0` |
+| `377` | `CropRicePaniclesStage1` | `crops_rice_panicles_stage1` | Rice | `crops_rice_panicles_stage1` |
+| `378` | `CropRicePaniclesStage2` | `crops_rice_panicles_stage2` | Rice | `crops_rice_panicles_stage2` |
+| `379` | `CropRicePaniclesStage3` | `crops_rice_panicles_stage3` | Rice | `crops_rice_panicles_stage3` |
+| `380` | `CropRiceStage0` | `crops_rice_stage0` | Rice | `crops_rice_stage0` |
+| `381` | `CropRiceStage1` | `crops_rice_stage1` | Rice | `crops_rice_stage1` |
+| `382` | `CropRiceStage2` | `crops_rice_stage2` | Rice | `crops_rice_stage2` |
+| `383` | `CropRiceStage3` | `crops_rice_stage3` | Rice | `crops_rice_stage3` |
+| `384` | `CropRiceSupporting` | `crops_rice_supporting` | Rice | `crops_rice_supporting` |
+| `385` | `CropTomato` | `crops_tomato` | Tomatoes | `crops_tomato` |
+| `386` | `CropTomatoBase` | `crops_tomato_base` | Tomatoes | `crops_tomato_base` |
+| `387` | `CropTomatoesStage0` | `crops_tomatoes_stage0` | Tomatoes | `crops_tomatoes_stage0` |
+| `388` | `CropTomatoesStage1` | `crops_tomatoes_stage1` | Tomatoes | `crops_tomatoes_stage1` |
+| `389` | `CropTomatoesStage2` | `crops_tomatoes_stage2` | Tomatoes | `crops_tomatoes_stage2` |
+| `390` | `CropTomatoesStage3` | `crops_tomatoes_stage3` | Tomatoes | `crops_tomatoes_stage3` |
+| `391` | `CropMelonStemAttached` | `crops_melon_stem_attached` | Watermelon Stem | `crops_watermelon_stem_attached` |
+| `392` | `CropMelonStemStage0` | `crops_melon_stem_stage0` | Watermelon Stem | `crops_watermelon_stem_stage0` |
+| `393` | `CropMelonStemStage1` | `crops_melon_stem_stage1` | Watermelon Stem | `crops_watermelon_stem_stage1` |
+| `394` | `CropMelonStemStage2` | `crops_melon_stem_stage2` | Watermelon Stem | `crops_watermelon_stem_stage2` |
+| `395` | `CropWheatStage0` | `crops_wheat_stage0` | Wheat | `crops_wheat_stage0` |
+| `396` | `CropWheatStage1` | `crops_wheat_stage1` | Wheat | `crops_wheat_stage1` |
+| `397` | `CropWheatStage2` | `crops_wheat_stage2` | Wheat | `crops_wheat_stage2` |
+| `398` | `CropWheatStage3` | `crops_wheat_stage3` | Wheat | `crops_wheat_stage3` |
+| `748` | `CropHangingAppleStage1` | `crops_hanging_apple_stage1` | Apple | `crops_hanging_apple` |
+| `749` | `CropHangingAppleStage2` | `crops_hanging_apple_stage2` | Apple | `crops_hanging_apple` |
+| `750` | `CropHangingAppleStage3` | `crops_hanging_apple_stage3` | Apple | `crops_hanging_apple` |
+| `751` | `CropHangingLemonStage1` | `crops_hanging_lemon_stage1` | Lemon | `crops_hanging_lemon` |
+| `752` | `CropHangingLemonStage2` | `crops_hanging_lemon_stage2` | Lemon | `crops_hanging_lemon` |
+| `753` | `CropHangingLemonStage3` | `crops_hanging_lemon_stage3` | Lemon | `crops_hanging_lemon` |
+| `754` | `CropHangingOrangeStage1` | `crops_hanging_orange_stage1` | Orange | `crops_hanging_orange` |
+| `755` | `CropHangingOrangeStage2` | `crops_hanging_orange_stage2` | Orange | `crops_hanging_orange` |
+| `756` | `CropHangingOrangeStage3` | `crops_hanging_orange_stage3` | Orange | `crops_hanging_orange` |
+| `764` | `CropHangingPearStage1` | `crops_hanging_pear_stage1` | Pear | `crops_hanging_pear` |
+| `765` | `CropHangingPearStage2` | `crops_hanging_pear_stage2` | Pear | `crops_hanging_pear` |
+| `766` | `CropHangingPearStage3` | `crops_hanging_pear_stage3` | Pear | `crops_hanging_pear` |
 
 ---
 
-## 11. Mushrooms & Fungi (`mushrooms`) — 6 Entries
+## 11. Organics, Fossils, Slimes & Nests (`organics`) — 22 Entries
 
-Small mushrooms and giant mushroom stem/cap blocks.
+Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), fossils, slimes, ant hills, and 3D recessed nests.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `243` | `FungiAmanita` | `fungi_amanita` | Amanita | `fungi_amanita` |
-| `244` | `FungiAmanitaCap` | `fungi_amanita_cap` | Amanita Cap | `fungi_amanita_cap` |
-| `245` | `FungiInside` | `fungi_inside` | Fungi Inside Flesh | `fungi_inside` |
-| `246` | `FungiPorcini` | `fungi_porcini` | Porcini | `fungi_porcini` |
-| `247` | `FungiPorciniCap` | `fungi_porcini_cap` | Porcini Cap | `fungi_porcini_cap` |
-| `248` | `FungiStem` | `fungi_stem` | Fungi Stem | `fungi_stem` |
+| `399` | `BoneBlock` | `organic_bone` | Bone Block | `organic_bone_side` |
+| `400` | `FleshBlock` | `organic_flesh` | Flesh Block | `organic_flesh_side` |
+| `401` | `FurBlock` | `organic_fur` | Fur Block | `organic_fur_side` |
+| `402` | `HoneyBlock` | `organic_honey` | Honey Block | `organic_honey` |
+| `403` | `JellyBlock` | `organic_jelly` | Jelly Block | `organic_jelly` |
+| `404` | `Cobweb` | `organic_cobweb` | Cobweb | `organic_cobweb` |
+| `405` | `CobwebArch` | `organic_cobweb_arch` | Arched Cobweb | `organic_cobweb_arch` |
+| `406` | `CobwebFloor` | `organic_cobweb_floor` | Floor Cobweb | `organic_cobweb_floor` |
+| `407` | `CobwebHanging` | `organic_cobweb_hanging` | Hanging Cobweb | `organic_cobweb_hanging` |
+| `408` | `PoopBlock` | `organic_poop` | Poop Block | `organic_poop` |
+| `409` | `FossilAmber` | `organic_fossil_amber` | Amber Fossil | `organic_fossil_amber` |
+| `410` | `FossilBitumen` | `organic_fossil_bitumen` | Bitumen Fossil | `organic_fossil_bitumen` |
+| `411` | `FossilBones` | `organic_fossil_bones` | Bone Fossil | `organic_fossil_bones` |
+| `412` | `FossilMatrix` | `organic_fossil_matrix` | Matrix Fossil | `organic_fossil_matrix` |
+| `413` | `SlimeBlue` | `organic_slime_blue` | Blue Slime | `organic_slime_blue` |
+| `414` | `SlimeGreen` | `organic_slime_green` | Green Slime | `organic_slime_green` |
+| `415` | `SlimeRed` | `organic_slime_red` | Red Slime | `organic_slime_red` |
+| `416` | `AntHill` | `nest_ant_hill` | Ant Hill | `nest_ant_hill` |
+| `417` | `AntHillOpen` | `nest_ant_hill_open` | Open Ant Hill | `nest_ant_hill_open` |
+| `418` | `BeeNest` | `nest_bee_nest` | Bee Nest | `nest_bee_nest_side` |
+| `419` | `BirdNest` | `nest_bird_nest` | Bird Nest | `nest_bird_nest_side` |
+| `420` | `HayNest` | `nest_hay_nest` | Hay Nest | `nest_hay_nest_side` |
 
 ---
 
-## 12. Organics, Nests & Biomaterials (`organics`) — 10 Entries
+## 12. Bricks, Building Materials, Lighting & Decorations (`decorations`) — 62 Entries
 
-Organic nests, webs, bone/hive/moss/shell blocks.
+Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, paths, 3D books, 3D buckets, explosives, campfires, candles & holders, pots, globes, lamps, and torches.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `166` | `FossilAmber` | `fossil_amber` | Fossil Amber | `fossil_amber` |
-| `168` | `FossilBones` | `fossil_bones` | Fossil Bones | `fossil_bones` |
-| `173` | `BoneWorms` | `bone_worms` | Bone Worms | `vege_bone_worms` |
-| `202` | `BeeNest` | `bee_nest` | Wild Bee Nest | `nest_bee_nest_side` |
-| `203` | `BirdNest` | `bird_nest` | Bird Nest | `nest_bird_nest_side` |
-| `204` | `BoneBlock` | `bone_block` | Bone | `bio_bone_top` |
-| `205` | `Cobweb` | `cobweb` | Cobweb | `organic_cobweb` |
-| `206` | `HayNest` | `hay_nest` | Hay Nest | `nest_hay_nest_side` |
-| `509` | `DropBone` | `drop_bone` | Bone | `drop_bone` |
-| `517` | `DropHoneycomb` | `drop_honeycomb` | Honeycomb | `drop_honeycomb` |
+| `421` | `AndesiteBricks` | `deco_andesite_bricks` | Andesite Bricks | `deco_andesite_bricks` |
+| `422` | `ArgilliteBricks` | `deco_argillite_bricks` | Argillite Bricks | `deco_argillite_bricks` |
+| `423` | `BasaltBricks` | `deco_basalt_bricks` | Basalt Bricks | `deco_basalt_bricks` |
+| `424` | `ClayBricksBluish` | `deco_clay_bricks_bluish` | Bluish Clay Bricks | `deco_clay_bricks_bluish` |
+| `425` | `ClayBricksReddish` | `deco_clay_bricks_reddish` | Reddish Clay Bricks | `deco_clay_bricks_reddish` |
+| `426` | `GabbroBricks` | `deco_gabbro_bricks` | Gabbro Bricks | `deco_gabbro_bricks` |
+| `427` | `GraniteBricks` | `deco_granite_bricks` | Granite Bricks | `deco_granite_bricks` |
+| `428` | `KarstBricks` | `deco_karst_bricks` | Karst Bricks | `deco_karst_bricks` |
+| `429` | `LimestoneBricks` | `deco_limestone_bricks` | Limestone Bricks | `deco_limestone_bricks` |
+| `430` | `MarbleBricks` | `deco_marble_bricks` | Marble Bricks | `deco_marble_bricks` |
+| `431` | `MudBricks` | `deco_mud_bricks` | Mud Bricks | `deco_mud_bricks` |
+| `432` | `Ceramic` | `deco_ceramic` | Ceramic | `deco_ceramic` |
+| `433` | `Fabric` | `deco_fabric` | Fabric | `deco_fabric` |
+| `434` | `FabricBlack` | `deco_fabric_black` | Black Fabric | `deco_fabric_black` |
+| `435` | `FabricBlue` | `deco_fabric_blue` | Blue Fabric | `deco_fabric_blue` |
+| `436` | `FabricGreen` | `deco_fabric_green` | Green Fabric | `deco_fabric_green` |
+| `437` | `FabricOrange` | `deco_fabric_orange` | Orange Fabric | `deco_fabric_orange` |
+| `438` | `FabricPink` | `deco_fabric_pink` | Pink Fabric | `deco_fabric_pink` |
+| `439` | `FabricPurple` | `deco_fabric_purple` | Purple Fabric | `deco_fabric_purple` |
+| `440` | `FabricRed` | `deco_fabric_red` | Red Fabric | `deco_fabric_red` |
+| `441` | `FabricYellow` | `deco_fabric_yellow` | Yellow Fabric | `deco_fabric_yellow` |
+| `442` | `Plaster` | `deco_plaster` | Plaster | `deco_plaster` |
+| `443` | `PlasterFrame` | `deco_plaster_frame` | Plaster Frame | `deco_plaster_frame` |
+| `444` | `PlasterFrameBraceL` | `deco_plaster_frame_brace_l` | Plaster Brace Left | `deco_plaster_frame_brace_l` |
+| `445` | `PlasterFrameBraceR` | `deco_plaster_frame_brace_r` | Plaster Brace Right | `deco_plaster_frame_brace_r` |
+| `446` | `PlasterFrameCross` | `deco_plaster_frame_cross` | Plaster Cross | `deco_plaster_frame_cross` |
+| `447` | `Shingles` | `deco_shingles` | Shingles | `deco_shingles` |
+| `448` | `Wool` | `deco_wool` | Wool | `deco_wool` |
+| `449` | `PathDirty` | `deco_path_dirty` | Dirt Path | `deco_path_dirty` |
+| `450` | `PathSandy` | `deco_path_sandy` | Sand Path | `deco_path_sandy` |
+| `451` | `PathSnowy` | `deco_path_snowy` | Snow Path | `deco_path_snowy` |
+| `452` | `DecoBook` | `deco_book_closed` | Book | `deco_book_closed` |
+| `453` | `DecoBookOpen` | `deco_book_open` | Book | `deco_book_open` |
+| `454` | `DecoBucketCeramic` | `deco_bucket_ceramic` | Ceramic Bucket | `deco_bucket_ceramic` |
+| `455` | `DecoBucketIron` | `deco_bucket_iron` | Iron Bucket | `deco_bucket_iron` |
+| `456` | `DecoBucketWood` | `deco_bucket_wood` | Wooden Bucket | `deco_bucket_wood` |
+| `457` | `DecoExplosive` | `deco_throwable_explosives` | Explosive | `deco_throwable_explosives` |
+| `458` | `Campfire` | `deco_campfire_lit` | Campfire | `deco_campfire` |
+| `459` | `CampfireUnlit` | `deco_campfire` | Campfire | `deco_campfire` |
+| `460` | `Candle` | `deco_candle` | Candle | `deco_candle` |
+| `461` | `CandleLit` | `deco_candle_lit` | Candle | `deco_candle` |
+| `462` | `CandleHolder` | `deco_candle_holder` | Candle Holder | `deco_candle_holder` |
+| `463` | `CandleHolderLit` | `deco_candle_holder_lit` | Candle Holder | `deco_candle_holder` |
+| `464` | `CeramicPot` | `deco_ceramic_pot` | Ceramic Pot | `deco_ceramic_pot_side` |
+| `465` | `FlowerPot` | `deco_flower_pot` | Flower Pot | `deco_flower_pot` |
+| `466` | `Globe` | `deco_globe` | Globe | `deco_globe_stand` |
+| `467` | `LampWarm` | `deco_lamp_warm_on` | Warm Lamp | `deco_lamp_warm_side_on` |
+| `468` | `LampWarmOff` | `deco_lamp_warm` | Warm Lamp | `deco_lamp_warm_side` |
+| `469` | `LampCold` | `deco_lamp_cold_on` | Cold Lamp | `deco_lamp_cold_side_on` |
+| `470` | `LampColdOff` | `deco_lamp_cold` | Cold Lamp | `deco_lamp_cold_side` |
+| `471` | `LampBlue` | `deco_lamp_blue_on` | Blue Lamp | `deco_lamp_blue_side_on` |
+| `472` | `LampBlueOff` | `deco_lamp_blue` | Blue Lamp | `deco_lamp_blue_side` |
+| `473` | `LampGreen` | `deco_lamp_green_on` | Green Lamp | `deco_lamp_green_side_on` |
+| `474` | `LampGreenOff` | `deco_lamp_green` | Green Lamp | `deco_lamp_green_side` |
+| `475` | `LampRed` | `deco_lamp_red_on` | Red Lamp | `deco_lamp_red_side_on` |
+| `476` | `LampRedOff` | `deco_lamp_red` | Red Lamp | `deco_lamp_red_side` |
+| `477` | `TorchFire` | `deco_torch_fire` | Torch | `deco_torch_fire` |
+| `478` | `TorchWarm` | `deco_torch_warm` | Warm Torch | `deco_torch_warm` |
+| `479` | `TorchCold` | `deco_torch_cold` | Cold Torch | `deco_torch_cold` |
+| `480` | `TorchBlue` | `deco_torch_blue` | Blue Torch | `deco_torch_blue` |
+| `481` | `TorchGreen` | `deco_torch_green` | Green Torch | `deco_torch_green` |
+| `482` | `TorchRed` | `deco_torch_red` | Red Torch | `deco_torch_red` |
 
 ---
 
-## 13. Agriculture: Cultivated & Wild Crops (`crops`) — 89 Entries
+## 13. Utilities, Crates, Elements & Prototype Blocks (`utilities`) — 31 Entries
 
-Multi-stage domestic crop blocks, wild crops, and berry bushes.
+Recessed barrels, bookshelves, empty & produce crates, hay/rice/straw bales, TNT, colored fires, and prototype test blocks.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `326` | `CropCarrotsStage0` | `crop_carrots_stage0` | Carrot Crop Stage 0 | `crops_carrots_stage0` |
-| `327` | `CropCarrotsStage1` | `crop_carrots_stage1` | Carrot Crop Stage 1 | `crops_carrots_stage1` |
-| `328` | `CropCarrotsStage2` | `crop_carrots_stage2` | Carrot Crop Stage 2 | `crops_carrots_stage2` |
-| `329` | `CropCarrotsStage3` | `crop_carrots_stage3` | Carrot Crop Stage 3 | `crops_carrots_stage3` |
-| `330` | `CropPotatoesStage0` | `crop_potatoes_stage0` | Potato Crop Stage 0 | `crops_potatoes_stage0` |
-| `331` | `CropPotatoesStage1` | `crop_potatoes_stage1` | Potato Crop Stage 1 | `crops_potatoes_stage1` |
-| `332` | `CropPotatoesStage2` | `crop_potatoes_stage2` | Potato Crop Stage 2 | `crops_potatoes_stage2` |
-| `333` | `CropPotatoesStage3` | `crop_potatoes_stage3` | Potato Crop Stage 3 | `crops_potatoes_stage3` |
-| `334` | `CropBeetrootsStage0` | `crop_beetroots_stage0` | Beetroot Crop Stage 0 | `crops_beetroots_stage0` |
-| `335` | `CropBeetrootsStage1` | `crop_beetroots_stage1` | Beetroot Crop Stage 1 | `crops_beetroots_stage1` |
-| `336` | `CropBeetrootsStage2` | `crop_beetroots_stage2` | Beetroot Crop Stage 2 | `crops_beetroots_stage2` |
-| `337` | `CropBeetrootsStage3` | `crop_beetroots_stage3` | Beetroot Crop Stage 3 | `crops_beetroots_stage3` |
-| `338` | `CropOnionsStage0` | `crop_onions_stage0` | Onion Crop Stage 0 | `crops_onions_stage0` |
-| `339` | `CropOnionsStage1` | `crop_onions_stage1` | Onion Crop Stage 1 | `crops_onions_stage1` |
-| `340` | `CropOnionsStage2` | `crop_onions_stage2` | Onion Crop Stage 2 | `crops_onions_stage2` |
-| `341` | `CropOnionsStage3` | `crop_onions_stage3` | Onion Crop Stage 3 | `crops_onions_stage3` |
-| `342` | `CropGarlicStage0` | `crop_garlic_stage0` | Garlic Crop Stage 0 | `crops_garlic_stage0` |
-| `343` | `CropGarlicStage1` | `crop_garlic_stage1` | Garlic Crop Stage 1 | `crops_garlic_stage1` |
-| `344` | `CropGarlicStage2` | `crop_garlic_stage2` | Garlic Crop Stage 2 | `crops_garlic_stage2` |
-| `345` | `CropGarlicStage3` | `crop_garlic_stage3` | Garlic Crop Stage 3 | `crops_garlic_stage3` |
-| `346` | `CropCabbagesStage0` | `crop_cabbages_stage0` | Cabbage Crop Stage 0 | `crops_cabbages_stage0` |
-| `347` | `CropCabbagesStage1` | `crop_cabbages_stage1` | Cabbage Crop Stage 1 | `crops_cabbages_stage1` |
-| `348` | `CropCabbagesStage2` | `crop_cabbages_stage2` | Cabbage Crop Stage 2 | `crops_cabbages_stage2` |
-| `349` | `CropCabbagesStage3` | `crop_cabbages_stage3` | Cabbage Crop Stage 3 | `crops_cabbages_stage3` |
-| `350` | `CropLettuceStage0` | `crop_lettuce_stage0` | Lettuce Crop Stage 0 | `crops_lettuce_stage0` |
-| `351` | `CropLettuceStage1` | `crop_lettuce_stage1` | Lettuce Crop Stage 1 | `crops_lettuce_stage1` |
-| `352` | `CropLettuceStage2` | `crop_lettuce_stage2` | Lettuce Crop Stage 2 | `crops_lettuce_stage2` |
-| `353` | `CropLettuceStage3` | `crop_lettuce_stage3` | Lettuce Crop Stage 3 | `crops_lettuce_stage3` |
-| `354` | `CropWheatStage0` | `crop_wheat_stage0` | Wheat Crop Stage 0 | `crops_wheat_stage0` |
-| `355` | `CropWheatStage1` | `crop_wheat_stage1` | Wheat Crop Stage 1 | `crops_wheat_stage1` |
-| `356` | `CropWheatStage2` | `crop_wheat_stage2` | Wheat Crop Stage 2 | `crops_wheat_stage2` |
-| `357` | `CropWheatStage3` | `crop_wheat_stage3` | Wheat Crop Stage 3 | `crops_wheat_stage3` |
-| `358` | `CropBarleyStage0` | `crop_barley_bottom_stage0` | Barley Crop Stage 0 | `crops_barley_bottom_stage0` |
-| `359` | `CropBarleyStage1` | `crop_barley_bottom_stage1` | Barley Crop Stage 1 | `crops_barley_bottom_stage1` |
-| `360` | `CropBarleyBottomStage2` | `crop_barley_bottom_stage2` | Barley Crop Lower Stage 2 | `crops_barley_bottom_stage2` |
-| `361` | `CropBarleyTopStage2` | `crop_barley_top_stage2` | Barley Crop Upper Stage 2 | `crops_barley_top_stage2` |
-| `362` | `CropBarleyBottomStage3` | `crop_barley_bottom_stage3` | Barley Crop Lower Stage 3 | `crops_barley_bottom_stage3` |
-| `363` | `CropBarleyTopStage3` | `crop_barley_top_stage3` | Barley Crop Upper Stage 3 | `crops_barley_top_stage3` |
-| `364` | `CropTomatoesBuddingStage0` | `crop_tomatoes_budding_stage0` | Tomato Trellis Stage 0 | `crops_budding_tomatoes_stage0` |
-| `365` | `CropTomatoesBuddingStage1` | `crop_tomatoes_budding_stage1` | Tomato Trellis Stage 1 | `crops_budding_tomatoes_stage1` |
-| `366` | `CropTomatoesBuddingStage2` | `crop_tomatoes_budding_stage2` | Tomato Trellis Stage 2 | `crops_budding_tomatoes_stage2` |
-| `367` | `CropTomatoesBuddingStage3` | `crop_tomatoes_budding_stage3` | Tomato Trellis Stage 3 | `crops_budding_tomatoes_stage3` |
-| `368` | `CropTomatoesVineStage0` | `crop_tomatoes_vine_stage0` | Tomato Fruiting Vine Stage 0 | `crops_tomatoes_stage0` |
-| `369` | `CropTomatoesVineStage1` | `crop_tomatoes_vine_stage1` | Tomato Fruiting Vine Stage 1 | `crops_tomatoes_stage1` |
-| `370` | `CropTomatoesVineStage2` | `crop_tomatoes_vine_stage2` | Tomato Fruiting Vine Stage 2 | `crops_tomatoes_stage2` |
-| `371` | `CropTomatoesVineStage3` | `crop_tomatoes_vine_stage3` | Tomato Fruiting Vine Stage 3 | `crops_tomatoes_stage3` |
-| `372` | `CropRiceStage0` | `crop_rice_stage0` | Rice Paddy Shoot Stage 0 | `crops_rice_stage0` |
-| `373` | `CropRiceStage1` | `crop_rice_stage1` | Rice Paddy Shoot Stage 1 | `crops_rice_stage1` |
-| `374` | `CropRiceStage2` | `crop_rice_stage2` | Rice Paddy Shoot Stage 2 | `crops_rice_stage2` |
-| `375` | `CropRiceStage3` | `crop_rice_stage3` | Rice Paddy Shoot Stage 3 | `crops_rice_stage3` |
-| `376` | `CropRiceSupporting` | `crop_rice_supporting` | Rice Supporting Foliage | `crops_rice_supporting` |
-| `377` | `CropRicePaniclesStage0` | `crop_rice_panicles_stage0` | Rice Panicle Stage 0 | `crops_rice_panicles_stage0` |
-| `378` | `CropRicePaniclesStage1` | `crop_rice_panicles_stage1` | Rice Panicle Stage 1 | `crops_rice_panicles_stage1` |
-| `379` | `CropRicePaniclesStage2` | `crop_rice_panicles_stage2` | Rice Panicle Stage 2 | `crops_rice_panicles_stage2` |
-| `380` | `CropRicePaniclesStage3` | `crop_rice_panicles_stage3` | Rice Panicle Stage 3 | `crops_rice_panicles_stage3` |
-| `381` | `CropMelonStemStage0` | `crop_melon_stem_stage0` | Melon Stem Stage 0 | `crops_melon_stem_stage0` |
-| `382` | `CropMelonStemStage1` | `crop_melon_stem_stage1` | Melon Stem Stage 1 | `crops_melon_stem_stage1` |
-| `383` | `CropMelonStemStage2` | `crop_melon_stem_stage2` | Melon Stem Stage 2 | `crops_melon_stem_stage2` |
-| `384` | `CropMelonStemAttached` | `crop_melon_stem_attached` | Attached Melon Stem | `crops_melon_stem_attached` |
-| `385` | `CropPumpkinStemStage0` | `crop_pumpkin_stem_stage0` | Pumpkin Stem Stage 0 | `crops_pumpkin_stem_stage0` |
-| `386` | `CropPumpkinStemStage1` | `crop_pumpkin_stem_stage1` | Pumpkin Stem Stage 1 | `crops_pumpkin_stem_stage1` |
-| `387` | `CropPumpkinStemStage2` | `crop_pumpkin_stem_stage2` | Pumpkin Stem Stage 2 | `crops_pumpkin_stem_stage2` |
-| `388` | `CropPumpkinStemAttached` | `crop_pumpkin_stem_attached` | Attached Pumpkin Stem | `crops_pumpkin_stem_attached` |
-| `391` | `WildCarrots` | `wild_carrots` | Wild Carrots | `wild_carrots` |
-| `392` | `WildPotatoes` | `wild_potatoes` | Wild Potatoes | `wild_potatoes` |
-| `393` | `WildBeetroots` | `wild_beetroots` | Wild Beetroots | `wild_beetroots` |
-| `394` | `WildOnions` | `wild_onions` | Wild Onions | `wild_onions` |
-| `395` | `WildGarlic` | `wild_garlic` | Wild Garlic | `wild_garlic` |
-| `396` | `WildCabbages` | `wild_cabbages` | Wild Cabbages | `wild_cabbages` |
-| `397` | `WildLettuce` | `wild_lettuce` | Wild Lettuce | `wild_lettuce` |
-| `398` | `WildTomatoes` | `wild_tomatoes` | Wild Tomatoes | `wild_tomatoes` |
-| `399` | `WildWheatBottom` | `wild_wheat_bottom` | Wild Wheat | `wild_wheat_bottom` |
-| `400` | `WildWheatTop` | `wild_wheat_top` | Wild Wheat | `wild_wheat_top` |
-| `401` | `WildBarleyBottom` | `wild_barley_bottom` | Wild Barley | `wild_barley_bottom` |
-| `402` | `WildBarleyTop` | `wild_barley_top` | Wild Barley | `wild_barley_top` |
-| `403` | `WildRiceBottom` | `wild_rice_bottom` | Wild Rice | `wild_rice_bottom` |
-| `404` | `WildRiceTop` | `wild_rice_top` | Wild Rice | `wild_rice_top` |
-| `405` | `WildSugarCaneBottom` | `wild_sugar_cane_bottom` | Wild Sugar Cane | `wild_sugar_cane_bottom` |
-| `406` | `WildSugarCaneTop` | `wild_sugar_cane_top` | Wild Sugar Cane | `wild_sugar_cane_top` |
-| `407` | `WildMelon` | `wild_melon` | Wild Melon | `crops_melon_side` |
-| `408` | `WildPumpkin` | `wild_pumpkin` | Wild Pumpkin | `crops_pumpkin_side` |
-| `434` | `CropCocoaStage0` | `crop_cocoa_stage0` | Cocoa Pod | `crops_cocoa_stage0` |
-| `435` | `CropCocoaStage1` | `crop_cocoa_stage1` | Cocoa Pod | `crops_cocoa_stage1` |
-| `436` | `CropCocoaStage2` | `crop_cocoa_stage2` | Cocoa Pod | `crops_cocoa_stage2` |
-| `437` | `CropCoconutStage0` | `crop_coconut_stage0` | Coconut | `crops_coconut_hanging_stage1` |
-| `438` | `CropCoconutStage1` | `crop_coconut_stage1` | Coconut | `crops_coconut_hanging_stage2` |
-| `439` | `CropCoconutStage2` | `crop_coconut_stage2` | Coconut | `crops_coconut_hanging_stage3` |
-| `558` | `WildSweetBerries` | `wild_sweet_berries` | Wild Sweet Berries | `wild_sweet_berry` |
-| `559` | `WildBlueBerries` | `wild_blue_berries` | Wild Blue Berries | `wild_blue_berry` |
+| `483` | `Barrel` | `util_barrel` | Barrel | `util_barrel_side` |
+| `484` | `Bookshelf` | `util_bookshelf` | Bookshelf | `util_bookshelf_side` |
+| `485` | `BookshelfEmpty` | `util_bookshelf_empty` | Empty Bookshelf | `util_bookshelf_side` |
+| `486` | `CrateEmpty` | `util_crate_empty` | Empty Crate | `util_crate_side_empty` |
+| `487` | `CrateBeetroot` | `util_crate_beetroot` | Beetroot Crate | `util_crate_side_beetroot` |
+| `488` | `CrateCabbage` | `util_crate_cabbage` | Cabbage Crate | `util_crate_side_cabbage` |
+| `489` | `CrateCarrot` | `util_crate_carrot` | Carrot Crate | `util_crate_side_carrot` |
+| `490` | `CrateOnion` | `util_crate_onion` | Onion Crate | `util_crate_side_onion` |
+| `491` | `CratePotato` | `util_crate_potato` | Potato Crate | `util_crate_side_potato` |
+| `492` | `CrateTomato` | `util_crate_tomato` | Tomato Crate | `util_crate_side_tomato` |
+| `493` | `HayBale` | `util_hay_bale` | Hay Bale | `util_hay_bale_side` |
+| `494` | `RiceBale` | `util_rice_bale` | Rice Bale | `util_rice_bale_side` |
+| `495` | `StrawBale` | `util_straw_bale` | Straw Bale | `util_straw_bale_side` |
+| `496` | `Tnt` | `util_tnt` | TNT | `util_tnt_side` |
+| `497` | `ElementFire` | `element_fire` | Fire | `element_fire` |
+| `498` | `ElementBlueFire` | `element_blue_fire` | Blue Fire | `element_blue_fire` |
+| `499` | `ElementGreenFire` | `element_green_fire` | Green Fire | `element_green_fire` |
+| `500` | `ElementPurpleFire` | `element_purple_fire` | Purple Fire | `element_purple_fire` |
+| `501` | `NullBlockPrototypeBlack` | `null_block_prototype_black` | Black Prototype | `null_block_prototype_black` |
+| `502` | `NullBlockPrototypeBlue` | `null_block_prototype_blue` | Blue Prototype | `null_block_prototype_blue` |
+| `503` | `NullBlockPrototypeGreen` | `null_block_prototype_green` | Green Prototype | `null_block_prototype_green` |
+| `504` | `NullBlockPrototypeOrange` | `null_block_prototype_orange` | Orange Prototype | `null_block_prototype_orange` |
+| `505` | `NullBlockPrototypePink` | `null_block_prototype_pink` | Pink Prototype | `null_block_prototype_pink` |
+| `506` | `NullBlockPrototypePurple` | `null_block_prototype_purple` | Purple Prototype | `null_block_prototype_purple` |
+| `507` | `NullBlockPrototypeRed` | `null_block_prototype_red` | Red Prototype | `null_block_prototype_red` |
+| `508` | `NullBlockPrototypeWhite` | `null_block_prototype_white` | White Prototype | `null_block_prototype_white` |
+| `509` | `NullBlockPrototypeYellow` | `null_block_prototype_yellow` | Yellow Prototype | `null_block_prototype_yellow` |
+| `744` | `CrateApple` | `util_crate_apple` | Apple Crate | `util_crate_side_apple` |
+| `745` | `CrateLemon` | `util_crate_lemon` | Lemon Crate | `util_crate_side_lemon` |
+| `746` | `CrateOrange` | `util_crate_orange` | Orange Crate | `util_crate_side_orange` |
+| `747` | `CratePear` | `util_crate_pear` | Pear Crate | `util_crate_side_pear` |
 
 ---
 
-## 14. Lighting, Furniture & Decorations (`decorations`) — 80 Entries
+## 14. Crafting Materials & Drops (`materials`) — 80 Entries
 
-Torches, lamps, campfires, candles, globes, flower pots, crates, barrels, bookshelves, and architectural blocks.
+Processed crafting intermediates, ingots, bricks, powders, seeds, gems, raw ore drops, organic drops, and plant fibers.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `167` | `FossilBitumen` | `fossil_bitumen` | Fossil Bitumen | `fossil_bitumen` |
-| `169` | `FossilMatrix` | `fossil_matrix` | Fossil Matrix | `fossil_matrix` |
-| `178` | `Delesseria` | `delesseria` | Delesseria | `vege_delesseria` |
-| `185` | `RedAlgae` | `red_algae` | Red Algae | `vege_red_algae` |
-| `200` | `AntHill` | `ant_hill` | Ant Hill | `nest_ant_hill` |
-| `201` | `AntHillOpen` | `ant_hill_open` | Ant Hill Open | `nest_ant_hill_open` |
-| `207` | `PoopBlock` | `poop_block` | Poop | `organic_poop` |
-| `208` | `SilkCocoon` | `silk_cocoon` | Wild Silk Cocoon | `nest_silk_cocoon_side` |
-| `209` | `SlimeGreen` | `slime_green` | Green Slime | `organic_slime_green` |
-| `210` | `SlimeRed` | `slime_red` | Red Slime | `organic_slime_red` |
-| `211` | `SlimeBlue` | `slime_blue` | Blue Slime | `organic_slime_blue` |
-| `212` | `SpiderEgg` | `spider_egg` | Spider Egg Sac | `nest_spider_egg_side` |
-| `213` | `AndesiteBricks` | `andesite_bricks` | Andesite Bricks | `deco_andesite_bricks` |
-| `214` | `ArgilliteBricks` | `argillite_bricks` | Argillite Bricks | `deco_argillite_bricks` |
-| `215` | `Barrel` | `barrel` | Barrel | `util_barrel_side` |
-| `216` | `BasaltBricks` | `basalt_bricks` | Basalt Bricks | `deco_basalt_bricks` |
-| `217` | `Bookshelf` | `bookshelf` | Bookshelf | `util_bookshelf_side` |
-| `218` | `BookshelfEmpty` | `bookshelf_empty` | Empty Bookshelf | `util_bookshelf_side` |
-| `219` | `BrickBlue` | `brick_blue` | Bluish Clay Bricks | `deco_clay_bricks_bluish` |
-| `220` | `BrickRed` | `brick_red` | Reddish Clay Bricks | `deco_clay_bricks_reddish` |
-| `221` | `Crate` | `crate` | Empty Crate | `util_crate_side` |
-| `222` | `EmitLampBlue` | `emit_lamp_blue` | Blue Lamp | `emit_lamp_blue_side_on` |
-| `223` | `EmitLampGreen` | `emit_lamp_green` | Green Lamp | `emit_lamp_green_side_on` |
-| `224` | `EmitLampRed` | `emit_lamp_red` | Red Lamp | `emit_lamp_red_side_on` |
-| `225` | `EmitLampWarm` | `emit_lamp_warm` | Warm Lamp | `emit_lamp_warm_side_on` |
-| `226` | `EmitTorchBlue` | `emit_torch_blue` | Blue Torch | `emit_torch_blue` |
-| `227` | `EmitTorchFire` | `emit_torch_fire` | Fire Torch | `emit_torch_fire` |
-| `228` | `EmitTorchGreen` | `emit_torch_green` | Green Torch | `emit_torch_green` |
-| `229` | `EmitTorchRed` | `emit_torch_red` | Red Torch | `emit_torch_red` |
-| `230` | `EmitTorchWarm` | `emit_torch_warm` | Warm Torch | `emit_torch_warm` |
-| `231` | `Fabric` | `fabric` | Fabric | `deco_fabric` |
-| `232` | `GabbroBricks` | `gabbro_bricks` | Gabbro Bricks | `deco_gabbro_bricks` |
-| `233` | `GraniteBricks` | `granite_bricks` | Granite Bricks | `deco_granite_bricks` |
-| `234` | `LimestoneBricks` | `limestone_bricks` | Limestone Bricks | `deco_limestone_bricks` |
-| `235` | `MarbleBricks` | `marble_bricks` | Marble Bricks | `deco_marble_bricks` |
-| `236` | `PathDirty` | `path_dirty` | Dirty Path | `deco_path_dirty` |
-| `237` | `PathSandy` | `path_sandy` | Sandy Path | `deco_path_sandy` |
-| `238` | `PathSnowy` | `path_snowy` | Snowy Path | `deco_path_snowy` |
-| `239` | `PathStony` | `path_stony` | Stony Path | `deco_path_stony` |
-| `240` | `Plaster` | `plaster` | Plaster | `deco_plaster` |
-| `241` | `Shingles` | `shingles` | Shingles | `deco_shingles` |
-| `242` | `Wool` | `wool` | Wool | `deco_wool` |
-| `315` | `ElementFire` | `element_fire` | Fire | `element_fire` |
-| `389` | `MelonBlock` | `melon_block` | Melon | `crops_melon_side` |
-| `390` | `PumpkinBlock` | `pumpkin_block` | Pumpkin | `crops_pumpkin_side` |
-| `432` | `StickPile` | `stick_pile` | Pile of Sticks | `stick_pile` |
-| `443` | `EmitLampBlueOff` | `emit_lamp_blue_off` | Blue Lamp | `emit_lamp_blue_side` |
-| `444` | `EmitLampGreenOff` | `emit_lamp_green_off` | Green Lamp | `emit_lamp_green_side` |
-| `445` | `EmitLampRedOff` | `emit_lamp_red_off` | Red Lamp | `emit_lamp_red_side` |
-| `446` | `EmitLampWarmOff` | `emit_lamp_warm_off` | Warm Lamp | `emit_lamp_warm_side` |
-| `447` | `Campfire` | `deco_campfire` | Campfire | `deco_campfire` |
-| `448` | `CampfireUnlit` | `deco_campfire_unlit` | Campfire | `deco_campfire` |
-| `474` | `Ceramic` | `ceramic` | Ceramic | `deco_ceramic` |
-| `477` | `Globe` | `deco_globe` | Globe | `deco_globe_stand` |
-| `478` | `Candle` | `deco_candle` | Candle | `deco_candle` |
-| `479` | `CandleLit` | `deco_candle_lit` | Lit Candle | `deco_candle_lit` |
-| `506` | `SlimeBallGreen` | `slime_ball_green` | Green Slime Ball | `drop_slime_ball_green` |
-| `507` | `SlimeBallRed` | `slime_ball_red` | Red Slime Ball | `drop_slime_ball_red` |
-| `508` | `SlimeBallBlue` | `slime_ball_blue` | Blue Slime Ball | `drop_slime_ball_blue` |
-| `510` | `DropFeather` | `drop_feather` | Feather | `drop_feather` |
-| `511` | `DropLeather` | `drop_leather` | Leather | `drop_leather` |
-| `512` | `DropRabbitHide` | `drop_rabbit_hide` | Rabbit Hide | `drop_rabbit_hide` |
-| `513` | `DropRabbitFoot` | `drop_rabbit_foot` | Rabbit's Foot | `drop_rabbit_foot` |
-| `514` | `DropRicePanicle` | `drop_rice_panicle` | Rice Panicle | `drop_rice_panicle` |
-| `515` | `DropMossClump` | `drop_moss_clump` | Moss Clump | `drop_moss_clump` |
-| `516` | `DropTallow` | `drop_tallow` | Tallow | `drop_tallow` |
-| `526` | `DropRawCoal` | `drop_raw_coal` | Raw Coal | `drop_raw_coal` |
-| `527` | `DropRawCopper` | `drop_raw_copper` | Raw Copper | `drop_raw_copper` |
-| `528` | `DropRawIron` | `drop_raw_iron` | Raw Iron | `drop_raw_iron` |
-| `529` | `DropRawSilver` | `drop_raw_silver` | Raw Silver | `drop_raw_silver` |
-| `530` | `DropRawGold` | `drop_raw_gold` | Raw Gold | `drop_raw_gold` |
-| `531` | `DropRawSulfur` | `drop_raw_sulfur` | Raw Sulfur | `drop_raw_sulfur` |
-| `532` | `DropRawUranium` | `drop_raw_uranium` | Raw Uranium | `drop_raw_uranium` |
-| `533` | `DropGemDiamond` | `drop_gem_diamond` | Diamond | `drop_gem_diamond` |
-| `534` | `DropGemEmerald` | `drop_gem_emerald` | Emerald | `drop_gem_emerald` |
-| `535` | `DropGemJade` | `drop_gem_jade` | Jade | `drop_gem_jade` |
-| `536` | `DropGemRuby` | `drop_gem_ruby` | Ruby | `drop_gem_ruby` |
-| `537` | `DropGemSapphire` | `drop_gem_sapphire` | Sapphire | `drop_gem_sapphire` |
-| `538` | `DropGemTopaz` | `drop_gem_topaz` | Topaz | `drop_gem_topaz` |
-| `544` | `DropPoop` | `drop_poop` | Poop Clump | `drop_poop` |
+| `510` | `CraftArrow` | `craft_arrow` | Craft Arrow | `craft_arrow` |
+| `511` | `CraftBoneMeal` | `craft_bone_meal` | Craft Bone Meal | `craft_bone_meal` |
+| `512` | `CraftBowl` | `craft_bowl` | Craft Bowl | `craft_bowl` |
+| `513` | `CraftCeramicClump` | `craft_ceramic_clump` | Craft Ceramic Clump | `craft_ceramic_clump` |
+| `514` | `CraftCharcoal` | `craft_charcoal` | Craft Charcoal | `craft_charcoal` |
+| `515` | `CraftClayBrickBluish` | `craft_clay_brick_bluish` | Craft Clay Brick Bluish | `craft_clay_brick_bluish` |
+| `516` | `CraftClayBrickReddish` | `craft_clay_brick_reddish` | Craft Clay Brick Reddish | `craft_clay_brick_reddish` |
+| `517` | `CraftCocoaBeans` | `craft_cocoa_beans` | Craft Cocoa Beans | `craft_cocoa_beans` |
+| `518` | `CraftDriedAlgae` | `craft_dried_algae` | Craft Dried Algae | `craft_dried_algae` |
+| `519` | `CraftGlassBottle` | `craft_glass_bottle` | Craft Glass Bottle | `craft_glass_bottle` |
+| `520` | `CraftGlassJar` | `craft_glass_jar` | Craft Glass Jar | `craft_glass_jar` |
+| `521` | `CraftIngotCopper` | `craft_ingot_copper` | Craft Ingot Copper | `craft_ingot_copper` |
+| `522` | `CraftIngotGold` | `craft_ingot_gold` | Craft Ingot Gold | `craft_ingot_gold` |
+| `523` | `CraftIngotIron` | `craft_ingot_iron` | Craft Ingot Iron | `craft_ingot_iron` |
+| `524` | `CraftIngotSilver` | `craft_ingot_silver` | Craft Ingot Silver | `craft_ingot_silver` |
+| `525` | `CraftIngotTungsten` | `craft_ingot_tungsten` | Craft Ingot Tungsten | `craft_ingot_tungsten` |
+| `526` | `CraftIngotZinc` | `craft_ingot_zinc` | Craft Ingot Zinc | `craft_ingot_zinc` |
+| `527` | `CraftIronHook` | `craft_iron_hook` | Craft Iron Hook | `craft_iron_hook` |
+| `528` | `CraftPlantString` | `craft_plant_string` | Craft Plant String | `craft_plant_string` |
+| `529` | `CraftRice` | `craft_rice` | Craft Rice | `craft_rice` |
+| `530` | `CraftString` | `craft_string` | Craft String | `craft_string` |
+| `531` | `CraftSugar` | `craft_sugar` | Craft Sugar | `craft_sugar` |
+| `532` | `CraftSulfurPowder` | `craft_sulfur_powder` | Craft Sulfur Powder | `craft_sulfur_powder` |
+| `533` | `CraftUraniumRod` | `craft_uranium_rod` | Craft Uranium Rod | `craft_uranium_rod` |
+| `534` | `CraftWheatFlour` | `craft_wheat_flour` | Craft Wheat Flour | `craft_wheat_flour` |
+| `535` | `DropAquaAlgaeBullwhip` | `drop_aqua_algae_bullwhip` | Drop Aqua Algae Bullwhip | `drop_aqua_algae_bullwhip` |
+| `536` | `DropAquaAlgaeDelesseria` | `drop_aqua_algae_delesseria` | Drop Aqua Algae Delesseria | `drop_aqua_algae_delesseria` |
+| `537` | `DropAquaAlgaeKelp` | `drop_aqua_algae_kelp` | Drop Aqua Algae Kelp | `drop_aqua_algae_kelp` |
+| `538` | `DropAquaAlgaeSargassum` | `drop_aqua_algae_sargassum` | Drop Aqua Algae Sargassum | `drop_aqua_algae_sargassum` |
+| `539` | `DropBone` | `drop_bone` | Drop Bone | `drop_bone` |
+| `540` | `DropClayBallBluish` | `drop_clay_ball_bluish` | Drop Clay Ball Bluish | `drop_clay_ball_bluish` |
+| `541` | `DropClayBallReddish` | `drop_clay_ball_reddish` | Drop Clay Ball Reddish | `drop_clay_ball_reddish` |
+| `542` | `DropCoconut` | `drop_coconut` | Drop Coconut | `drop_coconut` |
+| `543` | `DropCrystalAmethystShard` | `drop_crystal_amethyst_shard` | Drop Crystal Amethyst Shard | `drop_crystal_amethyst_shard` |
+| `544` | `DropCrystalAquamarineShard` | `drop_crystal_aquamarine_shard` | Drop Crystal Aquamarine Shard | `drop_crystal_aquamarine_shard` |
+| `545` | `DropCrystalCitrineShard` | `drop_crystal_citrine_shard` | Drop Crystal Citrine Shard | `drop_crystal_citrine_shard` |
+| `546` | `DropEgg` | `drop_egg` | Drop Egg | `drop_egg` |
+| `547` | `DropFeather` | `drop_feather` | Drop Feather | `drop_feather` |
+| `548` | `DropFishBones` | `drop_fish_bones` | Drop Fish Bones | `drop_fish_bones` |
+| `549` | `DropGemDiamond` | `drop_gem_diamond` | Drop Gem Diamond | `drop_gem_diamond` |
+| `550` | `DropGemEmerald` | `drop_gem_emerald` | Drop Gem Emerald | `drop_gem_emerald` |
+| `551` | `DropGemJade` | `drop_gem_jade` | Drop Gem Jade | `drop_gem_jade` |
+| `552` | `DropGemRuby` | `drop_gem_ruby` | Drop Gem Ruby | `drop_gem_ruby` |
+| `553` | `DropGemSapphire` | `drop_gem_sapphire` | Drop Gem Sapphire | `drop_gem_sapphire` |
+| `554` | `DropGemTopaz` | `drop_gem_topaz` | Drop Gem Topaz | `drop_gem_topaz` |
+| `555` | `DropGrassClump` | `drop_grass_clump` | Drop Grass Clump | `drop_grass_clump` |
+| `556` | `DropHoneycomb` | `drop_honeycomb` | Drop Honeycomb | `drop_honeycomb` |
+| `557` | `DropJelly` | `drop_jelly` | Drop Jelly | `drop_jelly` |
+| `558` | `DropLeather` | `drop_leather` | Drop Leather | `drop_leather` |
+| `559` | `DropMudClump` | `drop_mud_clump` | Drop Mud Clump | `drop_mud_clump` |
+| `560` | `DropPlantFiber` | `drop_plant_fiber` | Drop Plant Fiber | `drop_plant_fiber` |
+| `561` | `DropPoop` | `drop_poop` | Drop Poop | `drop_poop` |
+| `562` | `DropRabbitFoot` | `drop_rabbit_foot` | Drop Rabbit Foot | `drop_rabbit_foot` |
+| `563` | `DropRawCoal` | `drop_raw_coal` | Drop Raw Coal | `drop_raw_coal` |
+| `564` | `DropRawCopper` | `drop_raw_copper` | Drop Raw Copper | `drop_raw_copper` |
+| `565` | `DropRawGold` | `drop_raw_gold` | Drop Raw Gold | `drop_raw_gold` |
+| `566` | `DropRawIron` | `drop_raw_iron` | Drop Raw Iron | `drop_raw_iron` |
+| `567` | `DropRawSilver` | `drop_raw_silver` | Drop Raw Silver | `drop_raw_silver` |
+| `568` | `DropRawSulfur` | `drop_raw_sulfur` | Drop Raw Sulfur | `drop_raw_sulfur` |
+| `569` | `DropRawTungsten` | `drop_raw_tungsten` | Drop Raw Tungsten | `drop_raw_tungsten` |
+| `570` | `DropRawUranium` | `drop_raw_uranium` | Drop Raw Uranium | `drop_raw_uranium` |
+| `571` | `DropRawZinc` | `drop_raw_zinc` | Drop Raw Zinc | `drop_raw_zinc` |
+| `572` | `DropRicePanicle` | `drop_rice_panicle` | Drop Rice Panicle | `drop_rice_panicle` |
+| `573` | `DropSeedBeetroot` | `drop_seed_beetroot` | Drop Seed Beetroot | `drop_seed_beetroot` |
+| `574` | `DropSeedCabbage` | `drop_seed_cabbage` | Drop Seed Cabbage | `drop_seed_cabbage` |
+| `575` | `DropSeedMelon` | `drop_seed_melon` | Drop Seed Melon | `drop_seed_melon` |
+| `576` | `DropSeedPumpkin` | `drop_seed_pumpkin` | Drop Seed Pumpkin | `drop_seed_pumpkin` |
+| `577` | `DropSeedTomato` | `drop_seed_tomato` | Drop Seed Tomato | `drop_seed_tomato` |
+| `578` | `DropSeedWheat` | `drop_seed_wheat` | Drop Seed Wheat | `drop_seed_wheat` |
+| `579` | `DropSlimeBallBlue` | `drop_slime_ball_blue` | Drop Slime Ball Blue | `drop_slime_ball_blue` |
+| `580` | `DropSlimeBallGreen` | `drop_slime_ball_green` | Drop Slime Ball Green | `drop_slime_ball_green` |
+| `581` | `DropSlimeBallRed` | `drop_slime_ball_red` | Drop Slime Ball Red | `drop_slime_ball_red` |
+| `582` | `DropSnowPile` | `drop_snow_pile` | Drop Snow Pile | `drop_snow_pile` |
+| `583` | `DropSoilArcticMossClump` | `drop_soil_arctic_moss_clump` | Drop Soil Arctic Moss Clump | `drop_soil_arctic_moss_clump` |
+| `584` | `DropSoilMossClump` | `drop_soil_moss_clump` | Drop Soil Moss Clump | `drop_soil_moss_clump` |
+| `585` | `DropStick` | `drop_stick` | Drop Stick | `drop_stick` |
+| `586` | `DropSugarCane` | `drop_sugar_cane` | Drop Sugar Cane | `drop_sugar_cane` |
+| `587` | `DropTundraGrassClump` | `drop_tundra_grass_clump` | Drop Tundra Grass Clump | `drop_tundra_grass_clump` |
+| `588` | `DropWheat` | `drop_wheat` | Drop Wheat | `drop_wheat` |
+| `589` | `DropWorm` | `drop_worm` | Drop Worm | `drop_worm` |
 
 ---
 
-## 15. Tools, Buckets & Weapons (`tools`) — 24 Entries
+## 15. Equipment, Armor, Rings & Necklaces (`equipment`) — 24 Entries
 
-Flint tools, spears, fire starter, and ceramic/iron liquid buckets.
+Copper and iron armor pieces, quivers, and metal rings/necklaces.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `453` | `ToolFireStarter` | `tool_fire_starter` | Fire Starter | `tool_fire_starter` |
-| `454` | `ToolFlintAxe` | `tool_flint_axe` | Flint Axe | `tool_flint_axe` |
-| `455` | `ToolFlintHammer` | `tool_flint_hammer` | Flint Hammer | `tool_flint_hammer` |
-| `456` | `ToolFlintHoe` | `tool_flint_hoe` | Flint Hoe | `tool_flint_hoe` |
-| `457` | `ToolFlintKnife` | `tool_flint_knife` | Flint Knife | `tool_flint_knife` |
-| `458` | `ToolFlintPickaxe` | `tool_flint_pickaxe` | Flint Pickaxe | `tool_flint_pickaxe` |
-| `459` | `ToolFlintShears` | `tool_flint_shears` | Flint Shears | `tool_flint_shears` |
-| `460` | `ToolFlintShovel` | `tool_flint_shovel` | Flint Shovel | `tool_flint_shovel` |
-| `480` | `ToolFlintSpear` | `tool_flint_spear` | Flint Spear | `tool_flint_spear` |
-| `481` | `ToolCeramicBucketEmpty` | `tool_ceramic_bucket_empty` | Ceramic Bucket | `tool_ceramic_bucket_empty` |
-| `482` | `ToolCeramicBucketWater` | `tool_ceramic_bucket_water` | Ceramic Water Bucket | `tool_ceramic_bucket_water` |
-| `484` | `ToolCeramicBucketMilk` | `tool_ceramic_bucket_milk` | Ceramic Milk Bucket | `tool_ceramic_bucket_milk` |
-| `485` | `ToolCeramicBucketBlood` | `tool_ceramic_bucket_blood` | Ceramic Blood Bucket | `tool_ceramic_bucket_blood` |
-| `486` | `ToolIronBucketEmpty` | `tool_iron_bucket_empty` | Iron Bucket | `tool_iron_bucket_empty` |
-| `487` | `ToolIronBucketWater` | `tool_iron_bucket_water` | Iron Water Bucket | `tool_iron_bucket_water` |
-| `489` | `ToolIronBucketMilk` | `tool_iron_bucket_milk` | Iron Milk Bucket | `tool_iron_bucket_milk` |
-| `490` | `ToolIronBucketLava` | `tool_iron_bucket_lava` | Iron Lava Bucket | `tool_iron_bucket_lava` |
-| `491` | `ToolIronBucketCoreMagma` | `tool_iron_bucket_core_magma` | Iron Core Magma Bucket | `tool_iron_bucket_core_magma` |
-| `492` | `ToolIronBucketMolten` | `tool_iron_bucket_molten` | Iron Molten Metal Bucket | `tool_iron_bucket_molten` |
-| `493` | `ToolIronBucketAcid` | `tool_iron_bucket_acid` | Iron Acid Bucket | `tool_iron_bucket_acid` |
-| `494` | `ToolIronBucketBlood` | `tool_iron_bucket_blood` | Iron Blood Bucket | `tool_iron_bucket_blood` |
-| `495` | `ToolIronBucketOoze` | `tool_iron_bucket_ooze` | Iron Ooze Bucket | `tool_iron_bucket_ooze` |
-| `496` | `ToolIronBucketSludge` | `tool_iron_bucket_sludge` | Iron Sludge Bucket | `tool_iron_bucket_sludge` |
-| `497` | `ToolIronBucketTar` | `tool_iron_bucket_tar` | Iron Tar Bucket | `tool_iron_bucket_tar` |
+| `590` | `EquipCopperBoots` | `equip_copper_boots` | Equip Copper Boots | `equip_copper_boots` |
+| `591` | `EquipCopperChestplate` | `equip_copper_chestplate` | Equip Copper Chestplate | `equip_copper_chestplate` |
+| `592` | `EquipCopperGloves` | `equip_copper_gloves` | Equip Copper Gloves | `equip_copper_gloves` |
+| `593` | `EquipCopperHelmet` | `equip_copper_helmet` | Equip Copper Helmet | `equip_copper_helmet` |
+| `594` | `EquipCopperLeggings` | `equip_copper_leggings` | Equip Copper Leggings | `equip_copper_leggings` |
+| `595` | `EquipIronBoots` | `equip_iron_boots` | Equip Iron Boots | `equip_iron_boots` |
+| `596` | `EquipIronChestplate` | `equip_iron_chestplate` | Equip Iron Chestplate | `equip_iron_chestplate` |
+| `597` | `EquipIronGloves` | `equip_iron_gloves` | Equip Iron Gloves | `equip_iron_gloves` |
+| `598` | `EquipIronHelmet` | `equip_iron_helmet` | Equip Iron Helmet | `equip_iron_helmet` |
+| `599` | `EquipIronLeggings` | `equip_iron_leggings` | Equip Iron Leggings | `equip_iron_leggings` |
+| `600` | `EquipNecklaceCopper` | `equip_necklace_copper` | Equip Necklace Copper | `equip_necklace_copper` |
+| `601` | `EquipNecklaceGold` | `equip_necklace_gold` | Equip Necklace Gold | `equip_necklace_gold` |
+| `602` | `EquipNecklaceIron` | `equip_necklace_iron` | Equip Necklace Iron | `equip_necklace_iron` |
+| `603` | `EquipNecklaceSilver` | `equip_necklace_silver` | Equip Necklace Silver | `equip_necklace_silver` |
+| `604` | `EquipNecklaceTungsten` | `equip_necklace_tungsten` | Equip Necklace Tungsten | `equip_necklace_tungsten` |
+| `605` | `EquipNecklaceZinc` | `equip_necklace_zinc` | Equip Necklace Zinc | `equip_necklace_zinc` |
+| `606` | `EquipQuiver` | `equip_quiver` | Equip Quiver | `equip_quiver` |
+| `607` | `EquipQuiverEmpty` | `equip_quiver_empty` | Equip Quiver Empty | `equip_quiver_empty` |
+| `608` | `EquipRingCopper` | `equip_ring_copper` | Equip Ring Copper | `equip_ring_copper` |
+| `609` | `EquipRingGold` | `equip_ring_gold` | Equip Ring Gold | `equip_ring_gold` |
+| `610` | `EquipRingIron` | `equip_ring_iron` | Equip Ring Iron | `equip_ring_iron` |
+| `611` | `EquipRingSilver` | `equip_ring_silver` | Equip Ring Silver | `equip_ring_silver` |
+| `612` | `EquipRingTungsten` | `equip_ring_tungsten` | Equip Ring Tungsten | `equip_ring_tungsten` |
+| `613` | `EquipRingZinc` | `equip_ring_zinc` | Equip Ring Zinc | `equip_ring_zinc` |
 
 ---
 
-## 16. Equipment, Rings & Necklaces (`equipment`) — 18 Entries
+## 16. Foods & Drinks (`consumables`) — 69 Entries
 
-Wearable utility gear, rings, and gem/crystal necklaces.
+Raw/cooked meats, fish, crops, fruits, soups, breads, cookies, cheeses, and bottled drinks/juices.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `452` | `ItemPlantString` | `item_plant_string` | Plant String | `craft_plant_string` |
-| `483` | `ToolCeramicBucketSpringWater` | `tool_ceramic_bucket_spring_water` | Ceramic Spring Water Bucket | `tool_ceramic_bucket_spring_water` |
-| `488` | `ToolIronBucketSpringWater` | `tool_iron_bucket_spring_water` | Iron Spring Water Bucket | `tool_iron_bucket_spring_water` |
-| `498` | `CraftString` | `craft_string` | String | `craft_string` |
-| `518` | `EquipQuiver` | `equip_quiver` | Quiver | `equip_quiver` |
-| `545` | `EquipRingCopper` | `equip_ring_copper` | Copper Ring | `equip_ring_copper` |
-| `546` | `EquipRingIron` | `equip_ring_iron` | Iron Ring | `equip_ring_iron` |
-| `547` | `EquipRingSilver` | `equip_ring_silver` | Silver Ring | `equip_ring_silver` |
-| `548` | `EquipRingGold` | `equip_ring_gold` | Gold Ring | `equip_ring_gold` |
-| `549` | `EquipRingSapphire` | `equip_ring_sapphire` | Sapphire Ring | `equip_ring_sapphire` |
-| `550` | `EquipRingCitrine` | `equip_ring_citrine` | Citrine Ring | `equip_ring_citrine` |
-| `551` | `EquipRingJade` | `equip_ring_jade` | Jade Ring | `equip_ring_jade` |
-| `552` | `EquipRingDiamond` | `equip_ring_diamond` | Diamond Ring | `equip_ring_diamond` |
-| `553` | `EquipRingAmethyst` | `equip_ring_amethyst` | Amethyst Ring | `equip_ring_amethyst` |
-| `554` | `EquipRingAquamarine` | `equip_ring_aquamarine` | Aquamarine Ring | `equip_ring_aquamarine` |
-| `555` | `EquipRingEmerald` | `equip_ring_emerald` | Emerald Ring | `equip_ring_emerald` |
-| `556` | `EquipRingRuby` | `equip_ring_ruby` | Ruby Ring | `equip_ring_ruby` |
-| `557` | `EquipRingTopaz` | `equip_ring_topaz` | Topaz Ring | `equip_ring_topaz` |
+| `614` | `FoodBaconAndEggs` | `food_bacon_and_eggs` | Food Bacon And Eggs | `food_bacon_and_eggs` |
+| `615` | `FoodBaconCooked` | `food_bacon_cooked` | Food Bacon Cooked | `food_bacon_cooked` |
+| `616` | `FoodBaconRaw` | `food_bacon_raw` | Food Bacon Raw | `food_bacon_raw` |
+| `617` | `FoodBeefCooked` | `food_beef_cooked` | Food Beef Cooked | `food_beef_cooked` |
+| `618` | `FoodBeefRaw` | `food_beef_raw` | Food Beef Raw | `food_beef_raw` |
+| `619` | `FoodBeetroot` | `food_beetroot` | Food Beetroot | `food_beetroot` |
+| `620` | `FoodBeetrootSoup` | `food_beetroot_soup` | Food Beetroot Soup | `food_beetroot_soup` |
+| `621` | `FoodBread` | `food_bread` | Food Bread | `food_bread` |
+| `622` | `FoodCabbage` | `food_cabbage` | Food Cabbage | `food_cabbage` |
+| `623` | `FoodCarrot` | `food_carrot` | Food Carrot | `food_carrot` |
+| `624` | `FoodCheeseSlice` | `food_cheese_slice` | Food Cheese Slice | `food_cheese_slice` |
+| `625` | `FoodCheeseWheel` | `food_cheese_wheel` | Food Cheese Wheel | `food_cheese_wheel` |
+| `626` | `FoodChickenCooked` | `food_chicken_cooked` | Food Chicken Cooked | `food_chicken_cooked` |
+| `627` | `FoodChickenCuts` | `food_chicken_cuts` | Food Chicken Cuts | `food_chicken_cuts` |
+| `628` | `FoodChickenCutsCooked` | `food_chicken_cuts_cooked` | Food Chicken Cuts Cooked | `food_chicken_cuts_cooked` |
+| `629` | `FoodChickenRaw` | `food_chicken_raw` | Food Chicken Raw | `food_chicken_raw` |
+| `630` | `FoodChocolateBar` | `food_chocolate_bar` | Food Chocolate Bar | `food_chocolate_bar` |
+| `631` | `FoodCoconutOpen` | `food_coconut_open` | Food Coconut Open | `food_coconut_open` |
+| `632` | `FoodCodCooked` | `food_cod_cooked` | Food Cod Cooked | `food_cod_cooked` |
+| `633` | `FoodCodRaw` | `food_cod_raw` | Food Cod Raw | `food_cod_raw` |
+| `634` | `FoodCookedRice` | `food_cooked_rice` | Food Cooked Rice | `food_cooked_rice` |
+| `635` | `FoodCookie` | `food_cookie` | Food Cookie | `food_cookie` |
+| `636` | `FoodDrinkAppleJuice` | `food_drink_apple_juice` | Food Drink Apple Juice | `food_drink_apple_juice` |
+| `637` | `FoodDrinkBerryJuice` | `food_drink_berry_juice` | Food Drink Berry Juice | `food_drink_berry_juice` |
+| `638` | `FoodDrinkCactusJuice` | `food_drink_cactus_juice` | Food Drink Cactus Juice | `food_drink_cactus_juice` |
+| `639` | `FoodDrinkHoneyBottle` | `food_drink_honey_bottle` | Food Drink Honey Bottle | `food_drink_honey_bottle` |
+| `640` | `FoodDrinkHotChocolate` | `food_drink_hot_chocolate` | Food Drink Hot Chocolate | `food_drink_hot_chocolate` |
+| `641` | `FoodDrinkMelonJuice` | `food_drink_melon_juice` | Food Drink Melon Juice | `food_drink_melon_juice` |
+| `642` | `FoodDrinkMilkJar` | `food_drink_milk_jar` | Food Drink Milk Jar | `food_drink_milk_jar` |
+| `643` | `FoodDrinkWaterBottle` | `food_drink_water_bottle` | Food Drink Water Bottle | `food_drink_water_bottle` |
+| `644` | `FoodDrinkWaterCanteen` | `food_drink_water_canteen` | Food Drink Water Canteen | `food_drink_water_canteen` |
+| `645` | `FoodDrinkWaterCanteenEmpty` | `food_drink_water_canteen_empty` | Food Drink Water Canteen Empty | `food_drink_water_canteen_empty` |
+| `646` | `FoodFishFilletCooked` | `food_fish_fillet_cooked` | Food Fish Fillet Cooked | `food_fish_fillet_cooked` |
+| `647` | `FoodFishFilletRaw` | `food_fish_fillet_raw` | Food Fish Fillet Raw | `food_fish_fillet_raw` |
+| `648` | `FoodFriedEgg` | `food_fried_egg` | Food Fried Egg | `food_fried_egg` |
+| `649` | `FoodFriedRice` | `food_fried_rice` | Food Fried Rice | `food_fried_rice` |
+| `650` | `FoodHamCooked` | `food_ham_cooked` | Food Ham Cooked | `food_ham_cooked` |
+| `651` | `FoodHamRaw` | `food_ham_raw` | Food Ham Raw | `food_ham_raw` |
+| `652` | `FoodMelonSlice` | `food_melon_slice` | Food Melon Slice | `food_melon_slice` |
+| `653` | `FoodMixedSalad` | `food_mixed_salad` | Food Mixed Salad | `food_mixed_salad` |
+| `654` | `FoodMushroomStew` | `food_mushroom_stew` | Food Mushroom Stew | `food_mushroom_stew` |
+| `655` | `FoodMutton` | `food_mutton` | Food Mutton | `food_mutton` |
+| `656` | `FoodMuttonChops` | `food_mutton_chops` | Food Mutton Chops | `food_mutton_chops` |
+| `657` | `FoodMuttonChopsCooked` | `food_mutton_chops_cooked` | Food Mutton Chops Cooked | `food_mutton_chops_cooked` |
+| `658` | `FoodMuttonCooked` | `food_mutton_cooked` | Food Mutton Cooked | `food_mutton_cooked` |
+| `659` | `FoodOnion` | `food_onion` | Food Onion | `food_onion` |
+| `660` | `FoodPorkchopCooked` | `food_porkchop_cooked` | Food Porkchop Cooked | `food_porkchop_cooked` |
+| `661` | `FoodPorkchopRaw` | `food_porkchop_raw` | Food Porkchop Raw | `food_porkchop_raw` |
+| `662` | `FoodPotato` | `food_potato` | Food Potato | `food_potato` |
+| `663` | `FoodPotatoBaked` | `food_potato_baked` | Food Potato Baked | `food_potato_baked` |
+| `664` | `FoodPumpkinSlice` | `food_pumpkin_slice` | Food Pumpkin Slice | `food_pumpkin_slice` |
+| `665` | `FoodRabbitCooked` | `food_rabbit_cooked` | Food Rabbit Cooked | `food_rabbit_cooked` |
+| `666` | `FoodRabbitRaw` | `food_rabbit_raw` | Food Rabbit Raw | `food_rabbit_raw` |
+| `667` | `FoodRottenFlesh` | `food_rotten_flesh` | Food Rotten Flesh | `food_rotten_flesh` |
+| `668` | `FoodSalmonCooked` | `food_salmon_cooked` | Food Salmon Cooked | `food_salmon_cooked` |
+| `669` | `FoodSalmonRaw` | `food_salmon_raw` | Food Salmon Raw | `food_salmon_raw` |
+| `670` | `FoodSalmonRoll` | `food_salmon_roll` | Food Salmon Roll | `food_salmon_roll` |
+| `671` | `FoodSalmonSlice` | `food_salmon_slice` | Food Salmon Slice | `food_salmon_slice` |
+| `672` | `FoodSweetBerries` | `food_sweet_berries` | Food Sweet Berries | `food_sweet_berries` |
+| `673` | `FoodTomato` | `food_tomato` | Food Tomato | `food_tomato` |
+| `674` | `FoodTropicalFish` | `food_tropical_fish` | Food Tropical Fish | `food_tropical_fish` |
+| `675` | `FoodVegetableSoup` | `food_vegetable_soup` | Food Vegetable Soup | `food_vegetable_soup` |
+| `757` | `FoodApple` | `food_apple` | Apple | `food_apple` |
+| `758` | `FoodLemon` | `food_lemon` | Lemon | `food_lemon` |
+| `759` | `FoodOrange` | `food_orange` | Orange | `food_orange` |
+| `760` | `FoodPear` | `food_pear` | Pear | `food_pear` |
+| `761` | `FoodDrinkLemonJuice` | `food_drink_lemon_juice` | Lemon Juice | `food_drink_lemon_juice` |
+| `762` | `FoodDrinkOrangeJuice` | `food_drink_orange_juice` | Orange Juice | `food_drink_orange_juice` |
+| `763` | `FoodDrinkPearJuice` | `food_drink_pear_juice` | Pear Juice | `food_drink_pear_juice` |
 
 ---
 
-## 17. Crafting Materials, Ingots, Gems & Drops (`materials`) — 44 Entries
+## 17. Tools, Buckets, Books & Weapons (`tools`) — 68 Entries
 
-Raw ores, ingots, gems, crystal shards, clay/mud clumps, seeds, and crafting ingredients.
+Empty and liquid-filled buckets, copper/iron/wooden tools & weapons, paint brushes, throwables, wands, and the placeable book item.
 
 | ID | Variant | Block/Item ID | Display Name | Primary Texture |
 | :-: | :--- | :--- | :--- | :--- |
-| `141` | `GemDiamondRough` | `gem_diamond_rough` | Rough Diamond Block | `gem_diamond_rough` |
-| `142` | `GemEmeraldRough` | `gem_emerald_rough` | Rough Emerald Block | `gem_emerald_rough` |
-| `143` | `GemJadeRough` | `gem_jade_rough` | Rough Jade Block | `gem_jade_rough` |
-| `144` | `GemRubyRough` | `gem_ruby_rough` | Rough Ruby Block | `gem_ruby_rough` |
-| `145` | `GemSapphireRough` | `gem_sapphire_rough` | Rough Sapphire Block | `gem_sapphire_rough` |
-| `146` | `GemTopazRough` | `gem_topaz_rough` | Rough Topaz Block | `gem_topaz_rough` |
-| `409` | `ItemWheatSeeds` | `item_wheat_seeds` | Wheat Seeds | `seed_wheat` |
-| `410` | `ItemBarleySeeds` | `item_barley_seeds` | Barley Seeds | `seed_barley` |
-| `411` | `ItemBeetrootSeeds` | `item_beetroot_seeds` | Beetroot Seeds | `seed_beetroot` |
-| `412` | `ItemCabbageSeeds` | `item_cabbage_seeds` | Cabbage Seeds | `seed_cabbage` |
-| `413` | `ItemTomatoSeeds` | `item_tomato_seeds` | Tomato Seeds | `seed_tomato` |
-| `414` | `ItemMelonSeeds` | `item_melon_seeds` | Melon Seeds | `seed_melon` |
-| `415` | `ItemPumpkinSeeds` | `item_pumpkin_seeds` | Pumpkin Seeds | `seed_pumpkin` |
-| `416` | `ItemWheat` | `item_wheat` | Wheat | `food_wheat` |
-| `417` | `ItemBarley` | `item_barley` | Barley | `food_barley` |
-| `418` | `ItemRice` | `item_rice` | Rice | `food_rice` |
-| `419` | `ItemCarrot` | `item_carrot` | Carrot | `food_carrot` |
-| `420` | `ItemPotato` | `item_potato` | Potato | `food_potato` |
-| `421` | `ItemBeetroot` | `item_beetroot` | Beetroot | `food_beetroot` |
-| `422` | `ItemOnion` | `item_onion` | Onion | `food_onion` |
-| `423` | `ItemGarlicBulb` | `item_garlic_bulb` | Garlic Bulb | `food_garlic_bulb` |
-| `424` | `ItemCabbage` | `item_cabbage` | Cabbage | `food_cabbage` |
-| `425` | `ItemLettuce` | `item_lettuce` | Lettuce | `food_lettuce` |
-| `426` | `ItemTomato` | `item_tomato` | Tomato | `food_tomato` |
-| `427` | `ItemMelonSlice` | `item_melon_slice` | Melon Slice | `food_melon_slice` |
-| `428` | `ItemPumpkinSlice` | `item_pumpkin_slice` | Pumpkin Slice | `food_pumpkin_slice` |
-| `429` | `ItemSugarCane` | `item_sugar_cane` | Sugar Cane | `drop_sugar_cane` |
-| `430` | `ItemSugar` | `item_sugar` | Sugar | `food_sugar` |
-| `431` | `ItemBoneMeal` | `item_bone_meal` | Bone Meal | `craft_bone_meal` |
-| `433` | `ItemStick` | `item_stick` | Stick | `drop_stick` |
-| `440` | `ItemCocoaBeans` | `item_cocoa_beans` | Cocoa Beans | `food_cocoa_beans` |
-| `441` | `ItemCoconut` | `item_coconut` | Coconut | `food_coconut` |
-| `450` | `ItemFlintShard` | `item_flint_shard` | Flint Shard | `craft_flint_shard` |
-| `451` | `ItemPlantFiber` | `item_plant_fiber` | Plant Fiber | `drop_plant_fiber` |
-| `499` | `CraftCeramic` | `craft_ceramic` | Raw Ceramic | `craft_ceramic` |
-| `500` | `CraftClayBrickBlue` | `craft_clay_brick_bluish` | Bluish Clay Brick | `craft_clay_brick_bluish` |
-| `501` | `CraftClayBrickRed` | `craft_clay_brick_reddish` | Reddish Clay Brick | `craft_clay_brick_reddish` |
-| `519` | `CraftCharcoal` | `craft_charcoal` | Charcoal | `craft_charcoal` |
-| `520` | `CraftCopperIngot` | `craft_copper_ingot` | Copper Ingot | `craft_copper_ingot` |
-| `521` | `CraftIronIngot` | `craft_iron_ingot` | Iron Ingot | `craft_iron_ingot` |
-| `522` | `CraftSilverIngot` | `craft_silver_ingot` | Silver Ingot | `craft_silver_ingot` |
-| `523` | `CraftGoldIngot` | `craft_gold_ingot` | Gold Ingot | `craft_gold_ingot` |
-| `524` | `CraftSulfurPowder` | `craft_sulfur_powder` | Sulfur Powder | `craft_sulfur_powder` |
-| `525` | `CraftUraniumRod` | `craft_uranium_rod` | Uranium Rod | `craft_uranium_rod` |
-
----
-
-## 18. Foods, Drinks & Culinary Containers (`consumables`) — 63 Entries
-
-Prepared meals, roasted/cooked meats, soups, pastries, drinks, bowls, and bottles.
-
-| ID | Variant | Block/Item ID | Display Name | Primary Texture |
-| :-: | :--- | :--- | :--- | :--- |
-| `560` | `CraftBowl` | `craft_bowl` | Wooden Bowl | `craft_bowl` |
-| `561` | `CraftGlassBottle` | `craft_glass_bottle` | Glass Bottle | `craft_glass_bottle` |
-| `562` | `DrinkAppleCider` | `drink_apple_cider` | Apple Cider | `drink_apple_cider` |
-| `563` | `DrinkBerryJuice` | `drink_berry_juice` | Berry Juice | `drink_berry_juice` |
-| `564` | `DrinkCoconutWater` | `drink_coconut_water` | Coconut Water | `drink_coconut_water` |
-| `565` | `DrinkHerbalTea` | `drink_herbal_tea` | Herbal Tea | `drink_herbal_tea` |
-| `566` | `DrinkHoneyBottle` | `drink_honey_bottle` | Honey Bottle | `drink_honey_bottle` |
-| `567` | `DrinkHotCocoa` | `drink_hot_cocoa` | Hot Cocoa | `drink_hot_cocoa` |
-| `568` | `DrinkMelonJuice` | `drink_melon_juice` | Melon Juice | `drink_melon_juice` |
-| `569` | `DrinkMilkBottle` | `drink_milk_bottle` | Milk Bottle | `drink_milk_bottle` |
-| `570` | `DrinkWaterBottle` | `drink_water_bottle` | Water Bottle | `drink_water_bottle` |
-| `571` | `FoodApple` | `food_apple` | Apple | `food_apple` |
-| `572` | `FoodApplePie` | `food_apple_pie` | Apple Pie | `food_apple_pie` |
-| `573` | `FoodApplePieSlice` | `food_apple_pie_slice` | Apple Pie Slice | `food_apple_pie_slice` |
-| `574` | `FoodBacon` | `food_bacon` | Raw Bacon | `food_bacon` |
-| `575` | `FoodBaconAndEggs` | `food_bacon_and_eggs` | Bacon & Eggs | `food_bacon_and_eggs` |
-| `576` | `FoodBaconCooked` | `food_bacon_cooked` | Cooked Bacon | `food_bacon_cooked` |
-| `577` | `FoodBakedPotato` | `food_baked_potato` | Baked Potato | `food_baked_potato` |
-| `578` | `FoodBeef` | `food_beef` | Raw Beef | `food_beef` |
-| `579` | `FoodBeefCooked` | `food_beef_cooked` | Cooked Beef | `food_beef_cooked` |
-| `580` | `FoodBeetrootSoup` | `food_beetroot_soup` | Beetroot Soup | `food_beetroot_soup` |
-| `581` | `FoodBlueBerries` | `food_blue_berries` | Blueberries | `food_blue_berries` |
-| `582` | `FoodBread` | `food_bread` | Bread | `food_bread` |
-| `583` | `FoodCake` | `food_cake` | Cake | `food_cake` |
-| `584` | `FoodCakeSlice` | `food_cake_slice` | Cake Slice | `food_cake_slice` |
-| `585` | `FoodChicken` | `food_chicken` | Raw Chicken | `food_chicken` |
-| `586` | `FoodChickenCooked` | `food_chicken_cooked` | Cooked Chicken | `food_chicken_cooked` |
-| `587` | `FoodChickenCuts` | `food_chicken_cuts` | Raw Chicken Cuts | `food_chicken_cuts` |
-| `588` | `FoodChickenCutsCooked` | `food_chicken_cuts_cooked` | Cooked Chicken Cuts | `food_chicken_cuts_cooked` |
-| `589` | `FoodCod` | `food_cod` | Raw Cod | `food_cod` |
-| `590` | `FoodCodCooked` | `food_cod_cooked` | Cooked Cod | `food_cod_cooked` |
-| `591` | `FoodCookedRice` | `food_cooked_rice` | Cooked Rice | `food_cooked_rice` |
-| `592` | `FoodCookie` | `food_cookie` | Cookie | `food_cookie` |
-| `593` | `FoodEgg` | `food_egg` | Egg | `food_egg` |
-| `594` | `FoodFriedEgg` | `food_fried_egg` | Fried Egg | `food_fried_egg` |
-| `595` | `FoodFriedRice` | `food_fried_rice` | Fried Rice | `food_fried_rice` |
-| `596` | `FoodFruitSalad` | `food_fruit_salad` | Fruit Salad | `food_fruit_salad` |
-| `597` | `FoodGarlicBread` | `food_garlic_bread` | Garlic Bread | `food_garlic_bread` |
-| `598` | `FoodHam` | `food_ham` | Raw Ham | `food_ham` |
-| `599` | `FoodHamSmoked` | `food_ham_smoked` | Smoked Ham | `food_ham_smoked` |
-| `600` | `FoodMixedSalad` | `food_mixed_salad` | Mixed Salad | `food_mixed_salad` |
-| `601` | `FoodMushroomStew` | `food_mushroom_stew` | Mushroom Stew | `food_mushroom_stew` |
-| `602` | `FoodMutton` | `food_mutton` | Raw Mutton | `food_mutton` |
-| `603` | `FoodMuttonChops` | `food_mutton_chops` | Raw Mutton Chops | `food_mutton_chops` |
-| `604` | `FoodMuttonChopsCooked` | `food_mutton_chops_cooked` | Cooked Mutton Chops | `food_mutton_chops_cooked` |
-| `605` | `FoodMuttonCooked` | `food_mutton_cooked` | Cooked Mutton | `food_mutton_cooked` |
-| `606` | `FoodPorkchop` | `food_porkchop` | Raw Porkchop | `food_porkchop` |
-| `607` | `FoodPorkchopCooked` | `food_porkchop_cooked` | Cooked Porkchop | `food_porkchop_cooked` |
-| `608` | `FoodPufferfish` | `food_pufferfish` | Pufferfish | `food_pufferfish` |
-| `609` | `FoodRabbit` | `food_rabbit` | Raw Rabbit | `food_rabbit` |
-| `610` | `FoodRabbitCooked` | `food_rabbit_cooked` | Cooked Rabbit | `food_rabbit_cooked` |
-| `611` | `FoodRottenFlesh` | `food_rotten_flesh` | Rotten Flesh | `food_rotten_flesh` |
-| `612` | `FoodSalmon` | `food_salmon` | Raw Salmon | `food_salmon` |
-| `613` | `FoodSalmonCooked` | `food_salmon_cooked` | Cooked Salmon | `food_salmon_cooked` |
-| `614` | `FoodSalmonRoll` | `food_salmon_roll` | Salmon Roll | `food_salmon_roll` |
-| `615` | `FoodSalmonSlice` | `food_salmon_slice` | Salmon Slice | `food_salmon_slice` |
-| `616` | `FoodStuffedPumpkin` | `food_stuffed_pumpkin` | Stuffed Pumpkin | `food_stuffed_pumpkin` |
-| `617` | `FoodSweetBerries` | `food_sweet_berries` | Sweet Berries | `food_sweet_berries` |
-| `618` | `FoodSweetBerryCheesecake` | `food_sweet_berry_cheesecake` | Berry Cheesecake | `food_sweet_berry_cheesecake` |
-| `619` | `FoodSweetBerryCheesecakeSlice` | `food_sweet_berry_cheesecake_slice` | Berry Cheesecake Slice | `food_sweet_berry_cheesecake_slice` |
-| `620` | `FoodTropicalFish` | `food_tropical_fish` | Tropical Fish | `food_tropical_fish` |
-| `621` | `FoodVegetableSoup` | `food_vegetable_soup` | Vegetable Soup | `food_vegetable_soup` |
-| `622` | `FoodWheatDough` | `food_wheat_dough` | Wheat Dough | `food_wheat_dough` |
-
----
+| `676` | `ItemBook` | `item_book` | Item Book | `item_book` |
+| `677` | `ToolBucketCeramicBlood` | `tool_bucket_ceramic_blood` | Tool Bucket Ceramic Blood | `tool_bucket_ceramic_blood` |
+| `678` | `ToolBucketCeramicEmpty` | `tool_bucket_ceramic_empty` | Tool Bucket Ceramic Empty | `tool_bucket_ceramic_empty` |
+| `679` | `ToolBucketCeramicMilk` | `tool_bucket_ceramic_milk` | Tool Bucket Ceramic Milk | `tool_bucket_ceramic_milk` |
+| `680` | `ToolBucketCeramicSpringWater` | `tool_bucket_ceramic_spring_water` | Tool Bucket Ceramic Spring Water | `tool_bucket_ceramic_spring_water` |
+| `681` | `ToolBucketCeramicWater` | `tool_bucket_ceramic_water` | Tool Bucket Ceramic Water | `tool_bucket_ceramic_water` |
+| `682` | `ToolBucketIronAcid` | `tool_bucket_iron_acid` | Tool Bucket Iron Acid | `tool_bucket_iron_acid` |
+| `683` | `ToolBucketIronBlood` | `tool_bucket_iron_blood` | Tool Bucket Iron Blood | `tool_bucket_iron_blood` |
+| `684` | `ToolBucketIronCoreMagma` | `tool_bucket_iron_core_magma` | Tool Bucket Iron Core Magma | `tool_bucket_iron_core_magma` |
+| `685` | `ToolBucketIronEmpty` | `tool_bucket_iron_empty` | Tool Bucket Iron Empty | `tool_bucket_iron_empty` |
+| `686` | `ToolBucketIronLava` | `tool_bucket_iron_lava` | Tool Bucket Iron Lava | `tool_bucket_iron_lava` |
+| `687` | `ToolBucketIronMilk` | `tool_bucket_iron_milk` | Tool Bucket Iron Milk | `tool_bucket_iron_milk` |
+| `688` | `ToolBucketIronMolten` | `tool_bucket_iron_molten` | Tool Bucket Iron Molten | `tool_bucket_iron_molten` |
+| `689` | `ToolBucketIronOoze` | `tool_bucket_iron_ooze` | Tool Bucket Iron Ooze | `tool_bucket_iron_ooze` |
+| `690` | `ToolBucketIronSludge` | `tool_bucket_iron_sludge` | Tool Bucket Iron Sludge | `tool_bucket_iron_sludge` |
+| `691` | `ToolBucketIronSpringWater` | `tool_bucket_iron_spring_water` | Tool Bucket Iron Spring Water | `tool_bucket_iron_spring_water` |
+| `692` | `ToolBucketIronTar` | `tool_bucket_iron_tar` | Tool Bucket Iron Tar | `tool_bucket_iron_tar` |
+| `693` | `ToolBucketIronWater` | `tool_bucket_iron_water` | Tool Bucket Iron Water | `tool_bucket_iron_water` |
+| `694` | `ToolBucketWoodBlood` | `tool_bucket_wood_blood` | Tool Bucket Wood Blood | `tool_bucket_wood_blood` |
+| `695` | `ToolBucketWoodEmpty` | `tool_bucket_wood_empty` | Tool Bucket Wood Empty | `tool_bucket_wood_empty` |
+| `696` | `ToolBucketWoodMilk` | `tool_bucket_wood_milk` | Tool Bucket Wood Milk | `tool_bucket_wood_milk` |
+| `697` | `ToolBucketWoodSpringWater` | `tool_bucket_wood_spring_water` | Tool Bucket Wood Spring Water | `tool_bucket_wood_spring_water` |
+| `698` | `ToolBucketWoodWater` | `tool_bucket_wood_water` | Tool Bucket Wood Water | `tool_bucket_wood_water` |
+| `699` | `ToolCopperAxe` | `tool_copper_axe` | Tool Copper Axe | `tool_copper_axe` |
+| `700` | `ToolCopperChisel` | `tool_copper_chisel` | Tool Copper Chisel | `tool_copper_chisel` |
+| `701` | `ToolCopperHammer` | `tool_copper_hammer` | Tool Copper Hammer | `tool_copper_hammer` |
+| `702` | `ToolCopperHoe` | `tool_copper_hoe` | Tool Copper Hoe | `tool_copper_hoe` |
+| `703` | `ToolCopperKnife` | `tool_copper_knife` | Tool Copper Knife | `tool_copper_knife` |
+| `704` | `ToolCopperMace` | `tool_copper_mace` | Tool Copper Mace | `tool_copper_mace` |
+| `705` | `ToolCopperPickaxe` | `tool_copper_pickaxe` | Tool Copper Pickaxe | `tool_copper_pickaxe` |
+| `706` | `ToolCopperSaw` | `tool_copper_saw` | Tool Copper Saw | `tool_copper_saw` |
+| `707` | `ToolCopperShears` | `tool_copper_shears` | Tool Copper Shears | `tool_copper_shears` |
+| `708` | `ToolCopperShovel` | `tool_copper_shovel` | Tool Copper Shovel | `tool_copper_shovel` |
+| `709` | `ToolCopperSpear` | `tool_copper_spear` | Tool Copper Spear | `tool_copper_spear` |
+| `710` | `ToolCopperSword` | `tool_copper_sword` | Tool Copper Sword | `tool_copper_sword` |
+| `711` | `ToolCopperTrident` | `tool_copper_trident` | Tool Copper Trident | `tool_copper_trident` |
+| `712` | `ToolCopperWrench` | `tool_copper_wrench` | Tool Copper Wrench | `tool_copper_wrench` |
+| `713` | `ToolIronAxe` | `tool_iron_axe` | Tool Iron Axe | `tool_iron_axe` |
+| `714` | `ToolIronChisel` | `tool_iron_chisel` | Tool Iron Chisel | `tool_iron_chisel` |
+| `715` | `ToolIronHammer` | `tool_iron_hammer` | Tool Iron Hammer | `tool_iron_hammer` |
+| `716` | `ToolIronHoe` | `tool_iron_hoe` | Tool Iron Hoe | `tool_iron_hoe` |
+| `717` | `ToolIronKnife` | `tool_iron_knife` | Tool Iron Knife | `tool_iron_knife` |
+| `718` | `ToolIronMace` | `tool_iron_mace` | Tool Iron Mace | `tool_iron_mace` |
+| `719` | `ToolIronPickaxe` | `tool_iron_pickaxe` | Tool Iron Pickaxe | `tool_iron_pickaxe` |
+| `720` | `ToolIronSaw` | `tool_iron_saw` | Tool Iron Saw | `tool_iron_saw` |
+| `721` | `ToolIronShears` | `tool_iron_shears` | Tool Iron Shears | `tool_iron_shears` |
+| `722` | `ToolIronShovel` | `tool_iron_shovel` | Tool Iron Shovel | `tool_iron_shovel` |
+| `723` | `ToolIronSpear` | `tool_iron_spear` | Tool Iron Spear | `tool_iron_spear` |
+| `724` | `ToolIronSword` | `tool_iron_sword` | Tool Iron Sword | `tool_iron_sword` |
+| `725` | `ToolIronTrident` | `tool_iron_trident` | Tool Iron Trident | `tool_iron_trident` |
+| `726` | `ToolIronWrench` | `tool_iron_wrench` | Tool Iron Wrench | `tool_iron_wrench` |
+| `727` | `ToolPaintBrush` | `tool_paint_brush` | Tool Paint Brush | `tool_paint_brush` |
+| `728` | `ToolPaintBrushBlue` | `tool_paint_brush_blue` | Tool Paint Brush Blue | `tool_paint_brush_blue` |
+| `729` | `ToolPaintBrushGreen` | `tool_paint_brush_green` | Tool Paint Brush Green | `tool_paint_brush_green` |
+| `730` | `ToolPaintBrushOrange` | `tool_paint_brush_orange` | Tool Paint Brush Orange | `tool_paint_brush_orange` |
+| `731` | `ToolPaintBrushPink` | `tool_paint_brush_pink` | Tool Paint Brush Pink | `tool_paint_brush_pink` |
+| `732` | `ToolPaintBrushPurple` | `tool_paint_brush_purple` | Tool Paint Brush Purple | `tool_paint_brush_purple` |
+| `733` | `ToolPaintBrushRed` | `tool_paint_brush_red` | Tool Paint Brush Red | `tool_paint_brush_red` |
+| `734` | `ToolPaintBrushYellow` | `tool_paint_brush_yellow` | Tool Paint Brush Yellow | `tool_paint_brush_yellow` |
+| `735` | `ToolThrowableBomb` | `tool_throwable_bomb` | Tool Throwable Bomb | `tool_throwable_bomb` |
+| `736` | `ToolThrowableExplosives` | `tool_throwable_explosives` | Tool Throwable Explosives | `tool_throwable_explosives` |
+| `737` | `ToolWandAmethyst` | `tool_wand_amethyst` | Tool Wand Amethyst | `tool_wand_amethyst` |
+| `738` | `ToolWandAquamarine` | `tool_wand_aquamarine` | Tool Wand Aquamarine | `tool_wand_aquamarine` |
+| `739` | `ToolWandCitrine` | `tool_wand_citrine` | Tool Wand Citrine | `tool_wand_citrine` |
+| `740` | `ToolWoodenBow` | `tool_wooden_bow` | Tool Wooden Bow | `tool_wooden_bow` |
+| `741` | `ToolWoodenFireStarter` | `tool_wooden_fire_starter` | Tool Wooden Fire Starter | `tool_wooden_fire_starter` |
+| `742` | `ToolWoodenFishingRod` | `tool_wooden_fishing_rod` | Tool Wooden Fishing Rod | `tool_wooden_fishing_rod` |
+| `743` | `ToolWoodenSword` | `tool_wooden_sword` | Tool Wooden Sword | `tool_wooden_sword` |

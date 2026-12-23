@@ -32,6 +32,7 @@ pub(super) fn spawn_settings_menu(
     let atmospheric_fog_enabled = local_config.atmospheric_fog_enabled;
     let time_paused = local_config.is_time_paused;
     let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
 
     use crate::menu::{menu_bar::MENU_BAR_HEIGHT, theme::palette};
 
@@ -170,7 +171,7 @@ pub(super) fn spawn_settings_menu(
                                     cat_col,
                                     &kit,
                                     Some(&loc),
-                                    font_handle.as_ref(),
+                                    heading_handle.as_ref(),
                                 );
 
                                 let mut nav_font = TextFont {

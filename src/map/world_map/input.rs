@@ -536,7 +536,7 @@ pub(super) fn handle_world_map_input(
 
     // 3. Mouse Zoom (only when not scrolling sidebar waypoint list)
     let min_zoom = terrain_generator.as_deref().map_or(0.20, |g| {
-        let (ww, wh) = g.laboratory_map.world_dimensions();
+        let (ww, wh) = g.active_world_dimensions();
         let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
         let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
         fit_x.min(fit_z).clamp(0.05, 0.20)

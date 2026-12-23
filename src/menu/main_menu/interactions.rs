@@ -178,6 +178,51 @@ pub(super) fn handle_main_menu_action_buttons(
                     };
                     commands.trigger(UiSound::Click);
                 }
+                MainMenuButtonAction::StartAdventure => {
+                    if *phase != MainMenuPhase::NewGameModeSelect
+                        || !character_ready.as_ref().is_some_and(|r| r.0)
+                    {
+                        return;
+                    }
+                    if let Some(ref mut gm) = launch.game_mode {
+                        **gm = crate::player::GameMode::Survival;
+                    }
+
+                    if let Some(ref mut terrain_gen) = launch.terrain_generator {
+                        let adv = Arc::new(crate::generation::AdventureWorldMap::new());
+                        crate::generation::biome::set_active_adventure_tint_map(Some(adv.clone()));
+                        terrain_gen.adventure_map = Some(adv);
+                        terrain_gen.block_lab_mode = false;
+                        terrain_gen.version = terrain_gen.version.wrapping_add(1);
+
+                        let (sx, sz) = terrain_gen.active_spawn_world_xz();
+                        let col = terrain_gen.sample_column(sx, sz);
+                        let sy = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
+                            * VOXEL_SIZE;
+                        let spawn_pos =
+                            Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
+                        if let Some(ref mut ws) = launch.world_spawn {
+                            ws.0 = spawn_pos;
+                        }
+                        for (mut tf, mut motion) in &mut launch.player_q {
+                            tf.translation = spawn_pos;
+                            motion.velocity = Vec3::ZERO;
+                        }
+                        for mut cam_tf in &mut launch.camera_q {
+                            cam_tf.translation = spawn_pos + Vec3::Y * PLAYER_EYE_HEIGHT;
+                        }
+                    }
+
+                    if let (Some(sub), Some(race)) = (&selected_subrace, selected_race.as_mut()) {
+                        race.0 = sub.0.rig_race();
+                    }
+                    if let Some(ref mut session) = launch.world_session {
+                        session.is_active = true;
+                    }
+                    *phase = MainMenuPhase::ActionMenu;
+                    menu_return_target.0 = MenuState::Pause;
+                    next_state.set(MenuState::Loading);
+                }
                 MainMenuButtonAction::StartLaboratory
                 | MainMenuButtonAction::StartBlockLaboratory => {
                     if *phase != MainMenuPhase::NewGameModeSelect
@@ -193,7 +238,9 @@ pub(super) fn handle_main_menu_action_buttons(
 
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
                         let lab = crate::generation::LaboratoryWorldMap::new();
+                        crate::generation::biome::set_active_adventure_tint_map(None);
                         terrain_gen.laboratory_map = Arc::new(lab);
+                        terrain_gen.adventure_map = None;
                         terrain_gen.block_lab_mode = is_block_lab;
                         terrain_gen.version = terrain_gen.version.wrapping_add(1);
 

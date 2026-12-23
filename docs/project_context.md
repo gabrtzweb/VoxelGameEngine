@@ -6,9 +6,9 @@ This is an attempt to develop an experimental voxel engine and game, built from 
 
 ## Core Concepts
 
-Built from scratch in Rust on **Bevy 0.20** with custom **WESL** shaders and assembled through `VoxelEnginePlugins` (`src/lib.rs`, with optional `dev-tools` Cargo feature gating `bevy_egui` inspectors & `DevStatsPlugin`), the engine simulates the pure-code radial **Laboratory** showcase atlas (`2,880 × 2,880` containing all 26 surface biomes; infinite random-seed Sandbox world generation was removed ahead of the upcoming curated-continent **Adventure Mode**) — all built on 1.0 m voxels organized into 16 × 16 × 16 chunks. It pairs greedy meshing (`src/meshing/`) with custom multi-shape block geometry across **620+ active voxels** (blocks, flora, crops, tools, buckets, rings/necklaces, and 79 consumables), directional placement, multi-layer solid geological strata & ores (legacy caves removed pending Phase 11 subterranean refactor), 26 surface biomes, elevated lakes & stepped rivers, dynamic fluids, procedural GPU grass, delayed HUD biome discovery banners, per-biome automatic weather rules, and a continuous day/night, lunar, and seasonal simulation.
+Built from scratch in Rust on **Bevy 0.20** with custom **WESL** shaders and assembled through `VoxelEnginePlugins` (`src/lib.rs`, with optional `dev-tools` Cargo feature gating `bevy_egui` inspectors & `DevStatsPlugin`), the engine offers three selectable world modes launched from the **New Game** cascade — **Campaign Mode** (curated 3-continent Adventure World prototype in `src/generation/adventure/` + `assets/worlds/adventure_landmass.png` with declarative biome zones, mountain ridges, ocean zones, and POI anchors), **Biome Laboratory** (`2,880 × 2,880` radial 26-biome showcase atlas), and **Display World** (`assets/worlds/display_world.dworld`, a `10×10`-chunk flat showcase gallery displaying every block, liquid, crop, and 3D model with in-game save support) — alongside a live 3D **Menu Diorama** (`assets/scenes/menu_diorama.dworld`, unified `SCENE_WORLD_V1` format locked to `04:10 AM` with a flowing waterfall and built-in Diorama Editor in Settings). All worlds are built on 1.0 m voxels organized into 16 × 16 × 16 chunks, pairing greedy meshing (`src/meshing/`) with Excalibur-inspired 3D block geometry across **768 registry entries** (`3` internal markers + `765` active blocks & items in `Voxel::ALL`, backed by `885` block textures, `285` item icons, `128` masks, and complete EN/PT-BR block localization across `525` block IDs — including bushy 3D leaves with distance fade, 3D crops, 4 distinct 3D mushroom species, ceramic pot, candles & candle holders, empty & liquid-filled 3D buckets, books, explosives, recessed barrels/crates/bookshelves/nests, speleothem spikes with exact stepped collision, seamless L/T/cross tree branches, 3D sugarcane, FreshVines 3D wall vines, 1px extruded floating aquatic pads, and crisp 1:1 animated waterfalls), directional placement, multi-layer solid geological strata & ores (legacy caves removed pending Phase 11 subterranean refactor), 26 surface biomes, elevated lakes & stepped rivers, dynamic fluids, procedural GPU grass, delayed HUD biome discovery banners, per-biome automatic weather rules, and a continuous day/night, lunar, and seasonal simulation.
 
-On top of the voxel foundation, the project implements a **Survival-first** gameplay loop (alongside Creative and Spectator modes) featuring non-lethal Hunger/Thirst/Climate Temperature & Campfire Rested comfort systems, hold-RMB eating/drinking with 3-slot Enshrouded-style timed food buffs, tool-based harvesting, block durability, a modular **Entities & Mobs** subsystem (`src/entities/`: 17 blocky land/aquatic/aerial animals, 9 hostile Orc/Goblin/Troll subraces across 27 skin tones, 9 randomized playable-race neutral NPCs, stealth-aware AI, calm passive wildlife in Creative mode, melee combat with hit-flash & pixel-art blood/impact particles, dedicated Target HUD mob/race icons, editable UV PNGs in `assets/textures/entities/`, and feature-gated `inspector.rs`), a Hytale-inspired 36-slot inventory (`src/menu/inventory/`) with functional Ring/Necklace/Utility slots and live mouse-tracking 3D character render, a 3-race / 9-origin attribute & skill system paired with a full **Character Creator** (`src/menu/race_selection/`), an interactive minimap with right-edge vertical Time/Weather/Biome readout and modular full-screen world map (`src/map/world_map/`), a localized **Dark Fantasy UI** (`src/menu/`, `src/player/hud/`, `alkhemikal.ttf` pixel serif font, Obsidian/Silver/Crimson containers, Witcher-3 torn-edge cloth banners, crimson ribbon buttons, modular 5-piece tab underlines, shared `DarkFantasyUiKit` resource, unified text input, and F3 `DebugHudMode` HUD synced cleanly with `LocalConfig`), decoupled `src/core/` infrastructure (`CoreRuntimeBridge` and `LocalConfig` as single settings source of truth), and a spatialized multi-channel audio engine.
+On top of the voxel foundation, the project implements a **Survival-first** gameplay loop (alongside Creative and Spectator modes) featuring non-lethal Hunger/Thirst/Climate Temperature & Campfire Rested comfort systems, hold-RMB eating/drinking with 3-slot Enshrouded-style timed food buffs, tool-based harvesting, block durability, a modular **Entities & Mobs** subsystem (`src/entities/`: 17 blocky land/aquatic/aerial animals, 9 hostile Orc/Goblin/Troll subraces across 27 skin tones, 9 randomized playable-race neutral NPCs, stealth-aware AI, calm passive wildlife in Creative mode, melee combat with hit-flash & pixel-art blood/impact particles, dedicated Target HUD mob/race icons, editable UV PNGs in `assets/textures/entities/`, and feature-gated `inspector.rs`), a Hytale-inspired 36-slot inventory (`src/menu/inventory/`) with functional Ring/Necklace/Utility slots and live mouse-tracking 3D character render, a 3-race / 9-origin attribute & skill system paired with a full **Character Creator** (`src/menu/race_selection/`), an interactive minimap with right-edge vertical Time/Weather/Biome readout and modular full-screen world map (`src/map/world_map/`), a localized **Dark Fantasy UI** (`src/menu/`, `src/player/hud/`, `alkhemikal.ttf` heading font + `crimson_pro.ttf` body font, Obsidian/Silver/Crimson containers, Witcher-3 torn-edge cloth banners with a uniform `540px` cascade/detail width, crimson ribbon buttons, modular 5-piece tab underlines, shared `DarkFantasyUiKit` resource, unified text input, and F3 `DebugHudMode` HUD synced cleanly with `LocalConfig`), decoupled `src/core/` infrastructure (`CoreRuntimeBridge` and `LocalConfig` as single settings source of truth), and a spatialized multi-channel audio engine.
 
 ---
 
@@ -19,7 +19,7 @@ On top of the voxel foundation, the project implements a **Survival-first** game
 - **Voxel & Chunk Geometry**:
   - 1.0 m voxels; full 1 m³ blocks form the base unit of the world (0.5 m sub-voxels removed).
   - Each chunk contains 16 × 16 × 16 voxels (4,096 voxels, 16 m × 16 m × 16 m physical section).
-- **Horizontal Streaming**: Bounded `2,880 × 2,880` radial 26-biome showcase atlas in **Laboratory Mode** (auto-preloaded on World Map; infinite random-seed Sandbox streaming removed ahead of custom-continent **Adventure Mode**).
+- **Horizontal Streaming**: Bounded worlds across **Campaign Mode** (curated 3-continent `adventure_landmass.png` prototype with declarative `world_def.rs` zones), **Biome Laboratory** (`2,880 × 2,880` radial 26-biome atlas auto-preloaded on World Map), and **Display World** (`10×10` chunks flat showcase gallery).
 - **Vertical Limits**: Chunk Y `-16` to `+16` (`-256` to `+256` blocks; 512 blocks total playable height).
 - **Elevation Landmarks**:
   - Indestructible Bedrock / Mantle floor: `Y = -254` (100% solid rock & ore strata below surface; subterranean caves & underground biomes removed until the Phase 11 Subterranean Refactor)
@@ -96,16 +96,345 @@ The engine has concluded two full 20-phase development milestones:
 - **Version 0.1 — Foundation Era (Phases 1–20, Completed)**: Core engine architecture, multi-chunk streaming, greedy meshing, procedural terrain, physics, fluid dynamics, celestial environments, survival interfaces, and SIMD/memory optimizations.
 - **Version 0.2 — Modernization, Worldbuilding & Deep Systems (Phases 1–20, Completed)**: Full voxel catalog and geological strata, 9-slot 480×270 Dark Iron UI, Bevy 0.20 and WESL migration, hardware profiles and FSR 1.0, wild flora and botanical systems, 6D multi-noise 44-biome generation, Main Menu and deferred loading, spatial audio, 8-race custom voxel characters, agricultural crop simulation, smooth fluid dynamics and 3D item drops, dynamic weather, AO/water/bloom/god-ray shaders, streaming and LOD performance engineering, multi-language localization, rebindable controls, GPU procedural grass, and multi-chunk world feature generation.
 - **Version 0.3 (Current)**: Delivered engine-wide performance optimization, world terrain polish, modularized atmospheric/gameplay particle systems (`src/environment/particles/` including schooling ambient fish, dragonflies, 3D fluid splashes, embers, shooting stars, and 3D underwater god rays), searchable 7-tab Journal Compendium (`src/menu/journal/`: 26 biomes, Bestiary, Flora, Agriculture & expandable food/buff stats, Blocks, Decorations, Items), the 3×3 race/origin attribute & 60-skill system, Character Creator & 3-slot roster, full Survival Mode Core Systems (Hunger/Thirst/Climate Temperature, Campfire Rested comfort, hold-RMB eating/drinking with 3-slot timed food buffs), the `src/entities/` Mobs, Wildlife & Entity AI subsystem, cross-system display/audio/input/UI polish, a full lighting/skybox/fog/water/multi-liquid visual & shader overhaul, HUD biome discovery banners, per-biome weather rules, the unified 26-biome world refactor (`src/generation/features/`, `flora/`, `generator/`), and **Phase 13 Architecture Audit & Modular Refactor** (dead code & legacy mode cleanup, `LocalConfig` single source of truth, `CoreRuntimeBridge` core decoupling, `VoxelEnginePlugins` + `dev-tools` feature flag, hot-path dirty checking, and modularization of all monolithic source files across `generation/`, `meshing/`, `player/`, `entities/`, `environment/`, `gameplay/`, `map/`, and `menu/`).
-- **Version 0.4 (Early Progress)**: Started with the complete **Dark Fantasy UI Overhaul** (`src/menu/theme.rs`, `alkhemikal.ttf`, Witcher-3 expandable cloth banners, crimson ribbon buttons, modular tab underlines, `src/player/hud/` 3-bar HUD with 3D portrait, XP bar & diamond badge, dedicated mob/origin icons, recolored cursors & input prompts, Loading screen & HUD polish) and the removal of infinite random-seed Sandbox generation ahead of curated **Adventure Mode** and **Phase 2 Lore, Worldbuilding & Regional Identity**.
+- **Version 0.4 (Early Progress)**: Started with the complete **Dark Fantasy UI Overhaul** (`src/menu/theme.rs`, `alkhemikal.ttf`, Witcher-3 expandable cloth banners, crimson ribbon buttons, modular tab underlines, `src/player/hud/` 3-bar HUD with 3D portrait, XP bar & diamond badge, dedicated mob/origin icons, recolored cursors & input prompts, Loading screen & HUD polish) the **full block/shape/texture overhaul** (768 registry entries, Excalibur-inspired 3D models, complete EN/PT-BR block localization, Display World `.dworld` gallery, unified `SCENE_WORLD_V1` Menu Diorama with flowing waterfall, and 3-continent Adventure World prototype), and **Main Menu cascade & logo typography polish**.
 
 Individual phases and detailed milestones are tracked exclusively in `docs/project_roadmap.md`.
 
 ---
 
+## Current Project Structure
+
+```text
+assets/
+├── fonts/
+│   ├── alkhemikal.ttf
+│   └── crimson_pro.ttf
+├── lang/
+│   ├── en_us.json
+│   └── pt_br.json
+├── scenes/
+│   └── menu_diorama.dworld
+├── shaders/
+│   ├── grass_blades.wesl
+│   ├── grass_plant.wesl
+│   ├── post_process.wesl
+│   ├── sky_dome.wesl
+│   ├── voxel_opaque.wesl
+│   ├── voxel_prepass.wesl
+│   └── voxel_transparent.wesl
+├── sounds/
+├── textures/
+├── worlds/
+│   ├── adventure_landmass.png
+│   └── display_world.dworld
+└── icon.ico
+
+docs/
+├── biomes_design.md
+├── blocks_design.md
+├── project_context.md
+└── project_roadmap.md
+
+src/
+├── audio/
+│   ├── ambience.rs
+│   ├── block_audio.rs
+│   ├── footsteps.rs
+│   ├── material.rs
+│   ├── mod.rs
+│   ├── music.rs
+│   ├── settings.rs
+│   ├── sfx.rs
+│   ├── ui.rs
+│   └── weather_audio.rs
+├── core/
+│   ├── config.rs
+│   ├── controls.rs
+│   ├── dev_stats.rs
+│   ├── dynamic_fps.rs
+│   ├── font.rs
+│   ├── input_prompts.rs
+│   ├── localization.rs
+│   ├── math.rs
+│   ├── mod.rs
+│   ├── noise.rs
+│   ├── render_scale.rs
+│   ├── screenshot.rs
+│   ├── ui_scale.rs
+│   ├── window_aspect.rs
+│   └── window_clip.rs
+├── entities/
+│   ├── rig/
+│   │   ├── animation.rs
+│   │   ├── builders.rs
+│   │   └── mod.rs
+│   ├── skin/
+│   │   ├── mod.rs
+│   │   └── procedural.rs
+│   ├── ai.rs
+│   ├── combat.rs
+│   ├── inspector.rs
+│   ├── mod.rs
+│   ├── physics.rs
+│   ├── spawner.rs
+│   └── species.rs
+├── environment/
+│   ├── clouds/
+│   │   ├── mesh.rs
+│   │   └── mod.rs
+│   ├── foliage/
+│   │   ├── config.rs
+│   │   ├── generator.rs
+│   │   ├── material.rs
+│   │   ├── mod.rs
+│   │   ├── particles.rs
+│   │   ├── trail.rs
+│   │   └── uniforms.rs
+│   ├── particles/
+│   │   ├── world_particles/
+│   │   │   ├── mod.rs
+│   │   │   ├── setup.rs
+│   │   │   └── simulation.rs
+│   │   ├── ambient_fish.rs
+│   │   ├── dragonflies.rs
+│   │   ├── fluid_bubbles.rs
+│   │   ├── fluid_splashes.rs
+│   │   ├── mod.rs
+│   │   ├── shooting_stars.rs
+│   │   ├── water_godrays.rs
+│   │   └── wind_streaks.rs
+│   ├── weather/
+│   │   ├── particles/
+│   │   │   ├── buffer.rs
+│   │   │   ├── emitters.rs
+│   │   │   ├── mod.rs
+│   │   │   └── renderer.rs
+│   │   ├── lightning.rs
+│   │   ├── mod.rs
+│   │   ├── state.rs
+│   │   └── wind.rs
+│   ├── atmosphere.rs
+│   ├── celestial.rs
+│   ├── mod.rs
+│   ├── post_process.rs
+│   ├── sky.rs
+│   ├── stars.rs
+│   └── time.rs
+├── gameplay/
+│   ├── consumables/
+│   │   ├── catalog.rs
+│   │   ├── mod.rs
+│   │   └── systems.rs
+│   ├── icon/
+│   │   ├── item_paths.rs
+│   │   ├── mod.rs
+│   │   └── render.rs
+│   ├── interaction/
+│   │   ├── edit.rs
+│   │   ├── mod.rs
+│   │   └── world_ops.rs
+│   ├── crops.rs
+│   ├── debug.rs
+│   ├── drops.rs
+│   ├── feedback.rs
+│   ├── item_drops.rs
+│   ├── mod.rs
+│   ├── radial_menu.rs
+│   ├── shaping.rs
+│   ├── target_hud.rs
+│   └── targeting.rs
+├── generation/
+│   ├── adventure/
+│   │   ├── mod.rs
+│   │   └── world_def.rs
+│   ├── features/
+│   │   ├── boulders_bushes.rs
+│   │   ├── canopy_extras.rs
+│   │   ├── lod.rs
+│   │   ├── mod.rs
+│   │   ├── mushrooms.rs
+│   │   └── trees.rs
+│   ├── flora/
+│   │   ├── geology_crops.rs
+│   │   ├── marine.rs
+│   │   ├── mod.rs
+│   │   └── surface.rs
+│   ├── generator/
+│   │   ├── chunk_fill.rs
+│   │   ├── column.rs
+│   │   ├── micro_biomes.rs
+│   │   ├── mod.rs
+│   │   └── surface.rs
+│   ├── biome.rs
+│   ├── inspector.rs
+│   ├── laboratory_map.rs
+│   ├── mod.rs
+│   └── strata.rs
+├── map/
+│   ├── world_map/
+│   │   ├── input.rs
+│   │   ├── mod.rs
+│   │   ├── preload.rs
+│   │   ├── render.rs
+│   │   ├── ui.rs
+│   │   └── waypoints.rs
+│   ├── cache.rs
+│   ├── color.rs
+│   ├── minimap.rs
+│   └── mod.rs
+├── menu/
+│   ├── controls/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── diorama/
+│   │   ├── mod.rs
+│   │   ├── scene.rs
+│   │   └── update.rs
+│   ├── inventory/
+│   │   ├── catalog.rs
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   ├── tooltip.rs
+│   │   └── ui.rs
+│   ├── journal/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── main_menu/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── race_selection/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── settings/
+│   │   ├── handlers.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── skills/
+│   │   ├── interactions.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── loading.rs
+│   ├── menu_bar.rs
+│   ├── mod.rs
+│   ├── pause.rs
+│   ├── quests.rs
+│   ├── screenshots.rs
+│   ├── text_input.rs
+│   └── theme.rs
+├── meshing/
+│   ├── greedy/
+│   │   ├── culling_masks.rs
+│   │   ├── mod.rs
+│   │   └── transitions.rs
+│   ├── lod/
+│   │   ├── mod.rs
+│   │   └── terrain.rs
+│   ├── pipeline/
+│   │   ├── mesh_sync.rs
+│   │   ├── mod.rs
+│   │   └── shader_sync.rs
+│   ├── shapes/
+│   │   ├── fixtures/
+│   │   │   ├── flora_crops.rs
+│   │   │   ├── geology.rs
+│   │   │   ├── lighting_craft.rs
+│   │   │   └── mod.rs
+│   │   ├── helpers.rs
+│   │   ├── mod.rs
+│   │   ├── mushroom.rs
+│   │   ├── pillars_walls.rs
+│   │   └── slabs_stairs.rs
+│   ├── async_mesher.rs
+│   ├── box_builder.rs
+│   ├── culling.rs
+│   ├── mod.rs
+│   └── textures.rs
+├── player/
+│   ├── hotbar/
+│   │   ├── input.rs
+│   │   ├── mod.rs
+│   │   └── ui.rs
+│   ├── hud/
+│   │   ├── mod.rs
+│   │   ├── spawn.rs
+│   │   ├── update.rs
+│   │   └── vitals.rs
+│   ├── model/
+│   │   ├── animation.rs
+│   │   ├── box_builder.rs
+│   │   ├── mod.rs
+│   │   └── setup.rs
+│   ├── appearance.rs
+│   ├── camera.rs
+│   ├── collision.rs
+│   ├── controller.rs
+│   ├── dynamic_light.rs
+│   ├── game_mode.rs
+│   ├── inventory.rs
+│   ├── mod.rs
+│   ├── movement.rs
+│   ├── race.rs
+│   ├── spectator.rs
+│   ├── state.rs
+│   └── water.rs
+├── simulation/
+│   ├── fluid.rs
+│   ├── lighting.rs
+│   └── mod.rs
+├── world/
+│   ├── block/
+│   │   ├── catalog.rs
+│   │   ├── connection.rs
+│   │   ├── data.rs
+│   │   ├── mod.rs
+│   │   ├── props.rs
+│   │   ├── shape.rs
+│   │   └── voxel.rs
+│   ├── streaming/
+│   │   ├── loader.rs
+│   │   ├── lod_scheduler.rs
+│   │   ├── manager.rs
+│   │   ├── mod.rs
+│   │   ├── planner.rs
+│   │   ├── queues.rs
+│   │   └── unloader.rs
+│   ├── cache.rs
+│   ├── chunk.rs
+│   ├── fluid_geom.rs
+│   ├── mod.rs
+│   ├── modifications.rs
+│   └── storage.rs
+├── lib.rs
+└── main.rs
+
+tests/
+├── suite/
+│   ├── audio.rs
+│   ├── block.rs
+│   ├── chunk.rs
+│   ├── config.rs
+│   ├── connection.rs
+│   ├── controls.rs
+│   ├── crop_gameplay.rs
+│   ├── culling.rs
+│   ├── foliage.rs
+│   ├── localization.rs
+│   ├── menu.rs
+│   ├── noise.rs
+│   ├── ores.rs
+│   ├── texture.rs
+│   └── weather.rs
+└── integration_tests.rs
+```
+
 ## Important Rules for Assistance and Collaboration
 
 - Inspect current files first before replacing systems.
-- Current controls and project structure can be found inside `README.md`.
+- Current controls can be found inside `README.md` and the full project structure is documented above.
 - Keep the engine fully functional during migration.
 - Validate changes with `cargo fmt`, `cargo check`, and `cargo clippy`.
 - Do not add unnecessary comments to the code.

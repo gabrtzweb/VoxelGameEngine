@@ -22,6 +22,7 @@ pub(super) fn spawn_controls_menu(
 
     detail_open.0 = false;
     let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
 
     let mut header_font = TextFont {
         font_size: FontSize::Px(13.0),
@@ -165,7 +166,7 @@ pub(super) fn spawn_controls_menu(
                                     cat_col,
                                     &kit,
                                     Some(&loc),
-                                    font_handle.as_ref(),
+                                    heading_handle.as_ref(),
                                 );
 
                                 let mut nav_font = TextFont {

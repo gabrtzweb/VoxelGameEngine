@@ -57,10 +57,7 @@ impl TerrainGenerator {
     fn column_cache_fingerprint(&self) -> u64 {
         let mut h = (self.seed as u64) | ((self.version as u64) << 32);
         h ^= (self.sea_level as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        h ^= self.laboratory_map.fingerprint();
-        if self.block_lab_mode {
-            h ^= 0xB10C_41AB_0000_0001;
-        }
+        h ^= self.active_fingerprint();
         h
     }
 
@@ -82,7 +79,7 @@ impl TerrainGenerator {
             let wz = origin_z + pz as i32 - 1;
             for px in 0..PAD_DIM {
                 let wx = origin_x + px as i32 - 1;
-                pad.push(self.laboratory_map.sample_column_all(wx, wz, self.seed));
+                pad.push(self.active_sample_column_all(wx, wz));
             }
         }
 
@@ -199,8 +196,7 @@ impl TerrainGenerator {
         if self.block_lab_mode {
             return (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
         }
-        self.laboratory_map
-            .sample_column_data(world_x, world_z, self.seed)
+        self.active_sample_column_data(world_x, world_z)
     }
 
     pub fn continuous_height_and_biome(
@@ -223,12 +219,11 @@ impl TerrainGenerator {
             let flat = (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
             return [flat; 4];
         }
-        let lab = &self.laboratory_map;
         [
-            lab.sample_column_data(world_xs[0], world_zs[0], self.seed),
-            lab.sample_column_data(world_xs[1], world_zs[1], self.seed),
-            lab.sample_column_data(world_xs[2], world_zs[2], self.seed),
-            lab.sample_column_data(world_xs[3], world_zs[3], self.seed),
+            self.active_sample_column_data(world_xs[0], world_zs[0]),
+            self.active_sample_column_data(world_xs[1], world_zs[1]),
+            self.active_sample_column_data(world_xs[2], world_zs[2]),
+            self.active_sample_column_data(world_xs[3], world_zs[3]),
         ]
     }
 
@@ -240,14 +235,13 @@ impl TerrainGenerator {
         final_biome: BiomeType,
         climate: ClimateSample,
     ) -> TerrainColumn {
-        let lab = &self.laboratory_map;
-        let water_kind = lab.sample_water_kind(world_x, world_z, self.seed);
-        let bank = lab.sample_inland_bank(world_x, world_z);
+        let water_kind = self.active_sample_water_kind(world_x, world_z);
+        let bank = self.active_sample_inland_bank(world_x, world_z);
         let neighbor_samples = [
-            lab.sample_column_all(world_x + 1, world_z, self.seed),
-            lab.sample_column_all(world_x - 1, world_z, self.seed),
-            lab.sample_column_all(world_x, world_z + 1, self.seed),
-            lab.sample_column_all(world_x, world_z - 1, self.seed),
+            self.active_sample_column_all(world_x + 1, world_z),
+            self.active_sample_column_all(world_x - 1, world_z),
+            self.active_sample_column_all(world_x, world_z + 1),
+            self.active_sample_column_all(world_x, world_z - 1),
         ];
         self.build_terrain_column_precomputed(
             world_x,
@@ -512,18 +506,13 @@ impl TerrainGenerator {
                 ..Default::default()
             };
         }
-        let ((raw_height, final_biome, _, climate), water_kind, bank) = self
-            .laboratory_map
-            .sample_column_all(world_x, world_z, self.seed);
+        let ((raw_height, final_biome, _, climate), water_kind, bank) =
+            self.active_sample_column_all(world_x, world_z);
         let neighbor_samples = [
-            self.laboratory_map
-                .sample_column_all(world_x + 1, world_z, self.seed),
-            self.laboratory_map
-                .sample_column_all(world_x - 1, world_z, self.seed),
-            self.laboratory_map
-                .sample_column_all(world_x, world_z + 1, self.seed),
-            self.laboratory_map
-                .sample_column_all(world_x, world_z - 1, self.seed),
+            self.active_sample_column_all(world_x + 1, world_z),
+            self.active_sample_column_all(world_x - 1, world_z),
+            self.active_sample_column_all(world_x, world_z + 1),
+            self.active_sample_column_all(world_x, world_z - 1),
         ];
         self.build_terrain_column_precomputed(
             world_x,

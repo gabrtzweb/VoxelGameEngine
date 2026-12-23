@@ -67,6 +67,7 @@ fn sync_menu_bar_visibility(
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_bar_query: Query<Entity, With<MenuBarRoot>>,
     asset_server: Res<AssetServer>,
     kit: Res<crate::menu::theme::DarkFantasyUiKit>,
@@ -78,7 +79,7 @@ fn sync_menu_bar_visibility(
     let in_active_session = world_session.as_ref().map_or_else(
         || menu_return_target.0 != MenuState::MainMenu,
         |s| s.is_active,
-    );
+    ) || diorama.as_ref().is_some_and(|d| d.editing);
     let is_in_menu = menu_state.get().shows_menu_bar(in_active_session);
     let existing = menu_bar_query.iter().next();
 
@@ -460,13 +461,16 @@ fn handle_menu_bar_shortcuts(
     mouse: Res<ButtonInput<MouseButton>>,
     control_settings: Option<Res<crate::core::ControlSettings>>,
     world_session: Option<Res<crate::world::WorldSession>>,
+    diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_state: Res<State<MenuState>>,
     mut next_state: ResMut<NextState<MenuState>>,
     search_query: Option<Res<CreativeSearchQuery>>,
     journal_search: Option<Res<crate::menu::journal::JournalSearchQuery>>,
 ) {
-    // Only allow in-game top-bar Q/E tab cycling when a world session is active (never in Main Menu / Character Creator!)
-    if !world_session.as_ref().is_some_and(|s| s.is_active)
+    // Only allow in-game top-bar Q/E tab cycling when a world session or diorama editor is active
+    let active = world_session.as_ref().is_some_and(|s| s.is_active)
+        || diorama.as_ref().is_some_and(|d| d.editing);
+    if !active
         || matches!(
             *menu_state.get(),
             MenuState::None | MenuState::MainMenu | MenuState::RaceSelection | MenuState::Loading

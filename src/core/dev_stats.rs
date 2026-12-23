@@ -422,11 +422,8 @@ fn update_dev_stats(
                 if generator.block_lab_mode {
                     "Display World".to_string()
                 } else {
-                    let (_, biome, _, climate) = generator.laboratory_map.sample_column_data(
-                        player_voxel.x,
-                        player_voxel.z,
-                        generator.seed,
-                    );
+                    let (_, biome, _, climate) =
+                        generator.active_sample_column_data(player_voxel.x, player_voxel.z);
                     format!(
                         "{} (Cont: {:.2}, Temp: {:.2}, Hum: {:.2})",
                         biome.name(),

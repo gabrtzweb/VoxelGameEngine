@@ -1,3 +1,4 @@
+pub mod adventure;
 pub mod biome;
 pub mod features;
 pub mod flora;
@@ -7,6 +8,7 @@ pub mod inspector;
 pub mod laboratory_map;
 pub mod strata;
 
+pub use adventure::AdventureWorldMap;
 pub use biome::{BiomeType, sample_blended_biome_color};
 pub use flora::populate_chunk_flora;
 pub use generator::TerrainGenerator;

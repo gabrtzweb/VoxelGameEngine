@@ -1,9 +1,8 @@
 use super::*;
 
-use bevy::{ecs::system::SystemParam, prelude::*, text::FontSize};
+use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
-    core::{AppFont, text_shadow_default},
     environment::{EnvironmentState, WeatherManager, WeatherType},
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
     player::{
@@ -14,7 +13,7 @@ use crate::{
     world::{CHUNK_SIZE, Voxel, VoxelWorld, WorldSession},
 };
 
-use super::super::{MenuState, main_menu::MainMenuPhase, theme::palette};
+use super::super::{MenuState, main_menu::MainMenuPhase};
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn update_diorama_camera_and_lights(
@@ -275,21 +274,21 @@ pub(super) fn handle_diorama_editor_controls(
     keyboard: Res<ButtonInput<KeyCode>>,
     menu_state: Res<State<MenuState>>,
     mut next_state: ResMut<NextState<MenuState>>,
+    mut menu_return_target: Option<ResMut<super::super::MenuReturnTarget>>,
     world_session: Option<Res<WorldSession>>,
     mut diorama: ResMut<MenuDioramaState>,
     mut editor_world: DioramaEditorWorld,
     mut player_items: DioramaEditorPlayerItems,
+    mut fluid_queue: Option<ResMut<crate::simulation::fluid::FluidUpdateQueue>>,
+    mut toast_state: Option<ResMut<crate::player::hud::GameModeToastState>>,
     mut player_q: Query<(&mut Transform, &mut PlayerMotion), (With<Player>, Without<PlayerCamera>)>,
     mut camera_q: Query<(&Transform, &mut PlayerCamera), Without<Player>>,
-    banners: Query<Entity, With<DioramaEditorBanner>>,
-    mut banner_text: Query<&mut Text, With<DioramaEditorStatusText>>,
-    app_font: Option<Res<AppFont>>,
 ) {
     if world_session.as_ref().is_some_and(|s| s.is_active) || !diorama.loaded {
         return;
     }
 
-    // Update temporary status toast text on editor banner
+    // Update temporary status toast timer
     if let Some((_, ref mut timer)) = diorama.status_toast {
         *timer -= time.delta_secs();
         if *timer <= 0.0 {
@@ -297,14 +296,16 @@ pub(super) fn handle_diorama_editor_controls(
         }
     }
 
-    // Enter Diorama Edit Mode ONLY via the "Edit Menu Diorama" button in Settings (no accidental F10 trigger)
+    // Enter Diorama Edit Mode ONLY via the "Edit Menu Diorama" button in Settings
     if !diorama.editing
         && matches!(*menu_state.get(), MenuState::MainMenu | MenuState::Settings)
         && diorama.request_enter_edit
     {
         diorama.request_enter_edit = false;
+        if let Some(ref mut rt) = menu_return_target {
+            rt.0 = MenuState::Pause;
+        }
         enter_diorama_edit_mode(
-            &mut commands,
             &mut diorama,
             &mut next_state,
             player_items.game_mode.as_deref_mut(),
@@ -312,7 +313,6 @@ pub(super) fn handle_diorama_editor_controls(
             player_items.inventory.as_deref_mut(),
             &mut player_q,
             &mut camera_q,
-            app_font.as_deref(),
         );
         return;
     }
@@ -321,12 +321,30 @@ pub(super) fn handle_diorama_editor_controls(
         return;
     }
 
-    // Ensure editor banner exists while in edit mode
-    if banners.is_empty() && *menu_state.get() == MenuState::None {
-        spawn_editor_banner(&mut commands, app_font.as_deref());
+    // Exit editor cleanly when ESC -> Quit / Return to Main Menu sets `request_exit_edit`
+    if diorama.request_exit_edit {
+        diorama.request_exit_edit = false;
+        if let Some(ref mat) = editor_world.chunk_material {
+            populate_world_with_diorama(
+                &mut commands,
+                &mut editor_world.world,
+                &mut editor_world.registry,
+                &mut editor_world.meshes,
+                mat,
+                &diorama.data,
+                fluid_queue.as_deref_mut(),
+            );
+        }
+        restore_diorama_player_items(&mut diorama, &mut player_items);
+        diorama.editing = false;
+        if let Some(ref mut rt) = menu_return_target {
+            rt.0 = MenuState::MainMenu;
+        }
+        next_state.set(MenuState::MainMenu);
+        return;
     }
 
-    // F11: Save current camera viewpoint as Main Menu camera
+    // F11: Update current camera viewpoint as Main Menu camera (use ESC -> Save World to persist)
     if keyboard.just_pressed(KeyCode::F11)
         && let Ok((cam_tf, _)) = camera_q.single()
     {
@@ -336,56 +354,8 @@ pub(super) fn handle_diorama_editor_controls(
         diorama.data.camera_action_look = look.to_array();
         diorama.data.camera_splash_pos = (pos + Vec3::new(1.2, 0.4, 0.2)).to_array();
         diorama.data.camera_splash_look = look.to_array();
-        diorama.status_toast = Some(("Menu camera updated!".to_string(), 2.5));
-    }
-
-    // F12: Discard unsaved edits & return to Main Menu
-    if keyboard.just_pressed(KeyCode::F12) {
-        if let Some(ref mat) = editor_world.chunk_material {
-            populate_world_with_diorama(
-                &mut commands,
-                &mut editor_world.world,
-                &mut editor_world.registry,
-                &mut editor_world.meshes,
-                mat,
-                &diorama.data,
-            );
-        }
-        restore_diorama_player_items(&mut diorama, &mut player_items);
-        diorama.editing = false;
-        for e in &banners {
-            commands.entity(e).despawn();
-        }
-        next_state.set(MenuState::MainMenu);
-        return;
-    }
-
-    // F10: Save diorama to assets/scenes/menu_diorama.json & return to Main Menu!
-    if keyboard.just_pressed(KeyCode::F10) {
-        let mut data_clone = diorama.data.clone();
-        match save_diorama_from_world(&editor_world.world, &mut data_clone) {
-            Ok(count) => {
-                info!("Saved menu diorama ({count} blocks) to {DIORAMA_PATH}");
-                diorama.data = data_clone;
-            }
-            Err(err) => {
-                warn!("Failed to save menu diorama: {err}");
-            }
-        }
-        restore_diorama_player_items(&mut diorama, &mut player_items);
-        diorama.editing = false;
-        for e in &banners {
-            commands.entity(e).despawn();
-        }
-        next_state.set(MenuState::MainMenu);
-        return;
-    }
-
-    for mut txt in &mut banner_text {
-        if let Some((ref msg, _)) = diorama.status_toast {
-            txt.0 = format!("DIORAMA EDITOR  |  {msg}");
-        } else {
-            txt.0 = "DIORAMA EDITOR (Creative)  |  [F10] Save & Return  |  [F11] Set Camera  |  [F12] Exit Without Saving".to_string();
+        if let Some(ref mut toast) = toast_state {
+            toast.show_message("Menu camera updated! Press ESC -> Save World to save.");
         }
     }
 }
@@ -411,7 +381,6 @@ pub(super) fn restore_diorama_player_items(
 
 #[allow(clippy::too_many_arguments)]
 pub fn enter_diorama_edit_mode(
-    commands: &mut Commands,
     diorama: &mut MenuDioramaState,
     next_state: &mut NextState<MenuState>,
     game_mode: Option<&mut GameMode>,
@@ -422,7 +391,6 @@ pub fn enter_diorama_edit_mode(
         (With<Player>, Without<PlayerCamera>),
     >,
     camera_q: &mut Query<(&Transform, &mut PlayerCamera), Without<Player>>,
-    app_font: Option<&AppFont>,
 ) {
     diorama.saved_backup = Some(DioramaEditorBackup {
         game_mode: game_mode.as_deref().copied(),
@@ -430,6 +398,7 @@ pub fn enter_diorama_edit_mode(
         inventory: inventory.as_deref().cloned(),
     });
     diorama.editing = true;
+    diorama.request_exit_edit = false;
     if let Some(gm) = game_mode {
         *gm = GameMode::Creative;
     }
@@ -468,52 +437,5 @@ pub fn enter_diorama_edit_mode(
         motion.grounded = false;
     }
 
-    spawn_editor_banner(commands, app_font);
     next_state.set(MenuState::None);
-}
-
-pub(super) fn spawn_editor_banner(commands: &mut Commands, app_font: Option<&AppFont>) {
-    let font = app_font.map(|f| f.source()).unwrap_or_default();
-    commands
-        .spawn((
-            DioramaEditorBanner,
-            Node {
-                position_type: PositionType::Absolute,
-                top: Val::Px(14.0),
-                left: Val::Px(0.0),
-                right: Val::Px(0.0),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                ..default()
-            },
-            bevy::picking::Pickable::IGNORE,
-            ZIndex(150),
-        ))
-        .with_children(|wrap| {
-            wrap.spawn((
-                Node {
-                    padding: UiRect::axes(Val::Px(16.0), Val::Px(7.0)),
-                    border: UiRect::all(Val::Px(1.5)),
-                    border_radius: BorderRadius::all(Val::Px(4.0)),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(0.06, 0.07, 0.10, 0.90)),
-                BorderColor::all(palette::ACCENT_LINE),
-            ))
-            .with_children(|pill| {
-                pill.spawn((
-                    DioramaEditorStatusText,
-                    Text::new(
-                        "DIORAMA EDITOR (Creative)  |  [F10] Save & Return  |  [F11] Set Camera  |  [F12] Exit Without Saving",
-                    ),
-                    TextFont {
-                        font,
-                        font_size: FontSize::Px(13.0),
-                        ..default()
-                    },
-                    TextColor(palette::ACCENT_LINE),
-                    text_shadow_default(),
-                ));
-            });
-        });
 }

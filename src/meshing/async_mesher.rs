@@ -66,6 +66,7 @@ pub fn start_meshing_tasks(
     mut meshes: ResMut<Assets<Mesh>>,
     streaming_settings: Option<Res<ChunkStreamingSettings>>,
     streaming_state: Option<Res<ChunkStreamingState>>,
+    world_session: Option<Res<crate::world::WorldSession>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut scratch: Local<(HashSet<IVec3>, Vec<IVec3>)>,
 ) {
@@ -115,7 +116,8 @@ pub fn start_meshing_tasks(
             continue;
         }
 
-        if let Some(ref state) = streaming_state
+        if world_session.as_ref().is_some_and(|s| s.is_active)
+            && let Some(ref state) = streaming_state
             && !state.desired_chunks.is_empty()
             && !state.desired_chunks.contains(&coordinate)
         {

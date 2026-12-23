@@ -184,7 +184,7 @@ fn enforce_bounded_world_limits(
     let Some(ref terrain_gen) = terrain_generator else {
         return;
     };
-    let (half_w, half_h) = terrain_gen.laboratory_map.half_extents();
+    let (half_w, half_h) = terrain_gen.active_half_extents();
 
     if *warn_cooldown > 0.0 {
         *warn_cooldown = (*warn_cooldown - time.delta_secs()).max(0.0);

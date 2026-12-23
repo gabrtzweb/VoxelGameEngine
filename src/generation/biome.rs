@@ -665,6 +665,7 @@ pub struct ClimateSample {
 struct TintCacheEntry {
     key_x: i32,
     key_z: i32,
+    generation: u64,
     valid: bool,
     grass: [f32; 4],
     water: [f32; 4],
@@ -676,12 +677,35 @@ impl Default for TintCacheEntry {
         Self {
             key_x: i32::MIN,
             key_z: i32::MIN,
+            generation: 0,
             valid: false,
             grass: [1.0; 4],
             water: [1.0; 4],
             foliage: [1.0; 4],
         }
     }
+}
+
+static ACTIVE_ADVENTURE_TINT_MAP: std::sync::RwLock<
+    Option<std::sync::Arc<crate::generation::AdventureWorldMap>>,
+> = std::sync::RwLock::new(None);
+static FORCED_BIOME_TINT: std::sync::RwLock<Option<BiomeType>> = std::sync::RwLock::new(None);
+static ACTIVE_TINT_MAP_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+pub fn set_active_adventure_tint_map(
+    map: Option<std::sync::Arc<crate::generation::AdventureWorldMap>>,
+) {
+    if let Ok(mut guard) = ACTIVE_ADVENTURE_TINT_MAP.write() {
+        *guard = map;
+    }
+    ACTIVE_TINT_MAP_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
+}
+
+pub fn set_forced_biome_tint(biome: Option<BiomeType>) {
+    if let Ok(mut guard) = FORCED_BIOME_TINT.write() {
+        *guard = biome;
+    }
+    ACTIVE_TINT_MAP_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
 }
 
 const TINT_CACHE_SIZE: usize = 4096;
@@ -714,9 +738,28 @@ fn compute_blended_tints_cell(cx: f32, cz: f32) -> ([f32; 4], [f32; 4], [f32; 4]
         }
     };
 
+    if let Some(forced) = FORCED_BIOME_TINT.read().ok().and_then(|g| *g) {
+        return (
+            forced.grass_color(),
+            forced.water_color(),
+            forced.foliage_color(Voxel::OakLeaves),
+        );
+    }
+
+    let adv_map = ACTIVE_ADVENTURE_TINT_MAP
+        .read()
+        .ok()
+        .and_then(|g| g.clone());
     let lab = crate::generation::LaboratoryWorldMap::default();
-    let sample =
-        |px: f32, pz: f32| -> BiomeType { lab.sample_biome(px.round() as i32, pz.round() as i32) };
+    let sample = |px: f32, pz: f32| -> BiomeType {
+        let wx = px.round() as i32;
+        let wz = pz.round() as i32;
+        if let Some(ref adv) = adv_map {
+            adv.sample_biome(wx, wz)
+        } else {
+            lab.sample_biome(wx, wz)
+        }
+    };
     accum(sample(cx, cz), 0.152);
     for (px, pz) in [
         (cx + R_INNER, cz),
@@ -779,10 +822,15 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32) -> [
         ^ (key_z as u32).wrapping_mul(19_349_663)) as usize)
         & (TINT_CACHE_SIZE - 1);
 
+    let current_gen = ACTIVE_TINT_MAP_GEN.load(std::sync::atomic::Ordering::Acquire);
     let (grass, water, foliage) = BLENDED_TINT_CACHE.with(|cell| {
         let mut cache = cell.borrow_mut();
         let entry = &mut cache[slot_idx];
-        if entry.valid && entry.key_x == key_x && entry.key_z == key_z {
+        if entry.valid
+            && entry.generation == current_gen
+            && entry.key_x == key_x
+            && entry.key_z == key_z
+        {
             (entry.grass, entry.water, entry.foliage)
         } else {
             let cx = (key_x * 2 + 1) as f32;
@@ -791,6 +839,7 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32) -> [
             *entry = TintCacheEntry {
                 key_x,
                 key_z,
+                generation: current_gen,
                 valid: true,
                 grass: g,
                 water: w,
