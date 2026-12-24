@@ -1,23 +1,33 @@
 pub mod ambience;
 pub mod block_audio;
+pub mod entity_audio;
+pub mod fire_audio;
 pub mod footsteps;
+pub mod gameplay_sfx;
 pub mod material;
 pub mod music;
+pub mod output;
 pub mod settings;
 pub mod sfx;
 pub mod ui;
+pub mod voice;
 pub mod weather_audio;
 
 use bevy::prelude::*;
 
 pub use ambience::AmbientAudioPlugin;
 pub use block_audio::BlockAudioPlugin;
+pub use entity_audio::{EntityAudioEvent, EntityAudioPlugin};
+pub use fire_audio::{FireAudioEvent, FireAudioPlugin};
 pub use footsteps::{FootstepAudioPlugin, FootstepVfxEvent};
+pub use gameplay_sfx::{GameplaySfxEvent, GameplaySfxPlugin};
 pub use material::SoundMaterial;
 pub use music::GameplayMusicPlugin;
+pub use output::{AudioOutputDevices, SwitchableAudioOutputPlugin};
 pub use settings::AudioSettings;
 pub use sfx::{PlaySfxEvent, PlaySpatialSfxEvent, SfxPlugin};
 pub use ui::{PlayUiSoundEvent, UiAudioPlugin, UiSound};
+pub use voice::{PlayerVoiceEvent, PlayerVoicePlugin};
 pub use weather_audio::WeatherAudioPlugin;
 
 /// Central game engine audio plugin handling settings, spatial SFX, block acoustics, footsteps, UI, ambient biomes, and weather audio.
@@ -38,7 +48,11 @@ impl Plugin for EngineAudioPlugin {
             .add_plugins((
                 SfxPlugin,
                 BlockAudioPlugin,
+                EntityAudioPlugin,
+                FireAudioPlugin,
                 FootstepAudioPlugin,
+                GameplaySfxPlugin,
+                PlayerVoicePlugin,
                 UiAudioPlugin,
                 AmbientAudioPlugin,
                 WeatherAudioPlugin,

@@ -46,6 +46,8 @@ pub(super) enum SettingsAction {
     SwitchTab(SettingsTab),
     DecLanguage,
     IncLanguage,
+    PrevAudioOutput,
+    NextAudioOutput,
     DecMasterVol,
     IncMasterVol,
     DecMusicVol,
@@ -200,6 +202,9 @@ pub(super) struct UiVolLabel;
 
 #[derive(Component)]
 pub(super) struct MuteUnfocusLabel;
+
+#[derive(Component)]
+pub(super) struct AudioOutputLabel;
 
 #[derive(Component)]
 pub(super) struct FpsHudLabel;
@@ -481,6 +486,7 @@ impl Plugin for SettingsMenuPlugin {
                     update_settings_labels,
                     update_extended_settings_labels,
                     update_audio_settings_labels,
+                    update_audio_output_label,
                     update_language_label,
                     update_settings_tab_view,
                 )

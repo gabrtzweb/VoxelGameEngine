@@ -12,6 +12,7 @@ use super::super::{
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn sync_vitals_with_subrace_and_movement(
+    mut commands: Commands,
     time: Res<Time>,
     game_mode: Res<GameMode>,
     world_session: Option<Res<WorldSession>>,
@@ -202,6 +203,11 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
             vitals.health = (vitals.health - damage_this_frame).max(0.0);
             if let Some(ref mut j) = journal {
                 j.damage_taken += damage_this_frame;
+            }
+            if vitals.health <= 0.0 {
+                commands.trigger(crate::audio::PlayerVoiceEvent::Death);
+            } else {
+                commands.trigger(crate::audio::PlayerVoiceEvent::Hurt);
             }
         } else if vitals.health > 0.0
             && vitals.hunger >= 70.0

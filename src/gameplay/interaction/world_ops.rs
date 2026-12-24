@@ -246,6 +246,7 @@ pub(super) fn remove_block_detailed(
                 | Voxel::AlgaeSargassumPlant
                 | Voxel::WildSugarCaneTip
                 | Voxel::WildSugarCaneBody
+                | Voxel::WildCactus
         ) {
             if push_removed(world, modifications, stack_up_pos, &mut broken, edited_out) {
                 stack_up_pos += IVec3::Y;

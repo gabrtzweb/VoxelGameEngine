@@ -417,8 +417,11 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 - [x] **Accessory Slots, Jewelry & Consumable Item Catalog (`src/player/inventory.rs`, `src/menu/inventory/`, `assets/textures/items/`)**:
   - Activated the Character Panel **Utility** (`EquipQuiver`), **Ring**, and **Necklace** equipment slots with live icons, dynamic silhouette hiding, and tooltips, alongside 32 ingot-matched rings & necklaces (4 metal bases + 12 gem/crystal pairings each).
   - Added 66 pixel-art consumable & kitchen items (`CraftBowl`, `CraftGlassBottle`, 10 drinks, and 54 foods/dishes), `WildSweetBerries`/`WildBlueBerries` bushes, and survival leaf apple/stick drops.
-- [ ] **Armor, Stat Bonuses & Visual 3D Gear**:
-  - Activate the remaining equipment slots (`Helmet`, `Chestplate`, `Leggings`, `Boots`, `Cloak`, `Trinket`) with real `Defense`, thermal insulation (cold/heat protection for Survival temperature), ring/necklace stat bonuses, and 3D armor/cloak rendering on the player model.
+- [x] **Functional Armor, Accessory Slots & Consumable Audio (`src/player/inventory.rs`, `src/menu/inventory/`, `src/entities/ai.rs`, `src/gameplay/consumables/`)**:
+  - Activated the 4 **Armor** slots (`Helmet`, `Chestplate`, `Leggings`, `Boots`) plus **Trinket** (Gloves), **Ring**, and **Necklace** equipment slots with live validation, material-matched equip/unequip SFX (`copper`, `iron`, `gold`, `chain`), `Defense` mitigation wired into mob damage, and `Equip*` stack limit `1`.
+  - Added eating/drinking tick and finish SFX in `src/gameplay/consumables/systems.rs` and vertical chain-break support for `WildCactus` in `src/gameplay/interaction/world_ops.rs`.
+- [ ] **Remaining Equipment, Stat Bonuses & Visual 3D Gear**:
+  - Activate the remaining equipment slot (`Cloak`), add thermal insulation (cold/heat protection for Survival temperature), ring/necklace stat bonuses, and 3D armor/cloak rendering on the player model.
 - [ ] **Cooking Recipes & Consumable Buffs**:
   - Wire campfire/kitchen cooking recipes and rich multi-tier Survival buffs/effects on top of the Phase 8 base food/drink consumption loop.
 
@@ -428,6 +431,11 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 - [ ] **Multi-World Save-Slot Manager**:
   - Add a dedicated World Selection & Save Management screen allowing players to create, load, rename, and delete multiple saved worlds cleanly separated by mode (`Laboratory`, `Adventure`) with world thumbnails, timestamps, and character links.
+- [x] **Audio System Overhaul & Polish (`src/audio/`, `assets/sounds/`)**:
+  - Unified block and footstep acoustics under `assets/sounds/materials/` across all 768 voxels (replacing legacy `blocks/` and `footsteps/` folders; restored original `mud` footsteps and remapped tilled soils to soft earthy crunch).
+  - Synthesized cohesive procedural Dark-Iron UI audio (`assets/sounds/ui/*.wav`: hover, click, confirm, back, tab, open/close, slot pick/place, error), rebalanced music vs. SFX volume, and tuned spatial audio scale so distant block breaks/placements stay audible.
+  - Added gameplay SFX (`bucket_fill`/`empty`, `item_drop`/`pickup`, `eat`/`drink`, `xp_orb`, `level_up`, `armor`), ambient spatial fire/campfire/torch/candle audio (`src/audio/fire_audio.rs`), spatial audio for all 17 animal species (`src/audio/entity_audio.rs`), and real human voice grunts with 6 selectable tones and race pitch multipliers for both the player and playable-race NPCs (`src/audio/voice.rs`, `src/menu/race_selection/`).
+  - Implemented live **Audio Output Device** switching (`src/audio/output.rs`, `SwitchableAudioOutputPlugin` replacing `bevy::audio::AudioPlugin`) with a selector at the top of Audio Settings (`System Default` + detected OS speakers/headphones), seamless hot-migration of active music/ambience sinks, automatic Windows/OS default-device change tracking, and `local_config.json` persistence (`audio_output_device`).
 - [ ] **Cross-System Polish & Version 0.3 Wrap-Up**:
   - Final bug-fix sweep, cross-mechanic integration polish, performance verification, and full documentation sync closing the 20-phase Version 0.3 cycle.
 - [ ] **Hybrid PBR Materials (Material Presets & Optional `_n`/`_s` Maps)**:

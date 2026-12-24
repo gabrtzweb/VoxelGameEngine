@@ -112,6 +112,8 @@ fn main() {
         .insert_resource(control_settings)
         .add_plugins(
             DefaultPlugins
+                .build()
+                .disable::<bevy::audio::AudioPlugin>()
                 .set(bevy::log::LogPlugin {
                     filter: "wgpu=error,naga=warn".into(),
                     ..default()
@@ -160,6 +162,7 @@ fn main() {
                     ..default()
                 }),
         )
+        .add_plugins(voxel_game_engine::audio::SwitchableAudioOutputPlugin::default())
         .add_plugins(VoxelEnginePlugins)
         .add_systems(Update, set_window_icons)
         .run();

@@ -29,11 +29,18 @@ pub struct Mob {
     pub egg_timer: f32,
     /// Home anchor position used for patrol & leash return.
     pub home_pos: Vec3,
+    /// Randomized voice tone for playable-race NPCs.
+    pub voice: crate::player::VoiceProfile,
 }
 
 impl Mob {
     pub fn new(kind: MobKind, skin_variant: u8, home_pos: Vec3) -> Self {
         let spec = kind.spec();
+        let hash = (home_pos.x.to_bits()
+            .wrapping_mul(0x9E37_79B9)
+            ^ home_pos.z.to_bits().wrapping_mul(0x85EB_CA6B)
+            ^ (skin_variant as u32).wrapping_mul(0xC2B2_AE35)) as usize;
+        let voice = crate::player::VoiceProfile::ALL[hash % crate::player::VoiceProfile::ALL.len()];
         Self {
             kind,
             skin_variant: skin_variant % 3,
@@ -42,6 +49,7 @@ impl Mob {
             hurt_flash_timer: 0.0,
             egg_timer: 180.0 + (skin_variant as f32) * 35.0,
             home_pos,
+            voice,
         }
     }
 }

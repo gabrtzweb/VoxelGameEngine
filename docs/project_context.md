@@ -6,9 +6,9 @@ This is an attempt to develop an experimental voxel engine and game, built from 
 
 ## Core Concepts
 
-Built from scratch in Rust on **Bevy 0.20** with custom **WESL** shaders and assembled through `VoxelEnginePlugins` (`src/lib.rs`, with optional `dev-tools` Cargo feature gating `bevy_egui` inspectors & `DevStatsPlugin`), the engine offers three selectable world modes launched from the **New Game** cascade — **Campaign Mode** (curated 3-continent Adventure World prototype in `src/generation/adventure/` + `assets/worlds/adventure_landmass.png` with declarative biome zones, mountain ridges, ocean zones, and POI anchors), **Biome Laboratory** (`2,880 × 2,880` radial 26-biome showcase atlas), and **Display World** (`assets/worlds/display_world.dworld`, a `10×10`-chunk flat showcase gallery displaying every block, liquid, crop, and 3D model with in-game save support) — alongside a live 3D **Menu Diorama** (`assets/scenes/menu_diorama.dworld`, unified `SCENE_WORLD_V1` format locked to `04:10 AM` with a flowing waterfall and built-in Diorama Editor in Settings). All worlds are built on 1.0 m voxels organized into 16 × 16 × 16 chunks, pairing greedy meshing (`src/meshing/`) with Excalibur-inspired 3D block geometry across **768 registry entries** (`3` internal markers + `765` active blocks & items in `Voxel::ALL`, backed by `885` block textures, `285` item icons, `128` masks, and complete EN/PT-BR block localization across `525` block IDs — including bushy 3D leaves with distance fade, 3D crops, 4 distinct 3D mushroom species, ceramic pot, candles & candle holders, empty & liquid-filled 3D buckets, books, explosives, recessed barrels/crates/bookshelves/nests, speleothem spikes with exact stepped collision, seamless L/T/cross tree branches, 3D sugarcane, FreshVines 3D wall vines, 1px extruded floating aquatic pads, and crisp 1:1 animated waterfalls), directional placement, multi-layer solid geological strata & ores (legacy caves removed pending Phase 11 subterranean refactor), 26 surface biomes, elevated lakes & stepped rivers, dynamic fluids, procedural GPU grass, delayed HUD biome discovery banners, per-biome automatic weather rules, and a continuous day/night, lunar, and seasonal simulation.
+Built from scratch in Rust on **Bevy 0.20** with custom **WESL** shaders and assembled through `VoxelEnginePlugins` (`src/lib.rs`, with optional `dev-tools` Cargo feature gating `bevy_egui` inspectors & `DevStatsPlugin`), the engine offers three selectable world modes launched from the **New Game** cascade — **Campaign Mode** (curated 3-continent Adventure World prototype in `src/generation/adventure/` + `assets/worlds/adventure_landmass.png` with declarative biome zones, mountain ridges, ocean zones, and POI anchors), **Biome Laboratory** (`2,880 × 2,880` radial 26-biome showcase atlas), and **Display World** (`assets/worlds/display_world.dworld`, a `10×10`-chunk flat showcase gallery displaying every block, liquid, crop, and 3D model with in-game save support) — alongside a live 3D **Menu Diorama** (`assets/scenes/menu_diorama.dworld`, unified `SCENE_WORLD_V1` format locked to `04:10 AM` with a flowing waterfall and built-in Diorama Editor in Settings). All worlds are built on 1.0 m voxels organized into 16 × 16 × 16 chunks, pairing greedy meshing (`src/meshing/`) with Excalibur-inspired 3D block geometry across **768 registry entries** (`3` internal markers + `765` active blocks & items in `Voxel::ALL`, backed by `885` block textures, `285` item icons, `128` masks, and complete EN/PT-BR localization across all `765` active blocks & items — including bushy 3D leaves with distance fade, 3D crops, 4 distinct 3D mushroom species, ceramic pot, candles & candle holders, empty & liquid-filled 3D buckets, books, explosives, recessed barrels/crates/bookshelves/nests, speleothem spikes with exact stepped collision, seamless L/T/cross tree branches, 3D sugarcane, FreshVines 3D wall vines, 1px extruded floating aquatic pads, and crisp 1:1 animated waterfalls), directional placement, multi-layer solid geological strata & ores (legacy caves removed pending Phase 11 subterranean refactor), 26 surface biomes, elevated lakes & stepped rivers, dynamic fluids, procedural GPU grass, delayed HUD biome discovery banners, per-biome automatic weather rules, and a continuous day/night, lunar, and seasonal simulation.
 
-On top of the voxel foundation, the project implements a **Survival-first** gameplay loop (alongside Creative and Spectator modes) featuring non-lethal Hunger/Thirst/Climate Temperature & Campfire Rested comfort systems, hold-RMB eating/drinking with 3-slot Enshrouded-style timed food buffs, tool-based harvesting, block durability, a modular **Entities & Mobs** subsystem (`src/entities/`: 17 blocky land/aquatic/aerial animals, 9 hostile Orc/Goblin/Troll subraces across 27 skin tones, 9 randomized playable-race neutral NPCs, stealth-aware AI, calm passive wildlife in Creative mode, melee combat with hit-flash & pixel-art blood/impact particles, dedicated Target HUD mob/race icons, editable UV PNGs in `assets/textures/entities/`, and feature-gated `inspector.rs`), a Hytale-inspired 36-slot inventory (`src/menu/inventory/`) with functional Ring/Necklace/Utility slots and live mouse-tracking 3D character render, a 3-race / 9-origin attribute & skill system paired with a full **Character Creator** (`src/menu/race_selection/`), an interactive minimap with right-edge vertical Time/Weather/Biome readout and modular full-screen world map (`src/map/world_map/`), a localized **Dark Fantasy UI** (`src/menu/`, `src/player/hud/`, `alkhemikal.ttf` heading font + `crimson_pro.ttf` body font, Obsidian/Silver/Crimson containers, Witcher-3 torn-edge cloth banners with a uniform `540px` cascade/detail width, crimson ribbon buttons, modular 5-piece tab underlines, shared `DarkFantasyUiKit` resource, unified text input, and F3 `DebugHudMode` HUD synced cleanly with `LocalConfig`), decoupled `src/core/` infrastructure (`CoreRuntimeBridge` and `LocalConfig` as single settings source of truth), and a spatialized multi-channel audio engine.
+On top of the voxel foundation, the project implements a **Survival-first** gameplay loop (alongside Creative and Spectator modes) featuring non-lethal Hunger/Thirst/Climate Temperature & Campfire Rested comfort systems, hold-RMB eating/drinking with 3-slot Enshrouded-style timed food buffs, tool-based harvesting, block durability, a modular **Entities & Mobs** subsystem (`src/entities/`: 17 blocky land/aquatic/aerial animals, 9 hostile Orc/Goblin/Troll subraces across 27 skin tones, 9 randomized playable-race neutral NPCs, stealth-aware AI, calm passive wildlife in Creative mode, melee combat with hit-flash & pixel-art blood/impact particles, dedicated Target HUD mob/race icons, editable UV PNGs in `assets/textures/entities/`, and feature-gated `inspector.rs`), a Hytale-inspired 36-slot inventory (`src/menu/inventory/`) with functional Armor/Gloves/Ring/Necklace/Utility slots and live mouse-tracking 3D character render, a 3-race / 9-origin attribute & skill system paired with a full **Character Creator** (`src/menu/race_selection/`), an interactive minimap with right-edge vertical Time/Weather/Biome readout and modular full-screen world map (`src/map/world_map/`), a localized **Dark Fantasy UI** (`src/menu/`, `src/player/hud/`, `alkhemikal.ttf` heading font + `crimson_pro.ttf` body font, Obsidian/Silver/Crimson containers, Witcher-3 torn-edge cloth banners with a uniform `540px` cascade/detail width, crimson ribbon buttons, modular 5-piece tab underlines, shared `DarkFantasyUiKit` resource, unified text input, and F3 `DebugHudMode` HUD synced cleanly with `LocalConfig`), decoupled `src/core/` infrastructure (`CoreRuntimeBridge` and `LocalConfig` as single settings source of truth), and a spatialized multi-channel audio engine.
 
 ---
 
@@ -123,6 +123,17 @@ assets/
 │   ├── voxel_prepass.wesl
 │   └── voxel_transparent.wesl
 ├── sounds/
+│   ├── ambience/
+│   ├── armor/
+│   ├── entities/
+│   ├── fire/
+│   ├── gameplay/
+│   ├── liquids/
+│   ├── materials/
+│   ├── music/
+│   ├── ui/
+│   ├── voices/
+│   └── weather/
 ├── textures/
 ├── worlds/
 │   ├── adventure_landmass.png
@@ -139,13 +150,18 @@ src/
 ├── audio/
 │   ├── ambience.rs
 │   ├── block_audio.rs
+│   ├── entity_audio.rs
+│   ├── fire_audio.rs
 │   ├── footsteps.rs
+│   ├── gameplay_sfx.rs
 │   ├── material.rs
 │   ├── mod.rs
 │   ├── music.rs
+│   ├── output.rs
 │   ├── settings.rs
 │   ├── sfx.rs
 │   ├── ui.rs
+│   ├── voice.rs
 │   └── weather_audio.rs
 ├── core/
 │   ├── config.rs

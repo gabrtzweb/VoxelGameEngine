@@ -6,7 +6,6 @@ use voxel_game_engine::{
 
 #[test]
 fn test_sound_material_mapping() {
-    // Block sound mappings are currently stubbed pending an upcoming audio refactor.
     assert_eq!(
         SoundMaterial::from_voxel(Voxel::LiquidWater),
         SoundMaterial::Water
@@ -25,24 +24,55 @@ fn test_sound_material_mapping() {
     );
     assert_eq!(
         SoundMaterial::from_voxel(Voxel::Basalt),
-        SoundMaterial::Stone
+        SoundMaterial::Basalt
+    );
+    assert_eq!(
+        SoundMaterial::from_voxel(Voxel::Obsidian),
+        SoundMaterial::DeepRock
+    );
+    assert_eq!(
+        SoundMaterial::from_voxel(Voxel::Mud),
+        SoundMaterial::Mud
+    );
+    assert_eq!(
+        SoundMaterial::from_voxel(Voxel::LoamTilled),
+        SoundMaterial::Grass
+    );
+    assert_eq!(
+        SoundMaterial::from_voxel(Voxel::BirchLog),
+        SoundMaterial::WoodLight
+    );
+    assert_eq!(
+        SoundMaterial::from_voxel(Voxel::PineLog),
+        SoundMaterial::WoodHeavy
     );
 }
 
 #[test]
 fn test_all_material_audio_assets_exist_on_disk() {
     let materials = [
+        SoundMaterial::Stone,
+        SoundMaterial::DeepRock,
+        SoundMaterial::Basalt,
+        SoundMaterial::Masonry,
+        SoundMaterial::Ceramic,
         SoundMaterial::Grass,
         SoundMaterial::Dirt,
-        SoundMaterial::Stone,
-        SoundMaterial::Wood,
         SoundMaterial::Sand,
-        SoundMaterial::Gravel,
-        SoundMaterial::Snow,
-        SoundMaterial::Leaves,
         SoundMaterial::Mud,
-        SoundMaterial::Slate,
+        SoundMaterial::Snow,
+        SoundMaterial::Wood,
+        SoundMaterial::WoodLight,
+        SoundMaterial::WoodHeavy,
+        SoundMaterial::Ore,
+        SoundMaterial::Crystal,
+        SoundMaterial::Metal,
+        SoundMaterial::Ice,
         SoundMaterial::Glass,
+        SoundMaterial::Fabric,
+        SoundMaterial::Brittle,
+        SoundMaterial::SmallProp,
+        SoundMaterial::Leaves,
         SoundMaterial::Water,
     ];
 
@@ -186,4 +216,83 @@ fn test_music_state_async_lifecycle() {
     // Simulate sink being attached by Bevy
     state.sink_attached = true;
     assert!(state.sink_attached);
+}
+
+#[test]
+fn test_ui_and_gameplay_sfx_assets_exist_on_disk() {
+    for ui in UiSound::ALL {
+        let full_path = Path::new("assets").join(ui.asset_path());
+        assert!(
+            full_path.is_file(),
+            "UI sound asset does not exist: {:?}",
+            full_path
+        );
+    }
+
+    for path in voxel_game_engine::audio::gameplay_sfx::GAMEPLAY_SFX_PATHS {
+        let full_path = Path::new("assets").join(path);
+        assert!(
+            full_path.is_file(),
+            "Gameplay SFX asset does not exist: {:?}",
+            full_path
+        );
+    }
+
+    for path in voxel_game_engine::audio::entity_audio::ENTITY_AUDIO_PATHS {
+        let full_path = Path::new("assets").join(path);
+        assert!(
+            full_path.is_file(),
+            "Entity audio asset does not exist: {:?}",
+            full_path
+        );
+    }
+
+    for path in voxel_game_engine::audio::voice::VOICE_AUDIO_PATHS {
+        let full_path = Path::new("assets").join(path);
+        assert!(
+            full_path.is_file(),
+            "Voice audio asset does not exist: {:?}",
+            full_path
+        );
+    }
+
+    for path in voxel_game_engine::audio::fire_audio::FIRE_AUDIO_PATHS {
+        let full_path = Path::new("assets").join(path);
+        assert!(
+            full_path.is_file(),
+            "Fire audio asset does not exist: {:?}",
+            full_path
+        );
+    }
+}
+
+#[test]
+fn test_armor_slots_and_defense() {
+    use voxel_game_engine::player::PlayerInventory;
+    use voxel_game_engine::world::{ArmorAudioMaterial, ArmorSlotKind};
+
+    assert_eq!(
+        Voxel::EquipIronChestplate.armor_slot(),
+        Some(ArmorSlotKind::Chestplate)
+    );
+    assert_eq!(
+        Voxel::EquipIronChestplate.armor_audio_material(),
+        Some(ArmorAudioMaterial::Iron)
+    );
+    assert_eq!(
+        Voxel::EquipCopperHelmet.armor_audio_material(),
+        Some(ArmorAudioMaterial::Copper)
+    );
+    assert!(Voxel::EquipNecklaceGold.is_necklace());
+    assert!(Voxel::EquipIronGloves.is_gloves());
+    assert_eq!(Voxel::EquipIronChestplate.max_stack_size(), 1);
+    assert_eq!(Voxel::EquipNecklaceGold.max_stack_size(), 1);
+    assert_eq!(Voxel::EquipIronGloves.max_stack_size(), 1);
+
+    let mut inv = PlayerInventory::default();
+    assert_eq!(inv.total_armor_defense(), 0.0);
+    inv.helmet_slot = Some(Voxel::EquipCopperHelmet);
+    inv.chestplate_slot = Some(Voxel::EquipIronChestplate);
+    inv.trinket_slot = Some(Voxel::EquipIronGloves);
+    assert_eq!(inv.total_armor_defense(), 10.0);
 }

@@ -1,6 +1,25 @@
 use super::{data::VOXEL_DATA, voxel::Voxel};
 use crate::world::chunk::MAX_VOXEL_TYPES;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArmorSlotKind {
+    Helmet,
+    Chestplate,
+    Leggings,
+    Boots,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArmorAudioMaterial {
+    Leather,
+    Chain,
+    Copper,
+    Iron,
+    Gold,
+    Diamond,
+    Tungsten,
+}
+
 pub const FLAG_EMPTY: u16 = 1 << 0;
 pub const FLAG_WATER: u16 = 1 << 1;
 pub const FLAG_FLUID: u16 = 1 << 2;
@@ -468,8 +487,73 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub const fn armor_slot(self) -> Option<ArmorSlotKind> {
+        match self {
+            Self::EquipCopperHelmet | Self::EquipIronHelmet => Some(ArmorSlotKind::Helmet),
+            Self::EquipCopperChestplate | Self::EquipIronChestplate => {
+                Some(ArmorSlotKind::Chestplate)
+            }
+            Self::EquipCopperLeggings | Self::EquipIronLeggings => Some(ArmorSlotKind::Leggings),
+            Self::EquipCopperBoots | Self::EquipIronBoots => Some(ArmorSlotKind::Boots),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn armor_defense(self) -> u16 {
+        match self {
+            Self::EquipCopperHelmet => 2,
+            Self::EquipCopperChestplate => 4,
+            Self::EquipCopperLeggings => 3,
+            Self::EquipCopperBoots => 2,
+            Self::EquipCopperGloves => 1,
+            Self::EquipIronHelmet => 3,
+            Self::EquipIronChestplate => 6,
+            Self::EquipIronLeggings => 5,
+            Self::EquipIronBoots => 3,
+            Self::EquipIronGloves => 2,
+            _ => 0,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn armor_audio_material(self) -> Option<ArmorAudioMaterial> {
+        match self {
+            Self::EquipCopperHelmet
+            | Self::EquipCopperChestplate
+            | Self::EquipCopperLeggings
+            | Self::EquipCopperBoots
+            | Self::EquipCopperGloves
+            | Self::EquipRingCopper
+            | Self::EquipNecklaceCopper => Some(ArmorAudioMaterial::Copper),
+            Self::EquipIronHelmet
+            | Self::EquipIronChestplate
+            | Self::EquipIronLeggings
+            | Self::EquipIronBoots
+            | Self::EquipIronGloves
+            | Self::EquipRingIron
+            | Self::EquipNecklaceIron => Some(ArmorAudioMaterial::Iron),
+            Self::EquipRingGold | Self::EquipNecklaceGold => Some(ArmorAudioMaterial::Gold),
+            Self::EquipRingTungsten | Self::EquipNecklaceTungsten => {
+                Some(ArmorAudioMaterial::Tungsten)
+            }
+            Self::EquipRingSilver
+            | Self::EquipRingZinc
+            | Self::EquipNecklaceSilver
+            | Self::EquipNecklaceZinc => Some(ArmorAudioMaterial::Chain),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
     pub const fn max_stack_size(self) -> u16 {
-        if self.is_tool() || matches!(self, Self::EquipQuiver | Self::EquipQuiverEmpty) || self.is_ring() {
+        if self.is_tool()
+            || matches!(self, Self::EquipQuiver | Self::EquipQuiverEmpty)
+            || self.is_ring()
+            || self.is_necklace()
+            || self.is_gloves()
+            || self.armor_slot().is_some()
+        {
             1
         } else {
             64

@@ -90,6 +90,7 @@ pub(super) fn handle_hotbar_input(
                 .map_or(Vec3::NEG_Z, |c| *c.forward());
             let throw_dir =
                 Vec3::new(forward.x, forward.y.max(-0.15) + 0.22, forward.z).normalize_or_zero();
+            commands.trigger(crate::audio::GameplaySfxEvent::ItemDrop);
             commands.trigger(crate::gameplay::SpawnItemDropEvent {
                 position: spawn_pos + throw_dir * 0.45,
                 velocity: throw_dir * 5.8 + Vec3::Y * 1.4,

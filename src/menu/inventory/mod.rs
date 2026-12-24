@@ -153,13 +153,15 @@ pub(super) struct InventoryEquipSlotTooltip {
 pub(super) enum AccessorySlotKind {
     Necklace,
     Ring,
+    Trinket,
 }
 
 impl AccessorySlotKind {
     pub(super) fn accepts(self, v: Voxel) -> bool {
         match self {
-            Self::Necklace => false,
+            Self::Necklace => v.is_necklace(),
             Self::Ring => v.is_ring(),
+            Self::Trinket => v.is_gloves(),
         }
     }
 }
@@ -172,6 +174,15 @@ pub(super) struct InventoryAccessoryIcon(pub(super) AccessorySlotKind);
 
 #[derive(Component)]
 pub(super) struct InventoryAccessoryPlaceholder(pub(super) AccessorySlotKind);
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ArmorSlotButton(pub(super) crate::world::ArmorSlotKind);
+
+#[derive(Component)]
+pub(super) struct InventoryArmorIcon(pub(super) crate::world::ArmorSlotKind);
+
+#[derive(Component)]
+pub(super) struct InventoryArmorPlaceholder(pub(super) crate::world::ArmorSlotKind);
 
 #[derive(Component)]
 pub struct InventoryHotbarSlot {
@@ -378,6 +389,7 @@ impl Plugin for InventoryMenuPlugin {
                     sync_inventory_character_panel,
                     update_inventory_tooltip,
                     sync_inventory_hotbar_icons,
+                    sync_armor_slot_icons,
                 )
                     .chain()
                     .run_if(in_state(MenuState::Inventory)),

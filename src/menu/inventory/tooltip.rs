@@ -221,6 +221,7 @@ pub(super) fn sync_inventory_hotbar_icons(
             let slot_voxel = match acc_icon.0 {
                 AccessorySlotKind::Necklace => player_inv.necklace_slot,
                 AccessorySlotKind::Ring => player_inv.ring_slot,
+                AccessorySlotKind::Trinket => player_inv.trinket_slot,
             };
             if let Some(voxel) = slot_voxel {
                 img.image = icons.get(voxel);
@@ -233,6 +234,7 @@ pub(super) fn sync_inventory_hotbar_icons(
             let occupied = match acc_ph.0 {
                 AccessorySlotKind::Necklace => player_inv.necklace_slot.is_some(),
                 AccessorySlotKind::Ring => player_inv.ring_slot.is_some(),
+                AccessorySlotKind::Trinket => player_inv.trinket_slot.is_some(),
             };
             *vis = if occupied {
                 Visibility::Hidden
@@ -240,6 +242,38 @@ pub(super) fn sync_inventory_hotbar_icons(
                 Visibility::Visible
             };
         }
+    }
+}
+
+pub(super) fn sync_armor_slot_icons(
+    player_inv: Res<PlayerInventory>,
+    icons: Res<BlockIcons>,
+    mut armor_icons: Query<
+        (&InventoryArmorIcon, &mut ImageNode, &mut Visibility),
+        Without<InventoryArmorPlaceholder>,
+    >,
+    mut armor_placeholders: Query<
+        (&InventoryArmorPlaceholder, &mut Visibility),
+        Without<InventoryArmorIcon>,
+    >,
+) {
+    if !player_inv.is_changed() {
+        return;
+    }
+    for (armor_icon, mut img, mut vis) in &mut armor_icons {
+        if let Some(voxel) = player_inv.armor_slot_ref(armor_icon.0) {
+            img.image = icons.get(voxel);
+            *vis = Visibility::Visible;
+        } else {
+            *vis = Visibility::Hidden;
+        }
+    }
+    for (armor_ph, mut vis) in &mut armor_placeholders {
+        *vis = if player_inv.armor_slot_ref(armor_ph.0).is_some() {
+            Visibility::Hidden
+        } else {
+            Visibility::Visible
+        };
     }
 }
 
@@ -351,6 +385,11 @@ pub(super) fn update_inventory_tooltip(
                 let equipped = match slot_tip.loc_key {
                     "inventory.slot.necklace" => player_inv.necklace_slot,
                     "inventory.slot.ring" => player_inv.ring_slot,
+                    "inventory.slot.trinket" => player_inv.trinket_slot,
+                    "inventory.slot.helmet" => player_inv.helmet_slot,
+                    "inventory.slot.chestplate" => player_inv.chestplate_slot,
+                    "inventory.slot.leggings" => player_inv.leggings_slot,
+                    "inventory.slot.boots" => player_inv.boots_slot,
                     _ => None,
                 };
                 hovered_text = Some(if let Some(voxel) = equipped {

@@ -66,7 +66,7 @@ fn handle_block_break_audio(
     mut commands: Commands,
 ) {
     let voxel = event.voxel;
-    if voxel.is_empty() {
+    if voxel.is_empty() || voxel.is_fluid() {
         return;
     }
 
@@ -79,10 +79,10 @@ fn handle_block_break_audio(
     };
 
     let world_pos = event.position.as_vec3() + Vec3::splat(0.5);
-    // Subtle pitch variation between 0.94 and 1.06 to prevent monotonous sound
-    let speed = 0.94 + rand_val * 0.12;
+    // Subtle pitch variation between 0.94 and 1.06 scaled by material timbre
+    let speed = (0.94 + rand_val * 0.12) * material.pitch_multiplier();
 
-    commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.90, 28.0).with_speed(speed));
+    commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.82, 28.0).with_speed(speed));
 }
 
 fn handle_block_place_audio(
@@ -92,7 +92,7 @@ fn handle_block_place_audio(
     mut commands: Commands,
 ) {
     let voxel = event.voxel;
-    if voxel.is_empty() {
+    if voxel.is_empty() || voxel.is_fluid() {
         return;
     }
 
@@ -105,7 +105,7 @@ fn handle_block_place_audio(
     };
 
     let world_pos = event.position.as_vec3() + Vec3::splat(0.5);
-    let speed = 0.94 + rand_val * 0.12;
+    let speed = (0.94 + rand_val * 0.12) * material.pitch_multiplier();
 
-    commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.85, 24.0).with_speed(speed));
+    commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.78, 24.0).with_speed(speed));
 }

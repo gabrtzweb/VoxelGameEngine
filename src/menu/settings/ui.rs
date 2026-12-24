@@ -15,6 +15,7 @@ pub(super) fn spawn_settings_menu(
     chunk_settings: Res<ChunkStreamingSettings>,
     local_config: Res<LocalConfig>,
     audio_settings: Res<AudioSettings>,
+    output_devices: Option<Res<crate::audio::AudioOutputDevices>>,
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
     loc: Res<Localization>,
@@ -1482,6 +1483,24 @@ pub(super) fn spawn_settings_menu(
                                     },
                                 ))
                                 .with_children(|col_audio| {
+                                    let output_default_lbl = loc.t("menu.settings.audio_output_default");
+                                    let output_display = output_devices
+                                        .as_deref()
+                                        .map_or_else(
+                                            || output_default_lbl.to_string(),
+                                            |d| d.display_label(output_default_lbl),
+                                        );
+                                    spawn_stepper_row(
+                                        col_audio,
+                                        loc.t("menu.settings.audio_output"),
+                                        output_display,
+                                        SettingsAction::PrevAudioOutput,
+                                        SettingsAction::NextAudioOutput,
+                                        AudioOutputLabel,
+                                        font_handle.as_ref(),
+                                        &kit,
+                                    );
+
                                     spawn_stepper_row(
                                         col_audio,
                                         loc.t("menu.settings.master_vol"),

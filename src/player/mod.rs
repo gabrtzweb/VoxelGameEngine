@@ -25,7 +25,8 @@ use bevy::{
 
 pub use appearance::{
     BeardStyle, BodyBuild, CharacterAppearance, CharacterGender, CharacterRoster, HairStyle,
-    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp, skin_ramps_for_origin,
+    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp, VoiceProfile,
+    skin_ramps_for_origin,
 };
 pub use controller::{InspectorInteraction, PlayerCamera, PlayerMotion, PlayerStance};
 

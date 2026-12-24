@@ -82,6 +82,58 @@ impl CharacterGender {
     }
 }
 
+/// Selectable player voice profile (3 masculine tones + 3 feminine tones).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+pub enum VoiceProfile {
+    MaleDeep,
+    #[default]
+    MaleStandard,
+    MaleLight,
+    FemaleDeep,
+    FemaleStandard,
+    FemaleLight,
+}
+
+impl VoiceProfile {
+    pub const ALL: [Self; 6] = [
+        Self::MaleDeep,
+        Self::MaleStandard,
+        Self::MaleLight,
+        Self::FemaleDeep,
+        Self::FemaleStandard,
+        Self::FemaleLight,
+    ];
+
+    pub const fn is_female(self) -> bool {
+        matches!(
+            self,
+            Self::FemaleDeep | Self::FemaleStandard | Self::FemaleLight
+        )
+    }
+
+    pub const fn pitch_multiplier(self) -> f32 {
+        match self {
+            Self::MaleDeep => 0.86,
+            Self::MaleStandard => 1.00,
+            Self::MaleLight => 1.14,
+            Self::FemaleDeep => 0.88,
+            Self::FemaleStandard => 1.00,
+            Self::FemaleLight => 1.14,
+        }
+    }
+
+    pub const fn fallback_label(self) -> &'static str {
+        match self {
+            Self::MaleDeep => "M1 Deep",
+            Self::MaleStandard => "M2 Std",
+            Self::MaleLight => "M3 Light",
+            Self::FemaleDeep => "F1 Deep",
+            Self::FemaleStandard => "F2 Std",
+            Self::FemaleLight => "F3 Light",
+        }
+    }
+}
+
 /// 3-stop skin shading ramp (highlight, midtone, shadow) + optional sheen.
 #[derive(Clone, Copy, Debug)]
 pub struct SkinRamp {
@@ -334,6 +386,8 @@ pub struct CharacterAppearance {
     pub skin_tone: u8,
     pub body_build: BodyBuild,
     pub gender: CharacterGender,
+    #[serde(default)]
+    pub voice: VoiceProfile,
     pub hair_style: HairStyle,
     pub beard_style: BeardStyle,
     pub eye_color: u8,
@@ -349,6 +403,7 @@ impl Default for CharacterAppearance {
             skin_tone: 0,
             body_build: BodyBuild::Standard,
             gender: CharacterGender::Masculine,
+            voice: VoiceProfile::MaleStandard,
             hair_style: HairStyle::Adventurer,
             beard_style: BeardStyle::None,
             eye_color: 3,        // Ocean Blue

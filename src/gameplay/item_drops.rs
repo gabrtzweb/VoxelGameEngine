@@ -76,7 +76,11 @@ impl VoxelItemMeshCache {
         if let Some(h) = self.extruded_drop_meshes.get(&voxel) {
             return Some(h.clone());
         }
-        let mesh = create_extruded_item_mesh(image_path, DROP_HALF_EXTENT * 2.2)?;
+        let mesh = create_extruded_item_mesh_tinted(
+            image_path,
+            DROP_HALF_EXTENT * 2.2,
+            voxel.tint_color(),
+        )?;
         let handle = meshes.add(mesh);
         self.extruded_drop_meshes.insert(voxel, handle.clone());
         Some(handle)
@@ -91,7 +95,7 @@ impl VoxelItemMeshCache {
         if let Some(h) = self.extruded_held_meshes.get(&voxel) {
             return Some(h.clone());
         }
-        let mesh = create_extruded_item_mesh(image_path, 0.62)?;
+        let mesh = create_extruded_item_mesh_tinted(image_path, 0.62, voxel.tint_color())?;
         let handle = meshes.add(mesh);
         self.extruded_held_meshes.insert(voxel, handle.clone());
         Some(handle)
@@ -137,6 +141,15 @@ impl VoxelItemMeshCache {
 /// Builds a crisp 3D pixel-extruded voxel mesh from a 16x16 RGBA item icon texture,
 /// giving tools, torches, and 2D items real 1-pixel 3D thickness using vertex colors.
 pub fn create_extruded_item_mesh(image_path: &str, size: f32) -> Option<Mesh> {
+    create_extruded_item_mesh_tinted(image_path, size, [1.0, 1.0, 1.0, 1.0])
+}
+
+/// Builds a 3D pixel-extruded item mesh with an sRGB multiplier tint (used for grayscale items like `DropGrassClump`).
+pub fn create_extruded_item_mesh_tinted(
+    image_path: &str,
+    size: f32,
+    tint: [f32; 4],
+) -> Option<Mesh> {
     let img = image::open(image_path).ok()?.to_rgba8();
     let (w, full_h) = img.dimensions();
     if w == 0 || full_h == 0 {
@@ -180,9 +193,10 @@ pub fn create_extruded_item_mesh(image_path: &str, size: f32) -> Option<Mesh> {
             if p[3] < 128 {
                 continue;
             }
-            let lin = Color::srgba_u8(p[0], p[1], p[2], 255)
-                .to_linear()
-                .to_f32_array();
+            let r = ((p[0] as f32 / 255.0) * tint[0]).clamp(0.0, 1.0);
+            let g = ((p[1] as f32 / 255.0) * tint[1]).clamp(0.0, 1.0);
+            let b = ((p[2] as f32 / 255.0) * tint[2]).clamp(0.0, 1.0);
+            let lin = Color::srgba(r, g, b, 1.0).to_linear().to_f32_array();
             let side_col = [lin[0] * 0.82, lin[1] * 0.82, lin[2] * 0.82, 1.0];
 
             let x0 = px as f32 * cell - half_w;
@@ -727,6 +741,7 @@ fn update_item_drops(
                 }
 
                 if remaining == 0 {
+                    commands.trigger(crate::audio::GameplaySfxEvent::ItemPickup);
                     commands.entity(entity).despawn();
                     continue;
                 }

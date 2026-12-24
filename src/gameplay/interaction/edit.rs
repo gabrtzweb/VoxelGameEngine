@@ -257,6 +257,16 @@ pub(super) fn edit_voxels(
             position: target.hit_voxel,
             voxel: toggled,
         });
+        let world_pos = target.hit_voxel.as_vec3() + Vec3::splat(0.5);
+        match toggled {
+            Voxel::Campfire | Voxel::CandleLit | Voxel::CandleHolderLit => {
+                commands.trigger(crate::audio::FireAudioEvent::Ignite(world_pos));
+            }
+            Voxel::CampfireUnlit | Voxel::Candle | Voxel::CandleHolder => {
+                commands.trigger(crate::audio::FireAudioEvent::Extinguish(world_pos));
+            }
+            _ => {}
+        }
         (vec![target.hit_voxel], Vec::new(), true)
     } else if place_action && active_place_voxel == Some(Voxel::ToolWoodenFireStarter) {
         if !place_just_pressed {
@@ -269,6 +279,9 @@ pub(super) fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: Voxel::Campfire,
             });
+            commands.trigger(crate::audio::FireAudioEvent::Ignite(
+                target.hit_voxel.as_vec3() + Vec3::splat(0.5),
+            ));
             (vec![target.hit_voxel], Vec::new(), true)
         } else if world.get_voxel(target.hit_voxel) == Some(Voxel::Candle) {
             world.set_voxel(target.hit_voxel, Voxel::CandleLit);
@@ -277,6 +290,9 @@ pub(super) fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: Voxel::CandleLit,
             });
+            commands.trigger(crate::audio::FireAudioEvent::Ignite(
+                target.hit_voxel.as_vec3() + Vec3::splat(0.5),
+            ));
             (vec![target.hit_voxel], Vec::new(), true)
         } else if world.get_voxel(target.hit_voxel) == Some(Voxel::CandleHolder) {
             world.set_voxel(target.hit_voxel, Voxel::CandleHolderLit);
@@ -285,6 +301,9 @@ pub(super) fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: Voxel::CandleHolderLit,
             });
+            commands.trigger(crate::audio::FireAudioEvent::Ignite(
+                target.hit_voxel.as_vec3() + Vec3::splat(0.5),
+            ));
             (vec![target.hit_voxel], Vec::new(), true)
         } else if let Some(place_pos) = target.place_voxel
             && world.get_voxel(place_pos).is_none_or(Voxel::is_empty)
@@ -301,6 +320,9 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_pos, BlockShape::CrossBillboard, 0);
                 modifications.record_shape(place_pos, BlockShape::CrossBillboard, 0);
+                commands.trigger(crate::audio::FireAudioEvent::Ignite(
+                    place_pos.as_vec3() + Vec3::splat(0.5),
+                ));
             }
             (placed, Vec::new(), false)
         } else {
@@ -438,6 +460,10 @@ pub(super) fn edit_voxels(
                 world.set_fluid_level(target.hit_voxel, 0);
                 modifications.record(target.hit_voxel, Voxel::Air);
                 modifications.record_fluid_level(target.hit_voxel, 0);
+                commands.trigger(crate::audio::GameplaySfxEvent::BucketFill {
+                    position: target.hit_voxel.as_vec3() + Vec3::splat(0.5),
+                    viscous: !hit_fluid.is_water(),
+                });
                 if using_offhand {
                     if let Some(ref mut inv) = player_inv {
                         inv.offhand_slot = Some(filled_bucket);
@@ -520,6 +546,10 @@ pub(super) fn edit_voxels(
                     commands.trigger(BlockPlaceEvent {
                         position: place_pos,
                         voxel: fluid_voxel,
+                    });
+                    commands.trigger(crate::audio::GameplaySfxEvent::BucketEmpty {
+                        position: place_pos.as_vec3() + Vec3::splat(0.5),
+                        viscous: !fluid_voxel.is_water(),
                     });
                     if *game_mode == GameMode::Survival {
                         if using_offhand {

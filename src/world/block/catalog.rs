@@ -863,7 +863,7 @@ impl Voxel {
             Self::MangroveLeaves => [0.40, 0.95, 0.42, 1.0],
             Self::WillowLeaves => [0.52, 0.88, 0.48, 1.0],
             Self::YewLeaves => [0.22, 0.48, 0.28, 1.0],
-            Self::Grass => [0.55, 0.94, 0.42, 1.0],
+            Self::Grass | Self::DropGrassClump => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
             s if s.is_tinted_flora() => [0.55, 0.94, 0.42, 1.0],
             _ => [1.0, 1.0, 1.0, 1.0],

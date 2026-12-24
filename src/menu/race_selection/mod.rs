@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use interactions::*;
 use ui::*;
 
-use crate::player::{BodyBuild, CharacterGender, CharacterRace, CharacterSubrace};
+use crate::player::{BodyBuild, CharacterGender, CharacterRace, CharacterSubrace, VoiceProfile};
 
 use super::MenuState;
 
@@ -28,6 +28,9 @@ pub(super) struct BodyBuildButton(pub(super) BodyBuild);
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) struct GenderButton(pub(super) CharacterGender);
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) struct VoiceButton(pub(super) VoiceProfile);
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum HairBeardCycleButton {

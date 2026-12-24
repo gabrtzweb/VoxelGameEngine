@@ -166,19 +166,27 @@ impl Localization {
 pub trait LocalizedVoxel: Copy {
     fn block_id(self) -> &'static str;
     fn fallback_label(self) -> &'static str;
+    fn is_item(self) -> bool {
+        false
+    }
 }
 
 impl Localization {
-    /// Translates a voxel block label (`"block.<id>"`), falling back to `voxel.block_id()`.
+    /// Translates a voxel block (`"block.<id>"`) or inventory-only item (`"item.<id>"`) label,
+    /// falling back to `voxel.block_id()`.
     #[inline]
     pub fn t_block<V: LocalizedVoxel>(&self, voxel: V) -> &str {
-        const PREFIX: &[u8] = b"block.";
+        let prefix: &[u8] = if voxel.is_item() {
+            b"item."
+        } else {
+            b"block."
+        };
         let id = voxel.block_id().as_bytes();
-        let total = PREFIX.len() + id.len();
+        let total = prefix.len() + id.len();
         let mut stack_buf = [0u8; 64];
         if total <= stack_buf.len() {
-            stack_buf[..PREFIX.len()].copy_from_slice(PREFIX);
-            stack_buf[PREFIX.len()..total].copy_from_slice(id);
+            stack_buf[..prefix.len()].copy_from_slice(prefix);
+            stack_buf[prefix.len()..total].copy_from_slice(id);
             if let Ok(key) = std::str::from_utf8(&stack_buf[..total]) {
                 if let Some(val) = self.translations.get(key) {
                     return val.as_str();
@@ -188,7 +196,8 @@ impl Localization {
                 return voxel.block_id();
             }
         }
-        let key = format!("block.{}", voxel.block_id());
+        let prefix_str = if voxel.is_item() { "item." } else { "block." };
+        let key = format!("{prefix_str}{}", voxel.block_id());
         if let Some(val) = self.translations.get(&key) {
             val.as_str()
         } else if let Some(val) = self.fallback.get(&key) {

@@ -42,6 +42,15 @@ impl CharacterRace {
         CharacterRace::Dwarf,
     ];
 
+    /// Acoustic pitch multiplier applied to player voice grunts per race.
+    pub const fn voice_pitch_multiplier(self) -> f32 {
+        match self {
+            Self::Human => 1.00,
+            Self::Elf => 1.08,
+            Self::Dwarf => 0.84,
+        }
+    }
+
     pub fn subraces(&self) -> [CharacterSubrace; 3] {
         match self {
             Self::Human => [

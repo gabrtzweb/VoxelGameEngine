@@ -226,7 +226,7 @@ fn update_player_footstep_audio(
         };
         let rand_pitch = 0.94 + state.next_float() * 0.12;
         if let Some(sound) = state.get_sound(category, &asset_server) {
-            commands.trigger(PlaySfxEvent::new(sound, 0.58).with_speed(rand_pitch));
+            commands.trigger(PlaySfxEvent::new(sound, 0.76).with_speed(rand_pitch));
         }
         state.was_in_water = in_water;
     }
@@ -257,11 +257,15 @@ fn update_player_footstep_audio(
             StepSoundCategory::Land(mat)
         };
 
-        let rand_pitch = 0.92 + state.next_float() * 0.16;
+        let rand_pitch = if in_water {
+            0.92 + state.next_float() * 0.16
+        } else {
+            (0.92 + state.next_float() * 0.16) * mat.pitch_multiplier()
+        };
 
         if let Some(sound) = state.get_sound(category, &asset_server) {
             commands.trigger(
-                PlaySfxEvent::new(sound, 0.44 * fall_severity * noise_mult).with_speed(rand_pitch),
+                PlaySfxEvent::new(sound, 0.78 * fall_severity * noise_mult).with_speed(rand_pitch),
             );
         }
     }
@@ -282,7 +286,7 @@ fn update_player_footstep_audio(
                 state.swim_timer = 0.0;
                 let rand_pitch = 0.93 + state.next_float() * 0.14;
                 if let Some(sound) = state.get_sound(StepSoundCategory::Swim, &asset_server) {
-                    commands.trigger(PlaySfxEvent::new(sound, 0.44).with_speed(rand_pitch));
+                    commands.trigger(PlaySfxEvent::new(sound, 0.68).with_speed(rand_pitch));
                 }
             }
         } else {
@@ -320,7 +324,7 @@ fn update_player_footstep_audio(
                     water_tint,
                 });
                 if let Some(sound) = state.get_sound(StepSoundCategory::WaterWade, &asset_server) {
-                    commands.trigger(PlaySfxEvent::new(sound, 0.48).with_speed(rand_pitch));
+                    commands.trigger(PlaySfxEvent::new(sound, 0.74).with_speed(rand_pitch));
                 }
             } else {
                 let floor_voxel = detect_floor_voxel(&world, transform.translation);
@@ -341,15 +345,16 @@ fn update_player_footstep_audio(
 
                 // Attenuated ~32% for comfortable auditory mix
                 let step_volume = if is_crouching || is_crawling {
-                    0.20
+                    0.38
                 } else if is_running {
-                    0.54
+                    0.92
                 } else {
-                    0.44
+                    0.78
                 } * noise_mult;
 
+                let step_pitch = rand_pitch * mat.pitch_multiplier();
                 if let Some(sound) = state.get_sound(category, &asset_server) {
-                    commands.trigger(PlaySfxEvent::new(sound, step_volume).with_speed(rand_pitch));
+                    commands.trigger(PlaySfxEvent::new(sound, step_volume).with_speed(step_pitch));
                 }
             }
         }

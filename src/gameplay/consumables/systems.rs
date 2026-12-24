@@ -305,6 +305,7 @@ fn update_consumable_eating(
         ResMut<ActiveConsumableBuffs>,
         ResMut<ConsumingState>,
     ),
+    mut sfx_timer: Local<f32>,
 ) {
     if *menu_state.get() != MenuState::None
         || !world_session.as_ref().is_some_and(|s| s.is_active)
@@ -315,6 +316,7 @@ fn update_consumable_eating(
             consuming.active_voxel = None;
             consuming.progress = 0.0;
         }
+        *sfx_timer = 0.0;
         return;
     }
 
@@ -328,6 +330,7 @@ fn update_consumable_eating(
             consuming.active_voxel = None;
             consuming.progress = 0.0;
         }
+        *sfx_timer = 0.0;
         return;
     }
 
@@ -368,6 +371,7 @@ fn update_consumable_eating(
         consuming.active_voxel = Some(voxel);
         consuming.using_offhand = using_offhand;
         consuming.progress = 0.0;
+        *sfx_timer = 0.0;
     }
 
     let duration = match spec.category {
@@ -376,9 +380,33 @@ fn update_consumable_eating(
     };
     consuming.progress = (consuming.progress + time.delta_secs() / duration).min(1.0);
 
+    if consuming.progress < 1.0 {
+        *sfx_timer -= time.delta_secs();
+        if *sfx_timer <= 0.0 {
+            *sfx_timer = 0.34;
+            match spec.category {
+                ConsumableCategory::Food => {
+                    commands.trigger(crate::audio::GameplaySfxEvent::EatTick);
+                }
+                ConsumableCategory::Drink => {
+                    commands.trigger(crate::audio::GameplaySfxEvent::DrinkTick);
+                }
+            }
+        }
+    }
+
     if consuming.progress >= 1.0 {
         consuming.progress = 0.0;
         consuming.active_voxel = None;
+        *sfx_timer = 0.0;
+        match spec.category {
+            ConsumableCategory::Food => {
+                commands.trigger(crate::audio::GameplaySfxEvent::EatFinish);
+            }
+            ConsumableCategory::Drink => {
+                commands.trigger(crate::audio::GameplaySfxEvent::DrinkFinish);
+            }
+        }
 
         // Apply nutrition, healing, thermal shift, and timed Enshrouded-style buff
         if let Some(ref mut v) = vitals {

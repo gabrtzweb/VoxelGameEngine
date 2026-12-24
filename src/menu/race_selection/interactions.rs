@@ -9,10 +9,10 @@ use bevy::{
 };
 
 use crate::{
-    audio::UiSound,
+    audio::{PlayerVoiceEvent, UiSound},
     player::{
         BodyBuild, CharacterAppearance, CharacterGender, CharacterReady, CharacterRoster,
-        SelectedRace, SelectedSubrace, skin_ramps_for_origin,
+        SelectedRace, SelectedSubrace, VoiceProfile, skin_ramps_for_origin,
     },
 };
 
@@ -94,6 +94,7 @@ pub(super) fn handle_race_selection_buttons(
         skin_buttons,
         build_buttons,
         gender_buttons,
+        voice_buttons,
         cycle_buttons,
     ): (
         Query<(&Hovered, &CreatorDrawerButton), With<Button>>,
@@ -103,6 +104,7 @@ pub(super) fn handle_race_selection_buttons(
         Query<(&Hovered, &SkinToneSwatchButton), With<Button>>,
         Query<(&Hovered, &BodyBuildButton), With<Button>>,
         Query<(&Hovered, &GenderButton), With<Button>>,
+        Query<(&Hovered, &VoiceButton), With<Button>>,
         Query<(&Hovered, &HairBeardCycleButton), With<Button>>,
     ),
     (
@@ -351,8 +353,24 @@ pub(super) fn handle_race_selection_buttons(
                 appearance.gender = gender_btn.0;
                 if gender_btn.0 == CharacterGender::Feminine {
                     appearance.beard_style = crate::player::BeardStyle::None;
+                    if !appearance.voice.is_female() {
+                        appearance.voice = VoiceProfile::FemaleStandard;
+                    }
+                } else if appearance.voice.is_female() {
+                    appearance.voice = VoiceProfile::MaleStandard;
                 }
             }
+            return;
+        }
+    }
+
+    for (hovered, voice_btn) in &voice_buttons {
+        if hovered.get() {
+            appearance.voice = voice_btn.0;
+            commands.trigger(PlayerVoiceEvent::Preview {
+                voice: voice_btn.0,
+                race: selected_subrace.0.rig_race(),
+            });
             return;
         }
     }
@@ -435,6 +453,7 @@ pub(super) fn handle_race_selection_buttons(
             appearance.skin_tone = (next_u() % ramp_count) as u8;
             appearance.body_build = BodyBuild::ALL[next_u() % BodyBuild::ALL.len()];
             appearance.gender = CharacterGender::ALL[next_u() % CharacterGender::ALL.len()];
+            appearance.voice = VoiceProfile::ALL[next_u() % VoiceProfile::ALL.len()];
             appearance.hair_style =
                 crate::player::HairStyle::ALL[next_u() % crate::player::HairStyle::ALL.len()];
             appearance.beard_style = if appearance.gender == CharacterGender::Feminine {

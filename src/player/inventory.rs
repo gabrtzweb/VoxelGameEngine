@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::world::Voxel;
+use crate::world::{ArmorSlotKind, Voxel};
 
 pub const PLAYER_INVENTORY_COLS: usize = 9;
 pub const PLAYER_INVENTORY_ROWS: usize = 4;
@@ -20,6 +20,12 @@ pub struct PlayerInventory {
     pub ring_count: u16,
     pub necklace_slot: Option<Voxel>,
     pub necklace_count: u16,
+    pub trinket_slot: Option<Voxel>,
+    pub trinket_count: u16,
+    pub helmet_slot: Option<Voxel>,
+    pub chestplate_slot: Option<Voxel>,
+    pub leggings_slot: Option<Voxel>,
+    pub boots_slot: Option<Voxel>,
 }
 
 impl Default for PlayerInventory {
@@ -36,12 +42,52 @@ impl Default for PlayerInventory {
             ring_count: 0,
             necklace_slot: None,
             necklace_count: 0,
+            trinket_slot: None,
+            trinket_count: 0,
+            helmet_slot: None,
+            chestplate_slot: None,
+            leggings_slot: None,
+            boots_slot: None,
         }
     }
 }
 
 #[allow(dead_code)]
 impl PlayerInventory {
+    #[inline]
+    pub fn armor_slot_ref(&self, kind: ArmorSlotKind) -> Option<Voxel> {
+        match kind {
+            ArmorSlotKind::Helmet => self.helmet_slot,
+            ArmorSlotKind::Chestplate => self.chestplate_slot,
+            ArmorSlotKind::Leggings => self.leggings_slot,
+            ArmorSlotKind::Boots => self.boots_slot,
+        }
+    }
+
+    #[inline]
+    pub fn armor_slot_mut(&mut self, kind: ArmorSlotKind) -> &mut Option<Voxel> {
+        match kind {
+            ArmorSlotKind::Helmet => &mut self.helmet_slot,
+            ArmorSlotKind::Chestplate => &mut self.chestplate_slot,
+            ArmorSlotKind::Leggings => &mut self.leggings_slot,
+            ArmorSlotKind::Boots => &mut self.boots_slot,
+        }
+    }
+
+    #[inline]
+    pub fn total_armor_defense(&self) -> f32 {
+        [
+            self.helmet_slot,
+            self.chestplate_slot,
+            self.leggings_slot,
+            self.boots_slot,
+            self.trinket_slot,
+        ]
+        .into_iter()
+        .flatten()
+        .map(|v| v.armor_defense() as f32)
+        .sum()
+    }
     #[inline]
     pub fn is_slot_unlocked(&self, slot: usize) -> bool {
         slot < self.unlocked_slots.min(PLAYER_INVENTORY_SLOTS)

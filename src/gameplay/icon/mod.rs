@@ -103,8 +103,18 @@ pub fn setup_block_icons(
         }
         // Dedicated 2D item icon texture override (e.g. for torches and handheld items)
         if let Some(item_path) = voxel_item_texture_path(voxel)
-            && let Some(rgba) = open_cached_rgba(&mut png_cache, item_path).cloned()
+            && let Some(mut rgba) = open_cached_rgba(&mut png_cache, item_path).cloned()
         {
+            let tint = voxel.tint_color();
+            if tint != [1.0, 1.0, 1.0, 1.0] {
+                for px in rgba.pixels_mut() {
+                    if px[3] > 0 {
+                        px[0] = (px[0] as f32 * tint[0]).round().clamp(0.0, 255.0) as u8;
+                        px[1] = (px[1] as f32 * tint[1]).round().clamp(0.0, 255.0) as u8;
+                        px[2] = (px[2] as f32 * tint[2]).round().clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
             let (src_w, src_h) = rgba.dimensions();
             if src_h > src_w && src_h % src_w == 0 {
                 let frame_count = (src_h / src_w) as usize;

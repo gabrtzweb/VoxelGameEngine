@@ -218,6 +218,7 @@ pub fn update_mob_ai(
     generator: Option<Res<crate::generation::TerrainGenerator>>,
     debug: Res<MobDebugSettings>,
     selected_subrace: Option<Res<SelectedSubrace>>,
+    player_inv: Option<Res<crate::player::PlayerInventory>>,
     mut vitals: Option<ResMut<PlayerVitals>>,
     mut journal: Option<ResMut<JournalProgress>>,
     mut player_q: Query<(&Transform, &mut PlayerMotion), With<Player>>,
@@ -568,10 +569,30 @@ pub fn update_mob_ai(
                         )
                         && let Some(ref mut v) = vitals
                     {
-                        let defense = attrs.defense as f32;
+                        let armor_def = player_inv
+                            .as_deref()
+                            .map_or(0.0, |inv| inv.total_armor_defense());
+                        let defense = attrs.defense as f32 + armor_def;
                         let mitigated =
                             (spec.attack_damage * (100.0 / (100.0 + defense * 6.0))).max(1.0);
                         v.health = (v.health - mitigated).max(0.0);
+                        if let MobKind::Animal(animal) = mob.kind {
+                            commands.trigger(crate::audio::EntityAudioEvent::AnimalAttack {
+                                kind: animal,
+                                position: tf.translation + Vec3::Y * (phys.height * 0.6),
+                            });
+                        } else if let MobKind::Npc(subrace) = mob.kind {
+                            commands.trigger(crate::audio::PlayerVoiceEvent::NpcAttack {
+                                voice: mob.voice,
+                                race: subrace.rig_race(),
+                                position: tf.translation + Vec3::Y * (phys.height * 0.8),
+                            });
+                        }
+                        if v.health <= 0.0 {
+                            commands.trigger(crate::audio::PlayerVoiceEvent::Death);
+                        } else {
+                            commands.trigger(crate::audio::PlayerVoiceEvent::Hurt);
+                        }
                         if let Some(ref mut j) = journal {
                             j.damage_taken += mitigated;
                         }

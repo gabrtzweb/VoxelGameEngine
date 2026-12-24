@@ -944,6 +944,65 @@ pub(super) fn spawn_three_columns(
                                         );
                                     }
                                 });
+                                sub.spawn((
+                                    Text::new("VOICE"),
+                                    make_text_font(font_handle, 12.0),
+                                    TextColor(palette::TEXT_ACCENT),
+                                    Node {
+                                        margin: UiRect::top(px(8.0)),
+                                        ..default()
+                                    },
+                                ));
+                                sub.spawn(Node {
+                                    width: percent(100.0),
+                                    display: Display::Grid,
+                                    grid_template_columns: RepeatedGridTrack::flex(2, 1.0),
+                                    row_gap: px(5.0),
+                                    column_gap: px(5.0),
+                                    ..default()
+                                })
+                                .with_children(|grid| {
+                                    for voice in crate::player::VoiceProfile::ALL {
+                                        let is_sel = appearance.voice == voice;
+                                        grid.spawn((
+                                            Button,
+                                            Hovered::default(),
+                                            VoiceButton(voice),
+                                            Node {
+                                                width: percent(100.0),
+                                                padding: UiRect::axes(px(6.0), px(6.0)),
+                                                border: UiRect::all(px(1.5)),
+                                                border_radius: BorderRadius::all(px(5.0)),
+                                                display: Display::Flex,
+                                                align_items: AlignItems::Center,
+                                                justify_content: JustifyContent::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(if is_sel {
+                                                palette::BTN_HOVER_BG
+                                            } else {
+                                                palette::PANEL_INNER_BG
+                                            }),
+                                            BorderColor::all(if is_sel {
+                                                palette::ACCENT_LINE
+                                            } else {
+                                                palette::PANEL_BORDER_SUBTLE
+                                            }),
+                                        ))
+                                        .with_children(|btn| {
+                                            btn.spawn((
+                                                Pickable::IGNORE,
+                                                Text::new(voice.fallback_label()),
+                                                make_text_font(font_handle, 11.0),
+                                                TextColor(if is_sel {
+                                                    palette::TEXT_ACCENT
+                                                } else {
+                                                    palette::TEXT_PRIMARY
+                                                }),
+                                            ));
+                                        });
+                                    }
+                                });
                             }
                             CreatorDrawer::Hair => {
                                 let hair_lbl = loc
@@ -1718,6 +1777,7 @@ pub(super) fn rebuild_race_selection_columns(
         Option<(
             CharacterSubrace,
             crate::player::CharacterGender,
+            crate::player::VoiceProfile,
             u8,
             u8,
             u8,
@@ -1733,6 +1793,7 @@ pub(super) fn rebuild_race_selection_columns(
     let structural = (
         selected_subrace.0,
         appearance.gender,
+        appearance.voice,
         appearance.skin_tone,
         appearance.eye_color,
         appearance.hair_color,

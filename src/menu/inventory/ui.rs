@@ -245,12 +245,34 @@ pub(super) fn build_inventory_ui(
                                 let acc_kind = match loc_key {
                                     "inventory.slot.necklace" => Some(AccessorySlotKind::Necklace),
                                     "inventory.slot.ring" => Some(AccessorySlotKind::Ring),
+                                    "inventory.slot.trinket" => Some(AccessorySlotKind::Trinket),
                                     _ => None,
                                 };
-                                let equipped_voxel = match acc_kind {
-                                    Some(AccessorySlotKind::Necklace) => player_inv.necklace_slot,
-                                    Some(AccessorySlotKind::Ring) => player_inv.ring_slot,
-                                    None => None,
+                                let armor_kind = match loc_key {
+                                    "inventory.slot.helmet" => {
+                                        Some(crate::world::ArmorSlotKind::Helmet)
+                                    }
+                                    "inventory.slot.chestplate" => {
+                                        Some(crate::world::ArmorSlotKind::Chestplate)
+                                    }
+                                    "inventory.slot.leggings" => {
+                                        Some(crate::world::ArmorSlotKind::Leggings)
+                                    }
+                                    "inventory.slot.boots" => {
+                                        Some(crate::world::ArmorSlotKind::Boots)
+                                    }
+                                    _ => None,
+                                };
+                                let equipped_voxel = match (acc_kind, armor_kind) {
+                                    (Some(AccessorySlotKind::Necklace), _) => {
+                                        player_inv.necklace_slot
+                                    }
+                                    (Some(AccessorySlotKind::Ring), _) => player_inv.ring_slot,
+                                    (Some(AccessorySlotKind::Trinket), _) => {
+                                        player_inv.trinket_slot
+                                    }
+                                    (_, Some(ak)) => player_inv.armor_slot_ref(ak),
+                                    (None, None) => None,
                                 };
                                 let mut slot_cmd = card.spawn((
                                     InventoryMenuEntity,
@@ -274,6 +296,8 @@ pub(super) fn build_inventory_ui(
                                 ));
                                 if let Some(kind) = acc_kind {
                                     slot_cmd.insert(InventoryAccessorySlot(kind));
+                                } else if let Some(ak) = armor_kind {
+                                    slot_cmd.insert(ArmorSlotButton(ak));
                                 }
                                 slot_cmd.with_children(|slot| {
                                     let mut ph = slot.spawn((
@@ -317,6 +341,48 @@ pub(super) fn build_inventory_ui(
                                                 ..default()
                                             },
                                             acc_vis,
+                                        ));
+                                        slot.spawn((
+                                            InventoryMenuEntity,
+                                            SlotHoverHighlight,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(0.0),
+                                                top: px(0.0),
+                                                width: px(16.0 * GUI_SCALE),
+                                                height: px(16.0 * GUI_SCALE),
+                                                border: UiRect::all(px(2.0)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(palette::SLOT_HOVER_BG),
+                                            BorderColor::all(palette::SLOT_HOVER_BORDER),
+                                            ZIndex(1),
+                                            Visibility::Hidden,
+                                        ));
+                                    } else if let Some(ak) = armor_kind {
+                                        ph.insert(InventoryArmorPlaceholder(ak));
+                                        let arm_img = equipped_voxel
+                                            .map(|v| icons.get(v))
+                                            .unwrap_or_else(|| icons.get(Voxel::Limestone));
+                                        let arm_vis = if equipped_voxel.is_some() {
+                                            Visibility::Visible
+                                        } else {
+                                            Visibility::Hidden
+                                        };
+                                        slot.spawn((
+                                            InventoryMenuEntity,
+                                            InventoryArmorIcon(ak),
+                                            ImageNode {
+                                                image: arm_img,
+                                                ..default()
+                                            },
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                width: px(14.0 * GUI_SCALE),
+                                                height: px(14.0 * GUI_SCALE),
+                                                ..default()
+                                            },
+                                            arm_vis,
                                         ));
                                         slot.spawn((
                                             InventoryMenuEntity,

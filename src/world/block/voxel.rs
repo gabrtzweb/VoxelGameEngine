@@ -1620,6 +1620,24 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub const fn is_necklace(self) -> bool {
+        matches!(
+            self,
+            Self::EquipNecklaceCopper
+                | Self::EquipNecklaceGold
+                | Self::EquipNecklaceIron
+                | Self::EquipNecklaceSilver
+                | Self::EquipNecklaceTungsten
+                | Self::EquipNecklaceZinc
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_gloves(self) -> bool {
+        matches!(self, Self::EquipCopperGloves | Self::EquipIronGloves)
+    }
+
+    #[inline(always)]
     pub const fn is_leaf_litter(self) -> bool {
         matches!(self, Self::VegeLeafLitter)
     }

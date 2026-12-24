@@ -49,6 +49,7 @@ pub(super) fn handle_creative_toggle_interaction(
                 InventoryTab::Creative => InventoryTab::Player,
                 InventoryTab::Player => InventoryTab::Creative,
             };
+            commands.trigger(crate::audio::UiSound::TabSwitch);
             search_query.is_focused = false;
             search_query.cursor = 0;
             search_query.selection = None;
@@ -108,6 +109,7 @@ pub(super) fn handle_category_tab_interaction(
         if hovered.get() && active_cat.0 != cat_btn.category {
             active_cat.0 = cat_btn.category;
             scroll_state.scroll_row = 0;
+            commands.trigger(crate::audio::UiSound::TabSwitch);
             for entity in &query {
                 commands.entity(entity).despawn();
             }
@@ -531,7 +533,21 @@ pub(super) struct SlotInteractionQueries<'w, 's> {
             &'static InventoryAccessorySlot,
             &'static Children,
         ),
-        (Without<InventoryOffhandSlot>, Without<InventoryUtilitySlot>),
+        (
+            Without<InventoryOffhandSlot>,
+            Without<InventoryUtilitySlot>,
+            Without<ArmorSlotButton>,
+        ),
+    >,
+    pub(super) armor_query: Query<
+        'w,
+        's,
+        (&'static Hovered, &'static ArmorSlotButton, &'static Children),
+        (
+            Without<InventoryOffhandSlot>,
+            Without<InventoryUtilitySlot>,
+            Without<InventoryAccessorySlot>,
+        ),
     >,
     pub(super) hover_overlay_query:
         Query<'w, 's, &'static mut Visibility, With<SlotHoverHighlight>>,
@@ -664,6 +680,7 @@ pub(super) fn handle_inventory_slot_interaction(
         mut offhand_query,
         mut utility_query,
         mut accessory_query,
+        mut armor_query,
         mut hover_overlay_query,
     } = slots;
 
@@ -899,27 +916,84 @@ pub(super) fn handle_inventory_slot_interaction(
         let current = match kind {
             AccessorySlotKind::Necklace => player_inv.necklace_slot,
             AccessorySlotKind::Ring => player_inv.ring_slot,
+            AccessorySlotKind::Trinket => player_inv.trinket_slot,
         };
-        if is_hovered
-            && left_click
-            && ((held_item.voxel.is_none() && current.is_some())
-                || held_item.voxel.is_some_and(|v| kind.accepts(v)))
-        {
-            any_interacted = true;
-            let inv = &mut *player_inv;
-            match kind {
-                AccessorySlotKind::Necklace => interact_stack_slot(
-                    &mut held_item,
-                    &mut inv.necklace_slot,
-                    &mut inv.necklace_count,
-                    false,
-                ),
-                AccessorySlotKind::Ring => interact_stack_slot(
-                    &mut held_item,
-                    &mut inv.ring_slot,
-                    &mut inv.ring_count,
-                    false,
-                ),
+        if is_hovered && left_click {
+            let valid = (held_item.voxel.is_none() && current.is_some())
+                || held_item.voxel.is_some_and(|v| kind.accepts(v));
+            if valid {
+                any_interacted = true;
+                let sfx_mat = held_item
+                    .voxel
+                    .and_then(|v| v.armor_audio_material())
+                    .or_else(|| current.and_then(|v| v.armor_audio_material()));
+                let inv = &mut *player_inv;
+                match kind {
+                    AccessorySlotKind::Necklace => interact_stack_slot(
+                        &mut held_item,
+                        &mut inv.necklace_slot,
+                        &mut inv.necklace_count,
+                        false,
+                    ),
+                    AccessorySlotKind::Ring => interact_stack_slot(
+                        &mut held_item,
+                        &mut inv.ring_slot,
+                        &mut inv.ring_count,
+                        false,
+                    ),
+                    AccessorySlotKind::Trinket => interact_stack_slot(
+                        &mut held_item,
+                        &mut inv.trinket_slot,
+                        &mut inv.trinket_count,
+                        false,
+                    ),
+                }
+                if let Some(mat) = sfx_mat {
+                    commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                }
+            } else if held_item.voxel.is_some() {
+                any_interacted = true;
+                commands.trigger(crate::audio::UiSound::Error);
+            }
+        }
+    }
+
+    // 4c. Armor Slots (Helmet, Chestplate, Leggings, Boots)
+    for (hovered, armor_slot, children) in &mut armor_query {
+        let is_hovered = hovered.get();
+        for child in children.iter() {
+            if let Ok(mut vis) = hover_overlay_query.get_mut(child) {
+                let target = if is_hovered {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+                if *vis != target {
+                    *vis = target;
+                }
+            }
+        }
+        let kind = armor_slot.0;
+        let current = player_inv.armor_slot_ref(kind);
+        if is_hovered && left_click {
+            let valid = (held_item.voxel.is_none() && current.is_some())
+                || held_item.voxel.is_some_and(|v| v.armor_slot() == Some(kind));
+            if valid {
+                any_interacted = true;
+                let sfx_mat = held_item
+                    .voxel
+                    .and_then(|v| v.armor_audio_material())
+                    .or_else(|| current.and_then(|v| v.armor_audio_material()));
+                let inv = &mut *player_inv;
+                let slot_ref = inv.armor_slot_mut(kind);
+                let mut slot_count = u16::from(slot_ref.is_some());
+                interact_stack_slot(&mut held_item, slot_ref, &mut slot_count, false);
+                if let Some(mat) = sfx_mat {
+                    commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                }
+            } else if held_item.voxel.is_some() {
+                any_interacted = true;
+                commands.trigger(crate::audio::UiSound::Error);
             }
         }
     }
@@ -1025,6 +1099,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     Vec3::new(fwd.x, 0.0, fwd.z).normalize_or(Vec3::NEG_Z)
                 })
                 .unwrap_or(Vec3::NEG_Z);
+            commands.trigger(crate::audio::GameplaySfxEvent::ItemDrop);
             for i in 0..drop_count {
                 let spread = ((i % 5) as f32 - 2.0) * 0.08;
                 let side = Vec3::new(-forward_dir.z, 0.0, forward_dir.x);

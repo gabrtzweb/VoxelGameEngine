@@ -729,6 +729,10 @@ pub struct LocalConfig {
     #[serde(default)]
     pub mute_on_unfocus: bool,
 
+    /// Preferred audio output device name (`None` = follow OS System Default live).
+    #[serde(default)]
+    pub audio_output_device: Option<String>,
+
     /// Auto-save interval in minutes (0 = Off, 5, 10, 15).
     #[serde(default = "default_auto_save_minutes")]
     pub auto_save_minutes: u32,
@@ -1098,6 +1102,7 @@ impl Default for LocalConfig {
             map_show_elevation: true,
             ui_volume: default_ui_volume(),
             mute_on_unfocus: false,
+            audio_output_device: None,
             auto_save_minutes: default_auto_save_minutes(),
             high_contrast_crosshair: false,
             dynamic_crosshair: false,

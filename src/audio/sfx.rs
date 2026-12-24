@@ -66,7 +66,7 @@ impl Plugin for SfxPlugin {
 }
 
 /// Engine-level master output attenuation multiplier for comfortable listening volume.
-pub const SFX_MASTER_ATTENUATION: f32 = 0.50;
+pub const SFX_MASTER_ATTENUATION: f32 = 0.68;
 
 fn handle_play_sfx(
     trigger: On<PlaySfxEvent>,
@@ -106,7 +106,7 @@ fn handle_play_spatial_sfx(
         return;
     }
 
-    let dist_factor = (1.0 - (dist / ev.max_distance)).clamp(0.0, 1.0);
+    let dist_factor = (1.0 - (dist / ev.max_distance)).clamp(0.0, 1.0).powf(1.25);
     let final_vol = (ev.volume
         * dist_factor
         * settings.effective_master()
@@ -122,6 +122,7 @@ fn handle_play_spatial_sfx(
         AudioPlayer(ev.sound.clone()),
         PlaybackSettings::DESPAWN
             .with_spatial(true)
+            .with_spatial_scale(bevy::audio::SpatialScale::new(0.08))
             .with_volume(Volume::Linear(final_vol))
             .with_speed(ev.speed.clamp(0.2, 4.0)),
         Transform::from_translation(ev.position),

@@ -7,7 +7,7 @@ pub mod storage;
 pub mod streaming;
 
 #[allow(unused_imports)]
-pub use block::{BlockShape, NaturalRotationMode, PillarAxis, Voxel};
+pub use block::{ArmorAudioMaterial, ArmorSlotKind, BlockShape, NaturalRotationMode, PillarAxis, Voxel};
 
 impl crate::core::LocalizedVoxel for Voxel {
     #[inline]
@@ -18,6 +18,11 @@ impl crate::core::LocalizedVoxel for Voxel {
     #[inline]
     fn fallback_label(self) -> &'static str {
         self.label()
+    }
+
+    #[inline]
+    fn is_item(self) -> bool {
+        self.is_inventory_only_item()
     }
 }
 pub use cache::ChunkCache;

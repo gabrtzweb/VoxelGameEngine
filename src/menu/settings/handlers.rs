@@ -17,7 +17,10 @@ pub(super) fn handle_settings_buttons(
     mouse: Res<ButtonInput<MouseButton>>,
     mut chunk_settings: ResMut<ChunkStreamingSettings>,
     mut local_config: ResMut<LocalConfig>,
-    mut audio_settings: ResMut<AudioSettings>,
+    (mut audio_settings, mut output_devices): (
+        ResMut<AudioSettings>,
+        Option<ResMut<crate::audio::AudioOutputDevices>>,
+    ),
     mut settings_tab: ResMut<SettingsTab>,
     mut detail_open: ResMut<SettingsDetailOpen>,
     mut loc: ResMut<Localization>,
@@ -53,6 +56,11 @@ pub(super) fn handle_settings_buttons(
                     } else {
                         *settings_tab = *tab;
                         detail_open.0 = true;
+                        if *tab == SettingsTab::Audio
+                            && let Some(ref mut devices) = output_devices
+                        {
+                            devices.refresh();
+                        }
                     }
                     sync_config = false;
                 }
@@ -65,6 +73,18 @@ pub(super) fn handle_settings_buttons(
                     let next = loc.active_locale.next();
                     loc.set_locale(next);
                     local_config.language = next.code().to_string();
+                }
+                SettingsAction::PrevAudioOutput => {
+                    if let Some(ref mut devices) = output_devices {
+                        devices.cycle_prev();
+                        local_config.audio_output_device = devices.selected_device.clone();
+                    }
+                }
+                SettingsAction::NextAudioOutput => {
+                    if let Some(ref mut devices) = output_devices {
+                        devices.cycle_next();
+                        local_config.audio_output_device = devices.selected_device.clone();
+                    }
                 }
                 SettingsAction::DecMasterVol => {
                     local_config.master_volume =
@@ -543,6 +563,7 @@ pub(super) fn handle_language_changed(
     chunk_settings: Res<ChunkStreamingSettings>,
     local_config: Res<LocalConfig>,
     audio_settings: Res<AudioSettings>,
+    output_devices: Option<Res<crate::audio::AudioOutputDevices>>,
     settings_tab: Res<SettingsTab>,
     detail_open: Res<SettingsDetailOpen>,
     app_font: Option<Res<AppFont>>,
@@ -561,6 +582,7 @@ pub(super) fn handle_language_changed(
         chunk_settings,
         local_config,
         audio_settings,
+        output_devices,
         settings_tab,
         detail_open,
         loc,
@@ -1047,6 +1069,25 @@ pub(super) fn update_audio_settings_labels(
         };
         if text.0 != next {
             text.0 = next;
+        }
+    }
+}
+
+pub(super) fn update_audio_output_label(
+    output_devices: Option<Res<crate::audio::AudioOutputDevices>>,
+    loc: Res<Localization>,
+    mut query: Query<&mut Text, With<AudioOutputLabel>>,
+) {
+    let Some(devices) = output_devices else {
+        return;
+    };
+    if !devices.is_changed() && !loc.is_changed() {
+        return;
+    }
+    let next = devices.display_label(loc.t("menu.settings.audio_output_default"));
+    for mut text in &mut query {
+        if text.0 != next {
+            text.0 = next.clone();
         }
     }
 }

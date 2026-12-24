@@ -328,6 +328,34 @@ pub fn handle_player_mob_interaction(
     if let Ok((entity, tf, mut mob, mut phys, mut ai)) = mob_q.get_mut(hit_entity) {
         mob.health -= damage;
         mob.hurt_flash_timer = 0.18;
+        commands.trigger(crate::audio::PlayerVoiceEvent::Attack);
+        if let MobKind::Animal(animal) = mob.kind {
+            if mob.health <= 0.0 {
+                commands.trigger(crate::audio::EntityAudioEvent::AnimalDeath {
+                    kind: animal,
+                    position: tf.translation + Vec3::Y * (phys.height * 0.6),
+                });
+            } else {
+                commands.trigger(crate::audio::EntityAudioEvent::AnimalHurt {
+                    kind: animal,
+                    position: tf.translation + Vec3::Y * (phys.height * 0.6),
+                });
+            }
+        } else if let MobKind::Npc(subrace) = mob.kind {
+            if mob.health <= 0.0 {
+                commands.trigger(crate::audio::PlayerVoiceEvent::NpcDeath {
+                    voice: mob.voice,
+                    race: subrace.rig_race(),
+                    position: tf.translation + Vec3::Y * (phys.height * 0.8),
+                });
+            } else {
+                commands.trigger(crate::audio::PlayerVoiceEvent::NpcHurt {
+                    voice: mob.voice,
+                    race: subrace.rig_race(),
+                    position: tf.translation + Vec3::Y * (phys.height * 0.8),
+                });
+            }
+        }
 
         let hit_pos = tf.translation + Vec3::Y * (phys.height * 0.62);
         let shared = mat_cache.ensure_shared(&mut meshes, &mut materials);
