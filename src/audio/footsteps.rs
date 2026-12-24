@@ -44,6 +44,8 @@ pub struct FootstepAudioState {
     distance_accum: f32,
     was_grounded: bool,
     was_in_water: bool,
+    water_splash_cooldown: f32,
+    dry_time: f32,
     prev_velocity_y: f32,
     swim_timer: f32,
     rng_state: u64,
@@ -56,6 +58,8 @@ impl Default for FootstepAudioState {
             distance_accum: 0.0,
             was_grounded: true,
             was_in_water: false,
+            water_splash_cooldown: 0.0,
+            dry_time: 1.0,
             prev_velocity_y: 0.0,
             swim_timer: 0.0,
             rng_state: 0x9E37_79B9_7F4A_7C15,
@@ -208,27 +212,43 @@ fn update_player_footstep_audio(
     let water_tint = [water_tint_raw[0], water_tint_raw[1], water_tint_raw[2]];
     let in_water = submersion > 0.08 || is_cam_fluid;
 
-    // 1. Fluid entry & exit splash detection (supports all 9 liquids!)
-    if in_water != state.was_in_water {
-        let category = if in_water {
-            let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
-            let surface_y = detect_water_surface_y(&world, transform.translation);
-            commands.trigger(FootstepVfxEvent::Splash3D {
-                position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),
-                width: 0.95,
-                speed: fall_speed,
-                fluid: active_fluid,
-                water_tint,
-            });
-            StepSoundCategory::SplashEnter
-        } else {
-            StepSoundCategory::SplashExit
-        };
-        let rand_pitch = 0.94 + state.next_float() * 0.12;
-        if let Some(sound) = state.get_sound(category, &asset_server) {
-            commands.trigger(PlaySfxEvent::new(sound, 0.76).with_speed(rand_pitch));
+    // 1. Fluid entry & exit splash detection (supports all 9 liquids, debounced against brief air pockets)
+    state.water_splash_cooldown = (state.water_splash_cooldown - dt).max(0.0);
+    let prev_dry_time = state.dry_time;
+    if in_water {
+        state.dry_time = 0.0;
+        if !state.was_in_water {
+            if prev_dry_time >= 0.15 && state.water_splash_cooldown <= 0.0 {
+                let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
+                let surface_y = detect_water_surface_y(&world, transform.translation);
+                commands.trigger(FootstepVfxEvent::Splash3D {
+                    position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),
+                    width: 0.95,
+                    speed: fall_speed,
+                    fluid: active_fluid,
+                    water_tint,
+                });
+                let rand_pitch = 0.94 + state.next_float() * 0.12;
+                if let Some(sound) = state.get_sound(StepSoundCategory::SplashEnter, &asset_server)
+                {
+                    commands.trigger(PlaySfxEvent::new(sound, 0.36).with_speed(rand_pitch));
+                }
+                state.water_splash_cooldown = 0.40;
+            }
+            state.was_in_water = true;
         }
-        state.was_in_water = in_water;
+    } else {
+        state.dry_time = (state.dry_time + dt).min(10.0);
+        if state.was_in_water && state.dry_time >= 0.15 {
+            if state.water_splash_cooldown <= 0.0 {
+                let rand_pitch = 0.94 + state.next_float() * 0.12;
+                if let Some(sound) = state.get_sound(StepSoundCategory::SplashExit, &asset_server) {
+                    commands.trigger(PlaySfxEvent::new(sound, 0.36).with_speed(rand_pitch));
+                }
+                state.water_splash_cooldown = 0.40;
+            }
+            state.was_in_water = false;
+        }
     }
 
     // 2. Landing detection

@@ -23,7 +23,7 @@ pub use footsteps::{FootstepAudioPlugin, FootstepVfxEvent};
 pub use gameplay_sfx::{GameplaySfxEvent, GameplaySfxPlugin};
 pub use material::SoundMaterial;
 pub use music::GameplayMusicPlugin;
-pub use output::{AudioOutputDevices, SwitchableAudioOutputPlugin};
+pub use output::{AudioOutputDevices, SwitchableAudioOutputPlugin, UnderwaterMuffled};
 pub use settings::AudioSettings;
 pub use sfx::{PlaySfxEvent, PlaySpatialSfxEvent, SfxPlugin};
 pub use ui::{PlayUiSoundEvent, UiAudioPlugin, UiSound};

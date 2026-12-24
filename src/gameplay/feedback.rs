@@ -22,6 +22,12 @@ pub struct BlockPlaceEvent {
     pub voxel: Voxel,
 }
 
+#[derive(Event, Debug, Clone, Copy)]
+pub struct BlockHitEvent {
+    pub position: IVec3,
+    pub voxel: Voxel,
+}
+
 #[derive(Component)]
 pub struct DebrisParticle {
     pub velocity: Vec3,
@@ -130,17 +136,22 @@ fn create_cube_mesh(
     for (face_dir, quad_positions, normal, face_uvs) in &CUBE_FACES {
         let base_index = positions.len() as u32;
 
+        let sample_dir = if !is_pop && voxel.is_grass_soil() {
+            FaceDirection::PositiveY
+        } else {
+            *face_dir
+        };
         let (layer, frames) =
             chunk_material
                 .texture_registry
-                .get_face_texture_info(voxel, IVec3::ZERO, *face_dir);
+                .get_face_texture_info(voxel, IVec3::ZERO, sample_dir);
         let frame_count = if voxel.is_light() {
             -(frames.max(1) as f32)
         } else {
             frames as f32
         };
 
-        let mut color = if voxel.is_grass_soil() {
+        let mut color = if is_pop && voxel.is_grass_soil() {
             if *face_dir == FaceDirection::PositiveY {
                 voxel.tint_color()
             } else {
@@ -551,8 +562,16 @@ fn update_block_break_overlay(
     if chip_tracker.last_target != Some(pos) {
         chip_tracker.last_target = Some(pos);
         chip_tracker.last_stage = stage_idx;
+        commands.trigger(BlockHitEvent {
+            position: pos,
+            voxel,
+        });
     } else if stage_idx > chip_tracker.last_stage {
         chip_tracker.last_stage = stage_idx;
+        commands.trigger(BlockHitEvent {
+            position: pos,
+            voxel,
+        });
         if chip_tracker.seed == 0 {
             chip_tracker.seed = 0x517C_C1B7_2722_0A95;
         }

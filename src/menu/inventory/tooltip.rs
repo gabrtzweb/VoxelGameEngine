@@ -221,7 +221,7 @@ pub(super) fn sync_inventory_hotbar_icons(
             let slot_voxel = match acc_icon.0 {
                 AccessorySlotKind::Necklace => player_inv.necklace_slot,
                 AccessorySlotKind::Ring => player_inv.ring_slot,
-                AccessorySlotKind::Trinket => player_inv.trinket_slot,
+                AccessorySlotKind::Gloves => player_inv.gloves_slot,
             };
             if let Some(voxel) = slot_voxel {
                 img.image = icons.get(voxel);
@@ -234,7 +234,7 @@ pub(super) fn sync_inventory_hotbar_icons(
             let occupied = match acc_ph.0 {
                 AccessorySlotKind::Necklace => player_inv.necklace_slot.is_some(),
                 AccessorySlotKind::Ring => player_inv.ring_slot.is_some(),
-                AccessorySlotKind::Trinket => player_inv.trinket_slot.is_some(),
+                AccessorySlotKind::Gloves => player_inv.gloves_slot.is_some(),
             };
             *vis = if occupied {
                 Visibility::Hidden
@@ -385,7 +385,7 @@ pub(super) fn update_inventory_tooltip(
                 let equipped = match slot_tip.loc_key {
                     "inventory.slot.necklace" => player_inv.necklace_slot,
                     "inventory.slot.ring" => player_inv.ring_slot,
-                    "inventory.slot.trinket" => player_inv.trinket_slot,
+                    "inventory.slot.gloves" => player_inv.gloves_slot,
                     "inventory.slot.helmet" => player_inv.helmet_slot,
                     "inventory.slot.chestplate" => player_inv.chestplate_slot,
                     "inventory.slot.leggings" => player_inv.leggings_slot,

@@ -235,9 +235,9 @@ pub(super) fn build_inventory_ui(
                                 (
                                     120.0,
                                     122.0,
-                                    "textures/interfaces/slots/slot_trinket.png",
-                                    "inventory.slot.trinket",
-                                    "Trinket",
+                                    "textures/interfaces/slots/slot_gloves.png",
+                                    "inventory.slot.gloves",
+                                    "Gloves",
                                 ),
                             ];
 
@@ -245,7 +245,7 @@ pub(super) fn build_inventory_ui(
                                 let acc_kind = match loc_key {
                                     "inventory.slot.necklace" => Some(AccessorySlotKind::Necklace),
                                     "inventory.slot.ring" => Some(AccessorySlotKind::Ring),
-                                    "inventory.slot.trinket" => Some(AccessorySlotKind::Trinket),
+                                    "inventory.slot.gloves" => Some(AccessorySlotKind::Gloves),
                                     _ => None,
                                 };
                                 let armor_kind = match loc_key {
@@ -268,8 +268,8 @@ pub(super) fn build_inventory_ui(
                                         player_inv.necklace_slot
                                     }
                                     (Some(AccessorySlotKind::Ring), _) => player_inv.ring_slot,
-                                    (Some(AccessorySlotKind::Trinket), _) => {
-                                        player_inv.trinket_slot
+                                    (Some(AccessorySlotKind::Gloves), _) => {
+                                        player_inv.gloves_slot
                                     }
                                     (_, Some(ak)) => player_inv.armor_slot_ref(ak),
                                     (None, None) => None,
@@ -311,6 +311,7 @@ pub(super) fn build_inventory_ui(
                                             height: px(12.0 * GUI_SCALE),
                                             ..default()
                                         },
+                                        ZIndex(2),
                                         if equipped_voxel.is_some() {
                                             Visibility::Hidden
                                         } else {
@@ -340,6 +341,7 @@ pub(super) fn build_inventory_ui(
                                                 height: px(14.0 * GUI_SCALE),
                                                 ..default()
                                             },
+                                            ZIndex(2),
                                             acc_vis,
                                         ));
                                         slot.spawn((
@@ -382,6 +384,7 @@ pub(super) fn build_inventory_ui(
                                                 height: px(14.0 * GUI_SCALE),
                                                 ..default()
                                             },
+                                            ZIndex(2),
                                             arm_vis,
                                         ));
                                         slot.spawn((

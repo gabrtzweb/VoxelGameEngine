@@ -541,6 +541,7 @@ impl Voxel {
             | Self::EquipRingZinc
             | Self::EquipNecklaceSilver
             | Self::EquipNecklaceZinc => Some(ArmorAudioMaterial::Chain),
+            Self::EquipQuiver | Self::EquipQuiverEmpty => Some(ArmorAudioMaterial::Leather),
             _ => None,
         }
     }

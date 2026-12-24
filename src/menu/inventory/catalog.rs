@@ -394,6 +394,7 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::AlgaeDelesseriaPlant
                 || v == Voxel::AlgaeSargassumPlant
                 || v == Voxel::WildSugarCaneBody
+                || v == Voxel::EquipQuiverEmpty
                 || matches!(
                     v,
                     Voxel::DecoBook

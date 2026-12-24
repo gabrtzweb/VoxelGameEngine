@@ -2,6 +2,61 @@ use bevy::prelude::*;
 
 use crate::world::{BlockShape, Voxel, VoxelWorld, WorldModificationStore};
 
+fn resolve_removed_voxel_replacement(
+    world: &VoxelWorld,
+    world_voxel: IVec3,
+    prev_voxel: Voxel,
+) -> Voxel {
+    let is_submerged_fixture = (prev_voxel.is_rubble()
+        || prev_voxel.is_pebble()
+        || prev_voxel.is_marine_flora()
+        || prev_voxel.is_coral_fan())
+        && (world
+            .get_voxel(world_voxel + IVec3::Y)
+            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
+            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                .into_iter()
+                .any(|off| {
+                    world
+                        .get_voxel(world_voxel + off)
+                        .is_some_and(Voxel::is_water)
+                }));
+
+    if prev_voxel == Voxel::WaterOccupied || is_submerged_fixture {
+        return Voxel::LiquidWater;
+    }
+
+    if let Some(above) = world.get_voxel(world_voxel + IVec3::Y)
+        && above.is_fluid()
+    {
+        return above;
+    }
+
+    let mut source_fluid: Option<Voxel> = None;
+    let mut source_count = 0u8;
+    for off in [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z] {
+        let neighbor_pos = world_voxel + off;
+        if let Some(nv) = world.get_voxel(neighbor_pos)
+            && nv.is_fluid()
+            && world.get_fluid_level(neighbor_pos) == 0
+        {
+            if source_fluid.is_none() {
+                source_fluid = Some(nv);
+            }
+            if source_fluid == Some(nv) {
+                source_count += 1;
+            }
+        }
+    }
+    if let Some(fluid) = source_fluid
+        && source_count >= 2
+    {
+        return fluid;
+    }
+
+    Voxel::Air
+}
+
 pub fn remove_voxel(
     world: &mut VoxelWorld,
     modifications: &mut WorldModificationStore,
@@ -15,26 +70,7 @@ pub fn remove_voxel(
         return false;
     }
 
-    let is_submerged_fixture = (current_voxel.is_rubble()
-        || current_voxel.is_pebble()
-        || current_voxel.is_marine_flora()
-        || current_voxel.is_coral_fan())
-        && (world
-            .get_voxel(world_voxel + IVec3::Y)
-            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
-            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
-                .into_iter()
-                .any(|off| {
-                    world
-                        .get_voxel(world_voxel + off)
-                        .is_some_and(Voxel::is_water)
-                }));
-
-    let replacement = if current_voxel == Voxel::WaterOccupied || is_submerged_fixture {
-        Voxel::LiquidWater
-    } else {
-        Voxel::Air
-    };
+    let replacement = resolve_removed_voxel_replacement(world, world_voxel, current_voxel);
 
     world.set_voxel(world_voxel, replacement);
     world.set_fluid_level(world_voxel, 0);
@@ -61,31 +97,13 @@ pub(super) fn remove_voxel_collecting(
 ) -> Option<(Voxel, u8)> {
     let prev_voxel = world.get_voxel(world_voxel)?;
     let (_, prev_orient) = world.get_shape(world_voxel);
-    let is_submerged_fixture = (prev_voxel.is_rubble()
-        || prev_voxel.is_pebble()
-        || prev_voxel.is_marine_flora()
-        || prev_voxel.is_coral_fan())
-        && (world
-            .get_voxel(world_voxel + IVec3::Y)
-            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
-            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
-                .into_iter()
-                .any(|off| {
-                    world
-                        .get_voxel(world_voxel + off)
-                        .is_some_and(Voxel::is_water)
-                }));
     if prev_voxel.is_empty()
         || prev_voxel.is_fluid()
         || (!allow_unbreakable && prev_voxel.is_unbreakable())
     {
         return None;
     }
-    let replacement = if prev_voxel == Voxel::WaterOccupied || is_submerged_fixture {
-        Voxel::LiquidWater
-    } else {
-        Voxel::Air
-    };
+    let replacement = resolve_removed_voxel_replacement(world, world_voxel, prev_voxel);
     world.set_voxel(world_voxel, replacement);
     world.set_fluid_level(world_voxel, 0);
     world.set_shape(world_voxel, BlockShape::Full, 0);

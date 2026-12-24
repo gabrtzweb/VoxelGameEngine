@@ -196,6 +196,7 @@ fn detect_button_click_sound(
 
 fn detect_button_hover_sound(
     time: Res<Time<Real>>,
+    mut cursor_moved: MessageReader<CursorMoved>,
     menu_state: Option<Res<State<MenuState>>>,
     buttons_query: Query<(Entity, &Hovered), With<Button>>,
     mut last_hovered: Local<Option<Entity>>,
@@ -205,9 +206,15 @@ fn detect_button_hover_sound(
     *cooldown = (*cooldown - time.delta_secs()).max(0.0);
 
     if menu_state.is_some_and(|s| *s.get() == MenuState::None) {
+        cursor_moved.clear();
         *last_hovered = None;
         return;
     }
+
+    if cursor_moved.is_empty() {
+        return;
+    }
+    cursor_moved.clear();
 
     let currently_hovered = buttons_query
         .iter()

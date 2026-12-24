@@ -1,6 +1,6 @@
 use crate::{
     audio::{PlaySpatialSfxEvent, material::SoundMaterial},
-    gameplay::feedback::{BlockBreakEvent, BlockPlaceEvent},
+    gameplay::feedback::{BlockBreakEvent, BlockHitEvent, BlockPlaceEvent},
 };
 use bevy::{platform::collections::HashMap, prelude::*};
 
@@ -8,6 +8,7 @@ use bevy::{platform::collections::HashMap, prelude::*};
 enum BlockSoundKind {
     Break,
     Place,
+    Hit,
 }
 
 #[derive(Resource, Default)]
@@ -34,6 +35,7 @@ impl BlockSoundCache {
             let paths = match kind {
                 BlockSoundKind::Break => material.break_sounds(),
                 BlockSoundKind::Place => material.place_sounds(),
+                BlockSoundKind::Hit => material.hit_sounds(),
             };
             paths.iter().map(|p| asset_server.load(*p)).collect()
         });
@@ -55,7 +57,8 @@ impl Plugin for BlockAudioPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BlockSoundCache>()
             .add_observer(handle_block_break_audio)
-            .add_observer(handle_block_place_audio);
+            .add_observer(handle_block_place_audio)
+            .add_observer(handle_block_hit_audio);
     }
 }
 
@@ -108,4 +111,37 @@ fn handle_block_place_audio(
     let speed = (0.94 + rand_val * 0.12) * material.pitch_multiplier();
 
     commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.78, 24.0).with_speed(speed));
+}
+
+fn handle_block_hit_audio(
+    event: On<BlockHitEvent>,
+    time: Res<Time<Real>>,
+    asset_server: Res<AssetServer>,
+    mut cache: ResMut<BlockSoundCache>,
+    mut last_hit_time: Local<Option<f64>>,
+    mut commands: Commands,
+) {
+    let voxel = event.voxel;
+    if voxel.is_empty() || voxel.is_fluid() {
+        return;
+    }
+
+    let now = time.elapsed_secs_f64();
+    if let Some(prev) = *last_hit_time
+        && now - prev < 0.18
+    {
+        return;
+    }
+    *last_hit_time = Some(now);
+
+    let material = SoundMaterial::from_voxel(voxel);
+    let rand_val = cache.next_float();
+    let Some(sound) = cache.get_or_load(material, BlockSoundKind::Hit, &asset_server) else {
+        return;
+    };
+
+    let world_pos = event.position.as_vec3() + Vec3::splat(0.5);
+    let speed = (0.92 + rand_val * 0.16) * material.pitch_multiplier();
+
+    commands.trigger(PlaySpatialSfxEvent::new(sound, world_pos, 0.62, 22.0).with_speed(speed));
 }

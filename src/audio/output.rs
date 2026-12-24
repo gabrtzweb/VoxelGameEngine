@@ -18,6 +18,9 @@ use rodio::{
 ///
 /// `selected_device = None` tracks the OS default output device automatically (switching live
 /// if the user changes output device in Windows Sound Mixer while the game is running).
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct UnderwaterMuffled;
+
 #[derive(Resource, Debug, Clone, Default)]
 pub struct AudioOutputDevices {
     /// `None` = follow OS System Default automatically; `Some(name)` = pin a specific device.
@@ -281,15 +284,21 @@ fn attach_decoder_to_player<S: Decodable>(
     audio_source: &S,
     settings: &PlaybackSettings,
     override_start_pos: Option<std::time::Duration>,
+    muffled: bool,
 ) -> Box<dyn Source + Send>
 where
     S::Decoder: 'static,
 {
     let decoder = audio_source.decoder();
     let start_position = override_start_pos.or(settings.start_position);
-    match settings.mode {
+    let base: Box<dyn Source + Send> = match settings.mode {
         PlaybackMode::Loop => match (settings.start_position, settings.duration) {
-            (Some(sp), Some(dur)) => Box::new(decoder.skip_duration(sp).take_duration(dur).repeat_infinite()),
+            (Some(sp), Some(dur)) => Box::new(
+                decoder
+                    .skip_duration(sp)
+                    .take_duration(dur)
+                    .repeat_infinite(),
+            ),
             (Some(sp), None) => Box::new(decoder.skip_duration(sp).repeat_infinite()),
             (None, Some(dur)) => Box::new(decoder.take_duration(dur).repeat_infinite()),
             (None, None) => Box::new(decoder.repeat_infinite()),
@@ -302,6 +311,11 @@ where
                 (None, None) => Box::new(decoder),
             }
         }
+    };
+    if muffled {
+        Box::new(base.low_pass(1450))
+    } else {
+        base
     }
 }
 
@@ -317,6 +331,7 @@ fn sync_audio_output_device(
         &AudioPlayer<AudioSource>,
         &PlaybackSettings,
         &AudioSink,
+        Has<UnderwaterMuffled>,
     )>,
     active_spatial: Query<(
         Entity,
@@ -324,6 +339,7 @@ fn sync_audio_output_device(
         &PlaybackSettings,
         Option<&GlobalTransform>,
         &SpatialAudioSink,
+        Has<UnderwaterMuffled>,
     )>,
     mut poll_timer: Local<f32>,
     mut commands: Commands,
@@ -337,7 +353,7 @@ fn sync_audio_output_device(
     // (e.g., plugging in headphones and changing output in Windows Sound Mixer).
     if !should_switch && devices.selected_device.is_none() {
         *poll_timer += time.delta_secs();
-        if *poll_timer >= 1.5 {
+        if *poll_timer >= 3.0 {
             *poll_timer = 0.0;
             let os_default = current_default_device_name();
             if os_default.is_some() && os_default != devices.active_device_name {
@@ -366,7 +382,7 @@ fn sync_audio_output_device(
 
     // Seamlessly re-attach active non-spatial sinks (music, ambience, weather loops)
     // to the new output mixer preserving volume, speed, paused, muted, and position.
-    for (entity, source_handle, settings, old_sink) in &active_nonspatial {
+    for (entity, source_handle, settings, old_sink, muffled) in &active_nonspatial {
         let Some(audio_source) = audio_sources.get(&source_handle.0) else {
             continue;
         };
@@ -383,7 +399,12 @@ fn sync_audio_output_device(
         };
 
         let player = Player::connect_new(new_mixer);
-        player.append(attach_decoder_to_player(audio_source, settings, override_pos));
+        player.append(attach_decoder_to_player(
+            audio_source,
+            settings,
+            override_pos,
+            muffled,
+        ));
         let mut new_sink = AudioSink::new(player);
         new_sink.set_speed(spd);
         new_sink.set_volume(vol);
@@ -398,7 +419,7 @@ fn sync_audio_output_device(
     }
 
     // Seamlessly re-attach active spatial sinks to the new output mixer.
-    for (entity, source_handle, settings, maybe_tf, old_sink) in &active_spatial {
+    for (entity, source_handle, settings, maybe_tf, old_sink, muffled) in &active_spatial {
         let Some(audio_source) = audio_sources.get(&source_handle.0) else {
             continue;
         };
@@ -422,7 +443,12 @@ fn sync_audio_output_device(
             (left_ear * scale).into(),
             (right_ear * scale).into(),
         );
-        player.append(attach_decoder_to_player(audio_source, settings, override_pos));
+        player.append(attach_decoder_to_player(
+            audio_source,
+            settings,
+            override_pos,
+            muffled,
+        ));
         let mut new_sink = SpatialAudioSink::new(player);
         new_sink.set_speed(spd);
         new_sink.set_volume(vol);
@@ -454,6 +480,7 @@ fn play_queued_audio_system<S: Asset + Decodable>(
             &AudioPlayer<S>,
             &PlaybackSettings,
             Option<&GlobalTransform>,
+            Has<UnderwaterMuffled>,
         ),
         (Without<AudioSink>, Without<SpatialAudioSink>),
     >,
@@ -468,7 +495,7 @@ fn play_queued_audio_system<S: Asset + Decodable>(
     };
     let mixer = stream.mixer();
 
-    for (entity, source_handle, settings, maybe_emitter_transform) in &query_nonplaying {
+    for (entity, source_handle, settings, maybe_emitter_transform, muffled) in &query_nonplaying {
         let Some(audio_source) = audio_sources.get(&source_handle.0) else {
             continue;
         };
@@ -484,7 +511,12 @@ fn play_queued_audio_system<S: Asset + Decodable>(
                 (left_ear * scale).into(),
                 (right_ear * scale).into(),
             );
-            player.append(attach_decoder_to_player(audio_source, settings, None));
+            player.append(attach_decoder_to_player(
+                audio_source,
+                settings,
+                None,
+                muffled,
+            ));
 
             let mut sink = SpatialAudioSink::new(player);
             if settings.muted {
@@ -506,7 +538,12 @@ fn play_queued_audio_system<S: Asset + Decodable>(
             };
         } else {
             let player = Player::connect_new(mixer);
-            player.append(attach_decoder_to_player(audio_source, settings, None));
+            player.append(attach_decoder_to_player(
+                audio_source,
+                settings,
+                None,
+                muffled,
+            ));
 
             let mut sink = AudioSink::new(player);
             if settings.muted {

@@ -293,6 +293,6 @@ fn test_armor_slots_and_defense() {
     assert_eq!(inv.total_armor_defense(), 0.0);
     inv.helmet_slot = Some(Voxel::EquipCopperHelmet);
     inv.chestplate_slot = Some(Voxel::EquipIronChestplate);
-    inv.trinket_slot = Some(Voxel::EquipIronGloves);
+    inv.gloves_slot = Some(Voxel::EquipIronGloves);
     assert_eq!(inv.total_armor_defense(), 10.0);
 }

@@ -553,6 +553,50 @@ pub(super) struct SlotInteractionQueries<'w, 's> {
         Query<'w, 's, &'static mut Visibility, With<SlotHoverHighlight>>,
 }
 
+fn try_quick_equip(
+    item: Voxel,
+    inv: &mut PlayerInventory,
+) -> Option<crate::world::ArmorAudioMaterial> {
+    if let Some(ak) = item.armor_slot() {
+        if inv.armor_slot_ref(ak).is_none() {
+            *inv.armor_slot_mut(ak) = Some(item);
+            return item.armor_audio_material();
+        }
+        return None;
+    }
+    if item.is_ring() && inv.ring_slot.is_none() {
+        inv.ring_slot = Some(item);
+        inv.ring_count = 1;
+        return item.armor_audio_material();
+    }
+    if item.is_necklace() && inv.necklace_slot.is_none() {
+        inv.necklace_slot = Some(item);
+        inv.necklace_count = 1;
+        return item.armor_audio_material();
+    }
+    if item.is_gloves() && inv.gloves_slot.is_none() {
+        inv.gloves_slot = Some(item);
+        inv.gloves_count = 1;
+        return item.armor_audio_material();
+    }
+    if item == Voxel::EquipQuiver && inv.utility_slot.is_none() {
+        inv.utility_slot = Some(item);
+        inv.utility_count = 1;
+        return item.armor_audio_material();
+    }
+    None
+}
+
+fn try_quick_unequip(item: Voxel, inv: &mut PlayerInventory, hotbar: &mut Hotbar) -> bool {
+    let rem = inv.add_item_stack(item, 1);
+    if rem == 0 {
+        return true;
+    }
+    let rem2 = hotbar.try_stack_existing(item, rem);
+    let rem3 = hotbar.add_to_empty(item, rem2);
+    rem3 == 0
+}
+
 pub(super) fn interact_stack_slot(
     held: &mut HeldInventoryItem,
     slot_v: &mut Option<Voxel>,
@@ -715,13 +759,23 @@ pub(super) fn handle_inventory_slot_interaction(
                 dragged_slots.insert((0, slot_idx));
                 if let Some(item) = player_inv.slots[slot_idx] {
                     let count = player_inv.counts[slot_idx].max(1);
-                    let rem = hotbar.try_stack_existing(item, count);
-                    let rem2 = hotbar.add_to_empty(item, rem);
-                    if rem2 == 0 {
-                        player_inv.slots[slot_idx] = None;
-                        player_inv.counts[slot_idx] = 0;
+                    if let Some(mat) = try_quick_equip(item, &mut player_inv) {
+                        if count <= 1 {
+                            player_inv.slots[slot_idx] = None;
+                            player_inv.counts[slot_idx] = 0;
+                        } else {
+                            player_inv.counts[slot_idx] = count - 1;
+                        }
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     } else {
-                        player_inv.counts[slot_idx] = rem2;
+                        let rem = hotbar.try_stack_existing(item, count);
+                        let rem2 = hotbar.add_to_empty(item, rem);
+                        if rem2 == 0 {
+                            player_inv.slots[slot_idx] = None;
+                            player_inv.counts[slot_idx] = 0;
+                        } else {
+                            player_inv.counts[slot_idx] = rem2;
+                        }
                     }
                 }
             } else if left_click {
@@ -785,12 +839,22 @@ pub(super) fn handle_inventory_slot_interaction(
                 dragged_slots.insert((1, h_idx));
                 if let Some(item) = hotbar.slots[h_idx] {
                     let count = hotbar.counts[h_idx].max(1);
-                    let rem = player_inv.add_item_stack(item, count);
-                    if rem == 0 {
-                        hotbar.slots[h_idx] = None;
-                        hotbar.counts[h_idx] = 0;
+                    if let Some(mat) = try_quick_equip(item, &mut player_inv) {
+                        if count <= 1 {
+                            hotbar.slots[h_idx] = None;
+                            hotbar.counts[h_idx] = 0;
+                        } else {
+                            hotbar.counts[h_idx] = count - 1;
+                        }
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     } else {
-                        hotbar.counts[h_idx] = rem;
+                        let rem = player_inv.add_item_stack(item, count);
+                        if rem == 0 {
+                            hotbar.slots[h_idx] = None;
+                            hotbar.counts[h_idx] = 0;
+                        } else {
+                            hotbar.counts[h_idx] = rem;
+                        }
                     }
                 }
             } else if is_shift
@@ -881,19 +945,35 @@ pub(super) fn handle_inventory_slot_interaction(
             }
         }
 
-        if is_hovered
-            && left_click
-            && ((held_item.voxel.is_none() && player_inv.utility_slot.is_some())
-                || held_item.voxel == Some(Voxel::EquipQuiver))
-        {
-            any_interacted = true;
-            let inv = &mut *player_inv;
-            interact_stack_slot(
-                &mut held_item,
-                &mut inv.utility_slot,
-                &mut inv.utility_count,
-                false,
-            );
+        if is_hovered && left_click {
+            if is_shift && let Some(cur) = player_inv.utility_slot {
+                any_interacted = true;
+                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
+                    player_inv.utility_slot = None;
+                    player_inv.utility_count = 0;
+                    if let Some(mat) = cur.armor_audio_material() {
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                    }
+                }
+            } else if (held_item.voxel.is_none() && player_inv.utility_slot.is_some())
+                || held_item.voxel == Some(Voxel::EquipQuiver)
+            {
+                any_interacted = true;
+                let sfx_mat = held_item
+                    .voxel
+                    .and_then(|v| v.armor_audio_material())
+                    .or_else(|| player_inv.utility_slot.and_then(|v| v.armor_audio_material()));
+                let inv = &mut *player_inv;
+                interact_stack_slot(
+                    &mut held_item,
+                    &mut inv.utility_slot,
+                    &mut inv.utility_count,
+                    false,
+                );
+                if let Some(mat) = sfx_mat {
+                    commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                }
+            }
         }
     }
 
@@ -916,44 +996,68 @@ pub(super) fn handle_inventory_slot_interaction(
         let current = match kind {
             AccessorySlotKind::Necklace => player_inv.necklace_slot,
             AccessorySlotKind::Ring => player_inv.ring_slot,
-            AccessorySlotKind::Trinket => player_inv.trinket_slot,
+            AccessorySlotKind::Gloves => player_inv.gloves_slot,
         };
         if is_hovered && left_click {
-            let valid = (held_item.voxel.is_none() && current.is_some())
-                || held_item.voxel.is_some_and(|v| kind.accepts(v));
-            if valid {
+            if is_shift && let Some(cur) = current {
                 any_interacted = true;
-                let sfx_mat = held_item
-                    .voxel
-                    .and_then(|v| v.armor_audio_material())
-                    .or_else(|| current.and_then(|v| v.armor_audio_material()));
-                let inv = &mut *player_inv;
-                match kind {
-                    AccessorySlotKind::Necklace => interact_stack_slot(
-                        &mut held_item,
-                        &mut inv.necklace_slot,
-                        &mut inv.necklace_count,
-                        false,
-                    ),
-                    AccessorySlotKind::Ring => interact_stack_slot(
-                        &mut held_item,
-                        &mut inv.ring_slot,
-                        &mut inv.ring_count,
-                        false,
-                    ),
-                    AccessorySlotKind::Trinket => interact_stack_slot(
-                        &mut held_item,
-                        &mut inv.trinket_slot,
-                        &mut inv.trinket_count,
-                        false,
-                    ),
+                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
+                    let inv = &mut *player_inv;
+                    match kind {
+                        AccessorySlotKind::Necklace => {
+                            inv.necklace_slot = None;
+                            inv.necklace_count = 0;
+                        }
+                        AccessorySlotKind::Ring => {
+                            inv.ring_slot = None;
+                            inv.ring_count = 0;
+                        }
+                        AccessorySlotKind::Gloves => {
+                            inv.gloves_slot = None;
+                            inv.gloves_count = 0;
+                        }
+                    }
+                    if let Some(mat) = cur.armor_audio_material() {
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                    }
                 }
-                if let Some(mat) = sfx_mat {
-                    commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+            } else {
+                let valid = (held_item.voxel.is_none() && current.is_some())
+                    || held_item.voxel.is_some_and(|v| kind.accepts(v));
+                if valid {
+                    any_interacted = true;
+                    let sfx_mat = held_item
+                        .voxel
+                        .and_then(|v| v.armor_audio_material())
+                        .or_else(|| current.and_then(|v| v.armor_audio_material()));
+                    let inv = &mut *player_inv;
+                    match kind {
+                        AccessorySlotKind::Necklace => interact_stack_slot(
+                            &mut held_item,
+                            &mut inv.necklace_slot,
+                            &mut inv.necklace_count,
+                            false,
+                        ),
+                        AccessorySlotKind::Ring => interact_stack_slot(
+                            &mut held_item,
+                            &mut inv.ring_slot,
+                            &mut inv.ring_count,
+                            false,
+                        ),
+                        AccessorySlotKind::Gloves => interact_stack_slot(
+                            &mut held_item,
+                            &mut inv.gloves_slot,
+                            &mut inv.gloves_count,
+                            false,
+                        ),
+                    }
+                    if let Some(mat) = sfx_mat {
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                    }
+                } else if held_item.voxel.is_some() {
+                    any_interacted = true;
+                    commands.trigger(crate::audio::UiSound::Error);
                 }
-            } else if held_item.voxel.is_some() {
-                any_interacted = true;
-                commands.trigger(crate::audio::UiSound::Error);
             }
         }
     }
@@ -976,24 +1080,34 @@ pub(super) fn handle_inventory_slot_interaction(
         let kind = armor_slot.0;
         let current = player_inv.armor_slot_ref(kind);
         if is_hovered && left_click {
-            let valid = (held_item.voxel.is_none() && current.is_some())
-                || held_item.voxel.is_some_and(|v| v.armor_slot() == Some(kind));
-            if valid {
+            if is_shift && let Some(cur) = current {
                 any_interacted = true;
-                let sfx_mat = held_item
-                    .voxel
-                    .and_then(|v| v.armor_audio_material())
-                    .or_else(|| current.and_then(|v| v.armor_audio_material()));
-                let inv = &mut *player_inv;
-                let slot_ref = inv.armor_slot_mut(kind);
-                let mut slot_count = u16::from(slot_ref.is_some());
-                interact_stack_slot(&mut held_item, slot_ref, &mut slot_count, false);
-                if let Some(mat) = sfx_mat {
-                    commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
+                    *player_inv.armor_slot_mut(kind) = None;
+                    if let Some(mat) = cur.armor_audio_material() {
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                    }
                 }
-            } else if held_item.voxel.is_some() {
-                any_interacted = true;
-                commands.trigger(crate::audio::UiSound::Error);
+            } else {
+                let valid = (held_item.voxel.is_none() && current.is_some())
+                    || held_item.voxel.is_some_and(|v| v.armor_slot() == Some(kind));
+                if valid {
+                    any_interacted = true;
+                    let sfx_mat = held_item
+                        .voxel
+                        .and_then(|v| v.armor_audio_material())
+                        .or_else(|| current.and_then(|v| v.armor_audio_material()));
+                    let inv = &mut *player_inv;
+                    let slot_ref = inv.armor_slot_mut(kind);
+                    let mut slot_count = u16::from(slot_ref.is_some());
+                    interact_stack_slot(&mut held_item, slot_ref, &mut slot_count, false);
+                    if let Some(mat) = sfx_mat {
+                        commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
+                    }
+                } else if held_item.voxel.is_some() {
+                    any_interacted = true;
+                    commands.trigger(crate::audio::UiSound::Error);
+                }
             }
         }
     }

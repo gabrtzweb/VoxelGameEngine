@@ -206,6 +206,10 @@ pub fn creative_movement(
     let standing_height = PLAYER_HEIGHT * race_height_scale;
     let crouching_height = CROUCH_HEIGHT * race_height_scale;
 
+    if *game_mode == GameMode::Survival && motion.flying {
+        motion.flying = false;
+    }
+
     if *game_mode == GameMode::Spectator {
         motion.flying = true;
         motion.grounded = false;
@@ -472,8 +476,8 @@ pub fn creative_movement(
             camera_forward,
             camera_right,
             is_fast,
-            water_submersion,
             in_water,
+            *game_mode,
             stance_h,
             move_speed_multiplier,
             swim_speed_multiplier * fluid_viscosity_mult,
@@ -704,8 +708,8 @@ fn grounded_or_water_movement(
     camera_forward: Vec3,
     camera_right: Vec3,
     is_fast: bool,
-    water_submersion: f32,
     in_water: bool,
+    game_mode: GameMode,
     stance_height: f32,
     move_speed_multiplier: f32,
     swim_speed_multiplier: f32,
@@ -778,7 +782,7 @@ fn grounded_or_water_movement(
     if in_water {
         let (swim_up, swim_down) =
             input_dirs.map_or((false, false), |(_, _, _, _, up, down)| (up, down));
-        update_water_vertical_velocity(swim_up, swim_down, delta_seconds, motion, water_submersion);
+        update_water_vertical_velocity(swim_up, swim_down, delta_seconds, motion, game_mode);
     } else {
         motion.velocity.y -= GRAVITY * delta_seconds;
 
@@ -861,15 +865,23 @@ fn update_water_vertical_velocity(
     swim_down: bool,
     delta_seconds: f32,
     motion: &mut PlayerMotion,
-    water_submersion: f32,
+    game_mode: GameMode,
 ) {
-    motion.velocity.y -= WATER_GRAVITY * delta_seconds;
-
-    motion.velocity.y += WATER_BUOYANCY * water_submersion * delta_seconds;
-
-    let drag = (-WATER_VERTICAL_DRAG * delta_seconds).exp();
-
-    motion.velocity.y *= drag;
+    match game_mode {
+        GameMode::Survival => {
+            // Gentle sinking in Survival instead of automatic upward floating
+            if !swim_up {
+                motion.velocity.y -= 2.4 * delta_seconds;
+            }
+            let drag = (-WATER_VERTICAL_DRAG * delta_seconds).exp();
+            motion.velocity.y *= drag;
+        }
+        GameMode::Creative | GameMode::Spectator => {
+            // Neutral buoyancy in Creative/Spectator: neither sink nor float when idle
+            let drag = (-5.0 * delta_seconds).exp();
+            motion.velocity.y *= drag;
+        }
+    }
 
     if swim_up {
         motion.velocity.y += WATER_SWIM_ACCELERATION * delta_seconds;

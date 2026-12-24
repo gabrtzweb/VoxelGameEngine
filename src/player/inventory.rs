@@ -20,8 +20,8 @@ pub struct PlayerInventory {
     pub ring_count: u16,
     pub necklace_slot: Option<Voxel>,
     pub necklace_count: u16,
-    pub trinket_slot: Option<Voxel>,
-    pub trinket_count: u16,
+    pub gloves_slot: Option<Voxel>,
+    pub gloves_count: u16,
     pub helmet_slot: Option<Voxel>,
     pub chestplate_slot: Option<Voxel>,
     pub leggings_slot: Option<Voxel>,
@@ -42,8 +42,8 @@ impl Default for PlayerInventory {
             ring_count: 0,
             necklace_slot: None,
             necklace_count: 0,
-            trinket_slot: None,
-            trinket_count: 0,
+            gloves_slot: None,
+            gloves_count: 0,
             helmet_slot: None,
             chestplate_slot: None,
             leggings_slot: None,
@@ -81,7 +81,7 @@ impl PlayerInventory {
             self.chestplate_slot,
             self.leggings_slot,
             self.boots_slot,
-            self.trinket_slot,
+            self.gloves_slot,
         ]
         .into_iter()
         .flatten()

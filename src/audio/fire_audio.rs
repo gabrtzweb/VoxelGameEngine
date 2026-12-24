@@ -173,9 +173,9 @@ fn update_nearby_fire_audio(
     let mut best_strong: Option<(f32, FlameKind, Vec3)> = None;
     let mut best_small: Option<(f32, Vec3)> = None;
 
-    for dy in -3..=4 {
-        for dz in -6..=6 {
-            for dx in -6..=6 {
+    'scan: for dy in -3..=3 {
+        for dz in -5..=5 {
+            for dx in -5..=5 {
                 let bp = base + IVec3::new(dx, dy, dz);
                 let Some(v) = world.get_voxel(bp) else {
                     continue;
@@ -189,6 +189,9 @@ fn update_nearby_fire_audio(
                     FlameKind::Campfire | FlameKind::Fire => {
                         if best_strong.is_none_or(|(bd, _, _)| d2 < bd) {
                             best_strong = Some((d2, kind, center));
+                            if d2 <= 4.0 {
+                                break 'scan;
+                            }
                         }
                     }
                     FlameKind::Small => {

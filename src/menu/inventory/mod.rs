@@ -153,7 +153,7 @@ pub(super) struct InventoryEquipSlotTooltip {
 pub(super) enum AccessorySlotKind {
     Necklace,
     Ring,
-    Trinket,
+    Gloves,
 }
 
 impl AccessorySlotKind {
@@ -161,7 +161,7 @@ impl AccessorySlotKind {
         match self {
             Self::Necklace => v.is_necklace(),
             Self::Ring => v.is_ring(),
-            Self::Trinket => v.is_gloves(),
+            Self::Gloves => v.is_gloves(),
         }
     }
 }
