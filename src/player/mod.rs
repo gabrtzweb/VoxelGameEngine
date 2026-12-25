@@ -24,10 +24,11 @@ use bevy::{
 };
 
 pub use appearance::{
-    BeardStyle, BodyBuild, CharacterAppearance, CharacterGender, CharacterRoster, HairStyle,
-    MAX_SAVED_CHARACTERS, PlayerCharacterMaterial, SavedCharacter, SkinRamp, VoiceProfile,
-    skin_ramps_for_origin,
+    BeardStyle, BodyBuild, CharacterAppearance, CharacterFaceState, CharacterGender,
+    CharacterRoster, FacialExpression, HairStyle, MAX_SAVED_CHARACTERS, PlayerCharacterMaterial,
+    SavedCharacter, SkinRamp, VoiceProfile, skin_ramps_for_origin,
 };
+pub use model::PlayerPoseSnapshot;
 pub use controller::{InspectorInteraction, PlayerCamera, PlayerMotion, PlayerStance};
 
 pub use game_mode::{FreeCamState, GameMode};

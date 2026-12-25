@@ -37,6 +37,7 @@ pub fn update_player_model(
     ),
     menu_state: Option<Res<State<MenuState>>>,
     mut hand_anim: ResMut<PlayerHandAnimState>,
+    mut pose_snapshot: ResMut<PlayerPoseSnapshot>,
     player: Single<(&Transform, &PlayerMotion), With<Player>>,
     camera: Single<(&PlayerCamera, &Transform), (With<Camera3d>, Without<Player>)>,
     model_root: Single<
@@ -722,7 +723,22 @@ pub fn update_player_model(
                 }
             }
         }
+        match limb {
+            PlayerLimb::Torso => pose_snapshot.torso_rot = transform.rotation,
+            PlayerLimb::Head => pose_snapshot.head_rot = transform.rotation,
+            PlayerLimb::LeftArm => pose_snapshot.left_arm_rot = transform.rotation,
+            PlayerLimb::RightArm => pose_snapshot.right_arm_rot = transform.rotation,
+            PlayerLimb::LeftLeg | PlayerLimb::RightLeg => {}
+        }
     }
+    pose_snapshot.walk_speed_norm = (h_speed / 8.0).clamp(0.0, 1.0);
+    pose_snapshot.is_swimming = is_swimming;
+    pose_snapshot.is_crouching = motion.stance == PlayerStance::Crouching;
+    pose_snapshot.is_crawling = motion.stance == PlayerStance::Crawling;
+    pose_snapshot.is_flying = motion.flying;
+    pose_snapshot.swing_phase = swing_phase;
+    pose_snapshot.breathe = breathe;
+    pose_snapshot.left_handed = left_handed;
 }
 
 // ---------------------------------------------------------------------------

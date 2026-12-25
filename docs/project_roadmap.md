@@ -491,3 +491,16 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Expand the `Display World` with a dedicated Asset Library wing arranged in standardized labeled plots per feature family (e.g., Oak tree variants 1–6, boulders, bushes, giant mushrooms, coral formations, small structures).
 - [ ] **Live Schematic Round-Trip Export & Worldgen Binding**:
   - Save edits made inside each plot directly to compact schematic files (e.g., `assets/features/*.schem` or `.dfeat`) and feed those schematics directly into procedural world generation so the `Display World` becomes the single live source of truth for worldgen assets.
+
+---
+
+### Phase 5: Immersive Screen Visuals & Living 3D HUD Portrait (Completed)
+
+- [x] **Hybrid Pixel-Art Screen Effects (`src/environment/screen_visuals/`, `assets/textures/effects/screen/`, `assets/shaders/post_process.wesl`)**:
+  - Built a zero-allocation pooled 2D particle overlay (`52` multi-variant Nearest-filtered pixel-art sprites adapted from Enhanced Visuals with randomized cling/slide/rotation physics) paired with pixel-dithered post-process edge vignettes, concentric dive ripples, heat shimmer, and a **procedural wet-lens droplet/streak refraction shader** (`PostProcessSettings::wet_lens_strength`, `screen_fx_params`, `screen_fx_tint`).
+  - Covered rain lens streaks, sand/desert dust, snow/frost crystals (aligned to Glacier/cold temperatures in both modes), heat shimmer & campfire/molten embers, damage blood splatters + crimson pulse, and **distinct texture-matched profiles across all 11 liquids** (`ThinClear`, `Creamy`, `Viscous`, `Molten` — including mossy-green `LiquidOoze`).
+  - Added `assets/sounds/vitals/` (`heartbeat_in.ogg`, `heartbeat_out.ogg` wired to low-HP pulses; `ringing_short.ogg` reserved for future explosions), `Screen Effects` (`Off` / `Subtle` / `Full`) stepper under Camera Settings (`local_config.json`: `screen_effects`), responsive **water shoreline climb-out hop** (`src/player/movement.rs`), and **Survival environmental hazard damage** (lava, molten, magma, fire, campfire, acid, cacti in `src/player/hud/vitals.rs`).
+- [x] **Procedural Facial Expressions & Progressive Injuries (`src/player/appearance.rs`, `src/player/model/`)**:
+  - Added `CharacterFaceState` (`FacialExpression`: `Neutral`, `Blink`, `Pain`, `Attack`, `Underwater`, `Cold`, `Exhausted` + `injury_tier: 0..=3`) rendered directly into the `128×128` skin atlas (face + exposed forearms/hands) and synced live across both the 3D world model and the HUD portrait.
+- [x] **Living 3D Doom-Style HUD Portrait (`src/player/hud/`)**:
+  - Replaced the static portrait snapshot with a `~30 Hz` live 3D rig driven by `PlayerPoseSnapshot` (idle breathing/glances, walk bob, swim/attack arm swing, damage flinch & shake), reactive background/lighting (fluid tint, rain, frost, heat/campfire, damage crimson), and a clipped `14`-slot mini pixel-art particle overlay behind the gothic frame.

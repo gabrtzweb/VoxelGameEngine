@@ -15,8 +15,11 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
     mut commands: Commands,
     time: Res<Time>,
     game_mode: Res<GameMode>,
-    world_session: Option<Res<WorldSession>>,
-    menu_state: Option<Res<State<MenuState>>>,
+    (world_session, menu_state, world): (
+        Option<Res<WorldSession>>,
+        Option<Res<State<MenuState>>>,
+        Option<Res<crate::world::VoxelWorld>>,
+    ),
     selected_subrace: Option<Res<SelectedSubrace>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     world_spawn: Option<Res<WorldSpawnPoint>>,
@@ -199,6 +202,80 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         }
         vitals.was_grounded = motion.grounded;
 
+        // 3b. Environmental hazard damage (lava, molten, magma, fire, campfire, acid, cacti)
+        vitals.hazard_tick_timer = (vitals.hazard_tick_timer - dt).max(0.0);
+        if let Some(ref w) = world {
+            use crate::world::Voxel;
+            let body_h = motion.stance_height_for_scale(
+                subrace.rig_race().proportions().root_scale.y,
+            );
+            let half_w = super::super::PLAYER_WIDTH * 0.5 + 0.06;
+            let min_b = Vec3::new(
+                player_tf.translation.x - half_w,
+                player_tf.translation.y - 0.12,
+                player_tf.translation.z - half_w,
+            )
+            .floor()
+            .as_ivec3();
+            let max_b = Vec3::new(
+                player_tf.translation.x + half_w,
+                player_tf.translation.y + body_h - 0.05,
+                player_tf.translation.z + half_w,
+            )
+            .floor()
+            .as_ivec3();
+            let feet_y = (player_tf.translation.y - 0.12).floor() as i32;
+
+            let mut worst_hazard: Option<(f32, f32)> = None;
+            for by in min_b.y..=max_b.y {
+                for bz in min_b.z..=max_b.z {
+                    for bx in min_b.x..=max_b.x {
+                        let Some(v) = w.get_voxel(IVec3::new(bx, by, bz)) else {
+                            continue;
+                        };
+                        let candidate = match v {
+                            Voxel::LiquidLava | Voxel::LiquidCoreMagma | Voxel::LiquidMolten => {
+                                Some((14.0, 0.55))
+                            }
+                            Voxel::LiquidAcid => Some((8.0, 0.65)),
+                            Voxel::ElementFire
+                            | Voxel::ElementBlueFire
+                            | Voxel::ElementGreenFire
+                            | Voxel::ElementPurpleFire => Some((6.0, 0.65)),
+                            Voxel::Campfire if by >= feet_y + 1 || by == player_tf.translation.y.floor() as i32 => {
+                                Some((4.0, 0.75))
+                            }
+                            Voxel::Magma | Voxel::CobbledMagma
+                                if by == feet_y
+                                    && motion.grounded
+                                    && motion.stance != super::super::PlayerStance::Crouching =>
+                            {
+                                Some((5.0, 0.70))
+                            }
+                            Voxel::WildCactus
+                            | Voxel::VegeCactusBarrel
+                            | Voxel::VegeCactusPrickly => Some((4.0, 0.65)),
+                            _ => None,
+                        };
+                        if let Some((dmg, cd)) = candidate
+                            && worst_hazard.is_none_or(|(best_d, _)| dmg > best_d)
+                        {
+                            worst_hazard = Some((dmg, cd));
+                        }
+                    }
+                }
+            }
+
+            if let Some((dmg, cd)) = worst_hazard {
+                if vitals.hazard_tick_timer <= 0.0 {
+                    damage_this_frame += dmg;
+                    vitals.hazard_tick_timer = cd;
+                }
+            } else {
+                vitals.hazard_tick_timer = 0.0;
+            }
+        }
+
         if damage_this_frame > 0.0 {
             vitals.health = (vitals.health - damage_this_frame).max(0.0);
             if let Some(ref mut j) = journal {
@@ -299,10 +376,7 @@ pub(super) fn update_player_temperature(
                 | MenuState::Loading
         )
     });
-    if *game_mode != GameMode::Survival
-        || !world_session.as_ref().is_some_and(|s| s.is_active)
-        || is_paused
-    {
+    if !world_session.as_ref().is_some_and(|s| s.is_active) || is_paused {
         return;
     }
 
@@ -395,7 +469,7 @@ pub(super) fn update_player_temperature(
             target += near_heat;
         }
         vitals.near_campfire = found_campfire;
-        if found_campfire {
+        if found_campfire && *game_mode == GameMode::Survival {
             vitals.rested_timer = vitals.rested_timer.max(180.0);
         }
 
@@ -421,85 +495,171 @@ pub(super) fn update_player_temperature(
     }
 
     if let Some(target) = *cached_target_temp {
-        let blend = 1.0 - (-0.30 * dt).exp();
+        let blend = 1.0 - (-0.85 * dt).exp();
         vitals.temperature =
             (vitals.temperature + (target - vitals.temperature) * blend).clamp(0.0, 100.0);
     }
 }
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn sync_hud_portrait_3d(
+    time: Res<Time>,
     mut portrait: ResMut<PortraitPreviewState>,
-    selected_subrace: Option<Res<SelectedSubrace>>,
-    appearance: Option<Res<super::super::CharacterAppearance>>,
-    menu_state: Option<Res<State<MenuState>>>,
-    mut last_menu: Local<Option<MenuState>>,
-    mut initialized: Local<bool>,
-    mut cached_head: Local<
-        Option<(
-            super::super::CharacterRace,
-            super::super::HairStyle,
-            super::super::BeardStyle,
-        )>,
-    >,
-    mut cached_torso: Local<Option<(super::super::CharacterRace, super::super::CharacterGender)>>,
+    (
+        selected_subrace,
+        appearance,
+        face_state,
+        pose_snapshot,
+        screen_fx,
+        local_config,
+        world_session,
+        menu_state,
+    ): (
+        Option<Res<SelectedSubrace>>,
+        Option<Res<super::super::CharacterAppearance>>,
+        Option<Res<super::super::CharacterFaceState>>,
+        Option<Res<super::super::PlayerPoseSnapshot>>,
+        Option<Res<crate::environment::screen_visuals::ScreenVisualsState>>,
+        Option<Res<crate::core::LocalConfig>>,
+        Option<Res<WorldSession>>,
+        Option<Res<State<MenuState>>>,
+    ),
+    (mut last_menu, mut initialized, mut cached_head, mut cached_torso): (
+        Local<Option<MenuState>>,
+        Local<bool>,
+        Local<
+            Option<(
+                super::super::CharacterRace,
+                super::super::HairStyle,
+                super::super::BeardStyle,
+            )>,
+        >,
+        Local<Option<(super::super::CharacterRace, super::super::CharacterGender)>>,
+    ),
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut head_q: Query<&mut Mesh3d, (With<PortraitHeadMesh>, Without<PortraitTorsoMesh>)>,
-    mut torso_q: Query<&mut Mesh3d, (With<PortraitTorsoMesh>, Without<PortraitHeadMesh>)>,
-    mut cam_q: Query<&mut Camera, With<PortraitCamera>>,
+    (mut rig_q, mut head_q, mut torso_q, mut left_arm_q, mut right_arm_q): (
+        Query<
+            &mut Transform,
+            (
+                With<PortraitRigRoot>,
+                Without<PortraitHeadMesh>,
+                Without<PortraitTorsoMesh>,
+                Without<PortraitLeftArmMesh>,
+                Without<PortraitRightArmMesh>,
+            ),
+        >,
+        Query<
+            (&mut Mesh3d, &mut Transform),
+            (
+                With<PortraitHeadMesh>,
+                Without<PortraitTorsoMesh>,
+                Without<PortraitRigRoot>,
+                Without<PortraitLeftArmMesh>,
+                Without<PortraitRightArmMesh>,
+            ),
+        >,
+        Query<
+            (&mut Mesh3d, &mut Transform),
+            (
+                With<PortraitTorsoMesh>,
+                Without<PortraitHeadMesh>,
+                Without<PortraitRigRoot>,
+                Without<PortraitLeftArmMesh>,
+                Without<PortraitRightArmMesh>,
+            ),
+        >,
+        Query<
+            &mut Transform,
+            (
+                With<PortraitLeftArmMesh>,
+                Without<PortraitRightArmMesh>,
+                Without<PortraitHeadMesh>,
+                Without<PortraitTorsoMesh>,
+                Without<PortraitRigRoot>,
+            ),
+        >,
+        Query<
+            &mut Transform,
+            (
+                With<PortraitRightArmMesh>,
+                Without<PortraitLeftArmMesh>,
+                Without<PortraitHeadMesh>,
+                Without<PortraitTorsoMesh>,
+                Without<PortraitRigRoot>,
+            ),
+        >,
+    ),
+    (mut cam_q, mut key_light_q, mut rim_light_q, mut viewport_q): (
+        Query<&mut Camera, With<PortraitCamera>>,
+        Query<&mut DirectionalLight, With<PortraitKeyLight>>,
+        Query<&mut PointLight, With<PortraitRimLight>>,
+        Query<&mut Node, With<HudPortraitViewport>>,
+    ),
 ) {
+    let dt = time.delta_secs();
     let cur_menu = menu_state.as_ref().map(|s| *s.get());
+    let in_gameplay = world_session.as_ref().is_some_and(|s| s.is_active)
+        && cur_menu == Some(MenuState::None);
     let menu_returned = cur_menu == Some(MenuState::None) && *last_menu != Some(MenuState::None);
     *last_menu = cur_menu;
 
     let sub_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
     let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
+    let face_changed = face_state.as_ref().is_some_and(|f| f.is_changed());
 
-    if !*initialized || sub_changed || app_changed {
+    if !*initialized || sub_changed || app_changed || face_changed {
         *initialized = true;
         let subrace = selected_subrace.map_or(super::super::CharacterSubrace::default(), |s| s.0);
         let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
+        let face = face_state.map_or_else(super::super::CharacterFaceState::default, |f| *f);
         let rig_race = subrace.rig_race();
 
         if let Some(mut img) = images.get_mut(&portrait.skin_tex) {
-            img.data = Some(super::super::appearance::compose_character_skin_bytes(
-                &app, subrace,
-            ));
+            img.data = Some(
+                super::super::appearance::compose_character_skin_bytes_with_condition(
+                    &app, subrace, face,
+                ),
+            );
         }
 
-        let head_key = (rig_race, app.hair_style, app.beard_style);
-        if *cached_head != Some(head_key) {
-            *cached_head = Some(head_key);
-            let next_head = meshes.add(super::super::model::build_head_mesh(
-                rig_race,
-                app.hair_style,
-                app.beard_style,
-            ));
-            let mut old_handles = Vec::new();
-            for mut mesh3d in &mut head_q {
-                old_handles.push(mesh3d.0.id());
-                mesh3d.0 = next_head.clone();
-            }
-            for old_id in old_handles {
-                if old_id != next_head.id() {
-                    meshes.remove(old_id);
+        if sub_changed || app_changed || cached_head.is_none() {
+            let head_key = (rig_race, app.hair_style, app.beard_style);
+            if *cached_head != Some(head_key) {
+                *cached_head = Some(head_key);
+                let next_head = meshes.add(super::super::model::build_head_mesh(
+                    rig_race,
+                    app.hair_style,
+                    app.beard_style,
+                ));
+                let mut old_handles = Vec::new();
+                for (mut mesh3d, _) in &mut head_q {
+                    old_handles.push(mesh3d.0.id());
+                    mesh3d.0 = next_head.clone();
+                }
+                for old_id in old_handles {
+                    if old_id != next_head.id() {
+                        meshes.remove(old_id);
+                    }
                 }
             }
         }
 
-        let torso_key = (rig_race, app.gender);
-        if *cached_torso != Some(torso_key) {
-            *cached_torso = Some(torso_key);
-            let next_torso =
-                meshes.add(super::super::model::build_torso_mesh(rig_race, app.gender));
-            let mut old_handles = Vec::new();
-            for mut mesh3d in &mut torso_q {
-                old_handles.push(mesh3d.0.id());
-                mesh3d.0 = next_torso.clone();
-            }
-            for old_id in old_handles {
-                if old_id != next_torso.id() {
-                    meshes.remove(old_id);
+        if sub_changed || app_changed || cached_torso.is_none() {
+            let torso_key = (rig_race, app.gender);
+            if *cached_torso != Some(torso_key) {
+                *cached_torso = Some(torso_key);
+                let next_torso =
+                    meshes.add(super::super::model::build_torso_mesh(rig_race, app.gender));
+                let mut old_handles = Vec::new();
+                for (mut mesh3d, _) in &mut torso_q {
+                    old_handles.push(mesh3d.0.id());
+                    mesh3d.0 = next_torso.clone();
+                }
+                for old_id in old_handles {
+                    if old_id != next_torso.id() {
+                        meshes.remove(old_id);
+                    }
                 }
             }
         }
@@ -508,13 +668,379 @@ pub(super) fn sync_hud_portrait_3d(
         portrait.frames_remaining = portrait.frames_remaining.max(1);
     }
 
-    let active = portrait.frames_remaining > 0;
-    if active {
-        portrait.frames_remaining -= 1;
+    // Live Doom-style portrait pose animation & reactive environment lighting
+    let fx_mult = local_config
+        .as_ref()
+        .map_or(1.0, |c| c.screen_effects.multiplier());
+    let (damage_imp, rain_exp, snow_exp, frost, heat, in_fluid, coat_tint, near_fire) =
+        screen_fx.as_ref().map_or(
+            (0.0, 0.0, 0.0, 0.0, 0.0, None, [0.35, 0.65, 0.92], false),
+            |fx| {
+                (
+                    fx.recent_damage_impulse,
+                    fx.rain_exposure,
+                    fx.snow_exposure,
+                    fx.frost_strength,
+                    fx.heat_strength,
+                    fx.in_fluid,
+                    fx.fluid_coat_tint,
+                    fx.near_campfire,
+                )
+            },
+        );
+
+    if in_gameplay {
+        let pose = pose_snapshot.map_or_else(super::super::PlayerPoseSnapshot::default, |p| *p);
+        let t = time.elapsed_secs();
+
+        // Doom-style idle head glances when relatively calm
+        if pose.walk_speed_norm < 0.15 && pose.swing_phase <= 0.01 && damage_imp <= 0.05 {
+            portrait.glance_timer -= dt;
+            if portrait.glance_timer <= 0.0 {
+                if portrait.rng_state == 0 {
+                    portrait.rng_state = 0xA24B_AED4_963E_E407;
+                }
+                let r = crate::core::FastRng::step_f32(&mut portrait.rng_state);
+                portrait.glance_target_yaw = (r - 0.5) * 0.42;
+                portrait.glance_timer = 1.8 + crate::core::FastRng::step_f32(&mut portrait.rng_state) * 2.4;
+            }
+        } else {
+            portrait.glance_target_yaw = 0.0;
+        }
+        portrait.glance_yaw +=
+            (portrait.glance_target_yaw - portrait.glance_yaw) * (dt * 4.5).min(1.0);
+
+        let damage_flinch = damage_imp * (t * 36.0).sin().abs();
+        let walk_bob = (t * (8.5 + pose.walk_speed_norm * 5.0)).sin() * 0.018 * pose.walk_speed_norm;
+        let idle_breathe = (t * 2.2).sin() * 0.025;
+
+        for mut rig_tf in &mut rig_q {
+            rig_tf.rotation = Quat::from_rotation_y(0.42 + portrait.glance_yaw * 0.25)
+                * Quat::from_rotation_z((damage_imp * (t * 48.0).sin()) * 0.08);
+            rig_tf.translation.y = walk_bob + idle_breathe * 0.3;
+        }
+        for (_, mut torso_tf) in &mut torso_q {
+            let lean_x = (pose.walk_speed_norm * 0.14) + damage_flinch * 0.16;
+            torso_tf.rotation = Quat::from_rotation_x(lean_x + idle_breathe * 0.6);
+        }
+        for (_, mut head_tf) in &mut head_q {
+            let head_yaw = portrait.glance_yaw + if damage_imp > 0.05 {
+                (t * 42.0).sin() * 0.16 * damage_imp
+            } else {
+                0.0
+            };
+            let head_pitch = (-damage_flinch * 0.22)
+                + if pose.is_crouching { 0.12 } else { 0.0 }
+                + (t * 2.0).cos() * 0.02;
+            head_tf.rotation = Quat::from_euler(EulerRot::YXZ, head_yaw, head_pitch, 0.0);
+        }
+        for mut l_tf in &mut left_arm_q {
+            let target = if pose.is_swimming {
+                Quat::from_rotation_x(pose.left_arm_rot.to_euler(EulerRot::XYZ).0 * 0.55)
+                    * Quat::from_rotation_z(0.18)
+            } else {
+                Quat::from_rotation_x(pose.left_arm_rot.to_euler(EulerRot::XYZ).0 * 0.65)
+                    * Quat::from_rotation_z(0.06)
+            };
+            l_tf.rotation = l_tf.rotation.slerp(target, (dt * 12.0).min(1.0));
+        }
+        for mut r_tf in &mut right_arm_q {
+            let swing_boost = -pose.swing_phase * 0.95;
+            let base_x = pose.right_arm_rot.to_euler(EulerRot::XYZ).0 * 0.65;
+            let target =
+                Quat::from_rotation_x(base_x + swing_boost) * Quat::from_rotation_z(-0.06);
+            r_tf.rotation = r_tf.rotation.slerp(target, (dt * 14.0).min(1.0));
+        }
+
+        // Subtle portrait viewport damage shake
+        for mut vp_node in &mut viewport_q {
+            if damage_imp > 0.02 && fx_mult > 0.0 {
+                let shake_amp = 4.0 * damage_imp * fx_mult;
+                let sx = (t * 62.0).sin() * shake_amp;
+                let sy = (t * 53.0).cos() * shake_amp * 0.6;
+                vp_node.margin = UiRect {
+                    left: px(sx),
+                    top: px(sy),
+                    ..default()
+                };
+            } else if vp_node.margin != UiRect::default() {
+                vp_node.margin = UiRect::default();
+            }
+        }
     }
+
+    // Reactive portrait background & lighting
+    let mut bg = Vec3::new(0.05, 0.04, 0.07);
+    let mut key_rgb = Vec3::new(1.0, 0.95, 0.88);
+    let mut rim_rgb = Vec3::new(0.60, 0.75, 1.0);
+    if in_fluid.is_some() {
+        let ct = Vec3::from_array(coat_tint);
+        bg = bg.lerp(ct * 0.34, 0.82);
+        key_rgb = key_rgb.lerp(ct * 0.95 + Vec3::splat(0.18), 0.55);
+        rim_rgb = rim_rgb.lerp(ct, 0.70);
+    } else if rain_exp > 0.1 {
+        let k = rain_exp.clamp(0.0, 1.0) * 0.55;
+        bg = bg.lerp(Vec3::new(0.06, 0.08, 0.13), k);
+        key_rgb = key_rgb.lerp(Vec3::new(0.76, 0.84, 0.98), k * 0.75);
+    } else if snow_exp > 0.1 || frost > 0.25 {
+        let k = snow_exp.max(frost).clamp(0.0, 1.0) * 0.6;
+        bg = bg.lerp(Vec3::new(0.12, 0.16, 0.24), k);
+        rim_rgb = rim_rgb.lerp(Vec3::new(0.75, 0.92, 1.0), k);
+    }
+    if heat > 0.2 || near_fire {
+        let flicker = (time.elapsed_secs() * 9.0).sin() * 0.06;
+        let k = (heat * 0.65).max(if near_fire { 0.38 } else { 0.0 }) + flicker;
+        let k = k.clamp(0.0, 0.75);
+        bg = bg.lerp(Vec3::new(0.24, 0.09, 0.03), k * 0.55);
+        rim_rgb = rim_rgb.lerp(Vec3::new(1.0, 0.56, 0.18), k);
+    }
+    if damage_imp > 0.01 {
+        let k = (damage_imp * 0.85 * fx_mult.max(0.3)).clamp(0.0, 0.85);
+        bg = bg.lerp(Vec3::new(0.38, 0.03, 0.04), k);
+        key_rgb = key_rgb.lerp(Vec3::new(1.0, 0.42, 0.38), k * 0.65);
+    }
+
+    for mut kl in &mut key_light_q {
+        kl.color = Color::srgb(key_rgb.x, key_rgb.y, key_rgb.z);
+    }
+    for mut rl in &mut rim_light_q {
+        rl.color = Color::srgb(rim_rgb.x, rim_rgb.y, rim_rgb.z);
+    }
+
+    // Throttle live 3D portrait rendering to ~30 Hz during gameplay; pause in menus unless appearance changed
+    let force_frame = portrait.frames_remaining > 0;
+    let should_render = if force_frame {
+        portrait.frames_remaining -= 1;
+        true
+    } else if in_gameplay {
+        portrait.render_timer += dt;
+        if portrait.render_timer >= 1.0 / 30.0 {
+            portrait.render_timer = 0.0;
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
     for mut cam in &mut cam_q {
-        if cam.is_active != active {
-            cam.is_active = active;
+        cam.clear_color = bevy::camera::ClearColorConfig::Custom(Color::srgba(bg.x, bg.y, bg.z, 1.0));
+        if cam.is_active != should_render {
+            cam.is_active = should_render;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn update_portrait_overlay_particles(
+    time: Res<Time>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
+    world_session: Option<Res<WorldSession>>,
+    menu_state: Option<Res<State<MenuState>>>,
+    textures: Option<Res<crate::environment::screen_visuals::ScreenEffectTextures>>,
+    mut screen_fx: Option<ResMut<crate::environment::screen_visuals::ScreenVisualsState>>,
+    mut pool_q: Query<(&mut PortraitOverlayParticle, &mut Node, &mut ImageNode, &mut Visibility)>,
+    mut rng_state: Local<u64>,
+    mut spawn_accum: Local<f32>,
+) {
+    let dt = time.delta_secs().clamp(0.0, 0.1);
+    let in_gameplay = world_session.as_ref().is_some_and(|s| s.is_active)
+        && menu_state
+            .as_ref()
+            .is_none_or(|s| *s.get() == MenuState::None);
+    let fx_mult = local_config
+        .as_ref()
+        .map_or(1.0, |c| c.screen_effects.multiplier());
+
+    if !in_gameplay || fx_mult <= 0.0 || dt <= 0.0 {
+        for (mut slot, _, _, mut vis) in &mut pool_q {
+            if slot.active || *vis != Visibility::Hidden {
+                slot.active = false;
+                *vis = Visibility::Hidden;
+            }
+        }
+        return;
+    }
+
+    let (Some(textures), Some(ref mut fx)) = (textures, screen_fx.as_mut()) else {
+        return;
+    };
+    if *rng_state == 0 {
+        *rng_state = 0x517C_C1B7_2722_0A95;
+    }
+    let next = |rng: &mut u64| crate::core::FastRng::step_f32(rng);
+
+    use crate::environment::screen_visuals::ScreenParticleKind;
+    let mut queue: Vec<(ScreenParticleKind, Vec2, Vec2, f32, f32, f32, [f32; 3])> = Vec::new();
+
+    if fx.portrait_damage_burst > 0 {
+        let count = fx.portrait_damage_burst.min(4);
+        fx.portrait_damage_burst = 0;
+        for _ in 0..count {
+            queue.push((
+                ScreenParticleKind::Splatter,
+                Vec2::new(
+                    0.06 + next(&mut rng_state) * 0.68,
+                    0.06 + next(&mut rng_state) * 0.60,
+                ),
+                Vec2::new(0.0, 0.07 + next(&mut rng_state) * 0.08),
+                0.85 + next(&mut rng_state) * 0.55,
+                32.0 + next(&mut rng_state) * 24.0,
+                0.78,
+                [0.68, 0.05, 0.06],
+            ));
+        }
+    }
+
+    if fx.portrait_splash_burst > 0 {
+        let count = fx.portrait_splash_burst.min(4);
+        fx.portrait_splash_burst = 0;
+        let kind = if fx.portrait_splash_viscous {
+            ScreenParticleKind::Splatter
+        } else {
+            ScreenParticleKind::WaterSplash
+        };
+        for _ in 0..count {
+            queue.push((
+                kind,
+                Vec2::new(
+                    0.06 + next(&mut rng_state) * 0.70,
+                    0.10 + next(&mut rng_state) * 0.62,
+                ),
+                Vec2::new((next(&mut rng_state) - 0.5) * 0.08, 0.14),
+                0.75 + next(&mut rng_state) * 0.45,
+                28.0 + next(&mut rng_state) * 20.0,
+                0.68,
+                fx.portrait_splash_tint,
+            ));
+        }
+    }
+
+    *spawn_accum += dt * (2.2 + fx_mult * 2.2);
+    if *spawn_accum >= 1.0 {
+        *spawn_accum -= 1.0;
+        if fx.in_fluid.is_some() {
+            let is_molten = fx.in_fluid.is_some_and(|f| {
+                matches!(
+                    f,
+                    crate::world::Voxel::LiquidLava
+                        | crate::world::Voxel::LiquidCoreMagma
+                        | crate::world::Voxel::LiquidMolten
+                )
+            });
+            queue.push((
+                if is_molten {
+                    ScreenParticleKind::Fire
+                } else {
+                    ScreenParticleKind::WaterSplash
+                },
+                Vec2::new(
+                    0.08 + next(&mut rng_state) * 0.74,
+                    0.74 + next(&mut rng_state) * 0.20,
+                ),
+                Vec2::new((next(&mut rng_state) - 0.5) * 0.06, -0.35),
+                1.0 + next(&mut rng_state) * 0.6,
+                if is_molten { 18.0 } else { 22.0 },
+                if is_molten { 0.68 } else { 0.34 },
+                if is_molten {
+                    [1.0, 0.68, 0.28]
+                } else {
+                    fx.fluid_coat_tint
+                },
+            ));
+        } else if fx.wet_timer > 0.0 {
+            queue.push((
+                ScreenParticleKind::Drop,
+                Vec2::new(
+                    0.06 + next(&mut rng_state) * 0.80,
+                    next(&mut rng_state) * 0.25,
+                ),
+                Vec2::new(0.0, 0.44),
+                0.95,
+                16.0,
+                0.56,
+                fx.fluid_coat_tint,
+            ));
+        } else if fx.rain_exposure > 0.15 {
+            queue.push((
+                ScreenParticleKind::Drop,
+                Vec2::new(0.05 + next(&mut rng_state) * 0.84, 0.0),
+                Vec2::new(0.0, 0.72),
+                0.80,
+                14.0,
+                0.52,
+                [0.78, 0.90, 1.0],
+            ));
+        } else if fx.sand_exposure > 0.2 {
+            queue.push((
+                ScreenParticleKind::Sand,
+                Vec2::new(0.0, 0.12 + next(&mut rng_state) * 0.74),
+                Vec2::new(0.75, 0.06),
+                0.85,
+                26.0,
+                0.54,
+                [0.88, 0.76, 0.52],
+            ));
+        } else if fx.snow_exposure > 0.15 || fx.frost_strength > 0.35 {
+            queue.push((
+                ScreenParticleKind::Snow,
+                Vec2::new(0.06 + next(&mut rng_state) * 0.80, 0.0),
+                Vec2::new((next(&mut rng_state) - 0.5) * 0.16, 0.30),
+                1.35,
+                22.0,
+                0.62,
+                [0.88, 0.95, 1.0],
+            ));
+        } else if fx.heat_strength > 0.30 || fx.near_campfire {
+            queue.push((
+                ScreenParticleKind::Fire,
+                Vec2::new(0.10 + next(&mut rng_state) * 0.75, 0.82),
+                Vec2::new((next(&mut rng_state) - 0.5) * 0.10, -0.42),
+                0.95,
+                16.0,
+                0.68,
+                [1.0, 0.68, 0.28],
+            ));
+        }
+    }
+
+    let mut q_iter = queue.into_iter();
+    for (mut slot, mut node, mut img, mut vis) in &mut pool_q {
+        if slot.active {
+            slot.age += dt;
+            if slot.age >= slot.lifetime || slot.uv.y > 1.15 || slot.uv.y < -0.20 || slot.uv.x > 1.15 {
+                slot.active = false;
+                if *vis != Visibility::Hidden {
+                    *vis = Visibility::Hidden;
+                }
+                continue;
+            }
+            let delta = slot.vel * dt;
+            slot.uv += delta;
+            let t = (slot.age / slot.lifetime).clamp(0.0, 1.0);
+            let alpha = slot.base_alpha * (1.0 - t * t) * fx_mult;
+            node.left = percent(slot.uv.x * 100.0);
+            node.top = percent(slot.uv.y * 100.0);
+            img.color = Color::srgba(slot.tint[0], slot.tint[1], slot.tint[2], alpha.clamp(0.0, 1.0));
+        } else if let Some((kind, uv, vel, life, size_px, alpha, tint)) = q_iter.next() {
+            let rv = next(&mut rng_state);
+            slot.active = true;
+            slot.uv = uv;
+            slot.vel = vel;
+            slot.age = 0.0;
+            slot.lifetime = life;
+            slot.base_alpha = alpha;
+            slot.tint = tint;
+            img.image = textures.pick_variant(kind, rv);
+            img.color = Color::srgba(tint[0], tint[1], tint[2], alpha * fx_mult);
+            node.left = percent(uv.x * 100.0);
+            node.top = percent(uv.y * 100.0);
+            node.width = px(size_px);
+            node.height = px(size_px);
+            if *vis != Visibility::Visible {
+                *vis = Visibility::Visible;
+            }
         }
     }
 }

@@ -230,6 +230,7 @@ pub fn sync_player_race_materials(
     selected_race: Option<Res<SelectedRace>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<super::super::CharacterAppearance>>,
+    face_state: Option<Res<super::super::CharacterFaceState>>,
     char_mat: Option<Res<super::super::PlayerCharacterMaterial>>,
     mut cached_head: Local<
         Option<(
@@ -248,23 +249,33 @@ pub fn sync_player_race_materials(
     let race_changed = selected_race.as_ref().is_some_and(|r| r.is_changed());
     let subrace_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
     let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
-    if !race_changed && !subrace_changed && !app_changed {
+    let face_changed = face_state.as_ref().is_some_and(|f| f.is_changed());
+    if !race_changed && !subrace_changed && !app_changed && !face_changed {
         return;
     }
 
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
     let rig_race = selected_race.map_or_else(|| subrace.rig_race(), |r| r.0);
     let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
+    let face = face_state.map_or_else(super::super::CharacterFaceState::default, |f| *f);
 
     if let Some(cm) = char_mat {
         if let Some(mut img) = images.get_mut(&cm.image) {
-            img.data = Some(super::super::appearance::compose_character_skin_bytes(
-                &app, subrace,
-            ));
+            img.data = Some(
+                super::super::appearance::compose_character_skin_bytes_with_condition(
+                    &app, subrace, face,
+                ),
+            );
         }
-        if let Some(mut mat) = materials.get_mut(&cm.material) {
+        if (race_changed || subrace_changed || app_changed)
+            && let Some(mut mat) = materials.get_mut(&cm.material)
+        {
             mat.perceptual_roughness = app.active_skin_ramp(subrace).perceptual_roughness;
         }
+    }
+
+    if !race_changed && !subrace_changed && !app_changed {
+        return;
     }
 
     let head_key = (rig_race, app.hair_style, app.beard_style);

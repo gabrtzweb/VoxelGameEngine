@@ -78,6 +78,7 @@ pub(super) fn spawn_survival_hud_and_toast(
         portrait_layer.clone(),
     ));
     commands.spawn((
+        PortraitKeyLight,
         DirectionalLight {
             color: Color::srgb(1.0, 0.95, 0.88),
             illuminance: 14_500.0,
@@ -88,6 +89,7 @@ pub(super) fn spawn_survival_hud_and_toast(
         portrait_layer.clone(),
     ));
     commands.spawn((
+        PortraitRimLight,
         PointLight {
             color: Color::srgb(0.60, 0.75, 1.0),
             intensity: 34_000.0,
@@ -98,53 +100,72 @@ pub(super) fn spawn_survival_hud_and_toast(
         Transform::from_xyz(-3.0, 2.5, -2.0),
         portrait_layer.clone(),
     ));
-    commands
+    let rig_root = commands
         .spawn((
+            PortraitRigRoot,
             Transform::from_rotation(Quat::from_rotation_y(0.45)),
             Visibility::Visible,
             portrait_layer.clone(),
         ))
-        .with_children(|rig| {
-            rig.spawn((
-                PortraitHeadMesh,
-                Mesh3d(meshes.add(super::super::model::build_head_mesh(
-                    subrace.rig_race(),
-                    app.hair_style,
-                    app.beard_style,
-                ))),
-                MeshMaterial3d(portrait_mat.clone()),
-                Transform::from_translation(Vec3::new(0.0, 12.0 * px_scale, 0.0)),
-                portrait_layer.clone(),
-            ));
-            rig.spawn((
-                PortraitTorsoMesh,
-                Mesh3d(meshes.add(super::super::model::build_torso_mesh(
-                    subrace.rig_race(),
-                    app.gender,
-                ))),
-                MeshMaterial3d(portrait_mat.clone()),
-                Transform::from_translation(Vec3::ZERO),
-                portrait_layer.clone(),
-            ));
-            rig.spawn((
-                Mesh3d(meshes.add(super::super::model::build_left_arm_mesh())),
-                MeshMaterial3d(portrait_mat.clone()),
-                Transform::from_translation(Vec3::new(6.0 * px_scale, 12.0 * px_scale, 0.0))
-                    .with_rotation(Quat::from_rotation_z(0.06)),
-                portrait_layer.clone(),
-            ));
-            rig.spawn((
-                Mesh3d(meshes.add(super::super::model::build_right_arm_mesh())),
-                MeshMaterial3d(portrait_mat),
-                Transform::from_translation(Vec3::new(-6.0 * px_scale, 12.0 * px_scale, 0.0))
-                    .with_rotation(Quat::from_rotation_z(-0.06)),
-                portrait_layer,
-            ));
-        });
+        .id();
+    let p_torso = commands
+        .spawn((
+            PortraitTorsoMesh,
+            Mesh3d(meshes.add(super::super::model::build_torso_mesh(
+                subrace.rig_race(),
+                app.gender,
+            ))),
+            MeshMaterial3d(portrait_mat.clone()),
+            Transform::from_translation(Vec3::ZERO),
+            portrait_layer.clone(),
+        ))
+        .id();
+    let p_head = commands
+        .spawn((
+            PortraitHeadMesh,
+            Mesh3d(meshes.add(super::super::model::build_head_mesh(
+                subrace.rig_race(),
+                app.hair_style,
+                app.beard_style,
+            ))),
+            MeshMaterial3d(portrait_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, 12.0 * px_scale, 0.0)),
+            portrait_layer.clone(),
+        ))
+        .id();
+    let p_left_arm = commands
+        .spawn((
+            PortraitLeftArmMesh,
+            Mesh3d(meshes.add(super::super::model::build_left_arm_mesh())),
+            MeshMaterial3d(portrait_mat.clone()),
+            Transform::from_translation(Vec3::new(6.0 * px_scale, 12.0 * px_scale, 0.0))
+                .with_rotation(Quat::from_rotation_z(0.06)),
+            portrait_layer.clone(),
+        ))
+        .id();
+    let p_right_arm = commands
+        .spawn((
+            PortraitRightArmMesh,
+            Mesh3d(meshes.add(super::super::model::build_right_arm_mesh())),
+            MeshMaterial3d(portrait_mat),
+            Transform::from_translation(Vec3::new(-6.0 * px_scale, 12.0 * px_scale, 0.0))
+                .with_rotation(Quat::from_rotation_z(-0.06)),
+            portrait_layer,
+        ))
+        .id();
+    commands
+        .entity(p_torso)
+        .add_children(&[p_head, p_left_arm, p_right_arm]);
+    commands.entity(rig_root).add_child(p_torso);
 
     commands.insert_resource(PortraitPreviewState {
         skin_tex: portrait_skin_handle,
         frames_remaining: 4,
+        render_timer: 0.0,
+        glance_timer: 2.2,
+        glance_target_yaw: 0.0,
+        glance_yaw: 0.0,
+        rng_state: 0xA24B_AED4_963E_E407,
     });
 
     let font_handle = app_font.as_ref().map(|f| f.source());
@@ -267,6 +288,42 @@ pub(super) fn spawn_survival_hud_and_toast(
                     },
                     ZIndex(1),
                 ));
+                // Clipped mini pixel-art overlay pool rendered inside the portrait glass, behind the Gothic frame
+                portrait
+                    .spawn((
+                        Pickable::IGNORE,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: percent(9.46),
+                            top: percent(9.46),
+                            width: percent(81.08),
+                            height: percent(81.08),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        ZIndex(3),
+                    ))
+                    .with_children(|overlay| {
+                        for _ in 0..14 {
+                            overlay.spawn((
+                                PortraitOverlayParticle::default(),
+                                Pickable::IGNORE,
+                                ImageNode {
+                                    color: Color::srgba(1.0, 1.0, 1.0, 0.0),
+                                    ..default()
+                                },
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: percent(0.0),
+                                    top: percent(0.0),
+                                    width: px(16.0),
+                                    height: px(16.0),
+                                    ..default()
+                                },
+                                Visibility::Hidden,
+                            ));
+                        }
+                    });
                 portrait.spawn((
                     Pickable::IGNORE,
                     ImageNode::new(portrait_frame_tex),

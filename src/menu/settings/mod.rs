@@ -90,6 +90,8 @@ pub(super) enum SettingsAction {
     ToggleFog,
     ToggleAtmosphericFog,
     ToggleViewBobbing,
+    DecScreenEffects,
+    IncScreenEffects,
     ToggleProceduralGrass,
     DecGrassDensity,
     IncGrassDensity,
@@ -292,6 +294,9 @@ pub(super) struct AtmosphericFogLabel;
 
 #[derive(Component)]
 pub(super) struct ViewBobbingLabel;
+
+#[derive(Component)]
+pub(super) struct ScreenEffectsLabel;
 
 #[derive(Component)]
 pub(super) struct VsyncLabel;

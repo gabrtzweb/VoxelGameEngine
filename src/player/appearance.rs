@@ -722,10 +722,40 @@ pub fn compose_character_skin_image(
     img
 }
 
+/// Real-time facial expression rendered directly into the 16x16 face region of the character skin atlas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FacialExpression {
+    #[default]
+    Neutral,
+    Blink,
+    Pain,
+    Attack,
+    Underwater,
+    Cold,
+    Exhausted,
+}
+
+/// Dynamic condition shared between the 3D world model and the 3D HUD portrait.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CharacterFaceState {
+    pub expression: FacialExpression,
+    /// `0` = clean (75–100% HP), `1` = light scuff (50–74%), `2` = bruised/cut (25–49%), `3` = battered (<25%).
+    pub injury_tier: u8,
+}
+
 /// Fills a `128x128x4` RGBA8 byte buffer with shaded skin, 16x16 expressive face, hair cap, and starter outfit.
 pub fn compose_character_skin_bytes(
     appearance: &CharacterAppearance,
     origin: CharacterSubrace,
+) -> Vec<u8> {
+    compose_character_skin_bytes_with_condition(appearance, origin, CharacterFaceState::default())
+}
+
+/// Fills a `128x128x4` RGBA8 byte buffer with dynamic facial expression and progressive injury overlays.
+pub fn compose_character_skin_bytes_with_condition(
+    appearance: &CharacterAppearance,
+    origin: CharacterSubrace,
+    face: CharacterFaceState,
 ) -> Vec<u8> {
     let w = SKIN_ATLAS_SIZE as usize;
     let mut buf = vec![0u8; w * w * 4];
@@ -1073,6 +1103,183 @@ pub fn compose_character_skin_bytes(
     // 5. EXTRAS SWATCHES (0..16, 96..112 = Shaded Skin for Elf Ears/Nose; 16..32, 96..112 = Shaded Hair/Beard)
     fill_skin_rect(&mut buf, 0, 96, 16, 16, 91);
     paint_hair_rect(&mut buf, 16, 96, 16, 16, 92);
+
+    // 6. DYNAMIC FACIAL EXPRESSION OVERLAY (16x16 face at fx=16, fy=16)
+    let clear_eye_box = |buf: &mut [u8], ex: usize| {
+        for ly in 4..11 {
+            for lx in (ex.saturating_sub(1))..(ex + 5).min(16) {
+                let n = smooth_noise(lx as f32 * 0.42, ly as f32 * 0.42, 14);
+                let v_grad = 1.0 - (ly as f32 / 16.0) * 0.18;
+                let t = (0.48 + (n - 0.5) * 0.34 + (v_grad - 0.91)).clamp(0.08, 0.96);
+                set_px(buf, fx + lx, fy + ly, skin.sample(t));
+            }
+        }
+    };
+    let clear_mouth_box = |buf: &mut [u8]| {
+        for ly in 12..15 {
+            for lx in 5..11 {
+                let n = smooth_noise(lx as f32 * 0.42, ly as f32 * 0.42, 14);
+                let v_grad = 1.0 - (ly as f32 / 16.0) * 0.18;
+                let t = (0.48 + (n - 0.5) * 0.34 + (v_grad - 0.91)).clamp(0.08, 0.96);
+                set_px(buf, fx + lx, fy + ly, skin.sample(t));
+            }
+        }
+    };
+
+    match face.expression {
+        FacialExpression::Neutral => {}
+        FacialExpression::Blink => {
+            clear_eye_box(&mut buf, 2);
+            clear_eye_box(&mut buf, 10);
+            for lx in [2, 3, 4, 5, 10, 11, 12, 13] {
+                set_px(&mut buf, fx + lx, fy + 5, brow_rgb);
+                set_px(&mut buf, fx + lx, fy + 8, lid_sh);
+                set_px(&mut buf, fx + lx, fy + 9, skin.sample(0.32));
+            }
+        }
+        FacialExpression::Pain => {
+            clear_eye_box(&mut buf, 2);
+            clear_eye_box(&mut buf, 10);
+            clear_mouth_box(&mut buf);
+            // Furrowed angled brows
+            for (dx, y_off) in [(0, 0), (1, 1), (2, 1), (3, 2)] {
+                set_px(&mut buf, fx + 2 + dx, fy + 4 + y_off, brow_rgb);
+                set_px(&mut buf, fx + 13 - dx, fy + 4 + y_off, brow_rgb);
+            }
+            // Wincing squinted eyes ("> <" pixel style)
+            for &(ex, is_left) in &[(2usize, true), (10usize, false)] {
+                set_px(&mut buf, fx + ex + 1, fy + 8, lid_sh);
+                set_px(&mut buf, fx + ex + 2, fy + 8, lid_sh);
+                if is_left {
+                    set_px(&mut buf, fx + ex, fy + 7, darken(brow_rgb, 0.7));
+                    set_px(&mut buf, fx + ex + 3, fy + 8, darken(brow_rgb, 0.7));
+                    set_px(&mut buf, fx + ex, fy + 9, darken(brow_rgb, 0.7));
+                } else {
+                    set_px(&mut buf, fx + ex + 3, fy + 7, darken(brow_rgb, 0.7));
+                    set_px(&mut buf, fx + ex, fy + 8, darken(brow_rgb, 0.7));
+                    set_px(&mut buf, fx + ex + 3, fy + 9, darken(brow_rgb, 0.7));
+                }
+            }
+            // Open grimacing mouth
+            let dark_mouth = [68, 22, 24];
+            let teeth = [232, 226, 214];
+            for lx in 6..10 {
+                set_px(&mut buf, fx + lx, fy + 12, dark_mouth);
+                set_px(&mut buf, fx + lx, fy + 14, dark_mouth);
+            }
+            set_px(&mut buf, fx + 6, fy + 13, teeth);
+            set_px(&mut buf, fx + 7, fy + 13, dark_mouth);
+            set_px(&mut buf, fx + 8, fy + 13, dark_mouth);
+            set_px(&mut buf, fx + 9, fy + 13, teeth);
+        }
+        FacialExpression::Attack => {
+            // Lowered focused brows
+            for (dx, y_off) in [(0, 0), (1, 0), (2, 1), (3, 1)] {
+                set_px(&mut buf, fx + 2 + dx, fy + 5 + y_off, brow_rgb);
+                set_px(&mut buf, fx + 13 - dx, fy + 5 + y_off, brow_rgb);
+            }
+            // Determined clenched mouth
+            clear_mouth_box(&mut buf);
+            for lx in 6..10 {
+                set_px(&mut buf, fx + lx, fy + 13, darken(mouth_rgb, 0.65));
+            }
+            set_px(&mut buf, fx + 7, fy + 12, lerp_rgb(skin.mid, mouth_rgb, 0.5));
+            set_px(&mut buf, fx + 8, fy + 12, lerp_rgb(skin.mid, mouth_rgb, 0.5));
+        }
+        FacialExpression::Underwater => {
+            // Puffed cheeks & tight shut mouth holding breath
+            clear_mouth_box(&mut buf);
+            let puff = lerp_rgb(skin.mid, [238, 178, 170], 0.28);
+            for lx in [2, 3, 4, 11, 12, 13] {
+                set_px(&mut buf, fx + lx, fy + 11, puff);
+                set_px(&mut buf, fx + lx, fy + 12, puff);
+            }
+            set_px(&mut buf, fx + 7, fy + 13, darken(mouth_rgb, 0.72));
+            set_px(&mut buf, fx + 8, fy + 13, darken(mouth_rgb, 0.72));
+            set_px(&mut buf, fx + 6, fy + 12, lid_sh);
+            set_px(&mut buf, fx + 9, fy + 12, lid_sh);
+        }
+        FacialExpression::Cold => {
+            let frost_skin = lerp_rgb(skin.mid, [158, 198, 232], 0.36);
+            let frost_nose = lerp_rgb(skin.mid, [214, 146, 158], 0.48);
+            for lx in [2, 3, 4, 11, 12, 13] {
+                set_px(&mut buf, fx + lx, fy + 10, frost_skin);
+                set_px(&mut buf, fx + lx, fy + 11, lerp_rgb(skin.mid, frost_skin, 0.6));
+            }
+            set_px(&mut buf, fx + 7, fy + 10, frost_nose);
+            set_px(&mut buf, fx + 8, fy + 10, frost_nose);
+            // Slightly worried raised inner brows
+            for (dx, y_off) in [(0, 1), (1, 0), (2, 0), (3, 0)] {
+                set_px(&mut buf, fx + 2 + dx, fy + 4 + y_off, brow_rgb);
+                set_px(&mut buf, fx + 13 - dx, fy + 4 + y_off, brow_rgb);
+            }
+        }
+        FacialExpression::Exhausted => {
+            // Heavy half-closed eyelids + weary frown
+            for &(ex, _) in &[(2usize, true), (10usize, false)] {
+                for dx in 0..4 {
+                    set_px(&mut buf, fx + ex + dx, fy + 7, lid_sh);
+                }
+                set_px(&mut buf, fx + ex + 1, fy + 10, lerp_rgb(skin.mid, [104, 72, 92], 0.35));
+                set_px(&mut buf, fx + ex + 2, fy + 10, lerp_rgb(skin.mid, [104, 72, 92], 0.35));
+            }
+            clear_mouth_box(&mut buf);
+            set_px(&mut buf, fx + 6, fy + 14, mouth_rgb);
+            set_px(&mut buf, fx + 7, fy + 13, mouth_rgb);
+            set_px(&mut buf, fx + 8, fy + 13, mouth_rgb);
+            set_px(&mut buf, fx + 9, fy + 14, mouth_rgb);
+        }
+    }
+
+    // 7. PROGRESSIVE INJURIES (synced on face AND exposed forearms/hands!)
+    let bruise_soft = lerp_rgb(skin.mid, [118, 66, 108], 0.45);
+    let bruise_deep = lerp_rgb(skin.mid, [84, 38, 76], 0.68);
+    let scratch_rgb = [148, 42, 46];
+    let blood_dark = [112, 18, 22];
+    let blood_bright = [176, 34, 38];
+
+    if face.injury_tier >= 1 {
+        // Tier 1 (50-74% HP): cheek scratch + light forearm scuff
+        set_px(&mut buf, fx + 12, fy + 10, scratch_rgb);
+        set_px(&mut buf, fx + 13, fy + 11, scratch_rgb);
+        set_px(&mut buf, 80 + 2, 32 + 24, scratch_rgb);
+        set_px(&mut buf, 80 + 3, 32 + 25, bruise_soft);
+    }
+    if face.injury_tier >= 2 {
+        // Tier 2 (25-49% HP): under-eye bruise, forehead cut, scraped knuckles
+        set_px(&mut buf, fx + 2, fy + 10, bruise_soft);
+        set_px(&mut buf, fx + 3, fy + 10, bruise_deep);
+        set_px(&mut buf, fx + 4, fy + 10, bruise_soft);
+        set_px(&mut buf, fx + 3, fy + 11, bruise_soft);
+        set_px(&mut buf, fx + 5, fy + 3, blood_bright);
+        set_px(&mut buf, fx + 5, fy + 4, scratch_rgb);
+        set_px(&mut buf, fx + 6, fy + 4, blood_dark);
+        for &(ax, ay) in &[(80usize, 32usize), (64usize, 96usize)] {
+            for lx in [1, 3, 5] {
+                set_px(&mut buf, ax + lx, ay + 29, scratch_rgb);
+                set_px(&mut buf, ax + 8 + lx, ay + 28, bruise_soft);
+            }
+        }
+    }
+    if face.injury_tier >= 3 {
+        // Tier 3 (<25% HP): deep bruising, split lip, dried blood streak on jaw, battered forearms
+        set_px(&mut buf, fx + 11, fy + 10, bruise_deep);
+        set_px(&mut buf, fx + 12, fy + 10, bruise_deep);
+        set_px(&mut buf, fx + 12, fy + 11, blood_bright);
+        set_px(&mut buf, fx + 12, fy + 12, blood_dark);
+        set_px(&mut buf, fx + 12, fy + 13, blood_dark);
+        set_px(&mut buf, fx + 7, fy + 14, blood_bright);
+        set_px(&mut buf, fx + 8, fy + 14, blood_dark);
+        set_px(&mut buf, fx + 4, fy + 3, blood_dark);
+        set_px(&mut buf, fx + 4, fy + 4, blood_bright);
+        for &(ax, ay) in &[(80usize, 32usize), (64usize, 96usize)] {
+            for side in 0..4 {
+                set_px(&mut buf, ax + side * 8 + 2, ay + 25, blood_dark);
+                set_px(&mut buf, ax + side * 8 + 3, ay + 26, blood_bright);
+                set_px(&mut buf, ax + side * 8 + 5, ay + 27, bruise_deep);
+            }
+        }
+    }
 
     buf
 }

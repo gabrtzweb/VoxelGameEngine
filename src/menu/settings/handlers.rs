@@ -310,6 +310,12 @@ pub(super) fn handle_settings_buttons(
                 SettingsAction::ToggleViewBobbing => {
                     local_config.view_bobbing = !local_config.view_bobbing;
                 }
+                SettingsAction::DecScreenEffects => {
+                    local_config.screen_effects = local_config.screen_effects.prev();
+                }
+                SettingsAction::IncScreenEffects => {
+                    local_config.screen_effects = local_config.screen_effects.next();
+                }
                 SettingsAction::ToggleProceduralGrass => {
                     local_config.grass_enabled = !local_config.grass_enabled;
                     if let Some(ref mut reg) = texture_registry {
@@ -1184,6 +1190,7 @@ pub(super) fn update_extended_settings_labels(
                 Option<&HighContrastCrosshairLabel>,
                 Option<&DynamicCrosshairLabel>,
                 Option<&MainHandLabel>,
+                Option<&ScreenEffectsLabel>,
             ),
         ),
         Or<(
@@ -1201,6 +1208,7 @@ pub(super) fn update_extended_settings_labels(
             With<HighContrastCrosshairLabel>,
             With<DynamicCrosshairLabel>,
             With<MainHandLabel>,
+            With<ScreenEffectsLabel>,
         )>,
     >,
 ) {
@@ -1244,10 +1252,13 @@ pub(super) fn update_extended_settings_labels(
             crosshair,
             dyn_crosshair,
             main_hand,
+            screen_effects,
         ),
     ) in &mut labels_q
     {
-        if mouse_lock.is_some() {
+        if screen_effects.is_some() {
+            text.0 = loc.t(local_config.screen_effects.loc_key()).to_string();
+        } else if mouse_lock.is_some() {
             text.0 = format!(
                 "{}: {}",
                 loc.t("menu.settings.mouse_lock_borderless"),

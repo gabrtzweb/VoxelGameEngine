@@ -780,6 +780,54 @@ pub struct LocalConfig {
     /// Screenshot capture mode (`Clean` hides gameplay HUD; `Full` includes HUD).
     #[serde(default)]
     pub screenshot_mode: ScreenshotMode,
+
+    /// Intensity of pixel-art screen & portrait camera effects (`Off`, `Subtle`, `Full`).
+    #[serde(default)]
+    pub screen_effects: ScreenEffectsIntensity,
+}
+
+/// Intensity of environmental & damage camera overlays / pixel-art screen particles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScreenEffectsIntensity {
+    Off,
+    Subtle,
+    #[default]
+    Full,
+}
+
+impl ScreenEffectsIntensity {
+    pub fn multiplier(self) -> f32 {
+        match self {
+            Self::Off => 0.0,
+            Self::Subtle => 0.48,
+            Self::Full => 1.0,
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Subtle,
+            Self::Subtle => Self::Full,
+            Self::Full => Self::Off,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Off => Self::Full,
+            Self::Subtle => Self::Off,
+            Self::Full => Self::Subtle,
+        }
+    }
+
+    pub fn loc_key(self) -> &'static str {
+        match self {
+            Self::Off => "common.off",
+            Self::Subtle => "common.subtle",
+            Self::Full => "common.full",
+        }
+    }
 }
 
 /// Controls whether in-game screenshots hide gameplay HUD (`Clean`) or capture everything (`Full`).
@@ -1115,6 +1163,7 @@ impl Default for LocalConfig {
             show_undiscovered_compendium: false,
             preload_full_world_map: false,
             screenshot_mode: ScreenshotMode::Clean,
+            screen_effects: ScreenEffectsIntensity::Full,
         }
     }
 }

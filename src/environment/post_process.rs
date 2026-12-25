@@ -49,9 +49,13 @@ pub struct PostProcessSettings {
     pub light_visible: f32,
     pub threshold: f32,
     pub max_radius: f32,
-    pub padding: f32,
+    pub wet_lens_strength: f32,
     /// x = underwater_factor [0..1], y = elapsed_time, z = sun_elevation [0..1], w = depth_attenuation [0..1]
     pub underwater_params: Vec4,
+    /// x = damage_flash, y = ripple_strength, z = frost_strength, w = heat_strength
+    pub screen_fx_params: Vec4,
+    /// rgb = liquid/status edge tint, a = fluid_coat_strength
+    pub screen_fx_tint: Vec4,
 }
 
 impl Default for PostProcessSettings {
@@ -68,8 +72,10 @@ impl Default for PostProcessSettings {
             light_visible: 1.0,
             threshold: 1.95,
             max_radius: 0.22,
-            padding: 0.0,
+            wet_lens_strength: 0.0,
             underwater_params: Vec4::ZERO,
+            screen_fx_params: Vec4::ZERO,
+            screen_fx_tint: Vec4::ZERO,
         }
     }
 }
@@ -84,7 +90,9 @@ impl Plugin for PostProcessPlugin {
         ))
         .add_systems(
             Update,
-            update_post_process_light_position.after(crate::player::PlayerSet::Movement),
+            update_post_process_light_position
+                .after(crate::player::PlayerSet::Movement)
+                .after(crate::environment::screen_visuals::ScreenVisualsSet),
         );
 
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
@@ -237,8 +245,15 @@ fn post_process_system(
 
     let (view_target, extracted_view, settings, settings_index) = view.into_inner();
 
-    // Early exit only if neither underwater post-FX nor celestial rays are active
+    // Early exit only if no underwater, screen FX, wet lens, or celestial rays are active
+    let has_screen_fx = settings.wet_lens_strength > 0.001
+        || settings.screen_fx_params.x > 0.001
+        || settings.screen_fx_params.y > 0.001
+        || settings.screen_fx_params.z > 0.001
+        || settings.screen_fx_params.w > 0.001
+        || settings.screen_fx_tint.w > 0.001;
     if settings.underwater_params.x <= 0.001
+        && !has_screen_fx
         && (settings.light_visible <= 0.0 || settings.exposure <= 0.0001)
     {
         return;
@@ -393,6 +408,7 @@ pub fn update_post_process_light_position(
     local_config: Option<Res<crate::core::config::LocalConfig>>,
     weather: Option<Res<crate::environment::weather::WeatherManager>>,
     env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
+    screen_fx: Option<Res<crate::environment::screen_visuals::ScreenVisualsState>>,
     world: Option<Res<VoxelWorld>>,
     camera_query: Query<(&Camera, &GlobalTransform), (With<Camera3d>, With<PlayerCamera>)>,
     mut settings_query: Query<&mut PostProcessSettings, (With<Camera3d>, With<PlayerCamera>)>,
@@ -441,12 +457,48 @@ pub fn update_post_process_light_position(
         let depth_atten_sq = depth_attenuation * depth_attenuation;
         settings.underwater_params = Vec4::new(1.0, elapsed_time, sun_elevation, depth_atten_sq);
     } else {
-        settings.underwater_params = Vec4::ZERO;
+        settings.underwater_params = Vec4::new(0.0, elapsed_time, 0.0, 0.0);
     }
+
+    // 1. Calculate dynamic aspect ratio from camera viewport BEFORE any early returns
+    // so ripples, wet-lens droplets, and vignettes stay circular in caves or without god rays.
+    let aspect_ratio = camera
+        .logical_viewport_size()
+        .map(|s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 })
+        .unwrap_or(16.0 / 9.0);
+    settings.aspect_ratio = aspect_ratio;
 
     // If game is in a menu, the inspector is open, god rays are disabled, or player is underground, disable celestial rays
     let in_menu = menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None);
     let inspector_active = inspector.is_some_and(|i| i.active);
+    let screen_fx_mult = local_config
+        .as_ref()
+        .map_or(1.0, |c| c.screen_effects.multiplier());
+    if in_menu || inspector_active || screen_fx_mult <= 0.0 {
+        settings.wet_lens_strength = 0.0;
+        settings.screen_fx_params = Vec4::ZERO;
+        settings.screen_fx_tint = Vec4::ZERO;
+    } else if let Some(ref fx) = screen_fx {
+        let damage_combined = (fx.damage_flash + fx.low_health_pulse * 0.65).clamp(0.0, 1.0);
+        settings.wet_lens_strength = (fx.wet_lens_strength * screen_fx_mult).clamp(0.0, 1.0);
+        settings.screen_fx_params = Vec4::new(
+            damage_combined * screen_fx_mult,
+            fx.ripple_strength * screen_fx_mult,
+            fx.frost_strength * screen_fx_mult,
+            fx.heat_strength * screen_fx_mult,
+        );
+        settings.screen_fx_tint = Vec4::new(
+            fx.fluid_coat_tint[0],
+            fx.fluid_coat_tint[1],
+            fx.fluid_coat_tint[2],
+            (fx.fluid_coat_strength * screen_fx_mult).clamp(0.0, 0.85),
+        );
+    } else {
+        settings.wet_lens_strength = 0.0;
+        settings.screen_fx_params = Vec4::ZERO;
+        settings.screen_fx_tint = Vec4::ZERO;
+    }
+
     if in_menu || inspector_active || !god_rays_enabled || underground_factor >= 0.40 {
         settings.light_visible = 0.0;
         settings.exposure = 0.0;
@@ -455,13 +507,6 @@ pub fn update_post_process_light_position(
         }
         return;
     }
-
-    // 1. Calculate dynamic aspect ratio from camera viewport to correct circular flares
-    let aspect_ratio = camera
-        .logical_viewport_size()
-        .map(|s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 })
-        .unwrap_or(16.0 / 9.0);
-    settings.aspect_ratio = aspect_ratio;
 
     // 2. Weather coupling (Milestone 15.7.2): modulate exposure and tint by atmospheric conditions
     let (weather_exposure_mult, weather_tint_mod) = if let Some(w) = weather {

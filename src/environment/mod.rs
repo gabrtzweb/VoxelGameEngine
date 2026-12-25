@@ -4,6 +4,7 @@ pub mod clouds;
 pub mod foliage;
 pub mod particles;
 pub mod post_process;
+pub mod screen_visuals;
 pub mod sky;
 pub mod stars;
 pub mod time;
@@ -45,6 +46,7 @@ impl Plugin for EnvironmentPlugin {
             .add_plugins(weather::WeatherPlugin)
             .add_plugins(foliage::FoliagePlugin)
             .add_plugins(post_process::PostProcessPlugin)
+            .add_plugins(screen_visuals::ScreenVisualsPlugin)
             .add_plugins(sky::SkyDomePlugin)
             .insert_resource(GlobalAmbientLight {
                 color: initial_ambient,

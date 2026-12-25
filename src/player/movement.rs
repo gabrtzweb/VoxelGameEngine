@@ -476,6 +476,7 @@ pub fn creative_movement(
             camera_forward,
             camera_right,
             is_fast,
+            water_submersion,
             in_water,
             *game_mode,
             stance_h,
@@ -708,6 +709,7 @@ fn grounded_or_water_movement(
     camera_forward: Vec3,
     camera_right: Vec3,
     is_fast: bool,
+    water_submersion: f32,
     in_water: bool,
     game_mode: GameMode,
     stance_height: f32,
@@ -779,10 +781,17 @@ fn grounded_or_water_movement(
 
     motion.velocity.z = direction.z * speed;
 
+    let (swim_up, swim_down) =
+        input_dirs.map_or((false, false), |(_, _, _, _, up, down)| (up, down));
     if in_water {
-        let (swim_up, swim_down) =
-            input_dirs.map_or((false, false), |(_, _, _, _, up, down)| (up, down));
-        update_water_vertical_velocity(swim_up, swim_down, delta_seconds, motion, game_mode);
+        update_water_vertical_velocity(
+            swim_up,
+            swim_down,
+            delta_seconds,
+            motion,
+            game_mode,
+            water_submersion,
+        );
     } else {
         motion.velocity.y -= GRAVITY * delta_seconds;
 
@@ -853,6 +862,16 @@ fn grounded_or_water_movement(
         motion.velocity.y = 0.0;
     }
 
+    // Reliable shoreline climb-out hop when pressing against a 1-block ledge while swimming up near the surface
+    if in_water && swim_up && (collision.blocked_x || collision.blocked_z) {
+        let head_clear_of_fluid =
+            super::water::fluid_at_point(world, new_position + Vec3::Y * (stance_height + 0.15))
+                .is_none();
+        if water_submersion < 0.85 || head_clear_of_fluid {
+            motion.velocity.y = motion.velocity.y.max(6.4);
+        }
+    }
+
     motion.grounded = collision.grounded;
 
     if collision.step_height > 0.0 {
@@ -866,6 +885,7 @@ fn update_water_vertical_velocity(
     delta_seconds: f32,
     motion: &mut PlayerMotion,
     game_mode: GameMode,
+    water_submersion: f32,
 ) {
     match game_mode {
         GameMode::Survival => {
@@ -891,10 +911,15 @@ fn update_water_vertical_velocity(
         motion.velocity.y -= WATER_SWIM_ACCELERATION * delta_seconds;
     }
 
+    let max_ascend = if swim_up && water_submersion < 0.55 {
+        5.2
+    } else {
+        WATER_MAX_ASCEND_SPEED
+    };
     motion.velocity.y = motion
         .velocity
         .y
-        .clamp(-WATER_MAX_DESCEND_SPEED, WATER_MAX_ASCEND_SPEED);
+        .clamp(-WATER_MAX_DESCEND_SPEED, max_ascend);
 }
 
 fn update_camera_step_offset(motion: &mut PlayerMotion, delta_seconds: f32) {

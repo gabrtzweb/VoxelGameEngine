@@ -56,16 +56,61 @@ impl Default for PlayerExperience {
 pub(super) struct PortraitPreviewState {
     skin_tex: Handle<Image>,
     frames_remaining: u8,
+    render_timer: f32,
+    glance_timer: f32,
+    glance_target_yaw: f32,
+    glance_yaw: f32,
+    rng_state: u64,
 }
 
 #[derive(Component)]
 pub(super) struct PortraitCamera;
 
 #[derive(Component)]
+pub(super) struct PortraitKeyLight;
+
+#[derive(Component)]
+pub(super) struct PortraitRimLight;
+
+#[derive(Component)]
+pub(super) struct PortraitRigRoot;
+
+#[derive(Component)]
 pub(super) struct PortraitHeadMesh;
 
 #[derive(Component)]
 pub(super) struct PortraitTorsoMesh;
+
+#[derive(Component)]
+pub(super) struct PortraitLeftArmMesh;
+
+#[derive(Component)]
+pub(super) struct PortraitRightArmMesh;
+
+#[derive(Component)]
+pub(super) struct PortraitOverlayParticle {
+    active: bool,
+    uv: Vec2,
+    vel: Vec2,
+    age: f32,
+    lifetime: f32,
+    base_alpha: f32,
+    tint: [f32; 3],
+}
+
+impl Default for PortraitOverlayParticle {
+    fn default() -> Self {
+        Self {
+            active: false,
+            uv: Vec2::ZERO,
+            vel: Vec2::ZERO,
+            age: 0.0,
+            lifetime: 1.0,
+            base_alpha: 1.0,
+            tint: [1.0, 1.0, 1.0],
+        }
+    }
+}
 
 #[derive(Resource, Debug, Clone)]
 pub struct PlayerVitals {
@@ -86,6 +131,7 @@ pub struct PlayerVitals {
     pub rested_timer: f32,
     pub near_campfire: bool,
     drown_tick_timer: f32,
+    hazard_tick_timer: f32,
     fall_peak_y: Option<f32>,
     was_grounded: bool,
     initialized: bool,
@@ -112,6 +158,7 @@ impl Default for PlayerVitals {
             rested_timer: 0.0,
             near_campfire: false,
             drown_tick_timer: 0.0,
+            hazard_tick_timer: 0.0,
             fall_peak_y: None,
             was_grounded: true,
             initialized: false,
@@ -258,7 +305,9 @@ impl Plugin for SurvivalHudPlugin {
             .add_systems(
                 Update,
                 (
-                    sync_hud_portrait_3d,
+                    sync_hud_portrait_3d.after(crate::environment::screen_visuals::ScreenVisualsSet),
+                    update_portrait_overlay_particles
+                        .after(crate::environment::screen_visuals::ScreenVisualsSet),
                     sync_vitals_with_subrace_and_movement,
                     update_player_temperature,
                     sync_survival_hud_scale,

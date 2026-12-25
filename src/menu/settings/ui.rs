@@ -1134,6 +1134,18 @@ pub(super) fn spawn_settings_menu(
                                         &kit,
                                     );
 
+                                    // Screen & Portrait Effects Intensity Stepper
+                                    spawn_stepper_row(
+                                        col_cam,
+                                        loc.t("menu.settings.screen_effects"),
+                                        loc.t(local_config.screen_effects.loc_key()).to_string(),
+                                        SettingsAction::DecScreenEffects,
+                                        SettingsAction::IncScreenEffects,
+                                        ScreenEffectsLabel,
+                                        font_handle.as_ref(),
+                                        &kit,
+                                    );
+
                                     // Camera Smoothing Stepper
                                     spawn_stepper_row(
                                         col_cam,
