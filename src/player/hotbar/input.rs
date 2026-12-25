@@ -77,6 +77,7 @@ pub(super) fn handle_hotbar_input(
     if is_drop {
         let active = hotbar.active_slot;
         if let Some(dropped_voxel) = hotbar.slots[active] {
+            let dropped_dur = hotbar.durabilities[active];
             hotbar.consume_active(1);
             let spawn_pos = player_query
                 .iter()
@@ -96,6 +97,7 @@ pub(super) fn handle_hotbar_input(
                 velocity: throw_dir * 5.8 + Vec3::Y * 1.4,
                 voxel: dropped_voxel,
                 pickup_delay: 1.35,
+                durability: dropped_dur,
             });
         }
     }
@@ -112,6 +114,7 @@ pub(super) fn handle_hotbar_input(
         let inv_ref = &mut **inv;
         std::mem::swap(&mut hb.slots[active], &mut inv_ref.offhand_slot);
         std::mem::swap(&mut hb.counts[active], &mut inv_ref.offhand_count);
+        std::mem::swap(&mut hb.durabilities[active], &mut inv_ref.offhand_durability);
     }
 
     let active = hotbar.active_slot;

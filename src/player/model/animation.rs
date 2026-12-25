@@ -750,12 +750,36 @@ pub(crate) fn build_head_mesh(
     hair_style: super::super::HairStyle,
     beard_style: super::super::BeardStyle,
 ) -> Mesh {
+    build_head_mesh_with_helmet(race, hair_style, beard_style, false)
+}
+
+pub(crate) fn build_head_mesh_with_helmet(
+    race: CharacterRace,
+    hair_style: super::super::HairStyle,
+    beard_style: super::super::BeardStyle,
+    wearing_helmet: bool,
+) -> Mesh {
     use super::super::{BeardStyle, HairStyle};
 
     let mut builder = VoxelBoxBuilder::default();
     let s = PIXEL_SCALE;
-    let skin_uv = BoxUvFaces::uniform(0, 96, 16, 16);
-    let hair_uv = BoxUvFaces::uniform(16, 96, 16, 16);
+    let swatch_box_uv = |ox: u32, oy: u32, size_px: Vec3| -> BoxUvFaces {
+        let tx = (size_px.x * 2.0).round().clamp(1.0, 16.0) as u32;
+        let ty = (size_px.y * 2.0).round().clamp(1.0, 16.0) as u32;
+        let tz = (size_px.z * 2.0).round().clamp(1.0, 16.0) as u32;
+        BoxUvFaces {
+            front: [ox, oy, tx, ty],
+            back: [ox, oy, tx, ty],
+            right: [ox, oy, tz, ty],
+            left: [ox, oy, tz, ty],
+            top: [ox, oy, tx, tz],
+            bottom: [ox, oy, tx, tz],
+        }
+    };
+    let add_swatch_box =
+        |builder: &mut VoxelBoxBuilder, ox: u32, oy: u32, size_px: Vec3, center_px: Vec3| {
+            builder.add_box_uv(size_px * s, center_px * s, swatch_box_uv(ox, oy, size_px));
+        };
 
     // Base head: 8x8x8 px (mapped to 16x16 texels per face in the 128x128 atlas!), pivot at neck base
     builder.add_box_uv(
@@ -777,185 +801,267 @@ pub(crate) fn build_head_mesh(
         CharacterRace::Elf => {
             // Long swept-back pointed elven ears on left (+X) and right (-X)
             for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(1.2 * s, 1.8 * s, 2.2 * s),
-                    Vec3::new(sign * 4.5 * s, 4.4 * s, -0.5 * s),
-                    skin_uv,
+                add_swatch_box(
+                    &mut builder,
+                    0,
+                    96,
+                    Vec3::new(1.2, 1.8, 2.2),
+                    Vec3::new(sign * 4.5, 4.4, -0.5),
                 );
-                builder.add_box_uv(
-                    Vec3::new(1.0 * s, 1.4 * s, 2.8 * s),
-                    Vec3::new(sign * 5.2 * s, 5.1 * s, -2.2 * s),
-                    skin_uv,
+                add_swatch_box(
+                    &mut builder,
+                    0,
+                    96,
+                    Vec3::new(1.0, 1.4, 2.8),
+                    Vec3::new(sign * 5.2, 5.1, -2.2),
                 );
-                builder.add_box_uv(
-                    Vec3::new(0.8 * s, 1.0 * s, 1.8 * s),
-                    Vec3::new(sign * 5.7 * s, 5.7 * s, -3.8 * s),
-                    skin_uv,
+                add_swatch_box(
+                    &mut builder,
+                    0,
+                    96,
+                    Vec3::new(0.8, 1.0, 1.8),
+                    Vec3::new(sign * 5.7, 5.7, -3.8),
                 );
             }
         }
         CharacterRace::Dwarf => {
             // Sturdy Dwarf nose (skin-textured)
-            builder.add_box_uv(
-                Vec3::new(1.8 * s, 1.6 * s, 1.0 * s),
-                Vec3::new(0.0, 3.6 * s, 4.2 * s),
-                skin_uv,
+            add_swatch_box(
+                &mut builder,
+                0,
+                96,
+                Vec3::new(1.8, 1.6, 1.0),
+                Vec3::new(0.0, 3.6, 4.2),
             );
         }
     }
 
     // ---- 3D Voxel Hair Geometry ----
+    // When wearing a helmet, suppress crown/forehead/side hair that would clip through the shell,
+    // while keeping lower back hair strands for long styles and always rendering beards.
     match hair_style {
         HairStyle::Bald => {}
         HairStyle::ShortCropped => {
-            // Crisp layered crown cap + back volume
-            builder.add_box_uv(
-                Vec3::new(8.7 * s, 1.5 * s, 8.7 * s),
-                Vec3::new(0.0, 7.9 * s, -0.1 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(8.6 * s, 4.4 * s, 1.1 * s),
-                Vec3::new(0.0, 5.4 * s, -4.1 * s),
-                hair_uv,
-            );
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(0.8 * s, 2.4 * s, 5.4 * s),
-                    Vec3::new(sign * 4.15 * s, 6.4 * s, -1.2 * s),
-                    hair_uv,
+            if !wearing_helmet {
+                // Crisp layered crown cap + back volume
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.7, 1.5, 8.7),
+                    Vec3::new(0.0, 7.9, -0.1),
                 );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.6, 4.4, 1.1),
+                    Vec3::new(0.0, 5.4, -4.1),
+                );
+                for sign in [-1.0, 1.0] {
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(0.8, 2.4, 5.4),
+                        Vec3::new(sign * 4.15, 6.4, -1.2),
+                    );
+                }
             }
         }
         HairStyle::Adventurer => {
-            // Full tousled crown + swept bangs + side locks
-            builder.add_box_uv(
-                Vec3::new(8.9 * s, 1.8 * s, 8.9 * s),
-                Vec3::new(0.0, 8.0 * s, -0.1 * s),
-                hair_uv,
-            );
-            // Swept bangs overhanging upper forehead
-            builder.add_box_uv(
-                Vec3::new(5.4 * s, 1.5 * s, 1.1 * s),
-                Vec3::new(-1.2 * s, 7.1 * s, 4.15 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(3.2 * s, 1.9 * s, 1.1 * s),
-                Vec3::new(2.5 * s, 6.8 * s, 4.15 * s),
-                hair_uv,
-            );
-            // Back volume & layered nape
-            builder.add_box_uv(
-                Vec3::new(8.8 * s, 6.4 * s, 1.4 * s),
-                Vec3::new(0.0, 4.4 * s, -4.2 * s),
-                hair_uv,
-            );
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(1.0 * s, 4.6 * s, 4.2 * s),
-                    Vec3::new(sign * 4.2 * s, 5.2 * s, -1.7 * s),
-                    hair_uv,
+            if !wearing_helmet {
+                // Full tousled crown + swept bangs + side locks
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.9, 1.8, 8.9),
+                    Vec3::new(0.0, 8.0, -0.1),
                 );
+                // Swept bangs overhanging upper forehead
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(5.4, 1.5, 1.1),
+                    Vec3::new(-1.2, 7.1, 4.15),
+                );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(3.2, 1.9, 1.1),
+                    Vec3::new(2.5, 6.8, 4.15),
+                );
+                // Back volume & layered nape
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.8, 6.4, 1.4),
+                    Vec3::new(0.0, 4.4, -4.2),
+                );
+                for sign in [-1.0, 1.0] {
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(1.0, 4.6, 4.2),
+                        Vec3::new(sign * 4.2, 5.2, -1.7),
+                    );
+                }
             }
         }
         HairStyle::LongFlowing => {
-            // Crown + side-parted bangs + cascading back curtain & shoulder locks
-            builder.add_box_uv(
-                Vec3::new(8.9 * s, 1.7 * s, 8.9 * s),
-                Vec3::new(0.0, 7.95 * s, -0.1 * s),
-                hair_uv,
-            );
-            // Soft parted bangs
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(3.4 * s, 1.6 * s, 1.0 * s),
-                    Vec3::new(sign * 2.5 * s, 7.0 * s, 4.1 * s),
-                    hair_uv,
+            if !wearing_helmet {
+                // Crown + side-parted bangs
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.9, 1.7, 8.9),
+                    Vec3::new(0.0, 7.95, -0.1),
                 );
-                // Side locks framing face down to shoulders
-                builder.add_box_uv(
-                    Vec3::new(1.1 * s, 9.6 * s, 2.2 * s),
-                    Vec3::new(sign * 4.25 * s, 2.6 * s, 1.6 * s),
-                    hair_uv,
+                for sign in [-1.0, 1.0] {
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(3.4, 1.6, 1.0),
+                        Vec3::new(sign * 2.5, 7.0, 4.1),
+                    );
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(1.1, 9.6, 2.2),
+                        Vec3::new(sign * 4.25, 2.6, 1.6),
+                    );
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(1.0, 8.8, 4.2),
+                        Vec3::new(sign * 4.25, 3.0, -1.8),
+                    );
+                }
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.8, 11.4, 1.6),
+                    Vec3::new(0.0, 1.9, -4.3),
                 );
-                builder.add_box_uv(
-                    Vec3::new(1.0 * s, 8.8 * s, 4.2 * s),
-                    Vec3::new(sign * 4.25 * s, 3.0 * s, -1.8 * s),
-                    hair_uv,
+            } else {
+                // Lower back curtain emerging cleanly below the helmet rim
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.4, 3.4, 1.4),
+                    Vec3::new(0.0, -2.0, -4.3),
                 );
             }
-            // Flowing back curtain past shoulders
-            builder.add_box_uv(
-                Vec3::new(8.8 * s, 11.4 * s, 1.6 * s),
-                Vec3::new(0.0, 1.9 * s, -4.3 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(7.4 * s, 3.4 * s, 1.4 * s),
-                Vec3::new(0.0, -4.2 * s, -4.2 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(7.4, 3.4, 1.4),
+                Vec3::new(0.0, -4.2, -4.2),
             );
         }
         HairStyle::HighPonytail => {
-            // Sleek crown + side framing wisps + cascading high ponytail behind head
-            builder.add_box_uv(
-                Vec3::new(8.7 * s, 1.6 * s, 8.7 * s),
-                Vec3::new(0.0, 7.9 * s, -0.1 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(8.6 * s, 5.2 * s, 1.1 * s),
-                Vec3::new(0.0, 5.0 * s, -4.1 * s),
-                hair_uv,
-            );
-            for sign in [-1.0, 1.0] {
-                builder.add_box_uv(
-                    Vec3::new(0.9 * s, 4.2 * s, 1.6 * s),
-                    Vec3::new(sign * 4.15 * s, 5.4 * s, 2.4 * s),
-                    hair_uv,
+            if !wearing_helmet {
+                // Sleek crown + side framing wisps + top knot
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.7, 1.6, 8.7),
+                    Vec3::new(0.0, 7.9, -0.1),
+                );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.6, 5.2, 1.1),
+                    Vec3::new(0.0, 5.0, -4.1),
+                );
+                for sign in [-1.0, 1.0] {
+                    add_swatch_box(
+                        &mut builder,
+                        16,
+                        96,
+                        Vec3::new(0.9, 4.2, 1.6),
+                        Vec3::new(sign * 4.15, 5.4, 2.4),
+                    );
+                }
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(2.8, 2.4, 2.4),
+                    Vec3::new(0.0, 6.2, -5.2),
+                );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(3.2, 5.6, 2.2),
+                    Vec3::new(0.0, 3.2, -6.1),
+                );
+            } else {
+                // Lower hanging ponytail emerging below the helmet rim
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(2.8, 3.0, 2.0),
+                    Vec3::new(0.0, 1.5, -5.9),
                 );
             }
-            // Ponytail base knot + cascading tail
-            builder.add_box_uv(
-                Vec3::new(2.8 * s, 2.4 * s, 2.4 * s),
-                Vec3::new(0.0, 6.2 * s, -5.2 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(3.2 * s, 5.6 * s, 2.2 * s),
-                Vec3::new(0.0, 3.2 * s, -6.1 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(2.4 * s, 3.2 * s, 1.8 * s),
-                Vec3::new(0.0, -0.6 * s, -6.2 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(2.4, 3.2, 1.8),
+                Vec3::new(0.0, -0.6, -6.2),
             );
         }
         HairStyle::WarriorBun => {
-            // Tight sleek crown + top/back samurai warrior bun
-            builder.add_box_uv(
-                Vec3::new(8.6 * s, 1.5 * s, 8.6 * s),
-                Vec3::new(0.0, 7.85 * s, -0.1 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(8.5 * s, 4.6 * s, 1.0 * s),
-                Vec3::new(0.0, 5.3 * s, -4.05 * s),
-                hair_uv,
-            );
-            // Top-back bun volume
-            builder.add_box_uv(
-                Vec3::new(3.6 * s, 2.8 * s, 3.4 * s),
-                Vec3::new(0.0, 8.4 * s, -3.4 * s),
-                hair_uv,
-            );
-            builder.add_box_uv(
-                Vec3::new(2.4 * s, 1.4 * s, 2.2 * s),
-                Vec3::new(0.0, 9.9 * s, -3.6 * s),
-                hair_uv,
-            );
+            if !wearing_helmet {
+                // Tight sleek crown + top/back samurai warrior bun
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.6, 1.5, 8.6),
+                    Vec3::new(0.0, 7.85, -0.1),
+                );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(8.5, 4.6, 1.0),
+                    Vec3::new(0.0, 5.3, -4.05),
+                );
+                // Top-back bun volume
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(3.6, 2.8, 3.4),
+                    Vec3::new(0.0, 8.4, -3.4),
+                );
+                add_swatch_box(
+                    &mut builder,
+                    16,
+                    96,
+                    Vec3::new(2.4, 1.4, 2.2),
+                    Vec3::new(0.0, 9.9, -3.6),
+                );
+            }
         }
     }
 
@@ -963,66 +1069,88 @@ pub(crate) fn build_head_mesh(
     match beard_style {
         BeardStyle::None => {}
         BeardStyle::ShortTrim => {
-            builder.add_box_uv(
-                Vec3::new(5.4 * s, 1.0 * s, 0.9 * s),
-                Vec3::new(0.0, 2.2 * s, 4.15 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(5.4, 1.0, 0.9),
+                Vec3::new(0.0, 2.2, 4.15),
             );
-            builder.add_box_uv(
-                Vec3::new(7.4 * s, 1.8 * s, 1.1 * s),
-                Vec3::new(0.0, 0.7 * s, 4.1 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(7.4, 1.8, 1.1),
+                Vec3::new(0.0, 0.7, 4.1),
             );
         }
         BeardStyle::Goatee => {
-            builder.add_box_uv(
-                Vec3::new(5.0 * s, 0.9 * s, 0.9 * s),
-                Vec3::new(0.0, 2.2 * s, 4.15 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(5.0, 0.9, 0.9),
+                Vec3::new(0.0, 2.2, 4.15),
             );
-            builder.add_box_uv(
-                Vec3::new(3.4 * s, 2.4 * s, 1.3 * s),
-                Vec3::new(0.0, 0.3 * s, 4.1 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(3.4, 2.4, 1.3),
+                Vec3::new(0.0, 0.3, 4.1),
             );
         }
         BeardStyle::FullBeard => {
-            builder.add_box_uv(
-                Vec3::new(7.4 * s, 1.6 * s, 1.5 * s),
-                Vec3::new(0.0, 2.2 * s, 4.2 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(7.4, 1.6, 1.5),
+                Vec3::new(0.0, 2.2, 4.2),
             );
-            builder.add_box_uv(
-                Vec3::new(8.0 * s, 2.8 * s, 2.0 * s),
-                Vec3::new(0.0, 0.4 * s, 3.8 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(8.0, 2.8, 2.0),
+                Vec3::new(0.0, 0.4, 3.8),
             );
-            builder.add_box_uv(
-                Vec3::new(6.0 * s, 2.0 * s, 1.7 * s),
-                Vec3::new(0.0, -1.6 * s, 3.8 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(6.0, 2.0, 1.7),
+                Vec3::new(0.0, -1.6, 3.8),
             );
         }
         BeardStyle::BraidedDwarf => {
-            builder.add_box_uv(
-                Vec3::new(7.6 * s, 1.8 * s, 1.8 * s),
-                Vec3::new(0.0, 2.2 * s, 4.3 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(7.6, 1.8, 1.8),
+                Vec3::new(0.0, 2.2, 4.3),
             );
-            builder.add_box_uv(
-                Vec3::new(8.2 * s, 3.2 * s, 2.4 * s),
-                Vec3::new(0.0, 0.3 * s, 3.8 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(8.2, 3.2, 2.4),
+                Vec3::new(0.0, 0.3, 3.8),
             );
-            builder.add_box_uv(
-                Vec3::new(6.6 * s, 3.2 * s, 2.2 * s),
-                Vec3::new(0.0, -2.2 * s, 3.8 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(6.6, 3.2, 2.2),
+                Vec3::new(0.0, -2.2, 3.8),
             );
-            builder.add_box_uv(
-                Vec3::new(4.4 * s, 2.2 * s, 1.8 * s),
-                Vec3::new(0.0, -4.3 * s, 3.8 * s),
-                hair_uv,
+            add_swatch_box(
+                &mut builder,
+                16,
+                96,
+                Vec3::new(4.4, 2.2, 1.8),
+                Vec3::new(0.0, -4.3, 3.8),
             );
         }
     }

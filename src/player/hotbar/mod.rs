@@ -42,6 +42,7 @@ pub(super) const HOTBAR_INPUT_ACTIONS: [crate::core::InputAction; HOTBAR_SLOT_CO
 pub struct Hotbar {
     pub slots: [Option<Voxel>; HOTBAR_SLOT_COUNT],
     pub counts: [u16; HOTBAR_SLOT_COUNT],
+    pub durabilities: [Option<u16>; HOTBAR_SLOT_COUNT],
     pub active_slot: usize,
 }
 
@@ -50,6 +51,7 @@ impl Default for Hotbar {
         Self {
             slots: [None; HOTBAR_SLOT_COUNT],
             counts: [0u16; HOTBAR_SLOT_COUNT],
+            durabilities: [None; HOTBAR_SLOT_COUNT],
             active_slot: 0,
         }
     }
@@ -72,7 +74,16 @@ impl Hotbar {
         amount
     }
 
-    pub fn add_to_empty(&mut self, voxel: Voxel, mut amount: u16) -> u16 {
+    pub fn add_to_empty(&mut self, voxel: Voxel, amount: u16) -> u16 {
+        self.add_to_empty_with_durability(voxel, amount, None)
+    }
+
+    pub fn add_to_empty_with_durability(
+        &mut self,
+        voxel: Voxel,
+        mut amount: u16,
+        durability: Option<u16>,
+    ) -> u16 {
         let max_stack = voxel.max_stack_size();
         for i in 0..HOTBAR_SLOT_COUNT {
             if amount == 0 {
@@ -82,6 +93,7 @@ impl Hotbar {
                 let add = amount.min(max_stack);
                 self.slots[i] = Some(voxel);
                 self.counts[i] = add;
+                self.durabilities[i] = durability;
                 amount -= add;
             }
         }
@@ -94,9 +106,35 @@ impl Hotbar {
             if self.counts[active] <= amount {
                 self.slots[active] = None;
                 self.counts[active] = 0;
+                self.durabilities[active] = None;
             } else {
                 self.counts[active] -= amount;
             }
+        }
+    }
+
+    #[inline]
+    #[allow(dead_code)]
+    pub fn active_durability(&self) -> Option<u16> {
+        let active = self.active_slot % HOTBAR_SLOT_COUNT;
+        self.durabilities[active]
+    }
+
+    /// Applies wear to the active hotbar tool/weapon if it has durability.
+    /// Returns `Some(broken_voxel)` when durability reaches 0 and clears the slot.
+    pub fn damage_active_tool(&mut self, amount: u16) -> Option<Voxel> {
+        let active = self.active_slot % HOTBAR_SLOT_COUNT;
+        let voxel = self.slots[active]?;
+        let (cur, _max) = voxel.effective_durability(self.durabilities[active])?;
+        let next = cur.saturating_sub(amount);
+        if next == 0 {
+            self.slots[active] = None;
+            self.counts[active] = 0;
+            self.durabilities[active] = None;
+            Some(voxel)
+        } else {
+            self.durabilities[active] = Some(next);
+            None
         }
     }
 }
@@ -133,6 +171,16 @@ pub struct HotbarSlotCount {
 }
 
 #[derive(Component)]
+pub struct HotbarSlotDurabilityTrack {
+    pub index: usize,
+}
+
+#[derive(Component)]
+pub struct HotbarSlotDurabilityFill {
+    pub index: usize,
+}
+
+#[derive(Component)]
 pub struct HotbarSlotKeyBadge {
     pub index: usize,
 }
@@ -147,6 +195,12 @@ pub struct HotbarOffhandIcon;
 
 #[derive(Component)]
 pub struct HotbarOffhandCount;
+
+#[derive(Component)]
+pub struct HotbarOffhandDurabilityTrack;
+
+#[derive(Component)]
+pub struct HotbarOffhandDurabilityFill;
 
 #[derive(Component)]
 pub struct HotbarOffhandKeyLabel;

@@ -250,11 +250,13 @@ pub fn sync_player_race_materials(
     appearance: Option<Res<super::super::CharacterAppearance>>,
     face_state: Option<Res<super::super::CharacterFaceState>>,
     char_mat: Option<Res<super::super::PlayerCharacterMaterial>>,
+    player_inv: Option<Res<super::super::PlayerInventory>>,
     mut cached_head: Local<
         Option<(
             CharacterRace,
             super::super::HairStyle,
             super::super::BeardStyle,
+            bool,
         )>,
     >,
     mut cached_torso: Local<Option<(CharacterRace, super::super::CharacterGender)>>,
@@ -268,7 +270,8 @@ pub fn sync_player_race_materials(
     let subrace_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
     let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
     let face_changed = face_state.as_ref().is_some_and(|f| f.is_changed());
-    if !race_changed && !subrace_changed && !app_changed && !face_changed {
+    let inv_changed = player_inv.as_ref().is_some_and(|i| i.is_changed());
+    if !race_changed && !subrace_changed && !app_changed && !face_changed && !inv_changed {
         return;
     }
 
@@ -276,8 +279,11 @@ pub fn sync_player_race_materials(
     let rig_race = selected_race.map_or_else(|| subrace.rig_race(), |r| r.0);
     let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
     let face = face_state.map_or_else(super::super::CharacterFaceState::default, |f| *f);
+    let wearing_helmet = player_inv.as_ref().is_some_and(|i| i.helmet_slot.is_some());
 
-    if let Some(cm) = char_mat {
+    if (race_changed || subrace_changed || app_changed || face_changed)
+        && let Some(cm) = char_mat
+    {
         if let Some(mut img) = images.get_mut(&cm.image) {
             img.data = Some(
                 super::super::appearance::compose_character_skin_bytes_with_condition(
@@ -292,14 +298,19 @@ pub fn sync_player_race_materials(
         }
     }
 
-    if !race_changed && !subrace_changed && !app_changed {
+    if !race_changed && !subrace_changed && !app_changed && !inv_changed {
         return;
     }
 
-    let head_key = (rig_race, app.hair_style, app.beard_style);
+    let head_key = (rig_race, app.hair_style, app.beard_style, wearing_helmet);
     if *cached_head != Some(head_key) {
         *cached_head = Some(head_key);
-        let new_head = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
+        let new_head = meshes.add(build_head_mesh_with_helmet(
+            rig_race,
+            app.hair_style,
+            app.beard_style,
+            wearing_helmet,
+        ));
         let mut old_handles = Vec::new();
         for mut mesh3d in &mut head_query {
             old_handles.push(mesh3d.0.id());

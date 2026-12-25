@@ -346,6 +346,22 @@ pub(super) fn build_inventory_ui(
                                             ZIndex(2),
                                             acc_vis,
                                         ));
+                                        let acc_dur = match kind {
+                                            AccessorySlotKind::Cloak => player_inv.cloak_durability,
+                                            AccessorySlotKind::Necklace => {
+                                                player_inv.necklace_durability
+                                            }
+                                            AccessorySlotKind::Ring => player_inv.ring_durability,
+                                            AccessorySlotKind::Gloves => {
+                                                player_inv.gloves_durability
+                                            }
+                                        };
+                                        spawn_inv_durability_bar(
+                                            slot,
+                                            InvDurabilityKind::Accessory(kind),
+                                            equipped_voxel,
+                                            acc_dur,
+                                        );
                                         slot.spawn((
                                             InventoryMenuEntity,
                                             SlotHoverHighlight,
@@ -389,6 +405,12 @@ pub(super) fn build_inventory_ui(
                                             ZIndex(2),
                                             arm_vis,
                                         ));
+                                        spawn_inv_durability_bar(
+                                            slot,
+                                            InvDurabilityKind::Armor(ak),
+                                            equipped_voxel,
+                                            player_inv.armor_durability_ref(ak),
+                                        );
                                         slot.spawn((
                                             InventoryMenuEntity,
                                             SlotHoverHighlight,
@@ -479,6 +501,12 @@ pub(super) fn build_inventory_ui(
                                     ZIndex(5),
                                     offhand_vis,
                                 ));
+                                spawn_inv_durability_bar(
+                                    slot,
+                                    InvDurabilityKind::Offhand,
+                                    offhand_voxel,
+                                    player_inv.offhand_durability,
+                                );
 
                                 let off_cnt = if offhand_voxel.is_some() {
                                     player_inv.offhand_count
@@ -1311,6 +1339,12 @@ pub(super) fn build_inventory_ui(
                                             ZIndex(5),
                                             icon_vis,
                                         ));
+                                        spawn_inv_durability_bar(
+                                            slot,
+                                            InvDurabilityKind::Storage(slot_idx),
+                                            voxel,
+                                            player_inv.durabilities[slot_idx],
+                                        );
 
                                         let cnt = if voxel.is_some() {
                                             player_inv.counts[slot_idx]
@@ -1413,6 +1447,12 @@ pub(super) fn build_inventory_ui(
                                         ZIndex(5),
                                         icon_vis,
                                     ));
+                                    spawn_inv_durability_bar(
+                                        slot,
+                                        InvDurabilityKind::Hotbar(c),
+                                        slot_voxel,
+                                        hotbar.durabilities[c],
+                                    );
 
                                     slot.spawn((
                                         InventoryMenuEntity,
@@ -1889,6 +1929,12 @@ pub(super) fn build_inventory_ui(
                                         ZIndex(5),
                                         icon_vis,
                                     ));
+                                    spawn_inv_durability_bar(
+                                        slot,
+                                        InvDurabilityKind::Hotbar(c),
+                                        slot_voxel,
+                                        hotbar.durabilities[c],
+                                    );
 
                                     slot.spawn((
                                         InventoryMenuEntity,
@@ -1986,4 +2032,53 @@ pub(super) fn build_inventory_ui(
                     ));
                 });
         });
+}
+
+fn spawn_inv_durability_bar(
+    slot: &mut ChildSpawnerCommands,
+    kind: InvDurabilityKind,
+    voxel: Option<Voxel>,
+    stored_dur: Option<u16>,
+) {
+    let (vis, pct, col) = match voxel.and_then(|v| v.effective_durability(stored_dur)) {
+        Some((cur, max)) if cur < max => {
+            let r = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+            (
+                Visibility::Inherited,
+                r * 100.0,
+                crate::player::inventory::durability_bar_color(r),
+            )
+        }
+        _ => (
+            Visibility::Hidden,
+            100.0,
+            crate::player::inventory::durability_bar_color(1.0),
+        ),
+    };
+    slot.spawn((
+        InventoryMenuEntity,
+        InvDurabilityTrack(kind),
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(3.0),
+            right: px(3.0),
+            bottom: px(2.0),
+            height: px(3.0),
+            padding: UiRect::all(px(0.5)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.04, 0.04, 0.06, 0.90)),
+        vis,
+        ZIndex(7),
+    ))
+    .with_child((
+        InventoryMenuEntity,
+        InvDurabilityFill(kind),
+        Node {
+            width: percent(pct),
+            height: percent(100.0),
+            ..default()
+        },
+        BackgroundColor(col),
+    ));
 }

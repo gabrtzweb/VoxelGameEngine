@@ -392,6 +392,10 @@ pub(super) fn sync_survival_buffs_hud(
             }
             let border_color = match active.buff {
                 crate::gameplay::ConsumableBuff::Poisoned => Color::srgba(0.90, 0.30, 0.28, 0.85),
+                crate::gameplay::ConsumableBuff::MaxMana(_)
+                | crate::gameplay::ConsumableBuff::ManaRegen(_) => {
+                    Color::srgba(0.36, 0.66, 0.98, 0.85)
+                }
                 _ => Color::srgba(0.90, 0.74, 0.36, 0.72),
             };
             let next_border = BorderColor::all(border_color);

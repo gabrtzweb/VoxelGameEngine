@@ -76,6 +76,26 @@ impl ActiveConsumableBuffs {
             .sum()
     }
 
+    pub fn bonus_max_mana(&self) -> f32 {
+        self.slots
+            .iter()
+            .map(|b| match b.buff {
+                ConsumableBuff::MaxMana(v) => v,
+                _ => 0.0,
+            })
+            .sum()
+    }
+
+    pub fn bonus_mana_regen(&self) -> f32 {
+        self.slots
+            .iter()
+            .map(|b| match b.buff {
+                ConsumableBuff::ManaRegen(v) => v,
+                _ => 0.0,
+            })
+            .sum()
+    }
+
     pub fn stamina_regen_multiplier(&self) -> f32 {
         let mut mul = 1.0f32;
         for b in &self.slots {
@@ -374,10 +394,7 @@ fn update_consumable_eating(
         *sfx_timer = 0.0;
     }
 
-    let duration = match spec.category {
-        ConsumableCategory::Food => EAT_DURATION_SECS,
-        ConsumableCategory::Drink => DRINK_DURATION_SECS,
-    };
+    let duration = spec.consume_secs.max(0.25);
     consuming.progress = (consuming.progress + time.delta_secs() / duration).min(1.0);
 
     if consuming.progress < 1.0 {
@@ -447,6 +464,7 @@ fn update_consumable_eating(
                         position: ptf.translation + Vec3::Y * 0.9,
                         velocity: Vec3::new(0.0, 2.2, 0.0),
                         pickup_delay: 0.25,
+                        durability: None,
                     });
                 }
             }

@@ -26,11 +26,13 @@ pub struct SpawnItemDropEvent {
     pub velocity: Vec3,
     pub voxel: Voxel,
     pub pickup_delay: f32,
+    pub durability: Option<u16>,
 }
 
 #[derive(Component, Debug)]
 pub struct ItemDrop {
     pub voxel: Voxel,
+    pub durability: Option<u16>,
     pub velocity: Vec3,
     pub age: f32,
     pub pickup_delay: f32,
@@ -561,6 +563,7 @@ fn handle_spawn_item_drop(
 
     let drop_comp = ItemDrop {
         voxel: event.voxel,
+        durability: event.durability,
         velocity: event.velocity,
         age: 0.0,
         pickup_delay: event.pickup_delay,
@@ -628,7 +631,10 @@ fn handle_block_break_spawn_drop(
 
     // Vegetation blocks drop Plant Fiber unless harvested directly with Shears;
     // Tree leaves drop sticks/apples (or nothing) unless harvested directly with Shears.
-    let using_shears = selected.as_ref().and_then(|s| s.0) == Some(Voxel::ToolCopperShears);
+    let using_shears = matches!(
+        selected.as_ref().and_then(|s| s.0),
+        Some(Voxel::ToolCopperShears | Voxel::ToolIronShears)
+    );
     if drop_source_voxel.is_shearable_vegetation() && !using_shears {
         drop_source_voxel = Voxel::DropPlantFiber;
     }
@@ -657,6 +663,7 @@ fn handle_block_break_spawn_drop(
                 velocity,
                 voxel: drop_voxel,
                 pickup_delay: 0.38,
+                durability: None,
             });
         }
     }
@@ -724,23 +731,30 @@ fn update_item_drops(
 
             if dist <= PICKUP_RADIUS {
                 let mut remaining = 1u16;
-                if let Some(ref mut hb) = hotbar {
-                    remaining = hb.try_stack_existing(drop.voxel, remaining);
-                }
-                if remaining > 0
-                    && let Some(ref mut inv) = player_inv
-                {
-                    remaining = inv.try_stack_existing(drop.voxel, remaining);
+                if drop.durability.is_none() {
+                    if let Some(ref mut hb) = hotbar {
+                        remaining = hb.try_stack_existing(drop.voxel, remaining);
+                    }
+                    if remaining > 0
+                        && let Some(ref mut inv) = player_inv
+                    {
+                        remaining = inv.try_stack_existing(drop.voxel, remaining);
+                    }
                 }
                 if remaining > 0
                     && let Some(ref mut hb) = hotbar
                 {
-                    remaining = hb.add_to_empty(drop.voxel, remaining);
+                    remaining =
+                        hb.add_to_empty_with_durability(drop.voxel, remaining, drop.durability);
                 }
                 if remaining > 0
                     && let Some(ref mut inv) = player_inv
                 {
-                    remaining = inv.add_item_stack(drop.voxel, remaining);
+                    remaining = inv.add_item_stack_with_durability(
+                        drop.voxel,
+                        remaining,
+                        drop.durability,
+                    );
                 }
 
                 if remaining == 0 {

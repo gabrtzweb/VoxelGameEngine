@@ -217,8 +217,12 @@ pub fn update_mob_ai(
     game_mode: Res<GameMode>,
     generator: Option<Res<crate::generation::TerrainGenerator>>,
     debug: Res<MobDebugSettings>,
-    selected_subrace: Option<Res<SelectedSubrace>>,
-    player_inv: Option<Res<crate::player::PlayerInventory>>,
+    (selected_subrace, mut player_inv, mut toast_state, loc): (
+        Option<Res<SelectedSubrace>>,
+        Option<ResMut<crate::player::PlayerInventory>>,
+        Option<ResMut<crate::player::GameModeToastState>>,
+        Option<Res<crate::core::Localization>>,
+    ),
     mut vitals: Option<ResMut<PlayerVitals>>,
     mut journal: Option<ResMut<JournalProgress>>,
     mut player_q: Query<(&Transform, &mut PlayerMotion), With<Player>>,
@@ -303,6 +307,7 @@ pub fn update_mob_ai(
                     position: tf.translation + Vec3::Y * 0.35,
                     velocity: Vec3::new(0.0, 1.8, 0.0),
                     pickup_delay: 0.35,
+                    durability: None,
                 });
             }
         }
@@ -576,6 +581,29 @@ pub fn update_mob_ai(
                         let mitigated =
                             (spec.attack_damage * (100.0 / (100.0 + defense * 6.0))).max(1.0);
                         v.health = (v.health - mitigated).max(0.0);
+                        // Survival armor, gloves, and cloak durability wear when taking mob damage
+                        if *game_mode == GameMode::Survival
+                            && let Some(ref mut inv) = player_inv
+                        {
+                            let wear = (mitigated / 6.0).ceil().clamp(1.0, 4.0) as u16;
+                            for broken in inv.damage_equipped_armor(wear) {
+                                commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
+                                    broken
+                                        .armor_audio_material()
+                                        .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
+                                ));
+                                if let Some(ref mut ts) = toast_state {
+                                    let name = loc.as_deref().map_or_else(
+                                        || broken.label().to_string(),
+                                        |l| l.t_block(broken).to_string(),
+                                    );
+                                    let fmt = loc
+                                        .as_deref()
+                                        .map_or("{item} broke!", |l| l.t("hud.item_broke"));
+                                    ts.show_message(fmt.replace("{item}", &name));
+                                }
+                            }
+                        }
                         if let MobKind::Animal(animal) = mob.kind {
                             commands.trigger(crate::audio::EntityAudioEvent::AnimalAttack {
                                 kind: animal,

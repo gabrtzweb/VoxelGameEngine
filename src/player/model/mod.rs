@@ -5,8 +5,8 @@ pub mod setup;
 
 use animation::*;
 pub(crate) use animation::{
-    build_head_mesh, build_left_arm_mesh, build_left_leg_mesh, build_right_arm_mesh,
-    build_right_leg_mesh, build_torso_mesh,
+    build_head_mesh, build_head_mesh_with_helmet, build_left_arm_mesh, build_left_leg_mesh,
+    build_right_arm_mesh, build_right_leg_mesh, build_torso_mesh,
 };
 use box_builder::*;
 use setup::sync_held_item_meshes;

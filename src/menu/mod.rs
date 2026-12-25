@@ -118,6 +118,7 @@ pub struct MenuBackdrop;
 pub struct HeldInventoryItem {
     pub voxel: Option<Voxel>,
     pub count: u16,
+    pub durability: Option<u16>,
 }
 
 #[derive(Component)]

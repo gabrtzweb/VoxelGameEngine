@@ -814,15 +814,17 @@ pub fn compose_character_skin_bytes_with_condition(
     // Paint hair base cap on Top, Back, and upper Sides ONLY when not Bald!
     let paint_hair_rect =
         |buf: &mut [u8], rx: usize, ry: usize, rw: usize, rh: usize, seed: u32| {
+            let hi_soft = lerp_rgb(hair_rgb, hair_hi, 0.72);
+            let sh_soft = lerp_rgb(hair_rgb, hair_sh, 0.72);
             for ly in 0..rh {
+                let v_grad = -0.12 * (ly as f32 / rh.max(1) as f32);
                 for lx in 0..rw {
-                    let strand = smooth_noise(lx as f32 * 0.9, ly as f32 * 0.25, seed);
-                    let rgb = if strand > 0.64 {
-                        hair_hi
-                    } else if strand < 0.36 {
-                        hair_sh
+                    let strand = smooth_noise(lx as f32 * 0.45, ly as f32 * 0.16, seed);
+                    let t = (0.50 + (strand - 0.5) * 0.70 + v_grad).clamp(0.15, 0.85);
+                    let rgb = if t < 0.5 {
+                        lerp_rgb(sh_soft, hair_rgb, t * 2.0)
                     } else {
-                        hair_rgb
+                        lerp_rgb(hair_rgb, hi_soft, (t - 0.5) * 2.0)
                     };
                     let i = ((ry + ly) * w + (rx + lx)) * 4;
                     buf[i] = rgb[0];

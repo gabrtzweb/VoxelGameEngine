@@ -1,4 +1,5 @@
 pub mod interactions;
+pub(super) mod tooltips;
 pub mod ui;
 use interactions::*;
 use std::collections::HashSet;
@@ -182,17 +183,17 @@ pub(super) struct JournalScrollbarTrack;
 #[derive(Component)]
 pub(super) struct JournalScrollbarThumb;
 
-#[derive(Component)]
-pub(super) struct CompendiumExpandCard {
-    pub(super) desc_entity: Entity,
-    pub(super) indicator_entity: Entity,
+#[derive(Component, Clone, Debug)]
+pub(super) struct JournalCardTooltip {
+    pub(super) text: String,
+    pub(super) base_border: Color,
 }
 
 #[derive(Component)]
-pub(super) struct CompendiumExpandDesc;
+pub(super) struct JournalTooltipBox;
 
 #[derive(Component)]
-pub(super) struct CompendiumExpandIndicator;
+pub(super) struct JournalTooltipText;
 
 #[derive(Resource, Default)]
 pub struct JournalSearchQuery {
@@ -215,8 +216,6 @@ pub(super) struct JournalSearchableCard {
     pub(super) norm_name: String,
     pub(super) cat_entity: Entity,
 }
-
-pub(super) const SUBTLE_EXPAND_COLOR: Color = Color::srgba(0.62, 0.66, 0.74, 0.28);
 
 pub(super) fn normalize_journal_search(s: &str) -> String {
     s.chars()
@@ -299,7 +298,7 @@ impl Plugin for JournalMenuPlugin {
                     handle_journal_search_input,
                     apply_journal_search_filter,
                     handle_journal_scroll_and_scrollbar,
-                    handle_compendium_card_expand,
+                    update_journal_tooltip,
                     update_journal_almanac,
                 )
                     .run_if(in_state(MenuState::Journal)),
@@ -744,5 +743,73 @@ pub(super) fn despawn_journal_menu(
     search.is_focused = false;
     for entity in &query {
         commands.entity(entity).despawn();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn journal_systems_have_no_ecs_query_conflicts() {
+        let mut app = App::new();
+        app.init_resource::<JournalTab>()
+            .init_resource::<JournalScrollDrag>()
+            .init_resource::<JournalSearchQuery>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<bevy::input::mouse::AccumulatedMouseScroll>()
+            .add_message::<bevy::input::keyboard::KeyboardInput>()
+            .add_systems(
+                Update,
+                (
+                    handle_journal_nav_clicks,
+                    update_journal_tab_view,
+                    handle_journal_search_input,
+                    apply_journal_search_filter,
+                    handle_journal_scroll_and_scrollbar,
+                    update_journal_tooltip,
+                ),
+            );
+        app.update();
+    }
+
+    #[test]
+    fn journal_tooltip_formatters_cover_all_tabs() {
+        // Voxels: blocks show Best Tool, foods show nutrition/consume time, weapons show stats
+        let granite = tooltips::format_journal_voxel_tooltip(Voxel::Granite, true, None);
+        assert!(granite.contains("Best Tool: Pickaxe"), "got: {granite}");
+
+        let oak_log = tooltips::format_journal_voxel_tooltip(Voxel::OakLog, true, None);
+        assert!(oak_log.contains("Best Tool: Axe"), "got: {oak_log}");
+
+        let oak_leaves = tooltips::format_journal_voxel_tooltip(Voxel::OakLeaves, true, None);
+        assert!(oak_leaves.contains("Best Tool: Shears"), "got: {oak_leaves}");
+
+        let coco = tooltips::format_journal_voxel_tooltip(Voxel::FoodCoconutOpen, true, None);
+        assert!(coco.contains("Hunger"), "got: {coco}");
+        assert!(coco.contains("Consume Time:"), "got: {coco}");
+
+        let sword = tooltips::format_journal_voxel_tooltip(Voxel::ToolSilverSword, false, None);
+        assert!(sword.contains("Damage:"), "got: {sword}");
+        assert!(sword.contains("Durability:"), "got: {sword}");
+        assert!(sword.contains("Not yet discovered"), "got: {sword}");
+
+        // Biomes, Native Peoples, Wildlife/Hostile
+        let biome = tooltips::format_journal_biome_tooltip(BiomeType::VerdantWoods, true, None);
+        assert!(biome.contains("Surface:") && biome.contains("Stone:"), "got: {biome}");
+
+        let npc = tooltips::format_journal_subrace_tooltip(
+            crate::player::CharacterSubrace::Nordling,
+            true,
+            None,
+        );
+        assert!(npc.contains("Health:") && npc.contains("Stamina:"), "got: {npc}");
+
+        let wolf = tooltips::format_journal_mob_tooltip(
+            crate::entities::MobKind::Animal(crate::entities::AnimalKind::Wolf),
+            true,
+            None,
+        );
+        assert!(wolf.contains("Health:") && wolf.contains("Attack:"), "got: {wolf}");
     }
 }

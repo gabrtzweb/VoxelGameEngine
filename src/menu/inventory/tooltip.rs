@@ -279,6 +279,65 @@ pub(super) fn sync_armor_slot_icons(
     }
 }
 
+pub(super) fn sync_inventory_durability_bars(
+    hotbar: Res<Hotbar>,
+    player_inv: Res<PlayerInventory>,
+    mut track_q: Query<(&InvDurabilityTrack, &mut Visibility)>,
+    mut fill_q: Query<(&InvDurabilityFill, &mut Node, &mut BackgroundColor)>,
+) {
+    if !hotbar.is_changed() && !player_inv.is_changed() {
+        return;
+    }
+    let lookup = |kind: InvDurabilityKind| -> Option<(u16, u16)> {
+        let (v, d) = match kind {
+            InvDurabilityKind::Storage(i) => (
+                player_inv.slots.get(i).copied().flatten(),
+                player_inv.durabilities.get(i).copied().flatten(),
+            ),
+            InvDurabilityKind::Hotbar(i) => (
+                hotbar.slots.get(i).copied().flatten(),
+                hotbar.durabilities.get(i).copied().flatten(),
+            ),
+            InvDurabilityKind::Offhand => (player_inv.offhand_slot, player_inv.offhand_durability),
+            InvDurabilityKind::Accessory(AccessorySlotKind::Cloak) => {
+                (player_inv.cloak_slot, player_inv.cloak_durability)
+            }
+            InvDurabilityKind::Accessory(AccessorySlotKind::Necklace) => {
+                (player_inv.necklace_slot, player_inv.necklace_durability)
+            }
+            InvDurabilityKind::Accessory(AccessorySlotKind::Ring) => {
+                (player_inv.ring_slot, player_inv.ring_durability)
+            }
+            InvDurabilityKind::Accessory(AccessorySlotKind::Gloves) => {
+                (player_inv.gloves_slot, player_inv.gloves_durability)
+            }
+            InvDurabilityKind::Armor(ak) => (
+                player_inv.armor_slot_ref(ak),
+                player_inv.armor_durability_ref(ak),
+            ),
+        };
+        v.and_then(|vox| vox.effective_durability(d))
+    };
+
+    for (trk, mut vis) in &mut track_q {
+        let show = lookup(trk.0).is_some_and(|(cur, max)| cur < max);
+        *vis = if show {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+    for (fill, mut node, mut bg) in &mut fill_q {
+        if let Some((cur, max)) = lookup(fill.0)
+            && cur < max
+        {
+            let ratio = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+            node.width = percent(ratio * 100.0);
+            bg.0 = crate::player::inventory::durability_bar_color(ratio);
+        }
+    }
+}
+
 pub(super) fn update_inventory_tooltip(
     window_query: Query<&Window, With<PrimaryWindow>>,
     hotbar: Res<Hotbar>,
@@ -312,14 +371,15 @@ pub(super) fn update_inventory_tooltip(
 
     let mut hovered_text: Option<String> = None;
 
-    let get_label = |v: Voxel| -> String {
-        format_item_tooltip(v, loc.as_deref())
+    let get_label = |v: Voxel, dur: Option<u16>| -> String {
+        format_item_tooltip(v, dur, loc.as_deref())
     };
 
     for (hovered, slot) in &storage_query {
         if hovered.get() {
             if let Some(voxel) = player_inv.slots.get(slot.slot_index).copied().flatten() {
-                hovered_text = Some(get_label(voxel));
+                let dur = player_inv.durabilities.get(slot.slot_index).copied().flatten();
+                hovered_text = Some(get_label(voxel, dur));
             }
             break;
         }
@@ -329,7 +389,8 @@ pub(super) fn update_inventory_tooltip(
         for (hovered, slot) in &hotbar_query {
             if hovered.get() {
                 if let Some(voxel) = hotbar.slots.get(slot.index).copied().flatten() {
-                    hovered_text = Some(get_label(voxel));
+                    let dur = hotbar.durabilities.get(slot.index).copied().flatten();
+                    hovered_text = Some(get_label(voxel, dur));
                 }
                 break;
             }
@@ -340,7 +401,7 @@ pub(super) fn update_inventory_tooltip(
         for (hovered, slot) in &catalog_query {
             if hovered.get() {
                 if let Some(voxel) = slot.voxel {
-                    hovered_text = Some(get_label(voxel));
+                    hovered_text = Some(get_label(voxel, None));
                 }
                 break;
             }
@@ -351,7 +412,7 @@ pub(super) fn update_inventory_tooltip(
         for hovered in &offhand_query {
             if hovered.get() {
                 hovered_text = Some(if let Some(voxel) = player_inv.offhand_slot {
-                    get_label(voxel)
+                    get_label(voxel, player_inv.offhand_durability)
                 } else {
                     loc.as_ref()
                         .map_or("Off-Hand", |l| l.t("inventory.slot.offhand"))
@@ -366,7 +427,7 @@ pub(super) fn update_inventory_tooltip(
         for hovered in &utility_query {
             if hovered.get() {
                 hovered_text = Some(if let Some(voxel) = player_inv.utility_slot {
-                    get_label(voxel)
+                    get_label(voxel, player_inv.utility_durability)
                 } else {
                     loc.as_ref()
                         .map_or("Utility", |l| l.t("inventory.slot.utility"))
@@ -380,19 +441,30 @@ pub(super) fn update_inventory_tooltip(
     if hovered_text.is_none() {
         for (hovered, slot_tip) in &equip_slot_query {
             if hovered.get() {
-                let equipped = match slot_tip.loc_key {
-                    "inventory.slot.cloak" => player_inv.cloak_slot,
-                    "inventory.slot.necklace" => player_inv.necklace_slot,
-                    "inventory.slot.ring" => player_inv.ring_slot,
-                    "inventory.slot.gloves" => player_inv.gloves_slot,
-                    "inventory.slot.helmet" => player_inv.helmet_slot,
-                    "inventory.slot.chestplate" => player_inv.chestplate_slot,
-                    "inventory.slot.leggings" => player_inv.leggings_slot,
-                    "inventory.slot.boots" => player_inv.boots_slot,
-                    _ => None,
+                let (equipped, dur) = match slot_tip.loc_key {
+                    "inventory.slot.cloak" => (player_inv.cloak_slot, player_inv.cloak_durability),
+                    "inventory.slot.necklace" => {
+                        (player_inv.necklace_slot, player_inv.necklace_durability)
+                    }
+                    "inventory.slot.ring" => (player_inv.ring_slot, player_inv.ring_durability),
+                    "inventory.slot.gloves" => {
+                        (player_inv.gloves_slot, player_inv.gloves_durability)
+                    }
+                    "inventory.slot.helmet" => {
+                        (player_inv.helmet_slot, player_inv.helmet_durability)
+                    }
+                    "inventory.slot.chestplate" => (
+                        player_inv.chestplate_slot,
+                        player_inv.chestplate_durability,
+                    ),
+                    "inventory.slot.leggings" => {
+                        (player_inv.leggings_slot, player_inv.leggings_durability)
+                    }
+                    "inventory.slot.boots" => (player_inv.boots_slot, player_inv.boots_durability),
+                    _ => (None, None),
                 };
                 hovered_text = Some(if let Some(voxel) = equipped {
-                    get_label(voxel)
+                    get_label(voxel, dur)
                 } else {
                     loc.as_ref()
                         .map_or(slot_tip.fallback, |l| l.t(slot_tip.loc_key))
@@ -488,7 +560,11 @@ pub(super) fn update_inventory_tooltip(
     }
 }
 
-pub(super) fn format_item_tooltip(voxel: Voxel, loc: Option<&crate::core::Localization>) -> String {
+pub(crate) fn format_item_tooltip(
+    voxel: Voxel,
+    durability: Option<u16>,
+    loc: Option<&crate::core::Localization>,
+) -> String {
     let name = loc.map_or_else(
         || voxel.label().to_string(),
         |l| l.t_block(voxel).to_string(),
@@ -583,6 +659,19 @@ pub(super) fn format_item_tooltip(voxel: Voxel, loc: Option<&crate::core::Locali
                 ));
             }
         }
+    }
+
+    if let Some(food_info) =
+        crate::gameplay::consumables::format_consumable_journal_details(voxel, loc)
+    {
+        lines.push(food_info);
+    }
+
+    if let Some((cur, max)) = voxel.effective_durability(durability) {
+        lines.push(format!(
+            "{}: {cur} / {max}",
+            t("tooltip.stat.durability", "Durability")
+        ));
     }
 
     lines.join("\n")

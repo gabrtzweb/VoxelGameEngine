@@ -43,9 +43,10 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
             .as_ref()
             .map_or(0.0, |inv| inv.total_max_stamina_bonus())
         + if vitals.rested_timer > 0.0 { 15.0 } else { 0.0 };
-    let bonus_mana = player_inv
-        .as_ref()
-        .map_or(0.0, |inv| inv.total_max_mana_bonus());
+    let bonus_mana = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_mana())
+        + player_inv
+            .as_ref()
+            .map_or(0.0, |inv| inv.total_max_mana_bonus());
     let target_max_hp = attrs.max_health as f32 + bonus_hp;
     let target_max_stam = attrs.max_stamina as f32 + bonus_stam;
     let target_max_mana = 100.0 + bonus_mana;
@@ -317,9 +318,10 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         }
 
         if vitals.health > 0.0 && vitals.mana < vitals.max_mana {
-            let mana_bonus = player_inv
-                .as_ref()
-                .map_or(0.0, |inv| inv.total_mana_regen_bonus());
+            let mana_bonus = food_buffs.as_ref().map_or(0.0, |b| b.bonus_mana_regen())
+                + player_inv
+                    .as_ref()
+                    .map_or(0.0, |inv| inv.total_mana_regen_bonus());
             let mana_regen = (if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 }) + mana_bonus;
             vitals.mana = (vitals.mana + mana_regen * dt).min(vitals.max_mana);
         }
@@ -563,6 +565,7 @@ pub(super) fn sync_hud_portrait_3d(
                 super::super::CharacterRace,
                 super::super::HairStyle,
                 super::super::BeardStyle,
+                bool,
             )>,
         >,
         Local<Option<(super::super::CharacterRace, super::super::CharacterGender)>>,
@@ -644,14 +647,17 @@ pub(super) fn sync_hud_portrait_3d(
         portrait.frames_remaining = portrait.frames_remaining.max(3);
     }
 
-    if !*initialized || sub_changed || app_changed || face_changed {
+    if !*initialized || sub_changed || app_changed || face_changed || inv_changed {
         *initialized = true;
         let subrace = selected_subrace.map_or(super::super::CharacterSubrace::default(), |s| s.0);
         let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
         let face = face_state.map_or_else(super::super::CharacterFaceState::default, |f| *f);
         let rig_race = subrace.rig_race();
+        let wearing_helmet = player_inv.as_ref().is_some_and(|i| i.helmet_slot.is_some());
 
-        if let Some(mut img) = images.get_mut(&portrait.skin_tex) {
+        if (sub_changed || app_changed || face_changed || !inv_changed)
+            && let Some(mut img) = images.get_mut(&portrait.skin_tex)
+        {
             img.data = Some(
                 super::super::appearance::compose_character_skin_bytes_with_condition(
                     &app, subrace, face,
@@ -659,14 +665,15 @@ pub(super) fn sync_hud_portrait_3d(
             );
         }
 
-        if sub_changed || app_changed || cached_head.is_none() {
-            let head_key = (rig_race, app.hair_style, app.beard_style);
+        if sub_changed || app_changed || inv_changed || cached_head.is_none() {
+            let head_key = (rig_race, app.hair_style, app.beard_style, wearing_helmet);
             if *cached_head != Some(head_key) {
                 *cached_head = Some(head_key);
-                let next_head = meshes.add(super::super::model::build_head_mesh(
+                let next_head = meshes.add(super::super::model::build_head_mesh_with_helmet(
                     rig_race,
                     app.hair_style,
                     app.beard_style,
+                    wearing_helmet,
                 ));
                 let mut old_handles = Vec::new();
                 for (mut mesh3d, _) in &mut head_q {

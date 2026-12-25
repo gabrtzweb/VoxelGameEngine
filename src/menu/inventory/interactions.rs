@@ -163,12 +163,14 @@ pub(super) fn handle_inventory_action_buttons(
             match action {
                 InventoryAction::Sort => {
                     let limit = player_inv.unlocked_slots.min(PLAYER_INVENTORY_SLOTS);
-                    let mut items: Vec<(Voxel, u16)> = (0..limit)
+                    let mut items: Vec<(Voxel, u16, Option<u16>)> = (0..limit)
                         .filter_map(|i| {
-                            player_inv.slots[i].map(|v| (v, player_inv.counts[i].max(1)))
+                            player_inv.slots[i].map(|v| {
+                                (v, player_inv.counts[i].max(1), player_inv.durabilities[i])
+                            })
                         })
                         .collect();
-                    items.sort_by(|(a, _), (b, _)| {
+                    items.sort_by(|(a, _, _), (b, _, _)| {
                         let na = loc.as_ref().map_or_else(
                             || a.label().to_lowercase(),
                             |l| l.t_block(*a).to_lowercase(),
@@ -181,8 +183,9 @@ pub(super) fn handle_inventory_action_buttons(
                     });
                     player_inv.slots = [None; PLAYER_INVENTORY_SLOTS];
                     player_inv.counts = [0; PLAYER_INVENTORY_SLOTS];
-                    for (v, cnt) in items {
-                        player_inv.add_item_stack(v, cnt);
+                    player_inv.durabilities = [None; PLAYER_INVENTORY_SLOTS];
+                    for (v, cnt, dur) in items {
+                        player_inv.add_item_stack_with_durability(v, cnt, dur);
                     }
                 }
                 InventoryAction::Lock => {}
@@ -555,11 +558,14 @@ pub(super) struct SlotInteractionQueries<'w, 's> {
 
 fn try_quick_equip(
     item: Voxel,
+    durability: Option<u16>,
     inv: &mut PlayerInventory,
 ) -> Option<crate::world::ArmorAudioMaterial> {
     if let Some(ak) = item.armor_slot() {
         if inv.armor_slot_ref(ak).is_none() {
-            *inv.armor_slot_mut(ak) = Some(item);
+            let (sv, sd) = inv.armor_slot_pair_mut(ak);
+            *sv = Some(item);
+            *sd = durability;
             return item.armor_audio_material();
         }
         return None;
@@ -567,38 +573,52 @@ fn try_quick_equip(
     if item.is_ring() && inv.ring_slot.is_none() {
         inv.ring_slot = Some(item);
         inv.ring_count = 1;
+        inv.ring_durability = durability;
         return item.armor_audio_material();
     }
     if item.is_necklace() && inv.necklace_slot.is_none() {
         inv.necklace_slot = Some(item);
         inv.necklace_count = 1;
+        inv.necklace_durability = durability;
         return item.armor_audio_material();
     }
     if item.is_gloves() && inv.gloves_slot.is_none() {
         inv.gloves_slot = Some(item);
         inv.gloves_count = 1;
+        inv.gloves_durability = durability;
         return item.armor_audio_material();
     }
     if item.is_cloak() && inv.cloak_slot.is_none() {
         inv.cloak_slot = Some(item);
         inv.cloak_count = 1;
+        inv.cloak_durability = durability;
         return item.armor_audio_material();
     }
     if matches!(item, Voxel::EquipQuiver | Voxel::EquipQuiverEmpty) && inv.utility_slot.is_none() {
         inv.utility_slot = Some(item);
         inv.utility_count = 1;
+        inv.utility_durability = durability;
         return item.armor_audio_material();
     }
     None
 }
 
-fn try_quick_unequip(item: Voxel, inv: &mut PlayerInventory, hotbar: &mut Hotbar) -> bool {
-    let rem = inv.add_item_stack(item, 1);
+fn try_quick_unequip(
+    item: Voxel,
+    durability: Option<u16>,
+    inv: &mut PlayerInventory,
+    hotbar: &mut Hotbar,
+) -> bool {
+    let rem = inv.add_item_stack_with_durability(item, 1, durability);
     if rem == 0 {
         return true;
     }
-    let rem2 = hotbar.try_stack_existing(item, rem);
-    let rem3 = hotbar.add_to_empty(item, rem2);
+    let rem2 = if durability.is_some() {
+        rem
+    } else {
+        hotbar.try_stack_existing(item, rem)
+    };
+    let rem3 = hotbar.add_to_empty_with_durability(item, rem2, durability);
     rem3 == 0
 }
 
@@ -606,6 +626,7 @@ pub(super) fn interact_stack_slot(
     held: &mut HeldInventoryItem,
     slot_v: &mut Option<Voxel>,
     slot_c: &mut u16,
+    slot_d: &mut Option<u16>,
     right_click: bool,
 ) {
     if right_click {
@@ -616,9 +637,11 @@ pub(super) fn interact_stack_slot(
                 let remain = total - take;
                 held.voxel = Some(v);
                 held.count = take;
+                held.durability = *slot_d;
                 if remain == 0 {
                     *slot_v = None;
                     *slot_c = 0;
+                    *slot_d = None;
                 } else {
                     *slot_c = remain;
                 }
@@ -628,24 +651,30 @@ pub(super) fn interact_stack_slot(
             if slot_v.is_none() {
                 *slot_v = Some(hv);
                 *slot_c = 1;
+                *slot_d = held.durability;
                 held.count = held.count.saturating_sub(1);
                 if held.count == 0 {
                     held.voxel = None;
+                    held.durability = None;
                 }
-            } else if *slot_v == Some(hv) && *slot_c < max_s {
+            } else if *slot_v == Some(hv) && *slot_c < max_s && held.durability.is_none() && slot_d.is_none() {
                 *slot_c += 1;
                 held.count = held.count.saturating_sub(1);
                 if held.count == 0 {
                     held.voxel = None;
+                    held.durability = None;
                 }
             } else {
                 std::mem::swap(&mut held.voxel, slot_v);
                 std::mem::swap(&mut held.count, slot_c);
+                std::mem::swap(&mut held.durability, slot_d);
             }
         }
     } else if let Some(hv) = held.voxel
         && *slot_v == Some(hv)
         && *slot_c < hv.max_stack_size()
+        && held.durability.is_none()
+        && slot_d.is_none()
     {
         let space = hv.max_stack_size() - *slot_c;
         let add = held.count.max(1).min(space);
@@ -653,10 +682,12 @@ pub(super) fn interact_stack_slot(
         held.count = held.count.saturating_sub(add);
         if held.count == 0 {
             held.voxel = None;
+            held.durability = None;
         }
     } else {
         std::mem::swap(&mut held.voxel, slot_v);
         std::mem::swap(&mut held.count, slot_c);
+        std::mem::swap(&mut held.durability, slot_d);
         if held.voxel.is_some() && held.count == 0 {
             held.count = 1;
         }
@@ -757,6 +788,10 @@ pub(super) fn handle_inventory_slot_interaction(
                 any_interacted = true;
                 std::mem::swap(&mut hotbar.slots[h_idx], &mut player_inv.slots[slot_idx]);
                 std::mem::swap(&mut hotbar.counts[h_idx], &mut player_inv.counts[slot_idx]);
+                std::mem::swap(
+                    &mut hotbar.durabilities[h_idx],
+                    &mut player_inv.durabilities[slot_idx],
+                );
             } else if is_shift
                 && (left_click || (left_held && !dragged_slots.contains(&(0, slot_idx))))
             {
@@ -764,20 +799,27 @@ pub(super) fn handle_inventory_slot_interaction(
                 dragged_slots.insert((0, slot_idx));
                 if let Some(item) = player_inv.slots[slot_idx] {
                     let count = player_inv.counts[slot_idx].max(1);
-                    if let Some(mat) = try_quick_equip(item, &mut player_inv) {
+                    let dur = player_inv.durabilities[slot_idx];
+                    if let Some(mat) = try_quick_equip(item, dur, &mut player_inv) {
                         if count <= 1 {
                             player_inv.slots[slot_idx] = None;
                             player_inv.counts[slot_idx] = 0;
+                            player_inv.durabilities[slot_idx] = None;
                         } else {
                             player_inv.counts[slot_idx] = count - 1;
                         }
                         commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     } else {
-                        let rem = hotbar.try_stack_existing(item, count);
-                        let rem2 = hotbar.add_to_empty(item, rem);
+                        let rem = if dur.is_some() {
+                            count
+                        } else {
+                            hotbar.try_stack_existing(item, count)
+                        };
+                        let rem2 = hotbar.add_to_empty_with_durability(item, rem, dur);
                         if rem2 == 0 {
                             player_inv.slots[slot_idx] = None;
                             player_inv.counts[slot_idx] = 0;
+                            player_inv.durabilities[slot_idx] = None;
                         } else {
                             player_inv.counts[slot_idx] = rem2;
                         }
@@ -791,6 +833,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut inv.slots[slot_idx],
                     &mut inv.counts[slot_idx],
+                    &mut inv.durabilities[slot_idx],
                     false,
                 );
             } else if left_released
@@ -803,6 +846,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut inv.slots[slot_idx],
                     &mut inv.counts[slot_idx],
+                    &mut inv.durabilities[slot_idx],
                     false,
                 );
             } else if right_click {
@@ -812,6 +856,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut inv.slots[slot_idx],
                     &mut inv.counts[slot_idx],
+                    &mut inv.durabilities[slot_idx],
                     true,
                 );
             }
@@ -844,19 +889,22 @@ pub(super) fn handle_inventory_slot_interaction(
                 dragged_slots.insert((1, h_idx));
                 if let Some(item) = hotbar.slots[h_idx] {
                     let count = hotbar.counts[h_idx].max(1);
-                    if let Some(mat) = try_quick_equip(item, &mut player_inv) {
+                    let dur = hotbar.durabilities[h_idx];
+                    if let Some(mat) = try_quick_equip(item, dur, &mut player_inv) {
                         if count <= 1 {
                             hotbar.slots[h_idx] = None;
                             hotbar.counts[h_idx] = 0;
+                            hotbar.durabilities[h_idx] = None;
                         } else {
                             hotbar.counts[h_idx] = count - 1;
                         }
                         commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     } else {
-                        let rem = player_inv.add_item_stack(item, count);
+                        let rem = player_inv.add_item_stack_with_durability(item, count, dur);
                         if rem == 0 {
                             hotbar.slots[h_idx] = None;
                             hotbar.counts[h_idx] = 0;
+                            hotbar.durabilities[h_idx] = None;
                         } else {
                             hotbar.counts[h_idx] = rem;
                         }
@@ -871,6 +919,7 @@ pub(super) fn handle_inventory_slot_interaction(
                 dragged_slots.insert((1, h_idx));
                 hotbar.slots[h_idx] = None;
                 hotbar.counts[h_idx] = 0;
+                hotbar.durabilities[h_idx] = None;
             } else if left_click {
                 any_interacted = true;
                 dragged_slots.insert((1, h_idx));
@@ -879,6 +928,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut hb.slots[h_idx],
                     &mut hb.counts[h_idx],
+                    &mut hb.durabilities[h_idx],
                     false,
                 );
             } else if left_released
@@ -891,6 +941,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut hb.slots[h_idx],
                     &mut hb.counts[h_idx],
+                    &mut hb.durabilities[h_idx],
                     false,
                 );
             } else if right_click {
@@ -900,6 +951,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut hb.slots[h_idx],
                     &mut hb.counts[h_idx],
+                    &mut hb.durabilities[h_idx],
                     true,
                 );
             }
@@ -929,6 +981,7 @@ pub(super) fn handle_inventory_slot_interaction(
                 &mut held_item,
                 &mut inv.offhand_slot,
                 &mut inv.offhand_count,
+                &mut inv.offhand_durability,
                 right_click,
             );
         }
@@ -953,15 +1006,20 @@ pub(super) fn handle_inventory_slot_interaction(
         if is_hovered && left_click {
             if is_shift && let Some(cur) = player_inv.utility_slot {
                 any_interacted = true;
-                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
+                let dur = player_inv.utility_durability;
+                if try_quick_unequip(cur, dur, &mut player_inv, &mut hotbar) {
                     player_inv.utility_slot = None;
                     player_inv.utility_count = 0;
+                    player_inv.utility_durability = None;
                     if let Some(mat) = cur.armor_audio_material() {
                         commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     }
                 }
             } else if (held_item.voxel.is_none() && player_inv.utility_slot.is_some())
-                || held_item.voxel == Some(Voxel::EquipQuiver)
+                || matches!(
+                    held_item.voxel,
+                    Some(Voxel::EquipQuiver | Voxel::EquipQuiverEmpty)
+                )
             {
                 any_interacted = true;
                 let sfx_mat = held_item
@@ -973,6 +1031,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     &mut held_item,
                     &mut inv.utility_slot,
                     &mut inv.utility_count,
+                    &mut inv.utility_durability,
                     false,
                 );
                 if let Some(mat) = sfx_mat {
@@ -1007,24 +1066,34 @@ pub(super) fn handle_inventory_slot_interaction(
         if is_hovered && left_click {
             if is_shift && let Some(cur) = current {
                 any_interacted = true;
-                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
+                let dur = match kind {
+                    AccessorySlotKind::Cloak => player_inv.cloak_durability,
+                    AccessorySlotKind::Necklace => player_inv.necklace_durability,
+                    AccessorySlotKind::Ring => player_inv.ring_durability,
+                    AccessorySlotKind::Gloves => player_inv.gloves_durability,
+                };
+                if try_quick_unequip(cur, dur, &mut player_inv, &mut hotbar) {
                     let inv = &mut *player_inv;
                     match kind {
                         AccessorySlotKind::Cloak => {
                             inv.cloak_slot = None;
                             inv.cloak_count = 0;
+                            inv.cloak_durability = None;
                         }
                         AccessorySlotKind::Necklace => {
                             inv.necklace_slot = None;
                             inv.necklace_count = 0;
+                            inv.necklace_durability = None;
                         }
                         AccessorySlotKind::Ring => {
                             inv.ring_slot = None;
                             inv.ring_count = 0;
+                            inv.ring_durability = None;
                         }
                         AccessorySlotKind::Gloves => {
                             inv.gloves_slot = None;
                             inv.gloves_count = 0;
+                            inv.gloves_durability = None;
                         }
                     }
                     if let Some(mat) = cur.armor_audio_material() {
@@ -1046,24 +1115,28 @@ pub(super) fn handle_inventory_slot_interaction(
                             &mut held_item,
                             &mut inv.cloak_slot,
                             &mut inv.cloak_count,
+                            &mut inv.cloak_durability,
                             false,
                         ),
                         AccessorySlotKind::Necklace => interact_stack_slot(
                             &mut held_item,
                             &mut inv.necklace_slot,
                             &mut inv.necklace_count,
+                            &mut inv.necklace_durability,
                             false,
                         ),
                         AccessorySlotKind::Ring => interact_stack_slot(
                             &mut held_item,
                             &mut inv.ring_slot,
                             &mut inv.ring_count,
+                            &mut inv.ring_durability,
                             false,
                         ),
                         AccessorySlotKind::Gloves => interact_stack_slot(
                             &mut held_item,
                             &mut inv.gloves_slot,
                             &mut inv.gloves_count,
+                            &mut inv.gloves_durability,
                             false,
                         ),
                     }
@@ -1098,8 +1171,11 @@ pub(super) fn handle_inventory_slot_interaction(
         if is_hovered && left_click {
             if is_shift && let Some(cur) = current {
                 any_interacted = true;
-                if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
-                    *player_inv.armor_slot_mut(kind) = None;
+                let dur = player_inv.armor_durability_ref(kind);
+                if try_quick_unequip(cur, dur, &mut player_inv, &mut hotbar) {
+                    let (sv, sd) = player_inv.armor_slot_pair_mut(kind);
+                    *sv = None;
+                    *sd = None;
                     if let Some(mat) = cur.armor_audio_material() {
                         commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     }
@@ -1114,9 +1190,9 @@ pub(super) fn handle_inventory_slot_interaction(
                         .and_then(|v| v.armor_audio_material())
                         .or_else(|| current.and_then(|v| v.armor_audio_material()));
                     let inv = &mut *player_inv;
-                    let slot_ref = inv.armor_slot_mut(kind);
+                    let (slot_ref, dur_ref) = inv.armor_slot_pair_mut(kind);
                     let mut slot_count = u16::from(slot_ref.is_some());
-                    interact_stack_slot(&mut held_item, slot_ref, &mut slot_count, false);
+                    interact_stack_slot(&mut held_item, slot_ref, &mut slot_count, dur_ref, false);
                     if let Some(mat) = sfx_mat {
                         commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(mat));
                     }
@@ -1151,6 +1227,7 @@ pub(super) fn handle_inventory_slot_interaction(
                 if let Some(voxel) = slot.voxel {
                     hotbar.slots[h_idx] = Some(voxel);
                     hotbar.counts[h_idx] = voxel.max_stack_size();
+                    hotbar.durabilities[h_idx] = None;
                 }
             } else if is_shift
                 && (left_click || (left_held && !dragged_slots.contains(&(2, c_idx))))
@@ -1162,10 +1239,12 @@ pub(super) fn handle_inventory_slot_interaction(
                     if let Some(empty_idx) = hotbar.slots.iter().position(|s| s.is_none()) {
                         hotbar.slots[empty_idx] = Some(voxel);
                         hotbar.counts[empty_idx] = stack;
+                        hotbar.durabilities[empty_idx] = None;
                     } else {
                         let active = hotbar.active_slot;
                         hotbar.slots[active] = Some(voxel);
                         hotbar.counts[active] = stack;
+                        hotbar.durabilities[active] = None;
                     }
                 }
             } else if left_click || right_click {
@@ -1177,10 +1256,12 @@ pub(super) fn handle_inventory_slot_interaction(
                     } else {
                         voxel.max_stack_size()
                     };
+                    held_item.durability = None;
                 } else {
                     // Empty catalog slot: clicking with held item discards it
                     held_item.voxel = None;
                     held_item.count = 0;
+                    held_item.durability = None;
                 }
             } else if left_released {
                 // Releasing mouse over an empty catalog slot discards held item
@@ -1188,6 +1269,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     any_interacted = true;
                     held_item.voxel = None;
                     held_item.count = 0;
+                    held_item.durability = None;
                 }
             }
         }
@@ -1214,6 +1296,7 @@ pub(super) fn handle_inventory_slot_interaction(
             && let Some(discarded) = held_item.voxel.take()
         {
             let drop_count = held_item.count.max(1);
+            let drop_dur = held_item.durability.take();
             held_item.count = 0;
             let spawn_pos = player_query
                 .iter()
@@ -1238,6 +1321,7 @@ pub(super) fn handle_inventory_slot_interaction(
                     velocity: forward_dir * 4.5 + Vec3::Y * 1.8 + side * (spread * 2.0),
                     voxel: discarded,
                     pickup_delay: 1.5,
+                    durability: drop_dur,
                 });
             }
         }

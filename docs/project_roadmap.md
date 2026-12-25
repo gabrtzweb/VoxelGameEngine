@@ -102,7 +102,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 | **16** | **[Water, Underwater & Multi-Liquid Visual Overhaul](#phase-16-water-underwater--multi-liquid-visual-overhaul-completed)** | **Completed** | Rain Puddles & pixel-art ripples on puddles and all liquids, 16×16 pixel-art projected underwater caustics, 3D world-anchored underwater god rays & depth-aware fog, universal 3D hollow-prism fluid splashes (`fluid_splash*.png`), animated surface fluid bubbles (`fluid_bubble*.png`), embers, underwater dust, night shooting stars, dedicated Sandstorm/Blizzard sprites, recolored violet-black Tar, fluid culling fixes, and bespoke physics & submersion visuals across all 9 engine liquids |
 | **17** | **[26-Biome Visual Overhaul & Environmental Refactor](#phase-17-26-biome-visual-overhaul--environmental-refactor-completed)** | **Completed** | Unified flat 26-biome architecture (`docs/biomes_design.md`, macro/micro hierarchy removed), rebuilt Laboratory atlas, Yellowstone-style hilly Geothermal Basin, flooded Swamps with isolated sludge bogs, dark Yew-only Misty Woods, 4-size trees (Medium X-cross flared trunks, Giant 2×2) with mid-trunk boughs, Bird/Bee nests, ant hills, fluid-logging for every liquid, geology/block catalog cleanup (`620` active voxels) and many visual/spawn fixes |
 | **18** | **[Crafting, Workbenches & Containers](#phase-18-crafting-workbenches--containers-planned)** | **Planned** | Functional Pocket Crafting (wiring the Hytale-style 3×3 recipe grid & preview pane), crafting stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil), and placeable Chests/Containers activating the inventory Quick-Deposit & Take-All transfer actions |
-| **19** | **[Equipment, Armor, Farming & Consumables](#phase-19-equipment-armor-farming--consumables-in-progress)** | **In Progress** | Functional Ring, Necklace & Utility slots (`EquipQuiver`, 32 ingot-matched rings/necklaces), 66 pixel-art foods/drinks/containers & wild berry bushes (remaining: armor slots, Defense/thermal bonuses, 3D gear rendering, cooking recipes & consumable buffs) |
+| **19** | **[Equipment, Armor, Farming & Consumables](#phase-19-equipment-armor-farming--consumables-completed)** | **Completed** | Armor/accessory/cloak slots, real `EquipmentStats`, 3D gear & durability, complete consumable catalog with Mana buffs, variable consume durations, poisoned raw meats/fish, inventory tooltips, and Copper/Iron tool parity |
 | **20** | **[Multi-World Save Management, Polish & v0.3 Release Prep](#phase-20-multi-world-save-management-polish--v03-release-prep-planned)** | **Planned** | Dedicated Multi-World Save-Slot Manager (create, load, rename, delete worlds separated by Laboratory/Sandbox/Adventure mode), cross-system polish, performance pass, and Version 0.3 milestone release wrap-up |
 
 ---
@@ -412,7 +412,7 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 19: Equipment, Armor, Farming & Consumables (In Progress)
+### Phase 19: Equipment, Armor, Farming & Consumables (Completed)
 
 - [x] **Accessory Slots, Jewelry & Consumable Item Catalog (`src/player/inventory.rs`, `src/menu/inventory/`, `assets/textures/items/`)**:
   - Activated the Character Panel **Utility** (`EquipQuiver`), **Ring**, and **Necklace** equipment slots with live icons, dynamic silhouette hiding, and tooltips, alongside 32 ingot-matched rings & necklaces (4 metal bases + 12 gem/crystal pairings each).
@@ -420,10 +420,14 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 - [x] **Functional Armor, Accessory Slots & Consumable Audio (`src/player/inventory.rs`, `src/menu/inventory/`, `src/entities/ai.rs`, `src/gameplay/consumables/`)**:
   - Activated the 4 **Armor** slots (`Helmet`, `Chestplate`, `Leggings`, `Boots`) plus **Gloves** (`slot_gloves.png`), **Ring**, and **Necklace** equipment slots with live validation, Shift+Click quick-equip/unequip, material-matched equip/unequip SFX (`copper`, `iron`, `gold`, `chain`), `Defense` mitigation wired into mob damage, and `Equip*` stack limit `1`.
   - Added eating/drinking tick and finish SFX in `src/gameplay/consumables/systems.rs` and vertical chain-break support for `WildCactus` in `src/gameplay/interaction/world_ops.rs`.
-- [ ] **Remaining Equipment, Stat Bonuses & Visual 3D Gear**:
-  - Activate the remaining equipment slot (`Cloak`), add thermal insulation (cold/heat protection for Survival temperature), ring/necklace stat bonuses, and 3D armor/cloak rendering on the player model.
-- [ ] **Cooking Recipes & Consumable Buffs**:
-  - Wire campfire/kitchen cooking recipes and rich multi-tier Survival buffs/effects on top of the Phase 8 base food/drink consumption loop.
+- [x] **Equipment Sets, Stat Bonuses, 3D Character Gear & Item Durability (`src/player/model/equipment.rs`, `src/world/block/props.rs`, `src/player/inventory.rs`, `src/player/hotbar/`, `src/menu/inventory/`, `src/entities/`, `assets/textures/entity/`)**:
+  - Added 22 new equipment items (IDs `823..=844`, bringing `Voxel::ALL` to `842` / `VOXEL_DATA` to `845`): `Leather` & `Silver` 5-piece armor sets, `Silver Sword`, and 11 **Cloaks** (`9` Woven fabric colors matching `deco_fabric*`, `Fur`, and `Leaf`), plus activated the Character Panel **Cloak** slot with live Defense updates.
+  - Built unified **3D Equipment** across all 3 character rigs (World Player, Inventory 3D Showcase, and HUD 3D Portrait bust): Excalibur-adapted `64×64` armor atlases with dedicated Gauntlet UV region and mirrored LeftArm/LeftLeg UVs, helmet hair suppression (`build_head_mesh_with_helmet`), distinct 3D Cloak meshes (`Woven` cloth, bulky Nordic `Fur` ruff, 3-tier shingled `Leaf` mantle) with movement/wind sway and anti-clipping offsets, Excalibur Supplementaries 3D `Quiver` (`equip_quiver_model.png` with crossed arrow quads when full), and textured sculpted 3D `Necklaces` & `Rings` (`equip_necklace_model.png`, `equip_ring_model.png`).
+  - Wired real `EquipmentStats` (Defense, Cold/Heat resist, Max HP/Stamina/Mana, Mana Regen, Melee Bonus), differentiated `Copper < Iron < Silver` tool mining speeds & melee weapon stats, localized multi-line stat/durability tooltips (`en_us.json`, `pt_br.json`), and full Survival **Item Durability** (`max_durability()` tiers, color-coded bars across Hotbar/Offhand/Inventory/Armor/Accessory slots, mining/combat/armor wear with auto-unequip & break toasts, and preservation across swaps, Q-drops, and pickups).
+- [x] **Consumables & Drinks Polish, Mana Buffs, Tooltips & Tool Parity (`src/gameplay/consumables/`, `src/player/hud/`, `src/menu/inventory/tooltip.rs`, `src/gameplay/interaction/edit.rs`, `src/gameplay/item_drops.rs`)** *(cooking/kitchen recipes deferred to Phase 18 Crafting)*:
+  - Removed edible behavior from whole `DropCoconut`, added all 10 missing `food_*` profiles (`FoodCoconutOpen`, `FoodApple`, `FoodLemon`, `FoodOrange`, `FoodPear`, `FoodDrinkLemonJuice`, `FoodDrinkOrangeJuice`, `FoodDrinkPearJuice`, `FoodFishFilletRaw`, `FoodFishFilletCooked`), and fixed `FoodDrinkMilkJar` to return `CraftGlassJar`.
+  - Added per-item variable `consume_secs` (quick snacks `0.75s`–`0.95s`, drinks `0.95s`–`1.30s`, meals `1.25s`–`1.80s`, and slow `3.20s` whole `FoodCheeseWheel`), `MaxMana`/`ManaRegen` food buffs wired into vitals & arcane-blue HUD buff borders, `Poisoned` (`12s`) on raw meats/fish, and full nutrition/buff lines inside inventory hover tooltips.
+  - Fixed `ToolIronHoe` tilling parity (with Survival durability wear) and `ToolIronShears` leaf/flora harvesting parity.
 
 ---
 
@@ -511,3 +515,16 @@ This second major milestone expanded the engine across 20 phases into a full-fea
   - Added `CharacterFaceState` (`FacialExpression`: `Neutral`, `Blink`, `Pain`, `Attack`, `Underwater`, `Cold`, `Exhausted` + `injury_tier: 0..=3`) rendered directly into the `128×128` skin atlas (face + exposed forearms/hands) and synced live across both the 3D world model and the HUD portrait.
 - [x] **Living 3D Doom-Style HUD Portrait (`src/player/hud/`)**:
   - Replaced the static portrait snapshot with a `~30 Hz` live 3D rig driven by `PlayerPoseSnapshot` (idle breathing/glances, walk bob, swim/attack arm swing, damage flinch & shake), reactive background/lighting (fluid tint, rain, frost, heat/campfire, damage crimson), and a clipped `14`-slot mini pixel-art particle overlay behind the gothic frame.
+
+---
+
+### Phase 6: Interactive Tools, Throwables, Archery & Magic Foundations (Planned)
+
+- [ ] **Throwables & Explosives**:
+  - Implement projectile throwing, fuse timing, explosion blast radius, terrain/entity damage, and audio feedback for `ToolThrowableBomb` and `ToolThrowableExplosives` (reusing `assets/sounds/vitals/ringing_short.ogg`).
+- [ ] **Utility, Building & Painting Tools**:
+  - Wire gameplay mechanics for `ToolPaintBrush*` (block painting/dyeing), Copper/Iron `Wrench`, `Chisel`, and `Saw` (rotation, fine shaping, and material work), and `ToolPouch` (portable storage utility).
+- [ ] **Fishing & Container Water Refills**:
+  - Implement casting/reeling fishing loop for `ToolWoodenFishingRod` and allow refilling `FoodDrinkWaterCanteenEmpty` and `CraftGlassBottle` at fresh water sources.
+- [ ] **Archery, Magic & Economy Foundations**:
+  - Add projectile/quiver ammo consumption for `Bow`/`Arrow`/`Quiver`, Mana-consuming spellcasting for `Wand`/`Staff`/`Rune`, and trading/currency loops using `LootCoin*`.

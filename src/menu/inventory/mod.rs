@@ -149,7 +149,22 @@ pub(super) struct InventoryEquipSlotTooltip {
     pub(super) fallback: &'static str,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum InvDurabilityKind {
+    Storage(usize),
+    Hotbar(usize),
+    Offhand,
+    Accessory(AccessorySlotKind),
+    Armor(crate::world::ArmorSlotKind),
+}
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct InvDurabilityTrack(pub(super) InvDurabilityKind);
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct InvDurabilityFill(pub(super) InvDurabilityKind);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum AccessorySlotKind {
     Cloak,
     Necklace,
@@ -277,6 +292,7 @@ pub(super) struct InventoryCharPreviewAssets {
         crate::player::HairStyle,
         crate::player::BeardStyle,
         crate::player::CharacterGender,
+        bool,
     )>,
     pub(super) yaw: f32,
     pub(super) head_yaw: f32,
@@ -392,6 +408,7 @@ impl Plugin for InventoryMenuPlugin {
                     update_inventory_tooltip,
                     sync_inventory_hotbar_icons,
                     sync_armor_slot_icons,
+                    sync_inventory_durability_bars,
                 )
                     .chain()
                     .run_if(in_state(MenuState::Inventory)),
@@ -966,19 +983,21 @@ pub(super) fn sync_inventory_character_panel(
             }
         }
 
+        let wearing_helmet = player_inv.as_ref().is_some_and(|i| i.helmet_slot.is_some());
         let mesh_sig = appearance.as_ref().map_or(
             (
                 crate::player::HairStyle::default(),
                 crate::player::BeardStyle::default(),
                 crate::player::CharacterGender::default(),
+                wearing_helmet,
             ),
-            |a| (a.hair_style, a.beard_style, a.gender),
+            |a| (a.hair_style, a.beard_style, a.gender, wearing_helmet),
         );
         if pa.last_subrace != Some(subrace) || pa.last_mesh_sig != Some(mesh_sig) {
             pa.last_subrace = Some(subrace);
             pa.last_mesh_sig = Some(mesh_sig);
-            let head_h = meshes.add(crate::player::model::build_head_mesh(
-                rig_race, mesh_sig.0, mesh_sig.1,
+            let head_h = meshes.add(crate::player::model::build_head_mesh_with_helmet(
+                rig_race, mesh_sig.0, mesh_sig.1, mesh_sig.3,
             ));
             let torso_h = meshes.add(crate::player::model::build_torso_mesh(rig_race, mesh_sig.2));
             for mut m3d in &mut preview_head_q {
@@ -1138,12 +1157,17 @@ pub(super) fn despawn_inventory_menu(
     }
     if let Some(held) = held_item.voxel.take() {
         let count = held_item.count.max(1);
+        let dur = held_item.durability.take();
         held_item.count = 0;
-        let rem = player_inv.add_item_stack(held, count);
+        let rem = player_inv.add_item_stack_with_durability(held, count, dur);
         if rem > 0 {
-            let rem2 = hotbar.try_stack_existing(held, rem);
+            let rem2 = if dur.is_some() {
+                rem
+            } else {
+                hotbar.try_stack_existing(held, rem)
+            };
             if rem2 > 0 {
-                hotbar.add_to_empty(held, rem2);
+                hotbar.add_to_empty_with_durability(held, rem2, dur);
             }
         }
     }

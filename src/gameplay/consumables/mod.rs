@@ -7,8 +7,6 @@ pub use systems::{ActiveConsumableBuffs, ActiveFoodBuff, ConsumablesPlugin, Cons
 use crate::world::Voxel;
 
 pub const MAX_ACTIVE_FOOD_BUFFS: usize = 3;
-pub(super) const EAT_DURATION_SECS: f32 = 1.25;
-pub(super) const DRINK_DURATION_SECS: f32 = 1.05;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConsumableCategory {
@@ -23,6 +21,10 @@ pub enum ConsumableBuff {
     MaxHealth(f32),
     /// +Max Stamina (Endurance)
     MaxStamina(f32),
+    /// +Max Mana (Arcana)
+    MaxMana(f32),
+    /// +Mana Regen per second
+    ManaRegen(f32),
     /// +Stamina Regen multiplier bonus (e.g. 0.35 = +35%)
     StaminaRegen(f32),
     /// +Mining Speed multiplier bonus (e.g. 0.25 = +25%)
@@ -33,7 +35,7 @@ pub enum ConsumableBuff {
     ColdResist(f32),
     /// +Heat Resistance bonus (0.0..0.5)
     HeatResist(f32),
-    /// Mild food poisoning (rotten flesh / pufferfish)
+    /// Mild food poisoning (rotten flesh / raw meat / raw fish)
     Poisoned,
 }
 
@@ -47,5 +49,7 @@ pub struct ConsumableSpec {
     pub thermal: f32,
     pub buff: ConsumableBuff,
     pub buff_duration_secs: f32,
+    /// Hold-RMB time in seconds to consume this item.
+    pub consume_secs: f32,
     pub return_container: Option<Voxel>,
 }

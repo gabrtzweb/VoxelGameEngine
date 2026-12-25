@@ -152,35 +152,89 @@ pub(super) fn handle_journal_scroll_and_scrollbar(
     }
 }
 
-pub(super) fn handle_compendium_card_expand(
-    mouse: Res<ButtonInput<MouseButton>>,
-    cards_q: Query<(&Hovered, &CompendiumExpandCard), With<Button>>,
-    mut desc_q: Query<&mut Node, With<CompendiumExpandDesc>>,
-    mut ind_q: Query<(&mut Text, &mut TextColor), With<CompendiumExpandIndicator>>,
+#[allow(clippy::type_complexity)]
+pub(super) fn update_journal_tooltip(
+    active_tab: Res<JournalTab>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    ui_scale: Option<Res<UiScale>>,
+    mut cards_q: Query<
+        (&Hovered, &JournalSearchableCard, &JournalCardTooltip, &mut BorderColor),
+        (Without<JournalTooltipBox>, Without<JournalSearchBox>),
+    >,
+    mut tip_box_q: Query<
+        (&mut Node, &mut Visibility, &ComputedNode),
+        (With<JournalTooltipBox>, Without<JournalSearchableCard>),
+    >,
+    mut tip_text_q: Query<
+        &mut Text,
+        (
+            With<JournalTooltipText>,
+            Without<JournalTooltipBox>,
+            Without<JournalSearchableCard>,
+        ),
+    >,
 ) {
-    if !mouse.just_pressed(MouseButton::Left) {
-        return;
+    let mut hovered_text: Option<String> = None;
+
+    for (hovered, card, tip, mut border) in &mut cards_q {
+        let is_active_hover = card.tab == *active_tab && hovered.get();
+        let next_border = BorderColor::all(if is_active_hover {
+            palette::ACCENT_LINE
+        } else {
+            tip.base_border
+        });
+        if *border != next_border {
+            *border = next_border;
+        }
+        if is_active_hover && hovered_text.is_none() {
+            hovered_text = Some(tip.text.clone());
+        }
     }
-    for (hovered, card) in &cards_q {
-        if !hovered.get() {
-            continue;
+
+    let Ok((mut box_node, mut box_vis, tip_computed)) = tip_box_q.single_mut() else {
+        return;
+    };
+    let Ok(mut text) = tip_text_q.single_mut() else {
+        return;
+    };
+
+    if let (Some(label), Ok(window)) = (hovered_text, windows.single())
+        && let Some(cursor_pos) = window.cursor_position()
+    {
+        let scale = ui_scale.map_or(1.0, |s| s.0).max(0.01);
+        let view_w = window.width() / scale;
+        let view_h = window.height() / scale;
+        let cursor_x = cursor_pos.x / scale;
+        let local_y = cursor_pos.y / scale - crate::menu::menu_bar::MENU_BAR_HEIGHT;
+
+        if text.0 != label {
+            text.0 = label;
         }
-        if let Ok(mut desc_node) = desc_q.get_mut(card.desc_entity) {
-            let expanding = desc_node.display == Display::None;
-            desc_node.display = if expanding {
-                Display::Flex
-            } else {
-                Display::None
-            };
-            if let Ok((mut ind_text, mut ind_col)) = ind_q.get_mut(card.indicator_entity) {
-                ind_text.0 = if expanding { "-" } else { "+" }.to_string();
-                ind_col.0 = if expanding {
-                    palette::TEXT_ACCENT
-                } else {
-                    SUBTLE_EXPAND_COLOR
-                };
-            }
+
+        let tip_inv = tip_computed.inverse_scale_factor();
+        let tip_w = (tip_computed.size().x * tip_inv).max(160.0);
+        let tip_h = (tip_computed.size().y * tip_inv).max(36.0);
+
+        let mut left = cursor_x + 16.0;
+        if left + tip_w > view_w - 12.0 {
+            left = (cursor_x - tip_w - 14.0).max(8.0);
         }
+        let max_top = (view_h - crate::menu::menu_bar::MENU_BAR_HEIGHT - tip_h - 12.0).max(8.0);
+        let top = (local_y - 12.0).clamp(8.0, max_top);
+
+        let next_left = px(left);
+        let next_top = px(top);
+        if box_node.left != next_left {
+            box_node.left = next_left;
+        }
+        if box_node.top != next_top {
+            box_node.top = next_top;
+        }
+        if *box_vis != Visibility::Visible {
+            *box_vis = Visibility::Visible;
+        }
+    } else if *box_vis != Visibility::Hidden {
+        *box_vis = Visibility::Hidden;
     }
 }
 

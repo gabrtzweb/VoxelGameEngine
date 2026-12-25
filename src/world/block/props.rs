@@ -819,6 +819,110 @@ impl Voxel {
         }
     }
 
+    #[inline(always)]
+    pub const fn max_durability(self) -> Option<u16> {
+        match self {
+            // Wooden tools/weapons
+            Self::ToolWoodenSword
+            | Self::ToolWoodenBow
+            | Self::ToolWoodenFishingRod
+            | Self::ToolWoodenFireStarter => Some(60),
+            // Copper tools/weapons
+            Self::ToolCopperAxe
+            | Self::ToolCopperChisel
+            | Self::ToolCopperHammer
+            | Self::ToolCopperHoe
+            | Self::ToolCopperKnife
+            | Self::ToolCopperMace
+            | Self::ToolCopperPickaxe
+            | Self::ToolCopperSaw
+            | Self::ToolCopperShears
+            | Self::ToolCopperShovel
+            | Self::ToolCopperSpear
+            | Self::ToolCopperSword
+            | Self::ToolCopperTrident
+            | Self::ToolCopperWrench => Some(160),
+            // Iron tools/weapons
+            Self::ToolIronAxe
+            | Self::ToolIronChisel
+            | Self::ToolIronHammer
+            | Self::ToolIronHoe
+            | Self::ToolIronKnife
+            | Self::ToolIronMace
+            | Self::ToolIronPickaxe
+            | Self::ToolIronSaw
+            | Self::ToolIronShears
+            | Self::ToolIronShovel
+            | Self::ToolIronSpear
+            | Self::ToolIronSword
+            | Self::ToolIronTrident
+            | Self::ToolIronWrench => Some(320),
+            // Silver weapon
+            Self::ToolSilverSword => Some(260),
+            // Wands & staves
+            Self::ToolWandNovice | Self::ToolStaffNovice => Some(120),
+            Self::ToolWandAmethyst
+            | Self::ToolWandAquamarine
+            | Self::ToolWandCitrine
+            | Self::ToolWandQuartz
+            | Self::ToolStaffAmethyst
+            | Self::ToolStaffAquamarine
+            | Self::ToolStaffCitrine
+            | Self::ToolStaffQuartz => Some(260),
+            // Leather Armor
+            Self::EquipLeatherHelmet => Some(75),
+            Self::EquipLeatherChestplate => Some(110),
+            Self::EquipLeatherLeggings => Some(95),
+            Self::EquipLeatherBoots => Some(80),
+            Self::EquipLeatherGloves => Some(65),
+            // Copper Armor
+            Self::EquipCopperHelmet => Some(140),
+            Self::EquipCopperChestplate => Some(200),
+            Self::EquipCopperLeggings => Some(175),
+            Self::EquipCopperBoots => Some(150),
+            Self::EquipCopperGloves => Some(120),
+            // Silver Armor
+            Self::EquipSilverHelmet => Some(210),
+            Self::EquipSilverChestplate => Some(290),
+            Self::EquipSilverLeggings => Some(260),
+            Self::EquipSilverBoots => Some(225),
+            Self::EquipSilverGloves => Some(185),
+            // Iron Armor
+            Self::EquipIronHelmet => Some(260),
+            Self::EquipIronChestplate => Some(360),
+            Self::EquipIronLeggings => Some(320),
+            Self::EquipIronBoots => Some(280),
+            Self::EquipIronGloves => Some(230),
+            // Cloaks
+            Self::EquipCloakWoven
+            | Self::EquipCloakWovenBlack
+            | Self::EquipCloakWovenBlue
+            | Self::EquipCloakWovenGreen
+            | Self::EquipCloakWovenOrange
+            | Self::EquipCloakWovenPink
+            | Self::EquipCloakWovenPurple
+            | Self::EquipCloakWovenRed
+            | Self::EquipCloakWovenYellow => Some(120),
+            Self::EquipCloakLeaf => Some(140),
+            Self::EquipCloakFur => Some(180),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn effective_durability(self, stored: Option<u16>) -> Option<(u16, u16)> {
+        match self.max_durability() {
+            Some(max) => {
+                let cur = match stored {
+                    Some(v) if v < max => v,
+                    _ => max,
+                };
+                Some((cur, max))
+            }
+            None => None,
+        }
+    }
+
     pub fn is_shearable_vegetation(self) -> bool {
         let id = self.id();
         (id.starts_with("vege_") && self != Voxel::VegeLeafLitter) || self.is_carpet()

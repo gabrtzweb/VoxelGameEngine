@@ -402,6 +402,49 @@ pub(super) fn setup_hotbar_ui(
                                             ZIndex(5),
                                         ));
 
+                                        let dur_pair = initial_voxel.and_then(|v| {
+                                            v.effective_durability(initial_hotbar.durabilities[index])
+                                        });
+                                        let (dur_vis, dur_pct, dur_col) = match dur_pair {
+                                            Some((cur, max)) if cur < max => {
+                                                let r = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+                                                (
+                                                    Visibility::Inherited,
+                                                    r * 100.0,
+                                                    crate::player::inventory::durability_bar_color(r),
+                                                )
+                                            }
+                                            _ => (
+                                                Visibility::Hidden,
+                                                100.0,
+                                                crate::player::inventory::durability_bar_color(1.0),
+                                            ),
+                                        };
+                                        slot.spawn((
+                                            HotbarSlotDurabilityTrack { index },
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                left: px(9.0),
+                                                right: px(9.0),
+                                                bottom: px(10.0),
+                                                height: px(4.0),
+                                                padding: UiRect::all(px(0.5)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::srgba(0.04, 0.04, 0.06, 0.90)),
+                                            dur_vis,
+                                            ZIndex(8),
+                                        ))
+                                        .with_child((
+                                            HotbarSlotDurabilityFill { index },
+                                            Node {
+                                                width: percent(dur_pct),
+                                                height: percent(100.0),
+                                                ..default()
+                                            },
+                                            BackgroundColor(dur_col),
+                                        ));
+
                                         slot.spawn((
                                             HotbarSlotCount { index },
                                             Text::new(count_str),
@@ -487,6 +530,30 @@ pub(super) fn setup_hotbar_ui(
                         ZIndex(5),
                     ));
                     slot.spawn((
+                        HotbarOffhandDurabilityTrack,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(9.0),
+                            right: px(9.0),
+                            bottom: px(10.0),
+                            height: px(4.0),
+                            padding: UiRect::all(px(0.5)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(0.04, 0.04, 0.06, 0.90)),
+                        Visibility::Hidden,
+                        ZIndex(8),
+                    ))
+                    .with_child((
+                        HotbarOffhandDurabilityFill,
+                        Node {
+                            width: percent(100.0),
+                            height: percent(100.0),
+                            ..default()
+                        },
+                        BackgroundColor(crate::player::inventory::durability_bar_color(1.0)),
+                    ));
+                    slot.spawn((
                         HotbarOffhandCount,
                         Text::new(""),
                         count_font.clone(),
@@ -540,7 +607,13 @@ pub(super) fn sync_hotbar_ui(
         (&HotbarSlotFrame, &mut ImageNode),
         (Without<HotbarSlotIcon>, Without<HotbarOffhandIcon>),
     >,
-    mut badge_bg_query: Query<(&HotbarSlotKeyBadge, &mut BackgroundColor, &mut BorderColor)>,
+    mut badge_bg_query: Query<
+        (&HotbarSlotKeyBadge, &mut BackgroundColor, &mut BorderColor),
+        (
+            Without<HotbarSlotDurabilityFill>,
+            Without<HotbarOffhandDurabilityFill>,
+        ),
+    >,
     mut icon_query: Query<
         (&HotbarSlotIcon, &mut ImageNode, &mut Visibility),
         (Without<HotbarOffhandIcon>, Without<HotbarSlotFrame>),
@@ -587,6 +660,45 @@ pub(super) fn sync_hotbar_ui(
             Without<HotbarSlotFrame>,
         ),
     >,
+    (
+        mut slot_dur_track_q,
+        mut slot_dur_fill_q,
+        mut off_dur_track_q,
+        mut off_dur_fill_q,
+    ): (
+        Query<
+            (&HotbarSlotDurabilityTrack, &mut Visibility),
+            (
+                Without<HotbarSlotIcon>,
+                Without<HotbarOffhandIcon>,
+                Without<HotbarOffhandDurabilityTrack>,
+            ),
+        >,
+        Query<
+            (&HotbarSlotDurabilityFill, &mut Node, &mut BackgroundColor),
+            (
+                Without<HotbarOffhandDurabilityFill>,
+                Without<HotbarSlotKeyBadge>,
+            ),
+        >,
+        Query<
+            &mut Visibility,
+            (
+                With<HotbarOffhandDurabilityTrack>,
+                Without<HotbarSlotIcon>,
+                Without<HotbarOffhandIcon>,
+                Without<HotbarSlotDurabilityTrack>,
+            ),
+        >,
+        Query<
+            (&mut Node, &mut BackgroundColor),
+            (
+                With<HotbarOffhandDurabilityFill>,
+                Without<HotbarSlotDurabilityFill>,
+                Without<HotbarSlotKeyBadge>,
+            ),
+        >,
+    ),
 ) {
     let active_idx = hotbar.active_slot % HOTBAR_SLOT_COUNT;
 
@@ -646,6 +758,26 @@ pub(super) fn sync_hotbar_ui(
                 txt.0 = next;
             }
         }
+        for (trk, mut vis) in &mut slot_dur_track_q {
+            let show = hotbar.slots[trk.index]
+                .and_then(|v| v.effective_durability(hotbar.durabilities[trk.index]))
+                .is_some_and(|(cur, max)| cur < max);
+            *vis = if show {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+        }
+        for (fill, mut node, mut bg) in &mut slot_dur_fill_q {
+            if let Some((cur, max)) = hotbar.slots[fill.index]
+                .and_then(|v| v.effective_durability(hotbar.durabilities[fill.index]))
+                && cur < max
+            {
+                let ratio = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+                node.width = percent(ratio * 100.0);
+                bg.0 = crate::player::inventory::durability_bar_color(ratio);
+            }
+        }
     }
 
     // Sync offhand slot from player inventory if changed
@@ -673,6 +805,26 @@ pub(super) fn sync_hotbar_ui(
             };
             if off_txt.0 != next {
                 off_txt.0 = next;
+            }
+        }
+        let off_dur = inv
+            .offhand_slot
+            .and_then(|v| v.effective_durability(inv.offhand_durability));
+        for mut vis in &mut off_dur_track_q {
+            *vis = if off_dur.is_some_and(|(cur, max)| cur < max) {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+        }
+        if let Some((cur, max)) = off_dur
+            && cur < max
+        {
+            let ratio = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+            let col = crate::player::inventory::durability_bar_color(ratio);
+            for (mut node, mut bg) in &mut off_dur_fill_q {
+                node.width = percent(ratio * 100.0);
+                bg.0 = col;
             }
         }
     }

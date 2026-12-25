@@ -298,3 +298,121 @@ fn test_phase19_equipment_stats_and_tiers() {
     let fe_pick = Voxel::Granite.tool_speed_multiplier(Some(Voxel::ToolIronPickaxe));
     assert!(cu_pick < fe_pick);
 }
+
+#[test]
+fn test_phase19b_durability_progression_and_wear() {
+    // Weapon/tool max durability progression: Wooden < Copper < Silver < Iron
+    let wd = Voxel::ToolWoodenSword.max_durability().unwrap();
+    let cu = Voxel::ToolCopperSword.max_durability().unwrap();
+    let ag = Voxel::ToolSilverSword.max_durability().unwrap();
+    let fe = Voxel::ToolIronSword.max_durability().unwrap();
+    assert!(wd < cu && cu < ag && ag < fe);
+
+    // Armor chestplate durability progression: Leather < Copper < Silver < Iron
+    let lc = Voxel::EquipLeatherChestplate.max_durability().unwrap();
+    let cc = Voxel::EquipCopperChestplate.max_durability().unwrap();
+    let sc = Voxel::EquipSilverChestplate.max_durability().unwrap();
+    let fc = Voxel::EquipIronChestplate.max_durability().unwrap();
+    assert!(lc < cc && cc < sc && sc < fc);
+
+    // Cloaks have durability; blocks/rings/necklaces do not
+    assert!(Voxel::EquipCloakWoven.max_durability().is_some());
+    assert!(Voxel::EquipCloakFur.max_durability().unwrap() > Voxel::EquipCloakWoven.max_durability().unwrap());
+    assert!(Voxel::Grass.max_durability().is_none());
+    assert!(Voxel::EquipRingRuby.max_durability().is_none());
+    assert!(Voxel::EquipNecklaceDiamond.max_durability().is_none());
+
+    // Hotbar active tool wear & breakage
+    let mut hb = voxel_game_engine::player::hotbar::Hotbar::default();
+    hb.slots[0] = Some(Voxel::ToolWoodenSword);
+    hb.counts[0] = 1;
+    hb.durabilities[0] = None;
+    hb.active_slot = 0;
+    assert_eq!(hb.damage_active_tool(10), None);
+    assert_eq!(hb.durabilities[0], Some(wd - 10));
+    assert_eq!(hb.damage_active_tool(wd), Some(Voxel::ToolWoodenSword));
+    assert_eq!(hb.slots[0], None);
+    assert_eq!(hb.counts[0], 0);
+    assert_eq!(hb.durabilities[0], None);
+
+    // Equipped armor/gloves/cloak wear & auto-unequip
+    let mut inv = voxel_game_engine::player::PlayerInventory::default();
+    inv.helmet_slot = Some(Voxel::EquipLeatherHelmet);
+    inv.gloves_slot = Some(Voxel::EquipLeatherGloves);
+    inv.gloves_count = 1;
+    inv.gloves_durability = Some(2);
+    inv.cloak_slot = Some(Voxel::EquipCloakWoven);
+    inv.cloak_count = 1;
+    let broken = inv.damage_equipped_armor(3);
+    assert_eq!(broken, vec![Voxel::EquipLeatherGloves]);
+    assert!(inv.gloves_slot.is_none());
+    assert_eq!(inv.gloves_count, 0);
+    assert_eq!(
+        inv.helmet_durability,
+        Some(Voxel::EquipLeatherHelmet.max_durability().unwrap() - 3)
+    );
+    assert_eq!(
+        inv.cloak_durability,
+        Some(Voxel::EquipCloakWoven.max_durability().unwrap() - 3)
+    );
+}
+
+#[test]
+fn test_phase19_consumables_polish() {
+    use voxel_game_engine::gameplay::consumables::{ConsumableBuff, consumable_spec};
+
+    // Whole coconut must NOT be edible; only open coconut is edible (hunger + thirst)
+    assert!(consumable_spec(Voxel::DropCoconut).is_none());
+    let open_coco = consumable_spec(Voxel::FoodCoconutOpen).expect("FoodCoconutOpen must be edible");
+    assert!(open_coco.hunger > 0.0 && open_coco.thirst > 0.0);
+
+    // Every food_* voxel except the empty canteen must have a consumable spec and positive duration
+    for v in Voxel::ALL {
+        if v.id().starts_with("food_") && v != Voxel::FoodDrinkWaterCanteenEmpty {
+            let spec = consumable_spec(v).unwrap_or_else(|| panic!("{v:?} missing consumable_spec"));
+            assert!(spec.consume_secs > 0.0, "{v:?} must have positive consume_secs");
+        }
+    }
+
+    // Cheese wheel is intentionally slow/wasteful compared to slicing
+    let wheel = consumable_spec(Voxel::FoodCheeseWheel).unwrap();
+    let slice = consumable_spec(Voxel::FoodCheeseSlice).unwrap();
+    assert!(wheel.consume_secs > slice.consume_secs * 2.0);
+
+    // Milk jar returns CraftGlassJar
+    assert_eq!(
+        consumable_spec(Voxel::FoodDrinkMilkJar)
+            .unwrap()
+            .return_container,
+        Some(Voxel::CraftGlassJar)
+    );
+
+    // Mana food buffs
+    for v in [
+        Voxel::FoodLemon,
+        Voxel::FoodPear,
+        Voxel::FoodDrinkLemonJuice,
+        Voxel::FoodDrinkPearJuice,
+        Voxel::FoodChocolateBar,
+    ] {
+        let buff = consumable_spec(v).unwrap().buff;
+        assert!(
+            matches!(buff, ConsumableBuff::MaxMana(_) | ConsumableBuff::ManaRegen(_)),
+            "{v:?} expected Mana buff, got {buff:?}"
+        );
+    }
+
+    // Raw meats and raw fish apply Poisoned
+    for v in [
+        Voxel::FoodBeefRaw,
+        Voxel::FoodChickenRaw,
+        Voxel::FoodCodRaw,
+        Voxel::FoodFishFilletRaw,
+    ] {
+        assert_eq!(
+            consumable_spec(v).unwrap().buff,
+            ConsumableBuff::Poisoned,
+            "{v:?} must apply Poisoned"
+        );
+    }
+}

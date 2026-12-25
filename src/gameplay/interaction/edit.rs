@@ -27,9 +27,11 @@ pub(super) fn edit_voxels(
     (mut world, mut modifications, mut light_registry, mut queues): WorldEditResources,
     (fluid_queue, menu_state, inspector, mut map_cache, free_cam): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
-    (selected_subrace, food_buffs): (
+    (selected_subrace, food_buffs, mut toast_state, loc): (
         Option<Res<crate::player::SelectedSubrace>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+        Option<ResMut<crate::player::GameModeToastState>>,
+        Option<Res<crate::core::Localization>>,
     ),
     camera_query: Query<&Transform, With<PlayerCamera>>,
     mut interaction_state: Local<InteractionState>,
@@ -155,7 +157,7 @@ pub(super) fn edit_voxels(
         !v.is_inventory_only_item()
             || v == Voxel::CraftBoneMeal
             || v == Voxel::ToolWoodenFireStarter
-            || v == Voxel::ToolCopperHoe
+            || matches!(v, Voxel::ToolCopperHoe | Voxel::ToolIronHoe)
             || v == Voxel::ItemBook
             || v == Voxel::ToolThrowableExplosives
             || v.is_bucket()
@@ -570,7 +572,12 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
-    } else if place_action && active_place_voxel == Some(Voxel::ToolCopperHoe) {
+    } else if place_action
+        && matches!(
+            active_place_voxel,
+            Some(Voxel::ToolCopperHoe | Voxel::ToolIronHoe)
+        )
+    {
         if !place_just_pressed {
             return;
         }
@@ -602,6 +609,28 @@ pub(super) fn edit_voxels(
                 position: target.hit_voxel,
                 voxel: tilled_voxel,
             });
+            if *game_mode == GameMode::Survival
+                && !using_offhand
+                && let Some(ref mut hb) = hotbar
+                && let Some(broken) = hb.damage_active_tool(1)
+            {
+                selected.0 = None;
+                commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
+                    broken
+                        .armor_audio_material()
+                        .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
+                ));
+                if let Some(ref mut ts) = toast_state {
+                    let name = loc.as_deref().map_or_else(
+                        || broken.label().to_string(),
+                        |l| l.t_block(broken).to_string(),
+                    );
+                    let fmt = loc
+                        .as_deref()
+                        .map_or("{item} broke!", |l| l.t("hud.item_broke"));
+                    ts.show_message(fmt.replace("{item}", &name));
+                }
+            }
             (vec![target.hit_voxel], Vec::new(), true)
         } else {
             return;
@@ -1524,7 +1553,49 @@ pub(super) fn edit_voxels(
                         velocity: Vec3::new(angle.cos() * 0.9, 2.4, angle.sin() * 0.9),
                         voxel: v,
                         pickup_delay: 0.38,
+                        durability: None,
                     });
+                }
+            }
+        }
+        // Survival tool durability wear when breaking blocks (Creative never degrades!)
+        if *game_mode == GameMode::Survival
+            && let Some(ref mut hb) = hotbar
+            && let Some(held) = hb.slots[hb.active_slot]
+            && held.max_durability().is_some()
+        {
+            let wear = if matches!(
+                held,
+                Voxel::ToolWoodenSword
+                    | Voxel::ToolCopperSword
+                    | Voxel::ToolIronSword
+                    | Voxel::ToolSilverSword
+                    | Voxel::ToolCopperSpear
+                    | Voxel::ToolIronSpear
+                    | Voxel::ToolCopperTrident
+                    | Voxel::ToolIronTrident
+                    | Voxel::ToolCopperMace
+                    | Voxel::ToolIronMace
+            ) {
+                2
+            } else {
+                1
+            };
+            if let Some(broken) = hb.damage_active_tool(wear) {
+                selected.0 = None;
+                commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
+                    broken
+                        .armor_audio_material()
+                        .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
+                ));
+                if let Some(ref mut ts) = toast_state {
+                    let name = loc
+                        .as_deref()
+                        .map_or_else(|| broken.label().to_string(), |l| l.t_block(broken).to_string());
+                    let fmt = loc
+                        .as_deref()
+                        .map_or("{item} broke!", |l| l.t("hud.item_broke"));
+                    ts.show_message(fmt.replace("{item}", &name));
                 }
             }
         }

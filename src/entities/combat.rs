@@ -219,10 +219,12 @@ pub fn handle_player_mob_interaction(
     inspector: Res<InspectorInteraction>,
     game_mode: Res<GameMode>,
     mut selected: ResMut<SelectedVoxel>,
-    (mut hotbar, mut journal, player_inv): (
+    (mut hotbar, mut journal, player_inv, mut toast_state, loc): (
         Option<ResMut<Hotbar>>,
         Option<ResMut<JournalProgress>>,
         Option<Res<crate::player::inventory::PlayerInventory>>,
+        Option<ResMut<crate::player::GameModeToastState>>,
+        Option<Res<crate::core::Localization>>,
     ),
     (mut mat_cache, mut meshes, mut materials): (
         ResMut<super::skin::MobMaterialCache>,
@@ -322,8 +324,10 @@ pub fn handle_player_mob_interaction(
     // Left-click melee strike
     let mut killed_drops: Vec<(Voxel, Vec3)> = Vec::new();
     let mut pack_alert_origin: Option<Vec3> = None;
+    let mut landed_hit = false;
 
     if let Ok((entity, tf, mut mob, mut phys, mut ai)) = mob_q.get_mut(hit_entity) {
+        landed_hit = true;
         mob.health -= damage;
         mob.hurt_flash_timer = 0.18;
         commands.trigger(crate::audio::PlayerVoiceEvent::Attack);
@@ -416,12 +420,60 @@ pub fn handle_player_mob_interaction(
         }
     }
 
+    // Survival weapon/tool durability wear on melee hits
+    if landed_hit
+        && *game_mode == GameMode::Survival
+        && let Some(ref mut hb) = hotbar
+        && let Some(held) = hb.slots[hb.active_slot]
+        && held.max_durability().is_some()
+    {
+        let wear = if matches!(
+            held,
+            Voxel::ToolWoodenSword
+                | Voxel::ToolCopperSword
+                | Voxel::ToolIronSword
+                | Voxel::ToolSilverSword
+                | Voxel::ToolCopperSpear
+                | Voxel::ToolIronSpear
+                | Voxel::ToolCopperTrident
+                | Voxel::ToolIronTrident
+                | Voxel::ToolCopperMace
+                | Voxel::ToolIronMace
+                | Voxel::ToolCopperKnife
+                | Voxel::ToolIronKnife
+                | Voxel::ToolCopperAxe
+                | Voxel::ToolIronAxe
+        ) {
+            1
+        } else {
+            2
+        };
+        if let Some(broken) = hb.damage_active_tool(wear) {
+            selected.0 = None;
+            commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
+                broken
+                    .armor_audio_material()
+                    .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
+            ));
+            if let Some(ref mut ts) = toast_state {
+                let name = loc
+                    .as_deref()
+                    .map_or_else(|| broken.label().to_string(), |l| l.t_block(broken).to_string());
+                let fmt = loc
+                    .as_deref()
+                    .map_or("{item} broke!", |l| l.t("hud.item_broke"));
+                ts.show_message(fmt.replace("{item}", &name));
+            }
+        }
+    }
+
     for (voxel, pos) in killed_drops {
         commands.trigger(SpawnItemDropEvent {
             voxel,
             position: pos,
             velocity: Vec3::new(0.0, 2.2, 0.0),
             pickup_delay: 0.25,
+            durability: None,
         });
     }
 }
