@@ -203,16 +203,7 @@ fn ray_aabb_distance(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
 }
 
 fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
-    match held {
-        Some(Voxel::ToolCopperSpear) => (14.5, 4.4),
-        Some(Voxel::ToolCopperAxe) => (14.0, 3.4),
-        Some(Voxel::ToolCopperKnife) => (11.5, 3.1),
-        Some(Voxel::ToolCopperHammer) => (12.0, 3.3),
-        Some(Voxel::ToolCopperPickaxe)
-        | Some(Voxel::ToolCopperShovel)
-        | Some(Voxel::ToolCopperHoe) => (8.5, 3.3),
-        _ => (5.0, 3.1),
-    }
+    held.and_then(Voxel::melee_stats).unwrap_or((5.0, 3.1))
 }
 
 /// Handles player melee attacks on mobs, cow milking with empty buckets, loot drops, and Bestiary unlocks.
@@ -228,8 +219,11 @@ pub fn handle_player_mob_interaction(
     inspector: Res<InspectorInteraction>,
     game_mode: Res<GameMode>,
     mut selected: ResMut<SelectedVoxel>,
-    mut hotbar: Option<ResMut<Hotbar>>,
-    mut journal: Option<ResMut<JournalProgress>>,
+    (mut hotbar, mut journal, player_inv): (
+        Option<ResMut<Hotbar>>,
+        Option<ResMut<JournalProgress>>,
+        Option<Res<crate::player::inventory::PlayerInventory>>,
+    ),
     (mut mat_cache, mut meshes, mut materials): (
         ResMut<super::skin::MobMaterialCache>,
         ResMut<Assets<Mesh>>,
@@ -267,7 +261,11 @@ pub fn handle_player_mob_interaction(
     let origin = cam_tf.translation();
     let dir = cam_tf.forward().as_vec3();
 
-    let (damage, reach) = weapon_melee_stats(selected.0);
+    let (base_damage, reach) = weapon_melee_stats(selected.0);
+    let damage = base_damage
+        + player_inv
+            .as_ref()
+            .map_or(0.0, |i| i.total_melee_damage_bonus());
     let max_dist = if attack_pressed { reach } else { 3.5 };
 
     // Find closest intersected mob

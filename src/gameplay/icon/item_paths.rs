@@ -372,6 +372,32 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::ToolStaffQuartz => Some("assets/textures/items/tool_staff_quartz.png"),
         Voxel::ToolWandNovice => Some("assets/textures/items/tool_wand_novice.png"),
         Voxel::ToolWandQuartz => Some("assets/textures/items/tool_wand_quartz.png"),
+        Voxel::EquipLeatherHelmet => Some("assets/textures/items/equip_leather_helmet.png"),
+        Voxel::EquipLeatherChestplate => {
+            Some("assets/textures/items/equip_leather_chestplate.png")
+        }
+        Voxel::EquipLeatherLeggings => Some("assets/textures/items/equip_leather_leggings.png"),
+        Voxel::EquipLeatherBoots => Some("assets/textures/items/equip_leather_boots.png"),
+        Voxel::EquipLeatherGloves => Some("assets/textures/items/equip_leather_gloves.png"),
+        Voxel::EquipSilverHelmet => Some("assets/textures/items/equip_silver_helmet.png"),
+        Voxel::EquipSilverChestplate => {
+            Some("assets/textures/items/equip_silver_chestplate.png")
+        }
+        Voxel::EquipSilverLeggings => Some("assets/textures/items/equip_silver_leggings.png"),
+        Voxel::EquipSilverBoots => Some("assets/textures/items/equip_silver_boots.png"),
+        Voxel::EquipSilverGloves => Some("assets/textures/items/equip_silver_gloves.png"),
+        Voxel::ToolSilverSword => Some("assets/textures/items/tool_silver_sword.png"),
+        Voxel::EquipCloakWoven => Some("assets/textures/items/equip_cloak_woven.png"),
+        Voxel::EquipCloakWovenBlack => Some("assets/textures/items/equip_cloak_woven_black.png"),
+        Voxel::EquipCloakWovenBlue => Some("assets/textures/items/equip_cloak_woven_blue.png"),
+        Voxel::EquipCloakWovenGreen => Some("assets/textures/items/equip_cloak_woven_green.png"),
+        Voxel::EquipCloakWovenOrange => Some("assets/textures/items/equip_cloak_woven_orange.png"),
+        Voxel::EquipCloakWovenPink => Some("assets/textures/items/equip_cloak_woven_pink.png"),
+        Voxel::EquipCloakWovenPurple => Some("assets/textures/items/equip_cloak_woven_purple.png"),
+        Voxel::EquipCloakWovenRed => Some("assets/textures/items/equip_cloak_woven_red.png"),
+        Voxel::EquipCloakWovenYellow => Some("assets/textures/items/equip_cloak_woven_yellow.png"),
+        Voxel::EquipCloakFur => Some("assets/textures/items/equip_cloak_fur.png"),
+        Voxel::EquipCloakLeaf => Some("assets/textures/items/equip_cloak_leaf.png"),
         _ => None,
     }
 }

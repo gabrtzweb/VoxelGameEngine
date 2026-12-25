@@ -219,6 +219,7 @@ pub(super) fn sync_inventory_hotbar_icons(
         }
         for (acc_icon, mut img, mut vis) in &mut accessory_icons {
             let slot_voxel = match acc_icon.0 {
+                AccessorySlotKind::Cloak => player_inv.cloak_slot,
                 AccessorySlotKind::Necklace => player_inv.necklace_slot,
                 AccessorySlotKind::Ring => player_inv.ring_slot,
                 AccessorySlotKind::Gloves => player_inv.gloves_slot,
@@ -232,6 +233,7 @@ pub(super) fn sync_inventory_hotbar_icons(
         }
         for (acc_ph, mut vis) in &mut accessory_placeholders {
             let occupied = match acc_ph.0 {
+                AccessorySlotKind::Cloak => player_inv.cloak_slot.is_some(),
                 AccessorySlotKind::Necklace => player_inv.necklace_slot.is_some(),
                 AccessorySlotKind::Ring => player_inv.ring_slot.is_some(),
                 AccessorySlotKind::Gloves => player_inv.gloves_slot.is_some(),
@@ -310,12 +312,8 @@ pub(super) fn update_inventory_tooltip(
 
     let mut hovered_text: Option<String> = None;
 
-    let get_label = |v: Voxel| {
-        if let Some(ref l) = loc {
-            l.t_block(v).to_string()
-        } else {
-            v.label().to_string()
-        }
+    let get_label = |v: Voxel| -> String {
+        format_item_tooltip(v, loc.as_deref())
     };
 
     for (hovered, slot) in &storage_query {
@@ -383,6 +381,7 @@ pub(super) fn update_inventory_tooltip(
         for (hovered, slot_tip) in &equip_slot_query {
             if hovered.get() {
                 let equipped = match slot_tip.loc_key {
+                    "inventory.slot.cloak" => player_inv.cloak_slot,
                     "inventory.slot.necklace" => player_inv.necklace_slot,
                     "inventory.slot.ring" => player_inv.ring_slot,
                     "inventory.slot.gloves" => player_inv.gloves_slot,
@@ -487,4 +486,104 @@ pub(super) fn update_inventory_tooltip(
     } else if *box_vis != Visibility::Hidden {
         *box_vis = Visibility::Hidden;
     }
+}
+
+pub(super) fn format_item_tooltip(voxel: Voxel, loc: Option<&crate::core::Localization>) -> String {
+    let name = loc.map_or_else(
+        || voxel.label().to_string(),
+        |l| l.t_block(voxel).to_string(),
+    );
+    let mut lines = vec![name];
+
+    let t = |key: &str, fallback: &str| -> String {
+        loc.map_or_else(|| fallback.to_string(), |l| l.t(key).to_string())
+    };
+
+    if let Some((dmg, reach)) = voxel.melee_stats() {
+        if (dmg - dmg.round()).abs() < 0.05 {
+            lines.push(format!("{}: +{}", t("tooltip.stat.damage", "Damage"), dmg.round() as i32));
+        } else {
+            lines.push(format!("{}: +{dmg:.1}", t("tooltip.stat.damage", "Damage")));
+        }
+        if reach > 3.55 {
+            lines.push(format!("{}: {reach:.1}m", t("tooltip.stat.reach", "Reach")));
+        }
+    }
+
+    if let Some(speed) = voxel.tool_mining_speed_display() {
+        lines.push(format!(
+            "{}: {speed:.1}x",
+            t("tooltip.stat.mining_speed", "Mining Speed")
+        ));
+    }
+
+    let stats = voxel.equipment_stats();
+    if !stats.is_empty() {
+        if stats.defense > 0 {
+            lines.push(format!(
+                "{}: +{}",
+                t("tooltip.stat.defense", "Defense"),
+                stats.defense
+            ));
+        }
+        if stats.cold_resist > 0.001 {
+            lines.push(format!(
+                "{}: +{}%",
+                t("tooltip.stat.cold_resist", "Cold Resist"),
+                (stats.cold_resist * 100.0).round() as i32
+            ));
+        }
+        if stats.heat_resist > 0.001 {
+            lines.push(format!(
+                "{}: +{}%",
+                t("tooltip.stat.heat_resist", "Heat Resist"),
+                (stats.heat_resist * 100.0).round() as i32
+            ));
+        }
+        if stats.max_health > 0.05 {
+            lines.push(format!(
+                "{}: +{}",
+                t("tooltip.stat.max_health", "Max Health"),
+                stats.max_health.round() as i32
+            ));
+        }
+        if stats.max_stamina > 0.05 {
+            lines.push(format!(
+                "{}: +{}",
+                t("tooltip.stat.max_stamina", "Max Stamina"),
+                stats.max_stamina.round() as i32
+            ));
+        }
+        if stats.max_mana > 0.05 {
+            lines.push(format!(
+                "{}: +{}",
+                t("tooltip.stat.max_mana", "Max Mana"),
+                stats.max_mana.round() as i32
+            ));
+        }
+        if stats.mana_regen > 0.01 {
+            lines.push(format!(
+                "{}: +{:.1}/s",
+                t("tooltip.stat.mana_regen", "Mana Regen"),
+                stats.mana_regen
+            ));
+        }
+        if stats.melee_damage > 0.05 {
+            if (stats.melee_damage - stats.melee_damage.round()).abs() < 0.05 {
+                lines.push(format!(
+                    "{}: +{}",
+                    t("tooltip.stat.melee_bonus", "Melee Bonus"),
+                    stats.melee_damage.round() as i32
+                ));
+            } else {
+                lines.push(format!(
+                    "{}: +{:.1}",
+                    t("tooltip.stat.melee_bonus", "Melee Bonus"),
+                    stats.melee_damage
+                ));
+            }
+        }
+    }
+
+    lines.join("\n")
 }

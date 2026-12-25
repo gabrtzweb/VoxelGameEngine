@@ -243,6 +243,7 @@ pub(super) fn build_inventory_ui(
 
                             for (ax, ay, icon_path, loc_key, fallback) in side_equip_slots {
                                 let acc_kind = match loc_key {
+                                    "inventory.slot.cloak" => Some(AccessorySlotKind::Cloak),
                                     "inventory.slot.necklace" => Some(AccessorySlotKind::Necklace),
                                     "inventory.slot.ring" => Some(AccessorySlotKind::Ring),
                                     "inventory.slot.gloves" => Some(AccessorySlotKind::Gloves),
@@ -264,6 +265,7 @@ pub(super) fn build_inventory_ui(
                                     _ => None,
                                 };
                                 let equipped_voxel = match (acc_kind, armor_kind) {
+                                    (Some(AccessorySlotKind::Cloak), _) => player_inv.cloak_slot,
                                     (Some(AccessorySlotKind::Necklace), _) => {
                                         player_inv.necklace_slot
                                     }

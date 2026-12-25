@@ -1,5 +1,6 @@
 pub mod animation;
 pub mod box_builder;
+pub mod equipment;
 pub mod setup;
 
 use animation::*;
@@ -146,6 +147,7 @@ impl Plugin for PlayerModelPlugin {
             .init_resource::<PlayerPoseSnapshot>()
             .add_observer(on_block_break_hand_swing)
             .add_observer(on_block_place_hand_recoil)
+            .add_systems(PreStartup, equipment::init_equipment_render_assets)
             .add_systems(Startup, setup_player_model)
             .add_systems(
                 Update,
@@ -154,7 +156,9 @@ impl Plugin for PlayerModelPlugin {
                     sync_player_race_materials,
                     trigger_hand_swing_on_click,
                     sync_held_item_meshes,
+                    equipment::sync_equipped_3d_visuals,
                     update_player_model.after(crate::player::PlayerSet::Movement),
+                    equipment::animate_equipped_cloaks.after(update_player_model),
                 )
                     .chain(),
             );

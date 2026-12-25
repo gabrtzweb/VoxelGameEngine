@@ -841,6 +841,28 @@ pub enum Voxel {
     ToolStaffQuartz = 820,
     ToolWandNovice = 821,
     ToolWandQuartz = 822,
+    EquipLeatherHelmet = 823,
+    EquipLeatherChestplate = 824,
+    EquipLeatherLeggings = 825,
+    EquipLeatherBoots = 826,
+    EquipLeatherGloves = 827,
+    EquipSilverHelmet = 828,
+    EquipSilverChestplate = 829,
+    EquipSilverLeggings = 830,
+    EquipSilverBoots = 831,
+    EquipSilverGloves = 832,
+    ToolSilverSword = 833,
+    EquipCloakWoven = 834,
+    EquipCloakWovenBlack = 835,
+    EquipCloakWovenBlue = 836,
+    EquipCloakWovenGreen = 837,
+    EquipCloakWovenOrange = 838,
+    EquipCloakWovenPink = 839,
+    EquipCloakWovenPurple = 840,
+    EquipCloakWovenRed = 841,
+    EquipCloakWovenYellow = 842,
+    EquipCloakFur = 843,
+    EquipCloakLeaf = 844,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1446,8 +1468,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=822).
-    pub const ALL: [Voxel; 820] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=844).
+    pub const ALL: [Voxel; 842] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 536;
 
@@ -1459,8 +1481,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 822 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 822.
+        if val <= 844 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 844.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1746,7 +1768,19 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_gloves(self) -> bool {
-        matches!(self, Self::EquipCopperGloves | Self::EquipIronGloves)
+        matches!(
+            self,
+            Self::EquipCopperGloves
+                | Self::EquipIronGloves
+                | Self::EquipLeatherGloves
+                | Self::EquipSilverGloves
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_cloak(self) -> bool {
+        let id = self as u16;
+        id >= Self::EquipCloakWoven as u16 && id <= Self::EquipCloakLeaf as u16
     }
 
     #[inline(always)]
@@ -1872,8 +1906,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 820] {
-    let mut arr = [Voxel::Air; 820];
+const fn generate_all_voxels() -> [Voxel; 842] {
+    let mut arr = [Voxel::Air; 842];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1884,5 +1918,5 @@ const fn generate_all_voxels() -> [Voxel; 820] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 822);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 844);
 };

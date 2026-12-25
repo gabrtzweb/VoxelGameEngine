@@ -151,6 +151,7 @@ pub(super) struct InventoryEquipSlotTooltip {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum AccessorySlotKind {
+    Cloak,
     Necklace,
     Ring,
     Gloves,
@@ -159,6 +160,7 @@ pub(super) enum AccessorySlotKind {
 impl AccessorySlotKind {
     pub(super) fn accepts(self, v: Voxel) -> bool {
         match self {
+            Self::Cloak => v.is_cloak(),
             Self::Necklace => v.is_necklace(),
             Self::Ring => v.is_ring(),
             Self::Gloves => v.is_gloves(),
@@ -402,6 +404,7 @@ pub(super) fn setup_inventory_character_preview(
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    eq_assets: Option<Res<crate::player::model::equipment::EquipmentRenderAssets>>,
 ) {
     use crate::player::{CharacterSubrace, model::PIXEL_SCALE};
     use bevy::camera::{ClearColorConfig, RenderTarget, visibility::RenderLayers};
@@ -588,7 +591,7 @@ pub(super) fn setup_inventory_character_preview(
             Mesh3d(meshes.add(crate::player::model::build_right_leg_mesh())),
             MeshMaterial3d(legs_mat.clone()),
             Transform::from_translation(Vec3::new(-2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
-            preview_layer,
+            preview_layer.clone(),
         ))
         .id();
 
@@ -598,6 +601,23 @@ pub(super) fn setup_inventory_character_preview(
     commands
         .entity(root)
         .add_children(&[torso, left_leg, right_leg]);
+
+    if let Some(ref eq) = eq_assets {
+        crate::player::model::equipment::spawn_rig_equipment_children(
+            &mut commands,
+            eq,
+            crate::player::model::equipment::EquipmentRigEntities {
+                head,
+                torso,
+                left_arm,
+                right_arm,
+                left_leg: Some(left_leg),
+                right_leg: Some(right_leg),
+            },
+            Some(preview_layer),
+            false,
+        );
+    }
 
     commands.insert_resource(InventoryCharPreviewAssets {
         image: image_handle,
@@ -695,11 +715,12 @@ pub(super) fn sync_inventory_character_panel(
     mouse: Res<ButtonInput<MouseButton>>,
     mut motion_evr: MessageReader<bevy::input::mouse::MouseMotion>,
     tab_state: Res<InventoryTab>,
-    (selected_subrace, appearance, char_mat, vitals, loc, ui_scale): (
+    (selected_subrace, appearance, char_mat, vitals, player_inv, loc, ui_scale): (
         Option<Res<crate::player::SelectedSubrace>>,
         Option<Res<crate::player::CharacterAppearance>>,
         Option<Res<crate::player::PlayerCharacterMaterial>>,
         Option<Res<crate::player::PlayerVitals>>,
+        Option<Res<PlayerInventory>>,
         Option<Res<crate::core::Localization>>,
         Option<Res<UiScale>>,
     ),
@@ -1032,10 +1053,14 @@ pub(super) fn sync_inventory_character_panel(
         }
     }
 
+    let total_def = attrs.defense
+        + player_inv
+            .as_ref()
+            .map_or(0, |inv| inv.total_armor_defense().round() as u32);
     let spd_pct = (attrs.move_speed_multiplier * 100.0).round() as i32;
-    if last_panel_stats.3 != Some((attrs.defense, spd_pct)) {
-        last_panel_stats.3 = Some((attrs.defense, spd_pct));
-        let def_str = format!("{}", attrs.defense);
+    if last_panel_stats.3 != Some((total_def, spd_pct)) {
+        last_panel_stats.3 = Some((total_def, spd_pct));
+        let def_str = format!("{}", total_def);
         for mut txt in &mut def_q {
             if txt.0 != def_str {
                 txt.0 = def_str.clone();

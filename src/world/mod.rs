@@ -7,7 +7,10 @@ pub mod storage;
 pub mod streaming;
 
 #[allow(unused_imports)]
-pub use block::{ArmorAudioMaterial, ArmorSlotKind, BlockShape, NaturalRotationMode, PillarAxis, Voxel};
+pub use block::{
+    ArmorAudioMaterial, ArmorSlotKind, BlockShape, EquipmentStats, NaturalRotationMode, PillarAxis,
+    Voxel,
+};
 
 impl crate::core::LocalizedVoxel for Voxel {
     #[inline]

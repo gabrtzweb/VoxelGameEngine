@@ -116,12 +116,12 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 820);
+    assert_eq!(Voxel::ALL.len(), 842);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::ToolWandQuartz));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::EquipCloakLeaf));
 
     assert!(Voxel::VegeWildgrass.is_cross_billboard());
     assert!(!Voxel::VegeWildgrass.is_inventory_only_item());
@@ -240,4 +240,61 @@ fn test_painted_blocks_and_solid_light_tint_colors() {
         assert_eq!(v.paint_color(), None, "{v:?} must have no paint color");
         assert_eq!(v.tint_color(), [1.0, 1.0, 1.0, 1.0]);
     }
+}
+
+#[test]
+fn test_phase19_equipment_stats_and_tiers() {
+    // Cloaks
+    assert!(Voxel::EquipCloakWoven.is_cloak());
+    assert!(Voxel::EquipCloakFur.is_cloak());
+    assert!(Voxel::EquipCloakLeaf.is_cloak());
+    assert!(!Voxel::EquipCopperHelmet.is_cloak());
+    assert!(Voxel::EquipCloakFur.equipment_stats().cold_resist > 0.25);
+    assert!(Voxel::EquipCloakLeaf.equipment_stats().max_stamina > 0.0);
+
+    // Gloves
+    assert!(Voxel::EquipLeatherGloves.is_gloves());
+    assert!(Voxel::EquipSilverGloves.is_gloves());
+
+    // Armor defense progression
+    let sum_def = |pieces: [Voxel; 5]| -> u16 { pieces.into_iter().map(Voxel::armor_defense).sum() };
+    let leather = sum_def([
+        Voxel::EquipLeatherHelmet,
+        Voxel::EquipLeatherChestplate,
+        Voxel::EquipLeatherLeggings,
+        Voxel::EquipLeatherBoots,
+        Voxel::EquipLeatherGloves,
+    ]);
+    let copper = sum_def([
+        Voxel::EquipCopperHelmet,
+        Voxel::EquipCopperChestplate,
+        Voxel::EquipCopperLeggings,
+        Voxel::EquipCopperBoots,
+        Voxel::EquipCopperGloves,
+    ]);
+    let iron = sum_def([
+        Voxel::EquipIronHelmet,
+        Voxel::EquipIronChestplate,
+        Voxel::EquipIronLeggings,
+        Voxel::EquipIronBoots,
+        Voxel::EquipIronGloves,
+    ]);
+    let silver = sum_def([
+        Voxel::EquipSilverHelmet,
+        Voxel::EquipSilverChestplate,
+        Voxel::EquipSilverLeggings,
+        Voxel::EquipSilverBoots,
+        Voxel::EquipSilverGloves,
+    ]);
+    assert!(leather < copper && copper < silver && silver < iron);
+
+    // Weapon & tool tier progression (Copper < Iron < Silver)
+    let cu_sword = Voxel::ToolCopperSword.melee_stats().unwrap().0;
+    let fe_sword = Voxel::ToolIronSword.melee_stats().unwrap().0;
+    let ag_sword = Voxel::ToolSilverSword.melee_stats().unwrap().0;
+    assert!(cu_sword < fe_sword && fe_sword < ag_sword);
+
+    let cu_pick = Voxel::Granite.tool_speed_multiplier(Some(Voxel::ToolCopperPickaxe));
+    let fe_pick = Voxel::Granite.tool_speed_multiplier(Some(Voxel::ToolIronPickaxe));
+    assert!(cu_pick < fe_pick);
 }

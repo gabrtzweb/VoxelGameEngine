@@ -20,6 +20,87 @@ pub enum ArmorAudioMaterial {
     Tungsten,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct EquipmentStats {
+    pub defense: u16,
+    pub cold_resist: f32,
+    pub heat_resist: f32,
+    pub max_health: f32,
+    pub max_stamina: f32,
+    pub max_mana: f32,
+    pub mana_regen: f32,
+    pub melee_damage: f32,
+}
+
+impl EquipmentStats {
+    pub const ZERO: Self = Self {
+        defense: 0,
+        cold_resist: 0.0,
+        heat_resist: 0.0,
+        max_health: 0.0,
+        max_stamina: 0.0,
+        max_mana: 0.0,
+        mana_regen: 0.0,
+        melee_damage: 0.0,
+    };
+
+    #[inline(always)]
+    pub const fn def(defense: u16) -> Self {
+        Self {
+            defense,
+            ..Self::ZERO
+        }
+    }
+
+    #[inline(always)]
+    #[allow(clippy::too_many_arguments)]
+    pub const fn new(
+        defense: u16,
+        cold_resist: f32,
+        heat_resist: f32,
+        max_health: f32,
+        max_stamina: f32,
+        max_mana: f32,
+        mana_regen: f32,
+        melee_damage: f32,
+    ) -> Self {
+        Self {
+            defense,
+            cold_resist,
+            heat_resist,
+            max_health,
+            max_stamina,
+            max_mana,
+            mana_regen,
+            melee_damage,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn is_empty(&self) -> bool {
+        self.defense == 0
+            && self.cold_resist == 0.0
+            && self.heat_resist == 0.0
+            && self.max_health == 0.0
+            && self.max_stamina == 0.0
+            && self.max_mana == 0.0
+            && self.mana_regen == 0.0
+            && self.melee_damage == 0.0
+    }
+
+    #[inline(always)]
+    pub fn add_assign(&mut self, other: Self) {
+        self.defense = self.defense.saturating_add(other.defense);
+        self.cold_resist += other.cold_resist;
+        self.heat_resist += other.heat_resist;
+        self.max_health += other.max_health;
+        self.max_stamina += other.max_stamina;
+        self.max_mana += other.max_mana;
+        self.mana_regen += other.mana_regen;
+        self.melee_damage += other.melee_damage;
+    }
+}
+
 pub const FLAG_EMPTY: u16 = 1 << 0;
 pub const FLAG_WATER: u16 = 1 << 1;
 pub const FLAG_FLUID: u16 = 1 << 2;
@@ -491,7 +572,7 @@ impl Voxel {
         let id = self as u16;
         (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
-            || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::ToolWandQuartz as u16)
+            || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::EquipCloakLeaf as u16)
     }
 
     #[inline(always)]
@@ -499,35 +580,162 @@ impl Voxel {
         let id = self as u16;
         (id >= Self::ToolBucketCeramicBlood as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::ToolPaintBrushBlack as u16 && id <= Self::ToolWandQuartz as u16)
+            || id == Self::ToolSilverSword as u16
     }
 
     #[inline(always)]
     pub const fn armor_slot(self) -> Option<ArmorSlotKind> {
         match self {
-            Self::EquipCopperHelmet | Self::EquipIronHelmet => Some(ArmorSlotKind::Helmet),
-            Self::EquipCopperChestplate | Self::EquipIronChestplate => {
-                Some(ArmorSlotKind::Chestplate)
-            }
-            Self::EquipCopperLeggings | Self::EquipIronLeggings => Some(ArmorSlotKind::Leggings),
-            Self::EquipCopperBoots | Self::EquipIronBoots => Some(ArmorSlotKind::Boots),
+            Self::EquipCopperHelmet
+            | Self::EquipIronHelmet
+            | Self::EquipLeatherHelmet
+            | Self::EquipSilverHelmet => Some(ArmorSlotKind::Helmet),
+            Self::EquipCopperChestplate
+            | Self::EquipIronChestplate
+            | Self::EquipLeatherChestplate
+            | Self::EquipSilverChestplate => Some(ArmorSlotKind::Chestplate),
+            Self::EquipCopperLeggings
+            | Self::EquipIronLeggings
+            | Self::EquipLeatherLeggings
+            | Self::EquipSilverLeggings => Some(ArmorSlotKind::Leggings),
+            Self::EquipCopperBoots
+            | Self::EquipIronBoots
+            | Self::EquipLeatherBoots
+            | Self::EquipSilverBoots => Some(ArmorSlotKind::Boots),
             _ => None,
         }
     }
 
     #[inline(always)]
-    pub const fn armor_defense(self) -> u16 {
+    pub const fn equipment_stats(self) -> EquipmentStats {
         match self {
-            Self::EquipCopperHelmet => 2,
-            Self::EquipCopperChestplate => 4,
-            Self::EquipCopperLeggings => 3,
-            Self::EquipCopperBoots => 2,
-            Self::EquipCopperGloves => 1,
-            Self::EquipIronHelmet => 3,
-            Self::EquipIronChestplate => 6,
-            Self::EquipIronLeggings => 5,
-            Self::EquipIronBoots => 3,
-            Self::EquipIronGloves => 2,
-            _ => 0,
+            // Leather Armor — light defense, strong cold insulation & stamina mobility
+            Self::EquipLeatherHelmet => EquipmentStats::new(1, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipLeatherChestplate => EquipmentStats::new(2, 0.10, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipLeatherLeggings => EquipmentStats::new(2, 0.07, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipLeatherBoots => EquipmentStats::new(1, 0.04, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipLeatherGloves => EquipmentStats::new(1, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            // Copper Armor — entry metal set (total 12 defense)
+            Self::EquipCopperHelmet => EquipmentStats::def(2),
+            Self::EquipCopperChestplate => EquipmentStats::def(4),
+            Self::EquipCopperLeggings => EquipmentStats::def(3),
+            Self::EquipCopperBoots => EquipmentStats::def(2),
+            Self::EquipCopperGloves => EquipmentStats::def(1),
+            // Iron Armor — heavy sturdy metal set (total 19 defense)
+            Self::EquipIronHelmet => EquipmentStats::def(3),
+            Self::EquipIronChestplate => EquipmentStats::def(6),
+            Self::EquipIronLeggings => EquipmentStats::def(5),
+            Self::EquipIronBoots => EquipmentStats::def(3),
+            Self::EquipIronGloves => EquipmentStats::def(2),
+            // Silver Armor — balanced high defense + arcane mana affinity (total 17 def, +35 mana, +1.5/s regen)
+            Self::EquipSilverHelmet => EquipmentStats::new(3, 0.0, 0.0, 0.0, 0.0, 8.0, 0.3, 0.0),
+            Self::EquipSilverChestplate => EquipmentStats::new(5, 0.0, 0.0, 0.0, 0.0, 12.0, 0.5, 0.0),
+            Self::EquipSilverLeggings => EquipmentStats::new(4, 0.0, 0.0, 0.0, 0.0, 7.0, 0.3, 0.0),
+            Self::EquipSilverBoots => EquipmentStats::new(3, 0.0, 0.0, 0.0, 0.0, 4.0, 0.2, 0.0),
+            Self::EquipSilverGloves => EquipmentStats::new(2, 0.0, 0.0, 0.0, 0.0, 4.0, 0.2, 0.0),
+            // Cloaks
+            Self::EquipCloakWoven
+            | Self::EquipCloakWovenBlack
+            | Self::EquipCloakWovenBlue
+            | Self::EquipCloakWovenGreen
+            | Self::EquipCloakWovenOrange
+            | Self::EquipCloakWovenPink
+            | Self::EquipCloakWovenPurple
+            | Self::EquipCloakWovenRed
+            | Self::EquipCloakWovenYellow => EquipmentStats::new(1, 0.10, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipCloakFur => EquipmentStats::new(2, 0.32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipCloakLeaf => EquipmentStats::new(1, 0.04, 0.12, 0.0, 15.0, 0.0, 0.0, 0.0),
+            // Necklaces
+            Self::EquipNecklaceCopper => EquipmentStats::new(0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceZinc => EquipmentStats::new(0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceIron => EquipmentStats::new(1, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceSilver => EquipmentStats::new(0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.4, 0.0),
+            Self::EquipNecklaceGold => EquipmentStats::new(0, 0.0, 0.0, 8.0, 0.0, 8.0, 0.2, 0.0),
+            Self::EquipNecklaceTungsten => EquipmentStats::new(2, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceRuby => EquipmentStats::new(0, 0.0, 0.08, 12.0, 0.0, 0.0, 0.0, 1.5),
+            Self::EquipNecklaceSapphire => EquipmentStats::new(0, 0.08, 0.0, 0.0, 0.0, 20.0, 0.6, 0.0),
+            Self::EquipNecklaceEmerald => EquipmentStats::new(0, 0.0, 0.0, 10.0, 15.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceTopaz => EquipmentStats::new(0, 0.0, 0.06, 0.0, 15.0, 10.0, 0.2, 0.0),
+            Self::EquipNecklaceJade => EquipmentStats::new(0, 0.05, 0.05, 10.0, 10.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceDiamond => EquipmentStats::new(2, 0.0, 0.0, 15.0, 0.0, 15.0, 0.4, 1.0),
+            // Rings
+            Self::EquipRingCopper => EquipmentStats::new(0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5),
+            Self::EquipRingZinc => EquipmentStats::new(0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipRingIron => EquipmentStats::new(1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5),
+            Self::EquipRingSilver => EquipmentStats::new(0, 0.0, 0.0, 0.0, 0.0, 8.0, 0.3, 0.0),
+            Self::EquipRingGold => EquipmentStats::new(0, 0.0, 0.0, 5.0, 0.0, 5.0, 0.2, 0.0),
+            Self::EquipRingTungsten => EquipmentStats::new(1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0),
+            Self::EquipRingRuby => EquipmentStats::new(0, 0.0, 0.05, 6.0, 0.0, 0.0, 0.0, 2.0),
+            Self::EquipRingSapphire => EquipmentStats::new(0, 0.05, 0.0, 0.0, 0.0, 14.0, 0.5, 0.0),
+            Self::EquipRingEmerald => EquipmentStats::new(0, 0.0, 0.0, 6.0, 10.0, 0.0, 0.0, 0.0),
+            Self::EquipRingTopaz => EquipmentStats::new(0, 0.0, 0.05, 0.0, 12.0, 0.0, 0.0, 0.5),
+            Self::EquipRingJade => EquipmentStats::new(0, 0.04, 0.04, 6.0, 6.0, 0.0, 0.0, 0.0),
+            Self::EquipRingDiamond => EquipmentStats::new(1, 0.0, 0.0, 8.0, 0.0, 10.0, 0.3, 1.5),
+            _ => EquipmentStats::ZERO,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn armor_defense(self) -> u16 {
+        self.equipment_stats().defense
+    }
+
+    #[inline(always)]
+    pub const fn melee_stats(self) -> Option<(f32, f32)> {
+        match self {
+            Self::ToolWoodenSword => Some((9.0, 3.4)),
+            // Copper Tier
+            Self::ToolCopperSword => Some((14.0, 3.5)),
+            Self::ToolCopperSpear => Some((14.5, 4.4)),
+            Self::ToolCopperTrident => Some((15.0, 4.2)),
+            Self::ToolCopperMace => Some((15.5, 3.3)),
+            Self::ToolCopperAxe => Some((13.5, 3.4)),
+            Self::ToolCopperHammer => Some((12.5, 3.3)),
+            Self::ToolCopperKnife => Some((11.0, 3.0)),
+            Self::ToolCopperPickaxe
+            | Self::ToolCopperShovel
+            | Self::ToolCopperHoe
+            | Self::ToolCopperChisel
+            | Self::ToolCopperSaw
+            | Self::ToolCopperWrench => Some((8.5, 3.3)),
+            // Iron Tier
+            Self::ToolIronSword => Some((19.0, 3.6)),
+            Self::ToolIronSpear => Some((19.5, 4.5)),
+            Self::ToolIronTrident => Some((20.0, 4.3)),
+            Self::ToolIronMace => Some((21.0, 3.4)),
+            Self::ToolIronAxe => Some((18.0, 3.5)),
+            Self::ToolIronHammer => Some((16.5, 3.4)),
+            Self::ToolIronKnife => Some((14.5, 3.1)),
+            Self::ToolIronPickaxe
+            | Self::ToolIronShovel
+            | Self::ToolIronHoe
+            | Self::ToolIronChisel
+            | Self::ToolIronSaw
+            | Self::ToolIronWrench => Some((11.0, 3.3)),
+            // Silver Tier
+            Self::ToolSilverSword => Some((22.0, 3.7)),
+            _ => None,
+        }
+    }
+
+    #[inline(always)]
+    pub const fn tool_mining_speed_display(self) -> Option<f32> {
+        match self {
+            Self::ToolCopperPickaxe | Self::ToolCopperAxe => Some(3.2),
+            Self::ToolIronPickaxe | Self::ToolIronAxe => Some(4.4),
+            Self::ToolCopperShovel => Some(2.2),
+            Self::ToolIronShovel => Some(3.2),
+            Self::ToolCopperHoe => Some(3.0),
+            Self::ToolIronHoe => Some(4.2),
+            Self::ToolCopperShears => Some(3.6),
+            Self::ToolIronShears => Some(4.8),
+            Self::ToolCopperKnife => Some(2.8),
+            Self::ToolIronKnife => Some(3.8),
+            Self::ToolCopperHammer | Self::ToolCopperSaw => Some(2.6),
+            Self::ToolIronHammer | Self::ToolIronSaw => Some(3.6),
+            Self::ToolCopperChisel => Some(2.4),
+            Self::ToolIronChisel => Some(3.4),
+            _ => None,
         }
     }
 
@@ -555,7 +763,12 @@ impl Voxel {
             Self::EquipRingSilver
             | Self::EquipRingZinc
             | Self::EquipNecklaceSilver
-            | Self::EquipNecklaceZinc => Some(ArmorAudioMaterial::Chain),
+            | Self::EquipNecklaceZinc
+            | Self::EquipSilverHelmet
+            | Self::EquipSilverChestplate
+            | Self::EquipSilverLeggings
+            | Self::EquipSilverBoots
+            | Self::EquipSilverGloves => Some(ArmorAudioMaterial::Chain),
             Self::EquipRingDiamond
             | Self::EquipRingEmerald
             | Self::EquipRingJade
@@ -568,7 +781,24 @@ impl Voxel {
             | Self::EquipNecklaceRuby
             | Self::EquipNecklaceSapphire
             | Self::EquipNecklaceTopaz => Some(ArmorAudioMaterial::Diamond),
-            Self::EquipQuiver | Self::EquipQuiverEmpty => Some(ArmorAudioMaterial::Leather),
+            Self::EquipQuiver
+            | Self::EquipQuiverEmpty
+            | Self::EquipLeatherHelmet
+            | Self::EquipLeatherChestplate
+            | Self::EquipLeatherLeggings
+            | Self::EquipLeatherBoots
+            | Self::EquipLeatherGloves
+            | Self::EquipCloakWoven
+            | Self::EquipCloakWovenBlack
+            | Self::EquipCloakWovenBlue
+            | Self::EquipCloakWovenGreen
+            | Self::EquipCloakWovenOrange
+            | Self::EquipCloakWovenPink
+            | Self::EquipCloakWovenPurple
+            | Self::EquipCloakWovenRed
+            | Self::EquipCloakWovenYellow
+            | Self::EquipCloakFur
+            | Self::EquipCloakLeaf => Some(ArmorAudioMaterial::Leather),
             _ => None,
         }
     }
@@ -580,6 +810,7 @@ impl Voxel {
             || self.is_ring()
             || self.is_necklace()
             || self.is_gloves()
+            || self.is_cloak()
             || self.armor_slot().is_some()
         {
             1
@@ -643,26 +874,47 @@ impl Voxel {
         let is_organic = id.starts_with("organic_") || id.starts_with("nest_");
 
         match held {
-            Some(Self::ToolCopperPickaxe | Self::ToolIronPickaxe) if is_rock_like => 3.4,
-            Some(Self::ToolCopperAxe | Self::ToolIronAxe) if is_wood_like => 3.4,
-            Some(Self::ToolCopperShovel | Self::ToolIronShovel) if is_soil_like => 2.2,
-            Some(Self::ToolCopperHoe | Self::ToolIronHoe) if is_crop_or_leaf => 3.4,
-            Some(Self::ToolCopperShears | Self::ToolIronShears)
+            Some(Self::ToolCopperPickaxe) if is_rock_like => 3.2,
+            Some(Self::ToolIronPickaxe) if is_rock_like => 4.4,
+            Some(Self::ToolCopperAxe) if is_wood_like => 3.2,
+            Some(Self::ToolIronAxe) if is_wood_like => 4.4,
+            Some(Self::ToolCopperShovel) if is_soil_like => 2.2,
+            Some(Self::ToolIronShovel) if is_soil_like => 3.2,
+            Some(Self::ToolCopperHoe) if is_crop_or_leaf => 3.0,
+            Some(Self::ToolIronHoe) if is_crop_or_leaf => 4.2,
+            Some(Self::ToolCopperShears)
                 if self.is_shearable_vegetation() || self.is_leaves_const() =>
             {
-                4.0
+                3.6
             }
-            Some(Self::ToolCopperKnife | Self::ToolIronKnife)
+            Some(Self::ToolIronShears)
+                if self.is_shearable_vegetation() || self.is_leaves_const() =>
+            {
+                4.8
+            }
+            Some(Self::ToolCopperKnife)
                 if is_organic || self.is_shearable_vegetation() =>
             {
-                3.0
+                2.8
             }
-            Some(Self::ToolCopperHammer | Self::ToolIronHammer)
-                if is_rock_like || id.starts_with("deco_") =>
+            Some(Self::ToolIronKnife)
+                if is_organic || self.is_shearable_vegetation() =>
             {
-                2.6
+                3.8
             }
-            _ => if is_rock_like { 0.45 } else { 1.0 },
+            Some(Self::ToolCopperHammer) if is_rock_like || id.starts_with("deco_") => 2.6,
+            Some(Self::ToolIronHammer) if is_rock_like || id.starts_with("deco_") => 3.6,
+            Some(Self::ToolCopperChisel) if is_rock_like || id.starts_with("deco_") => 2.4,
+            Some(Self::ToolIronChisel) if is_rock_like || id.starts_with("deco_") => 3.4,
+            Some(Self::ToolCopperSaw) if is_wood_like => 2.6,
+            Some(Self::ToolIronSaw) if is_wood_like => 3.6,
+            _ => {
+                if is_rock_like {
+                    0.45
+                } else {
+                    1.0
+                }
+            }
         }
     }
 

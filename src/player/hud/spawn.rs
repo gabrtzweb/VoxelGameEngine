@@ -24,6 +24,7 @@ pub(super) fn spawn_survival_hud_and_toast(
     app_font: Option<Res<AppFont>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<super::super::CharacterAppearance>>,
+    eq_assets: Option<Res<super::super::model::equipment::EquipmentRenderAssets>>,
 ) {
     let subrace = selected_subrace.map_or(super::super::CharacterSubrace::default(), |s| s.0);
     let app = appearance.map_or_else(super::super::CharacterAppearance::default, |a| a.clone());
@@ -150,13 +151,30 @@ pub(super) fn spawn_survival_hud_and_toast(
             MeshMaterial3d(portrait_mat),
             Transform::from_translation(Vec3::new(-6.0 * px_scale, 12.0 * px_scale, 0.0))
                 .with_rotation(Quat::from_rotation_z(-0.06)),
-            portrait_layer,
+            portrait_layer.clone(),
         ))
         .id();
     commands
         .entity(p_torso)
         .add_children(&[p_head, p_left_arm, p_right_arm]);
     commands.entity(rig_root).add_child(p_torso);
+
+    if let Some(ref eq) = eq_assets {
+        super::super::model::equipment::spawn_rig_equipment_children(
+            &mut commands,
+            eq,
+            super::super::model::equipment::EquipmentRigEntities {
+                head: p_head,
+                torso: p_torso,
+                left_arm: p_left_arm,
+                right_arm: p_right_arm,
+                left_leg: None,
+                right_leg: None,
+            },
+            Some(portrait_layer),
+            false,
+        );
+    }
 
     commands.insert_resource(PortraitPreviewState {
         skin_tex: portrait_skin_handle,

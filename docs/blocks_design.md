@@ -3,8 +3,8 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 823 Registry Entries (3 Internal System Markers + 820 Active Gameplay Entries in `Voxel::ALL`: 536 Blocks + 284 Items)**  
-> Backed by **885** block textures in `assets/textures/blocks/`, **285** item icons in `assets/textures/items/`, and **128** connected-texture masks in `assets/textures/masks/`.
+> **Project Grand Total: 845 Registry Entries (3 Internal System Markers + 842 Active Gameplay Entries in `Voxel::ALL`: 536 Blocks + 306 Items)**  
+> Backed by **885** block textures in `assets/textures/blocks/`, **307** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
 
 - **Unified Display Localization:** All 534 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
@@ -30,10 +30,10 @@ This master document catalogs **all blocks and items currently implemented in th
 | **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **65** | 8.4% |
 | **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.4% |
 | **14** | **Crafting Materials & Drops** (`materials`) | **98** | 11.9% |
-| **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **36** | 4.4% |
-| **16** | **Foods & Drinks** (`consumables`) | **69** | 9.0% |
-| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **81** | 9.8% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=822`)** | **823** | **100%** |
+| **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 6.7% |
+| **16** | **Foods & Drinks** (`consumables`) | **69** | 8.2% |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 9.7% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=844`)** | **845** | **100%** |
 
 ---
 
@@ -855,6 +855,27 @@ Copper and iron armor pieces, quivers, and metal rings/necklaces.
 | `611` | `EquipRingSilver` | `equip_ring_silver` | Equip Ring Silver | `equip_ring_silver` |
 | `612` | `EquipRingTungsten` | `equip_ring_tungsten` | Equip Ring Tungsten | `equip_ring_tungsten` |
 | `613` | `EquipRingZinc` | `equip_ring_zinc` | Equip Ring Zinc | `equip_ring_zinc` |
+| `823` | `EquipLeatherHelmet` | `equip_leather_helmet` | Leather Helmet | `equip_leather_helmet` |
+| `824` | `EquipLeatherChestplate` | `equip_leather_chestplate` | Leather Chestplate | `equip_leather_chestplate` |
+| `825` | `EquipLeatherLeggings` | `equip_leather_leggings` | Leather Leggings | `equip_leather_leggings` |
+| `826` | `EquipLeatherBoots` | `equip_leather_boots` | Leather Boots | `equip_leather_boots` |
+| `827` | `EquipLeatherGloves` | `equip_leather_gloves` | Leather Gloves | `equip_leather_gloves` |
+| `828` | `EquipSilverHelmet` | `equip_silver_helmet` | Silver Helmet | `equip_silver_helmet` |
+| `829` | `EquipSilverChestplate` | `equip_silver_chestplate` | Silver Chestplate | `equip_silver_chestplate` |
+| `830` | `EquipSilverLeggings` | `equip_silver_leggings` | Silver Leggings | `equip_silver_leggings` |
+| `831` | `EquipSilverBoots` | `equip_silver_boots` | Silver Boots | `equip_silver_boots` |
+| `832` | `EquipSilverGloves` | `equip_silver_gloves` | Silver Gloves | `equip_silver_gloves` |
+| `834` | `EquipCloakWoven` | `equip_cloak_woven` | Woven Cloak | `equip_cloak_woven` |
+| `835` | `EquipCloakWovenBlack` | `equip_cloak_woven_black` | Black Woven Cloak | `equip_cloak_woven_black` |
+| `836` | `EquipCloakWovenBlue` | `equip_cloak_woven_blue` | Blue Woven Cloak | `equip_cloak_woven_blue` |
+| `837` | `EquipCloakWovenGreen` | `equip_cloak_woven_green` | Green Woven Cloak | `equip_cloak_woven_green` |
+| `838` | `EquipCloakWovenOrange` | `equip_cloak_woven_orange` | Orange Woven Cloak | `equip_cloak_woven_orange` |
+| `839` | `EquipCloakWovenPink` | `equip_cloak_woven_pink` | Pink Woven Cloak | `equip_cloak_woven_pink` |
+| `840` | `EquipCloakWovenPurple` | `equip_cloak_woven_purple` | Purple Woven Cloak | `equip_cloak_woven_purple` |
+| `841` | `EquipCloakWovenRed` | `equip_cloak_woven_red` | Red Woven Cloak | `equip_cloak_woven_red` |
+| `842` | `EquipCloakWovenYellow` | `equip_cloak_woven_yellow` | Yellow Woven Cloak | `equip_cloak_woven_yellow` |
+| `843` | `EquipCloakFur` | `equip_cloak_fur` | Fur Cloak | `equip_cloak_fur` |
+| `844` | `EquipCloakLeaf` | `equip_cloak_leaf` | Leaf Cloak | `equip_cloak_leaf` |
 
 ---
 
@@ -1010,3 +1031,4 @@ Empty and liquid-filled buckets, copper/iron/wooden tools & weapons, paint brush
 | `741` | `ToolWoodenFireStarter` | `tool_wooden_fire_starter` | Tool Wooden Fire Starter | `tool_wooden_fire_starter` |
 | `742` | `ToolWoodenFishingRod` | `tool_wooden_fishing_rod` | Tool Wooden Fishing Rod | `tool_wooden_fishing_rod` |
 | `743` | `ToolWoodenSword` | `tool_wooden_sword` | Tool Wooden Sword | `tool_wooden_sword` |
+| `833` | `ToolSilverSword` | `tool_silver_sword` | Silver Sword | `tool_silver_sword` |

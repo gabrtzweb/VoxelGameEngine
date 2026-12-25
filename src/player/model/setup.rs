@@ -21,6 +21,7 @@ pub fn setup_player_model(
     selected_race: Option<Res<SelectedRace>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     appearance: Option<Res<super::super::CharacterAppearance>>,
+    eq_assets: Option<Res<super::equipment::EquipmentRenderAssets>>,
 ) {
     let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
     let rig_race = selected_race.map_or_else(|| subrace.rig_race(), |r| r.0);
@@ -53,7 +54,7 @@ pub fn setup_player_model(
     let dummy_item_mesh = meshes.add(build_left_arm_mesh());
 
     // Pre-warm the vertex-colored StandardMaterial PBR pipeline used by extruded 3D held items
-    // (flint tools, torches, etc.) during startup so they NEVER flash sky-blue on frame 0 of gameplay!
+    // (tools, torches, etc.) during startup so they NEVER flash sky-blue on frame 0 of gameplay!
     let mut warmup_mesh = Mesh::new(
         bevy::mesh::PrimitiveTopology::TriangleList,
         bevy::asset::RenderAssetUsages::RENDER_WORLD,
@@ -223,6 +224,23 @@ pub fn setup_player_model(
     commands
         .entity(root)
         .add_children(&[torso, left_leg, right_leg]);
+
+    if let Some(ref eq) = eq_assets {
+        super::equipment::spawn_rig_equipment_children(
+            &mut commands,
+            eq,
+            super::equipment::EquipmentRigEntities {
+                head,
+                torso,
+                left_arm,
+                right_arm,
+                left_leg: Some(left_leg),
+                right_leg: Some(right_leg),
+            },
+            None,
+            true,
+        );
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -34,11 +34,21 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
 ) {
     let subrace = selected_subrace.map_or(super::super::CharacterSubrace::default(), |s| s.0);
     let attrs = subrace.attributes();
-    let bonus_hp = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_health());
+    let bonus_hp = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_health())
+        + player_inv
+            .as_ref()
+            .map_or(0.0, |inv| inv.total_max_health_bonus());
     let bonus_stam = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_stamina())
+        + player_inv
+            .as_ref()
+            .map_or(0.0, |inv| inv.total_max_stamina_bonus())
         + if vitals.rested_timer > 0.0 { 15.0 } else { 0.0 };
+    let bonus_mana = player_inv
+        .as_ref()
+        .map_or(0.0, |inv| inv.total_max_mana_bonus());
     let target_max_hp = attrs.max_health as f32 + bonus_hp;
     let target_max_stam = attrs.max_stamina as f32 + bonus_stam;
+    let target_max_mana = 100.0 + bonus_mana;
     let target_max_oxy = if subrace == super::super::CharacterSubrace::CoastalHuman {
         150.0
     } else {
@@ -58,8 +68,8 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
     if !vitals.initialized {
         vitals.max_health = target_max_hp;
         vitals.health = target_max_hp;
-        vitals.max_mana = 100.0;
-        vitals.mana = 100.0;
+        vitals.max_mana = target_max_mana;
+        vitals.mana = target_max_mana;
         vitals.max_stamina = target_max_stam;
         vitals.stamina = target_max_stam;
         vitals.max_oxygen = target_max_oxy;
@@ -86,6 +96,15 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         if (vitals.max_oxygen - target_max_oxy).abs() > 0.1 {
             vitals.max_oxygen = target_max_oxy;
             vitals.oxygen = vitals.oxygen.min(target_max_oxy);
+        }
+        if (vitals.max_mana - target_max_mana).abs() > 0.1 {
+            let delta = target_max_mana - vitals.max_mana;
+            vitals.max_mana = target_max_mana;
+            if delta > 0.0 {
+                vitals.mana = (vitals.mana + delta).min(vitals.max_mana);
+            } else {
+                vitals.mana = vitals.mana.min(vitals.max_mana);
+            }
         }
     }
     vitals.initialized = true;
@@ -298,7 +317,10 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         }
 
         if vitals.health > 0.0 && vitals.mana < vitals.max_mana {
-            let mana_regen = if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 };
+            let mana_bonus = player_inv
+                .as_ref()
+                .map_or(0.0, |inv| inv.total_mana_regen_bonus());
+            let mana_regen = (if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 }) + mana_bonus;
             vitals.mana = (vitals.mana + mana_regen * dt).min(vitals.max_mana);
         }
 
@@ -351,9 +373,10 @@ pub(super) fn update_player_temperature(
     game_mode: Res<GameMode>,
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
-    (selected_subrace, food_buffs): (
+    (selected_subrace, food_buffs, player_inv): (
         Option<Res<SelectedSubrace>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+        Option<Res<PlayerInventory>>,
     ),
     env_state: Option<Res<crate::environment::EnvironmentState>>,
     weather: Option<Res<crate::environment::WeatherManager>>,
@@ -478,10 +501,16 @@ pub(super) fn update_player_temperature(
             .map_or(super::super::CharacterSubrace::default(), |s| s.0)
             .attributes();
         let cold_resist = (attrs.cold_resistance
-            + food_buffs.as_ref().map_or(0.0, |b| b.cold_resist_bonus()))
+            + food_buffs.as_ref().map_or(0.0, |b| b.cold_resist_bonus())
+            + player_inv
+                .as_ref()
+                .map_or(0.0, |inv| inv.total_cold_resistance()))
         .clamp(0.0, 0.90);
         let heat_resist = (attrs.heat_resistance
-            + food_buffs.as_ref().map_or(0.0, |b| b.heat_resist_bonus()))
+            + food_buffs.as_ref().map_or(0.0, |b| b.heat_resist_bonus())
+            + player_inv
+                .as_ref()
+                .map_or(0.0, |inv| inv.total_heat_resistance()))
         .clamp(0.0, 0.90);
         if target < 50.0 {
             let cold_delta = 50.0 - target;
@@ -514,6 +543,7 @@ pub(super) fn sync_hud_portrait_3d(
         local_config,
         world_session,
         menu_state,
+        player_inv,
     ): (
         Option<Res<SelectedSubrace>>,
         Option<Res<super::super::CharacterAppearance>>,
@@ -523,6 +553,7 @@ pub(super) fn sync_hud_portrait_3d(
         Option<Res<crate::core::LocalConfig>>,
         Option<Res<WorldSession>>,
         Option<Res<State<MenuState>>>,
+        Option<Res<PlayerInventory>>,
     ),
     (mut last_menu, mut initialized, mut cached_head, mut cached_torso): (
         Local<Option<MenuState>>,
@@ -607,6 +638,11 @@ pub(super) fn sync_hud_portrait_3d(
     let sub_changed = selected_subrace.as_ref().is_some_and(|s| s.is_changed());
     let app_changed = appearance.as_ref().is_some_and(|a| a.is_changed());
     let face_changed = face_state.as_ref().is_some_and(|f| f.is_changed());
+    let inv_changed = player_inv.as_ref().is_some_and(|i| i.is_changed());
+
+    if inv_changed {
+        portrait.frames_remaining = portrait.frames_remaining.max(3);
+    }
 
     if !*initialized || sub_changed || app_changed || face_changed {
         *initialized = true;

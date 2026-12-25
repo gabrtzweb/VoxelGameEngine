@@ -579,7 +579,12 @@ fn try_quick_equip(
         inv.gloves_count = 1;
         return item.armor_audio_material();
     }
-    if item == Voxel::EquipQuiver && inv.utility_slot.is_none() {
+    if item.is_cloak() && inv.cloak_slot.is_none() {
+        inv.cloak_slot = Some(item);
+        inv.cloak_count = 1;
+        return item.armor_audio_material();
+    }
+    if matches!(item, Voxel::EquipQuiver | Voxel::EquipQuiverEmpty) && inv.utility_slot.is_none() {
         inv.utility_slot = Some(item);
         inv.utility_count = 1;
         return item.armor_audio_material();
@@ -994,6 +999,7 @@ pub(super) fn handle_inventory_slot_interaction(
         }
         let kind = acc_slot.0;
         let current = match kind {
+            AccessorySlotKind::Cloak => player_inv.cloak_slot,
             AccessorySlotKind::Necklace => player_inv.necklace_slot,
             AccessorySlotKind::Ring => player_inv.ring_slot,
             AccessorySlotKind::Gloves => player_inv.gloves_slot,
@@ -1004,6 +1010,10 @@ pub(super) fn handle_inventory_slot_interaction(
                 if try_quick_unequip(cur, &mut player_inv, &mut hotbar) {
                     let inv = &mut *player_inv;
                     match kind {
+                        AccessorySlotKind::Cloak => {
+                            inv.cloak_slot = None;
+                            inv.cloak_count = 0;
+                        }
                         AccessorySlotKind::Necklace => {
                             inv.necklace_slot = None;
                             inv.necklace_count = 0;
@@ -1032,6 +1042,12 @@ pub(super) fn handle_inventory_slot_interaction(
                         .or_else(|| current.and_then(|v| v.armor_audio_material()));
                     let inv = &mut *player_inv;
                     match kind {
+                        AccessorySlotKind::Cloak => interact_stack_slot(
+                            &mut held_item,
+                            &mut inv.cloak_slot,
+                            &mut inv.cloak_count,
+                            false,
+                        ),
                         AccessorySlotKind::Necklace => interact_stack_slot(
                             &mut held_item,
                             &mut inv.necklace_slot,

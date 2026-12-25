@@ -22,6 +22,8 @@ pub struct PlayerInventory {
     pub necklace_count: u16,
     pub gloves_slot: Option<Voxel>,
     pub gloves_count: u16,
+    pub cloak_slot: Option<Voxel>,
+    pub cloak_count: u16,
     pub helmet_slot: Option<Voxel>,
     pub chestplate_slot: Option<Voxel>,
     pub leggings_slot: Option<Voxel>,
@@ -44,6 +46,8 @@ impl Default for PlayerInventory {
             necklace_count: 0,
             gloves_slot: None,
             gloves_count: 0,
+            cloak_slot: None,
+            cloak_count: 0,
             helmet_slot: None,
             chestplate_slot: None,
             leggings_slot: None,
@@ -75,18 +79,66 @@ impl PlayerInventory {
     }
 
     #[inline]
-    pub fn total_armor_defense(&self) -> f32 {
+    pub fn equipped_items(&self) -> [Option<Voxel>; 8] {
         [
             self.helmet_slot,
             self.chestplate_slot,
             self.leggings_slot,
             self.boots_slot,
             self.gloves_slot,
+            self.cloak_slot,
+            self.necklace_slot,
+            self.ring_slot,
         ]
-        .into_iter()
-        .flatten()
-        .map(|v| v.armor_defense() as f32)
-        .sum()
+    }
+
+    #[inline]
+    pub fn total_equipment_stats(&self) -> crate::world::EquipmentStats {
+        let mut total = crate::world::EquipmentStats::ZERO;
+        for v in self.equipped_items().into_iter().flatten() {
+            total.add_assign(v.equipment_stats());
+        }
+        total
+    }
+
+    #[inline]
+    pub fn total_armor_defense(&self) -> f32 {
+        self.total_equipment_stats().defense as f32
+    }
+
+    #[inline]
+    pub fn total_cold_resistance(&self) -> f32 {
+        self.total_equipment_stats().cold_resist
+    }
+
+    #[inline]
+    pub fn total_heat_resistance(&self) -> f32 {
+        self.total_equipment_stats().heat_resist
+    }
+
+    #[inline]
+    pub fn total_max_health_bonus(&self) -> f32 {
+        self.total_equipment_stats().max_health
+    }
+
+    #[inline]
+    pub fn total_max_stamina_bonus(&self) -> f32 {
+        self.total_equipment_stats().max_stamina
+    }
+
+    #[inline]
+    pub fn total_max_mana_bonus(&self) -> f32 {
+        self.total_equipment_stats().max_mana
+    }
+
+    #[inline]
+    pub fn total_mana_regen_bonus(&self) -> f32 {
+        self.total_equipment_stats().mana_regen
+    }
+
+    #[inline]
+    pub fn total_melee_damage_bonus(&self) -> f32 {
+        self.total_equipment_stats().melee_damage
     }
     #[inline]
     pub fn is_slot_unlocked(&self, slot: usize) -> bool {
