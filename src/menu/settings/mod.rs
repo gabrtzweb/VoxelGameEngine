@@ -6,7 +6,10 @@ use ui::*;
 
 use crate::core::{
     Localization,
-    config::{AntiAliasingMode, CloudQuality, CoatedTextureMode, ShadowQuality, TargetFpsLimit},
+    config::{
+        AntiAliasingMode, CloudQuality, CoatedTextureMode, LeavesStyle, ShadowQuality,
+        TargetFpsLimit,
+    },
 };
 
 use super::{BackgroundDimming, MenuBlurIntensity, MenuPauseMode, MenuState, ScreenMode};
@@ -72,6 +75,8 @@ pub(super) enum SettingsAction {
     IncShadowQuality,
     DecCloudQuality,
     IncCloudQuality,
+    DecLeavesStyle,
+    IncLeavesStyle,
     DecCloudDistance,
     IncCloudDistance,
     DecScreenMode,
@@ -266,6 +271,9 @@ pub(super) struct ShadowQualityLabel;
 pub(super) struct CloudQualityLabel;
 
 #[derive(Component)]
+pub(super) struct LeavesStyleLabel;
+
+#[derive(Component)]
 pub(super) struct CloudDistanceLabel;
 
 #[derive(Component)]
@@ -390,6 +398,14 @@ pub(super) fn format_clouds(clouds: CloudQuality, loc: &Localization) -> String 
         CloudQuality::Off => loc.t("clouds.off").to_string(),
         CloudQuality::Fast2D => loc.t("clouds.fast").to_string(),
         CloudQuality::Fancy3D => loc.t("clouds.fancy").to_string(),
+    }
+}
+
+pub(super) fn format_leaves_style(style: LeavesStyle, loc: &Localization) -> String {
+    match style {
+        LeavesStyle::Blocky => loc.t("menu.settings.leaves_blocky").to_string(),
+        LeavesStyle::Fancy => loc.t("menu.settings.leaves_fancy").to_string(),
+        LeavesStyle::Hybrid => loc.t("menu.settings.leaves_hybrid").to_string(),
     }
 }
 

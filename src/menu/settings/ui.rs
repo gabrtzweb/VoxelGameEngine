@@ -796,6 +796,21 @@ pub(super) fn spawn_settings_menu(
                                                 &kit,
                                             );
 
+                                            // Leaves Style Stepper (Blocky / Fancy / Hybrid)
+                                            spawn_stepper_row(
+                                                col_left,
+                                                loc.t("menu.settings.leaves_style"),
+                                                format_leaves_style(
+                                                    local_config.leaves_style,
+                                                    &loc,
+                                                ),
+                                                SettingsAction::DecLeavesStyle,
+                                                SettingsAction::IncLeavesStyle,
+                                                LeavesStyleLabel,
+                                                font_handle.as_ref(),
+                                                &kit,
+                                            );
+
                                             // Cloud Distance Stepper (16..=128 chunks)
                                             spawn_stepper_row(
                                                 col_left,

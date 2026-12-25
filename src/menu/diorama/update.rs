@@ -19,12 +19,13 @@ use super::super::{MenuState, main_menu::MainMenuPhase};
 pub(super) fn update_diorama_camera_and_lights(
     time: Res<Time>,
     menu_state: Res<State<MenuState>>,
-    (main_menu_phase, world_session, character_ready, creator_cam, selected_race): (
+    (main_menu_phase, world_session, character_ready, creator_cam, selected_race, local_config): (
         Option<Res<MainMenuPhase>>,
         Option<Res<WorldSession>>,
         Option<Res<CharacterReady>>,
         Option<Res<super::super::race_selection::CharacterCreatorCameraState>>,
         Option<Res<crate::player::SelectedRace>>,
+        Option<Res<crate::core::LocalConfig>>,
     ),
     (mut weather, mut env_state, mut light_registry, mut world): (
         Option<ResMut<WeatherManager>>,
@@ -38,7 +39,11 @@ pub(super) fn update_diorama_camera_and_lights(
         ResMut<Assets<Mesh>>,
         Option<Res<ChunkMaterial>>,
     ),
-    (mut campfire_lit_state, mut fire_fade): (Local<Option<bool>>, Local<f32>),
+    (mut campfire_lit_state, mut fire_fade, mut last_leaves_style): (
+        Local<Option<bool>>,
+        Local<f32>,
+        Local<Option<crate::core::LeavesStyle>>,
+    ),
     mut diorama: ResMut<MenuDioramaState>,
     mut camera_q: Query<
         &mut Transform,
@@ -62,7 +67,39 @@ pub(super) fn update_diorama_camera_and_lights(
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
     if session_active || !diorama.loaded {
         *campfire_lit_state = None;
+        *last_leaves_style = None;
         return;
+    }
+
+    // Live-rebuild diorama chunks if the player switches LeavesStyle while in Settings
+    let cur_leaves_style = local_config
+        .as_ref()
+        .map_or(crate::core::LeavesStyle::Fancy, |c| c.leaves_style);
+    if *last_leaves_style != Some(cur_leaves_style) {
+        let should_rebuild = last_leaves_style.is_some();
+        *last_leaves_style = Some(cur_leaves_style);
+        if should_rebuild
+            && let (Some(w), Some(reg), Some(mat)) = (
+                world.as_deref(),
+                mesh_registry.as_mut(),
+                chunk_material.as_deref(),
+            )
+        {
+            for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
+                for cz in DIORAMA_MIN_CZ..=DIORAMA_MAX_CZ {
+                    for cx in DIORAMA_MIN_CX..=DIORAMA_MAX_CX {
+                        sync_chunk_render(
+                            &mut commands,
+                            w,
+                            IVec3::new(cx, cy, cz),
+                            reg,
+                            &mut meshes,
+                            mat,
+                        );
+                    }
+                }
+            }
+        }
     }
 
     // Lock weather strictly to Clear Sky while in the Main Menu or Diorama Editor (never rain!)

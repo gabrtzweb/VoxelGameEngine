@@ -648,15 +648,20 @@ fn fragment(
     }
 
     if (is_leaves_block && !is_item_entity) {
+        // Pure matte foliage: zero dielectric Fresnel specular hotspot under Moon/Sun past shadow range
+        pbr_input.material.reflectance = vec3<f32>(0.0);
+        pbr_input.material.perceptual_roughness = 1.0;
+
         let leaf_dist = length(vertex_output.world_position.xz - view.world_position.xz);
-        let leaf_dist_fade = smoothstep(48.0, 112.0, leaf_dist);
-        let blended_n = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), leaf_dist_fade * 0.65));
-        pbr_input.world_normal = blended_n;
-        pbr_input.N = blended_n;
+        let leaf_dist_fade = smoothstep(64.0, 148.0, leaf_dist);
         pbr_input.material.base_color = vec4<f32>(
             pbr_input.material.base_color.rgb * mix(1.0, 0.86, leaf_dist_fade),
             pbr_input.material.base_color.a
         );
+    }
+    if (is_cross_mesh && !is_item_entity) {
+        pbr_input.material.reflectance = vec3<f32>(0.0);
+        pbr_input.material.perceptual_roughness = 1.0;
     }
 
     var out: FragmentOutput;
@@ -720,10 +725,11 @@ fn fragment(
             let v4 = v2 * v2;
             let sss_tint = pbr_input.material.base_color.rgb * sun_color_and_cloud.rgb * vec3<f32>(1.18, 1.24, 0.80);
             if (is_leaves_block) {
+                let day_sss = smoothstep(0.06, 0.30, sun_dir.y);
                 let leaf_wrap = max(dot(pbr_input.N, sun_dir) * 0.5 + 0.5, 0.15);
-                let sss_peak = (v4 * v4) * 0.22;
-                let sss_wrap = v2 * 0.08 + 0.03;
-                out.color = vec4<f32>(out.color.rgb + sss_tint * (sss_peak + sss_wrap) * sun_strength * 0.22 * leaf_wrap, out.color.a);
+                let sss_peak = (v4 * v4) * 0.16;
+                let sss_wrap = v2 * 0.06 + 0.02;
+                out.color = vec4<f32>(out.color.rgb + sss_tint * (sss_peak + sss_wrap) * sun_strength * day_sss * 0.14 * leaf_wrap, out.color.a);
             } else {
                 let sss_peak = (v4 * v4) * 0.72;
                 let sss_wrap = v2 * 0.14 + 0.06;

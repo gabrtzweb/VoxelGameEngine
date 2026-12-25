@@ -48,17 +48,17 @@ pub fn build_sun_cascade_config(
             .build()
         }
         crate::core::ShadowQuality::Medium => CascadeShadowConfigBuilder {
-            num_cascades: 2,
+            num_cascades: 3,
             minimum_distance: 0.1,
-            maximum_distance: 64.0,
+            maximum_distance: 96.0,
             first_cascade_far_bound: 16.0,
-            overlap_proportion: 0.20,
+            overlap_proportion: 0.22,
         }
         .build(),
         crate::core::ShadowQuality::High => CascadeShadowConfigBuilder {
             num_cascades: 4,
             minimum_distance: 0.1,
-            maximum_distance: 128.0,
+            maximum_distance: 144.0,
             first_cascade_far_bound: 14.0,
             overlap_proportion: 0.25,
         }
@@ -89,17 +89,17 @@ pub fn build_moon_cascade_config(
             .build()
         }
         crate::core::ShadowQuality::Medium => CascadeShadowConfigBuilder {
-            num_cascades: 2,
+            num_cascades: 3,
             minimum_distance: 0.1,
-            maximum_distance: 48.0,
+            maximum_distance: 72.0,
             first_cascade_far_bound: 14.0,
-            overlap_proportion: 0.20,
+            overlap_proportion: 0.22,
         }
         .build(),
         crate::core::ShadowQuality::High => CascadeShadowConfigBuilder {
             num_cascades: 3,
             minimum_distance: 0.1,
-            maximum_distance: 64.0,
+            maximum_distance: 112.0,
             first_cascade_far_bound: 12.0,
             overlap_proportion: 0.25,
         }
@@ -107,7 +107,7 @@ pub fn build_moon_cascade_config(
         crate::core::ShadowQuality::Ultra => CascadeShadowConfigBuilder {
             num_cascades: 4,
             minimum_distance: 0.1,
-            maximum_distance: 128.0,
+            maximum_distance: 160.0,
             first_cascade_far_bound: 14.0,
             overlap_proportion: 0.25,
         }

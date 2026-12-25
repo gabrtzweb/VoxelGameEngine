@@ -8,39 +8,49 @@ WEIGHT 1.000
 ROTATION any90
 AIR_MODE ignore
 FOUNDATION roots_down
-LOD 6.00 5.00 3.00 tree_palm_log tree_palm_leaves false
+LOD 7.00 5.00 3.00 tree_palm_log tree_palm_leaves false
 SOCKETS 0
 MARKERS 0
-PALETTE 4
+PALETTE 5
 tree_palm_log
+tree_palm_bark
 tree_palm_leaves
 crops_coconut_hanging_stage3
 tree_palm_branch
-BLOCKS 27
+BLOCKS 36
 0 0 0 0 0 0
+0 1 -1 1 1 1
 0 1 0 0 0 0
 0 2 -1 0 0 0
+0 2 0 1 1 0
+0 3 -2 1 1 1
 0 3 -1 0 0 0
 0 4 -2 0 0 0
+0 4 -1 1 1 0
 0 5 -2 0 0 0
-0 6 -5 1 0 0
-0 6 -3 2 18 0
--3 6 -2 1 0 0
--1 6 -2 2 18 0
+0 6 -5 2 0 0
+0 6 -3 3 18 0
+-3 6 -2 2 0 0
+-1 6 -2 3 18 0
 0 6 -2 0 0 0
-3 6 -2 1 0 0
-0 6 -1 2 18 0
-0 6 1 1 0 0
-0 7 -4 1 0 0
-0 7 -3 3 8 1
--2 7 -2 1 0 0
--1 7 -2 3 8 3
-1 7 -2 3 8 2
-2 7 -2 1 0 0
-0 7 -1 3 8 0
-0 7 0 1 0 0
-0 8 -3 1 0 0
--1 8 -2 1 0 0
-0 8 -2 1 0 0
-1 8 -2 1 0 0
-0 8 -1 1 0 0
+3 6 -2 2 0 0
+0 6 -1 3 18 0
+0 6 1 2 0 0
+0 7 -4 2 0 0
+0 7 -3 4 8 1
+-2 7 -2 2 0 0
+-1 7 -2 4 8 3
+0 7 -2 0 0 0
+1 7 -2 4 8 2
+2 7 -2 2 0 0
+0 7 -1 4 8 0
+0 7 0 2 0 0
+-1 8 -3 2 0 0
+0 8 -3 2 0 0
+1 8 -3 2 0 0
+-1 8 -2 2 0 0
+0 8 -2 2 0 0
+1 8 -2 2 0 0
+-1 8 -1 2 0 0
+0 8 -1 2 0 0
+1 8 -1 2 0 0

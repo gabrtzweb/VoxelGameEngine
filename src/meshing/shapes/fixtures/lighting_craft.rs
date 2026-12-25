@@ -632,9 +632,11 @@ pub fn mesh_torch(
 }
 /// Renders a 3D Campfire:
 /// - 2 bottom horizontal logs along X (4x4x16 px)
-/// - 2 upper crossed horizontal logs along Z (4x4x16 px, glowing embers when lit)
-/// - Central ash / glowing animated coal bed (1 px high)
-/// - Animated crossed diagonal fire planes when `is_lit` is true
+/// Exact Excalibur `campfire.json` / `campfire_off.json` model:
+/// - 2 bottom logs along Z (`[1,0,0]..[5,4,16]` and `[11,0,0]..[15,4,16]`)
+/// - 2 upper logs along X (`[0,3,11]..[16,7,15]` and `[0,3,1]..[16,7,5]`)
+/// - Flush central glowing coal bed (`[5,0,0]..[11,1,16]`) when lit — zero overlap/flickering
+/// - Animated crossed diagonal fire planes (`[0.8..15.2, 1..17]`) when `is_lit` is true
 pub fn mesh_campfire(
     buffers: &mut MeshBuffers,
     fx: f32,
@@ -648,103 +650,200 @@ pub fn mesh_campfire(
     fire_frames: f32,
 ) {
     let neutral_tint = [1.0, 1.0, 1.0, 1.0];
-    let log_side_uv = [0.0, 0.0, 16.0, 4.0];
-    let log_end_uv = [0.0, 4.0, 4.0, 8.0];
-    let ash_uv = [0.0, 8.0, 16.0, 16.0];
-    let lit_log_uv = [0.0, 0.0, 16.0, 4.0];
+    let emissive_lit = -lit_frames.max(1.0);
+    let log_end = (log_layer, 1.0, [0.0, 4.0, 4.0, 8.0], 0u8);
+    let log_side = (log_layer, 1.0, [0.0, 0.0, 16.0, 4.0], 0u8);
+    let log_side_flip = (log_layer, 1.0, [16.0, 0.0, 0.0, 4.0], 0u8);
+    let log_up90 = (log_layer, 1.0, [0.0, 0.0, 16.0, 4.0], 1u8);
+    let log_up180 = (log_layer, 1.0, [0.0, 0.0, 16.0, 4.0], 2u8);
 
-    // 1. Central ash / glowing animated coal bed (1px high)
-    // Negative frame count triggers self-illuminated HDR emissive shading in voxel_opaque.wesl.
-    let (bed_layer, bed_frames) = if is_lit {
-        (lit_layer, -lit_frames.max(1.0))
-    } else {
-        (log_layer, 1.0)
+    let lit_side = (lit_layer, emissive_lit, [0.0, 1.0, 16.0, 5.0], 0u8);
+    let lit_side_flip = (lit_layer, emissive_lit, [16.0, 1.0, 0.0, 5.0], 0u8);
+    let lit_side_hi = (lit_layer, emissive_lit, [0.0, 0.0, 16.0, 4.0], 0u8);
+    let lit_down = (lit_layer, emissive_lit, [0.0, 4.0, 16.0, 8.0], 0u8);
+
+    #[derive(Clone, Copy)]
+    struct CfFace(u16, f32, [f32; 4], u8);
+    let cf = |t: (u16, f32, [f32; 4], u8)| CfFace(t.0, t.1, t.2, t.3);
+
+    let emit_face_box = |buf: &mut MeshBuffers,
+                         from: [f32; 3],
+                         to: [f32; 3],
+                         north: Option<CfFace>,
+                         east: Option<CfFace>,
+                         south: Option<CfFace>,
+                         west: Option<CfFace>,
+                         up: Option<CfFace>,
+                         down: Option<CfFace>| {
+        let (x0, y0, z0) = (fx + from[0] / 16.0, fy + from[1] / 16.0, fz + from[2] / 16.0);
+        let (x1, y1, z1) = (fx + to[0] / 16.0, fy + to[1] / 16.0, fz + to[2] / 16.0);
+        let side_uv = |r: [f32; 4]| {
+            let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
+            [[u1, v2], [u1, v1], [u2, v1], [u2, v2]]
+        };
+        let side_uv_rev = |r: [f32; 4]| {
+            let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
+            [[u2, v2], [u2, v1], [u1, v1], [u1, v2]]
+        };
+        let flat_uv = |r: [f32; 4], rot: u8| {
+            let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
+            match rot & 3 {
+                1 => [[u1, v2], [u2, v2], [u2, v1], [u1, v1]], // 90° CW
+                2 => [[u2, v2], [u2, v1], [u1, v1], [u1, v2]], // 180°
+                3 => [[u2, v1], [u1, v1], [u1, v2], [u2, v2]], // 270° CW
+                _ => [[u1, v1], [u1, v2], [u2, v2], [u2, v1]], // 0°
+            }
+        };
+
+        if let Some(f) = north {
+            push_quad_face_uvs(
+                buf,
+                [[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]],
+                [0.0, 0.0, -1.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                side_uv(f.2),
+            );
+        }
+        if let Some(f) = south {
+            push_quad_face_uvs(
+                buf,
+                [[x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]],
+                [0.0, 0.0, 1.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                side_uv(f.2),
+            );
+        }
+        if let Some(f) = east {
+            push_quad_face_uvs(
+                buf,
+                [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]],
+                [1.0, 0.0, 0.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                side_uv_rev(f.2),
+            );
+        }
+        if let Some(f) = west {
+            push_quad_face_uvs(
+                buf,
+                [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]],
+                [-1.0, 0.0, 0.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                side_uv_rev(f.2),
+            );
+        }
+        if let Some(f) = up {
+            push_quad_face_uvs(
+                buf,
+                [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]],
+                [0.0, 1.0, 0.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                flat_uv(f.2, f.3),
+            );
+        }
+        if let Some(f) = down {
+            push_quad_face_uvs(
+                buf,
+                [[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1]],
+                [0.0, -1.0, 0.0],
+                f.0,
+                f.1,
+                neutral_tint,
+                flat_uv(f.2, f.3),
+            );
+        }
     };
-    push_pebble_element(
+
+    // 1. Bottom log 1 along Z: [1, 0, 0]..[5, 4, 16]
+    emit_face_box(
         buffers,
-        fx,
-        fy,
-        fz,
-        0,
-        [1.0, 0.0, 1.0],
-        [15.0, 1.0, 15.0],
-        ash_uv,
-        ash_uv,
-        ash_uv,
-        ash_uv,
-        ash_uv,
-        ash_uv,
-        bed_layer,
-        bed_frames,
-        neutral_tint,
+        [1.0, 0.0, 0.0],
+        [5.0, 4.0, 16.0],
+        Some(cf(log_end)),
+        Some(cf(if is_lit { lit_side } else { log_side })),
+        Some(cf(log_end)),
+        Some(cf(log_side_flip)),
+        Some(cf(log_up90)),
+        Some(cf(log_up90)),
     );
 
-    // 2. Two bottom logs along X axis (North & South edges)
-    for (z0, z1) in [(1.0, 5.0), (11.0, 15.0)] {
-        push_pebble_element(
-            buffers,
-            fx,
-            fy,
-            fz,
-            0,
-            [0.0, 0.0, z0],
-            [16.0, 4.0, z1],
-            log_side_uv,
-            log_side_uv,
-            log_end_uv,
-            log_end_uv,
-            log_side_uv,
-            log_side_uv,
-            log_layer,
-            1.0,
-            neutral_tint,
-        );
-    }
+    // 2. Bottom log 2 along Z: [11, 0, 0]..[15, 4, 16]
+    emit_face_box(
+        buffers,
+        [11.0, 0.0, 0.0],
+        [15.0, 4.0, 16.0],
+        Some(cf(log_end)),
+        Some(cf(log_side)),
+        Some(cf(log_end)),
+        Some(cf(if is_lit { lit_side_flip } else { log_side_flip })),
+        Some(cf(log_up90)),
+        Some(cf(log_up90)),
+    );
 
-    // 3. Two upper crossed logs along Z axis (West & East edges)
-    let (upper_layer, upper_frames, upper_side_uv) = if is_lit {
-        (lit_layer, lit_frames, lit_log_uv)
-    } else {
-        (log_layer, 1.0, log_side_uv)
-    };
-    for (x0, x1) in [(1.0, 5.0), (11.0, 15.0)] {
-        push_pebble_element(
-            buffers,
-            fx,
-            fy,
-            fz,
-            0,
-            [x0, 3.0, 0.0],
-            [x1, 7.0, 16.0],
-            log_end_uv,
-            log_end_uv,
-            upper_side_uv,
-            upper_side_uv,
-            upper_side_uv,
-            log_side_uv,
-            upper_layer,
-            upper_frames,
-            neutral_tint,
-        );
-    }
+    // 3. Upper log 1 along X: [0, 3, 11]..[16, 7, 15]
+    emit_face_box(
+        buffers,
+        [0.0, 3.0, 11.0],
+        [16.0, 7.0, 15.0],
+        Some(cf(if is_lit { lit_side_flip } else { log_side_flip })),
+        Some(cf(log_end)),
+        Some(cf(if is_lit { lit_side_hi } else { log_side })),
+        Some(cf(log_end)),
+        Some(cf(log_up180)),
+        Some(cf(if is_lit { lit_down } else { log_side })),
+    );
 
-    // 4. Animated crossed diagonal fire flames (only when lit)
+    // 4. Upper log 2 along X: [0, 3, 1]..[16, 7, 5]
+    emit_face_box(
+        buffers,
+        [0.0, 3.0, 1.0],
+        [16.0, 7.0, 5.0],
+        Some(cf(if is_lit { lit_side_hi } else { log_side })),
+        Some(cf(log_end)),
+        Some(cf(if is_lit { lit_side_flip } else { log_side_flip })),
+        Some(cf(log_end)),
+        Some(cf(log_up180)),
+        Some(cf(if is_lit { lit_down } else { log_side })),
+    );
+
+    // 5. Flush central glowing coal bed (lit only, matching Excalibur campfire.json — zero overlap!)
     if is_lit {
-        // Tag alpha with 6.0 so voxel_opaque.wesl treats it as a rigid cutout cross-mesh
-        // without wind sway, bright and vivid day & night.
+        emit_face_box(
+            buffers,
+            [5.0, 0.0, 0.0],
+            [11.0, 1.0, 16.0],
+            Some(cf((log_layer, 1.0, [0.0, 15.0, 6.0, 16.0], 0u8))),
+            None,
+            Some(cf((log_layer, 1.0, [10.0, 15.0, 16.0, 16.0], 0u8))),
+            None,
+            Some(cf((lit_layer, emissive_lit, [0.0, 8.0, 16.0, 14.0], 1u8))),
+            Some(cf((log_layer, 1.0, [0.0, 8.0, 16.0, 14.0], 1u8))),
+        );
+    }
+
+    // 6. Animated crossed diagonal fire flames (only when lit)
+    if is_lit {
         let fire_tint = [1.0, 1.0, 1.0, 6.0];
-        let inset = 1.0 / 16.0;
+        let inset = 0.8 / 16.0;
         let x0 = fx + inset;
         let x1 = fx + 1.0 - inset;
-        let y0 = fy + 2.0 / 16.0;
-        let y1 = fy + 1.06;
+        let y0 = fy + 1.0 / 16.0;
+        let y1 = fy + 17.0 / 16.0;
         let z0 = fz + inset;
         let z1 = fz + 1.0 - inset;
 
         let uvs = [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
         let uvs_rev = [[1.0, 1.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]];
 
-        // Diagonal plane A (front + back) — negative fire_frames activates HDR emissive glow
         let emissive_fire_frames = -fire_frames.max(1.0);
         let diag_a = [[x0, y0, z0], [x0, y1, z0], [x1, y1, z1], [x1, y0, z1]];
         let diag_a_rev = [[x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [x0, y0, z0]];
@@ -767,7 +866,6 @@ pub fn mesh_campfire(
             uvs_rev,
         );
 
-        // Diagonal plane B (front + back)
         let diag_b = [[x0, y0, z1], [x0, y1, z1], [x1, y1, z0], [x1, y0, z0]];
         let diag_b_rev = [[x1, y0, z0], [x1, y1, z0], [x0, y1, z1], [x0, y0, z1]];
         push_quad_face_uvs(

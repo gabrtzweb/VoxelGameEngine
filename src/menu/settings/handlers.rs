@@ -192,6 +192,27 @@ pub(super) fn handle_settings_buttons(
                 SettingsAction::IncCloudQuality => {
                     local_config.cloud_quality = local_config.cloud_quality.next();
                 }
+                SettingsAction::DecLeavesStyle | SettingsAction::IncLeavesStyle => {
+                    local_config.leaves_style = if matches!(*action, SettingsAction::DecLeavesStyle)
+                    {
+                        local_config.leaves_style.prev()
+                    } else {
+                        local_config.leaves_style.next()
+                    };
+                    if let Some(ref mut reg) = texture_registry {
+                        reg.leaves_style = local_config.leaves_style;
+                    }
+                    if let Some(ref mut mat) = chunk_material {
+                        mat.texture_registry.leaves_style = local_config.leaves_style;
+                    }
+                    if let Some(ref world) = world
+                        && let Some(ref mut queues) = streaming_queues
+                    {
+                        for (&coord, _) in world.iter_chunks() {
+                            queues.enqueue_remesh(coord);
+                        }
+                    }
+                }
                 SettingsAction::DecCloudDistance => {
                     local_config.cloud_render_distance =
                         (local_config.cloud_render_distance - 8).max(16);
@@ -625,6 +646,7 @@ pub(super) fn update_settings_labels(
                 Option<&AntiAliasingLabel>,
                 Option<&ShadowQualityLabel>,
                 Option<&CloudQualityLabel>,
+                Option<&LeavesStyleLabel>,
                 Option<&CloudDistanceLabel>,
                 Option<&GodRaysLabel>,
                 Option<&FogLabel>,
@@ -673,6 +695,7 @@ pub(super) fn update_settings_labels(
                 With<AntiAliasingLabel>,
                 With<ShadowQualityLabel>,
                 With<CloudQualityLabel>,
+                With<LeavesStyleLabel>,
                 With<CloudDistanceLabel>,
                 With<GodRaysLabel>,
                 With<FogLabel>,
@@ -730,6 +753,7 @@ pub(super) fn update_settings_labels(
             anti_aliasing,
             shadow_quality,
             cloud_quality,
+            leaves_style,
             cloud_distance,
             god_rays,
             fog,
@@ -766,6 +790,8 @@ pub(super) fn update_settings_labels(
                 text.0 = format_shadows(local_config.shadow_quality, &loc);
             } else if cloud_quality.is_some() {
                 text.0 = format_clouds(local_config.cloud_quality, &loc);
+            } else if leaves_style.is_some() {
+                text.0 = format_leaves_style(local_config.leaves_style, &loc);
             } else if cloud_distance.is_some() {
                 text.0 = loc.t_fmt(
                     "common.chunks",

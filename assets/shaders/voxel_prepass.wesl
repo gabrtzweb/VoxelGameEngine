@@ -103,6 +103,16 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
             var wave = sin(wave_time * 0.72 - p.y * 0.135 + p.x * 0.065);
             wave += sin(wave_time * 0.48 - p.y * 0.095 + p.x * 0.052);
             out.world_position.y += (wave * 0.1) * 0.125 - 0.05;
+        } else if (vertex_no_morph.color.a > 8.85 && vertex_no_morph.color.a < 12.5) {
+            // Type 9+: Freely hanging chains & lanterns synchronized with forward pass
+            let pend_dist = max(vertex_no_morph.color.a - 9.0, 0.0) * 4.0;
+            let phase = floor(pos.x) * 1.37 + floor(pos.z) * 2.11;
+            let swing = sin(time * 1.45 + phase) * 0.028 + sin(time * 2.35 + phase * 1.7) * 0.010;
+            let cross_swing = cos(time * 1.15 + phase * 0.8) * 0.012;
+            let amp = pend_dist * clamp(wind_intensity, 0.45, 1.5);
+            out.world_position.x += (wind_dir.x * swing - wind_dir.y * cross_swing) * amp;
+            out.world_position.z += (wind_dir.y * swing + wind_dir.x * cross_swing) * amp;
+            out.world_position.y += (abs(swing) * 0.05) * amp;
         }
     }
 

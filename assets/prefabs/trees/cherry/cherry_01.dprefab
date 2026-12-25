@@ -8,7 +8,7 @@ WEIGHT 1.000
 ROTATION any90
 AIR_MODE ignore
 FOUNDATION roots_down
-LOD 5.00 5.39 4.00 tree_cherry_log tree_cherry_leaves false
+LOD 5.00 5.39 4.00 tree_cherry_bark tree_cherry_leaves false
 SOCKETS 0
 MARKERS 0
 PALETTE 4
@@ -16,14 +16,18 @@ tree_cherry_bark
 tree_cherry_log
 tree_cherry_branch
 tree_cherry_leaves
-BLOCKS 101
+BLOCKS 105
 0 0 -1 0 2 2
 -1 0 0 0 2 0
 0 0 0 1 0 0
 0 0 1 0 1 0
 0 1 0 1 0 0
 0 2 0 1 0 0
+1 2 0 0 1 1
+0 3 0 0 1 0
 1 3 0 1 0 0
+2 3 1 0 1 1
+1 4 0 0 1 0
 2 4 1 1 0 0
 2 5 -1 2 8 1
 2 5 0 0 3 6

@@ -630,7 +630,7 @@ pub fn extract_all_axis_slices(chunk: &Chunk) -> [[SliceBitmask; CHUNK_SIZE]; 3]
                 let voxel = chunk.get(lx, ly, lz);
                 if voxel.is_empty()
                     || chunk.get_shape(lx, ly, lz).0 != BlockShape::Full
-                    || voxel.has_custom_mesh()
+                    || (voxel.has_custom_mesh() && !voxel.is_leaves())
                 {
                     continue;
                 }
@@ -680,7 +680,7 @@ pub fn extract_slice_bitmask(
 
             if voxel.is_empty()
                 || chunk.get_shape(lx, ly, lz).0 != BlockShape::Full
-                || voxel.has_custom_mesh()
+                || (voxel.has_custom_mesh() && !voxel.is_leaves())
             {
                 continue;
             }
@@ -875,8 +875,12 @@ impl ChunkMesher {
                         let voxel = chunk.get(lx, ly, lz);
                         let (shape, orientation) = chunk.get_shape(lx, ly, lz);
 
-                        if voxel.is_empty() || shape != BlockShape::Full || voxel.has_custom_mesh()
-                        {
+                        let skip_custom = if voxel.is_leaves() {
+                            textures.leaves_style == crate::core::LeavesStyle::Fancy
+                        } else {
+                            voxel.has_custom_mesh()
+                        };
+                        if voxel.is_empty() || shape != BlockShape::Full || skip_custom {
                             continue;
                         }
 
@@ -932,11 +936,16 @@ impl ChunkMesher {
                             if same_fluid {
                                 continue;
                             }
-                        } else if neighbor_shape == BlockShape::Full
-                            && !neighbor.has_custom_mesh()
-                            && !should_render_face(voxel, neighbor)
-                        {
-                            continue;
+                        } else {
+                            let neighbor_has_custom = neighbor.has_custom_mesh()
+                                && !(neighbor.is_leaves()
+                                    && textures.leaves_style != crate::core::LeavesStyle::Fancy);
+                            if neighbor_shape == BlockShape::Full
+                                && !neighbor_has_custom
+                                && !should_render_face(voxel, neighbor)
+                            {
+                                continue;
+                            }
                         }
 
                         // Optional Smart Interior Core Leaf Culling: only culls internal leaf-to-leaf
@@ -968,6 +977,25 @@ impl ChunkMesher {
 
                         // Quantize smoothly blended RGB biome tints to 1/32 steps so adjacent grass/leaf
                         // blocks merge cleanly into wide greedy quads.
+                        if voxel.is_leaves() {
+                            let above1 = world
+                                .get_voxel(world_voxel + IVec3::Y)
+                                .is_some_and(|v| v.is_leaves() || v.is_solid_opaque());
+                            let above2 = world
+                                .get_voxel(world_voxel + IVec3::Y * 2)
+                                .is_some_and(|v| v.is_leaves() || v.is_solid_opaque());
+                            let mut leaf_ao = 1.0f32;
+                            if above1 {
+                                leaf_ao -= 0.16;
+                            }
+                            if above1 && above2 {
+                                leaf_ao -= 0.14;
+                            }
+                            let leaf_ao = leaf_ao.clamp(0.68, 1.0);
+                            tint_color[0] *= leaf_ao;
+                            tint_color[1] *= leaf_ao;
+                            tint_color[2] *= leaf_ao;
+                        }
                         for c in &mut tint_color[0..3] {
                             *c = (*c * 32.0).round() / 32.0;
                         }
@@ -978,6 +1006,8 @@ impl ChunkMesher {
                             4.0
                         } else if voxel.is_fluid() {
                             2.0
+                        } else if voxel.is_leaves() {
+                            3.0
                         } else if voxel.is_transparent() {
                             0.0
                         } else if voxel.is_painted() {
@@ -1081,7 +1111,7 @@ impl ChunkMesher {
             );
         }
 
-        if !is_fully_solid {
+        if !is_fully_solid && textures.leaves_style != crate::core::LeavesStyle::Blocky {
             crate::meshing::shapes::mesh_bushy_leaves(
                 world,
                 chunk,

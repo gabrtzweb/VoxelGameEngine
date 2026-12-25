@@ -125,6 +125,8 @@ pub struct VoxelTextureRegistry {
 
     pub leaf_culling: bool,
 
+    pub leaves_style: crate::core::LeavesStyle,
+
     pub connected_textures: bool,
 
     pub grass_enabled: bool,
@@ -159,6 +161,8 @@ impl Default for VoxelTextureRegistry {
             grass_overlay_layer: 0,
 
             leaf_culling: false,
+
+            leaves_style: crate::core::LeavesStyle::Fancy,
 
             connected_textures: true,
 

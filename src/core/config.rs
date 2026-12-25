@@ -210,6 +210,41 @@ impl ShadowQuality {
     }
 }
 
+/// Leaf geometry style: classic blocky cubes, volumetric 3D bushy cards, or hybrid (blocky core + bushy outer shell).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum LeavesStyle {
+    Blocky,
+    #[default]
+    Fancy,
+    Hybrid,
+}
+
+impl LeavesStyle {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Blocky => "Blocky",
+            Self::Fancy => "Fancy",
+            Self::Hybrid => "Hybrid",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Blocky => Self::Fancy,
+            Self::Fancy => Self::Hybrid,
+            Self::Hybrid => Self::Blocky,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Blocky => Self::Hybrid,
+            Self::Fancy => Self::Blocky,
+            Self::Hybrid => Self::Fancy,
+        }
+    }
+}
+
 /// Cloud rendering quality: Off, 2D flat planar, 3D volumetric blocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum CloudQuality {
@@ -579,6 +614,10 @@ pub struct LocalConfig {
     /// Cloud rendering fidelity (Off, Fast2D, Fancy3D).
     #[serde(default = "default_cloud_quality")]
     pub cloud_quality: CloudQuality,
+
+    /// Leaf rendering geometry style (Blocky, Fancy, Hybrid).
+    #[serde(default)]
+    pub leaves_style: LeavesStyle,
 
     /// Cloud horizontal render radius in chunks (16..=128, default 64).
     #[serde(default = "default_cloud_render_distance")]
@@ -1136,6 +1175,7 @@ impl Default for LocalConfig {
             coated_textures: default_coated_textures(),
             waving_foliage: default_waving_foliage(),
             leaf_culling: default_leaf_culling(),
+            leaves_style: LeavesStyle::default(),
             connected_textures: default_connected_textures(),
             menu_pause_mode: MenuPauseMode::default(),
             mouse_lock_borderless: default_mouse_lock_borderless(),

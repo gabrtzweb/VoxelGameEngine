@@ -1244,8 +1244,8 @@ pub fn mesh_shaped_voxels(
 }
 
 /// Meshes tree leaves using Rainbow's Foliage-style volumetric cards:
-/// 3 intersecting oversized double-sided planes (`1.72 x 1.72`) per leaf voxel, deterministically tilted
-/// around their orthogonal axes by ±8°..±38°, with softly up-biased rotated normals and canopy AO.
+/// 3 intersecting oversized double-sided planes per leaf voxel, deterministically tilted
+/// around their orthogonal axes by ±8°..±38°, with outward spherical canopy normals and deep canopy AO.
 pub fn mesh_bushy_leaves(
     world: &impl VoxelAccess,
     chunk: &Chunk,
@@ -1254,7 +1254,8 @@ pub fn mesh_bushy_leaves(
     opaque_buffers: &mut MeshBuffers,
 ) {
     let chunk_voxel_origin = chunk_coordinate * CHUNK_SIZE as i32;
-    const HALF: f32 = 0.86;
+    let is_hybrid = textures.leaves_style == crate::core::LeavesStyle::Hybrid;
+    let half: f32 = if is_hybrid { 0.78 } else { 0.86 };
     const ANGLES_DEG: [f32; 10] = [-38.0, -30.0, -22.0, -14.0, -8.0, 8.0, 14.0, 22.0, 30.0, 38.0];
     const UV_FULL: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
     const UV_REV: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
@@ -1285,23 +1286,52 @@ pub fn mesh_bushy_leaves(
                 }
                 let world_voxel = chunk_voxel_origin + IVec3::new(x as i32, y as i32, z as i32);
 
-                let solid_neighbors = CARD_DIRS
-                    .into_iter()
-                    .filter(|&dir| {
-                        world
-                            .get_voxel(world_voxel + dir)
-                            .is_some_and(|adj| adj.is_leaves() || adj.is_solid_opaque())
-                    })
-                    .count();
+                let mut solid_neighbors = 0usize;
+                let mut outward = Vec3::ZERO;
+                for dir in CARD_DIRS {
+                    let occupied = world
+                        .get_voxel(world_voxel + dir)
+                        .is_some_and(|adj| adj.is_leaves() || adj.is_solid_opaque());
+                    if occupied {
+                        solid_neighbors += 1;
+                        outward -= dir.as_vec3();
+                    } else {
+                        outward += dir.as_vec3() * 0.35;
+                    }
+                }
 
-                if textures.leaf_culling && solid_neighbors == 6 {
+                if (textures.leaf_culling || is_hybrid) && solid_neighbors == 6 {
                     continue;
                 }
 
                 let (layer, frame_count) = textures.get_bushy_leaf_info(voxel, world_voxel);
                 let fc = frame_count.max(1) as f32;
 
-                let ao = (1.0 - (solid_neighbors as f32) * 0.065).clamp(0.58, 1.0);
+                // Outward spherical canopy normal so shadow-facing sides face AWAY from Sun/Moon past shadow range
+                let canopy_n = (outward + Vec3::new(0.0, 0.22, 0.0)).normalize_or(Vec3::Y);
+
+                // Deep volumetric canopy self-occlusion AO
+                let above1 = world
+                    .get_voxel(world_voxel + IVec3::Y)
+                    .is_some_and(|v| v.is_leaves() || v.is_solid_opaque());
+                let above2 = world
+                    .get_voxel(world_voxel + IVec3::Y * 2)
+                    .is_some_and(|v| v.is_leaves() || v.is_solid_opaque());
+                let below_air = !world
+                    .get_voxel(world_voxel - IVec3::Y)
+                    .is_some_and(|v| v.is_leaves() || v.is_solid_opaque());
+                let mut ao = 1.0 - (solid_neighbors as f32) * 0.055;
+                if above1 {
+                    ao -= 0.16;
+                }
+                if above1 && above2 {
+                    ao -= 0.14;
+                }
+                if above1 && below_air {
+                    ao -= 0.10;
+                }
+                let ao = ao.clamp(0.42, 1.0);
+
                 let mut tint = voxel.tint_color_at(world_voxel);
                 tint[0] *= ao;
                 tint[1] *= ao;
@@ -1340,11 +1370,11 @@ pub fn mesh_bushy_leaves(
                         [cx + r[0], cy + r[1], cz + r[2]]
                     });
                     let rn = Vec3::from_array(rot_axis(base_normal, axis, angle));
-                    let nf = (rn * 0.60 + Vec3::new(0.0, 0.40, 0.0))
-                        .normalize_or(Vec3::Y)
+                    let nf = (canopy_n * 0.72 + rn * 0.28)
+                        .normalize_or(canopy_n)
                         .to_array();
-                    let nb = (-rn * 0.60 + Vec3::new(0.0, 0.40, 0.0))
-                        .normalize_or(Vec3::Y)
+                    let nb = (canopy_n * 0.72 - rn * 0.28)
+                        .normalize_or(canopy_n)
                         .to_array();
                     push_quad_face_uvs(buf, pts, nf, layer, fc, tint, UV_FULL);
                     push_quad_face_uvs(
@@ -1362,10 +1392,10 @@ pub fn mesh_bushy_leaves(
                 emit_card(
                     opaque_buffers,
                     [
-                        [-HALF, 0.0, HALF],
-                        [HALF, 0.0, HALF],
-                        [HALF, 0.0, -HALF],
-                        [-HALF, 0.0, -HALF],
+                        [-half, 0.0, half],
+                        [half, 0.0, half],
+                        [half, 0.0, -half],
+                        [-half, 0.0, -half],
                     ],
                     [0.0, 1.0, 0.0],
                     ax1,
@@ -1375,10 +1405,10 @@ pub fn mesh_bushy_leaves(
                 emit_card(
                     opaque_buffers,
                     [
-                        [-HALF, -HALF, 0.0],
-                        [HALF, -HALF, 0.0],
-                        [HALF, HALF, 0.0],
-                        [-HALF, HALF, 0.0],
+                        [-half, -half, 0.0],
+                        [half, -half, 0.0],
+                        [half, half, 0.0],
+                        [-half, half, 0.0],
                     ],
                     [0.0, 0.0, 1.0],
                     ax2,
@@ -1388,10 +1418,10 @@ pub fn mesh_bushy_leaves(
                 emit_card(
                     opaque_buffers,
                     [
-                        [0.0, -HALF, -HALF],
-                        [0.0, -HALF, HALF],
-                        [0.0, HALF, HALF],
-                        [0.0, HALF, -HALF],
+                        [0.0, -half, -half],
+                        [0.0, -half, half],
+                        [0.0, half, half],
+                        [0.0, half, -half],
                     ],
                     [1.0, 0.0, 0.0],
                     ax3,
@@ -1403,8 +1433,8 @@ pub fn mesh_bushy_leaves(
 }
 
 fn is_hanging_ceiling_support(v: Voxel, s: BlockShape, o: u8) -> bool {
-    v.is_solid_opaque()
-        || (s == BlockShape::Column && matches!(o % 7, 5 | 6))
+    (s == BlockShape::Full && v.is_solid_opaque())
+        || (s == BlockShape::Column && matches!(o % 7, 0 | 5 | 6))
         || (s == BlockShape::Slab && o % 6 == 1)
         || (s == BlockShape::Stair && o % 8 >= 4)
         || (v == Voxel::DecoIronChain && o % 3 != 0)
@@ -1415,7 +1445,7 @@ fn hanging_overhead_ext_px(world: &impl VoxelAccess, world_voxel: IVec3) -> f32 
     let Some(v) = world.get_voxel(above) else {
         return 0.0;
     };
-    if v.is_solid_opaque() || v == Voxel::DecoIronChain {
+    if v == Voxel::Air || v == Voxel::DecoIronChain {
         return 0.0;
     }
     let (s, o) = world.get_shape(above);
