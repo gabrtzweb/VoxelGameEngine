@@ -326,6 +326,8 @@ pub(super) fn remove_block_detailed(
                 | Voxel::VegeArcticMossHangingBody
                 | Voxel::VegeHangingRootsTip
                 | Voxel::VegeHangingRootsBody
+                | Voxel::VegeHangingVinesTip
+                | Voxel::VegeHangingVinesBody
                 | Voxel::CobwebHanging
                 | Voxel::CobwebHangingBody
         ) {
@@ -410,6 +412,7 @@ pub(super) fn remove_block_detailed(
             Voxel::VegeMossHangingBody => Some(Voxel::VegeMossHangingTip),
             Voxel::VegeArcticMossHangingBody => Some(Voxel::VegeArcticMossHangingTip),
             Voxel::VegeHangingRootsBody => Some(Voxel::VegeHangingRootsTip),
+            Voxel::VegeHangingVinesBody => Some(Voxel::VegeHangingVinesTip),
             Voxel::CobwebHangingBody => Some(Voxel::CobwebHanging),
             _ => None,
         };
@@ -421,75 +424,85 @@ pub(super) fn remove_block_detailed(
     }
 
     // 2. Wall torches and directional 6-face crystal clusters / coral fans attached to this block:
-    // Above (+Y): floor-mounted crystal cluster or coral fan (orientation 0)
+    // Above (+Y): floor-mounted crystal cluster, coral fan (orientation 0), or wall decal (orient 0)
     let above_pos = block_pos + IVec3::Y;
     if let Some(v) = world.get_voxel(above_pos) {
         let (s, o) = world.get_shape(above_pos);
         if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 0)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 0)
+            || (s == BlockShape::WallDecal && o == 0)
         {
             push_removed(world, modifications, above_pos, &mut broken, edited_out);
         }
     }
 
-    // Below (-Y): ceiling-mounted crystal cluster (orientation 1), hanging cobweb/roots/arch, or hanging rootlet (orient 1)
+    // Below (-Y): ceiling-mounted crystal cluster (orientation 1), hanging cobweb/roots/arch, hanging rootlet (orient 1), or wall decal (orient 1)
     let below_pos = block_pos - IVec3::Y;
     if let Some(v) = world.get_voxel(below_pos) {
         let (s, o) = world.get_shape(below_pos);
         if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 1)
             || matches!(
                 v,
-                Voxel::CobwebHanging | Voxel::CobwebHangingBody | Voxel::CobwebArch
+                Voxel::CobwebHanging
+                    | Voxel::CobwebHangingBody
+                    | Voxel::CobwebArch
+                    | Voxel::VegeHangingVinesTip
+                    | Voxel::VegeHangingVinesBody
             )
             || (v == Voxel::VegeRootlet && o == 1)
+            || (s == BlockShape::WallDecal && o == 1)
         {
             push_removed(world, modifications, below_pos, &mut broken, edited_out);
         }
     }
 
-    // South neighbor (+Z) has torch (orient 1), crystal cluster (orient 2), or coral fan (orient 1)
+    // South neighbor (+Z) has torch (orient 1), crystal cluster (orient 2), coral fan (orient 1), or wall decal (orient 2)
     let south_pos = block_pos + IVec3::Z;
     if let Some(v) = world.get_voxel(south_pos) {
         let (s, o) = world.get_shape(south_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 1)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 2)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 1)
+            || (s == BlockShape::WallDecal && o == 2)
         {
             push_removed(world, modifications, south_pos, &mut broken, edited_out);
         }
     }
 
-    // North neighbor (-Z) has torch (orient 2), crystal cluster (orient 3), or coral fan (orient 2)
+    // North neighbor (-Z) has torch (orient 2), crystal cluster (orient 3), coral fan (orient 2), or wall decal (orient 3)
     let north_pos = block_pos - IVec3::Z;
     if let Some(v) = world.get_voxel(north_pos) {
         let (s, o) = world.get_shape(north_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 2)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 3)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 2)
+            || (s == BlockShape::WallDecal && o == 3)
         {
             push_removed(world, modifications, north_pos, &mut broken, edited_out);
         }
     }
 
-    // East neighbor (+X) has torch (orient 3), crystal cluster (orient 4), or coral fan (orient 3)
+    // East neighbor (+X) has torch (orient 3), crystal cluster (orient 4), coral fan (orient 3), or wall decal (orient 4)
     let east_pos = block_pos + IVec3::X;
     if let Some(v) = world.get_voxel(east_pos) {
         let (s, o) = world.get_shape(east_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 3)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 4)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 3)
+            || (s == BlockShape::WallDecal && o == 4)
         {
             push_removed(world, modifications, east_pos, &mut broken, edited_out);
         }
     }
 
-    // West neighbor (-X) has torch (orient 4), crystal cluster (orient 5), or coral fan (orient 4)
+    // West neighbor (-X) has torch (orient 4), crystal cluster (orient 5), coral fan (orient 4), or wall decal (orient 5)
     let west_pos = block_pos - IVec3::X;
     if let Some(v) = world.get_voxel(west_pos) {
         let (s, o) = world.get_shape(west_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 4)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 5)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 4)
+            || (s == BlockShape::WallDecal && o == 5)
         {
             push_removed(world, modifications, west_pos, &mut broken, edited_out);
         }

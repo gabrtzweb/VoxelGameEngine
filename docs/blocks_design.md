@@ -3,10 +3,10 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 772 Registry Entries (3 Internal System Markers + 769 Active Gameplay Entries in `Voxel::ALL`: 528 Blocks + 241 Items)**  
+> **Project Grand Total: 777 Registry Entries (3 Internal System Markers + 774 Active Gameplay Entries in `Voxel::ALL`: 533 Blocks + 241 Items)**  
 > Backed by **885** block textures in `assets/textures/blocks/`, **285** item icons in `assets/textures/items/`, and **128** connected-texture masks in `assets/textures/masks/`.
 
-- **Unified Display Localization:** All 526 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
+- **Unified Display Localization:** All 531 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
 - **Connected Texture Overlays:** Stored in `assets/textures/masks/` and composited without adding extra voxel IDs.
 
@@ -24,16 +24,16 @@ This master document catalogs **all blocks and items currently implemented in th
 | **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **47** | 6.1% |
 | **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **88** | 11.5% |
 | **08** | **Mushrooms & Fungi** (`mushrooms`) | **10** | 1.3% |
-| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **37** | 4.8% |
+| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **39** | 5.0% |
 | **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 13.3% |
 | **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **23** | 3.0% |
-| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **62** | 8.1% |
+| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **65** | 8.4% |
 | **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.4% |
 | **14** | **Crafting Materials & Drops** (`materials`) | **80** | 10.4% |
 | **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **24** | 3.1% |
 | **16** | **Foods & Drinks** (`consumables`) | **69** | 9.0% |
 | **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **68** | 8.9% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=771`)** | **772** | **100%** |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=776`)** | **777** | **100%** |
 
 ---
 
@@ -555,6 +555,11 @@ Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), 
 | `406` | `CobwebFloor` | `organic_cobweb_floor` | Floor Cobweb | `organic_cobweb_floor` |
 | `407` | `CobwebHanging` | `organic_cobweb_hanging` | Hanging Cobweb | `organic_cobweb_hanging_tip` |
 | `771` | `CobwebHangingBody` | `organic_cobweb_hanging_body` | Hanging Cobweb | `organic_cobweb_hanging_body` |
+| `772` | `VegeHangingVinesTip` | `vege_hanging_vines_tip` | Hanging Vines | `vege_hanging_vines_tip` |
+| `773` | `VegeHangingVinesBody` | `vege_hanging_vines_body` | Hanging Vines | `vege_hanging_vines_body` |
+| `774` | `DecoIronChain` | `deco_iron_chain` | Iron Chain | `deco_iron_chain` |
+| `775` | `DecoIronLantern` | `deco_iron_lantern` | Iron Lantern | `deco_iron_lantern` |
+| `776` | `DecoGravestone` | `deco_gravestone` | Gravestone | `deco_gravestone` |
 | `408` | `PoopBlock` | `organic_poop` | Poop Block | `organic_poop` |
 | `409` | `FossilAmber` | `organic_fossil_amber` | Amber Fossil | `organic_fossil_amber` |
 | `410` | `FossilBitumen` | `organic_fossil_bitumen` | Bitumen Fossil | `organic_fossil_bitumen` |

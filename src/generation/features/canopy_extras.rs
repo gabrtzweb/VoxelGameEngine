@@ -217,6 +217,12 @@ pub(super) fn stamp_hanging_vines(
     max_drop: i32,
     h: u32,
 ) {
+    let body_v = match vine {
+        Voxel::VegeHangingVinesTip => Voxel::VegeHangingVinesBody,
+        Voxel::VegeMossHangingTip => Voxel::VegeMossHangingBody,
+        Voxel::VegeArcticMossHangingTip => Voxel::VegeArcticMossHangingBody,
+        other => other,
+    };
     let r2_max = radius * radius;
     let r2_min = (radius - 2).max(1) * (radius - 2).max(1);
     for dz in -radius..=radius {
@@ -231,13 +237,14 @@ pub(super) fn stamp_hanging_vines(
             }
             let drop = 2 + ((vh >> 6) % max_drop.max(1) as u32) as i32;
             for dd in 0..drop {
+                let v = if dd + 1 < drop { body_v } else { vine };
                 w.set_leaf_shaped(
                     cx + dx,
                     top_y - dd,
                     cz + dz,
-                    vine,
+                    v,
                     BlockShape::CrossBillboard,
-                    1,
+                    0,
                 );
             }
         }

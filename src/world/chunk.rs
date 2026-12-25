@@ -526,6 +526,9 @@ impl Chunk {
                         | BlockShape::Explosive
                         | BlockShape::CobwebArch
                         | BlockShape::BookOpen
+                        | BlockShape::Chain
+                        | BlockShape::Lantern
+                        | BlockShape::Gravestone
                 )
             }) {
                 self.shapes.remove(&index);

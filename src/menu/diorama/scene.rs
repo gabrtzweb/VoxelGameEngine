@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use crate::{
     environment::EnvironmentState,
     meshing::{ChunkMaterial, ChunkMeshRegistry, sync_chunk_render},
-    simulation::{VoxelLightRegistry, lighting::LightState},
+    simulation::VoxelLightRegistry,
     world::{BlockShape, Chunk, Voxel, VoxelWorld, WorldSession},
 };
 
@@ -508,13 +508,17 @@ pub(super) fn sync_diorama_lifecycle(
                 commands.entity(e).despawn();
             }
             if let Some(ref mut lr) = light_registry {
-                let cf = diorama.data.campfire_pos;
-                let cf_block = IVec3::new(
-                    cf[0].floor() as i32,
-                    (cf[1] - 0.5).floor() as i32,
-                    cf[2].floor() as i32,
-                );
-                lr.entries.remove(&cf_block);
+                for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
+                    for cz in DIORAMA_MIN_CZ..=DIORAMA_MAX_CZ {
+                        for cx in DIORAMA_MIN_CX..=DIORAMA_MAX_CX {
+                            crate::simulation::lighting::remove_chunk_lights(
+                                &mut commands,
+                                IVec3::new(cx, cy, cz),
+                                lr,
+                            );
+                        }
+                    }
+                }
             }
             if let Some(ref mut fq) = fluid_queue {
                 fq.clear();
@@ -551,58 +555,19 @@ pub(super) fn sync_diorama_lifecycle(
             fluid_queue.as_deref_mut(),
         );
 
-        // Spawn warm flickering campfire PointLight right inside the roaring flames (no log self-shadow)
-        let cf = Vec3::from_array(data.campfire_pos);
-        let cf_entity = commands
-            .spawn((
-                DioramaCampfireLight,
-                PointLight {
-                    color: Color::srgb(1.0, 0.58, 0.20),
-                    intensity: 175_000.0,
-                    range: 22.0,
-                    shadow_maps_enabled: false,
-                    ..default()
-                },
-                Transform::from_translation(cf),
-            ))
-            .id();
-        // Register the campfire in VoxelLightRegistry so world_particles spawns rising smoke & embers!
+        // Sync ALL point lights (Campfire, Iron Lantern, Candles, Lamps, Torches) via VoxelLightRegistry
+        // so breaking/replacing any light block inside the Diorama Editor cleanly removes/updates its light!
         if let Some(ref mut lr) = light_registry {
-            let cf_block = IVec3::new(
-                cf.x.floor() as i32,
-                (cf.y - 0.5).floor() as i32,
-                cf.z.floor() as i32,
-            );
-            lr.entries.insert(
-                cf_block,
-                LightState {
-                    entity: cf_entity,
-                    voxel: Voxel::Campfire,
-                },
-            );
-        }
-        // Spawn soft warm PointLights dynamically on up to 3 actual lamps/lit candle holders in the scene
-        let mut spawned_lamps = 0usize;
-        for entry in &data.blocks {
-            if matches!(entry.v, Voxel::LampWarm | Voxel::CandleHolderLit) {
-                commands.spawn((
-                    DioramaCampfireLight,
-                    PointLight {
-                        color: Color::srgb(1.0, 0.68, 0.28),
-                        intensity: 75_000.0,
-                        range: 13.0,
-                        shadow_maps_enabled: false,
-                        ..default()
-                    },
-                    Transform::from_translation(Vec3::new(
-                        entry.x as f32 + 0.5,
-                        entry.y as f32 + 0.55,
-                        entry.z as f32 + 0.5,
-                    )),
-                ));
-                spawned_lamps += 1;
-                if spawned_lamps >= 3 {
-                    break;
+            for cy in DIORAMA_MIN_CY..=DIORAMA_MAX_CY {
+                for cz in DIORAMA_MIN_CZ..=DIORAMA_MAX_CZ {
+                    for cx in DIORAMA_MIN_CX..=DIORAMA_MAX_CX {
+                        crate::simulation::lighting::sync_chunk_lights(
+                            &mut commands,
+                            &world,
+                            IVec3::new(cx, cy, cz),
+                            lr,
+                        );
+                    }
                 }
             }
         }

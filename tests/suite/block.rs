@@ -116,12 +116,12 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 769);
+    assert_eq!(Voxel::ALL.len(), 774);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::CobwebHangingBody));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::DecoGravestone));
 
     assert!(Voxel::VegeWildgrass.is_cross_billboard());
     assert!(!Voxel::VegeWildgrass.is_inventory_only_item());
@@ -154,7 +154,7 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 34);
+    assert_eq!(BlockShape::all().len(), 37);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);

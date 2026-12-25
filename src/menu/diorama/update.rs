@@ -9,7 +9,7 @@ use crate::{
         CharacterReady, GameMode, PLAYER_EYE_HEIGHT, Player, PlayerCamera, PlayerInventory,
         PlayerMotion, hotbar::Hotbar, model::PlayerModelRoot,
     },
-    simulation::{VoxelLightRegistry, lighting::LightState},
+    simulation::VoxelLightRegistry,
     world::{CHUNK_SIZE, Voxel, VoxelWorld, WorldSession},
 };
 
@@ -57,7 +57,7 @@ pub(super) fn update_diorama_camera_and_lights(
         ),
     >,
     mut model_vis_q: Query<&mut Visibility, With<PlayerModelRoot>>,
-    mut fire_light_q: Query<(Entity, &mut PointLight), With<DioramaCampfireLight>>,
+    mut point_lights: Query<&mut PointLight>,
 ) {
     let session_active = world_session.as_ref().is_some_and(|s| s.is_active);
     if session_active || !diorama.loaded {
@@ -122,7 +122,6 @@ pub(super) fn update_diorama_camera_and_lights(
             } else {
                 Voxel::CampfireUnlit
             };
-            let cf_light_entity = fire_light_q.iter().next().map(|(e, _)| e);
             if let Some(ref mut w) = world {
                 let mut swapped_pos = None;
                 for dy in -1..=1 {
@@ -146,19 +145,7 @@ pub(super) fn update_diorama_camera_and_lights(
                         sync_chunk_render(&mut commands, w, cpos, reg, &mut meshes, mat);
                     }
                     if let Some(ref mut lr) = light_registry {
-                        if want_lit {
-                            if let Some(entity) = cf_light_entity {
-                                lr.entries.insert(
-                                    pos,
-                                    LightState {
-                                        entity,
-                                        voxel: Voxel::Campfire,
-                                    },
-                                );
-                            }
-                        } else {
-                            lr.entries.remove(&pos);
-                        }
+                        crate::simulation::lighting::sync_voxel_light(&mut commands, w, pos, lr);
                     }
                 }
             }
@@ -170,10 +157,17 @@ pub(super) fn update_diorama_camera_and_lights(
         *fire_fade = 1.0;
     }
 
-    // Subtle living campfire flicker (fades cleanly to 0 during Character Creator daytime)
-    for (_, mut light) in &mut fire_light_q {
+    // Subtle living campfire flicker (tracks only Voxel::Campfire in VoxelLightRegistry;
+    // lanterns, candles, and torches stay crisp and never leave ghost lights when removed!)
+    if let Some(ref lr) = light_registry {
         let flicker = (t * 7.3).sin() * 0.08 + (t * 13.7).cos() * 0.05 + (t * 23.1).sin() * 0.03;
-        light.intensity = 145_000.0 * (1.0 + flicker) * *fire_fade;
+        for state in lr.entries.values() {
+            if state.voxel == Voxel::Campfire
+                && let Ok(mut light) = point_lights.get_mut(state.entity)
+            {
+                light.intensity = 145_000.0 * (1.0 + flicker) * *fire_fade;
+            }
+        }
     }
 
     // When editing the diorama, let the player move & look freely!

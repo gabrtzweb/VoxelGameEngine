@@ -40,6 +40,9 @@ pub enum BlockShape {
     Explosive = 31,
     CobwebArch = 32,
     BookOpen = 33,
+    Chain = 34,
+    Lantern = 35,
+    Gravestone = 36,
 }
 
 #[repr(u8)]
@@ -74,8 +77,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 34 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 34] {
+    /// All 37 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 37] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -111,6 +114,9 @@ impl BlockShape {
             BlockShape::Explosive,
             BlockShape::CobwebArch,
             BlockShape::BookOpen,
+            BlockShape::Chain,
+            BlockShape::Lantern,
+            BlockShape::Gravestone,
         ]
     }
 
@@ -160,6 +166,9 @@ impl BlockShape {
             Self::Explosive => "Explosive",
             Self::CobwebArch => "Cobweb Arch",
             Self::BookOpen => "Open Book",
+            Self::Chain => "Chain",
+            Self::Lantern => "Lantern",
+            Self::Gravestone => "Gravestone",
         }
     }
 
@@ -199,12 +208,15 @@ impl BlockShape {
             Self::Explosive => "EXPLOSIVE",
             Self::CobwebArch => "COBWEB_ARCH",
             Self::BookOpen => "BOOK_OPEN",
+            Self::Chain => "CHAIN",
+            Self::Lantern => "LANTERN",
+            Self::Gravestone => "GRAVE",
         }
     }
 
     pub const fn orientation_count(self) -> u8 {
         match self {
-            Self::Full => 3,
+            Self::Full | Self::Chain => 3,
             Self::Basket
             | Self::Bamboo
             | Self::Cocoon
@@ -233,18 +245,23 @@ impl BlockShape {
             | Self::Bucket
             | Self::Book
             | Self::BookOpen
-            | Self::Explosive => 4,
-            Self::CobwebArch => 2,
+            | Self::Explosive
+            | Self::Gravestone => 4,
+            Self::CobwebArch | Self::Lantern => 2,
         }
     }
 
     pub fn orientation_name(self, orientation: u8) -> &'static str {
         match self {
-            Self::Full => match orientation % 3 {
+            Self::Full | Self::Chain => match orientation % 3 {
                 0 => "Vertical (Y)",
                 1 => "Horizontal (X)",
                 2 => "Horizontal (Z)",
                 _ => "Standard",
+            },
+            Self::Lantern => match orientation % 2 {
+                0 => "Standing",
+                _ => "Hanging",
             },
             Self::Basket
             | Self::Bamboo
@@ -311,7 +328,8 @@ impl BlockShape {
             | Self::Book
             | Self::BookOpen
             | Self::Explosive
-            | Self::CobwebArch => match orientation % 4 {
+            | Self::CobwebArch
+            | Self::Gravestone => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
@@ -583,6 +601,45 @@ impl BlockShape {
                 rotate_aabb_y(
                     Vec3::new(0.0, 0.25, 0.35),
                     Vec3::new(1.0, 1.0, 0.65),
+                    orientation,
+                ),
+                None,
+            ),
+            Self::Chain => {
+                let bbox = match orientation % 3 {
+                    0 => [
+                        Vec3::new(6.5 / 16.0, 0.0, 6.5 / 16.0),
+                        Vec3::new(9.5 / 16.0, 1.0, 9.5 / 16.0),
+                    ],
+                    1 => [
+                        Vec3::new(0.0, 6.5 / 16.0, 6.5 / 16.0),
+                        Vec3::new(1.0, 9.5 / 16.0, 9.5 / 16.0),
+                    ],
+                    _ => [
+                        Vec3::new(6.5 / 16.0, 6.5 / 16.0, 0.0),
+                        Vec3::new(9.5 / 16.0, 9.5 / 16.0, 1.0),
+                    ],
+                };
+                (bbox, None)
+            }
+            Self::Lantern => {
+                let bbox = if orientation % 2 == 0 {
+                    [
+                        Vec3::new(4.5 / 16.0, 0.0, 4.5 / 16.0),
+                        Vec3::new(11.5 / 16.0, 10.0 / 16.0, 11.5 / 16.0),
+                    ]
+                } else {
+                    [
+                        Vec3::new(4.5 / 16.0, 1.0 / 16.0, 4.5 / 16.0),
+                        Vec3::new(11.5 / 16.0, 11.0 / 16.0, 11.5 / 16.0),
+                    ]
+                };
+                (bbox, None)
+            }
+            Self::Gravestone => (
+                rotate_aabb_y(
+                    Vec3::new(1.0 / 16.0, 0.0, 4.0 / 16.0),
+                    Vec3::new(15.0 / 16.0, 1.0, 12.0 / 16.0),
                     orientation,
                 ),
                 None,

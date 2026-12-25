@@ -390,6 +390,170 @@ impl Default for CropGrowthTimer {
     }
 }
 
+/// Returns true if `voxel` is a growable tree sapling or bamboo sapling.
+#[inline(always)]
+pub fn is_sapling(voxel: Voxel) -> bool {
+    matches!(
+        voxel,
+        Voxel::AcaciaSapling
+            | Voxel::BirchSapling
+            | Voxel::CherrySapling
+            | Voxel::MahoganySapling
+            | Voxel::MangroveSapling
+            | Voxel::MapleSapling
+            | Voxel::OakSapling
+            | Voxel::PalmSapling
+            | Voxel::PineSapling
+            | Voxel::WillowSapling
+            | Voxel::YewSapling
+            | Voxel::WildBambooSapling
+    )
+}
+
+/// Maps a tree sapling voxel to its prefab library family name under `assets/prefabs/trees/<family>/`.
+pub fn sapling_to_prefab_family(voxel: Voxel) -> Option<&'static str> {
+    match voxel {
+        Voxel::AcaciaSapling => Some("acacia"),
+        Voxel::BirchSapling => Some("birch"),
+        Voxel::CherrySapling => Some("cherry"),
+        Voxel::MahoganySapling => Some("mahogany"),
+        Voxel::MangroveSapling => Some("mangrove"),
+        Voxel::MapleSapling => Some("maple"),
+        Voxel::OakSapling => Some("oak"),
+        Voxel::PalmSapling => Some("palm"),
+        Voxel::PineSapling => Some("pine"),
+        Voxel::WillowSapling => Some("willow"),
+        Voxel::YewSapling => Some("yew"),
+        _ => None,
+    }
+}
+
+/// Grows a sapling at `pos` into a random tree prefab from `PrefabRegistry` (or a bamboo column).
+/// Returns all modified world voxel coordinates for remeshing, lighting, and map updates.
+pub fn grow_sapling(
+    world: &mut VoxelWorld,
+    modifications: &mut WorldModificationStore,
+    pos: IVec3,
+    rng: u64,
+) -> Vec<IVec3> {
+    let Some(sapling) = world.get_voxel(pos) else {
+        return Vec::new();
+    };
+    if !is_sapling(sapling) {
+        return Vec::new();
+    }
+
+    if sapling == Voxel::WildBambooSapling {
+        let height = 4 + ((rng >> 8) % 4) as i32;
+        let mut edited = Vec::with_capacity(height as usize);
+        for dy in 0..height {
+            let p = pos + IVec3::new(0, dy, 0);
+            if dy > 0 && world.get_voxel(p).is_some_and(|v| v != Voxel::Air) {
+                break;
+            }
+            world.set_voxel(p, Voxel::WildBambooStalk);
+            world.set_shape(p, BlockShape::Bamboo, 0);
+            modifications.record(p, Voxel::WildBambooStalk);
+            modifications.record_shape(p, BlockShape::Bamboo, 0);
+            edited.push(p);
+        }
+        return edited;
+    }
+
+    let Some(family) = sapling_to_prefab_family(sapling) else {
+        return Vec::new();
+    };
+    let registry = crate::generation::prefabs::get_prefab_registry();
+    let Some(prefab) = registry.pick_variant("tree", family, rng as u32) else {
+        return Vec::new();
+    };
+
+    let rot_steps = ((rng >> 24) & 3) as u8;
+    let swap = if sapling == Voxel::MapleSapling {
+        let leaf = match (rng >> 32) % 3 {
+            0 => Voxel::MapleLeavesOrange,
+            1 => Voxel::MapleLeavesRed,
+            _ => Voxel::MapleLeavesYellow,
+        };
+        crate::generation::prefabs::PaletteSwap::for_maple(leaf)
+    } else {
+        crate::generation::prefabs::PaletteSwap::none()
+    };
+
+    // Remove the sapling first so the trunk base occupies its exact cell
+    world.set_voxel(pos, Voxel::Air);
+    world.set_shape(pos, BlockShape::Full, 0);
+    modifications.record(pos, Voxel::Air);
+    modifications.record_shape(pos, BlockShape::Full, 0);
+
+    let mut edited = Vec::with_capacity(prefab.blocks.len() + 1);
+    edited.push(pos);
+
+    let can_overwrite = |existing: Voxel, is_solid_struct: bool| {
+        if is_solid_struct {
+            existing == Voxel::Air
+                || existing.is_leaves()
+                || existing.is_flora_billboard()
+                || existing.is_water()
+                || existing == Voxel::VegeLeafLitter
+        } else {
+            existing == Voxel::Air
+                || existing.is_flora_billboard()
+                || existing == Voxel::VegeLeafLitter
+        }
+    };
+
+    for b in &prefab.blocks {
+        if b.voxel.is_prefab_marker() || b.voxel == Voxel::Air {
+            continue;
+        }
+        let (rdx, rdz) = crate::generation::prefabs::rotate_offset_cw(b.dx, b.dz, rot_steps);
+        let wp = IVec3::new(pos.x + rdx as i32, pos.y + b.dy as i32, pos.z + rdz as i32);
+        let v = swap.apply(b.voxel);
+        let orient = crate::generation::prefabs::rotate_shape_orient_cw(v, b.shape, b.orient, rot_steps);
+        let is_solid_struct = !v.is_leaves()
+            && !v.is_flora_billboard()
+            && !matches!(
+                v,
+                Voxel::VegeVines | Voxel::VegeHangingVinesTip | Voxel::VegeHangingVinesBody
+            );
+        let Some(existing) = world.get_voxel(wp) else {
+            continue;
+        };
+        if !can_overwrite(existing, is_solid_struct) {
+            continue;
+        }
+        world.set_voxel(wp, v);
+        world.set_shape(wp, b.shape, orient);
+        modifications.record(wp, v);
+        modifications.record_shape(wp, b.shape, orient);
+        edited.push(wp);
+
+        if prefab.foundation == crate::generation::prefabs::FoundationMode::RootsDown
+            && b.dy <= 0
+            && v.is_wood_block()
+            && !v.is_branch()
+        {
+            for down in 1..=4 {
+                let fp = wp - IVec3::new(0, down, 0);
+                let Some(fe) = world.get_voxel(fp) else {
+                    break;
+                };
+                if !can_overwrite(fe, true) {
+                    break;
+                }
+                world.set_voxel(fp, v);
+                world.set_shape(fp, BlockShape::Full, 0);
+                modifications.record(fp, v);
+                modifications.record_shape(fp, BlockShape::Full, 0);
+                edited.push(fp);
+            }
+        }
+    }
+
+    edited
+}
+
 pub fn update_crop_growth(
     mut commands: Commands,
     time: Res<Time>,
@@ -400,6 +564,7 @@ pub fn update_crop_growth(
     modifications: Option<ResMut<WorldModificationStore>>,
     queues: Option<ResMut<ChunkStreamingQueues>>,
     light_registry: Option<ResMut<VoxelLightRegistry>>,
+    mut map_cache: Option<ResMut<crate::map::MapCache>>,
     player_query: Query<&Transform, With<Player>>,
 ) {
     if menu_state.is_some_and(|s| *s.get() != MenuState::None) {
@@ -450,6 +615,19 @@ pub fn update_crop_growth(
 
         let sample_pos = player_base + IVec3::new(rx, ry, rz);
         if let Some(vox) = world.get_voxel(sample_pos)
+            && is_sapling(vox)
+            && world
+                .get_voxel(sample_pos - IVec3::Y)
+                .is_some_and(|g| g.is_fertile_soil() || g.is_sandy_soil())
+        {
+            *rng = rng
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            if (*rng % 100) < 6 {
+                let grown = grow_sapling(&mut world, &mut modifications, sample_pos, *rng);
+                edited_voxels.extend(grown);
+            }
+        } else if let Some(vox) = world.get_voxel(sample_pos)
             && vox.is_crop_stage()
         {
             let supported = match vox {
@@ -504,6 +682,9 @@ pub fn update_crop_growth(
     for coord in dirty_chunks {
         if world.get_chunk(coord).is_some() {
             queues.enqueue_priority_remesh(coord);
+        }
+        if let Some(mc) = map_cache.as_mut() {
+            mc.mark_dirty(IVec2::new(coord.x, coord.z));
         }
     }
 }

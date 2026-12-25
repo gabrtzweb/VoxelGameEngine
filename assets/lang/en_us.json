@@ -1353,6 +1353,11 @@
   "block.prefab_anchor": "Prefab Anchor",
   "block.prefab_void": "Prefab Void",
   "block.prefab_socket": "Prefab Socket",
+  "block.vege_hanging_vines_tip": "Hanging Vines",
+  "block.vege_hanging_vines_body": "Hanging Vines",
+  "block.deco_iron_chain": "Iron Chain",
+  "block.deco_iron_lantern": "Iron Lantern",
+  "block.deco_gravestone": "Gravestone",
 
   "item.craft_arrow": "Arrow",
   "item.craft_bone_meal": "Bone Meal",

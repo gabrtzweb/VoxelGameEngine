@@ -170,6 +170,9 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::CandleLit
                 | Voxel::CandleHolder
                 | Voxel::CandleHolderLit
+                | Voxel::DecoIronChain
+                | Voxel::DecoIronLantern
+                | Voxel::DecoGravestone
                 | Voxel::MangroveRoots
                 | Voxel::Bookshelf
                 | Voxel::BookshelfEmpty
@@ -322,6 +325,7 @@ impl Voxel {
                 | Self::Campfire
                 | Self::CandleLit
                 | Self::CandleHolderLit
+                | Self::DecoIronLantern
         )
     }
 
@@ -340,7 +344,8 @@ impl Voxel {
             | Self::Campfire
             | Self::LiquidLava
             | Self::LiquidCoreMagma
-            | Self::LiquidMolten => 15,
+            | Self::LiquidMolten
+            | Self::DecoIronLantern => 15,
             Self::TorchBlue
             | Self::TorchCold
             | Self::TorchFire
@@ -645,7 +650,8 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_flora_billboard(self) -> bool {
         let id = self as u16;
-        (id >= Self::VegeArcticMossHangingBody as u16 && id <= Self::VegeWildgrass as u16)
+        ((id >= Self::VegeArcticMossHangingBody as u16 && id <= Self::VegeWildgrass as u16)
+            || matches!(self, Self::VegeHangingVinesTip | Self::VegeHangingVinesBody))
             && !self.is_flat_pad_const()
             && !self.is_wall_decal_const()
     }
@@ -796,6 +802,7 @@ impl Voxel {
                 | Self::Campfire
                 | Self::CandleLit
                 | Self::CandleHolderLit
+                | Self::DecoIronLantern
         )
     }
 }
@@ -909,6 +916,9 @@ impl Voxel {
                     | Self::CandleLit
                     | Self::CandleHolder
                     | Self::CandleHolderLit
+                    | Self::DecoIronChain
+                    | Self::DecoIronLantern
+                    | Self::DecoGravestone
                     | Self::Bookshelf
                     | Self::BookshelfEmpty
                     | Self::BirdNest
@@ -959,6 +969,8 @@ impl Voxel {
                 | Self::VegeMossHangingTip
                 | Self::VegeMossVines
                 | Self::VegeVines
+                | Self::VegeHangingVinesBody
+                | Self::VegeHangingVinesTip
                 | Self::CobwebHanging
                 | Self::CobwebHangingBody
                 | Self::CobwebArch

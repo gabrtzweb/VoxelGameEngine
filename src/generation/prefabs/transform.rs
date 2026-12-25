@@ -40,7 +40,7 @@ fn rotate_once_cw(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 {
     }
 
     match shape {
-        BlockShape::Full => match orient % 3 {
+        BlockShape::Full | BlockShape::Chain => match orient % 3 {
             0 => 0, // Y
             1 => 2, // X -> Z
             _ => 1, // Z -> X
@@ -90,7 +90,8 @@ fn rotate_once_cw(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 {
         | BlockShape::Book
         | BlockShape::BookOpen
         | BlockShape::Explosive
-        | BlockShape::CobwebArch => (orient & !3) | (((orient & 3) + 1) & 3),
+        | BlockShape::CobwebArch
+        | BlockShape::Gravestone => (orient & !3) | (((orient & 3) + 1) & 3),
         _ => orient,
     }
 }
@@ -155,7 +156,8 @@ pub fn mirror_shape_orient_x(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 
         | BlockShape::Book
         | BlockShape::BookOpen
         | BlockShape::Explosive
-        | BlockShape::CobwebArch => {
+        | BlockShape::CobwebArch
+        | BlockShape::Gravestone => {
             let hi = orient & !3;
             let lo = match orient & 3 {
                 1 => 3,
@@ -216,7 +218,8 @@ pub fn mirror_shape_orient_z(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 
         | BlockShape::Book
         | BlockShape::BookOpen
         | BlockShape::Explosive
-        | BlockShape::CobwebArch => {
+        | BlockShape::CobwebArch
+        | BlockShape::Gravestone => {
             let hi = orient & !3;
             let lo = match orient & 3 {
                 0 => 2,
@@ -402,6 +405,9 @@ mod tests {
             BlockShape::StickPile,
             BlockShape::Book,
             BlockShape::CobwebArch,
+            BlockShape::Chain,
+            BlockShape::Lantern,
+            BlockShape::Gravestone,
         ] {
             for o in 0..shape.orientation_count() {
                 assert_eq!(
@@ -465,6 +471,9 @@ mod tests {
             BlockShape::BookOpen,
             BlockShape::Explosive,
             BlockShape::CobwebArch,
+            BlockShape::Chain,
+            BlockShape::Lantern,
+            BlockShape::Gravestone,
         ] {
             for o in 0..shape.orientation_count() {
                 let mx = mirror_shape_orient_x(Voxel::Andesite, shape, o);

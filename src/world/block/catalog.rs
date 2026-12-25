@@ -417,6 +417,10 @@ impl Voxel {
             Self::VegeTundraBush => BlockShape::CrossBillboard,
             Self::VegeTundraWildgrass => BlockShape::CrossBillboard,
             Self::VegeVines => BlockShape::WallDecal,
+            Self::VegeHangingVinesTip | Self::VegeHangingVinesBody => BlockShape::CrossBillboard,
+            Self::DecoIronChain => BlockShape::Chain,
+            Self::DecoIronLantern => BlockShape::Lantern,
+            Self::DecoGravestone => BlockShape::Gravestone,
             Self::VegeWildgrass => BlockShape::CrossBillboard,
             Self::WildBambooSapling => BlockShape::CrossBillboard,
             Self::WildBambooStalk => BlockShape::Bamboo,
@@ -602,6 +606,11 @@ impl Voxel {
                     | Self::CandleHolderLit
                     | Self::Bookshelf
                     | Self::BookshelfEmpty
+                    | Self::VegeHangingVinesTip
+                    | Self::VegeHangingVinesBody
+                    | Self::DecoIronChain
+                    | Self::DecoIronLantern
+                    | Self::DecoGravestone
             )
     }
 
@@ -639,6 +648,8 @@ impl Voxel {
                 | Self::VegeSilvergrassBody
                 | Self::VegeSilvergrassTip
                 | Self::VegeVines
+                | Self::VegeHangingVinesTip
+                | Self::VegeHangingVinesBody
         )
     }
 
@@ -946,6 +957,7 @@ impl Voxel {
     pub fn light_color(self) -> Color {
         match self {
             Self::LampWarm | Self::TorchWarm | Self::Campfire => Color::srgb(1.0, 0.82, 0.42),
+            Self::DecoIronLantern => Color::srgb(1.0, 0.78, 0.36),
             Self::LampCold | Self::TorchCold => Color::srgb(0.85, 0.94, 1.0),
             Self::TorchFire | Self::ElementFire | Self::CandleLit | Self::CandleHolderLit => Color::srgb(1.0, 0.65, 0.25),
             Self::ElementBlueFire => Color::srgb(0.25, 0.55, 1.0),

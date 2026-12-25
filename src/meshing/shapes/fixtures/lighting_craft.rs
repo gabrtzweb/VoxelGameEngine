@@ -2939,3 +2939,691 @@ pub fn mesh_cobweb_arch(
         uv,
     );
 }
+
+/// Meshes a Minecraft/Excalibur crossed 3D Iron Chain (`template_chain.json`), oriented along Y (`0`), X (`1`), or Z (`2`),
+/// with optional overhead extension under horizontal columns/slabs/stairs, neighbor L/T connections, and pendulum wind sway.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_iron_chain(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+    overhead_ext_px: f32,
+    pendulum_top_depth: Option<f32>,
+    connections: [bool; 6],
+) {
+    let c = std::f32::consts::FRAC_1_SQRT_2;
+    let half_w = 1.5 / 16.0;
+    let fc = frame_count.abs().max(1.0);
+    let top_y = (16.0 + overhead_ext_px.max(0.0)) / 16.0;
+    let axis = orientation % 3;
+
+    let tint_at_y = |ly: f32| -> [f32; 4] {
+        let a = if let Some(d_top) = pendulum_top_depth {
+            let dist = (d_top + (top_y - ly).max(0.0)).clamp(0.0, 12.0);
+            9.0 + dist * 0.25
+        } else {
+            6.0
+        };
+        [tint_color[0], tint_color[1], tint_color[2], a]
+    };
+
+    // Emits a crossed-strip chain segment along axis (0=+Y, 1=+X, 2=+Z) from `t0` to `t1` centered on (0.5, 0.5, 0.5).
+    let emit_chain_seg = |buf: &mut MeshBuffers, seg_axis: u8, t0: f32, t1: f32, v_tile: f32| {
+        let xform = |p: [f32; 3]| -> ([f32; 3], f32) {
+            let (rx, ry, rz) = match seg_axis {
+                1 => (p[1], 1.0 - p[0], p[2]),
+                2 => (p[0], 1.0 - p[2], p[1]),
+                _ => (p[0], p[1], p[2]),
+            };
+            ([fx + rx, fy + ry, fz + rz], ry)
+        };
+        let xform_n = |n: [f32; 3]| -> [f32; 3] {
+            match seg_axis {
+                1 => [n[1], -n[0], n[2]],
+                2 => [n[0], -n[2], n[1]],
+                _ => n,
+            }
+        };
+
+        let strips: [([f32; 3], [f32; 3], [f32; 3], f32, f32); 2] = [
+            (
+                [0.5 - half_w * c, t0, 0.5 - half_w * c],
+                [0.5 + half_w * c, t0, 0.5 + half_w * c],
+                [-c, 0.0, c],
+                0.0 / 16.0,
+                3.0 / 16.0,
+            ),
+            (
+                [0.5 + half_w * c, t0, 0.5 - half_w * c],
+                [0.5 - half_w * c, t0, 0.5 + half_w * c],
+                [c, 0.0, c],
+                3.0 / 16.0,
+                6.0 / 16.0,
+            ),
+        ];
+
+        for (a0, b0, n, u0, u1) in strips {
+            let a1 = [a0[0], t1, a0[2]];
+            let b1 = [b0[0], t1, b0[2]];
+            let (pa0, ya0) = xform(a0);
+            let (pb0, yb0) = xform(b0);
+            let (pb1, yb1) = xform(b1);
+            let (pa1, ya1) = xform(a1);
+            let uvs = [[u0, v_tile], [u1, v_tile], [u1, 0.0], [u0, 0.0]];
+
+            let mut push_tinted = |verts: [[f32; 3]; 4], ys: [f32; 4], norm: [f32; 3]| {
+                let base_idx = buf.positions.len() as u32;
+                let ta = if seg_axis == 0 {
+                    tint_at_y((ys[0] + ys[1]) * 0.5)
+                } else {
+                    tint_at_y(0.5)
+                };
+                let tb = if seg_axis == 0 {
+                    tint_at_y((ys[2] + ys[3]) * 0.5)
+                } else {
+                    tint_at_y(0.5)
+                };
+                let colors = [ta, ta, tb, tb];
+                let tex_data = [texture_layer as f32, fc];
+                for i in 0..4 {
+                    buf.positions.push(verts[i]);
+                    buf.normals.push(norm);
+                    buf.uvs.push(uvs[i]);
+                    buf.uv_bs.push(tex_data);
+                    buf.colors.push(colors[i]);
+                }
+                buf.indices.extend_from_slice(&[
+                    base_idx,
+                    base_idx + 1,
+                    base_idx + 2,
+                    base_idx,
+                    base_idx + 2,
+                    base_idx + 3,
+                ]);
+            };
+
+            push_tinted([pa0, pb0, pb1, pa1], [ya0, yb0, yb1, ya1], xform_n(n));
+            push_tinted(
+                [pb0, pa0, pa1, pb1],
+                [yb0, ya0, ya1, yb1],
+                xform_n([-n[0], -n[1], -n[2]]),
+            );
+        }
+    };
+
+    // Main chain span (vertical chains extend upward cleanly to meet horizontal columns/slabs/stairs)
+    if axis == 0 {
+        emit_chain_seg(buffers, 0, 0.0, 1.0, 1.0);
+        let mut cur = 1.0;
+        while cur < top_y - 0.001 {
+            let next = (cur + 0.5).min(top_y);
+            emit_chain_seg(buffers, 0, cur, next, (next - cur).max(0.125));
+            cur = next;
+        }
+    } else {
+        emit_chain_seg(buffers, axis, 0.0, 1.0, 1.0);
+    }
+
+    // Half-block connector bridges to perpendicular/vertical neighboring chains or hanging lanterns
+    // connections: [0=+X, 1=-X, 2=+Z, 3=-Z, 4=+Y, 5=-Y]
+    if axis != 1 {
+        if connections[0] {
+            emit_chain_seg(buffers, 1, 0.5, 1.0, 0.5);
+        }
+        if connections[1] {
+            emit_chain_seg(buffers, 1, 0.0, 0.5, 0.5);
+        }
+    }
+    if axis != 2 {
+        if connections[2] {
+            emit_chain_seg(buffers, 2, 0.0, 0.5, 0.5);
+        }
+        if connections[3] {
+            emit_chain_seg(buffers, 2, 0.5, 1.0, 0.5);
+        }
+    }
+    if axis != 0 {
+        if connections[4] {
+            emit_chain_seg(buffers, 0, 0.5, 1.0, 0.5);
+        }
+        if connections[5] {
+            emit_chain_seg(buffers, 0, 0.0, 0.5, 0.5);
+        }
+    }
+}
+
+/// Meshes an Excalibur 3D Iron Lantern (`template_lantern.json` standing `0`, `template_hanging_lantern.json` hanging `1`),
+/// with optional overhead chain extension under horizontal columns/slabs/stairs and pendulum wind sway.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_iron_lantern(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+    overhead_ext_px: f32,
+    pendulum_top_depth: Option<f32>,
+) {
+    let fc_abs = frame_count.abs().max(1.0);
+    let fc_glass = -fc_abs;
+    let hanging = orientation % 2 == 1;
+    let dy = if hanging { 1.0 } else { 0.0 };
+    let ext = if hanging { overhead_ext_px.max(0.0) } else { 0.0 };
+    let pivot_y = (16.0 + ext) / 16.0;
+
+    let tint_at = |ly: f32, base_alpha: f32| -> [f32; 4] {
+        let a = if hanging
+            && let Some(d_top) = pendulum_top_depth
+        {
+            let dist = (d_top + (pivot_y - ly).max(0.0)).clamp(0.0, 12.0);
+            9.0 + dist * 0.25
+        } else {
+            base_alpha
+        };
+        [tint_color[0], tint_color[1], tint_color[2], a]
+    };
+
+    #[allow(clippy::too_many_arguments)]
+    let emit_box = |buf: &mut MeshBuffers,
+                    from: [f32; 3],
+                    to: [f32; 3],
+                    side_uv: [f32; 4],
+                    cap_uv: [f32; 4],
+                    fc: f32| {
+        let (x0, y0, z0) = (from[0] / 16.0, from[1] / 16.0, from[2] / 16.0);
+        let (x1, y1, z1) = (to[0] / 16.0, to[1] / 16.0, to[2] / 16.0);
+        let (su1, sv1, su2, sv2) = (
+            side_uv[0] / 16.0,
+            side_uv[1] / 16.0,
+            side_uv[2] / 16.0,
+            side_uv[3] / 16.0,
+        );
+        let (cu1, cv1, cu2, cv2) = (
+            cap_uv[0] / 16.0,
+            cap_uv[1] / 16.0,
+            cap_uv[2] / 16.0,
+            cap_uv[3] / 16.0,
+        );
+        let t_bot = tint_at(y0, 0.0);
+        let t_top = tint_at(y1, 0.0);
+        let tex_data = [texture_layer as f32, fc];
+
+        let push_q = |buf: &mut MeshBuffers,
+                      verts: [[f32; 3]; 4],
+                      norm: [f32; 3],
+                      uvs: [[f32; 2]; 4],
+                      colors: [[f32; 4]; 4]| {
+            let base = buf.positions.len() as u32;
+            for i in 0..4 {
+                buf.positions.push(verts[i]);
+                buf.normals.push(norm);
+                buf.uvs.push(uvs[i]);
+                buf.uv_bs.push(tex_data);
+                buf.colors.push(colors[i]);
+            }
+            buf.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        };
+
+        let s_uv = [[su1, sv2], [su1, sv1], [su2, sv1], [su2, sv2]];
+        let s_uv_rev = [[su2, sv2], [su2, sv1], [su1, sv1], [su1, sv2]];
+        let c_uv = [[cu1, cv1], [cu1, cv2], [cu2, cv2], [cu2, cv1]];
+        let s_col = [t_bot, t_top, t_top, t_bot];
+
+        // North (-Z)
+        push_q(
+            buf,
+            [
+                [fx + x0, fy + y0, fz + z0],
+                [fx + x0, fy + y1, fz + z0],
+                [fx + x1, fy + y1, fz + z0],
+                [fx + x1, fy + y0, fz + z0],
+            ],
+            [0.0, 0.0, -1.0],
+            s_uv,
+            s_col,
+        );
+        // South (+Z)
+        push_q(
+            buf,
+            [
+                [fx + x1, fy + y0, fz + z1],
+                [fx + x1, fy + y1, fz + z1],
+                [fx + x0, fy + y1, fz + z1],
+                [fx + x0, fy + y0, fz + z1],
+            ],
+            [0.0, 0.0, 1.0],
+            s_uv,
+            s_col,
+        );
+        // East (+X)
+        push_q(
+            buf,
+            [
+                [fx + x1, fy + y0, fz + z0],
+                [fx + x1, fy + y1, fz + z0],
+                [fx + x1, fy + y1, fz + z1],
+                [fx + x1, fy + y0, fz + z1],
+            ],
+            [1.0, 0.0, 0.0],
+            s_uv_rev,
+            s_col,
+        );
+        // West (-X)
+        push_q(
+            buf,
+            [
+                [fx + x0, fy + y0, fz + z1],
+                [fx + x0, fy + y1, fz + z1],
+                [fx + x0, fy + y1, fz + z0],
+                [fx + x0, fy + y0, fz + z0],
+            ],
+            [-1.0, 0.0, 0.0],
+            s_uv_rev,
+            s_col,
+        );
+        // Up (+Y)
+        push_q(
+            buf,
+            [
+                [fx + x0, fy + y1, fz + z0],
+                [fx + x0, fy + y1, fz + z1],
+                [fx + x1, fy + y1, fz + z1],
+                [fx + x1, fy + y1, fz + z0],
+            ],
+            [0.0, 1.0, 0.0],
+            c_uv,
+            [t_top; 4],
+        );
+        // Down (-Y)
+        push_q(
+            buf,
+            [
+                [fx + x0, fy + y0, fz + z1],
+                [fx + x0, fy + y0, fz + z0],
+                [fx + x1, fy + y0, fz + z0],
+                [fx + x1, fy + y0, fz + z1],
+            ],
+            [0.0, -1.0, 0.0],
+            c_uv,
+            [t_bot; 4],
+        );
+    };
+
+    // 1. Glowing glass lantern core (emissive negative frame_count)
+    emit_box(
+        buffers,
+        [5.0, 1.0 + dy, 5.0],
+        [11.0, 8.0 + dy, 11.0],
+        [0.0, 2.0, 6.0, 9.0],
+        [0.0, 9.0, 7.0, 16.0],
+        fc_glass,
+    );
+    // 2. Upper iron rim
+    emit_box(
+        buffers,
+        [4.5, 7.0 + dy, 4.5],
+        [11.5, 9.0 + dy, 11.5],
+        [0.0, 0.0, 7.0, 2.0],
+        [0.0, 9.0, 7.0, 16.0],
+        fc_abs,
+    );
+    // 3. Top chimney cap
+    emit_box(
+        buffers,
+        [6.0, 8.0 + dy, 6.0],
+        [10.0, 10.0 + dy, 10.0],
+        [1.0, 0.0, 5.0, 2.0],
+        [1.0, 10.0, 5.0, 14.0],
+        fc_abs,
+    );
+    // 4. Lower iron base
+    emit_box(
+        buffers,
+        [4.5, dy, 4.5],
+        [11.5, 2.0 + dy, 11.5],
+        [0.0, 0.0, 7.0, 2.0],
+        [0.0, 9.0, 7.0, 16.0],
+        fc_abs,
+    );
+
+    // 5. Crossed top handle ring / hanging chain links (45° around Y at block center)
+    let c = std::f32::consts::FRAC_1_SQRT_2;
+    let rot45 = |px: f32, py: f32, pz: f32| -> ([f32; 3], f32) {
+        let dx = px - 8.0;
+        let dz = pz - 8.0;
+        let rx = 8.0 + dx * c - dz * c;
+        let rz = 8.0 + dx * c + dz * c;
+        ([fx + rx / 16.0, fy + py / 16.0, fz + rz / 16.0], py / 16.0)
+    };
+    let push_double_plane = |buf: &mut MeshBuffers,
+                             p0: ([f32; 3], f32),
+                             p1: ([f32; 3], f32),
+                             p2: ([f32; 3], f32),
+                             p3: ([f32; 3], f32),
+                             n: [f32; 3],
+                             uv: [f32; 4]| {
+        let uvs = [
+            [uv[0], uv[3]],
+            [uv[2], uv[3]],
+            [uv[2], uv[1]],
+            [uv[0], uv[1]],
+        ];
+        let t0 = tint_at(p0.1, 6.0);
+        let t1 = tint_at(p1.1, 6.0);
+        let t2 = tint_at(p2.1, 6.0);
+        let t3 = tint_at(p3.1, 6.0);
+        let tex_data = [texture_layer as f32, fc_abs];
+        for (verts, cols, norm) in [
+            ([p0.0, p1.0, p2.0, p3.0], [t0, t1, t2, t3], n),
+            (
+                [p1.0, p0.0, p3.0, p2.0],
+                [t1, t0, t3, t2],
+                [-n[0], -n[1], -n[2]],
+            ),
+        ] {
+            let base = buf.positions.len() as u32;
+            for i in 0..4 {
+                buf.positions.push(verts[i]);
+                buf.normals.push(norm);
+                buf.uvs.push(uvs[i]);
+                buf.uv_bs.push(tex_data);
+                buf.colors.push(cols[i]);
+            }
+            buf.indices
+                .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    };
+
+    let (y0_a, y1_a, uv_a, y0_b, y1_b, uv_b) = if hanging {
+        (
+            11.0,
+            15.0,
+            [11.0 / 16.0, 1.0 / 16.0, 14.0 / 16.0, 5.0 / 16.0],
+            10.0,
+            16.0,
+            [11.0 / 16.0, 6.0 / 16.0, 14.0 / 16.0, 12.0 / 16.0],
+        )
+    } else {
+        (
+            10.0,
+            12.0,
+            [11.0 / 16.0, 1.0 / 16.0, 14.0 / 16.0, 3.0 / 16.0],
+            10.0,
+            12.0,
+            [11.0 / 16.0, 10.0 / 16.0, 14.0 / 16.0, 12.0 / 16.0],
+        )
+    };
+    push_double_plane(
+        buffers,
+        rot45(6.5, y0_a, 8.0),
+        rot45(9.5, y0_a, 8.0),
+        rot45(9.5, y1_a, 8.0),
+        rot45(6.5, y1_a, 8.0),
+        [-c, 0.0, c],
+        uv_a,
+    );
+    push_double_plane(
+        buffers,
+        rot45(8.0, y0_b, 6.5),
+        rot45(8.0, y0_b, 9.5),
+        rot45(8.0, y1_b, 9.5),
+        rot45(8.0, y1_b, 6.5),
+        [c, 0.0, c],
+        uv_b,
+    );
+
+    // Extend hanging chain links upward to meet horizontal columns (+4px) / top slabs & inverted stairs (+8px)
+    if hanging && ext > 0.01 {
+        let mut cy = 15.0;
+        let target_y = 16.0 + ext;
+        while cy < target_y - 0.01 {
+            let ny = (cy + 4.0).min(target_y);
+            let frac_v = ((ny - cy) / 4.0).clamp(0.125, 1.0);
+            push_double_plane(
+                buffers,
+                rot45(6.5, cy, 8.0),
+                rot45(9.5, cy, 8.0),
+                rot45(9.5, ny, 8.0),
+                rot45(6.5, ny, 8.0),
+                [-c, 0.0, c],
+                [
+                    11.0 / 16.0,
+                    1.0 / 16.0,
+                    14.0 / 16.0,
+                    (1.0 + 4.0 * frac_v) / 16.0,
+                ],
+            );
+            push_double_plane(
+                buffers,
+                rot45(8.0, cy, 6.5),
+                rot45(8.0, cy, 9.5),
+                rot45(8.0, ny, 9.5),
+                rot45(8.0, ny, 6.5),
+                [c, 0.0, c],
+                [
+                    11.0 / 16.0,
+                    6.0 / 16.0,
+                    14.0 / 16.0,
+                    (6.0 + 4.0 * frac_v) / 16.0,
+                ],
+            );
+            cy = ny;
+        }
+    }
+}
+
+/// Meshes an Excalibur 3D Gravestone (reusing `dried_ghast_hydration_0.json` geometry).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_gravestone(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    let fc = frame_count.abs().max(1.0);
+    let tint = [tint_color[0], tint_color[1], tint_color[2], 0.0];
+
+    let rot_vert = |p: [f32; 3]| -> [f32; 3] {
+        let (rx, rz) = match orientation % 4 {
+            0 => (p[0], p[2]),
+            1 => (1.0 - p[2], p[0]),
+            2 => (1.0 - p[0], 1.0 - p[2]),
+            _ => (p[2], 1.0 - p[0]),
+        };
+        [fx + rx, fy + p[1], fz + rz]
+    };
+    let rot_norm = |n: [f32; 3]| -> [f32; 3] {
+        match orientation % 4 {
+            0 => n,
+            1 => [-n[2], n[1], n[0]],
+            2 => [-n[0], n[1], -n[2]],
+            _ => [n[2], n[1], -n[0]],
+        }
+    };
+
+    #[allow(clippy::too_many_arguments)]
+    let emit_box = |buf: &mut MeshBuffers,
+                    from: [f32; 3],
+                    to: [f32; 3],
+                    north: [f32; 4],
+                    east: [f32; 4],
+                    south: [f32; 4],
+                    west: [f32; 4],
+                    up: [f32; 4],
+                    down: [f32; 4],
+                    up_rot90: bool| {
+        let (x0, y0, z0) = (from[0] / 16.0, from[1] / 16.0, from[2] / 16.0);
+        let (x1, y1, z1) = (to[0] / 16.0, to[1] / 16.0, to[2] / 16.0);
+        let uv_side = |r: [f32; 4]| {
+            let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
+            [[u1, v2], [u1, v1], [u2, v1], [u2, v2]]
+        };
+        let uv_side_rev = |r: [f32; 4]| {
+            let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
+            [[u2, v2], [u2, v1], [u1, v1], [u1, v2]]
+        };
+        // North (-Z)
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x0, y0, z0]),
+                rot_vert([x0, y1, z0]),
+                rot_vert([x1, y1, z0]),
+                rot_vert([x1, y0, z0]),
+            ],
+            rot_norm([0.0, 0.0, -1.0]),
+            texture_layer,
+            fc,
+            tint,
+            uv_side(north),
+        );
+        // South (+Z)
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x1, y0, z1]),
+                rot_vert([x1, y1, z1]),
+                rot_vert([x0, y1, z1]),
+                rot_vert([x0, y0, z1]),
+            ],
+            rot_norm([0.0, 0.0, 1.0]),
+            texture_layer,
+            fc,
+            tint,
+            uv_side(south),
+        );
+        // East (+X)
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x1, y0, z0]),
+                rot_vert([x1, y1, z0]),
+                rot_vert([x1, y1, z1]),
+                rot_vert([x1, y0, z1]),
+            ],
+            rot_norm([1.0, 0.0, 0.0]),
+            texture_layer,
+            fc,
+            tint,
+            uv_side_rev(east),
+        );
+        // West (-X)
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x0, y0, z1]),
+                rot_vert([x0, y1, z1]),
+                rot_vert([x0, y1, z0]),
+                rot_vert([x0, y0, z0]),
+            ],
+            rot_norm([-1.0, 0.0, 0.0]),
+            texture_layer,
+            fc,
+            tint,
+            uv_side_rev(west),
+        );
+        // Up (+Y)
+        let (uu1, uv1, uu2, uv2) = (up[0] / 16.0, up[1] / 16.0, up[2] / 16.0, up[3] / 16.0);
+        let up_uvs = if up_rot90 {
+            [[uu1, uv2], [uu2, uv2], [uu2, uv1], [uu1, uv1]]
+        } else {
+            [[uu1, uv1], [uu1, uv2], [uu2, uv2], [uu2, uv1]]
+        };
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x0, y1, z0]),
+                rot_vert([x0, y1, z1]),
+                rot_vert([x1, y1, z1]),
+                rot_vert([x1, y1, z0]),
+            ],
+            rot_norm([0.0, 1.0, 0.0]),
+            texture_layer,
+            fc,
+            tint,
+            up_uvs,
+        );
+        // Down (-Y)
+        let (du1, dv1, du2, dv2) = (down[0] / 16.0, down[1] / 16.0, down[2] / 16.0, down[3] / 16.0);
+        push_quad_face_uvs(
+            buf,
+            [
+                rot_vert([x0, y0, z1]),
+                rot_vert([x0, y0, z0]),
+                rot_vert([x1, y0, z0]),
+                rot_vert([x1, y0, z1]),
+            ],
+            rot_norm([0.0, -1.0, 0.0]),
+            texture_layer,
+            fc,
+            tint,
+            [[du1, dv1], [du1, dv2], [du2, dv2], [du2, dv1]],
+        );
+    };
+
+    // 1. Base [1, 0, 4]..[15, 2, 12]
+    emit_box(
+        buffers,
+        [1.0, 0.0, 4.0],
+        [15.0, 2.0, 12.0],
+        [1.0, 14.0, 15.0, 16.0],
+        [4.0, 0.0, 12.0, 2.0],
+        [1.0, 14.0, 15.0, 16.0],
+        [4.0, 0.0, 12.0, 2.0],
+        [1.0, 0.0, 15.0, 8.0],
+        [1.0, 0.0, 15.0, 8.0],
+        false,
+    );
+    // 2. Plinth [2, 1, 5]..[14, 3, 11]
+    emit_box(
+        buffers,
+        [2.0, 1.0, 5.0],
+        [14.0, 3.0, 11.0],
+        [2.0, 13.0, 14.0, 15.0],
+        [5.0, 14.0, 11.0, 16.0],
+        [2.0, 13.0, 14.0, 15.0],
+        [5.0, 14.0, 11.0, 16.0],
+        [5.0, 1.0, 11.0, 13.0],
+        [5.0, 1.0, 11.0, 13.0],
+        true,
+    );
+    // 3. Upright stone [3, 3, 6]..[13, 14, 10]
+    emit_box(
+        buffers,
+        [3.0, 3.0, 6.0],
+        [13.0, 14.0, 10.0],
+        [3.0, 2.0, 13.0, 13.0],
+        [0.0, 2.0, 4.0, 13.0],
+        [3.0, 2.0, 13.0, 13.0],
+        [12.0, 2.0, 16.0, 13.0],
+        [6.0, 3.0, 10.0, 13.0],
+        [6.0, 3.0, 10.0, 13.0],
+        true,
+    );
+    // 4. Rounded cap [4, 14, 6]..[12, 16, 10]
+    emit_box(
+        buffers,
+        [4.0, 14.0, 6.0],
+        [12.0, 16.0, 10.0],
+        [4.0, 0.0, 12.0, 2.0],
+        [4.0, 0.0, 8.0, 2.0],
+        [4.0, 0.0, 12.0, 2.0],
+        [4.0, 0.0, 8.0, 2.0],
+        [6.0, 4.0, 10.0, 12.0],
+        [6.0, 4.0, 10.0, 12.0],
+        true,
+    );
+}

@@ -216,6 +216,16 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         } else if (anim_type > 7.5 && anim_type < 8.5) {
             // Type 8: Floating aquatic pads & roots bobbing with water surface wave
             out.world_position.y += calculate_water_bob(pos.xz, time);
+        } else if (vertex_no_morph.color.a > 8.85 && vertex_no_morph.color.a < 12.5) {
+            // Type 9+: Freely hanging chains & lanterns (subtle pendulum sway anchored at top pivot)
+            let pend_dist = max(vertex_no_morph.color.a - 9.0, 0.0) * 4.0;
+            let phase = floor(pos.x) * 1.37 + floor(pos.z) * 2.11;
+            let swing = sin(time * 1.45 + phase) * 0.028 + sin(time * 2.35 + phase * 1.7) * 0.010;
+            let cross_swing = cos(time * 1.15 + phase * 0.8) * 0.012;
+            let amp = pend_dist * clamp(wind_intensity, 0.45, 1.5);
+            out.world_position.x += (wind_dir.x * swing - wind_dir.y * cross_swing) * amp;
+            out.world_position.z += (wind_dir.y * swing + wind_dir.x * cross_swing) * amp;
+            out.world_position.y += (abs(swing) * 0.05) * amp;
         }
     }
 
@@ -567,7 +577,8 @@ fn fragment(
         // and hanging ceiling plants do not sample upward into their solid ceiling support block.
         pbr_input.world_position += vec4<f32>(normalize(sun_dir_and_factor.xyz) * 0.45, 0.0);
 
-        if (vertex_output.color.a > 5.5 && vertex_output.color.a < 6.5) {
+        if ((vertex_output.color.a > 5.5 && vertex_output.color.a < 6.5)
+            || (vertex_output.color.a > 8.85 && vertex_output.color.a < 12.5)) {
             // Rigid fixtures / speleothems / crystals: use a horizontal viewer-facing normal
             // so both crossed planes share uniform shading AND match the vertical side faces
             // of the supporting cave ceiling/floor blocks (Calcite, Karst, etc.).

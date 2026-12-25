@@ -113,7 +113,7 @@ pub fn export_plot_from_world(
     let new_text = serialize_prefab(&data);
     let out_path = Path::new(PREFABS_DIR).join(&plot.prefab_path);
     if let Ok(existing) = std::fs::read_to_string(&out_path)
-        && existing == new_text
+        && existing.replace("\r\n", "\n") == new_text
     {
         return Ok((data.blocks.len(), false));
     }

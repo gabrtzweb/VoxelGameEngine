@@ -208,11 +208,11 @@ pub fn compute_lod_metrics(blocks: &[PrefabBlock], family: &str) -> Option<Prefa
 
     let log_voxel = trunk_counts
         .into_iter()
-        .max_by_key(|&(_, count)| count)
+        .max_by_key(|&(v, count)| (count, v.id()))
         .map(|(v, _)| v)?;
     let leaf_voxel = leaf_counts
         .into_iter()
-        .max_by_key(|&(_, count)| count)
+        .max_by_key(|&(v, count)| (count, v.id()))
         .map(|(v, _)| v);
 
     let trunk_height = (max_trunk_y.max(1) as f32).max(1.0);
@@ -586,5 +586,32 @@ mod tests {
         let lod = parsed.lod.expect("lod must be computed");
         assert_eq!(lod.log_voxel, Voxel::OakLog);
         assert_eq!(lod.leaf_voxel, Some(Voxel::OakLeaves));
+    }
+
+    #[test]
+    fn test_compute_lod_metrics_tie_breaker_is_deterministic() {
+        let blocks = vec![
+            PrefabBlock {
+                dx: 0,
+                dy: 0,
+                dz: 0,
+                voxel: Voxel::MahoganyLog,
+                shape: BlockShape::Full,
+                orient: 0,
+            },
+            PrefabBlock {
+                dx: 0,
+                dy: 1,
+                dz: 0,
+                voxel: Voxel::MahoganyWood,
+                shape: BlockShape::Full,
+                orient: 0,
+            },
+        ];
+        // "tree_mahogany_log" > "tree_mahogany_bark" lexicographically, so tie always picks MahoganyLog.
+        for _ in 0..32 {
+            let lod = compute_lod_metrics(&blocks, "mahogany").expect("lod must be computed");
+            assert_eq!(lod.log_voxel, Voxel::MahoganyLog);
+        }
     }
 }

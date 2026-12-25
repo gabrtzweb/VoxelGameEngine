@@ -1206,7 +1206,7 @@ pub(super) fn stamp_tree(
                     bz,
                     h,
                 );
-                stamp_hanging_vines(w, rx, ry + th - 1, rz, 4, Voxel::VegeVines, 7, 4, h);
+                stamp_hanging_vines(w, rx, ry + th - 1, rz, 4, Voxel::VegeHangingVinesTip, 7, 4, h);
                 maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
                 th
             } else if size_roll >= 3 {
@@ -1257,7 +1257,7 @@ pub(super) fn stamp_tree(
                     Voxel::MahoganyLeaves,
                     h ^ 0x101,
                 );
-                stamp_hanging_vines(w, rx, ry + th - 1, rz, 3, Voxel::VegeVines, 8, 3, h);
+                stamp_hanging_vines(w, rx, ry + th - 1, rz, 3, Voxel::VegeHangingVinesTip, 8, 3, h);
                 maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
                 th
             } else {
@@ -1361,7 +1361,7 @@ pub(super) fn stamp_tree(
                     }
                 }
             }
-            stamp_hanging_vines(w, rx, cy - 1, rz, 3, Voxel::VegeVines, 9, 3, h);
+            stamp_hanging_vines(w, rx, cy - 1, rz, 3, Voxel::VegeHangingVinesTip, 9, 3, h);
             maybe_stamp_tree_nests(w, rx, cy - 1, rz, false, h);
         }
         TreeArchetype::Mangrove => {
@@ -1452,7 +1452,7 @@ pub(super) fn stamp_tree(
                 Voxel::MangroveLeaves,
                 h ^ 0x3A1,
             );
-            stamp_hanging_vines(w, rx, top_y - 1, rz, 3, Voxel::VegeVines, 7, 3, h);
+            stamp_hanging_vines(w, rx, top_y - 1, rz, 3, Voxel::VegeHangingVinesTip, 7, 3, h);
         }
         TreeArchetype::Yew => {
             // Mirkwood-style towering, ancient dark Yew trees with broad interlocking canopies
@@ -1529,7 +1529,7 @@ pub(super) fn stamp_tree(
                 ry + height - 2,
                 rz,
                 5,
-                Voxel::VegeVines,
+                Voxel::VegeHangingVinesTip,
                 10,
                 3,
                 h ^ 0x99,

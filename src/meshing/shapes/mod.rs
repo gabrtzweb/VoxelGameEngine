@@ -605,6 +605,63 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
+        if shape == BlockShape::Chain {
+            let overhead_ext_px = if orientation % 3 == 0 {
+                hanging_overhead_ext_px(world, world_voxel)
+            } else {
+                0.0
+            };
+            let pendulum_top_depth = hanging_pendulum_depth(world, world_voxel);
+            let connections = chain_connections(world, world_voxel);
+            fixtures::mesh_iron_chain(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+                overhead_ext_px,
+                pendulum_top_depth,
+                connections,
+            );
+            continue;
+        }
+        if shape == BlockShape::Lantern {
+            let overhead_ext_px = if orientation % 2 == 1 {
+                hanging_overhead_ext_px(world, world_voxel)
+            } else {
+                0.0
+            };
+            let pendulum_top_depth = hanging_pendulum_depth(world, world_voxel);
+            fixtures::mesh_iron_lantern(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+                overhead_ext_px,
+                pendulum_top_depth,
+            );
+            continue;
+        }
+        if shape == BlockShape::Gravestone {
+            fixtures::mesh_gravestone(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
         if shape == BlockShape::CoralFan {
             let fan_orient = if voxel == Voxel::CobwebFloor {
                 0
@@ -1068,6 +1125,9 @@ pub fn mesh_shaped_voxels(
             | BlockShape::BookOpen
             | BlockShape::Explosive
             | BlockShape::CobwebArch
+            | BlockShape::Chain
+            | BlockShape::Lantern
+            | BlockShape::Gravestone
             | BlockShape::Nest => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(
@@ -1340,4 +1400,134 @@ pub fn mesh_bushy_leaves(
             }
         }
     }
+}
+
+fn is_hanging_ceiling_support(v: Voxel, s: BlockShape, o: u8) -> bool {
+    v.is_solid_opaque()
+        || (s == BlockShape::Column && matches!(o % 7, 5 | 6))
+        || (s == BlockShape::Slab && o % 6 == 1)
+        || (s == BlockShape::Stair && o % 8 >= 4)
+        || (v == Voxel::DecoIronChain && o % 3 != 0)
+}
+
+fn hanging_overhead_ext_px(world: &impl VoxelAccess, world_voxel: IVec3) -> f32 {
+    let above = world_voxel + IVec3::Y;
+    let Some(v) = world.get_voxel(above) else {
+        return 0.0;
+    };
+    if v.is_solid_opaque() || v == Voxel::DecoIronChain {
+        return 0.0;
+    }
+    let (s, o) = world.get_shape(above);
+    if s == BlockShape::Column && matches!(o % 7, 5 | 6) {
+        4.0
+    } else if s == BlockShape::Slab && o % 6 == 1 {
+        8.0
+    } else if s == BlockShape::Stair && o % 8 >= 4 {
+        8.0
+    } else {
+        0.0
+    }
+}
+
+fn chain_connections(world: &impl VoxelAccess, world_voxel: IVec3) -> [bool; 6] {
+    let is_chain = |p: IVec3| world.get_voxel(p) == Some(Voxel::DecoIronChain);
+    let below = world_voxel - IVec3::Y;
+    let below_connected = is_chain(below)
+        || (world.get_voxel(below) == Some(Voxel::DecoIronLantern)
+            && {
+                let (s, o) = world.get_shape(below);
+                s == BlockShape::Lantern && o % 2 == 1
+            });
+    [
+        is_chain(world_voxel + IVec3::X),
+        is_chain(world_voxel - IVec3::X),
+        is_chain(world_voxel + IVec3::Z),
+        is_chain(world_voxel - IVec3::Z),
+        is_chain(world_voxel + IVec3::Y),
+        below_connected,
+    ]
+}
+
+/// Returns `Some(steps_below_pivot)` when a vertical chain or hanging lantern hangs freely
+/// from a top support with no lateral chain connections and nothing solid beneath it.
+fn hanging_pendulum_depth(world: &impl VoxelAccess, world_voxel: IVec3) -> Option<f32> {
+    let v0 = world.get_voxel(world_voxel)?;
+    let (s0, o0) = world.get_shape(world_voxel);
+    let is_vert_chain = |v: Voxel, s: BlockShape, o: u8| {
+        v == Voxel::DecoIronChain && s == BlockShape::Chain && o % 3 == 0
+    };
+    let is_hang_lantern = |v: Voxel, s: BlockShape, o: u8| {
+        v == Voxel::DecoIronLantern && s == BlockShape::Lantern && o % 2 == 1
+    };
+    if !is_vert_chain(v0, s0, o0) && !is_hang_lantern(v0, s0, o0) {
+        return None;
+    }
+
+    // Walk up to find the top anchor and ensure no lateral chain ties this span down
+    let mut steps_up = 0i32;
+    let mut cur = world_voxel;
+    let mut anchored = false;
+    for _ in 0..12 {
+        // Lateral horizontal chain stops free pendulum swing
+        if [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+            .into_iter()
+            .any(|off| world.get_voxel(cur + off) == Some(Voxel::DecoIronChain))
+        {
+            return None;
+        }
+        let up = cur + IVec3::Y;
+        let Some(uv) = world.get_voxel(up) else {
+            break;
+        };
+        let (us, uo) = world.get_shape(up);
+        if is_vert_chain(uv, us, uo) {
+            steps_up += 1;
+            cur = up;
+            continue;
+        }
+        anchored = is_hanging_ceiling_support(uv, us, uo);
+        break;
+    }
+    if !anchored {
+        return None;
+    }
+
+    // Walk down from world_voxel to ensure bottom hangs freely (air or dangling lantern)
+    cur = world_voxel;
+    for _ in 0..12 {
+        let Some(cv) = world.get_voxel(cur) else {
+            return None;
+        };
+        let (cs, co) = world.get_shape(cur);
+        if is_hang_lantern(cv, cs, co) {
+            let down = cur - IVec3::Y;
+            let free_below = world.get_voxel(down).is_none_or(|dv| dv == Voxel::Air);
+            return if free_below {
+                Some(steps_up as f32)
+            } else {
+                None
+            };
+        }
+        if [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+            .into_iter()
+            .any(|off| world.get_voxel(cur + off) == Some(Voxel::DecoIronChain))
+        {
+            return None;
+        }
+        let down = cur - IVec3::Y;
+        let Some(dv) = world.get_voxel(down) else {
+            return Some(steps_up as f32);
+        };
+        if dv == Voxel::Air {
+            return Some(steps_up as f32);
+        }
+        let (ds, do_) = world.get_shape(down);
+        if is_vert_chain(dv, ds, do_) || is_hang_lantern(dv, ds, do_) {
+            cur = down;
+            continue;
+        }
+        return None;
+    }
+    None
 }

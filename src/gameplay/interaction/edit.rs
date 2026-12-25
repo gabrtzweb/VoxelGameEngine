@@ -719,6 +719,19 @@ pub(super) fn edit_voxels(
                     edited.push(target.hit_voxel + IVec3::NEG_Z);
                 }
                 edited
+            } else if hit_vox.is_some_and(crate::gameplay::crops::is_sapling) {
+                let p = target.hit_voxel;
+                let mut seed = time.elapsed_secs().to_bits() as u64;
+                seed ^= (p.x as i64 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                seed ^= (p.y as i64 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                seed ^= (p.z as i64 as u64).wrapping_mul(0x94D0_49BB_1331_11EB);
+                seed = seed.wrapping_mul(0x517C_C1B7_2722_0A95) ^ (seed >> 29);
+                crate::gameplay::crops::grow_sapling(
+                    &mut world,
+                    &mut modifications,
+                    target.hit_voxel,
+                    seed,
+                )
             } else {
                 Vec::new()
             }
@@ -883,6 +896,9 @@ pub(super) fn edit_voxels(
             Voxel::CobwebHanging | Voxel::CobwebHangingBody => {
                 Some((Voxel::CobwebHanging, Voxel::CobwebHangingBody))
             }
+            Voxel::VegeHangingVinesTip | Voxel::VegeHangingVinesBody => {
+                Some((Voxel::VegeHangingVinesTip, Voxel::VegeHangingVinesBody))
+            }
             _ => None,
         } {
             if target.face_normal == IVec3::Y {
@@ -1015,14 +1031,15 @@ pub(super) fn edit_voxels(
                 placed
             }
         } else if place_voxel_type.default_shape() == BlockShape::WallDecal {
+            if target.face_normal.y != 0 || !existing_voxel.is_some_and(Voxel::is_solid_opaque) {
+                return;
+            }
             let orient = match target.face_normal {
-                IVec3::Y => 0,     // Floor
-                IVec3::NEG_Y => 1, // Ceiling
                 IVec3::Z => 2, // Attached to South face of hit_voxel -> North wall (-Z) of place_position
                 IVec3::NEG_Z => 3, // Attached to North face of hit_voxel -> South wall (+Z) of place_position
                 IVec3::X => 4, // Attached to East face of hit_voxel -> West wall (-X) of place_position
                 IVec3::NEG_X => 5, // Attached to West face of hit_voxel -> East wall (+X) of place_position
-                _ => 2,
+                _ => return,
             };
             let placed = place_block(
                 &mut world,
@@ -1033,6 +1050,56 @@ pub(super) fn edit_voxels(
             if !placed.is_empty() {
                 world.set_shape(place_position, BlockShape::WallDecal, orient);
                 modifications.record_shape(place_position, BlockShape::WallDecal, orient);
+            }
+            placed
+        } else if place_voxel_type.default_shape() == BlockShape::Chain {
+            let orient = match crate::world::block::PillarAxis::from_normal(target.face_normal) {
+                crate::world::block::PillarAxis::Y => 0,
+                crate::world::block::PillarAxis::X => 1,
+                crate::world::block::PillarAxis::Z => 2,
+            };
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::Chain, orient);
+                modifications.record_shape(place_position, BlockShape::Chain, orient);
+            }
+            placed
+        } else if place_voxel_type.default_shape() == BlockShape::Lantern {
+            let orient = if target.face_normal == IVec3::NEG_Y {
+                1
+            } else if target.face_normal == IVec3::Y {
+                0
+            } else if world
+                .get_voxel(place_position - IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque)
+            {
+                0
+            } else if world.get_voxel(place_position + IVec3::Y).is_some_and(|v| {
+                let (s, o) = world.get_shape(place_position + IVec3::Y);
+                v.is_solid_opaque()
+                    || v == Voxel::DecoIronChain
+                    || (s == BlockShape::Column && matches!(o % 7, 5 | 6))
+                    || (s == BlockShape::Slab && o % 6 == 1)
+                    || (s == BlockShape::Stair && o % 8 >= 4)
+            }) {
+                1
+            } else {
+                0
+            };
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::Lantern, orient);
+                modifications.record_shape(place_position, BlockShape::Lantern, orient);
             }
             placed
         } else if place_voxel_type == Voxel::CobwebFloor {
@@ -1153,7 +1220,7 @@ pub(super) fn edit_voxels(
             placed
         } else if matches!(
             place_voxel_type.default_shape(),
-            BlockShape::CeramicPot | BlockShape::Bucket
+            BlockShape::CeramicPot | BlockShape::Bucket | BlockShape::Gravestone
         ) {
             let def_shape = place_voxel_type.default_shape();
             let placed = place_block(

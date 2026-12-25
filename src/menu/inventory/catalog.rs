@@ -389,6 +389,7 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::VegeMossHangingBody
                 || v == Voxel::VegeArcticMossHangingBody
                 || v == Voxel::VegeHangingRootsBody
+                || v == Voxel::VegeHangingVinesBody
                 || v == Voxel::CobwebHangingBody
                 || v == Voxel::AlgaeKelpPlant
                 || v == Voxel::AlgaeBullwhipPlant

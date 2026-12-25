@@ -790,6 +790,11 @@ pub enum Voxel {
     PrefabVoid = 769,
     PrefabSocket = 770,
     CobwebHangingBody = 771,
+    VegeHangingVinesTip = 772,
+    VegeHangingVinesBody = 773,
+    DecoIronChain = 774,
+    DecoIronLantern = 775,
+    DecoGravestone = 776,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1104,6 +1109,8 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeHangingCaveVinesTip,
     Voxel::VegeHangingRootsBody,
     Voxel::VegeHangingRootsTip,
+    Voxel::VegeHangingVinesBody,
+    Voxel::VegeHangingVinesTip,
     Voxel::VegeJungleFernBody,
     Voxel::VegeJungleFernTip,
     Voxel::VegeLeafLitter,
@@ -1304,6 +1311,9 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::CandleHolder,
     Voxel::CandleHolderLit,
     Voxel::CeramicPot,
+    Voxel::DecoGravestone,
+    Voxel::DecoIronChain,
+    Voxel::DecoIronLantern,
     Voxel::FlowerPot,
     Voxel::Globe,
     Voxel::LampWarm,
@@ -1387,10 +1397,10 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=771).
-    pub const ALL: [Voxel; 769] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=776).
+    pub const ALL: [Voxel; 774] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 528;
+    pub const WORLD_BLOCK_COUNT: usize = 533;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1400,8 +1410,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 771 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 771.
+        if val <= 776 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 776.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1507,6 +1517,7 @@ impl Voxel {
             Self::DecoBookOpen => Self::ItemBook,
             Self::VegeHangingRootsBody => Self::VegeHangingRootsTip,
             Self::CobwebHangingBody => Self::CobwebHanging,
+            Self::VegeHangingVinesBody => Self::VegeHangingVinesTip,
             Self::DecoBucketCeramic => Self::ToolBucketCeramicEmpty,
             Self::DecoBucketIron => Self::ToolBucketIronEmpty,
             Self::DecoBucketWood => Self::ToolBucketWoodEmpty,
@@ -1800,8 +1811,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 769] {
-    let mut arr = [Voxel::Air; 769];
+const fn generate_all_voxels() -> [Voxel; 774] {
+    let mut arr = [Voxel::Air; 774];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1812,5 +1823,5 @@ const fn generate_all_voxels() -> [Voxel; 769] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 771);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 776);
 };

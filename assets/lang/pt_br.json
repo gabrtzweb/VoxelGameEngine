@@ -1353,6 +1353,11 @@
   "block.prefab_anchor": "Âncora de Prefab",
   "block.prefab_void": "Vazio de Prefab",
   "block.prefab_socket": "Conector de Prefab",
+  "block.vege_hanging_vines_tip": "Vinhas Pendentes",
+  "block.vege_hanging_vines_body": "Vinhas Pendentes",
+  "block.deco_iron_chain": "Corrente de Ferro",
+  "block.deco_iron_lantern": "Lanterna de Ferro",
+  "block.deco_gravestone": "Lápide",
 
   "item.craft_arrow": "Flecha",
   "item.craft_bone_meal": "Farinha de Osso",
