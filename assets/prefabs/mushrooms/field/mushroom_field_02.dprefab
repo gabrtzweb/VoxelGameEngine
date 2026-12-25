@@ -1,0 +1,57 @@
+PREFAB_V1
+ID mushroom_field_02
+CATEGORY mushroom
+FAMILY field
+SIZE 11 16 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION roots_down
+LOD 4.00 2.24 3.00 mushroom_stem mushroom_field_cap false
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+mushroom_stem
+mushroom_field_cap
+mushroom_inside
+BLOCKS 39
+0 0 0 0 0 0
+0 1 0 0 0 0
+0 2 0 0 0 0
+0 3 0 0 0 0
+-1 4 -2 1 0 0
+0 4 -2 1 0 0
+1 4 -2 1 0 0
+-2 4 -1 1 0 0
+2 4 -1 1 0 0
+-2 4 0 1 0 0
+0 4 0 0 0 0
+2 4 0 1 0 0
+-2 4 1 1 0 0
+2 4 1 1 0 0
+-1 4 2 1 0 0
+0 4 2 1 0 0
+1 4 2 1 0 0
+0 5 -2 1 0 0
+-1 5 -1 1 0 0
+0 5 -1 2 0 0
+1 5 -1 1 0 0
+-2 5 0 1 0 0
+-1 5 0 2 0 0
+0 5 0 2 0 0
+1 5 0 2 0 0
+2 5 0 1 0 0
+-1 5 1 1 0 0
+0 5 1 2 0 0
+1 5 1 1 0 0
+0 5 2 1 0 0
+-1 6 -1 1 0 0
+0 6 -1 1 0 0
+1 6 -1 1 0 0
+-1 6 0 1 0 0
+0 6 0 1 0 0
+1 6 0 1 0 0
+-1 6 1 1 0 0
+0 6 1 1 0 0
+1 6 1 1 0 0

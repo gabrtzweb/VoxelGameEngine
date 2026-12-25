@@ -137,6 +137,7 @@ where
     let chunk_min_y = chunk_origin.y;
     let chunk_max_y = chunk_origin.y + CHUNK_SIZE as i32 - 1;
 
+    let prefab_reg = crate::generation::prefabs::get_prefab_registry();
     let mut writer = ChunkWriter {
         voxels,
         chunk_shapes,
@@ -187,6 +188,30 @@ where
                 // ~24% of surface boulders are mineral Flint stone boulders
                 let is_mineral_boulder = ((h >> 18) % 25) < 6;
                 if !is_mineral_boulder && !ground.is_fertile_soil() && !ground.is_grass_soil() {
+                    continue;
+                }
+
+                // Prefer prefab boulders (with biome host-stone palette swap) when available
+                let boulder_stone = if is_mineral_boulder {
+                    Voxel::Karst
+                } else {
+                    col.biome.config().primary_stone
+                };
+                if let Some(prefab) = prefab_reg.pick_variant("boulder", "generic", h) {
+                    let swap = crate::generation::prefabs::PaletteSwap::for_rock(boulder_stone);
+                    let rot_steps = ((h >> 14) & 3) as u8;
+                    if crate::generation::prefabs::stamp_prefab_into_chunk(
+                        writer.voxels,
+                        writer.chunk_shapes,
+                        writer.origin,
+                        prefab,
+                        IVec3::new(rx, ry + 1, rz),
+                        rot_steps,
+                        &swap,
+                        |wx, wz| column_at(wx, wz).terrain_height,
+                    ) {
+                        writer.wrote_any = true;
+                    }
                     continue;
                 }
 
@@ -393,6 +418,27 @@ where
                     continue;
                 };
                 if !ground.is_grass_soil() && !ground.is_fertile_soil() {
+                    continue;
+                }
+
+                // Prefer prefab bushes (with biome wood/leaves palette swap) when available
+                if let Some(prefab) = prefab_reg.pick_variant("bush", "generic", h) {
+                    let bark = bark_for_log(log);
+                    let swap =
+                        crate::generation::prefabs::PaletteSwap::for_wood(log, bark, Voxel::OakBranch, leaves);
+                    let rot_steps = ((h >> 14) & 3) as u8;
+                    if crate::generation::prefabs::stamp_prefab_into_chunk(
+                        writer.voxels,
+                        writer.chunk_shapes,
+                        writer.origin,
+                        prefab,
+                        IVec3::new(rx, ry + 1, rz),
+                        rot_steps,
+                        &swap,
+                        |wx, wz| column_at(wx, wz).terrain_height,
+                    ) {
+                        writer.wrote_any = true;
+                    }
                     continue;
                 }
 
@@ -1218,6 +1264,30 @@ where
                     continue;
                 };
                 if !ground.is_grass_soil() && !ground.is_fertile_soil() {
+                    continue;
+                }
+
+                if let Some(prefab) = prefab_reg.pick_variant("fallen_log", "generic", h) {
+                    let bark = bark_for_log(log);
+                    let swap = crate::generation::prefabs::PaletteSwap::for_wood(
+                        log,
+                        bark,
+                        Voxel::OakBranch,
+                        Voxel::OakLeaves,
+                    );
+                    let rot_steps = ((h >> 14) & 3) as u8;
+                    if crate::generation::prefabs::stamp_prefab_into_chunk(
+                        writer.voxels,
+                        writer.chunk_shapes,
+                        writer.origin,
+                        prefab,
+                        IVec3::new(rx, ry + 1, rz),
+                        rot_steps,
+                        &swap,
+                        |wx, wz| column_at(wx, wz).terrain_height,
+                    ) {
+                        writer.wrote_any = true;
+                    }
                     continue;
                 }
 

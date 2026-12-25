@@ -1,0 +1,23 @@
+PREFAB_V1
+ID marine_reef_spire_01
+CATEGORY marine
+FAMILY reef_spire
+SIZE 11 14 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION none
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+aqua_reefstone
+aqua_coralstone
+aqua_coral_brain_colony
+BLOCKS 6
+0 0 0 0 0 0
+0 0 1 1 0 0
+0 1 0 1 0 0
+0 1 1 1 0 0
+0 2 0 0 0 0
+0 3 0 2 0 0

@@ -1,0 +1,42 @@
+PREFAB_V1
+ID bush_generic_03
+CATEGORY bush
+FAMILY generic
+SIZE 9 10 9
+ORIGIN 4 0 4
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION none
+PALETTE_BINDING wood=biome_bush
+LOD 1.00 1.50 3.00 tree_oak_bark tree_oak_leaves false
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+tree_oak_leaves
+tree_oak_bark
+tree_oak_branch
+BLOCKS 23
+-1 0 -1 0 0 0
+0 0 -1 0 0 0
+1 0 -1 0 0 0
+-1 0 0 0 0 0
+0 0 0 1 0 0
+1 0 0 0 0 0
+-1 0 1 0 0 0
+0 0 1 0 0 0
+0 1 -1 0 0 0
+1 1 -1 0 0 0
+-1 1 0 0 0 0
+0 1 0 2 8 4
+1 1 0 0 0 0
+-1 1 1 0 0 0
+0 1 1 0 0 0
+-1 2 -1 0 0 0
+0 2 -1 0 0 0
+1 2 -1 0 0 0
+-1 2 0 0 0 0
+0 2 0 0 0 0
+1 2 0 0 0 0
+-1 2 1 0 0 0
+1 2 1 0 0 0

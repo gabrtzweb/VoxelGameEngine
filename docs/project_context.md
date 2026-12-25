@@ -284,6 +284,14 @@ src/
 │   │   ├── micro_biomes.rs
 │   │   ├── mod.rs
 │   │   └── surface.rs
+│   ├── prefabs/
+│   │   ├── exporter.rs
+│   │   ├── format.rs
+│   │   ├── mod.rs
+│   │   ├── registry.rs
+│   │   ├── stamper.rs
+│   │   ├── tools.rs
+│   │   └── transform.rs
 │   ├── biome.rs
 │   ├── inspector.rs
 │   ├── laboratory_map.rs

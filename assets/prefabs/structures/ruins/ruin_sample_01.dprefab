@@ -1,0 +1,40 @@
+PREFAB_V1
+ID ruin_sample_01
+CATEGORY structure
+FAMILY ruins
+SIZE 21 20 21
+ORIGIN 10 0 10
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE carve
+FOUNDATION stone_skirt
+SOCKETS 0
+MARKERS 0
+PALETTE 2
+deco_andesite_bricks
+rock_andesite_cobbled
+BLOCKS 24
+-3 0 0 0 0 0
+3 0 0 1 0 0
+-3 0 1 1 2 2
+3 0 1 1 2 2
+-3 1 0 0 0 0
+3 1 0 0 0 0
+-3 2 0 1 0 0
+3 2 0 0 0 0
+-3 3 0 0 0 0
+3 3 0 0 0 0
+-3 4 0 0 0 0
+3 4 0 1 0 0
+-3 5 0 0 0 0
+-2 5 0 0 0 0
+-1 5 0 0 0 0
+0 5 0 0 0 0
+1 5 0 0 0 0
+2 5 0 0 0 0
+3 5 0 0 0 0
+-2 6 0 1 1 0
+-1 6 0 1 1 0
+0 6 0 1 1 0
+1 6 0 1 1 0
+2 6 0 1 1 0

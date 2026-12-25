@@ -1,0 +1,30 @@
+PREFAB_V1
+ID fallen_log_generic_04
+CATEGORY fallen_log
+FAMILY generic
+SIZE 9 8 9
+ORIGIN 4 0 4
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION none
+PALETTE_BINDING wood=biome_log
+LOD 1.00 0.00 0.00 tree_oak_log none false
+SOCKETS 0
+MARKERS 0
+PALETTE 4
+tree_oak_branch
+tree_oak_log
+soil_moss_carpet
+mushroom_porcini
+BLOCKS 10
+-1 0 -1 0 8 1
+-3 0 0 1 0 1
+-2 0 0 1 0 1
+-1 0 0 1 0 1
+0 0 0 1 0 1
+1 0 0 1 0 1
+2 0 0 1 0 1
+0 0 1 0 8 0
+-3 1 0 2 20 0
+2 1 0 3 25 0

@@ -570,6 +570,7 @@ impl Voxel {
 
     pub fn is_shape_locked(self) -> bool {
         self.has_custom_mesh()
+            || self.is_prefab_marker()
             || self.is_leaves_const()
             || self.is_speleothem_const()
             || self.is_flat_pad_const()

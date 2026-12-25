@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 768] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 771] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -767,4 +767,7 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 768] = [
     ("crops_hanging_pear_stage2", "Pear", "crops_hanging_pear"),
     ("crops_hanging_pear_stage3", "Pear", "crops_hanging_pear"),
     ("aqua_conferva", "Conferva", "aqua_conferva"),
+    ("prefab_anchor", "Prefab Anchor", "prefab_anchor"),
+    ("prefab_void", "Prefab Void", "prefab_void"),
+    ("prefab_socket", "Prefab Socket", "prefab_socket"),
 ];

@@ -139,10 +139,10 @@ pub fn generate_lod_map_chunk(
     generator: &crate::generation::TerrainGenerator,
 ) -> MapChunk {
     if generator.block_lab_mode
-        && (col.x < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN
-            || col.x > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX
-            || col.y < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN
-            || col.y > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX)
+        && (col.x < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN_X
+            || col.x > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX_X
+            || col.y < crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MIN_Z
+            || col.y > crate::generation::generator::chunk_fill::DISPLAY_WORLD_CHUNK_MAX_Z)
     {
         return MapChunk::default();
     }

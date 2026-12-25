@@ -786,6 +786,9 @@ pub enum Voxel {
     CropHangingPearStage2 = 765,
     CropHangingPearStage3 = 766,
     AquaConferva = 767,
+    PrefabAnchor = 768,
+    PrefabVoid = 769,
+    PrefabSocket = 770,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1357,6 +1360,12 @@ const GROUP_ELEMENTS: &[Voxel] = &[
     Voxel::ElementPurpleFire,
 ];
 
+const GROUP_PREFAB_TOOLS: &[Voxel] = &[
+    Voxel::PrefabAnchor,
+    Voxel::PrefabVoid,
+    Voxel::PrefabSocket,
+];
+
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Liquids & Frost", GROUP_LIQUIDS_FROST),
     ("Soils & Turfs", GROUP_SOILS_TURFS),
@@ -1373,13 +1382,14 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Decoration & Lights", GROUP_DECORATION_LIGHTS),
     ("Utility & Storage", GROUP_UTILITY_STORAGE),
     ("Elements", GROUP_ELEMENTS),
+    ("Prefab Tools", GROUP_PREFAB_TOOLS),
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=767).
-    pub const ALL: [Voxel; 765] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=770).
+    pub const ALL: [Voxel; 768] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 524;
+    pub const WORLD_BLOCK_COUNT: usize = 527;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1389,8 +1399,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 767 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 767.
+        if val <= 770 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 770.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1400,6 +1410,34 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_carpet(self) -> bool {
         matches!(self, Self::MossCarpet | Self::ArcticMossCarpet)
+    }
+
+    #[inline(always)]
+    pub const fn is_prefab_marker(self) -> bool {
+        matches!(
+            self,
+            Self::PrefabAnchor | Self::PrefabVoid | Self::PrefabSocket
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_branch(self) -> bool {
+        matches!(
+            self,
+            Self::AcaciaBranch
+                | Self::BirchBranch
+                | Self::CherryBranch
+                | Self::MahoganyBranch
+                | Self::MangroveBranch
+                | Self::MapleBranch
+                | Self::OakBranch
+                | Self::PalmBranch
+                | Self::PineBranch
+                | Self::WillowBranch
+                | Self::YewBranch
+                | Self::CharredBranch
+                | Self::RootswoodBranch
+        )
     }
 
     #[inline(always)]
@@ -1760,8 +1798,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 765] {
-    let mut arr = [Voxel::Air; 765];
+const fn generate_all_voxels() -> [Voxel; 768] {
+    let mut arr = [Voxel::Air; 768];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1772,5 +1810,5 @@ const fn generate_all_voxels() -> [Voxel; 765] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 767);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 770);
 };

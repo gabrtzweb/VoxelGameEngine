@@ -1,0 +1,43 @@
+PREFAB_V1
+ID boulder_generic_05
+CATEGORY boulder
+FAMILY generic
+SIZE 9 10 9
+ORIGIN 4 0 4
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION stone_skirt
+PALETTE_BINDING rock=host_stone
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+rubble_andesite
+rock_andesite
+rock_andesite_cobbled
+BLOCKS 25
+-1 0 -2 0 14 0
+0 0 -2 0 14 1
+-2 0 -1 1 0 0
+-1 0 -1 2 0 0
+0 0 -1 2 0 0
+1 0 -1 1 0 0
+-2 0 0 2 0 0
+-1 0 0 1 0 0
+0 0 0 1 0 0
+1 0 0 1 0 0
+2 0 0 1 0 0
+-1 0 1 1 0 0
+0 0 1 2 0 0
+1 0 1 2 0 0
+2 0 1 1 0 0
+0 0 2 0 14 1
+-1 1 -1 1 0 0
+0 1 -1 2 0 0
+1 1 -1 1 0 0
+-1 1 0 2 0 0
+0 1 0 1 0 0
+1 1 0 2 0 0
+-1 1 1 2 1 0
+0 1 1 1 0 0
+1 1 1 1 1 0

@@ -1,0 +1,26 @@
+PREFAB_V1
+ID marine_coral_cluster_03
+CATEGORY marine
+FAMILY coral_cluster
+SIZE 11 14 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION none
+SOCKETS 0
+MARKERS 0
+PALETTE 6
+aqua_coral_staghorn_fan
+aqua_coral_staghorn_colony
+aqua_coral_sun_colony
+aqua_coral_sun_fan
+aqua_coral_staghorn
+aqua_coral_sun
+BLOCKS 6
+-1 0 0 0 26 3
+0 0 0 1 0 0
+1 0 0 2 0 0
+2 0 0 3 26 4
+0 1 0 4 8 0
+1 1 0 5 8 0

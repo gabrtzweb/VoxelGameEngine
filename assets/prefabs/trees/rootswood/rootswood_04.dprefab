@@ -1,0 +1,58 @@
+PREFAB_V1
+ID rootswood_04
+CATEGORY tree
+FAMILY rootswood
+SIZE 19 28 19
+ORIGIN 9 0 9
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION roots_down
+LOD 11.00 0.00 0.00 tree_rootswood_bark none false
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+tree_rootswood_bark
+tree_rootswood_log
+tree_roots_branch
+BLOCKS 40
+0 0 -1 0 0 0
+-2 0 0 0 1 0
+-1 0 0 0 0 0
+0 0 0 1 0 0
+1 0 0 0 0 0
+0 0 1 0 0 0
+0 1 -1 0 2 2
+-1 1 0 0 2 0
+0 1 0 1 0 0
+1 1 0 0 2 1
+0 2 -4 2 8 1
+0 2 -3 2 8 1
+0 2 -2 2 8 1
+0 2 -1 0 0 0
+0 2 0 1 0 0
+0 3 0 1 0 0
+0 4 0 1 0 0
+0 5 0 1 0 0
+0 6 0 1 0 0
+0 7 0 1 0 0
+0 7 1 0 0 0
+0 7 2 2 8 0
+0 7 3 2 8 0
+0 7 4 2 8 0
+-4 8 0 2 8 3
+-3 8 0 2 8 3
+-2 8 0 2 8 3
+-1 8 0 0 0 0
+0 8 0 1 0 0
+0 8 4 2 8 4
+-4 9 0 2 8 4
+0 9 0 1 0 0
+0 10 0 1 0 0
+0 11 0 1 0 0
+1 11 0 0 0 0
+2 11 0 2 8 2
+3 11 0 2 8 2
+4 11 0 2 8 2
+0 12 0 2 8 4
+4 12 0 2 8 4

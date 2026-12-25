@@ -1349,6 +1349,9 @@
   "block.null_block_prototype_red": "Red Prototype",
   "block.null_block_prototype_white": "White Prototype",
   "block.null_block_prototype_yellow": "Yellow Prototype",
+  "block.prefab_anchor": "Prefab Anchor",
+  "block.prefab_void": "Prefab Void",
+  "block.prefab_socket": "Prefab Socket",
 
   "item.craft_arrow": "Arrow",
   "item.craft_bone_meal": "Bone Meal",

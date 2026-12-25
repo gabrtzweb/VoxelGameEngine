@@ -1,0 +1,64 @@
+PREFAB_V1
+ID oak_02
+CATEGORY tree
+FAMILY oak
+SIZE 15 24 15
+ORIGIN 7 0 7
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION roots_down
+LOD 5.00 2.24 3.00 tree_oak_log tree_oak_leaves false
+SOCKETS 0
+MARKERS 0
+PALETTE 4
+tree_oak_bark
+tree_oak_log
+tree_oak_branch
+tree_oak_leaves
+BLOCKS 45
+0 0 -1 0 1 0
+-1 0 0 0 2 0
+0 0 0 1 0 0
+0 0 1 0 2 3
+0 1 0 1 0 0
+0 2 0 1 0 0
+0 3 0 1 0 0
+-1 4 0 2 8 3
+0 4 0 1 0 0
+-1 5 -1 3 0 0
+0 5 -1 3 0 0
+1 5 -1 3 0 0
+-1 5 0 2 8 4
+0 5 0 1 0 0
+1 5 0 3 0 0
+-1 5 1 3 0 0
+0 5 1 3 0 0
+1 5 1 3 0 0
+0 6 -2 3 0 0
+1 6 -2 3 0 0
+-2 6 -1 3 0 0
+-1 6 -1 3 0 0
+0 6 -1 3 0 0
+1 6 -1 3 0 0
+2 6 -1 3 0 0
+-2 6 0 3 0 0
+-1 6 0 3 0 0
+0 6 0 3 0 0
+1 6 0 3 0 0
+2 6 0 3 0 0
+-2 6 1 3 0 0
+-1 6 1 3 0 0
+0 6 1 3 0 0
+1 6 1 3 0 0
+0 6 2 3 0 0
+-1 7 -1 3 0 0
+0 7 -1 3 0 0
+1 7 -1 3 0 0
+-2 7 0 3 0 0
+-1 7 0 3 0 0
+0 7 0 3 0 0
+1 7 0 3 0 0
+-1 7 1 3 0 0
+0 7 1 3 0 0
+1 7 1 3 0 0

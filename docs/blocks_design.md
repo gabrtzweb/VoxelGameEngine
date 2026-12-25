@@ -3,7 +3,7 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 768 Registry Entries (3 Internal System Markers + 765 Active Gameplay Entries in `Voxel::ALL`: 524 Blocks + 241 Items)**  
+> **Project Grand Total: 771 Registry Entries (3 Internal System Markers + 768 Active Gameplay Entries in `Voxel::ALL`: 527 Blocks + 241 Items)**  
 > Backed by **885** block textures in `assets/textures/blocks/`, **285** item icons in `assets/textures/items/`, and **128** connected-texture masks in `assets/textures/masks/`.
 
 - **Unified Display Localization:** All 525 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
@@ -28,12 +28,12 @@ This master document catalogs **all blocks and items currently implemented in th
 | **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 13.3% |
 | **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **22** | 2.9% |
 | **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **62** | 8.1% |
-| **13** | **Utilities, Crates, Elements & Prototype Blocks** (`utilities`) | **31** | 4.0% |
+| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.4% |
 | **14** | **Crafting Materials & Drops** (`materials`) | **80** | 10.4% |
 | **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **24** | 3.1% |
 | **16** | **Foods & Drinks** (`consumables`) | **69** | 9.0% |
 | **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **68** | 8.9% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=767`)** | **768** | **100%** |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=770`)** | **771** | **100%** |
 
 ---
 
@@ -641,7 +641,7 @@ Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, 
 
 ---
 
-## 13. Utilities, Crates, Elements & Prototype Blocks (`utilities`) — 31 Entries
+## 13. Utilities, Crates, Elements, Prototypes & Prefab Tools (`utilities`) — 34 Entries
 
 Recessed barrels, bookshelves, empty & produce crates, hay/rice/straw bales, TNT, colored fires, and prototype test blocks.
 
@@ -678,6 +678,9 @@ Recessed barrels, bookshelves, empty & produce crates, hay/rice/straw bales, TNT
 | `745` | `CrateLemon` | `util_crate_lemon` | Lemon Crate | `util_crate_side_lemon` |
 | `746` | `CrateOrange` | `util_crate_orange` | Orange Crate | `util_crate_side_orange` |
 | `747` | `CratePear` | `util_crate_pear` | Pear Crate | `util_crate_side_pear` |
+| `768` | `PrefabAnchor` | `prefab_anchor` | Prefab Anchor | `prefab_anchor` |
+| `769` | `PrefabVoid` | `prefab_void` | Prefab Void | `prefab_void` |
+| `770` | `PrefabSocket` | `prefab_socket` | Prefab Socket | `prefab_socket` |
 
 ---
 

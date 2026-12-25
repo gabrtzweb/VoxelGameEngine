@@ -1349,6 +1349,9 @@
   "block.null_block_prototype_red": "Protótipo Vermelho",
   "block.null_block_prototype_white": "Protótipo Branco",
   "block.null_block_prototype_yellow": "Protótipo Amarelo",
+  "block.prefab_anchor": "Âncora de Prefab",
+  "block.prefab_void": "Vazio de Prefab",
+  "block.prefab_socket": "Conector de Prefab",
 
   "item.craft_arrow": "Flecha",
   "item.craft_bone_meal": "Farinha de Osso",

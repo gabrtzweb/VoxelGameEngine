@@ -896,11 +896,24 @@ fn handle_pause_menu_buttons(
                             terrain_gen,
                         ) {
                             Ok(count) => {
+                                let prefab_summary =
+                                    match crate::generation::prefabs::export_all_library_plots(
+                                        world,
+                                        terrain_gen,
+                                    ) {
+                                        Ok((exported, _)) => format!(" & {exported} prefabs"),
+                                        Err(e) => {
+                                            error!("Failed to export prefabs: {e}");
+                                            String::new()
+                                        }
+                                    };
                                 info!(
-                                    "Saved Display World layout ({count} blocks) to assets/worlds/display_world.dworld"
+                                    "Saved Display World layout ({count} blocks){prefab_summary}"
                                 );
                                 if let Some(ref mut toast) = toast_state {
-                                    toast.show_message("Display World saved!");
+                                    toast.show_message(format!(
+                                        "Display World{prefab_summary} saved!"
+                                    ));
                                 }
                             }
                             Err(err) => error!("Failed to save Display World layout: {err}"),

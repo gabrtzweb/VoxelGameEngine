@@ -182,7 +182,8 @@ where
     G: Fn(i32, i32, i32, TerrainColumn) -> Option<Voxel>,
 {
     const CELL_SIZE: i32 = 7;
-    const MAX_CANOPY_RADIUS: i32 = 8;
+    const MAX_CANOPY_RADIUS: i32 = 11;
+    let prefab_reg = crate::generation::prefabs::get_prefab_registry();
 
     let min_cell_x = (chunk_origin.x - MAX_CANOPY_RADIUS).div_euclid(CELL_SIZE);
     let max_cell_x =
@@ -262,15 +263,41 @@ where
 
             let root_bark = archetype_bark(archetype);
             stamp_anchored_root_collar(&mut writer, root_x, root_y, root_z, root_bark, ground, h);
-            stamp_tree(
-                &mut writer,
-                root_x,
-                root_y + 1,
-                root_z,
-                archetype,
-                water_depth,
-                h,
-            );
+
+            let (p_cat, p_fam, p_swap) = tree_archetype_prefab_key(archetype);
+            let stamped_prefab = if let Some(prefab) = prefab_reg.pick_variant(p_cat, p_fam, h) {
+                let rot_steps = match prefab.rotation {
+                    crate::generation::prefabs::PrefabRotation::None => 0,
+                    _ => ((h >> 14) & 3) as u8,
+                };
+                if crate::generation::prefabs::stamp_prefab_into_chunk(
+                    writer.voxels,
+                    writer.chunk_shapes,
+                    writer.origin,
+                    prefab,
+                    IVec3::new(root_x, root_y + 1, root_z),
+                    rot_steps,
+                    &p_swap,
+                    |wx, wz| column_at(wx, wz).terrain_height,
+                ) {
+                    writer.wrote_any = true;
+                }
+                true
+            } else {
+                false
+            };
+
+            if !stamped_prefab {
+                stamp_tree(
+                    &mut writer,
+                    root_x,
+                    root_y + 1,
+                    root_z,
+                    archetype,
+                    water_depth,
+                    h,
+                );
+            }
 
             if matches!(
                 archetype,
@@ -468,6 +495,39 @@ pub(super) fn stamp_giant_2x2_trunk(
         } else if r == 2 {
             w.replace_ground(rx + dx, ry - 1, rz + dz, bark);
             w.set_log_shaped(rx + dx, ry, rz + dz, bark, BlockShape::Slab, 0);
+        }
+    }
+}
+
+pub(super) fn tree_archetype_prefab_key(
+    archetype: TreeArchetype,
+) -> (
+    &'static str,
+    &'static str,
+    crate::generation::prefabs::PaletteSwap,
+) {
+    use crate::generation::prefabs::PaletteSwap;
+    match archetype {
+        TreeArchetype::Oak => ("tree", "oak", PaletteSwap::none()),
+        TreeArchetype::Birch => ("tree", "birch", PaletteSwap::none()),
+        TreeArchetype::Maple(leaves) => ("tree", "maple", PaletteSwap::for_maple(leaves)),
+        TreeArchetype::Cherry => ("tree", "cherry", PaletteSwap::none()),
+        TreeArchetype::Pine => ("tree", "pine", PaletteSwap::none()),
+        TreeArchetype::Acacia => ("tree", "acacia", PaletteSwap::none()),
+        TreeArchetype::Palm => ("tree", "palm", PaletteSwap::none()),
+        TreeArchetype::Mahogany => ("tree", "mahogany", PaletteSwap::none()),
+        TreeArchetype::Willow => ("tree", "willow", PaletteSwap::none()),
+        TreeArchetype::Mangrove => ("tree", "mangrove", PaletteSwap::none()),
+        TreeArchetype::Yew => ("tree", "yew", PaletteSwap::none()),
+        TreeArchetype::Charred => ("tree", "charred", PaletteSwap::none()),
+        TreeArchetype::GiantMushroom(cap) => {
+            let fam = match cap {
+                Voxel::MushroomAmanitaCap => "amanita",
+                Voxel::MushroomPorciniCap => "porcini",
+                Voxel::MushroomIndigoCap => "indigo",
+                _ => "field",
+            };
+            ("mushroom", fam, PaletteSwap::none())
         }
     }
 }

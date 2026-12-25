@@ -41,6 +41,7 @@ where
     let max_cell_z = max_z.div_euclid(CELL_SIZE);
 
     let mut out = Vec::new();
+    let prefab_reg = crate::generation::prefabs::get_prefab_registry();
 
     for cell_z in min_cell_z..=max_cell_z {
         for cell_x in min_cell_x..=max_cell_x {
@@ -99,7 +100,22 @@ where
                 continue;
             }
 
-            let (trunk_h, canopy_r, canopy_h, log_v, leaf_v, is_conifer) = match archetype {
+            let (p_cat, p_fam, p_swap) = super::trees::tree_archetype_prefab_key(archetype);
+            let (trunk_h, canopy_r, canopy_h, log_v, leaf_v, is_conifer) =
+                if let Some(lod_m) = prefab_reg
+                    .pick_variant(p_cat, p_fam, h)
+                    .and_then(|p| p.lod)
+                {
+                    (
+                        lod_m.trunk_height,
+                        lod_m.canopy_radius,
+                        lod_m.canopy_height,
+                        p_swap.apply(lod_m.log_voxel),
+                        lod_m.leaf_voxel.map(|lv| p_swap.apply(lv)),
+                        lod_m.is_conifer,
+                    )
+                } else {
+                    match archetype {
                 TreeArchetype::Oak => {
                     (6.5, 3.0, 4.0, Voxel::OakWood, Some(Voxel::OakLeaves), false)
                 }
@@ -183,7 +199,8 @@ where
                     }
                     (6.0, 2.8, 2.4, Voxel::MushroomStem, Some(cap), false)
                 }
-            };
+            }
+                };
 
             out.push(LodTreeDesc {
                 root_x,

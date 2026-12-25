@@ -300,10 +300,10 @@ impl TerrainGenerator {
     }
 
     fn generate_block_lab_chunk(&self, chunk_coordinate: IVec3) -> Chunk {
-        if chunk_coordinate.x < DISPLAY_WORLD_CHUNK_MIN
-            || chunk_coordinate.x > DISPLAY_WORLD_CHUNK_MAX
-            || chunk_coordinate.z < DISPLAY_WORLD_CHUNK_MIN
-            || chunk_coordinate.z > DISPLAY_WORLD_CHUNK_MAX
+        if chunk_coordinate.x < DISPLAY_WORLD_CHUNK_MIN_X
+            || chunk_coordinate.x > DISPLAY_WORLD_CHUNK_MAX_X
+            || chunk_coordinate.z < DISPLAY_WORLD_CHUNK_MIN_Z
+            || chunk_coordinate.z > DISPLAY_WORLD_CHUNK_MAX_Z
         {
             return Chunk::filled(Voxel::Air);
         }
@@ -312,7 +312,7 @@ impl TerrainGenerator {
         let chunk_min_y = chunk_origin.y;
         let chunk_max_y = chunk_min_y + CHUNK_SIZE as i32 - 1;
 
-        if chunk_min_y > 63 || chunk_max_y < 0 {
+        if chunk_min_y > DISPLAY_WORLD_MAX_Y || chunk_max_y < 0 {
             return Chunk::filled(Voxel::Air);
         }
 
@@ -323,7 +323,7 @@ impl TerrainGenerator {
 
         for y in 0..CHUNK_SIZE {
             let wy = chunk_min_y + y as i32;
-            if !(0..=63).contains(&wy) {
+            if !(0..=DISPLAY_WORLD_MAX_Y).contains(&wy) {
                 continue;
             }
 
@@ -354,8 +354,12 @@ impl TerrainGenerator {
     }
 }
 
-pub const DISPLAY_WORLD_CHUNK_MIN: i32 = -5;
-pub const DISPLAY_WORLD_CHUNK_MAX: i32 = 4;
+pub const DISPLAY_WORLD_CHUNK_MIN_X: i32 = -5;
+pub const DISPLAY_WORLD_CHUNK_MAX_X: i32 = 25;
+pub const DISPLAY_WORLD_CHUNK_MIN_Z: i32 = -5;
+pub const DISPLAY_WORLD_CHUNK_MAX_Z: i32 = 14;
+pub const DISPLAY_WORLD_CHUNK_MAX_Y: i32 = 4;
+pub const DISPLAY_WORLD_MAX_Y: i32 = 79;
 pub const DISPLAY_WORLD_LAYOUT_PATH: &str = "assets/worlds/display_world.dworld";
 
 #[derive(Clone)]
@@ -458,9 +462,9 @@ pub fn save_display_world_layout(
     use std::fmt::Write as _;
 
     let mut entries: Vec<(i32, i32, i32, Voxel, BlockShape, u8)> = Vec::new();
-    for cx in DISPLAY_WORLD_CHUNK_MIN..=DISPLAY_WORLD_CHUNK_MAX {
-        for cz in DISPLAY_WORLD_CHUNK_MIN..=DISPLAY_WORLD_CHUNK_MAX {
-            for cy in 0..=3 {
+    for cx in DISPLAY_WORLD_CHUNK_MIN_X..=DISPLAY_WORLD_CHUNK_MAX_X {
+        for cz in DISPLAY_WORLD_CHUNK_MIN_Z..=DISPLAY_WORLD_CHUNK_MAX_Z {
+            for cy in 0..=DISPLAY_WORLD_CHUNK_MAX_Y {
                 let coord = IVec3::new(cx, cy, cz);
                 let fallback;
                 let chunk = if let Some(loaded) = world.get_chunk(coord) {

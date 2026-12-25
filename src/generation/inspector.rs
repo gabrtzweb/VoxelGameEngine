@@ -25,6 +25,8 @@ pub fn terrain_inspector_ui(
     >,
     mesh_registry: Option<Res<crate::meshing::ChunkMeshRegistry>>,
     lod_registry: Option<Res<crate::meshing::LodMeshRegistry>>,
+    world: Option<Res<crate::world::VoxelWorld>>,
+    mut active_plots: Option<ResMut<super::prefabs::tools::ActiveLibraryPlots>>,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
@@ -175,6 +177,109 @@ pub fn terrain_inspector_ui(
                         ));
                     }
                 });
+
+            if generator.block_lab_mode
+                && let Some(ref mut plots_res) = active_plots
+            {
+                ui.add_space(6.0);
+                egui::CollapsingHeader::new("Display World — Prefab Library")
+                    .default_open(true)
+                    .show(ui, |ui| {
+                        ui.checkbox(&mut plots_res.show_wireframes, "Show Plot Wireframes");
+                        let reg = super::prefabs::get_prefab_registry();
+                        ui.label(format!(
+                            "Plots: {} | Loaded Prefabs: {}",
+                            plots_res.manifest.plots.len(),
+                            reg.total_count()
+                        ));
+                        let mut pending_export_plot = None;
+                        if let Some(idx) = plots_res.current_plot_idx
+                            && let Some(plot) = plots_res.manifest.plots.get_mut(idx)
+                        {
+                            ui.separator();
+                            ui.label(format!("Active Plot: {}", plot.id));
+                            ui.label(format!(
+                                "Category: {} / {}  ({}x{}x{})",
+                                plot.category,
+                                plot.family,
+                                plot.max[0] - plot.min[0] + 1,
+                                plot.max[1] - plot.min[1] + 1,
+                                plot.max[2] - plot.min[2] + 1,
+                            ));
+                            ui.add(egui::Slider::new(&mut plot.weight, 0.1..=5.0).text("Weight"));
+                            ui.horizontal(|ui| {
+                                ui.label("Air:");
+                                ui.selectable_value(
+                                    &mut plot.air_mode,
+                                    "ignore".to_string(),
+                                    "Ignore",
+                                );
+                                ui.selectable_value(
+                                    &mut plot.air_mode,
+                                    "carve".to_string(),
+                                    "Carve",
+                                );
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label("Found.:");
+                                ui.selectable_value(
+                                    &mut plot.foundation,
+                                    "none".to_string(),
+                                    "None",
+                                );
+                                ui.selectable_value(
+                                    &mut plot.foundation,
+                                    "roots_down".to_string(),
+                                    "Roots",
+                                );
+                                ui.selectable_value(
+                                    &mut plot.foundation,
+                                    "stone_skirt".to_string(),
+                                    "Stone",
+                                );
+                            });
+                            if world.is_some() && ui.button("Export Active Plot").clicked() {
+                                pending_export_plot = Some(plot.clone());
+                            }
+                        } else {
+                            ui.label("Walk into a plot to inspect/edit it.");
+                        }
+                        if let (Some(w), Some(plot)) = (world.as_ref(), pending_export_plot) {
+                            let _ =
+                                super::prefabs::save_library_plots_manifest(&plots_res.manifest);
+                            match super::prefabs::export_plot_from_world(w, &generator, &plot) {
+                                Ok(n) => {
+                                    let total = super::prefabs::reload_prefab_registry();
+                                    info!(
+                                        "Exported plot {} ({n} blocks; {total} loaded)",
+                                        plot.id
+                                    );
+                                }
+                                Err(e) => error!("Export failed for {}: {e}", plot.id),
+                            }
+                        }
+                        ui.horizontal(|ui| {
+                            if let Some(ref w) = world
+                                && ui.button("Export All Plots").clicked()
+                            {
+                                let _ = super::prefabs::save_library_plots_manifest(
+                                    &plots_res.manifest,
+                                );
+                                match super::prefabs::export_all_library_plots(w, &generator) {
+                                    Ok((cnt, blks)) => {
+                                        info!("Exported {cnt} prefabs ({blks} blocks)");
+                                    }
+                                    Err(e) => error!("Bulk export failed: {e}"),
+                                }
+                            }
+                            if ui.button("Reload Prefabs").clicked() {
+                                let total = super::prefabs::reload_prefab_registry();
+                                plots_res.loaded = false;
+                                info!("Reloaded {total} prefabs from assets/prefabs/");
+                            }
+                        });
+                    });
+            }
 
             ui.add_space(8.0);
             if ui.button("Reset Defaults").clicked() {

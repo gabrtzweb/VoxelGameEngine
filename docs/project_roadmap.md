@@ -485,12 +485,19 @@ This second major milestone expanded the engine across 20 phases into a full-fea
 
 ---
 
-### Phase 4: Display World — Feature & Schematic Asset Library (Planned)
+### Phase 4: Display World — Prefab & Asset Library (Completed — Starter Library Ready)
 
-- [ ] **Editable Worldgen Feature Plots (ArdaCraft-Inspired)**:
-  - Expand the `Display World` with a dedicated Asset Library wing arranged in standardized labeled plots per feature family (e.g., Oak tree variants 1–6, boulders, bushes, giant mushrooms, coral formations, small structures).
-- [ ] **Live Schematic Round-Trip Export & Worldgen Binding**:
-  - Save edits made inside each plot directly to compact schematic files (e.g., `assets/features/*.schem` or `.dfeat`) and feed those schematics directly into procedural world generation so the `Display World` becomes the single live source of truth for worldgen assets.
+- [x] **Technical Prefab Marker Blocks (`src/world/block/`, `assets/textures/blocks/prefab_*.png`)**:
+  - Added `PrefabAnchor` (`768`), `PrefabVoid` (`769`, transparent & non-collidable), and `PrefabSocket` (`770`, directional connector for future Jigsaw structures) with EN/PT-BR localization (`768` active entries in `Voxel::ALL`).
+- [x] **Core Prefab System (`src/generation/prefabs/`)**:
+  - Implemented `PREFAB_V1` (`.dprefab`) parser/serializer with `air_mode` (`ignore` / `carve`), `foundation` (`none` / `roots_down` / `stone_skirt`), `palette_binding`, `sockets`, `markers`, and automatic `LOD` metrics calculation.
+  - Added exact 90° CW Y-axis rotation for offsets, shapes, and directional `tree_*_branch` orientations plus biome/material `PaletteSwap` remapping and global thread-safe `PrefabRegistry` with hot-reload.
+- [x] **Worldgen & LOD Integration (`src/generation/features/`)**:
+  - Wired `stamp_prefab_into_chunk` into `trees.rs` (trees + giant mushrooms + `canopy_extras`), `boulders_bushes.rs` (boulders, bushes, fallen logs), and `lod.rs` (LOD1/LOD2 tree proxies matching prefab dimensions) with automatic fallback to procedural generation when a family has no prefabs.
+- [x] **Expanded Display World Asset Library Wing (`assets/worlds/display_world.dworld`, `assets/prefabs/library_plots.json`)**:
+  - Expanded Display World eastward (`X: 96..=415`, `Z: -80..=239`, `Y <= 79`) preserving 100% of the existing Block Gallery (`X: -80..=79`).
+  - Added **99 starter new-gen `.dprefab` assets** (`62` trees across 13 species using 100% Full 3D bushy leaves & connectable 3D branches, `5` bushes, `6` boulders, `4` fallen logs, `12` mushrooms, `8` marine formations, `2` starter ruins) plus `4` reserved empty structure plots (`103` plots total).
+  - Added 3D wireframe plot `Gizmos` (`PrefabLibraryToolsPlugin`), F1 Inspector plot editor/export controls (`src/generation/inspector.rs`), and automatic prefab export + hot-reload on `ESC -> Save World`.
 
 ---
 

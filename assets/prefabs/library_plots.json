@@ -1,0 +1,2786 @@
+{
+  "version": 1,
+  "plots": [
+    {
+      "id": "oak_01",
+      "category": "tree",
+      "family": "oak",
+      "variant": "01",
+      "prefab_path": "trees/oak/oak_01.dprefab",
+      "min": [
+        100,
+        14,
+        -70
+      ],
+      "max": [
+        114,
+        37,
+        -56
+      ],
+      "anchor": [
+        107,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "oak_02",
+      "category": "tree",
+      "family": "oak",
+      "variant": "02",
+      "prefab_path": "trees/oak/oak_02.dprefab",
+      "min": [
+        119,
+        14,
+        -70
+      ],
+      "max": [
+        133,
+        37,
+        -56
+      ],
+      "anchor": [
+        126,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "oak_03",
+      "category": "tree",
+      "family": "oak",
+      "variant": "03",
+      "prefab_path": "trees/oak/oak_03.dprefab",
+      "min": [
+        138,
+        14,
+        -70
+      ],
+      "max": [
+        152,
+        37,
+        -56
+      ],
+      "anchor": [
+        145,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "oak_04",
+      "category": "tree",
+      "family": "oak",
+      "variant": "04",
+      "prefab_path": "trees/oak/oak_04.dprefab",
+      "min": [
+        157,
+        14,
+        -70
+      ],
+      "max": [
+        171,
+        37,
+        -56
+      ],
+      "anchor": [
+        164,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "oak_05",
+      "category": "tree",
+      "family": "oak",
+      "variant": "05",
+      "prefab_path": "trees/oak/oak_05.dprefab",
+      "min": [
+        176,
+        14,
+        -70
+      ],
+      "max": [
+        190,
+        37,
+        -56
+      ],
+      "anchor": [
+        183,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "oak_06",
+      "category": "tree",
+      "family": "oak",
+      "variant": "06",
+      "prefab_path": "trees/oak/oak_06.dprefab",
+      "min": [
+        195,
+        14,
+        -70
+      ],
+      "max": [
+        209,
+        37,
+        -56
+      ],
+      "anchor": [
+        202,
+        14,
+        -63
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "birch_01",
+      "category": "tree",
+      "family": "birch",
+      "variant": "01",
+      "prefab_path": "trees/birch/birch_01.dprefab",
+      "min": [
+        100,
+        14,
+        -50
+      ],
+      "max": [
+        114,
+        37,
+        -36
+      ],
+      "anchor": [
+        107,
+        14,
+        -43
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "birch_02",
+      "category": "tree",
+      "family": "birch",
+      "variant": "02",
+      "prefab_path": "trees/birch/birch_02.dprefab",
+      "min": [
+        119,
+        14,
+        -50
+      ],
+      "max": [
+        133,
+        37,
+        -36
+      ],
+      "anchor": [
+        126,
+        14,
+        -43
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "birch_03",
+      "category": "tree",
+      "family": "birch",
+      "variant": "03",
+      "prefab_path": "trees/birch/birch_03.dprefab",
+      "min": [
+        138,
+        14,
+        -50
+      ],
+      "max": [
+        152,
+        37,
+        -36
+      ],
+      "anchor": [
+        145,
+        14,
+        -43
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "birch_04",
+      "category": "tree",
+      "family": "birch",
+      "variant": "04",
+      "prefab_path": "trees/birch/birch_04.dprefab",
+      "min": [
+        157,
+        14,
+        -50
+      ],
+      "max": [
+        171,
+        37,
+        -36
+      ],
+      "anchor": [
+        164,
+        14,
+        -43
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "birch_05",
+      "category": "tree",
+      "family": "birch",
+      "variant": "05",
+      "prefab_path": "trees/birch/birch_05.dprefab",
+      "min": [
+        176,
+        14,
+        -50
+      ],
+      "max": [
+        190,
+        37,
+        -36
+      ],
+      "anchor": [
+        183,
+        14,
+        -43
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_01",
+      "category": "tree",
+      "family": "pine",
+      "variant": "01",
+      "prefab_path": "trees/pine/pine_01.dprefab",
+      "min": [
+        100,
+        14,
+        -30
+      ],
+      "max": [
+        118,
+        45,
+        -12
+      ],
+      "anchor": [
+        109,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_02",
+      "category": "tree",
+      "family": "pine",
+      "variant": "02",
+      "prefab_path": "trees/pine/pine_02.dprefab",
+      "min": [
+        123,
+        14,
+        -30
+      ],
+      "max": [
+        141,
+        45,
+        -12
+      ],
+      "anchor": [
+        132,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_03",
+      "category": "tree",
+      "family": "pine",
+      "variant": "03",
+      "prefab_path": "trees/pine/pine_03.dprefab",
+      "min": [
+        146,
+        14,
+        -30
+      ],
+      "max": [
+        164,
+        45,
+        -12
+      ],
+      "anchor": [
+        155,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_04",
+      "category": "tree",
+      "family": "pine",
+      "variant": "04",
+      "prefab_path": "trees/pine/pine_04.dprefab",
+      "min": [
+        169,
+        14,
+        -30
+      ],
+      "max": [
+        187,
+        45,
+        -12
+      ],
+      "anchor": [
+        178,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_05",
+      "category": "tree",
+      "family": "pine",
+      "variant": "05",
+      "prefab_path": "trees/pine/pine_05.dprefab",
+      "min": [
+        192,
+        14,
+        -30
+      ],
+      "max": [
+        210,
+        45,
+        -12
+      ],
+      "anchor": [
+        201,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "pine_06",
+      "category": "tree",
+      "family": "pine",
+      "variant": "06",
+      "prefab_path": "trees/pine/pine_06.dprefab",
+      "min": [
+        215,
+        14,
+        -30
+      ],
+      "max": [
+        233,
+        45,
+        -12
+      ],
+      "anchor": [
+        224,
+        14,
+        -21
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "maple_01",
+      "category": "tree",
+      "family": "maple",
+      "variant": "01",
+      "prefab_path": "trees/maple/maple_01.dprefab",
+      "min": [
+        100,
+        14,
+        -6
+      ],
+      "max": [
+        114,
+        37,
+        8
+      ],
+      "anchor": [
+        107,
+        14,
+        1
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": "maple_leaves=biome"
+    },
+    {
+      "id": "maple_02",
+      "category": "tree",
+      "family": "maple",
+      "variant": "02",
+      "prefab_path": "trees/maple/maple_02.dprefab",
+      "min": [
+        119,
+        14,
+        -6
+      ],
+      "max": [
+        133,
+        37,
+        8
+      ],
+      "anchor": [
+        126,
+        14,
+        1
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": "maple_leaves=biome"
+    },
+    {
+      "id": "maple_03",
+      "category": "tree",
+      "family": "maple",
+      "variant": "03",
+      "prefab_path": "trees/maple/maple_03.dprefab",
+      "min": [
+        138,
+        14,
+        -6
+      ],
+      "max": [
+        152,
+        37,
+        8
+      ],
+      "anchor": [
+        145,
+        14,
+        1
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": "maple_leaves=biome"
+    },
+    {
+      "id": "maple_04",
+      "category": "tree",
+      "family": "maple",
+      "variant": "04",
+      "prefab_path": "trees/maple/maple_04.dprefab",
+      "min": [
+        157,
+        14,
+        -6
+      ],
+      "max": [
+        171,
+        37,
+        8
+      ],
+      "anchor": [
+        164,
+        14,
+        1
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": "maple_leaves=biome"
+    },
+    {
+      "id": "maple_05",
+      "category": "tree",
+      "family": "maple",
+      "variant": "05",
+      "prefab_path": "trees/maple/maple_05.dprefab",
+      "min": [
+        176,
+        14,
+        -6
+      ],
+      "max": [
+        190,
+        37,
+        8
+      ],
+      "anchor": [
+        183,
+        14,
+        1
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": "maple_leaves=biome"
+    },
+    {
+      "id": "yew_01",
+      "category": "tree",
+      "family": "yew",
+      "variant": "01",
+      "prefab_path": "trees/yew/yew_01.dprefab",
+      "min": [
+        100,
+        14,
+        14
+      ],
+      "max": [
+        118,
+        45,
+        32
+      ],
+      "anchor": [
+        109,
+        14,
+        23
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "yew_02",
+      "category": "tree",
+      "family": "yew",
+      "variant": "02",
+      "prefab_path": "trees/yew/yew_02.dprefab",
+      "min": [
+        123,
+        14,
+        14
+      ],
+      "max": [
+        141,
+        45,
+        32
+      ],
+      "anchor": [
+        132,
+        14,
+        23
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "yew_03",
+      "category": "tree",
+      "family": "yew",
+      "variant": "03",
+      "prefab_path": "trees/yew/yew_03.dprefab",
+      "min": [
+        146,
+        14,
+        14
+      ],
+      "max": [
+        164,
+        45,
+        32
+      ],
+      "anchor": [
+        155,
+        14,
+        23
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "yew_04",
+      "category": "tree",
+      "family": "yew",
+      "variant": "04",
+      "prefab_path": "trees/yew/yew_04.dprefab",
+      "min": [
+        169,
+        14,
+        14
+      ],
+      "max": [
+        187,
+        45,
+        32
+      ],
+      "anchor": [
+        178,
+        14,
+        23
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "yew_05",
+      "category": "tree",
+      "family": "yew",
+      "variant": "05",
+      "prefab_path": "trees/yew/yew_05.dprefab",
+      "min": [
+        192,
+        14,
+        14
+      ],
+      "max": [
+        210,
+        45,
+        32
+      ],
+      "anchor": [
+        201,
+        14,
+        23
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mahogany_01",
+      "category": "tree",
+      "family": "mahogany",
+      "variant": "01",
+      "prefab_path": "trees/mahogany/mahogany_01.dprefab",
+      "min": [
+        100,
+        14,
+        38
+      ],
+      "max": [
+        118,
+        45,
+        56
+      ],
+      "anchor": [
+        109,
+        14,
+        47
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mahogany_02",
+      "category": "tree",
+      "family": "mahogany",
+      "variant": "02",
+      "prefab_path": "trees/mahogany/mahogany_02.dprefab",
+      "min": [
+        123,
+        14,
+        38
+      ],
+      "max": [
+        141,
+        45,
+        56
+      ],
+      "anchor": [
+        132,
+        14,
+        47
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mahogany_03",
+      "category": "tree",
+      "family": "mahogany",
+      "variant": "03",
+      "prefab_path": "trees/mahogany/mahogany_03.dprefab",
+      "min": [
+        146,
+        14,
+        38
+      ],
+      "max": [
+        164,
+        45,
+        56
+      ],
+      "anchor": [
+        155,
+        14,
+        47
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mahogany_04",
+      "category": "tree",
+      "family": "mahogany",
+      "variant": "04",
+      "prefab_path": "trees/mahogany/mahogany_04.dprefab",
+      "min": [
+        169,
+        14,
+        38
+      ],
+      "max": [
+        187,
+        45,
+        56
+      ],
+      "anchor": [
+        178,
+        14,
+        47
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mahogany_05",
+      "category": "tree",
+      "family": "mahogany",
+      "variant": "05",
+      "prefab_path": "trees/mahogany/mahogany_05.dprefab",
+      "min": [
+        192,
+        14,
+        38
+      ],
+      "max": [
+        210,
+        45,
+        56
+      ],
+      "anchor": [
+        201,
+        14,
+        47
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "willow_01",
+      "category": "tree",
+      "family": "willow",
+      "variant": "01",
+      "prefab_path": "trees/willow/willow_01.dprefab",
+      "min": [
+        100,
+        14,
+        62
+      ],
+      "max": [
+        118,
+        41,
+        80
+      ],
+      "anchor": [
+        109,
+        14,
+        71
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "willow_02",
+      "category": "tree",
+      "family": "willow",
+      "variant": "02",
+      "prefab_path": "trees/willow/willow_02.dprefab",
+      "min": [
+        123,
+        14,
+        62
+      ],
+      "max": [
+        141,
+        41,
+        80
+      ],
+      "anchor": [
+        132,
+        14,
+        71
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "willow_03",
+      "category": "tree",
+      "family": "willow",
+      "variant": "03",
+      "prefab_path": "trees/willow/willow_03.dprefab",
+      "min": [
+        146,
+        14,
+        62
+      ],
+      "max": [
+        164,
+        41,
+        80
+      ],
+      "anchor": [
+        155,
+        14,
+        71
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "willow_04",
+      "category": "tree",
+      "family": "willow",
+      "variant": "04",
+      "prefab_path": "trees/willow/willow_04.dprefab",
+      "min": [
+        169,
+        14,
+        62
+      ],
+      "max": [
+        187,
+        41,
+        80
+      ],
+      "anchor": [
+        178,
+        14,
+        71
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "willow_05",
+      "category": "tree",
+      "family": "willow",
+      "variant": "05",
+      "prefab_path": "trees/willow/willow_05.dprefab",
+      "min": [
+        192,
+        14,
+        62
+      ],
+      "max": [
+        210,
+        41,
+        80
+      ],
+      "anchor": [
+        201,
+        14,
+        71
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mangrove_01",
+      "category": "tree",
+      "family": "mangrove",
+      "variant": "01",
+      "prefab_path": "trees/mangrove/mangrove_01.dprefab",
+      "min": [
+        100,
+        14,
+        86
+      ],
+      "max": [
+        118,
+        41,
+        104
+      ],
+      "anchor": [
+        109,
+        14,
+        95
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mangrove_02",
+      "category": "tree",
+      "family": "mangrove",
+      "variant": "02",
+      "prefab_path": "trees/mangrove/mangrove_02.dprefab",
+      "min": [
+        123,
+        14,
+        86
+      ],
+      "max": [
+        141,
+        41,
+        104
+      ],
+      "anchor": [
+        132,
+        14,
+        95
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mangrove_03",
+      "category": "tree",
+      "family": "mangrove",
+      "variant": "03",
+      "prefab_path": "trees/mangrove/mangrove_03.dprefab",
+      "min": [
+        146,
+        14,
+        86
+      ],
+      "max": [
+        164,
+        41,
+        104
+      ],
+      "anchor": [
+        155,
+        14,
+        95
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mangrove_04",
+      "category": "tree",
+      "family": "mangrove",
+      "variant": "04",
+      "prefab_path": "trees/mangrove/mangrove_04.dprefab",
+      "min": [
+        169,
+        14,
+        86
+      ],
+      "max": [
+        187,
+        41,
+        104
+      ],
+      "anchor": [
+        178,
+        14,
+        95
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mangrove_05",
+      "category": "tree",
+      "family": "mangrove",
+      "variant": "05",
+      "prefab_path": "trees/mangrove/mangrove_05.dprefab",
+      "min": [
+        192,
+        14,
+        86
+      ],
+      "max": [
+        210,
+        41,
+        104
+      ],
+      "anchor": [
+        201,
+        14,
+        95
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "cherry_01",
+      "category": "tree",
+      "family": "cherry",
+      "variant": "01",
+      "prefab_path": "trees/cherry/cherry_01.dprefab",
+      "min": [
+        100,
+        14,
+        110
+      ],
+      "max": [
+        114,
+        37,
+        124
+      ],
+      "anchor": [
+        107,
+        14,
+        117
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "cherry_02",
+      "category": "tree",
+      "family": "cherry",
+      "variant": "02",
+      "prefab_path": "trees/cherry/cherry_02.dprefab",
+      "min": [
+        119,
+        14,
+        110
+      ],
+      "max": [
+        133,
+        37,
+        124
+      ],
+      "anchor": [
+        126,
+        14,
+        117
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "cherry_03",
+      "category": "tree",
+      "family": "cherry",
+      "variant": "03",
+      "prefab_path": "trees/cherry/cherry_03.dprefab",
+      "min": [
+        138,
+        14,
+        110
+      ],
+      "max": [
+        152,
+        37,
+        124
+      ],
+      "anchor": [
+        145,
+        14,
+        117
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "cherry_04",
+      "category": "tree",
+      "family": "cherry",
+      "variant": "04",
+      "prefab_path": "trees/cherry/cherry_04.dprefab",
+      "min": [
+        157,
+        14,
+        110
+      ],
+      "max": [
+        171,
+        37,
+        124
+      ],
+      "anchor": [
+        164,
+        14,
+        117
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "acacia_01",
+      "category": "tree",
+      "family": "acacia",
+      "variant": "01",
+      "prefab_path": "trees/acacia/acacia_01.dprefab",
+      "min": [
+        100,
+        14,
+        130
+      ],
+      "max": [
+        116,
+        37,
+        146
+      ],
+      "anchor": [
+        108,
+        14,
+        138
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "acacia_02",
+      "category": "tree",
+      "family": "acacia",
+      "variant": "02",
+      "prefab_path": "trees/acacia/acacia_02.dprefab",
+      "min": [
+        121,
+        14,
+        130
+      ],
+      "max": [
+        137,
+        37,
+        146
+      ],
+      "anchor": [
+        129,
+        14,
+        138
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "acacia_03",
+      "category": "tree",
+      "family": "acacia",
+      "variant": "03",
+      "prefab_path": "trees/acacia/acacia_03.dprefab",
+      "min": [
+        142,
+        14,
+        130
+      ],
+      "max": [
+        158,
+        37,
+        146
+      ],
+      "anchor": [
+        150,
+        14,
+        138
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "acacia_04",
+      "category": "tree",
+      "family": "acacia",
+      "variant": "04",
+      "prefab_path": "trees/acacia/acacia_04.dprefab",
+      "min": [
+        163,
+        14,
+        130
+      ],
+      "max": [
+        179,
+        37,
+        146
+      ],
+      "anchor": [
+        171,
+        14,
+        138
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "palm_01",
+      "category": "tree",
+      "family": "palm",
+      "variant": "01",
+      "prefab_path": "trees/palm/palm_01.dprefab",
+      "min": [
+        100,
+        14,
+        152
+      ],
+      "max": [
+        114,
+        37,
+        166
+      ],
+      "anchor": [
+        107,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "palm_02",
+      "category": "tree",
+      "family": "palm",
+      "variant": "02",
+      "prefab_path": "trees/palm/palm_02.dprefab",
+      "min": [
+        119,
+        14,
+        152
+      ],
+      "max": [
+        133,
+        37,
+        166
+      ],
+      "anchor": [
+        126,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "palm_03",
+      "category": "tree",
+      "family": "palm",
+      "variant": "03",
+      "prefab_path": "trees/palm/palm_03.dprefab",
+      "min": [
+        138,
+        14,
+        152
+      ],
+      "max": [
+        152,
+        37,
+        166
+      ],
+      "anchor": [
+        145,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "palm_04",
+      "category": "tree",
+      "family": "palm",
+      "variant": "04",
+      "prefab_path": "trees/palm/palm_04.dprefab",
+      "min": [
+        157,
+        14,
+        152
+      ],
+      "max": [
+        171,
+        37,
+        166
+      ],
+      "anchor": [
+        164,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "charred_01",
+      "category": "tree",
+      "family": "charred",
+      "variant": "01",
+      "prefab_path": "trees/charred/charred_01.dprefab",
+      "min": [
+        100,
+        14,
+        172
+      ],
+      "max": [
+        114,
+        37,
+        186
+      ],
+      "anchor": [
+        107,
+        14,
+        179
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "charred_02",
+      "category": "tree",
+      "family": "charred",
+      "variant": "02",
+      "prefab_path": "trees/charred/charred_02.dprefab",
+      "min": [
+        119,
+        14,
+        172
+      ],
+      "max": [
+        133,
+        37,
+        186
+      ],
+      "anchor": [
+        126,
+        14,
+        179
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "charred_03",
+      "category": "tree",
+      "family": "charred",
+      "variant": "03",
+      "prefab_path": "trees/charred/charred_03.dprefab",
+      "min": [
+        138,
+        14,
+        172
+      ],
+      "max": [
+        152,
+        37,
+        186
+      ],
+      "anchor": [
+        145,
+        14,
+        179
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "charred_04",
+      "category": "tree",
+      "family": "charred",
+      "variant": "04",
+      "prefab_path": "trees/charred/charred_04.dprefab",
+      "min": [
+        157,
+        14,
+        172
+      ],
+      "max": [
+        171,
+        37,
+        186
+      ],
+      "anchor": [
+        164,
+        14,
+        179
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "rootswood_01",
+      "category": "tree",
+      "family": "rootswood",
+      "variant": "01",
+      "prefab_path": "trees/rootswood/rootswood_01.dprefab",
+      "min": [
+        100,
+        14,
+        192
+      ],
+      "max": [
+        118,
+        41,
+        210
+      ],
+      "anchor": [
+        109,
+        14,
+        201
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "rootswood_02",
+      "category": "tree",
+      "family": "rootswood",
+      "variant": "02",
+      "prefab_path": "trees/rootswood/rootswood_02.dprefab",
+      "min": [
+        123,
+        14,
+        192
+      ],
+      "max": [
+        141,
+        41,
+        210
+      ],
+      "anchor": [
+        132,
+        14,
+        201
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "rootswood_03",
+      "category": "tree",
+      "family": "rootswood",
+      "variant": "03",
+      "prefab_path": "trees/rootswood/rootswood_03.dprefab",
+      "min": [
+        146,
+        14,
+        192
+      ],
+      "max": [
+        164,
+        41,
+        210
+      ],
+      "anchor": [
+        155,
+        14,
+        201
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "rootswood_04",
+      "category": "tree",
+      "family": "rootswood",
+      "variant": "04",
+      "prefab_path": "trees/rootswood/rootswood_04.dprefab",
+      "min": [
+        169,
+        14,
+        192
+      ],
+      "max": [
+        187,
+        41,
+        210
+      ],
+      "anchor": [
+        178,
+        14,
+        201
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "bush_generic_01",
+      "category": "bush",
+      "family": "generic",
+      "variant": "01",
+      "prefab_path": "bushes/bush_generic_01.dprefab",
+      "min": [
+        256,
+        14,
+        -70
+      ],
+      "max": [
+        264,
+        23,
+        -62
+      ],
+      "anchor": [
+        260,
+        14,
+        -66
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_bush"
+    },
+    {
+      "id": "bush_generic_02",
+      "category": "bush",
+      "family": "generic",
+      "variant": "02",
+      "prefab_path": "bushes/bush_generic_02.dprefab",
+      "min": [
+        269,
+        14,
+        -70
+      ],
+      "max": [
+        277,
+        23,
+        -62
+      ],
+      "anchor": [
+        273,
+        14,
+        -66
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_bush"
+    },
+    {
+      "id": "bush_generic_03",
+      "category": "bush",
+      "family": "generic",
+      "variant": "03",
+      "prefab_path": "bushes/bush_generic_03.dprefab",
+      "min": [
+        282,
+        14,
+        -70
+      ],
+      "max": [
+        290,
+        23,
+        -62
+      ],
+      "anchor": [
+        286,
+        14,
+        -66
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_bush"
+    },
+    {
+      "id": "bush_generic_04",
+      "category": "bush",
+      "family": "generic",
+      "variant": "04",
+      "prefab_path": "bushes/bush_generic_04.dprefab",
+      "min": [
+        295,
+        14,
+        -70
+      ],
+      "max": [
+        303,
+        23,
+        -62
+      ],
+      "anchor": [
+        299,
+        14,
+        -66
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_bush"
+    },
+    {
+      "id": "bush_generic_05",
+      "category": "bush",
+      "family": "generic",
+      "variant": "05",
+      "prefab_path": "bushes/bush_generic_05.dprefab",
+      "min": [
+        308,
+        14,
+        -70
+      ],
+      "max": [
+        316,
+        23,
+        -62
+      ],
+      "anchor": [
+        312,
+        14,
+        -66
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_bush"
+    },
+    {
+      "id": "boulder_generic_01",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "01",
+      "prefab_path": "boulders/boulder_generic_01.dprefab",
+      "min": [
+        256,
+        14,
+        -55
+      ],
+      "max": [
+        264,
+        23,
+        -47
+      ],
+      "anchor": [
+        260,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "boulder_generic_02",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "02",
+      "prefab_path": "boulders/boulder_generic_02.dprefab",
+      "min": [
+        269,
+        14,
+        -55
+      ],
+      "max": [
+        277,
+        23,
+        -47
+      ],
+      "anchor": [
+        273,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "boulder_generic_03",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "03",
+      "prefab_path": "boulders/boulder_generic_03.dprefab",
+      "min": [
+        282,
+        14,
+        -55
+      ],
+      "max": [
+        290,
+        23,
+        -47
+      ],
+      "anchor": [
+        286,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "boulder_generic_04",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "04",
+      "prefab_path": "boulders/boulder_generic_04.dprefab",
+      "min": [
+        295,
+        14,
+        -55
+      ],
+      "max": [
+        303,
+        23,
+        -47
+      ],
+      "anchor": [
+        299,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "boulder_generic_05",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "05",
+      "prefab_path": "boulders/boulder_generic_05.dprefab",
+      "min": [
+        308,
+        14,
+        -55
+      ],
+      "max": [
+        316,
+        23,
+        -47
+      ],
+      "anchor": [
+        312,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "boulder_generic_06",
+      "category": "boulder",
+      "family": "generic",
+      "variant": "06",
+      "prefab_path": "boulders/boulder_generic_06.dprefab",
+      "min": [
+        321,
+        14,
+        -55
+      ],
+      "max": [
+        329,
+        23,
+        -47
+      ],
+      "anchor": [
+        325,
+        14,
+        -51
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "stone_skirt",
+      "palette_binding": "rock=host_stone"
+    },
+    {
+      "id": "fallen_log_generic_01",
+      "category": "fallen_log",
+      "family": "generic",
+      "variant": "01",
+      "prefab_path": "fallen_logs/fallen_log_generic_01.dprefab",
+      "min": [
+        256,
+        14,
+        -40
+      ],
+      "max": [
+        264,
+        21,
+        -32
+      ],
+      "anchor": [
+        260,
+        14,
+        -36
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_log"
+    },
+    {
+      "id": "fallen_log_generic_02",
+      "category": "fallen_log",
+      "family": "generic",
+      "variant": "02",
+      "prefab_path": "fallen_logs/fallen_log_generic_02.dprefab",
+      "min": [
+        269,
+        14,
+        -40
+      ],
+      "max": [
+        277,
+        21,
+        -32
+      ],
+      "anchor": [
+        273,
+        14,
+        -36
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_log"
+    },
+    {
+      "id": "fallen_log_generic_03",
+      "category": "fallen_log",
+      "family": "generic",
+      "variant": "03",
+      "prefab_path": "fallen_logs/fallen_log_generic_03.dprefab",
+      "min": [
+        282,
+        14,
+        -40
+      ],
+      "max": [
+        290,
+        21,
+        -32
+      ],
+      "anchor": [
+        286,
+        14,
+        -36
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_log"
+    },
+    {
+      "id": "fallen_log_generic_04",
+      "category": "fallen_log",
+      "family": "generic",
+      "variant": "04",
+      "prefab_path": "fallen_logs/fallen_log_generic_04.dprefab",
+      "min": [
+        295,
+        14,
+        -40
+      ],
+      "max": [
+        303,
+        21,
+        -32
+      ],
+      "anchor": [
+        299,
+        14,
+        -36
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": "wood=biome_log"
+    },
+    {
+      "id": "mushroom_amanita_01",
+      "category": "mushroom",
+      "family": "amanita",
+      "variant": "01",
+      "prefab_path": "mushrooms/amanita/mushroom_amanita_01.dprefab",
+      "min": [
+        256,
+        14,
+        -25
+      ],
+      "max": [
+        266,
+        29,
+        -15
+      ],
+      "anchor": [
+        261,
+        14,
+        -20
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_amanita_02",
+      "category": "mushroom",
+      "family": "amanita",
+      "variant": "02",
+      "prefab_path": "mushrooms/amanita/mushroom_amanita_02.dprefab",
+      "min": [
+        271,
+        14,
+        -25
+      ],
+      "max": [
+        281,
+        29,
+        -15
+      ],
+      "anchor": [
+        276,
+        14,
+        -20
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_amanita_03",
+      "category": "mushroom",
+      "family": "amanita",
+      "variant": "03",
+      "prefab_path": "mushrooms/amanita/mushroom_amanita_03.dprefab",
+      "min": [
+        286,
+        14,
+        -25
+      ],
+      "max": [
+        296,
+        29,
+        -15
+      ],
+      "anchor": [
+        291,
+        14,
+        -20
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_porcini_01",
+      "category": "mushroom",
+      "family": "porcini",
+      "variant": "01",
+      "prefab_path": "mushrooms/porcini/mushroom_porcini_01.dprefab",
+      "min": [
+        256,
+        14,
+        -9
+      ],
+      "max": [
+        266,
+        29,
+        1
+      ],
+      "anchor": [
+        261,
+        14,
+        -4
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_porcini_02",
+      "category": "mushroom",
+      "family": "porcini",
+      "variant": "02",
+      "prefab_path": "mushrooms/porcini/mushroom_porcini_02.dprefab",
+      "min": [
+        271,
+        14,
+        -9
+      ],
+      "max": [
+        281,
+        29,
+        1
+      ],
+      "anchor": [
+        276,
+        14,
+        -4
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_porcini_03",
+      "category": "mushroom",
+      "family": "porcini",
+      "variant": "03",
+      "prefab_path": "mushrooms/porcini/mushroom_porcini_03.dprefab",
+      "min": [
+        286,
+        14,
+        -9
+      ],
+      "max": [
+        296,
+        29,
+        1
+      ],
+      "anchor": [
+        291,
+        14,
+        -4
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_indigo_01",
+      "category": "mushroom",
+      "family": "indigo",
+      "variant": "01",
+      "prefab_path": "mushrooms/indigo/mushroom_indigo_01.dprefab",
+      "min": [
+        256,
+        14,
+        7
+      ],
+      "max": [
+        266,
+        29,
+        17
+      ],
+      "anchor": [
+        261,
+        14,
+        12
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_indigo_02",
+      "category": "mushroom",
+      "family": "indigo",
+      "variant": "02",
+      "prefab_path": "mushrooms/indigo/mushroom_indigo_02.dprefab",
+      "min": [
+        271,
+        14,
+        7
+      ],
+      "max": [
+        281,
+        29,
+        17
+      ],
+      "anchor": [
+        276,
+        14,
+        12
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_indigo_03",
+      "category": "mushroom",
+      "family": "indigo",
+      "variant": "03",
+      "prefab_path": "mushrooms/indigo/mushroom_indigo_03.dprefab",
+      "min": [
+        286,
+        14,
+        7
+      ],
+      "max": [
+        296,
+        29,
+        17
+      ],
+      "anchor": [
+        291,
+        14,
+        12
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_field_01",
+      "category": "mushroom",
+      "family": "field",
+      "variant": "01",
+      "prefab_path": "mushrooms/field/mushroom_field_01.dprefab",
+      "min": [
+        256,
+        14,
+        23
+      ],
+      "max": [
+        266,
+        29,
+        33
+      ],
+      "anchor": [
+        261,
+        14,
+        28
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_field_02",
+      "category": "mushroom",
+      "family": "field",
+      "variant": "02",
+      "prefab_path": "mushrooms/field/mushroom_field_02.dprefab",
+      "min": [
+        271,
+        14,
+        23
+      ],
+      "max": [
+        281,
+        29,
+        33
+      ],
+      "anchor": [
+        276,
+        14,
+        28
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "mushroom_field_03",
+      "category": "mushroom",
+      "family": "field",
+      "variant": "03",
+      "prefab_path": "mushrooms/field/mushroom_field_03.dprefab",
+      "min": [
+        286,
+        14,
+        23
+      ],
+      "max": [
+        296,
+        29,
+        33
+      ],
+      "anchor": [
+        291,
+        14,
+        28
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "roots_down",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_reef_spire_01",
+      "category": "marine",
+      "family": "reef_spire",
+      "variant": "01",
+      "prefab_path": "marine/reef_spire/marine_reef_spire_01.dprefab",
+      "min": [
+        256,
+        14,
+        39
+      ],
+      "max": [
+        266,
+        27,
+        49
+      ],
+      "anchor": [
+        261,
+        14,
+        44
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_reef_spire_02",
+      "category": "marine",
+      "family": "reef_spire",
+      "variant": "02",
+      "prefab_path": "marine/reef_spire/marine_reef_spire_02.dprefab",
+      "min": [
+        271,
+        14,
+        39
+      ],
+      "max": [
+        281,
+        27,
+        49
+      ],
+      "anchor": [
+        276,
+        14,
+        44
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_reef_spire_03",
+      "category": "marine",
+      "family": "reef_spire",
+      "variant": "03",
+      "prefab_path": "marine/reef_spire/marine_reef_spire_03.dprefab",
+      "min": [
+        286,
+        14,
+        39
+      ],
+      "max": [
+        296,
+        27,
+        49
+      ],
+      "anchor": [
+        291,
+        14,
+        44
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_reef_spire_04",
+      "category": "marine",
+      "family": "reef_spire",
+      "variant": "04",
+      "prefab_path": "marine/reef_spire/marine_reef_spire_04.dprefab",
+      "min": [
+        301,
+        14,
+        39
+      ],
+      "max": [
+        311,
+        27,
+        49
+      ],
+      "anchor": [
+        306,
+        14,
+        44
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_coral_cluster_01",
+      "category": "marine",
+      "family": "coral_cluster",
+      "variant": "01",
+      "prefab_path": "marine/coral_cluster/marine_coral_cluster_01.dprefab",
+      "min": [
+        256,
+        14,
+        55
+      ],
+      "max": [
+        266,
+        27,
+        65
+      ],
+      "anchor": [
+        261,
+        14,
+        60
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_coral_cluster_02",
+      "category": "marine",
+      "family": "coral_cluster",
+      "variant": "02",
+      "prefab_path": "marine/coral_cluster/marine_coral_cluster_02.dprefab",
+      "min": [
+        271,
+        14,
+        55
+      ],
+      "max": [
+        281,
+        27,
+        65
+      ],
+      "anchor": [
+        276,
+        14,
+        60
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_coral_cluster_03",
+      "category": "marine",
+      "family": "coral_cluster",
+      "variant": "03",
+      "prefab_path": "marine/coral_cluster/marine_coral_cluster_03.dprefab",
+      "min": [
+        286,
+        14,
+        55
+      ],
+      "max": [
+        296,
+        27,
+        65
+      ],
+      "anchor": [
+        291,
+        14,
+        60
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "marine_coral_cluster_04",
+      "category": "marine",
+      "family": "coral_cluster",
+      "variant": "04",
+      "prefab_path": "marine/coral_cluster/marine_coral_cluster_04.dprefab",
+      "min": [
+        301,
+        14,
+        55
+      ],
+      "max": [
+        311,
+        27,
+        65
+      ],
+      "anchor": [
+        306,
+        14,
+        60
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "ignore",
+      "foundation": "none",
+      "palette_binding": null
+    },
+    {
+      "id": "ruin_sample_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "01",
+      "prefab_path": "structures/ruins/ruin_sample_01.dprefab",
+      "min": [
+        256,
+        14,
+        71
+      ],
+      "max": [
+        276,
+        33,
+        91
+      ],
+      "anchor": [
+        266,
+        14,
+        81
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "ruin_sample_02",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "02",
+      "prefab_path": "structures/ruins/ruin_sample_02.dprefab",
+      "min": [
+        281,
+        14,
+        71
+      ],
+      "max": [
+        301,
+        33,
+        91
+      ],
+      "anchor": [
+        291,
+        14,
+        81
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_01",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "01",
+      "prefab_path": "structures/reserved/structure_reserved_01.dprefab",
+      "min": [
+        306,
+        14,
+        71
+      ],
+      "max": [
+        326,
+        33,
+        91
+      ],
+      "anchor": [
+        316,
+        14,
+        81
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_02",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "02",
+      "prefab_path": "structures/reserved/structure_reserved_02.dprefab",
+      "min": [
+        256,
+        14,
+        97
+      ],
+      "max": [
+        276,
+        33,
+        117
+      ],
+      "anchor": [
+        266,
+        14,
+        107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_03",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "03",
+      "prefab_path": "structures/reserved/structure_reserved_03.dprefab",
+      "min": [
+        281,
+        14,
+        97
+      ],
+      "max": [
+        301,
+        33,
+        117
+      ],
+      "anchor": [
+        291,
+        14,
+        107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_04",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "04",
+      "prefab_path": "structures/reserved/structure_reserved_04.dprefab",
+      "min": [
+        306,
+        14,
+        97
+      ],
+      "max": [
+        326,
+        33,
+        117
+      ],
+      "anchor": [
+        316,
+        14,
+        107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    }
+  ]
+}

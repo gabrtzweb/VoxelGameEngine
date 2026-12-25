@@ -6,6 +6,7 @@ pub mod generator;
 #[cfg(feature = "dev-tools")]
 pub mod inspector;
 pub mod laboratory_map;
+pub mod prefabs;
 pub mod strata;
 
 pub use adventure::AdventureWorldMap;
@@ -15,4 +16,5 @@ pub use generator::TerrainGenerator;
 #[cfg(feature = "dev-tools")]
 pub use inspector::TerrainInspectorPlugin;
 pub use laboratory_map::LaboratoryWorldMap;
+pub use prefabs::{PrefabLibraryToolsPlugin, PrefabRegistry, get_prefab_registry};
 pub use strata::StrataGenerator;

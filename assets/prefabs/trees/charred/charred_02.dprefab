@@ -1,0 +1,37 @@
+PREFAB_V1
+ID charred_02
+CATEGORY tree
+FAMILY charred
+SIZE 15 24 15
+ORIGIN 7 0 7
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION roots_down
+LOD 6.00 0.00 0.00 tree_charred_log none false
+SOCKETS 0
+MARKERS 0
+PALETTE 3
+tree_charred_bark
+tree_charred_log
+tree_charred_branch
+BLOCKS 19
+0 0 -1 0 2 2
+-1 0 0 0 2 0
+0 0 0 1 0 0
+0 0 1 0 1 0
+0 1 0 1 0 0
+0 2 0 1 0 0
+0 3 0 1 0 0
+0 3 1 2 8 0
+0 4 -1 2 8 1
+0 4 0 1 0 0
+0 4 1 2 8 4
+0 5 -1 2 8 4
+-1 5 0 2 8 3
+0 5 0 1 0 0
+-1 6 0 2 8 4
+0 6 0 1 0 0
+1 6 0 2 8 2
+0 7 0 2 8 4
+1 7 0 2 8 4

@@ -68,6 +68,7 @@ impl PluginGroup for VoxelEnginePlugins {
             .add(world::WorldPlugin)
             .add(meshing::MeshingPlugin)
             .add(simulation::SimulationPlugin)
+            .add(generation::PrefabLibraryToolsPlugin)
             .add(gameplay::GameplayPlugin)
             .add(entities::EntitiesPlugin)
             .add(core::DynamicFpsPlugin)

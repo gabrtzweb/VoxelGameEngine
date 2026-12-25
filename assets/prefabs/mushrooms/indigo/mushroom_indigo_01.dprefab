@@ -1,0 +1,25 @@
+PREFAB_V1
+ID mushroom_indigo_01
+CATEGORY mushroom
+FAMILY indigo
+SIZE 11 16 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE ignore
+FOUNDATION roots_down
+LOD 1.00 1.50 2.00 mushroom_stem mushroom_indigo_cap false
+SOCKETS 0
+MARKERS 0
+PALETTE 2
+mushroom_stem
+mushroom_indigo_cap
+BLOCKS 8
+0 0 0 0 3 0
+0 1 0 0 3 0
+0 2 -1 1 0 0
+-1 2 0 1 0 0
+0 2 0 1 0 0
+1 2 0 1 0 0
+0 2 1 1 0 0
+0 3 0 1 0 0

@@ -1,0 +1,57 @@
+PREFAB_V1
+ID ruin_sample_02
+CATEGORY structure
+FAMILY ruins
+SIZE 21 20 21
+ORIGIN 10 0 10
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE carve
+FOUNDATION stone_skirt
+SOCKETS 0
+MARKERS 0
+PALETTE 4
+deco_limestone_bricks
+rock_limestone_cobbled
+util_barrel
+util_crate_empty
+BLOCKS 39
+-3 0 -3 0 0 0
+-2 0 -3 0 0 0
+-1 0 -3 1 0 0
+0 0 -3 0 0 0
+-3 0 -2 1 0 0
+-2 0 -2 2 29 0
+-1 0 -2 3 29 0
+-3 0 -1 1 0 0
+-3 0 0 1 0 0
+-3 1 -3 0 0 0
+-2 1 -3 0 0 0
+-1 1 -3 0 0 0
+0 1 -3 0 0 0
+-3 1 -2 0 0 0
+-3 1 -1 0 0 0
+-3 1 0 0 0 0
+-3 2 -3 0 0 0
+-2 2 -3 0 0 0
+-1 2 -3 0 0 0
+0 2 -3 0 0 0
+-3 2 -2 1 0 0
+-3 2 -1 0 0 0
+-3 2 0 1 0 0
+-3 3 -3 1 0 0
+-2 3 -3 1 0 0
+-1 3 -3 1 0 0
+0 3 -3 1 0 0
+-3 3 -2 0 0 0
+-3 3 -1 0 0 0
+-3 3 0 1 0 0
+-3 4 -3 0 0 0
+-2 4 -3 0 0 0
+-1 4 -3 1 0 0
+0 4 -3 0 0 0
+-3 4 -2 0 0 0
+-3 5 -3 1 0 0
+-2 5 -3 0 0 0
+-1 5 -3 0 0 0
+-3 5 -2 0 0 0

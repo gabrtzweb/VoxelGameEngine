@@ -110,6 +110,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::CobwebArch
                 | Voxel::CobwebFloor
                 | Voxel::CobwebHanging
+                | Voxel::PrefabVoid
         )
         && !is_occupied
         && !v.is_inventory_only_item())
@@ -759,7 +760,11 @@ impl Voxel {
     pub const fn is_transparent_const(self) -> bool {
         matches!(
             self,
-            Self::WaterOccupied | Self::LiquidSpringWater | Self::LiquidWater | Self::FrostIce
+            Self::WaterOccupied
+                | Self::LiquidSpringWater
+                | Self::LiquidWater
+                | Self::FrostIce
+                | Self::PrefabVoid
         )
     }
 
