@@ -186,6 +186,13 @@ pub fn terrain_inspector_ui(
                     .default_open(true)
                     .show(ui, |ui| {
                         ui.checkbox(&mut plots_res.show_wireframes, "Show Plot Wireframes");
+                        ui.label(
+                            egui::RichText::new(
+                                "Colors: Green=Tree/Bush  Yellow=Boulder  Orange=Log  Red=Mushroom  Blue=Marine  Purple=Structure",
+                            )
+                            .small()
+                            .color(egui::Color32::from_rgb(175, 180, 195)),
+                        );
                         let reg = super::prefabs::get_prefab_registry();
                         ui.label(format!(
                             "Plots: {} | Loaded Prefabs: {}",
@@ -193,18 +200,55 @@ pub fn terrain_inspector_ui(
                             reg.total_count()
                         ));
                         let mut pending_export_plot = None;
+                        let mut pending_plot_edit = None;
                         if let Some(idx) = plots_res.current_plot_idx
                             && let Some(plot) = plots_res.manifest.plots.get_mut(idx)
                         {
                             ui.separator();
-                            ui.label(format!("Active Plot: {}", plot.id));
+                            ui.horizontal(|ui| {
+                                ui.label("ID:");
+                                let resp = ui.text_edit_singleline(&mut plot.id);
+                                if resp.changed() {
+                                    let safe_id = plot.id.trim().replace(' ', "_");
+                                    let safe_fam = plot.family.trim().replace(' ', "_");
+                                    let folder = match plot.category.as_str() {
+                                        "tree" => format!("trees/{safe_fam}"),
+                                        "bush" => "bushes".to_string(),
+                                        "boulder" => "boulders".to_string(),
+                                        "fallen_log" => "fallen_logs".to_string(),
+                                        "mushroom" => format!("mushrooms/{safe_fam}"),
+                                        "marine" => format!("marine/{safe_fam}"),
+                                        "structure" => format!("structures/{safe_fam}"),
+                                        other => format!("{other}/{safe_fam}"),
+                                    };
+                                    plot.prefab_path = format!("{folder}/{safe_id}.dprefab");
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(format!("Cat: {} | Fam:", plot.category));
+                                let resp = ui.text_edit_singleline(&mut plot.family);
+                                if resp.changed() {
+                                    let safe_id = plot.id.trim().replace(' ', "_");
+                                    let safe_fam = plot.family.trim().replace(' ', "_");
+                                    let folder = match plot.category.as_str() {
+                                        "tree" => format!("trees/{safe_fam}"),
+                                        "bush" => "bushes".to_string(),
+                                        "boulder" => "boulders".to_string(),
+                                        "fallen_log" => "fallen_logs".to_string(),
+                                        "mushroom" => format!("mushrooms/{safe_fam}"),
+                                        "marine" => format!("marine/{safe_fam}"),
+                                        "structure" => format!("structures/{safe_fam}"),
+                                        other => format!("{other}/{safe_fam}"),
+                                    };
+                                    plot.prefab_path = format!("{folder}/{safe_id}.dprefab");
+                                }
+                            });
                             ui.label(format!(
-                                "Category: {} / {}  ({}x{}x{})",
-                                plot.category,
-                                plot.family,
+                                "Size: {}x{}x{} -> {}",
                                 plot.max[0] - plot.min[0] + 1,
                                 plot.max[1] - plot.min[1] + 1,
                                 plot.max[2] - plot.min[2] + 1,
+                                plot.prefab_path
                             ));
                             ui.add(egui::Slider::new(&mut plot.weight, 0.1..=5.0).text("Weight"));
                             ui.horizontal(|ui| {
@@ -238,36 +282,154 @@ pub fn terrain_inspector_ui(
                                     "Stone",
                                 );
                             });
-                            if world.is_some() && ui.button("Export Active Plot").clicked() {
-                                pending_export_plot = Some(plot.clone());
+                            if world.is_some() {
+                                ui.horizontal(|ui| {
+                                    if ui.button("Copy").clicked() {
+                                        pending_plot_edit =
+                                            Some(super::prefabs::PlotEditAction::CopyActive);
+                                    }
+                                    if ui.button("Mirror X").clicked() {
+                                        pending_plot_edit =
+                                            Some(super::prefabs::PlotEditAction::MirrorActiveX);
+                                    }
+                                    if ui.button("Mirror Z").clicked() {
+                                        pending_plot_edit =
+                                            Some(super::prefabs::PlotEditAction::MirrorActiveZ);
+                                    }
+                                    if ui.button("Clear").clicked() {
+                                        pending_plot_edit =
+                                            Some(super::prefabs::PlotEditAction::ClearActive);
+                                    }
+                                });
+                                if ui.button("Export Active Plot").clicked() {
+                                    pending_export_plot = Some(plot.clone());
+                                }
                             }
                         } else {
-                            ui.label("Walk into a plot to inspect/edit it.");
+                            ui.label("Walk into a plot to inspect/rename/export it.");
+                        }
+                        if plots_res.current_plot_idx.is_some()
+                            && world.is_some()
+                            && let Some(ref cb) = plots_res.clipboard
+                        {
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "Clipboard: {} ({} blocks)",
+                                    cb.source_id,
+                                    cb.blocks.len()
+                                ))
+                                .small(),
+                            );
+                            ui.horizontal(|ui| {
+                                for (step, label) in
+                                    [(0u8, "0°"), (1, "90°"), (2, "180°"), (3, "270°")]
+                                {
+                                    ui.selectable_value(
+                                        &mut plots_res.paste_rot_steps,
+                                        step,
+                                        label,
+                                    );
+                                }
+                                if ui.button("Paste").clicked() {
+                                    pending_plot_edit =
+                                        Some(super::prefabs::PlotEditAction::PasteActive {
+                                            rot_steps: plots_res.paste_rot_steps,
+                                        });
+                                }
+                            });
+                        }
+                        if let Some(action) = pending_plot_edit {
+                            plots_res.pending_edit = Some(action);
                         }
                         if let (Some(w), Some(plot)) = (world.as_ref(), pending_export_plot) {
                             let _ =
                                 super::prefabs::save_library_plots_manifest(&plots_res.manifest);
                             match super::prefabs::export_plot_from_world(w, &generator, &plot) {
-                                Ok(n) => {
-                                    let total = super::prefabs::reload_prefab_registry();
-                                    info!(
-                                        "Exported plot {} ({n} blocks; {total} loaded)",
-                                        plot.id
-                                    );
+                                Ok((n, changed)) => {
+                                    if changed {
+                                        let total = super::prefabs::reload_prefab_registry();
+                                        info!(
+                                            "Exported plot {} ({n} blocks; {total} loaded)",
+                                            plot.id
+                                        );
+                                    } else {
+                                        info!("Plot {} unchanged ({n} blocks)", plot.id);
+                                    }
                                 }
                                 Err(e) => error!("Export failed for {}: {e}", plot.id),
                             }
                         }
+                        ui.separator();
+                        egui::CollapsingHeader::new("+ Create New Plot Here")
+                            .default_open(false)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label("ID:");
+                                    ui.text_edit_singleline(&mut plots_res.new_id);
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Cat:");
+                                    for cat in [
+                                        "tree",
+                                        "bush",
+                                        "boulder",
+                                        "mushroom",
+                                        "marine",
+                                        "structure",
+                                    ] {
+                                        ui.selectable_value(
+                                            &mut plots_res.new_category,
+                                            cat.to_string(),
+                                            cat,
+                                        );
+                                    }
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Family:");
+                                    ui.text_edit_singleline(&mut plots_res.new_family);
+                                });
+                                ui.horizontal(|ui| {
+                                    ui.label("Size:");
+                                    ui.selectable_value(&mut plots_res.new_size_preset, 0, "9x10");
+                                    ui.selectable_value(&mut plots_res.new_size_preset, 1, "15x24");
+                                    ui.selectable_value(&mut plots_res.new_size_preset, 2, "19x32");
+                                    ui.selectable_value(&mut plots_res.new_size_preset, 3, "21x22");
+                                });
+                                if let Some(tf) = player_query.iter().next()
+                                    && ui.button("Place New Plot at Player").clicked()
+                                {
+                                    let (half_xz, height) = match plots_res.new_size_preset {
+                                        0 => (4, 10),
+                                        1 => (7, 24),
+                                        2 => (9, 32),
+                                        _ => (10, 22),
+                                    };
+                                    plots_res.pending_create =
+                                        Some(super::prefabs::tools::CreatePlotRequest {
+                                            id: plots_res.new_id.clone(),
+                                            category: plots_res.new_category.clone(),
+                                            family: plots_res.new_family.clone(),
+                                            half_xz,
+                                            height,
+                                            air_mode: plots_res.new_air_mode.clone(),
+                                            foundation: plots_res.new_foundation.clone(),
+                                            center_xz: IVec2::new(
+                                                tf.translation.x.floor() as i32,
+                                                tf.translation.z.floor() as i32,
+                                            ),
+                                        });
+                                }
+                            });
                         ui.horizontal(|ui| {
                             if let Some(ref w) = world
-                                && ui.button("Export All Plots").clicked()
+                                && ui.button("Export Modified Plots").clicked()
                             {
                                 let _ = super::prefabs::save_library_plots_manifest(
                                     &plots_res.manifest,
                                 );
                                 match super::prefabs::export_all_library_plots(w, &generator) {
                                     Ok((cnt, blks)) => {
-                                        info!("Exported {cnt} prefabs ({blks} blocks)");
+                                        info!("Exported {cnt} modified prefab(s) ({blks} blocks)");
                                     }
                                     Err(e) => error!("Bulk export failed: {e}"),
                                 }

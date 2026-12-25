@@ -95,6 +95,140 @@ fn rotate_once_cw(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 {
     }
 }
 
+/// Mirrors a relative `(dx, dz)` voxel offset across the X axis (`dx -> -dx`).
+#[inline]
+pub fn mirror_offset_x(dx: i16, dz: i16) -> (i16, i16) {
+    (-dx, dz)
+}
+
+/// Mirrors a relative `(dx, dz)` voxel offset across the Z axis (`dz -> -dz`).
+#[inline]
+pub fn mirror_offset_z(dx: i16, dz: i16) -> (i16, i16) {
+    (dx, -dz)
+}
+
+/// Mirrors a voxel's `(shape, orientation)` across the X axis (`+X <-> -X`).
+pub fn mirror_shape_orient_x(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 {
+    if voxel.is_branch() {
+        return match orient % 6 {
+            2 => 3,
+            3 => 2,
+            other => other,
+        };
+    }
+
+    match shape {
+        BlockShape::Slab | BlockShape::WallDecal | BlockShape::CrossBillboard => match orient % 6 {
+            4 => 5,
+            5 => 4,
+            other => other,
+        },
+        BlockShape::Stair => {
+            let inv = if orient >= 4 { 4 } else { 0 };
+            let next = match orient % 4 {
+                0 => 1,
+                1 => 0,
+                other => other,
+            };
+            inv + next
+        }
+        BlockShape::Column => match orient % 7 {
+            1 => 2,
+            2 => 1,
+            3 => 4,
+            4 => 3,
+            other => other,
+        },
+        BlockShape::Torch | BlockShape::CoralFan => match orient % 5 {
+            3 => 4,
+            4 => 3,
+            other => other,
+        },
+        BlockShape::Pebble
+        | BlockShape::PebbleCluster
+        | BlockShape::Rubble
+        | BlockShape::StickPile
+        | BlockShape::CocoaPod
+        | BlockShape::Globe
+        | BlockShape::CeramicPot
+        | BlockShape::Bucket
+        | BlockShape::Book
+        | BlockShape::BookOpen
+        | BlockShape::Explosive
+        | BlockShape::CobwebArch => {
+            let hi = orient & !3;
+            let lo = match orient & 3 {
+                1 => 3,
+                3 => 1,
+                other => other,
+            };
+            hi | lo
+        }
+        _ => orient,
+    }
+}
+
+/// Mirrors a voxel's `(shape, orientation)` across the Z axis (`+Z <-> -Z`).
+pub fn mirror_shape_orient_z(voxel: Voxel, shape: BlockShape, orient: u8) -> u8 {
+    if voxel.is_branch() {
+        return match orient % 6 {
+            0 => 1,
+            1 => 0,
+            other => other,
+        };
+    }
+
+    match shape {
+        BlockShape::Slab | BlockShape::WallDecal | BlockShape::CrossBillboard => match orient % 6 {
+            2 => 3,
+            3 => 2,
+            other => other,
+        },
+        BlockShape::Stair => {
+            let inv = if orient >= 4 { 4 } else { 0 };
+            let next = match orient % 4 {
+                2 => 3,
+                3 => 2,
+                other => other,
+            };
+            inv + next
+        }
+        BlockShape::Column => match orient % 7 {
+            1 => 3,
+            3 => 1,
+            2 => 4,
+            4 => 2,
+            other => other,
+        },
+        BlockShape::Torch | BlockShape::CoralFan => match orient % 5 {
+            1 => 2,
+            2 => 1,
+            other => other,
+        },
+        BlockShape::Pebble
+        | BlockShape::PebbleCluster
+        | BlockShape::Rubble
+        | BlockShape::StickPile
+        | BlockShape::CocoaPod
+        | BlockShape::Globe
+        | BlockShape::CeramicPot
+        | BlockShape::Bucket
+        | BlockShape::Book
+        | BlockShape::BookOpen
+        | BlockShape::Explosive
+        | BlockShape::CobwebArch => {
+            let hi = orient & !3;
+            let lo = match orient & 3 {
+                0 => 2,
+                2 => 0,
+                other => other,
+            };
+            hi | lo
+        }
+        _ => orient,
+    }
+}
+
 /// Optional biome/material palette remapping applied while stamping generic prefabs.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PaletteSwap {
@@ -285,5 +419,69 @@ mod tests {
             rotate_shape_orient_cw(Voxel::OakBranch, BlockShape::CrossBillboard, 0, 1),
             3
         );
+    }
+
+    #[test]
+    fn test_double_mirror_is_identity() {
+        for o in 0..6u8 {
+            let mx = mirror_shape_orient_x(Voxel::OakBranch, BlockShape::CrossBillboard, o);
+            assert_eq!(
+                mirror_shape_orient_x(Voxel::OakBranch, BlockShape::CrossBillboard, mx),
+                o
+            );
+            let mz = mirror_shape_orient_z(Voxel::OakBranch, BlockShape::CrossBillboard, o);
+            assert_eq!(
+                mirror_shape_orient_z(Voxel::OakBranch, BlockShape::CrossBillboard, mz),
+                o
+            );
+        }
+        assert_eq!(
+            mirror_shape_orient_x(Voxel::OakBranch, BlockShape::CrossBillboard, 2),
+            3
+        );
+        assert_eq!(
+            mirror_shape_orient_z(Voxel::OakBranch, BlockShape::CrossBillboard, 0),
+            1
+        );
+
+        for shape in [
+            BlockShape::Full,
+            BlockShape::Slab,
+            BlockShape::Stair,
+            BlockShape::Column,
+            BlockShape::Torch,
+            BlockShape::CoralFan,
+            BlockShape::WallDecal,
+            BlockShape::CrossBillboard,
+            BlockShape::Pebble,
+            BlockShape::PebbleCluster,
+            BlockShape::Rubble,
+            BlockShape::StickPile,
+            BlockShape::CocoaPod,
+            BlockShape::Globe,
+            BlockShape::CeramicPot,
+            BlockShape::Bucket,
+            BlockShape::Book,
+            BlockShape::BookOpen,
+            BlockShape::Explosive,
+            BlockShape::CobwebArch,
+        ] {
+            for o in 0..shape.orientation_count() {
+                let mx = mirror_shape_orient_x(Voxel::Andesite, shape, o);
+                assert_eq!(
+                    mirror_shape_orient_x(Voxel::Andesite, shape, mx),
+                    o,
+                    "shape {shape:?} orient {o} failed double mirror X"
+                );
+                let mz = mirror_shape_orient_z(Voxel::Andesite, shape, o);
+                assert_eq!(
+                    mirror_shape_orient_z(Voxel::Andesite, shape, mz),
+                    o,
+                    "shape {shape:?} orient {o} failed double mirror Z"
+                );
+            }
+        }
+        assert_eq!(mirror_offset_x(3, -5), (-3, -5));
+        assert_eq!(mirror_offset_z(3, -5), (3, 5));
     }
 }

@@ -95,6 +95,11 @@ pub(super) fn sync_preloaded_world_map(
         return;
     };
 
+    // Display World renders 1:1 directly from MapCache + cached top surface (no procedural atlas preload).
+    if gen_res.block_lab_mode {
+        return;
+    }
+
     // Authored world map preloads asynchronously on `[M]`.
     let (world_w, world_h) = gen_res.active_world_dimensions();
     let fp = gen_res.active_fingerprint();

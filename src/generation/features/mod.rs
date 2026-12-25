@@ -523,11 +523,33 @@ pub(super) fn bark_for_log(log: Voxel) -> Voxel {
         Voxel::PineLog => Voxel::PineWood,
         Voxel::MapleLog => Voxel::MapleWood,
         Voxel::CherryLog => Voxel::CherryWood,
+        Voxel::AcaciaLog => Voxel::AcaciaWood,
+        Voxel::PalmLog => Voxel::PalmWood,
         Voxel::MahoganyLog => Voxel::MahoganyWood,
         Voxel::MangroveLog => Voxel::MangroveWood,
         Voxel::WillowLog => Voxel::WillowWood,
         Voxel::YewLog => Voxel::YewWood,
+        Voxel::CharredLog => Voxel::CharredWood,
+        Voxel::RootswoodLog => Voxel::RootswoodWood,
         _ => Voxel::OakWood,
+    }
+}
+
+pub(super) fn branch_for_log(log: Voxel) -> Voxel {
+    match log {
+        Voxel::BirchLog => Voxel::BirchBranch,
+        Voxel::PineLog => Voxel::PineBranch,
+        Voxel::MapleLog => Voxel::MapleBranch,
+        Voxel::CherryLog => Voxel::CherryBranch,
+        Voxel::AcaciaLog => Voxel::AcaciaBranch,
+        Voxel::PalmLog => Voxel::PalmBranch,
+        Voxel::MahoganyLog => Voxel::MahoganyBranch,
+        Voxel::MangroveLog => Voxel::MangroveBranch,
+        Voxel::WillowLog => Voxel::WillowBranch,
+        Voxel::YewLog => Voxel::YewBranch,
+        Voxel::CharredLog => Voxel::CharredBranch,
+        Voxel::RootswoodLog => Voxel::RootswoodBranch,
+        _ => Voxel::OakBranch,
     }
 }
 

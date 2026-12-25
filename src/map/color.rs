@@ -122,3 +122,14 @@ pub fn unexplored_color(wx: i32, wz: i32) -> [u8; 4] {
         [18, 19, 24, 255]
     }
 }
+
+/// Distinct outer void color for Display World so the island stands apart from its black prototype floor.
+#[inline]
+pub fn display_void_color(wx: i32, wz: i32) -> [u8; 4] {
+    let on_chunk_border = wx.rem_euclid(16) == 0 || wz.rem_euclid(16) == 0;
+    if on_chunk_border {
+        [18, 22, 34, 255]
+    } else {
+        [10, 12, 20, 255]
+    }
+}

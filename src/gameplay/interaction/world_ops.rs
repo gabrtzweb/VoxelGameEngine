@@ -2,6 +2,34 @@ use bevy::prelude::*;
 
 use crate::world::{BlockShape, Voxel, VoxelWorld, WorldModificationStore};
 
+fn is_fixture_submerged_in_water(world: &VoxelWorld, world_voxel: IVec3) -> bool {
+    const CHECK_DIRS: [IVec3; 5] = [IVec3::Y, IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z];
+    if CHECK_DIRS
+        .into_iter()
+        .any(|off| world.get_voxel(world_voxel + off).is_some_and(Voxel::is_water))
+    {
+        return true;
+    }
+
+    let mut cur = world_voxel + IVec3::Y;
+    for _ in 0..16 {
+        let Some(v) = world.get_voxel(cur) else {
+            break;
+        };
+        if !(v.is_marine_flora() || v.is_coral_fan()) {
+            break;
+        }
+        if CHECK_DIRS
+            .into_iter()
+            .any(|off| world.get_voxel(cur + off).is_some_and(Voxel::is_water))
+        {
+            return true;
+        }
+        cur += IVec3::Y;
+    }
+    false
+}
+
 fn resolve_removed_voxel_replacement(
     world: &VoxelWorld,
     world_voxel: IVec3,
@@ -11,16 +39,7 @@ fn resolve_removed_voxel_replacement(
         || prev_voxel.is_pebble()
         || prev_voxel.is_marine_flora()
         || prev_voxel.is_coral_fan())
-        && (world
-            .get_voxel(world_voxel + IVec3::Y)
-            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
-            || [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
-                .into_iter()
-                .any(|off| {
-                    world
-                        .get_voxel(world_voxel + off)
-                        .is_some_and(Voxel::is_water)
-                }));
+        && is_fixture_submerged_in_water(world, world_voxel);
 
     if prev_voxel == Voxel::WaterOccupied || is_submerged_fixture {
         return Voxel::LiquidWater;
@@ -307,6 +326,8 @@ pub(super) fn remove_block_detailed(
                 | Voxel::VegeArcticMossHangingBody
                 | Voxel::VegeHangingRootsTip
                 | Voxel::VegeHangingRootsBody
+                | Voxel::CobwebHanging
+                | Voxel::CobwebHangingBody
         ) {
             if push_removed(world, modifications, vine_down_pos, &mut broken, edited_out) {
                 vine_down_pos -= IVec3::Y;
@@ -389,6 +410,7 @@ pub(super) fn remove_block_detailed(
             Voxel::VegeMossHangingBody => Some(Voxel::VegeMossHangingTip),
             Voxel::VegeArcticMossHangingBody => Some(Voxel::VegeArcticMossHangingTip),
             Voxel::VegeHangingRootsBody => Some(Voxel::VegeHangingRootsTip),
+            Voxel::CobwebHangingBody => Some(Voxel::CobwebHanging),
             _ => None,
         };
         if let Some(tip) = converted_tip {
@@ -415,7 +437,10 @@ pub(super) fn remove_block_detailed(
     if let Some(v) = world.get_voxel(below_pos) {
         let (s, o) = world.get_shape(below_pos);
         if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 1)
-            || matches!(v, Voxel::CobwebHanging | Voxel::CobwebArch)
+            || matches!(
+                v,
+                Voxel::CobwebHanging | Voxel::CobwebHangingBody | Voxel::CobwebArch
+            )
             || (v == Voxel::VegeRootlet && o == 1)
         {
             push_removed(world, modifications, below_pos, &mut broken, edited_out);

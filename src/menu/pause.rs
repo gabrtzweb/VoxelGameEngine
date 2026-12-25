@@ -901,7 +901,10 @@ fn handle_pause_menu_buttons(
                                         world,
                                         terrain_gen,
                                     ) {
-                                        Ok((exported, _)) => format!(" & {exported} prefabs"),
+                                        Ok((0, _)) => " (no prefab changes)".to_string(),
+                                        Ok((modified, _)) => {
+                                            format!(" ({modified} prefab(s) updated)")
+                                        }
                                         Err(e) => {
                                             error!("Failed to export prefabs: {e}");
                                             String::new()

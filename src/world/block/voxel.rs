@@ -789,6 +789,7 @@ pub enum Voxel {
     PrefabAnchor = 768,
     PrefabVoid = 769,
     PrefabSocket = 770,
+    CobwebHangingBody = 771,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1386,10 +1387,10 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=770).
-    pub const ALL: [Voxel; 768] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=771).
+    pub const ALL: [Voxel; 769] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 527;
+    pub const WORLD_BLOCK_COUNT: usize = 528;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1399,8 +1400,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 770 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 770.
+        if val <= 771 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 771.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1505,6 +1506,7 @@ impl Voxel {
             Self::DecoBook => Self::ItemBook,
             Self::DecoBookOpen => Self::ItemBook,
             Self::VegeHangingRootsBody => Self::VegeHangingRootsTip,
+            Self::CobwebHangingBody => Self::CobwebHanging,
             Self::DecoBucketCeramic => Self::ToolBucketCeramicEmpty,
             Self::DecoBucketIron => Self::ToolBucketIronEmpty,
             Self::DecoBucketWood => Self::ToolBucketWoodEmpty,
@@ -1798,8 +1800,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 768] {
-    let mut arr = [Voxel::Air; 768];
+const fn generate_all_voxels() -> [Voxel; 769] {
+    let mut arr = [Voxel::Air; 769];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1810,5 +1812,5 @@ const fn generate_all_voxels() -> [Voxel; 768] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 770);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 771);
 };

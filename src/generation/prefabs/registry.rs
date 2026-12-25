@@ -112,6 +112,39 @@ impl PrefabRegistry {
         }
     }
 
+    pub fn from_prefabs(prefabs: Vec<Arc<PrefabData>>) -> Self {
+        let mut by_family: HashMap<(String, String), Vec<Arc<PrefabData>>> = HashMap::new();
+        let mut total_prefabs = 0usize;
+        for prefab in prefabs {
+            if prefab.blocks.is_empty() {
+                continue;
+            }
+            let key = (prefab.category.clone(), prefab.family.clone());
+            by_family.entry(key).or_default().push(prefab);
+            total_prefabs += 1;
+        }
+        for list in by_family.values_mut() {
+            list.sort_by(|a, b| a.id.cmp(&b.id));
+        }
+        Self {
+            by_family,
+            total_prefabs,
+        }
+    }
+
+    pub fn prefabs_with_socket_tag(&self, tag: &str) -> Vec<Arc<PrefabData>> {
+        let mut matches = Vec::new();
+        for list in self.by_family.values() {
+            for p in list {
+                if p.sockets.iter().any(|s| s.tag == tag) {
+                    matches.push(p.clone());
+                }
+            }
+        }
+        matches.sort_by(|a, b| a.id.cmp(&b.id));
+        matches
+    }
+
     #[inline]
     pub fn total_count(&self) -> usize {
         self.total_prefabs

@@ -365,6 +365,61 @@ pub const DISPLAY_WORLD_LAYOUT_PATH: &str = "assets/worlds/display_world.dworld"
 #[derive(Clone)]
 struct BlockLabLayout {
     overrides: std::collections::HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)>,
+    top_surface: std::collections::HashMap<(i32, i32), (i16, Voxel)>,
+}
+
+impl BlockLabLayout {
+    fn from_overrides(
+        overrides: std::collections::HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)>,
+    ) -> Self {
+        let mut top_surface: std::collections::HashMap<(i32, i32), (i16, Voxel)> =
+            std::collections::HashMap::with_capacity(overrides.len() / 2 + 64);
+        for (&(wx, wy, wz), &(v, _, _)) in &overrides {
+            if wy < 13 || v == Voxel::Air || v.is_prefab_marker() {
+                continue;
+            }
+            let h = wy as i16;
+            top_surface
+                .entry((wx, wz))
+                .and_modify(|cur| {
+                    if h > cur.0 {
+                        *cur = (h, v);
+                    }
+                })
+                .or_insert((h, v));
+        }
+        Self {
+            overrides,
+            top_surface,
+        }
+    }
+}
+
+/// Fast O(1) lookup into the cached Display World layout (never regenerates chunks).
+pub fn sample_display_world_cached(wx: i32, wy: i32, wz: i32) -> (Voxel, BlockShape, u8) {
+    let layout = get_or_init_display_world_layout();
+    if let Some(&entry) = layout.overrides.get(&(wx, wy, wz)) {
+        entry
+    } else {
+        (display_world_base_voxel(wx, wy, wz), BlockShape::Full, 0)
+    }
+}
+
+/// Fast O(1) top-surface lookup for World Map & Minimap inside Display World bounds.
+pub fn sample_display_world_top_surface(wx: i32, wz: i32) -> Option<(i16, Voxel)> {
+    let min_x = DISPLAY_WORLD_CHUNK_MIN_X * CHUNK_SIZE as i32;
+    let max_x = (DISPLAY_WORLD_CHUNK_MAX_X + 1) * CHUNK_SIZE as i32 - 1;
+    let min_z = DISPLAY_WORLD_CHUNK_MIN_Z * CHUNK_SIZE as i32;
+    let max_z = (DISPLAY_WORLD_CHUNK_MAX_Z + 1) * CHUNK_SIZE as i32 - 1;
+    if !(min_x..=max_x).contains(&wx) || !(min_z..=max_z).contains(&wz) {
+        return None;
+    }
+    let layout = get_or_init_display_world_layout();
+    if let Some(&top) = layout.top_surface.get(&(wx, wz)) {
+        Some(top)
+    } else {
+        Some((13, display_world_base_voxel(wx, 13, wz)))
+    }
 }
 
 static DISPLAY_WORLD_CACHE: std::sync::OnceLock<
@@ -449,30 +504,33 @@ fn load_display_world_file() -> Option<BlockLabLayout> {
             overrides.insert((wx, wy, wz), (v, sh, orient));
         }
     }
-    Some(BlockLabLayout { overrides })
+    Some(BlockLabLayout::from_overrides(overrides))
 }
 
-/// Saves the current 10x10 Display World island (including all user edits) to `assets/worlds/display_world.dworld`
-/// and refreshes the in-memory generator layout cache.
+/// Saves the current Display World island (including all user edits) to `assets/worlds/display_world.dworld`
+/// and refreshes the in-memory generator layout cache. Unloaded chunks are preserved directly from cache
+/// in O(1) so saves remain near-instant regardless of island size.
 pub fn save_display_world_layout(
     world: &crate::world::VoxelWorld,
-    generator: &TerrainGenerator,
+    _generator: &TerrainGenerator,
 ) -> Result<usize, String> {
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
     use std::fmt::Write as _;
 
-    let mut entries: Vec<(i32, i32, i32, Voxel, BlockShape, u8)> = Vec::new();
+    let cached_layout = get_or_init_display_world_layout();
+    let mut loaded_coords: HashSet<IVec3> = HashSet::new();
+    let mut entries: Vec<(i32, i32, i32, Voxel, BlockShape, u8)> =
+        Vec::with_capacity(cached_layout.overrides.len() + 2048);
+
+    // 1. Scan only chunks that are currently loaded in memory
     for cx in DISPLAY_WORLD_CHUNK_MIN_X..=DISPLAY_WORLD_CHUNK_MAX_X {
         for cz in DISPLAY_WORLD_CHUNK_MIN_Z..=DISPLAY_WORLD_CHUNK_MAX_Z {
             for cy in 0..=DISPLAY_WORLD_CHUNK_MAX_Y {
                 let coord = IVec3::new(cx, cy, cz);
-                let fallback;
-                let chunk = if let Some(loaded) = world.get_chunk(coord) {
-                    loaded
-                } else {
-                    fallback = generator.generate_block_lab_chunk(coord);
-                    &fallback
+                let Some(chunk) = world.get_chunk(coord) else {
+                    continue;
                 };
+                loaded_coords.insert(coord);
                 let origin = coord * CHUNK_SIZE as i32;
                 for y in 0..CHUNK_SIZE {
                     let wy = origin.y + y as i32;
@@ -494,6 +552,20 @@ pub fn save_display_world_layout(
             }
         }
     }
+
+    // 2. Preserve all cached overrides belonging to unloaded chunks verbatim
+    for (&(wx, wy, wz), &(v, sh, orient)) in &cached_layout.overrides {
+        let coord = IVec3::new(
+            wx.div_euclid(CHUNK_SIZE as i32),
+            wy.div_euclid(CHUNK_SIZE as i32),
+            wz.div_euclid(CHUNK_SIZE as i32),
+        );
+        if !loaded_coords.contains(&coord) {
+            entries.push((wx, wy, wz, v, sh, orient));
+        }
+    }
+
+    entries.sort_by_key(|e| (e.1, e.2, e.0));
 
     let mut palette: Vec<Voxel> = Vec::new();
     let mut pal_map: HashMap<Voxel, usize> = HashMap::new();
@@ -529,7 +601,7 @@ pub fn save_display_world_layout(
     }
     let lock = DISPLAY_WORLD_CACHE.get_or_init(|| std::sync::RwLock::new(None));
     if let Ok(mut guard) = lock.write() {
-        *guard = Some(std::sync::Arc::new(BlockLabLayout { overrides }));
+        *guard = Some(std::sync::Arc::new(BlockLabLayout::from_overrides(overrides)));
     }
     Ok(saved_count)
 }
@@ -879,5 +951,5 @@ fn build_default_display_world_layout() -> BlockLabLayout {
                 }
             }
 
-    BlockLabLayout { overrides: map }
+    BlockLabLayout::from_overrides(map)
 }

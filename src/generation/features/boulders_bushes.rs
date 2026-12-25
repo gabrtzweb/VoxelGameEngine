@@ -421,11 +421,12 @@ where
                     continue;
                 }
 
-                // Prefer prefab bushes (with biome wood/leaves palette swap) when available
+                // Prefer prefab bushes (with biome wood/branch/leaves palette swap) when available
                 if let Some(prefab) = prefab_reg.pick_variant("bush", "generic", h) {
                     let bark = bark_for_log(log);
+                    let branch = branch_for_log(log);
                     let swap =
-                        crate::generation::prefabs::PaletteSwap::for_wood(log, bark, Voxel::OakBranch, leaves);
+                        crate::generation::prefabs::PaletteSwap::for_wood(log, bark, branch, leaves);
                     let rot_steps = ((h >> 14) & 3) as u8;
                     if crate::generation::prefabs::stamp_prefab_into_chunk(
                         writer.voxels,
@@ -948,6 +949,23 @@ where
                 let main_height = (water_depth + above_water).clamp(5, 14);
                 let main_radius = 1.85 + hash_f32(h.rotate_right(13)) * 1.1;
 
+                if let Some(prefab) = prefab_reg.pick_variant("marine", "reef_spire", h) {
+                    let rot_steps = ((h >> 14) & 3) as u8;
+                    if crate::generation::prefabs::stamp_prefab_into_chunk(
+                        writer.voxels,
+                        writer.chunk_shapes,
+                        writer.origin,
+                        prefab,
+                        IVec3::new(rx, ry + 1, rz),
+                        rot_steps,
+                        &crate::generation::prefabs::PaletteSwap::none(),
+                        |wx, wz| column_at(wx, wz).terrain_height,
+                    ) {
+                        writer.wrote_any = true;
+                    }
+                    continue;
+                }
+
                 stamp_reefstone_spire(
                     &mut writer,
                     rx,
@@ -1269,10 +1287,11 @@ where
 
                 if let Some(prefab) = prefab_reg.pick_variant("fallen_log", "generic", h) {
                     let bark = bark_for_log(log);
+                    let branch = branch_for_log(log);
                     let swap = crate::generation::prefabs::PaletteSwap::for_wood(
                         log,
                         bark,
-                        Voxel::OakBranch,
+                        branch,
                         Voxel::OakLeaves,
                     );
                     let rot_steps = ((h >> 14) & 3) as u8;

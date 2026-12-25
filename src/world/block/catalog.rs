@@ -522,6 +522,7 @@ impl Voxel {
             Self::CobwebArch => BlockShape::CobwebArch,
             Self::CobwebFloor => BlockShape::CoralFan,
             Self::CobwebHanging => BlockShape::CrossBillboard,
+            Self::CobwebHangingBody => BlockShape::CrossBillboard,
             Self::BirdNest => BlockShape::Nest,
             Self::HayNest => BlockShape::Nest,
             Self::DecoBook => BlockShape::Book,
@@ -593,6 +594,7 @@ impl Voxel {
                     | Self::CobwebArch
                     | Self::CobwebFloor
                     | Self::CobwebHanging
+                    | Self::CobwebHangingBody
                     | Self::Globe
                     | Self::Candle
                     | Self::CandleLit

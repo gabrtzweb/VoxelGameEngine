@@ -10,22 +10,26 @@ use super::registry::{
     LibraryPlot, PREFABS_DIR, load_library_plots_manifest, reload_prefab_registry,
 };
 use crate::generation::TerrainGenerator;
-use crate::generation::generator::chunk_fill::display_world_base_voxel;
+use crate::generation::generator::chunk_fill::{
+    display_world_base_voxel, sample_display_world_cached,
+};
 use crate::world::{BlockShape, CHUNK_SIZE, Voxel, VoxelWorld};
 
 /// Exports a single Display World plot into its `.dprefab` file.
+/// Only writes to disk when the serialized prefab bytes actually changed!
+/// Returns `(block_count, was_modified)`.
 pub fn export_plot_from_world(
     world: &VoxelWorld,
-    generator: &TerrainGenerator,
+    _generator: &TerrainGenerator,
     plot: &LibraryPlot,
-) -> Result<usize, String> {
+) -> Result<(usize, bool), String> {
     let mut blocks_raw: Vec<(i32, i32, i32, Voxel, BlockShape, u8)> = Vec::new();
     let mut found_anchor: Option<IVec3> = None;
 
     for wy in plot.min[1]..=plot.max[1] {
         for wz in plot.min[2]..=plot.max[2] {
             for wx in plot.min[0]..=plot.max[0] {
-                let (v, sh, orient) = sample_world_or_gen(world, generator, wx, wy, wz);
+                let (v, sh, orient) = sample_world_or_cache(world, wx, wy, wz);
                 let base = display_world_base_voxel(wx, wy, wz);
                 if v == Voxel::PrefabAnchor {
                     found_anchor = Some(IVec3::new(wx, wy, wz));
@@ -73,7 +77,7 @@ pub fn export_plot_from_world(
     }
 
     if blocks.is_empty() {
-        return Ok(0);
+        return Ok((0, false));
     }
 
     blocks.sort_by_key(|b| (b.dy, b.dz, b.dx));
@@ -106,57 +110,58 @@ pub fn export_plot_from_world(
     };
     data.recompute_bounds();
 
+    let new_text = serialize_prefab(&data);
     let out_path = Path::new(PREFABS_DIR).join(&plot.prefab_path);
+    if let Ok(existing) = std::fs::read_to_string(&out_path)
+        && existing == new_text
+    {
+        return Ok((data.blocks.len(), false));
+    }
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&out_path, serialize_prefab(&data)).map_err(|e| e.to_string())?;
-    Ok(data.blocks.len())
+    std::fs::write(&out_path, new_text).map_err(|e| e.to_string())?;
+    Ok((data.blocks.len(), true))
 }
 
-/// Exports every non-empty plot listed in `assets/prefabs/library_plots.json`
-/// and hot-reloads the global `PrefabRegistry`. Returns `(exported_plots, total_blocks)`.
+/// Incrementally exports only modified plots listed in `assets/prefabs/library_plots.json`
+/// and hot-reloads the global `PrefabRegistry` only if at least one file changed.
+/// Returns `(modified_plots, modified_blocks)`.
 pub fn export_all_library_plots(
     world: &VoxelWorld,
     generator: &TerrainGenerator,
 ) -> Result<(usize, usize), String> {
     let manifest = load_library_plots_manifest();
-    let mut exported = 0usize;
-    let mut total_blocks = 0usize;
+    let mut modified = 0usize;
+    let mut modified_blocks = 0usize;
     for plot in &manifest.plots {
-        let count = export_plot_from_world(world, generator, plot)?;
-        if count > 0 {
-            exported += 1;
-            total_blocks += count;
+        let (count, changed) = export_plot_from_world(world, generator, plot)?;
+        if changed {
+            modified += 1;
+            modified_blocks += count;
         }
     }
-    reload_prefab_registry();
-    Ok((exported, total_blocks))
+    if modified > 0 {
+        reload_prefab_registry();
+    }
+    Ok((modified, modified_blocks))
 }
 
-fn sample_world_or_gen(
-    world: &VoxelWorld,
-    generator: &TerrainGenerator,
-    wx: i32,
-    wy: i32,
-    wz: i32,
-) -> (Voxel, BlockShape, u8) {
+#[inline]
+fn sample_world_or_cache(world: &VoxelWorld, wx: i32, wy: i32, wz: i32) -> (Voxel, BlockShape, u8) {
     let cc = IVec3::new(
         wx.div_euclid(CHUNK_SIZE as i32),
         wy.div_euclid(CHUNK_SIZE as i32),
         wz.div_euclid(CHUNK_SIZE as i32),
     );
-    let lx = wx.rem_euclid(CHUNK_SIZE as i32) as usize;
-    let ly = wy.rem_euclid(CHUNK_SIZE as i32) as usize;
-    let lz = wz.rem_euclid(CHUNK_SIZE as i32) as usize;
     if let Some(chunk) = world.get_chunk(cc) {
+        let lx = wx.rem_euclid(CHUNK_SIZE as i32) as usize;
+        let ly = wy.rem_euclid(CHUNK_SIZE as i32) as usize;
+        let lz = wz.rem_euclid(CHUNK_SIZE as i32) as usize;
         let v = chunk.get(lx, ly, lz);
         let (sh, o) = chunk.get_shape(lx, ly, lz);
         (v, sh, o)
     } else {
-        let chunk = generator.generate_chunk(cc);
-        let v = chunk.get(lx, ly, lz);
-        let (sh, o) = chunk.get_shape(lx, ly, lz);
-        (v, sh, o)
+        sample_display_world_cached(wx, wy, wz)
     }
 }

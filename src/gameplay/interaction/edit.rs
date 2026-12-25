@@ -880,6 +880,9 @@ pub(super) fn edit_voxels(
             Voxel::VegeHangingRootsTip | Voxel::VegeHangingRootsBody => {
                 Some((Voxel::VegeHangingRootsTip, Voxel::VegeHangingRootsBody))
             }
+            Voxel::CobwebHanging | Voxel::CobwebHangingBody => {
+                Some((Voxel::CobwebHanging, Voxel::CobwebHangingBody))
+            }
             _ => None,
         } {
             if target.face_normal == IVec3::Y {
@@ -1079,27 +1082,6 @@ pub(super) fn edit_voxels(
                 };
                 world.set_shape(place_position, BlockShape::CobwebArch, orient);
                 modifications.record_shape(place_position, BlockShape::CobwebArch, orient);
-            }
-            placed
-        } else if matches!(place_voxel_type, Voxel::CobwebHanging) {
-            if target.face_normal == IVec3::Y {
-                return;
-            }
-            let above_ok = world
-                .get_voxel(place_position + IVec3::Y)
-                .is_some_and(Voxel::is_solid_opaque);
-            if !above_ok {
-                return;
-            }
-            let placed = place_block(
-                &mut world,
-                &mut modifications,
-                place_position,
-                place_voxel_type,
-            );
-            if !placed.is_empty() {
-                world.set_shape(place_position, BlockShape::CrossBillboard, 0);
-                modifications.record_shape(place_position, BlockShape::CrossBillboard, 0);
             }
             placed
         } else if place_voxel_type == Voxel::VegeRootlet {

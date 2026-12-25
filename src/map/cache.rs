@@ -198,6 +198,32 @@ pub fn generate_lod_map_chunk(
     }
 
     if generator.block_lab_mode {
+        for gx in 0..CHUNK_SIZE {
+            for gz in 0..CHUNK_SIZE {
+                let wx = chunk_origin_x + gx as i32;
+                let wz = chunk_origin_z + gz as i32;
+                let pixel = if let Some((h, v)) =
+                    crate::generation::generator::chunk_fill::sample_display_world_top_surface(
+                        wx, wz,
+                    )
+                {
+                    let c = if v == Voxel::NullBlockPrototypeBlack {
+                        [44, 46, 54, 255]
+                    } else {
+                        super::color::voxel_map_color_at(v, 0, wx, wz)
+                    };
+                    MapPixel {
+                        voxel: v,
+                        height: h,
+                        water_depth: if v.is_water() { 1 } else { 0 },
+                        color: c,
+                    }
+                } else {
+                    MapPixel::default()
+                };
+                map_chunk.set(gx, gz, pixel);
+            }
+        }
         return map_chunk;
     }
 

@@ -10,17 +10,62 @@ AIR_MODE ignore
 FOUNDATION none
 SOCKETS 0
 MARKERS 0
-PALETTE 6
-aqua_coral_fire_fan
-aqua_coral_fire_colony
+PALETTE 11
+aqua_reefstone
+aqua_coralstone
+aqua_seagrass
+aqua_coral_staghorn_fan
+aqua_coral_staghorn_colony
 aqua_coral_horn_colony
+aqua_coral_fire_colony
 aqua_coral_horn_fan
-aqua_coral_fire
+aqua_coral_staghorn
 aqua_coral_horn
-BLOCKS 6
--1 0 0 0 26 3
-0 0 0 1 0 0
-1 0 0 2 0 0
-2 0 0 3 26 4
-0 1 0 4 8 0
-1 1 0 5 8 0
+aqua_coral_fire
+BLOCKS 46
+-1 0 -2 0 0 0
+0 0 -2 1 0 0
+1 0 -2 0 0 0
+-2 0 -1 1 0 0
+-1 0 -1 0 0 0
+0 0 -1 0 0 0
+1 0 -1 1 0 0
+2 0 -1 1 0 0
+-2 0 0 0 0 0
+-1 0 0 0 0 0
+0 0 0 0 0 0
+1 0 0 1 0 0
+2 0 0 0 0 0
+-2 0 1 1 0 0
+-1 0 1 1 0 0
+0 0 1 1 0 0
+1 0 1 0 0 0
+2 0 1 1 0 0
+-1 0 2 0 0 0
+0 0 2 0 0 0
+1 0 2 1 0 0
+-1 1 -2 2 8 0
+0 1 -2 3 26 1
+-2 1 -1 2 8 0
+-1 1 -1 2 8 0
+0 1 -1 4 0 0
+1 1 -1 4 0 0
+-2 1 0 3 26 3
+-1 1 0 5 0 0
+0 1 0 6 0 0
+1 1 0 6 0 0
+2 1 0 3 26 4
+-1 1 1 5 0 0
+0 1 1 2 8 0
+1 1 1 2 8 0
+2 1 1 2 8 0
+-1 1 2 2 8 0
+0 1 2 7 26 2
+1 1 2 2 8 0
+0 2 -1 8 8 0
+1 2 -1 8 8 0
+-1 2 0 9 8 0
+0 2 0 6 0 0
+1 2 0 10 8 0
+-1 2 1 9 8 0
+0 3 0 10 8 0

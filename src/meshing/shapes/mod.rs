@@ -125,6 +125,7 @@ pub fn mesh_shaped_voxels(
             Voxel::WildSugarCaneBody
                 | Voxel::WildSugarCaneTip
                 | Voxel::CobwebHanging
+                | Voxel::CobwebHangingBody
                 | Voxel::CobwebArch
                 | Voxel::CobwebFloor
         ) {

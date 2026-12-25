@@ -8,7 +8,7 @@ WEIGHT 1.000
 ROTATION any90
 AIR_MODE ignore
 FOUNDATION roots_down
-LOD 6.00 5.00 5.00 tree_mangrove_bark tree_mangrove_leaves false
+LOD 6.00 5.00 5.00 tree_mangrove_roots tree_mangrove_leaves false
 SOCKETS 0
 MARKERS 0
 PALETTE 7
@@ -59,16 +59,16 @@ BLOCKS 202
 -3 6 -2 4 8 0
 0 6 -2 5 8 1
 -1 6 -1 6 0 0
-0 6 -1 5 8 1
+0 6 -1 2 3 6
 1 6 -1 6 0 0
 -3 6 0 5 8 3
 -2 6 0 5 8 3
--1 6 0 5 8 3
+-1 6 0 2 3 5
 0 6 0 1 0 0
-1 6 0 5 8 2
+1 6 0 2 3 5
 2 6 0 5 8 2
 3 6 0 5 8 2
-0 6 1 5 8 0
+0 6 1 2 3 6
 2 6 1 4 8 0
 4 6 1 4 8 0
 -2 6 2 4 8 0

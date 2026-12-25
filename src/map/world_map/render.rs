@@ -112,9 +112,14 @@ pub(super) fn sync_world_map_terrain(
     } else {
         [1.0, 1.0, 1.0]
     };
-    let lab_bounds = terrain_generator
-        .as_deref()
-        .map(|g| g.active_half_extents());
+    let is_block_lab = terrain_generator.as_deref().is_some_and(|g| g.block_lab_mode);
+    let lab_bounds = if is_block_lab {
+        None
+    } else {
+        terrain_generator
+            .as_deref()
+            .map(|g| g.active_half_extents())
+    };
     let preload_spec: Option<(u64, f32, f32)> = if preload_enabled {
         terrain_generator.as_deref().map(|g| {
             let (ww, wh) = g.active_world_dimensions();
@@ -166,6 +171,87 @@ pub(super) fn sync_world_map_terrain(
                 0
             };
             let idx = row_offset + (px as usize) * 4;
+
+            // Distinct void & crisp island border for Display World
+            if is_block_lab {
+                use crate::generation::generator::chunk_fill::{
+                    DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z,
+                    DISPLAY_WORLD_CHUNK_MIN_X, DISPLAY_WORLD_CHUNK_MIN_Z,
+                    sample_display_world_top_surface,
+                };
+                let min_x = DISPLAY_WORLD_CHUNK_MIN_X * 16;
+                let max_x = (DISPLAY_WORLD_CHUNK_MAX_X + 1) * 16 - 1;
+                let min_z = DISPLAY_WORLD_CHUNK_MIN_Z * 16;
+                let max_z = (DISPLAY_WORLD_CHUNK_MAX_Z + 1) * 16 - 1;
+                if wx < min_x || wx > max_x || wz < min_z || wz > max_z {
+                    let v = super::super::color::display_void_color(wx, wz);
+                    data[idx] = v[0];
+                    data[idx + 1] = v[1];
+                    data[idx + 2] = v[2];
+                    data[idx + 3] = 255;
+                    continue;
+                }
+                if wx <= min_x + 1 || wx >= max_x - 1 || wz <= min_z + 1 || wz >= max_z - 1 {
+                    data[idx] = 96;
+                    data[idx + 1] = 108;
+                    data[idx + 2] = 130;
+                    data[idx + 3] = 255;
+                    continue;
+                }
+                let col_x = wx >> 4;
+                let lx = (wx & 15) as usize;
+                if col_x != last_col_x {
+                    last_col_x = col_x;
+                    current_chunk = map_cache.get_chunk(IVec2::new(col_x, col_z));
+                    north_chunk = if north_col_z == col_z {
+                        current_chunk
+                    } else {
+                        map_cache.get_chunk(IVec2::new(col_x, north_col_z))
+                    };
+                }
+                let mut c = if let Some(chunk) = current_chunk {
+                    let pixel = chunk.get(lx, lz);
+                    if pixel.voxel != Voxel::Air {
+                        let base_c = if pixel.voxel == Voxel::NullBlockPrototypeBlack {
+                            [44, 46, 54, 255]
+                        } else {
+                            pixel.color
+                        };
+                        let north_h = north_chunk.map(|nc| nc.get(lx, north_lz).height);
+                        apply_relief_shading(base_c, pixel.height, north_h)
+                    } else if let Some((h, v)) = sample_display_world_top_surface(wx, wz) {
+                        let base_c = if v == Voxel::NullBlockPrototypeBlack {
+                            [44, 46, 54, 255]
+                        } else {
+                            super::super::color::voxel_map_color_at(v, 0, wx, wz)
+                        };
+                        let nh = sample_display_world_top_surface(wx, wz - 1).map(|t| t.0);
+                        apply_relief_shading(base_c, h, nh)
+                    } else {
+                        [44, 46, 54, 255]
+                    }
+                } else if let Some((h, v)) = sample_display_world_top_surface(wx, wz) {
+                    let base_c = if v == Voxel::NullBlockPrototypeBlack {
+                        [44, 46, 54, 255]
+                    } else {
+                        super::super::color::voxel_map_color_at(v, 0, wx, wz)
+                    };
+                    let nh = sample_display_world_top_surface(wx, wz - 1).map(|t| t.0);
+                    apply_relief_shading(base_c, h, nh)
+                } else {
+                    [44, 46, 54, 255]
+                };
+                if layers.show_chunk_grid && (lx == 0 || lz == 0) {
+                    c[0] = c[0].saturating_add(12);
+                    c[1] = c[1].saturating_add(12);
+                    c[2] = c[2].saturating_add(16);
+                }
+                data[idx] = c[0];
+                data[idx + 1] = c[1];
+                data[idx + 2] = c[2];
+                data[idx + 3] = 255;
+                continue;
+            }
 
             // Fog of War outside bounded Laboratory world borders
             if let Some((bw, bh)) = lab_bounds {

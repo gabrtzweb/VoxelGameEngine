@@ -110,6 +110,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::CobwebArch
                 | Voxel::CobwebFloor
                 | Voxel::CobwebHanging
+                | Voxel::CobwebHangingBody
                 | Voxel::PrefabVoid
         )
         && !is_occupied
@@ -163,6 +164,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::CobwebArch
                 | Voxel::CobwebFloor
                 | Voxel::CobwebHanging
+                | Voxel::CobwebHangingBody
                 | Voxel::Globe
                 | Voxel::Candle
                 | Voxel::CandleLit
@@ -674,6 +676,7 @@ impl Voxel {
                     | Self::ElementPurpleFire
                     | Self::Cobweb
                     | Self::CobwebHanging
+                    | Self::CobwebHangingBody
                     | Self::WildBambooSapling
                     | Self::AcaciaBranch
                     | Self::BirchBranch
@@ -900,6 +903,7 @@ impl Voxel {
                     | Self::CobwebArch
                     | Self::CobwebFloor
                     | Self::CobwebHanging
+                    | Self::CobwebHangingBody
                     | Self::Globe
                     | Self::Candle
                     | Self::CandleLit
@@ -956,6 +960,7 @@ impl Voxel {
                 | Self::VegeMossVines
                 | Self::VegeVines
                 | Self::CobwebHanging
+                | Self::CobwebHangingBody
                 | Self::CobwebArch
         )
     }

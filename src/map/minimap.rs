@@ -455,10 +455,14 @@ fn spawn_cardinal_badge(
 fn sync_minimap_terrain(
     player_query: Query<&Transform, With<Player>>,
     map_cache: Res<MapCache>,
+    terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     time: Res<Time>,
     mut minimap_state: ResMut<MinimapState>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    let is_block_lab = terrain_generator
+        .as_deref()
+        .is_some_and(|g| g.block_lab_mode);
     let Ok(player_transform) = player_query.single() else {
         return;
     };
@@ -527,7 +531,43 @@ fn sync_minimap_terrain(
 
             let idx = row_offset + (px as usize) * 4;
 
-            let color = if let Some(chunk) = cached_chunk {
+            let color = if is_block_lab {
+                use crate::generation::generator::chunk_fill::{
+                    DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z,
+                    DISPLAY_WORLD_CHUNK_MIN_X, DISPLAY_WORLD_CHUNK_MIN_Z,
+                    sample_display_world_top_surface,
+                };
+                let min_x = DISPLAY_WORLD_CHUNK_MIN_X * 16;
+                let max_x = (DISPLAY_WORLD_CHUNK_MAX_X + 1) * 16 - 1;
+                let min_z = DISPLAY_WORLD_CHUNK_MIN_Z * 16;
+                let max_z = (DISPLAY_WORLD_CHUNK_MAX_Z + 1) * 16 - 1;
+                if wx < min_x || wx > max_x || wz < min_z || wz > max_z {
+                    super::color::display_void_color(wx, wz)
+                } else if wx <= min_x + 1 || wx >= max_x - 1 || wz <= min_z + 1 || wz >= max_z - 1 {
+                    [96, 108, 130, 255]
+                } else if let Some(chunk) = cached_chunk
+                    && chunk.get(lx, lz).voxel != Voxel::Air
+                {
+                    let pixel = chunk.get(lx, lz);
+                    let base_c = if pixel.voxel == Voxel::NullBlockPrototypeBlack {
+                        [44, 46, 54, 255]
+                    } else {
+                        pixel.color
+                    };
+                    let north_h = cached_north_chunk.map(|nc| nc.get(lx, north_lz).height);
+                    apply_relief_shading(base_c, pixel.height, north_h)
+                } else if let Some((h, v)) = sample_display_world_top_surface(wx, wz) {
+                    let base_c = if v == Voxel::NullBlockPrototypeBlack {
+                        [44, 46, 54, 255]
+                    } else {
+                        super::color::voxel_map_color_at(v, 0, wx, wz)
+                    };
+                    let nh = sample_display_world_top_surface(wx, wz - 1).map(|t| t.0);
+                    apply_relief_shading(base_c, h, nh)
+                } else {
+                    [44, 46, 54, 255]
+                }
+            } else if let Some(chunk) = cached_chunk {
                 let pixel = chunk.get(lx, lz);
                 if pixel.voxel != Voxel::Air {
                     let north_h = cached_north_chunk.map(|nc| nc.get(lx, north_lz).height);

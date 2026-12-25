@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 771] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 772] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -406,7 +406,7 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 771] = [
     ("organic_cobweb", "Cobweb", "organic_cobweb"),
     ("organic_cobweb_arch", "Arched Cobweb", "organic_cobweb_arch"),
     ("organic_cobweb_floor", "Floor Cobweb", "organic_cobweb_floor"),
-    ("organic_cobweb_hanging", "Hanging Cobweb", "organic_cobweb_hanging"),
+    ("organic_cobweb_hanging", "Hanging Cobweb", "organic_cobweb_hanging_tip"),
     ("organic_poop", "Poop Block", "organic_poop"),
     ("organic_fossil_amber", "Amber Fossil", "organic_fossil_amber"),
     ("organic_fossil_bitumen", "Bitumen Fossil", "organic_fossil_bitumen"),
@@ -770,4 +770,5 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 771] = [
     ("prefab_anchor", "Prefab Anchor", "prefab_anchor"),
     ("prefab_void", "Prefab Void", "prefab_void"),
     ("prefab_socket", "Prefab Socket", "prefab_socket"),
+    ("organic_cobweb_hanging_body", "Hanging Cobweb", "organic_cobweb_hanging_body"),
 ];
