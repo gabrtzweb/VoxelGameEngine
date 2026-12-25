@@ -225,6 +225,12 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineSolid => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 2)]
         }
+        Voxel::CrystalQuartzCluster => {
+            vec![(Voxel::DropCrystalQuartzShard, (next_rand() % 2) + 1)]
+        }
+        Voxel::CrystalQuartzGlinted | Voxel::CrystalQuartzSolid => {
+            vec![(Voxel::DropCrystalQuartzShard, (next_rand() % 2) + 2)]
+        }
 
         // Tree Leaves (without shears): nothing by default, occasional sticks
         v if v.is_leaves() => {

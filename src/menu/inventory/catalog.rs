@@ -108,6 +108,7 @@ impl CreativeCategory {
             Self::Ores => {
                 is_ore
                     || id.starts_with("drop_raw_")
+                    || id.starts_with("drop_chem_")
                     || id.starts_with("drop_gem_")
                     || id.starts_with("drop_crystal_")
             }

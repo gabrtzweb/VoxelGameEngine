@@ -317,6 +317,8 @@ impl Voxel {
             Self::CrystalAquamarineGlinted => BlockShape::CrossBillboard,
             Self::CrystalCitrineCluster => BlockShape::CrossBillboard,
             Self::CrystalCitrineGlinted => BlockShape::CrossBillboard,
+            Self::CrystalQuartzCluster => BlockShape::CrossBillboard,
+            Self::CrystalQuartzGlinted => BlockShape::CrossBillboard,
             Self::AlgaeBullwhip => BlockShape::CrossBillboard,
             Self::AlgaeBullwhipPlant => BlockShape::CrossBillboard,
             Self::AlgaeDelesseria => BlockShape::CrossBillboard,

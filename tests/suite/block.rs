@@ -116,12 +116,12 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 774);
+    assert_eq!(Voxel::ALL.len(), 820);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::DecoGravestone));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::ToolWandQuartz));
 
     assert!(Voxel::VegeWildgrass.is_cross_billboard());
     assert!(!Voxel::VegeWildgrass.is_inventory_only_item());

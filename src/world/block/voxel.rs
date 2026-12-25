@@ -795,6 +795,52 @@ pub enum Voxel {
     DecoIronChain = 774,
     DecoIronLantern = 775,
     DecoGravestone = 776,
+    CrystalQuartzSolid = 777,
+    CrystalQuartzCluster = 778,
+    CrystalQuartzGlinted = 779,
+    CraftAlchemyPaper = 780,
+    CraftPaper = 781,
+    CraftDyeBlack = 782,
+    CraftDyeBlue = 783,
+    CraftDyeGreen = 784,
+    CraftDyeOrange = 785,
+    CraftDyePink = 786,
+    CraftDyePurple = 787,
+    CraftDyeRed = 788,
+    CraftDyeWhite = 789,
+    CraftDyeYellow = 790,
+    CraftRuneArcane = 791,
+    CraftRuneBlood = 792,
+    CraftRuneFire = 793,
+    CraftRuneFrost = 794,
+    CraftRuneLightning = 795,
+    CraftRuneNature = 796,
+    DropCrystalQuartzShard = 797,
+    EquipNecklaceDiamond = 798,
+    EquipNecklaceEmerald = 799,
+    EquipNecklaceJade = 800,
+    EquipNecklaceRuby = 801,
+    EquipNecklaceSapphire = 802,
+    EquipNecklaceTopaz = 803,
+    EquipRingDiamond = 804,
+    EquipRingEmerald = 805,
+    EquipRingJade = 806,
+    EquipRingRuby = 807,
+    EquipRingSapphire = 808,
+    EquipRingTopaz = 809,
+    LootCoinCopper = 810,
+    LootCoinSilver = 811,
+    LootCoinGold = 812,
+    ToolPaintBrushBlack = 813,
+    ToolPaintBrushWhite = 814,
+    ToolPouch = 815,
+    ToolStaffNovice = 816,
+    ToolStaffAmethyst = 817,
+    ToolStaffAquamarine = 818,
+    ToolStaffCitrine = 819,
+    ToolStaffQuartz = 820,
+    ToolWandNovice = 821,
+    ToolWandQuartz = 822,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -935,6 +981,9 @@ const GROUP_CRYSTALS: &[Voxel] = &[
     Voxel::CrystalCitrineSolid,
     Voxel::CrystalCitrineCluster,
     Voxel::CrystalCitrineGlinted,
+    Voxel::CrystalQuartzSolid,
+    Voxel::CrystalQuartzCluster,
+    Voxel::CrystalQuartzGlinted,
 ];
 
 const GROUP_AQUATIC_CORALS: &[Voxel] = &[
@@ -1397,10 +1446,10 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=776).
-    pub const ALL: [Voxel; 774] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=822).
+    pub const ALL: [Voxel; 820] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 533;
+    pub const WORLD_BLOCK_COUNT: usize = 536;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1410,8 +1459,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 776 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 776.
+        if val <= 822 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 822.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1662,9 +1711,15 @@ impl Voxel {
         matches!(
             self,
             Self::EquipRingCopper
+                | Self::EquipRingDiamond
+                | Self::EquipRingEmerald
                 | Self::EquipRingGold
                 | Self::EquipRingIron
+                | Self::EquipRingJade
+                | Self::EquipRingRuby
+                | Self::EquipRingSapphire
                 | Self::EquipRingSilver
+                | Self::EquipRingTopaz
                 | Self::EquipRingTungsten
                 | Self::EquipRingZinc
         )
@@ -1675,9 +1730,15 @@ impl Voxel {
         matches!(
             self,
             Self::EquipNecklaceCopper
+                | Self::EquipNecklaceDiamond
+                | Self::EquipNecklaceEmerald
                 | Self::EquipNecklaceGold
                 | Self::EquipNecklaceIron
+                | Self::EquipNecklaceJade
+                | Self::EquipNecklaceRuby
+                | Self::EquipNecklaceSapphire
                 | Self::EquipNecklaceSilver
+                | Self::EquipNecklaceTopaz
                 | Self::EquipNecklaceTungsten
                 | Self::EquipNecklaceZinc
         )
@@ -1811,8 +1872,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 774] {
-    let mut arr = [Voxel::Air; 774];
+const fn generate_all_voxels() -> [Voxel; 820] {
+    let mut arr = [Voxel::Air; 820];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1823,5 +1884,5 @@ const fn generate_all_voxels() -> [Voxel; 774] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 776);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 822);
 };

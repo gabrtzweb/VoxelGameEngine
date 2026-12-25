@@ -428,7 +428,10 @@ impl Voxel {
     pub const fn is_crystal_solid_block_const(self) -> bool {
         matches!(
             self,
-            Self::CrystalAmethystSolid | Self::CrystalAquamarineSolid | Self::CrystalCitrineSolid
+            Self::CrystalAmethystSolid
+                | Self::CrystalAquamarineSolid
+                | Self::CrystalCitrineSolid
+                | Self::CrystalQuartzSolid
         )
     }
 
@@ -465,6 +468,8 @@ impl Voxel {
                 | Self::CrystalAquamarineGlinted
                 | Self::CrystalCitrineCluster
                 | Self::CrystalCitrineGlinted
+                | Self::CrystalQuartzCluster
+                | Self::CrystalQuartzGlinted
         )
     }
 
@@ -486,12 +491,14 @@ impl Voxel {
         let id = self as u16;
         (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
+            || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::ToolWandQuartz as u16)
     }
 
     #[inline(always)]
     pub const fn is_tool(self) -> bool {
         let id = self as u16;
-        id >= Self::ToolBucketCeramicBlood as u16 && id <= Self::ToolWoodenSword as u16
+        (id >= Self::ToolBucketCeramicBlood as u16 && id <= Self::ToolWoodenSword as u16)
+            || (id >= Self::ToolPaintBrushBlack as u16 && id <= Self::ToolWandQuartz as u16)
     }
 
     #[inline(always)]
@@ -549,6 +556,18 @@ impl Voxel {
             | Self::EquipRingZinc
             | Self::EquipNecklaceSilver
             | Self::EquipNecklaceZinc => Some(ArmorAudioMaterial::Chain),
+            Self::EquipRingDiamond
+            | Self::EquipRingEmerald
+            | Self::EquipRingJade
+            | Self::EquipRingRuby
+            | Self::EquipRingSapphire
+            | Self::EquipRingTopaz
+            | Self::EquipNecklaceDiamond
+            | Self::EquipNecklaceEmerald
+            | Self::EquipNecklaceJade
+            | Self::EquipNecklaceRuby
+            | Self::EquipNecklaceSapphire
+            | Self::EquipNecklaceTopaz => Some(ArmorAudioMaterial::Diamond),
             Self::EquipQuiver | Self::EquipQuiverEmpty => Some(ArmorAudioMaterial::Leather),
             _ => None,
         }

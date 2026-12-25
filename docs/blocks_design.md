@@ -3,10 +3,10 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 777 Registry Entries (3 Internal System Markers + 774 Active Gameplay Entries in `Voxel::ALL`: 533 Blocks + 241 Items)**  
+> **Project Grand Total: 823 Registry Entries (3 Internal System Markers + 820 Active Gameplay Entries in `Voxel::ALL`: 536 Blocks + 284 Items)**  
 > Backed by **885** block textures in `assets/textures/blocks/`, **285** item icons in `assets/textures/items/`, and **128** connected-texture masks in `assets/textures/masks/`.
 
-- **Unified Display Localization:** All 531 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
+- **Unified Display Localization:** All 534 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
 - **Connected Texture Overlays:** Stored in `assets/textures/masks/` and composited without adding extra voxel IDs.
 
@@ -20,7 +20,7 @@ This master document catalogs **all blocks and items currently implemented in th
 | **02** | **Hydrosphere, Ice & Liquids** (`fluids`) | **15** | 2.0% |
 | **03** | **Soils, Sands, Clays, Gravel & Snow** (`soils`) | **38** | 4.9% |
 | **04** | **Geology, Rocks, Cobble, Pebbles, Rubble & Spikes** (`rocks`) | **48** | 6.2% |
-| **05** | **Ores & Crystals** (`ores_crystals`) | **24** | 3.1% |
+| **05** | **Ores & Crystals** (`ores_crystals`) | **27** | 3.3% |
 | **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **47** | 6.1% |
 | **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **88** | 11.5% |
 | **08** | **Mushrooms & Fungi** (`mushrooms`) | **10** | 1.3% |
@@ -29,11 +29,11 @@ This master document catalogs **all blocks and items currently implemented in th
 | **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **23** | 3.0% |
 | **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **65** | 8.4% |
 | **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.4% |
-| **14** | **Crafting Materials & Drops** (`materials`) | **80** | 10.4% |
-| **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **24** | 3.1% |
+| **14** | **Crafting Materials & Drops** (`materials`) | **98** | 11.9% |
+| **15** | **Equipment, Armor, Rings & Necklaces** (`equipment`) | **36** | 4.4% |
 | **16** | **Foods & Drinks** (`consumables`) | **69** | 9.0% |
-| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **68** | 8.9% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=776`)** | **777** | **100%** |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **81** | 9.8% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=822`)** | **823** | **100%** |
 
 ---
 
@@ -560,6 +560,52 @@ Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), 
 | `774` | `DecoIronChain` | `deco_iron_chain` | Iron Chain | `deco_iron_chain` |
 | `775` | `DecoIronLantern` | `deco_iron_lantern` | Iron Lantern | `deco_iron_lantern` |
 | `776` | `DecoGravestone` | `deco_gravestone` | Gravestone | `deco_gravestone` |
+| `777` | `CrystalQuartzSolid` | `crystal_solid_quartz` | Quartz Block | `crystal_solid_quartz` |
+| `778` | `CrystalQuartzCluster` | `crystal_cluster_quartz` | Quartz Cluster | `crystal_cluster_quartz` |
+| `779` | `CrystalQuartzGlinted` | `crystal_glinted_cluster_quartz` | Glinted Quartz Cluster | `crystal_glinted_cluster_quartz` |
+| `780` | `CraftAlchemyPaper` | `craft_alchemy_paper` | Alchemy Paper | `craft_alchemy_paper` |
+| `781` | `CraftPaper` | `craft_paper` | Paper | `craft_paper` |
+| `782` | `CraftDyeBlack` | `craft_dye_black` | Black Dye | `craft_dye_black` |
+| `783` | `CraftDyeBlue` | `craft_dye_blue` | Blue Dye | `craft_dye_blue` |
+| `784` | `CraftDyeGreen` | `craft_dye_green` | Green Dye | `craft_dye_green` |
+| `785` | `CraftDyeOrange` | `craft_dye_orange` | Orange Dye | `craft_dye_orange` |
+| `786` | `CraftDyePink` | `craft_dye_pink` | Pink Dye | `craft_dye_pink` |
+| `787` | `CraftDyePurple` | `craft_dye_purple` | Purple Dye | `craft_dye_purple` |
+| `788` | `CraftDyeRed` | `craft_dye_red` | Red Dye | `craft_dye_red` |
+| `789` | `CraftDyeWhite` | `craft_dye_white` | White Dye | `craft_dye_white` |
+| `790` | `CraftDyeYellow` | `craft_dye_yellow` | Yellow Dye | `craft_dye_yellow` |
+| `791` | `CraftRuneArcane` | `craft_rune_arcane` | Arcane Rune | `craft_rune_arcane` |
+| `792` | `CraftRuneBlood` | `craft_rune_blood` | Blood Rune | `craft_rune_blood` |
+| `793` | `CraftRuneFire` | `craft_rune_fire` | Fire Rune | `craft_rune_fire` |
+| `794` | `CraftRuneFrost` | `craft_rune_frost` | Frost Rune | `craft_rune_frost` |
+| `795` | `CraftRuneLightning` | `craft_rune_lightning` | Lightning Rune | `craft_rune_lightning` |
+| `796` | `CraftRuneNature` | `craft_rune_nature` | Nature Rune | `craft_rune_nature` |
+| `797` | `DropCrystalQuartzShard` | `drop_crystal_quartz_shard` | Quartz Shard | `drop_crystal_quartz_shard` |
+| `798` | `EquipNecklaceDiamond` | `equip_necklace_diamond` | Diamond Necklace | `equip_necklace_diamond` |
+| `799` | `EquipNecklaceEmerald` | `equip_necklace_emerald` | Emerald Necklace | `equip_necklace_emerald` |
+| `800` | `EquipNecklaceJade` | `equip_necklace_jade` | Jade Necklace | `equip_necklace_jade` |
+| `801` | `EquipNecklaceRuby` | `equip_necklace_ruby` | Ruby Necklace | `equip_necklace_ruby` |
+| `802` | `EquipNecklaceSapphire` | `equip_necklace_sapphire` | Sapphire Necklace | `equip_necklace_sapphire` |
+| `803` | `EquipNecklaceTopaz` | `equip_necklace_topaz` | Topaz Necklace | `equip_necklace_topaz` |
+| `804` | `EquipRingDiamond` | `equip_ring_diamond` | Diamond Ring | `equip_ring_diamond` |
+| `805` | `EquipRingEmerald` | `equip_ring_emerald` | Emerald Ring | `equip_ring_emerald` |
+| `806` | `EquipRingJade` | `equip_ring_jade` | Jade Ring | `equip_ring_jade` |
+| `807` | `EquipRingRuby` | `equip_ring_ruby` | Ruby Ring | `equip_ring_ruby` |
+| `808` | `EquipRingSapphire` | `equip_ring_sapphire` | Sapphire Ring | `equip_ring_sapphire` |
+| `809` | `EquipRingTopaz` | `equip_ring_topaz` | Topaz Ring | `equip_ring_topaz` |
+| `810` | `LootCoinCopper` | `loot_coin_copper` | Copper Coin | `loot_coin_copper` |
+| `811` | `LootCoinSilver` | `loot_coin_silver` | Silver Coin | `loot_coin_silver` |
+| `812` | `LootCoinGold` | `loot_coin_gold` | Gold Coin | `loot_coin_gold` |
+| `813` | `ToolPaintBrushBlack` | `tool_paint_brush_black` | Black Paint Brush | `tool_paint_brush_black` |
+| `814` | `ToolPaintBrushWhite` | `tool_paint_brush_white` | White Paint Brush | `tool_paint_brush_white` |
+| `815` | `ToolPouch` | `tool_pouch` | Pouch | `tool_pouch` |
+| `816` | `ToolStaffNovice` | `tool_staff_novice` | Novice Staff | `tool_staff_novice` |
+| `817` | `ToolStaffAmethyst` | `tool_staff_amethyst` | Amethyst Staff | `tool_staff_amethyst` |
+| `818` | `ToolStaffAquamarine` | `tool_staff_aquamarine` | Aquamarine Staff | `tool_staff_aquamarine` |
+| `819` | `ToolStaffCitrine` | `tool_staff_citrine` | Citrine Staff | `tool_staff_citrine` |
+| `820` | `ToolStaffQuartz` | `tool_staff_quartz` | Quartz Staff | `tool_staff_quartz` |
+| `821` | `ToolWandNovice` | `tool_wand_novice` | Novice Wand | `tool_wand_novice` |
+| `822` | `ToolWandQuartz` | `tool_wand_quartz` | Quartz Wand | `tool_wand_quartz` |
 | `408` | `PoopBlock` | `organic_poop` | Poop Block | `organic_poop` |
 | `409` | `FossilAmber` | `organic_fossil_amber` | Amber Fossil | `organic_fossil_amber` |
 | `410` | `FossilBitumen` | `organic_fossil_bitumen` | Bitumen Fossil | `organic_fossil_bitumen` |
