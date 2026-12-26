@@ -30,12 +30,6 @@ pub enum MenuBarAction {
 }
 
 #[derive(Component)]
-pub struct MenuBarClockText;
-
-#[derive(Component)]
-pub struct MenuBarClockIcon;
-
-#[derive(Component)]
 pub struct MenuBarTabLabel {
     pub action: MenuBarAction,
 }
@@ -56,7 +50,6 @@ impl Plugin for MenuBarPlugin {
                 handle_menu_bar_buttons,
                 handle_menu_bar_shortcuts,
                 update_menu_bar_tab_highlights,
-                update_menu_bar_clock,
             ),
         );
     }
@@ -69,7 +62,6 @@ fn sync_menu_bar_visibility(
     world_session: Option<Res<crate::world::WorldSession>>,
     diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_bar_query: Query<Entity, With<MenuBarRoot>>,
-    asset_server: Res<AssetServer>,
     kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
     loc: Option<Res<crate::core::Localization>>,
@@ -86,7 +78,6 @@ fn sync_menu_bar_visibility(
     if is_in_menu && existing.is_none() {
         spawn_menu_bar(
             &mut commands,
-            &asset_server,
             &kit,
             app_font.as_ref(),
             loc.as_deref(),
@@ -100,7 +91,6 @@ fn sync_menu_bar_visibility(
 
 fn spawn_menu_bar(
     commands: &mut Commands,
-    asset_server: &AssetServer,
     kit: &crate::menu::theme::DarkFantasyUiKit,
     app_font: Option<&Res<AppFont>>,
     loc: Option<&crate::core::Localization>,
@@ -133,7 +123,7 @@ fn spawn_menu_bar(
                 padding: UiRect::horizontal(px(28.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::SpaceBetween,
+                justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 ..default()
             },
@@ -165,7 +155,7 @@ fn spawn_menu_bar(
                 ZIndex(0),
             ));
 
-            // Left group: [Q]  (INVENTORY   SKILLS   JOURNAL   QUESTS   WORLD MAP   SYSTEM)  [E]
+            // Centered group: [Q]  (INVENTORY   SKILLS   JOURNAL   QUESTS   WORLD MAP   SYSTEM)  [E]
             bar.spawn((
                 Node {
                     height: percent(100.0),
@@ -173,7 +163,6 @@ fn spawn_menu_bar(
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
                     column_gap: px(24.0),
-                    padding: UiRect::left(px(28.0)),
                     ..default()
                 },
                 ZIndex(2),
@@ -307,95 +296,22 @@ fn spawn_menu_bar(
                 });
             });
 
-            // Right group: [Divider]   [Level]   [Live Clock]   [ESC]
+            // Right-pinned [ESC] close button (absolute so it never offsets the centered tabs)
             bar.spawn((
                 Node {
+                    position_type: PositionType::Absolute,
+                    right: px(28.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Row,
                     align_items: AlignItems::Center,
-                    column_gap: px(22.0),
-                    padding: UiRect::right(px(8.0)),
                     ..default()
                 },
                 ZIndex(2),
             ))
-            .with_children(|status| {
-                status.spawn((
-                    Node {
-                        width: px(1.0),
-                        height: px(30.0),
-                        margin: UiRect::right(px(4.0)),
-                        ..default()
-                    },
-                    BackgroundColor(palette::PANEL_BORDER_SUBTLE),
-                ));
-                // Level badge
-                status
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(6.0),
-                        ..default()
-                    })
-                    .with_children(|lvl| {
-                        lvl.spawn((
-                            ImageNode {
-                                image: asset_server.load("textures/interfaces/icons/ui_level.png"),
-                                ..default()
-                            },
-                            Node {
-                                width: px(18.0),
-                                height: px(18.0),
-                                ..default()
-                            },
-                        ));
-                        lvl.spawn((
-                            Text::new("Lv. 1"),
-                            make_tab_font(14.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                            text_shadow_default(),
-                        ));
-                    });
-
-                // Live Clock + Time-of-Day Icon
-                status
-                    .spawn(Node {
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: px(6.0),
-                        ..default()
-                    })
-                    .with_children(|clk| {
-                        clk.spawn((
-                            MenuBarClockIcon,
-                            ImageNode {
-                                image: asset_server.load("textures/interfaces/icons/time_noon.png"),
-                                ..default()
-                            },
-                            Node {
-                                width: px(18.0),
-                                height: px(18.0),
-                                ..default()
-                            },
-                        ));
-                        clk.spawn((
-                            MenuBarClockText,
-                            Text::new("12:00"),
-                            make_tab_font(14.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                            text_shadow_default(),
-                            Node {
-                                width: px(54.0),
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                    });
-
-                // [ESC] Close Menu Keycap Button
-                status
+            .with_children(|close_wrap| {
+                close_wrap
                     .spawn((
                         Button,
                         Hovered::default(),
@@ -601,43 +517,6 @@ fn update_menu_bar_tab_highlights(
                 if *vis != next_vis {
                     *vis = next_vis;
                 }
-            }
-        }
-    }
-}
-
-fn update_menu_bar_clock(
-    menu_state: Res<State<MenuState>>,
-    env_state: Option<Res<crate::environment::EnvironmentState>>,
-    asset_server: Res<AssetServer>,
-    mut clock_text_q: Query<&mut Text, With<MenuBarClockText>>,
-    mut clock_icon_q: Query<&mut ImageNode, With<MenuBarClockIcon>>,
-    mut last_clock: Local<(Option<(u32, u32)>, Option<&'static str>)>,
-) {
-    if *menu_state.get() == MenuState::None {
-        return;
-    }
-    let Some(env) = env_state else {
-        return;
-    };
-    let (hour, minute) = crate::environment::time::clock_hour_minute(env.time_of_day);
-    if last_clock.0 != Some((hour, minute)) || clock_text_q.iter().any(|t| t.0.is_empty()) {
-        last_clock.0 = Some((hour, minute));
-        let time_str = crate::environment::time::format_game_clock(env.time_of_day);
-        for mut t in &mut clock_text_q {
-            if t.0 != time_str {
-                t.0 = time_str.clone();
-            }
-        }
-    }
-
-    let icon_path = crate::environment::time::time_icon_for_hour(hour);
-    if last_clock.1 != Some(icon_path) {
-        last_clock.1 = Some(icon_path);
-        let handle = asset_server.load(icon_path);
-        for mut img in &mut clock_icon_q {
-            if img.image != handle {
-                img.image = handle.clone();
             }
         }
     }

@@ -737,6 +737,9 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     if let Some(mut vitals) = w.get_resource_mut::<crate::player::PlayerVitals>() {
         *vitals = crate::player::PlayerVitals::default();
     }
+    if let Some(mut xp) = w.get_resource_mut::<crate::player::PlayerExperience>() {
+        *xp = crate::player::PlayerExperience::default();
+    }
     if let Some(mut hb) = w.get_resource_mut::<crate::player::hotbar::Hotbar>() {
         *hb = crate::player::hotbar::Hotbar::default();
     }

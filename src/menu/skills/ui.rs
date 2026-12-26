@@ -14,12 +14,15 @@ use super::super::{
     },
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_skills_menu(
     mut commands: Commands,
     active_tab: Res<SkillTreeTab>,
+    mut sidebar_state: ResMut<SkillsSidebarState>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     player_inv: Option<Res<crate::player::PlayerInventory>>,
     vitals: Option<Res<crate::player::PlayerVitals>>,
+    xp_state: Option<Res<crate::player::PlayerExperience>>,
     loc: Option<Res<Localization>>,
     asset_server: Res<AssetServer>,
     kit: Res<DarkFantasyUiKit>,
@@ -27,6 +30,21 @@ pub(super) fn spawn_skills_menu(
     local_config: Option<Res<crate::core::LocalConfig>>,
     appearance: Option<Res<crate::player::CharacterAppearance>>,
 ) {
+    sidebar_state.hover_expanded = false;
+    sidebar_state.suppress_hover_until_leave = false;
+    sidebar_state.collapse_grace = 0.0;
+    sidebar_state.anim_t = if sidebar_state.pinned_open { 1.0 } else { 0.0 };
+    let initial_w = SIDEBAR_COLLAPSED_WIDTH
+        + (SIDEBAR_EXPANDED_WIDTH - SIDEBAR_COLLAPSED_WIDTH) * sidebar_state.anim_t;
+
+    let level = xp_state.as_ref().map_or(1, |x| x.level.max(1));
+    let cur_xp = xp_state.as_ref().map_or(0, |x| x.xp);
+    let xp_needed = xp_state.as_ref().map_or(100, |x| x.xp_to_next.max(1));
+    let xp_pct = xp_state
+        .as_ref()
+        .map_or(0.0, |x| x.progress_fraction() * 100.0);
+    let skill_points = xp_state.as_ref().map_or(0, |x| x.skill_points);
+
     let font_handle = app_font.as_ref().map(|f| f.source());
     let make_font = |size: f32| {
         let mut tf = TextFont {
@@ -74,12 +92,14 @@ pub(super) fn spawn_skills_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Left Column: Character & Race Sheet (Dark Fantasy banner + overhanging right ragged edge)
+            // Collapsible Left Column: Character & Race Sheet (Dark Fantasy banner + overhanging right ragged edge)
             root.spawn((
+                SkillsSidebarPanel,
+                Hovered::default(),
                 Node {
                     position_type: PositionType::Relative,
-                    width: px(palette::DRAWER_COL1_WIDTH),
-                    min_width: px(palette::DRAWER_COL1_WIDTH),
+                    width: px(initial_w),
+                    min_width: px(initial_w),
                     flex_shrink: 0.0,
                     height: percent(100.0),
                     ..default()
@@ -89,68 +109,142 @@ pub(super) fn spawn_skills_menu(
             ))
             .with_children(|left_col| {
                 spawn_left_docked_banner_overhang_bg(left_col, &kit);
+
+                // Collapsed compact strip (visible when sidebar is collapsed)
                 left_col
                     .spawn((
+                        SkillsSidebarCollapsedStrip,
                         Node {
-                            width: percent(100.0),
-                            height: percent(100.0),
-                            padding: UiRect::all(px(24.0)),
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            top: px(0.0),
+                            width: px(SIDEBAR_COLLAPSED_WIDTH),
+                            bottom: px(0.0),
+                            padding: UiRect::top(px(22.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
-                            row_gap: px(14.0),
-                            overflow: Overflow::scroll_y(),
+                            align_items: AlignItems::Center,
+                            row_gap: px(10.0),
                             ..default()
+                        },
+                        if sidebar_state.pinned_open {
+                            Visibility::Hidden
+                        } else {
+                            Visibility::Visible
+                        },
+                        ZIndex(3),
+                    ))
+                    .with_children(|strip| {
+                        strip.spawn((
+                            ImageNode {
+                                image: race_icon.clone(),
+                                ..default()
+                            },
+                            Node {
+                                width: px(32.0),
+                                height: px(32.0),
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                        ));
+                        strip.spawn((
+                            SkillsCollapsedLevelText,
+                            Text::new(format!("Lv. {level}")),
+                            make_font(12.0),
+                            TextColor(palette::TEXT_PRIMARY),
+                            text_shadow_default(),
+                        ));
+                        strip.spawn((
+                            Node {
+                                width: px(2.0),
+                                height: px(28.0),
+                                ..default()
+                            },
+                            BackgroundColor(palette::CRIMSON_BORDER),
+                        ));
+                    });
+
+                // Clipped scrollable character sheet (fixed inner width prevents wrapping during slide animation)
+                left_col
+                    .spawn((
+                        SkillsSidebarClip,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            top: px(0.0),
+                            right: px(0.0),
+                            bottom: px(0.0),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        if sidebar_state.pinned_open {
+                            Visibility::Visible
+                        } else {
+                            Visibility::Hidden
                         },
                         ZIndex(2),
                     ))
-                    .with_children(|sheet| {
-                        // Player Name, Race Icon & Level Header
-                        sheet
-                            .spawn(Node {
+                    .with_children(|clip| {
+                        clip.spawn((
+                            Node {
+                                width: px(SIDEBAR_EXPANDED_WIDTH),
+                                height: percent(100.0),
+                                padding: UiRect::all(px(24.0)),
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Column,
-                                row_gap: px(8.0),
-                                padding: UiRect::bottom(px(14.0)),
-                                border: UiRect::bottom(px(1.0)),
+                                row_gap: px(14.0),
+                                overflow: Overflow::scroll_y(),
                                 ..default()
-                            })
-                            .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
-                            .with_children(|hdr| {
-                                hdr.spawn(Node {
+                            },
+                            ZIndex(2),
+                        ))
+                        .with_children(|sheet| {
+                            // Player Name, Race Icon & Level Header
+                            sheet
+                                .spawn(Node {
                                     display: Display::Flex,
-                                    flex_direction: FlexDirection::Row,
-                                    justify_content: JustifyContent::SpaceBetween,
-                                    align_items: AlignItems::Center,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(8.0),
+                                    padding: UiRect::bottom(px(14.0)),
+                                    border: UiRect::bottom(px(1.0)),
                                     ..default()
                                 })
-                                .with_children(|row| {
-                                    row.spawn(Node {
+                                .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
+                                .with_children(|hdr| {
+                                    hdr.spawn(Node {
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Row,
+                                        justify_content: JustifyContent::SpaceBetween,
                                         align_items: AlignItems::Center,
-                                        column_gap: px(10.0),
                                         ..default()
                                     })
-                                    .with_children(|id| {
-                                        id.spawn((
-                                            ImageNode {
-                                                image: race_icon,
-                                                ..default()
-                                            },
-                                            Node {
-                                                width: px(32.0),
-                                                height: px(32.0),
-                                                ..default()
-                                            },
-                                        ));
-                                        id.spawn(Node {
+                                    .with_children(|row| {
+                                        row.spawn(Node {
                                             display: Display::Flex,
-                                            flex_direction: FlexDirection::Column,
-                                            row_gap: px(2.0),
+                                            flex_direction: FlexDirection::Row,
+                                            align_items: AlignItems::Center,
+                                            column_gap: px(10.0),
                                             ..default()
                                         })
-                                        .with_children(
-                                            |col| {
+                                        .with_children(|id| {
+                                            id.spawn((
+                                                ImageNode {
+                                                    image: race_icon,
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    width: px(32.0),
+                                                    height: px(32.0),
+                                                    ..default()
+                                                },
+                                            ));
+                                            id.spawn(Node {
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Column,
+                                                row_gap: px(2.0),
+                                                ..default()
+                                            })
+                                            .with_children(|col| {
                                                 col.spawn((
                                                     Text::new(player_name),
                                                     make_font(16.0),
@@ -162,40 +256,49 @@ pub(super) fn spawn_skills_menu(
                                                     make_font(11.0),
                                                     TextColor(palette::TEXT_ACCENT),
                                                 ));
-                                            },
-                                        );
+                                            });
+                                        });
+
+                                        row.spawn((
+                                            SkillsLevelText,
+                                            Text::new(format!("Lv. {level}")),
+                                            make_font(14.0),
+                                            TextColor(palette::TEXT_PRIMARY),
+                                        ));
                                     });
 
-                                    row.spawn((
-                                        Text::new("Lv. 1"),
-                                        make_font(14.0),
-                                        TextColor(palette::TEXT_PRIMARY),
-                                    ));
-                                });
-
-                                // XP Bar
-                                hdr.spawn((
-                                    Node {
-                                        width: percent(100.0),
-                                        height: px(6.0),
-                                        margin: UiRect::top(px(4.0)),
-                                        border: UiRect::all(px(1.0)),
-                                        ..default()
-                                    },
-                                    BackgroundColor(palette::SLOT_EMPTY_BG),
-                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                                ))
-                                .with_children(|bar| {
-                                    bar.spawn((
+                                    // XP Bar
+                                    hdr.spawn((
                                         Node {
-                                            width: percent(45.0),
-                                            height: percent(100.0),
+                                            width: percent(100.0),
+                                            height: px(6.0),
+                                            margin: UiRect::top(px(4.0)),
+                                            border: UiRect::all(px(1.0)),
                                             ..default()
                                         },
-                                        BackgroundColor(palette::CRIMSON_BORDER),
+                                        BackgroundColor(palette::SLOT_EMPTY_BG),
+                                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                    ))
+                                    .with_children(|bar| {
+                                        bar.spawn((
+                                            SkillsXpFill,
+                                            Node {
+                                                width: percent(xp_pct),
+                                                height: percent(100.0),
+                                                ..default()
+                                            },
+                                            BackgroundColor(palette::CRIMSON_BORDER),
+                                        ));
+                                    });
+
+                                    hdr.spawn((
+                                        SkillsXpText,
+                                        Text::new(format!("{cur_xp} / {xp_needed} XP")),
+                                        TextLayout::justify(Justify::Right),
+                                        make_font(11.0),
+                                        TextColor(palette::TEXT_MUTED),
                                     ));
                                 });
-                            });
 
                         spawn_divider_h(
                             sheet,
@@ -432,6 +535,43 @@ pub(super) fn spawn_skills_menu(
                                     });
                                 }
                             });
+                        });
+                    });
+
+                // Edge toggle handle button (hover expands temporarily; click pins open/closed)
+                left_col
+                    .spawn((
+                        Button,
+                        Hovered::default(),
+                        SkillsSidebarToggleBtn,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            right: px(-16.0),
+                            top: percent(46.0),
+                            width: px(24.0),
+                            height: px(76.0),
+                            border: UiRect::all(px(1.5)),
+                            display: Display::Flex,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(palette::BTN_NORMAL_BG),
+                        BorderColor::all(palette::PANEL_BORDER),
+                        ZIndex(25),
+                    ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            SkillsSidebarToggleLabel,
+                            Text::new(if sidebar_state.pinned_open {
+                                "«"
+                            } else {
+                                "»"
+                            }),
+                            make_font(16.0),
+                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                            text_shadow_default(),
+                        ));
                     });
             });
 
@@ -440,7 +580,7 @@ pub(super) fn spawn_skills_menu(
                 Node {
                     flex_grow: 1.0,
                     height: percent(100.0),
-                    padding: UiRect::new(px(48.0), px(28.0), px(28.0), px(28.0)),
+                    padding: UiRect::new(px(42.0), px(28.0), px(28.0), px(28.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(22.0),
@@ -526,7 +666,8 @@ pub(super) fn spawn_skills_menu(
                         });
 
                     header.spawn((
-                        Text::new(format!("{points_lbl}: 0")),
+                        SkillsPointsText,
+                        Text::new(format!("{points_lbl}: {skill_points}")),
                         make_font(14.0),
                         TextColor(palette::TEXT_ACCENT),
                         text_shadow_default(),

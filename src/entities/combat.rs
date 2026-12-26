@@ -370,12 +370,26 @@ pub fn handle_player_mob_interaction(
         phys.velocity.y = phys.velocity.y.max(3.6);
         phys.grounded = false;
 
-        if let Some(ref mut j) = journal {
-            j.record_mob(mob.kind.id());
+        if let Some(ref mut j) = journal
+            && j.record_mob(mob.kind.id())
+        {
+            commands.trigger(crate::player::GrantXpEvent { amount: 15 });
         }
 
         if mob.health <= 0.0 {
             let spec = mob.kind.spec();
+            let kill_xp = match spec.disposition {
+                MobDisposition::Hostile => {
+                    if spec.max_health >= 50.0 {
+                        45
+                    } else {
+                        30
+                    }
+                }
+                MobDisposition::Neutral => 18,
+                MobDisposition::Passive | MobDisposition::Skittish => 10,
+            };
+            commands.trigger(crate::player::GrantXpEvent { amount: kill_xp });
             let base_pos = tf.translation + Vec3::Y * 0.5;
             for &(drop_voxel, min_cnt, max_cnt) in spec.drops {
                 let range = max_cnt.saturating_sub(min_cnt) + 1;
@@ -481,6 +495,7 @@ pub fn handle_player_mob_interaction(
 
 /// Automatically unlocks nearby mobs in the player's Journal Bestiary when observed closely.
 pub fn discover_nearby_mobs_in_journal(
+    mut commands: Commands,
     time: Res<Time>,
     mut check_timer: Local<f32>,
     world_session: Option<Res<WorldSession>>,
@@ -502,8 +517,10 @@ pub fn discover_nearby_mobs_in_journal(
     };
 
     for (tf, mob) in &mob_q {
-        if tf.translation.distance_squared(player_tf.translation) <= 14.0 * 14.0 {
-            journal.record_mob(mob.kind.id());
+        if tf.translation.distance_squared(player_tf.translation) <= 14.0 * 14.0
+            && journal.record_mob(mob.kind.id())
+        {
+            commands.trigger(crate::player::GrantXpEvent { amount: 15 });
         }
     }
 }

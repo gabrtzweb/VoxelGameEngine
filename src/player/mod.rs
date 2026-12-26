@@ -125,7 +125,7 @@ impl Plugin for PlayerPlugin {
     }
 }
 
-pub use hud::{GameModeToastState, PlayerExperience, PlayerVitals};
+pub use hud::{GameModeToastState, GrantXpEvent, PlayerExperience, PlayerVitals};
 
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct WorldSpawnPoint(pub Vec3);

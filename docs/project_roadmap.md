@@ -9,7 +9,7 @@ The Voxel Game Engine development lifecycle is structured into major evolutionar
 - **Version 0.1 — Foundation Era (Phases 1–20) [Completed]**: Established the core engine architecture, multi-chunk streaming, greedy meshing, procedural terrain, physics, fluid dynamics, celestial environments, survival interfaces, and low-level SIMD/memory optimization.
 - **Version 0.2 — Modernization, Worldbuilding & Deep Systems (Phases 1–20) [Completed]**: Delivered deep worldbuilding content, standardized 480×270 Dark Iron UI, Bevy 0.20 & WESL shader migration, 6D multi-noise 44-biome worldgen, subterranean strata & geodes, spatial audio, 8-race custom voxel characters, agriculture, weather, smooth fluids, localization, rebindable controls, GPU procedural grass, and multi-chunk world feature generation.
 - **Version 0.3 — Gameplay Systems, Visual Overhaul, Dark Fantasy UI & Prefab Foundation (Phases 1–20) [Completed]**: Delivered performance/LOD optimization, terrain polish, batched particle engine, Dark Iron/Dark Fantasy UI overhaul, 3×3 races & 60 skills, Character Creator, Survival vitals, Entities/AI, 26-biome refactor, visual/multi-liquid shader overhaul, block/shape/texture rebuild, Adventure World prototype, Prefab/Display World library (`137` `.dprefab` assets), 3D equipment & durability, audio overhaul, and expanded Bone Meal.
-- **Version 0.4 — Adventure World, Massive Caverns, Crafting & Deep Polish [Current]**: Active development milestone covering Inventory/Creative visual rework, structure worldgen & fixed Adventure POIs, massive subterranean caverns, crafting/workbenches/containers, interactive tools/archery/magic, worldbuilding lore, quests/progression, multi-world save-slot manager, and hybrid PBR materials.
+- **Version 0.4 — Adventure World, Massive Caverns, Crafting & Deep Polish [Current]**: Active development milestone covering Inventory/Creative visual rework, menu tabs UX polish, XP progression & functional skill trees, structure worldgen & fixed Adventure POIs, massive subterranean caverns, crafting/workbenches/containers, interactive tools/archery/magic, worldbuilding lore, quests, multi-world save-slot manager, and hybrid PBR materials.
 
 ---
 
@@ -115,14 +115,16 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | Phase | Milestone Title | Status | Focus / Key Deliverables |
 | :---: | :--- | :---: | :--- |
 | **01** | **[Inventory & Creative Catalog Visual Rework](#phase-1-inventory--creative-catalog-visual-rework-in-progress)** | **In Progress** | Dedicated Dark Fantasy visual pass on 9×4 storage, pocket crafting layout, equipment silhouettes, and creative catalog (`src/menu/inventory/`) |
-| **02** | **[Structure Worldgen, Biome Spawning & Fixed Adventure POIs](#phase-2-structure-worldgen-biome-spawning--fixed-adventure-pois-planned)** | **Planned** | Biome-driven scatter spawning for small/medium `.dprefab` structures plus explicit `prefab_id` anchors in `POI_ANCHORS` for handcrafted landmarks |
-| **03** | **[Massive Subterranean Caverns & Underground Biomes](#phase-3-massive-subterranean-caverns--underground-biomes-planned)** | **Planned** | Colossal 30–70 block tall subterranean hollows across `Y = -254..+16` (Ice Age / Alex's Caves / Hytale style) with themed underground biomes, cave entrances, aquifers, lighting, and geodes *(moved from v0.3 Phase 11)* |
-| **04** | **[Crafting, Workbenches & Placeable Containers](#phase-4-crafting-workbenches--placeable-containers-planned)** | **Planned** | Functional 3×3 Pocket Crafting, crafting stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil), and placeable Chests/Containers *(moved from v0.3 Phase 18)* |
-| **05** | **[Interactive Tools, Throwables, Archery & Magic Foundations](#phase-5-interactive-tools-throwables-archery--magic-foundations-planned)** | **Planned** | Bombs/explosives, painting/shaping tools, fishing rod & canteen refills, bow/arrow/quiver ammo, wand/staff/rune Mana spells, and coin economy |
-| **06** | **[Lore, Worldbuilding & Regional Identity](#phase-6-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization |
-| **07** | **[Quests, Objectives & Progression Engine](#phase-7-quests-objectives--progression-engine-planned)** | **Planned** | Functional quest state machine, objective tracking, XP/leveling, skill point spending, and rewards integrated with Adventure World |
-| **08** | **[Multi-World Save-Slot Manager](#phase-8-multi-world-save-slot-manager-planned)** | **Planned** | Create, load, rename, and delete saved worlds separated by mode (`Campaign / Adventure`, `Laboratory`, `Display`) with thumbnails and character links *(moved from v0.3 Phase 20)* |
-| **09** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-9-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
+| **02** | **[Menu Tabs Visual Redesign & UX Polish](#phase-2-menu-tabs-visual-redesign--ux-polish-in-progress)** | **In Progress** | Centered top menu bar, horizontally collapsible Skills attributes sidebar, and upcoming visual polish across remaining menu tabs |
+| **03** | **[XP Progression & Functional Skill Trees](#phase-3-xp-progression--functional-skill-trees-in-progress)** | **In Progress** | Simple XP/leveling loop awarding `+1` Skill Point per level synced across HUD/Skills, followed by spendable perks across 60 skills |
+| **04** | **[Structure Worldgen, Biome Spawning & Fixed Adventure POIs](#phase-4-structure-worldgen-biome-spawning--fixed-adventure-pois-planned)** | **Planned** | Biome-driven scatter spawning for small/medium `.dprefab` structures plus explicit `prefab_id` anchors in `POI_ANCHORS` for handcrafted landmarks |
+| **05** | **[Massive Subterranean Caverns & Underground Biomes](#phase-5-massive-subterranean-caverns--underground-biomes-planned)** | **Planned** | Colossal 30–70 block tall subterranean hollows across `Y = -254..+16` (Ice Age / Alex's Caves / Hytale style) with themed underground biomes, cave entrances, aquifers, lighting, and geodes *(moved from v0.3 Phase 11)* |
+| **06** | **[Crafting, Workbenches & Placeable Containers](#phase-6-crafting-workbenches--placeable-containers-planned)** | **Planned** | Functional 3×3 Pocket Crafting, crafting stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil), and placeable Chests/Containers *(moved from v0.3 Phase 18)* |
+| **07** | **[Interactive Tools, Throwables, Archery & Magic Foundations](#phase-7-interactive-tools-throwables-archery--magic-foundations-planned)** | **Planned** | Bombs/explosives, painting/shaping tools, fishing rod & canteen refills, bow/arrow/quiver ammo, wand/staff/rune Mana spells, and coin economy |
+| **08** | **[Lore, Worldbuilding & Regional Identity](#phase-8-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization |
+| **09** | **[Quests, Objectives & Narrative Tracking](#phase-9-quests-objectives--narrative-tracking-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World |
+| **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-planned)** | **Planned** | Create, load, rename, and delete saved worlds separated by mode (`Campaign / Adventure`, `Laboratory`, `Display`) with thumbnails and character links *(moved from v0.3 Phase 20)* |
+| **11** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
 
 ---
 
@@ -135,7 +137,29 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 2: Structure Worldgen, Biome Spawning & Fixed Adventure POIs (Planned)
+### Phase 2: Menu Tabs Visual Redesign & UX Polish (In Progress)
+
+- [x] **Centered Top Menu Bar (`src/menu/menu_bar.rs`)**:
+  - Removed the right-side Level and Clock status badges from the shared top bar, centered the `[Q] ... [E]` navigation strip across the screen, and kept `[ESC]` pinned to the right edge.
+- [x] **Horizontally Collapsible Skills Attributes Sidebar (`src/menu/skills/`)**:
+  - Converted the left Character/Attributes/Racial Traits column into a smooth hover-and-click collapsible drawer with a compact collapsed badge strip (`Race Icon` + `Lv. X`), giving skill trees significantly more horizontal space.
+- [ ] **Remaining Menu Tabs Polish**:
+  - Visual/layout overhaul of the Skills tree grid, Journal, Quests, World Map, and System screens.
+
+---
+
+### Phase 3: XP Progression & Functional Skill Trees (In Progress)
+
+- [x] **Core XP & Leveling Engine (`src/player/hud/mod.rs`, `src/menu/journal/mod.rs`, `src/entities/combat.rs`)**:
+  - Extended `PlayerExperience` with `skill_points`, `total_xp`, linear leveling curve (`100 + (level - 1) * 50`), and `GrantXpEvent` observer honoring racial `xp_gain_multiplier`.
+  - Wired XP gains for harvesting mature/wild crops, mining ores/crystals, killing mobs (hostile > neutral > passive), discovering new biomes, and first-time Journal discoveries, with throttled `XpOrb` audio, `LevelUp` audio/toast, and `+1` Skill Point per level.
+  - Synced live Level, XP progress bar, and Skill Points across the Hotbar and Skills screen, resetting cleanly on world reload.
+- [ ] **Functional Skill Point Spending & 60 Active Perks**:
+  - Enable unlocking tiers/ranks across Combat, Gathering, Crafting, Exploration, and Racial trees and wire passive/active bonuses into gameplay systems.
+
+---
+
+### Phase 4: Structure Worldgen, Biome Spawning & Fixed Adventure POIs (Planned)
 
 - [ ] **Deterministic Biome Structure Scatter**:
   - Wire `category = "structure"` `.dprefab` assets (`camps`, `ruins`, small `towers`, `supply_cache`) into chunk feature generation with slope/clearance checks and biome filtering.
@@ -146,7 +170,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 3: Massive Subterranean Caverns & Underground Biomes (Planned)
+### Phase 5: Massive Subterranean Caverns & Underground Biomes (Planned)
 
 > [!NOTE]
 > Moved from Version 0.3 Phase 11. The subterranean layer (`Y = -254..+16`, ~270 blocks deep) is currently 100% solid geological strata and ores, ready for a clean ground-up cavern architecture.
@@ -160,7 +184,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 4: Crafting, Workbenches & Placeable Containers (Planned)
+### Phase 6: Crafting, Workbenches & Placeable Containers (Planned)
 
 - [ ] **Functional Pocket Crafting & Recipe Engine** *(moved from v0.3 Phase 18)*:
   - Power the 3×3 **Pocket Crafting** panel (`Craft`, `x10`, `All`) with live ingredient checks, stack consumption, output placement, and unlockable recipe tiers.
@@ -169,7 +193,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 5: Interactive Tools, Throwables, Archery & Magic Foundations (Planned)
+### Phase 7: Interactive Tools, Throwables, Archery & Magic Foundations (Planned)
 
 - [ ] **Throwables & Explosives**:
   - Implement projectile throwing, fuse timing, explosion blast radius, terrain/entity damage, and audio feedback for `ToolThrowableBomb` and `ToolThrowableExplosives` (reusing `assets/sounds/vitals/ringing_short.ogg`).
@@ -182,7 +206,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 6: Lore, Worldbuilding & Regional Identity (Planned)
+### Phase 8: Lore, Worldbuilding & Regional Identity (Planned)
 
 - [ ] **Official World Naming & Geography Lore**:
   - Replace generic placeholder names (Western/Central/Eastern Continents, Southern/Volcano Archipelagos, 12 Official Regions) with official lore names, history, and flavor descriptions across `assets/lang/en_us.json`, `assets/lang/pt_br.json`, World Map tooltips, Discovery Banners, and the Journal.
@@ -191,21 +215,21 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 7: Quests, Objectives & Progression Engine (Planned)
+### Phase 9: Quests, Objectives & Narrative Tracking (Planned)
 
 - [ ] **Quest State Machine & Tracking**:
-  - Functional quest state machine, objective tracking, exploration/gathering/combat triggers, XP/leveling, skill point spending, and rewards integrated with the Adventure World.
+  - Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World (building on Phase 3 XP/skill progression).
 
 ---
 
-### Phase 8: Multi-World Save-Slot Manager (Planned)
+### Phase 10: Multi-World Save-Slot Manager (Planned)
 
 - [ ] **Multi-World Save Management** *(moved from v0.3 Phase 20)*:
   - Dedicated World Selection & Save Management screen to create, load, rename, and delete saved worlds separated by mode (`Campaign / Adventure`, `Laboratory`, `Display`) with thumbnails, timestamps, and character links.
 
 ---
 
-### Phase 9: Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets) (Planned)
+### Phase 11: Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets) (Planned)
 
 - [ ] **Material Presets & Optional LabPBR Maps** *(moved from v0.3 Phase 20)*:
   - Add shader-level per-material roughness/metallic presets in `assets/shaders/voxel_opaque.wesl` (matte stone/wood/foliage vs. reflective ores/crystals/metals/ice).

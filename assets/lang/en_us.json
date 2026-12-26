@@ -1781,5 +1781,7 @@
   "tooltip.stat.mana_regen": "Mana Regen",
   "tooltip.stat.melee_bonus": "Melee Bonus",
   "tooltip.stat.durability": "Durability",
-  "hud.item_broke": "{item} broke!"
+  "hud.item_broke": "{item} broke!",
+  "hud.level_up": "Level Up! Level {level} (+1 Skill Point)",
+  "hud.level_up_multi": "Level Up! Level {level} (+{points} Skill Points)"
 }

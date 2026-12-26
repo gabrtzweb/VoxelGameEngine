@@ -1781,5 +1781,7 @@
   "tooltip.stat.mana_regen": "Regen. de Mana",
   "tooltip.stat.melee_bonus": "Bônus Corpo a Corpo",
   "tooltip.stat.durability": "Durabilidade",
-  "hud.item_broke": "{item} quebrou!"
+  "hud.item_broke": "{item} quebrou!",
+  "hud.level_up": "Subiu de Nível! Nível {level} (+1 Ponto de Habilidade)",
+  "hud.level_up_multi": "Subiu de Nível! Nível {level} (+{points} Pontos de Habilidade)"
 }

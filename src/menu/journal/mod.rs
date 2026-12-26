@@ -50,16 +50,52 @@ pub struct JournalProgress {
 }
 
 impl JournalProgress {
-    pub(super) fn record_voxel(&mut self, voxel: Voxel) {
-        if voxel != Voxel::Air {
-            self.discovered_voxels.insert(voxel);
-        }
+    pub(super) fn record_voxel(&mut self, voxel: Voxel) -> bool {
+        voxel != Voxel::Air && self.discovered_voxels.insert(voxel)
     }
 
-    pub fn record_mob(&mut self, mob_id: &str) {
+    pub fn record_mob(&mut self, mob_id: &str) -> bool {
         if !self.discovered_mobs.contains(mob_id) {
             self.discovered_mobs.insert(mob_id.to_string());
+            true
+        } else {
+            false
         }
+    }
+}
+
+fn harvest_or_mine_xp(voxel: Voxel) -> u32 {
+    if matches!(
+        voxel,
+        Voxel::CropWheatStage3
+            | Voxel::CropCarrotsStage3
+            | Voxel::CropPotatoesStage3
+            | Voxel::CropBeetrootsStage3
+            | Voxel::CropOnionsStage3
+            | Voxel::CropCabbagesStage3
+            | Voxel::CropTomatoesStage3
+            | Voxel::CropRicePaniclesStage3
+            | Voxel::CropCocoaStage2
+            | Voxel::CropCoconutStage3
+            | Voxel::CropHangingAppleStage3
+            | Voxel::CropHangingLemonStage3
+            | Voxel::CropHangingOrangeStage3
+            | Voxel::CropHangingPearStage3
+            | Voxel::MelonBlock
+            | Voxel::PumpkinBlock
+    ) {
+        12
+    } else if (voxel.is_crop_billboard() && !voxel.is_crop_stage())
+        || matches!(voxel, Voxel::WildCactus | Voxel::WildBambooStalk)
+    {
+        8
+    } else if CreativeCategory::Ores.matches(voxel)
+        || voxel.is_crystal_cluster()
+        || voxel.is_crystal_solid_block()
+    {
+        15
+    } else {
+        0
     }
 }
 
@@ -308,6 +344,7 @@ impl Plugin for JournalMenuPlugin {
 
 pub(super) fn on_journal_block_break(
     trigger: On<BlockBreakEvent>,
+    mut commands: Commands,
     mut progress: ResMut<JournalProgress>,
 ) {
     let voxel = trigger.event().voxel;
@@ -315,7 +352,7 @@ pub(super) fn on_journal_block_break(
         return;
     }
     progress.blocks_broken += 1;
-    progress.record_voxel(voxel);
+    let newly_discovered = progress.record_voxel(voxel);
     if CreativeCategory::Ores.matches(voxel) {
         progress.ores_mined += 1;
     }
@@ -325,10 +362,15 @@ pub(super) fn on_journal_block_break(
     if CreativeCategory::Vegetation.matches(voxel) {
         progress.crops_harvested += 1;
     }
+    let xp = harvest_or_mine_xp(voxel) + if newly_discovered { 5 } else { 0 };
+    if xp > 0 {
+        commands.trigger(crate::player::GrantXpEvent { amount: xp });
+    }
 }
 
 pub(super) fn on_journal_block_place(
     trigger: On<BlockPlaceEvent>,
+    mut commands: Commands,
     mut progress: ResMut<JournalProgress>,
 ) {
     let voxel = trigger.event().voxel;
@@ -336,7 +378,9 @@ pub(super) fn on_journal_block_place(
         return;
     }
     progress.blocks_placed += 1;
-    progress.record_voxel(voxel);
+    if progress.record_voxel(voxel) {
+        commands.trigger(crate::player::GrantXpEvent { amount: 5 });
+    }
 }
 
 pub(super) fn on_journal_item_drop(
@@ -351,7 +395,9 @@ pub(super) fn on_journal_item_drop(
     progress.record_voxel(voxel);
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn track_journal_progress(
+    mut commands: Commands,
     time: Res<Time>,
     world_session: Option<Res<WorldSession>>,
     generator: Option<Res<crate::generation::TerrainGenerator>>,
@@ -413,13 +459,17 @@ pub(super) fn track_journal_progress(
         } else {
             banner.active = Some((env.current_biome, 0.0));
         }
+        commands.trigger(crate::player::GrantXpEvent { amount: 35 });
     }
 
+    let mut newly_discovered_count = 0u32;
     if let Some(hb) = hotbar
         && (hb.is_changed() || progress.discovered_voxels.is_empty())
     {
         for voxel in hb.slots.into_iter().flatten() {
-            progress.record_voxel(voxel);
+            if progress.record_voxel(voxel) {
+                newly_discovered_count += 1;
+            }
         }
     }
 
@@ -427,14 +477,26 @@ pub(super) fn track_journal_progress(
         && inv.is_changed()
     {
         for voxel in inv.slots.into_iter().flatten() {
-            progress.record_voxel(voxel);
+            if progress.record_voxel(voxel) {
+                newly_discovered_count += 1;
+            }
         }
-        if let Some(v) = inv.offhand_slot {
-            progress.record_voxel(v);
+        if let Some(v) = inv.offhand_slot
+            && progress.record_voxel(v)
+        {
+            newly_discovered_count += 1;
         }
-        if let Some(v) = inv.utility_slot {
-            progress.record_voxel(v);
+        if let Some(v) = inv.utility_slot
+            && progress.record_voxel(v)
+        {
+            newly_discovered_count += 1;
         }
+    }
+
+    if newly_discovered_count > 0 && progress.time_played_secs > 1.0 {
+        commands.trigger(crate::player::GrantXpEvent {
+            amount: newly_discovered_count * 5,
+        });
     }
 }
 

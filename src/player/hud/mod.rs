@@ -40,6 +40,8 @@ pub struct PlayerExperience {
     pub level: u32,
     pub xp: u32,
     pub xp_to_next: u32,
+    pub skill_points: u32,
+    pub total_xp: u64,
 }
 
 impl Default for PlayerExperience {
@@ -47,9 +49,47 @@ impl Default for PlayerExperience {
         Self {
             level: 1,
             xp: 0,
-            xp_to_next: 100,
+            xp_to_next: Self::xp_required_for_level(1),
+            skill_points: 0,
+            total_xp: 0,
         }
     }
+}
+
+impl PlayerExperience {
+    pub const fn xp_required_for_level(level: u32) -> u32 {
+        100 + level.saturating_sub(1) * 50
+    }
+
+    /// Grants XP scaled by `multiplier`, advancing levels and awarding +1 Skill Point per level.
+    /// Returns the number of levels gained.
+    pub fn grant_xp(&mut self, raw_amount: u32, multiplier: f32) -> u32 {
+        if raw_amount == 0 {
+            return 0;
+        }
+        let gained = ((raw_amount as f32) * multiplier.max(0.1)).round().max(1.0) as u32;
+        self.xp = self.xp.saturating_add(gained);
+        self.total_xp = self.total_xp.saturating_add(gained as u64);
+
+        let mut levels_gained = 0u32;
+        while self.xp >= self.xp_to_next.max(1) {
+            self.xp -= self.xp_to_next.max(1);
+            self.level = self.level.saturating_add(1);
+            self.skill_points = self.skill_points.saturating_add(1);
+            self.xp_to_next = Self::xp_required_for_level(self.level);
+            levels_gained += 1;
+        }
+        levels_gained
+    }
+
+    pub fn progress_fraction(&self) -> f32 {
+        (self.xp as f32 / self.xp_to_next.max(1) as f32).clamp(0.0, 1.0)
+    }
+}
+
+#[derive(Event, Debug, Clone, Copy)]
+pub struct GrantXpEvent {
+    pub amount: u32,
 }
 
 #[derive(Resource)]
@@ -301,6 +341,7 @@ impl Plugin for SurvivalHudPlugin {
         app.init_resource::<PlayerVitals>()
             .init_resource::<PlayerExperience>()
             .init_resource::<GameModeToastState>()
+            .add_observer(on_grant_xp)
             .add_systems(Startup, spawn_survival_hud_and_toast)
             .add_systems(
                 Update,
@@ -439,4 +480,92 @@ pub(super) fn spawn_ring_node(
                 ZIndex(2),
             ));
         });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn on_grant_xp(
+    trigger: On<GrantXpEvent>,
+    mut commands: Commands,
+    time: Res<Time>,
+    world_session: Option<Res<crate::world::WorldSession>>,
+    game_mode: Option<Res<GameMode>>,
+    selected_subrace: Option<Res<super::SelectedSubrace>>,
+    mut xp: ResMut<PlayerExperience>,
+    mut toast: Option<ResMut<GameModeToastState>>,
+    loc: Option<Res<crate::core::Localization>>,
+    mut last_orb_sfx: Local<f64>,
+) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active)
+        || game_mode.is_some_and(|m| *m == GameMode::Spectator)
+        || trigger.event().amount == 0
+    {
+        return;
+    }
+
+    let mult = selected_subrace.map_or(1.0, |s| s.0.attributes().xp_gain_multiplier);
+    let levels_gained = xp.grant_xp(trigger.event().amount, mult);
+
+    if levels_gained > 0 {
+        commands.trigger(crate::audio::GameplaySfxEvent::LevelUp);
+        if let Some(ref mut ts) = toast {
+            let msg = if levels_gained == 1 {
+                loc.as_deref()
+                    .map_or("Level Up! Level {level} (+1 Skill Point)", |l| {
+                        l.t("hud.level_up")
+                    })
+                    .replace("{level}", &xp.level.to_string())
+            } else {
+                loc.as_deref()
+                    .map_or("Level Up! Level {level} (+{points} Skill Points)", |l| {
+                        l.t("hud.level_up_multi")
+                    })
+                    .replace("{level}", &xp.level.to_string())
+                    .replace("{points}", &levels_gained.to_string())
+            };
+            ts.show_message(msg);
+        }
+    } else {
+        let now = time.elapsed_secs_f64();
+        if now - *last_orb_sfx >= 0.15 {
+            *last_orb_sfx = now;
+            commands.trigger(crate::audio::GameplaySfxEvent::XpOrb);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PlayerExperience;
+
+    #[test]
+    fn xp_curve_scales_linearly_per_level() {
+        assert_eq!(PlayerExperience::xp_required_for_level(1), 100);
+        assert_eq!(PlayerExperience::xp_required_for_level(2), 150);
+        assert_eq!(PlayerExperience::xp_required_for_level(3), 200);
+        assert_eq!(PlayerExperience::xp_required_for_level(4), 250);
+    }
+
+    #[test]
+    fn grant_xp_applies_multiplier() {
+        let mut xp = PlayerExperience::default();
+        let gained = xp.grant_xp(20, 1.05);
+        assert_eq!(gained, 0);
+        assert_eq!(xp.level, 1);
+        assert_eq!(xp.skill_points, 0);
+        assert_eq!(xp.xp, 21);
+        assert_eq!(xp.total_xp, 21);
+    }
+
+    #[test]
+    fn grant_xp_handles_multi_level_overflow() {
+        let mut xp = PlayerExperience::default();
+        // Lv.1 -> 2 costs 100, Lv.2 -> 3 costs 150, remainder should be 30 / 200
+        let gained = xp.grant_xp(280, 1.0);
+        assert_eq!(gained, 2);
+        assert_eq!(xp.level, 3);
+        assert_eq!(xp.skill_points, 2);
+        assert_eq!(xp.xp, 30);
+        assert_eq!(xp.xp_to_next, 200);
+        assert_eq!(xp.total_xp, 280);
+    }
 }

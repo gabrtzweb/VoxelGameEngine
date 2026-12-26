@@ -527,8 +527,62 @@ impl SkillTreeTab {
     }
 }
 
+pub(super) const SIDEBAR_COLLAPSED_WIDTH: f32 = 58.0;
+pub(super) const SIDEBAR_EXPANDED_WIDTH: f32 = super::theme::palette::DRAWER_COL1_WIDTH;
+
+#[derive(Resource, Debug)]
+pub(super) struct SkillsSidebarState {
+    pub(super) pinned_open: bool,
+    pub(super) hover_expanded: bool,
+    pub(super) suppress_hover_until_leave: bool,
+    pub(super) collapse_grace: f32,
+    pub(super) anim_t: f32,
+}
+
+impl Default for SkillsSidebarState {
+    fn default() -> Self {
+        Self {
+            pinned_open: false,
+            hover_expanded: false,
+            suppress_hover_until_leave: false,
+            collapse_grace: 0.0,
+            anim_t: 0.0,
+        }
+    }
+}
+
 #[derive(Component)]
 pub(super) struct SkillsMenuRoot;
+
+#[derive(Component)]
+pub(super) struct SkillsSidebarPanel;
+
+#[derive(Component)]
+pub(super) struct SkillsSidebarClip;
+
+#[derive(Component)]
+pub(super) struct SkillsSidebarCollapsedStrip;
+
+#[derive(Component)]
+pub(super) struct SkillsSidebarToggleBtn;
+
+#[derive(Component)]
+pub(super) struct SkillsSidebarToggleLabel;
+
+#[derive(Component)]
+pub(super) struct SkillsLevelText;
+
+#[derive(Component)]
+pub(super) struct SkillsCollapsedLevelText;
+
+#[derive(Component)]
+pub(super) struct SkillsXpText;
+
+#[derive(Component)]
+pub(super) struct SkillsXpFill;
+
+#[derive(Component)]
+pub(super) struct SkillsPointsText;
 
 #[derive(Component, Clone, Copy)]
 pub(super) struct SkillTabButton(pub(super) SkillTreeTab);
@@ -547,11 +601,17 @@ pub struct SkillsMenuPlugin;
 impl Plugin for SkillsMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkillTreeTab>()
+            .init_resource::<SkillsSidebarState>()
             .add_systems(OnEnter(MenuState::Skills), spawn_skills_menu)
             .add_systems(OnExit(MenuState::Skills), despawn_skills_menu)
             .add_systems(
                 Update,
-                (handle_skill_tab_clicks, update_skill_tab_view)
+                (
+                    handle_skill_tab_clicks,
+                    update_skill_tab_view,
+                    update_skills_sidebar_collapse,
+                    sync_skills_experience_ui,
+                )
                     .run_if(in_state(MenuState::Skills)),
             );
     }
