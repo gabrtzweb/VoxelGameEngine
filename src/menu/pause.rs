@@ -277,7 +277,7 @@ fn spawn_pause_sidebar(
                         ))
                         .with_children(|foot| {
                             foot.spawn((
-                                Text::new("v0.3.0"),
+                                Text::new("v0.4.0"),
                                 make_font(12.0),
                                 TextColor(Color::srgba(0.55, 0.59, 0.67, 0.60)),
                             ));

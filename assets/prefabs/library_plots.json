@@ -2675,11 +2675,11 @@
       "palette_binding": null
     },
     {
-      "id": "structure_reserved_01",
+      "id": "farmer_outpost_01",
       "category": "structure",
-      "family": "reserved",
+      "family": "towers",
       "variant": "01",
-      "prefab_path": "structures/reserved/structure_reserved_01.dprefab",
+      "prefab_path": "structures/towers/farmer_outpost_01.dprefab",
       "min": [
         306,
         14,
@@ -2687,7 +2687,7 @@
       ],
       "max": [
         326,
-        33,
+        48,
         91
       ],
       "anchor": [
@@ -2702,11 +2702,65 @@
       "palette_binding": null
     },
     {
-      "id": "structure_reserved_02",
+      "id": "foraging_outpost_01",
       "category": "structure",
-      "family": "reserved",
+      "family": "towers",
       "variant": "02",
-      "prefab_path": "structures/reserved/structure_reserved_02.dprefab",
+      "prefab_path": "structures/towers/foraging_outpost_01.dprefab",
+      "min": [
+        331,
+        14,
+        71
+      ],
+      "max": [
+        351,
+        48,
+        91
+      ],
+      "anchor": [
+        341,
+        14,
+        81
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "small_firetower_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "03",
+      "prefab_path": "structures/towers/small_firetower_01.dprefab",
+      "min": [
+        356,
+        14,
+        71
+      ],
+      "max": [
+        376,
+        48,
+        91
+      ],
+      "anchor": [
+        366,
+        14,
+        81
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "frosted_outpost_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "04",
+      "prefab_path": "structures/towers/frosted_outpost_01.dprefab",
       "min": [
         256,
         14,
@@ -2714,7 +2768,7 @@
       ],
       "max": [
         276,
-        33,
+        50,
         117
       ],
       "anchor": [
@@ -2729,11 +2783,11 @@
       "palette_binding": null
     },
     {
-      "id": "structure_reserved_03",
+      "id": "pillager_lookout_01",
       "category": "structure",
-      "family": "reserved",
-      "variant": "03",
-      "prefab_path": "structures/reserved/structure_reserved_03.dprefab",
+      "family": "towers",
+      "variant": "05",
+      "prefab_path": "structures/towers/pillager_lookout_01.dprefab",
       "min": [
         281,
         14,
@@ -2741,7 +2795,7 @@
       ],
       "max": [
         301,
-        33,
+        48,
         117
       ],
       "anchor": [
@@ -2756,11 +2810,11 @@
       "palette_binding": null
     },
     {
-      "id": "structure_reserved_04",
+      "id": "mausoleum_01",
       "category": "structure",
-      "family": "reserved",
-      "variant": "04",
-      "prefab_path": "structures/reserved/structure_reserved_04.dprefab",
+      "family": "ruins",
+      "variant": "03",
+      "prefab_path": "structures/ruins/mausoleum_01.dprefab",
       "min": [
         306,
         14,
@@ -2775,6 +2829,924 @@
         316,
         14,
         107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "wood_barn_ruin_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "04",
+      "prefab_path": "structures/ruins/wood_barn_ruin_01.dprefab",
+      "min": [
+        331,
+        14,
+        97
+      ],
+      "max": [
+        351,
+        33,
+        117
+      ],
+      "anchor": [
+        341,
+        14,
+        107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "jungle_well_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "05",
+      "prefab_path": "structures/ruins/jungle_well_01.dprefab",
+      "min": [
+        356,
+        14,
+        97
+      ],
+      "max": [
+        376,
+        33,
+        117
+      ],
+      "anchor": [
+        366,
+        14,
+        107
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "01",
+      "prefab_path": "structures/camps/supply_cache_01.dprefab",
+      "min": [
+        256,
+        14,
+        123
+      ],
+      "max": [
+        276,
+        33,
+        143
+      ],
+      "anchor": [
+        266,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "campsite_main_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "02",
+      "prefab_path": "structures/camps/campsite_main_01.dprefab",
+      "min": [
+        281,
+        14,
+        123
+      ],
+      "max": [
+        301,
+        33,
+        143
+      ],
+      "anchor": [
+        291,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "campsite_tent_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "03",
+      "prefab_path": "structures/camps/campsite_tent_01.dprefab",
+      "min": [
+        306,
+        14,
+        123
+      ],
+      "max": [
+        326,
+        33,
+        143
+      ],
+      "anchor": [
+        316,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "desert_shrine_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "06",
+      "prefab_path": "structures/ruins/desert_shrine_01.dprefab",
+      "min": [
+        331,
+        14,
+        123
+      ],
+      "max": [
+        351,
+        33,
+        143
+      ],
+      "anchor": [
+        341,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "guide_post_cold_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "06",
+      "prefab_path": "structures/towers/guide_post_cold_01.dprefab",
+      "min": [
+        356,
+        14,
+        123
+      ],
+      "max": [
+        376,
+        42,
+        143
+      ],
+      "anchor": [
+        366,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "guide_post_warm_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "07",
+      "prefab_path": "structures/towers/guide_post_warm_01.dprefab",
+      "min": [
+        381,
+        14,
+        123
+      ],
+      "max": [
+        401,
+        42,
+        143
+      ],
+      "anchor": [
+        391,
+        14,
+        133
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "tower_grassy_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "08",
+      "prefab_path": "structures/towers/tower_grassy_01.dprefab",
+      "min": [
+        256,
+        14,
+        149
+      ],
+      "max": [
+        276,
+        36,
+        169
+      ],
+      "anchor": [
+        266,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "tower_desert_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "09",
+      "prefab_path": "structures/towers/tower_desert_01.dprefab",
+      "min": [
+        281,
+        14,
+        149
+      ],
+      "max": [
+        301,
+        36,
+        169
+      ],
+      "anchor": [
+        291,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "tower_badlands_01",
+      "category": "structure",
+      "family": "towers",
+      "variant": "10",
+      "prefab_path": "structures/towers/tower_badlands_01.dprefab",
+      "min": [
+        306,
+        14,
+        149
+      ],
+      "max": [
+        326,
+        36,
+        169
+      ],
+      "anchor": [
+        316,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "graveyard_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "07",
+      "prefab_path": "structures/ruins/graveyard_01.dprefab",
+      "min": [
+        331,
+        14,
+        149
+      ],
+      "max": [
+        351,
+        25,
+        169
+      ],
+      "anchor": [
+        341,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "sun_dial_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "08",
+      "prefab_path": "structures/ruins/sun_dial_01.dprefab",
+      "min": [
+        356,
+        14,
+        149
+      ],
+      "max": [
+        376,
+        25,
+        169
+      ],
+      "anchor": [
+        366,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "nostalgic_ruin_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "09",
+      "prefab_path": "structures/ruins/nostalgic_ruin_01.dprefab",
+      "min": [
+        381,
+        14,
+        149
+      ],
+      "max": [
+        401,
+        25,
+        169
+      ],
+      "anchor": [
+        391,
+        14,
+        159
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "camp_farm_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "04",
+      "prefab_path": "structures/camps/camp_farm_01.dprefab",
+      "min": [
+        256,
+        14,
+        175
+      ],
+      "max": [
+        276,
+        25,
+        195
+      ],
+      "anchor": [
+        266,
+        14,
+        185
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "camp_tent_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "05",
+      "prefab_path": "structures/camps/camp_tent_01.dprefab",
+      "min": [
+        281,
+        14,
+        175
+      ],
+      "max": [
+        301,
+        26,
+        195
+      ],
+      "anchor": [
+        291,
+        14,
+        185
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "camp_well_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "06",
+      "prefab_path": "structures/camps/camp_well_01.dprefab",
+      "min": [
+        306,
+        14,
+        175
+      ],
+      "max": [
+        326,
+        26,
+        195
+      ],
+      "anchor": [
+        316,
+        14,
+        185
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_birch_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "07",
+      "prefab_path": "structures/camps/supply_cache_birch_01.dprefab",
+      "min": [
+        331,
+        14,
+        175
+      ],
+      "max": [
+        341,
+        26,
+        185
+      ],
+      "anchor": [
+        336,
+        14,
+        180
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_dark_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "08",
+      "prefab_path": "structures/camps/supply_cache_dark_01.dprefab",
+      "min": [
+        346,
+        14,
+        175
+      ],
+      "max": [
+        356,
+        26,
+        185
+      ],
+      "anchor": [
+        351,
+        14,
+        180
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_desert_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "09",
+      "prefab_path": "structures/camps/supply_cache_desert_01.dprefab",
+      "min": [
+        361,
+        14,
+        175
+      ],
+      "max": [
+        371,
+        26,
+        185
+      ],
+      "anchor": [
+        366,
+        14,
+        180
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_jungle_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "10",
+      "prefab_path": "structures/camps/supply_cache_jungle_01.dprefab",
+      "min": [
+        376,
+        14,
+        175
+      ],
+      "max": [
+        386,
+        26,
+        185
+      ],
+      "anchor": [
+        381,
+        14,
+        180
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_mangrove_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "11",
+      "prefab_path": "structures/camps/supply_cache_mangrove_01.dprefab",
+      "min": [
+        391,
+        14,
+        175
+      ],
+      "max": [
+        401,
+        26,
+        185
+      ],
+      "anchor": [
+        396,
+        14,
+        180
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "supply_cache_taiga_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "12",
+      "prefab_path": "structures/camps/supply_cache_taiga_01.dprefab",
+      "min": [
+        256,
+        14,
+        201
+      ],
+      "max": [
+        266,
+        26,
+        211
+      ],
+      "anchor": [
+        261,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "wash_house_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "10",
+      "prefab_path": "structures/ruins/wash_house_01.dprefab",
+      "min": [
+        271,
+        14,
+        201
+      ],
+      "max": [
+        281,
+        26,
+        211
+      ],
+      "anchor": [
+        276,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "brick_chimney_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "11",
+      "prefab_path": "structures/ruins/brick_chimney_01.dprefab",
+      "min": [
+        286,
+        14,
+        201
+      ],
+      "max": [
+        296,
+        26,
+        211
+      ],
+      "anchor": [
+        291,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "cobble_chimney_01",
+      "category": "structure",
+      "family": "ruins",
+      "variant": "12",
+      "prefab_path": "structures/ruins/cobble_chimney_01.dprefab",
+      "min": [
+        301,
+        14,
+        201
+      ],
+      "max": [
+        311,
+        26,
+        211
+      ],
+      "anchor": [
+        306,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "vc_cart_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "13",
+      "prefab_path": "structures/camps/vc_cart_01.dprefab",
+      "min": [
+        316,
+        14,
+        201
+      ],
+      "max": [
+        326,
+        26,
+        211
+      ],
+      "anchor": [
+        321,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "vc_camp_campfire_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "14",
+      "prefab_path": "structures/camps/vc_camp_campfire_01.dprefab",
+      "min": [
+        331,
+        14,
+        201
+      ],
+      "max": [
+        341,
+        26,
+        211
+      ],
+      "anchor": [
+        336,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "vc_camp_storage_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "15",
+      "prefab_path": "structures/camps/vc_camp_storage_01.dprefab",
+      "min": [
+        346,
+        14,
+        201
+      ],
+      "max": [
+        356,
+        26,
+        211
+      ],
+      "anchor": [
+        351,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "vc_camp_haybale_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "16",
+      "prefab_path": "structures/camps/vc_camp_haybale_01.dprefab",
+      "min": [
+        361,
+        14,
+        201
+      ],
+      "max": [
+        371,
+        26,
+        211
+      ],
+      "anchor": [
+        366,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "camp_barrels_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "17",
+      "prefab_path": "structures/camps/camp_barrels_01.dprefab",
+      "min": [
+        376,
+        14,
+        201
+      ],
+      "max": [
+        386,
+        26,
+        211
+      ],
+      "anchor": [
+        381,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "camp_scarecrow_01",
+      "category": "structure",
+      "family": "camps",
+      "variant": "18",
+      "prefab_path": "structures/camps/camp_scarecrow_01.dprefab",
+      "min": [
+        391,
+        14,
+        201
+      ],
+      "max": [
+        401,
+        26,
+        211
+      ],
+      "anchor": [
+        396,
+        14,
+        206
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_01",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "01",
+      "prefab_path": "structures/reserved/structure_reserved_01.dprefab",
+      "min": [
+        256,
+        14,
+        217
+      ],
+      "max": [
+        276,
+        33,
+        237
+      ],
+      "anchor": [
+        266,
+        14,
+        227
+      ],
+      "weight": 1.0,
+      "rotation": "any90",
+      "air_mode": "carve",
+      "foundation": "stone_skirt",
+      "palette_binding": null
+    },
+    {
+      "id": "structure_reserved_02",
+      "category": "structure",
+      "family": "reserved",
+      "variant": "02",
+      "prefab_path": "structures/reserved/structure_reserved_02.dprefab",
+      "min": [
+        281,
+        14,
+        217
+      ],
+      "max": [
+        301,
+        33,
+        237
+      ],
+      "anchor": [
+        291,
+        14,
+        227
       ],
       "weight": 1.0,
       "rotation": "any90",

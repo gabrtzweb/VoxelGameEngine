@@ -1,0 +1,57 @@
+PREFAB_V1
+ID supply_cache_mangrove_01
+CATEGORY structure
+FAMILY camps
+SIZE 11 13 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE carve
+FOUNDATION stone_skirt
+SOCKETS 0
+MARKERS 0
+PALETTE 5
+tree_mangrove_log
+rock_andesite_cobbled
+tree_mangrove_planks
+util_crate_empty
+tree_pine_planks
+BLOCKS 38
+-1 0 -2 0 0 0
+0 0 -2 1 0 0
+1 0 -2 0 0 0
+-1 0 -1 1 0 0
+0 0 -1 1 0 0
+1 0 -1 1 0 0
+-1 0 0 1 0 0
+0 0 0 1 0 0
+1 0 0 1 0 0
+-1 0 1 0 0 0
+0 0 1 1 0 0
+1 0 1 0 0 0
+-1 1 -2 0 0 0
+0 1 -2 2 1 3
+1 1 -2 2 3 0
+-1 1 -1 2 1 5
+0 1 -1 3 29 0
+1 1 -1 2 1 4
+-1 1 0 2 1 5
+0 1 0 3 29 0
+1 1 0 2 1 4
+-1 1 1 0 0 0
+0 1 1 4 1 2
+1 1 1 2 3 0
+-1 2 -2 2 3 0
+0 2 -2 2 1 1
+1 2 -2 2 1 0
+0 2 -1 2 1 1
+1 2 -1 2 1 0
+0 2 0 2 1 1
+1 2 0 2 1 0
+-1 2 1 2 3 0
+0 2 1 2 1 1
+1 2 1 2 1 0
+-1 3 -2 2 1 0
+-1 3 -1 2 1 0
+-1 3 0 2 1 0
+-1 3 1 2 1 0

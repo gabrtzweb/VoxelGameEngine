@@ -1,6 +1,6 @@
 # VoxelGameEngine
 
-**Current Version:** `Alpha 0.3.0`
+**Current Version:** `Alpha 0.4.0`
 
 This is an attempt to develop an experimental voxel game engine built from scratch with Rust and Bevy (`0.20`).
 

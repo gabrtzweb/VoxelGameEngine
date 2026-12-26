@@ -195,7 +195,7 @@ fn spawn_loading_screen(
         .map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
     let version_str = loc
         .as_ref()
-        .map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
+        .map_or("Alpha 0.4.0", |l| l.t("menu.main.version"));
     let loading_header_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
         "RETURNING TO MAIN MENU..."
     } else {

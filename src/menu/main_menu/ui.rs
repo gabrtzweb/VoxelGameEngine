@@ -218,7 +218,7 @@ pub(super) fn spawn_main_menu(
         .map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
     let version_str = loc
         .as_ref()
-        .map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
+        .map_or("Alpha 0.4.0", |l| l.t("menu.main.version"));
     let press_any_str = loc
         .as_ref()
         .map_or("Press any key to start", |l| l.t("menu.main.press_any_key"));

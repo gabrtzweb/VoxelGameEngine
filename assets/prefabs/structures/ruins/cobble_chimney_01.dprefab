@@ -1,0 +1,57 @@
+PREFAB_V1
+ID cobble_chimney_01
+CATEGORY structure
+FAMILY ruins
+SIZE 11 13 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE carve
+FOUNDATION stone_skirt
+SOCKETS 0
+MARKERS 0
+PALETTE 2
+rock_andesite_cobbled
+deco_basalt_bricks
+BLOCKS 41
+-1 0 -1 0 0 0
+0 0 -1 0 0 0
+1 0 -1 0 0 0
+-1 0 0 0 0 0
+0 0 0 0 0 0
+1 0 0 0 0 0
+-1 0 1 0 0 0
+0 0 1 0 0 0
+1 0 1 0 0 0
+-1 1 -1 0 0 0
+0 1 -1 1 0 0
+1 1 -1 0 0 0
+-1 1 0 0 0 0
+0 1 0 0 0 0
+1 1 0 0 0 0
+-1 1 1 0 0 0
+0 1 1 0 0 0
+1 1 1 0 0 0
+-1 2 -1 0 2 0
+0 2 -1 0 2 7
+1 2 -1 0 2 1
+-1 2 0 0 0 0
+0 2 0 0 0 0
+1 2 0 0 0 0
+-1 2 1 0 2 0
+0 2 1 0 0 0
+1 2 1 0 2 1
+0 3 -1 0 0 0
+0 3 0 0 0 0
+0 4 -1 0 2 2
+0 4 0 0 0 0
+0 5 -1 0 0 0
+0 5 0 0 0 0
+0 6 -1 0 0 0
+0 6 0 0 2 0
+0 7 -1 0 0 0
+0 7 0 0 2 1
+0 8 -1 0 0 0
+0 8 0 0 0 0
+0 9 -1 0 3 0
+0 9 0 0 3 0

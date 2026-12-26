@@ -1,0 +1,64 @@
+PREFAB_V1
+ID vc_camp_storage_01
+CATEGORY structure
+FAMILY camps
+SIZE 11 13 11
+ORIGIN 5 0 5
+WEIGHT 1.000
+ROTATION any90
+AIR_MODE carve
+FOUNDATION stone_skirt
+SOCKETS 0
+MARKERS 0
+PALETTE 7
+soil_loam_coarse
+rock_andesite_cobbled
+rock_andesite
+tree_oak_leaves
+tree_pine_planks
+util_crate_empty
+deco_iron_lantern
+BLOCKS 43
+-2 0 -2 0 0 0
+-1 0 -2 0 0 0
+0 0 -2 0 0 0
+1 0 -2 0 0 0
+2 0 -2 1 0 0
+-2 0 -1 1 0 0
+-1 0 -1 0 0 0
+0 0 -1 0 0 0
+1 0 -1 0 0 0
+2 0 -1 0 0 0
+-2 0 0 1 0 0
+-1 0 0 1 0 0
+0 0 0 0 0 0
+1 0 0 0 0 0
+2 0 0 1 0 0
+-2 0 1 2 0 0
+-1 0 1 2 0 0
+0 0 1 0 0 0
+1 0 1 0 0 0
+2 0 1 0 0 0
+-2 0 2 1 0 0
+-1 0 2 0 0 0
+0 0 2 0 0 0
+1 0 2 0 0 0
+2 0 2 1 0 0
+-2 1 -2 3 0 0
+-1 1 -2 4 1 3
+2 1 -2 4 3 0
+-2 1 -1 4 2 0
+-1 1 -1 4 3 0
+-2 1 0 4 2 0
+-1 1 0 5 29 0
+-2 1 1 4 2 0
+-1 1 1 4 3 0
+2 1 1 3 0 0
+-2 1 2 4 1 2
+-1 1 2 4 1 2
+2 1 2 4 3 0
+2 2 -2 6 35 0
+-1 2 -1 4 1 0
+-1 2 0 4 1 0
+-1 2 1 4 1 0
+2 2 2 6 35 0

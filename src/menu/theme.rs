@@ -931,7 +931,7 @@ pub fn spawn_banner_header(
     heading_font_handle: Option<&crate::core::FontSource>,
 ) {
     let title_str = loc.map_or("VOXEL ENGINE", |l| l.t("menu.main.title"));
-    let version_str = loc.map_or("Alpha 0.3.0", |l| l.t("menu.main.version"));
+    let version_str = loc.map_or("Alpha 0.4.0", |l| l.t("menu.main.version"));
 
     parent
         .spawn(Node {
