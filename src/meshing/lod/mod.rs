@@ -216,8 +216,8 @@ pub(super) fn push_lod_wall(
         .get_face_texture_info(surface_voxel, world_pos, direction)
         .0 as f32;
 
-    let is_soil = surface_voxel.is_grass_soil()
-        || matches!(surface_voxel, Voxel::Snow | Voxel::SeagrassSand);
+    let is_soil =
+        surface_voxel.is_grass_soil() || matches!(surface_voxel, Voxel::Snow | Voxel::SeagrassSand);
 
     let top_side_color = if surface_voxel == Voxel::Grass {
         let mut c = surface_voxel.tint_color_at(world_pos);

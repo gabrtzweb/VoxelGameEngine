@@ -114,7 +114,10 @@ pub(super) fn handle_hotbar_input(
         let inv_ref = &mut **inv;
         std::mem::swap(&mut hb.slots[active], &mut inv_ref.offhand_slot);
         std::mem::swap(&mut hb.counts[active], &mut inv_ref.offhand_count);
-        std::mem::swap(&mut hb.durabilities[active], &mut inv_ref.offhand_durability);
+        std::mem::swap(
+            &mut hb.durabilities[active],
+            &mut inv_ref.offhand_durability,
+        );
     }
 
     let active = hotbar.active_slot;

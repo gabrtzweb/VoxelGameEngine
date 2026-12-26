@@ -74,10 +74,7 @@ pub(super) fn format_journal_voxel_tooltip(
                 || container.label().to_string(),
                 |l| l.t_block(container).to_string(),
             );
-            lines.push(format!(
-                "{}: {cname}",
-                t("journal.tip.returns", "Returns")
-            ));
+            lines.push(format!("{}: {cname}", t("journal.tip.returns", "Returns")));
         }
     }
 

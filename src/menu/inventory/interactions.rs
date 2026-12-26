@@ -21,12 +21,14 @@ pub(super) fn handle_creative_toggle_interaction(
     game_mode: Option<Res<crate::player::GameMode>>,
     mut commands: Commands,
     query: Query<Entity, With<InventoryMenuRoot>>,
-    (asset_server, kit, app_font, loc, local_config): (
+    (asset_server, kit, app_font, loc, local_config, appearance, selected_subrace): (
         Res<AssetServer>,
         Res<crate::menu::theme::DarkFantasyUiKit>,
         Option<Res<AppFont>>,
         Option<Res<crate::core::Localization>>,
         Option<Res<crate::core::LocalConfig>>,
+        Option<Res<crate::player::CharacterAppearance>>,
+        Option<Res<crate::player::SelectedSubrace>>,
     ),
     hotbar: Res<Hotbar>,
     player_inv: Res<PlayerInventory>,
@@ -71,6 +73,8 @@ pub(super) fn handle_creative_toggle_interaction(
                 app_font.as_ref().map(|f| f.source()),
                 loc.as_deref(),
                 dimming_alpha,
+                appearance.as_deref(),
+                selected_subrace.as_deref(),
             );
             break;
         }
@@ -84,12 +88,14 @@ pub(super) fn handle_category_tab_interaction(
     mut scroll_state: ResMut<InventoryScrollState>,
     mut commands: Commands,
     query: Query<Entity, With<InventoryMenuRoot>>,
-    (asset_server, kit, app_font, loc, local_config): (
+    (asset_server, kit, app_font, loc, local_config, appearance, selected_subrace): (
         Res<AssetServer>,
         Res<crate::menu::theme::DarkFantasyUiKit>,
         Option<Res<AppFont>>,
         Option<Res<crate::core::Localization>>,
         Option<Res<crate::core::LocalConfig>>,
+        Option<Res<crate::player::CharacterAppearance>>,
+        Option<Res<crate::player::SelectedSubrace>>,
     ),
     hotbar: Res<Hotbar>,
     player_inv: Res<PlayerInventory>,
@@ -128,6 +134,8 @@ pub(super) fn handle_category_tab_interaction(
                 app_font.as_ref().map(|f| f.source()),
                 loc.as_deref(),
                 dimming_alpha,
+                appearance.as_deref(),
+                selected_subrace.as_deref(),
             );
             break;
         }
@@ -545,7 +553,11 @@ pub(super) struct SlotInteractionQueries<'w, 's> {
     pub(super) armor_query: Query<
         'w,
         's,
-        (&'static Hovered, &'static ArmorSlotButton, &'static Children),
+        (
+            &'static Hovered,
+            &'static ArmorSlotButton,
+            &'static Children,
+        ),
         (
             Without<InventoryOffhandSlot>,
             Without<InventoryUtilitySlot>,
@@ -657,7 +669,11 @@ pub(super) fn interact_stack_slot(
                     held.voxel = None;
                     held.durability = None;
                 }
-            } else if *slot_v == Some(hv) && *slot_c < max_s && held.durability.is_none() && slot_d.is_none() {
+            } else if *slot_v == Some(hv)
+                && *slot_c < max_s
+                && held.durability.is_none()
+                && slot_d.is_none()
+            {
                 *slot_c += 1;
                 held.count = held.count.saturating_sub(1);
                 if held.count == 0 {
@@ -1025,7 +1041,11 @@ pub(super) fn handle_inventory_slot_interaction(
                 let sfx_mat = held_item
                     .voxel
                     .and_then(|v| v.armor_audio_material())
-                    .or_else(|| player_inv.utility_slot.and_then(|v| v.armor_audio_material()));
+                    .or_else(|| {
+                        player_inv
+                            .utility_slot
+                            .and_then(|v| v.armor_audio_material())
+                    });
                 let inv = &mut *player_inv;
                 interact_stack_slot(
                     &mut held_item,
@@ -1182,7 +1202,9 @@ pub(super) fn handle_inventory_slot_interaction(
                 }
             } else {
                 let valid = (held_item.voxel.is_none() && current.is_some())
-                    || held_item.voxel.is_some_and(|v| v.armor_slot() == Some(kind));
+                    || held_item
+                        .voxel
+                        .is_some_and(|v| v.armor_slot() == Some(kind));
                 if valid {
                     any_interacted = true;
                     let sfx_mat = held_item

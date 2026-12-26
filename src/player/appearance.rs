@@ -1185,8 +1185,18 @@ pub fn compose_character_skin_bytes_with_condition(
             for lx in 6..10 {
                 set_px(&mut buf, fx + lx, fy + 13, darken(mouth_rgb, 0.65));
             }
-            set_px(&mut buf, fx + 7, fy + 12, lerp_rgb(skin.mid, mouth_rgb, 0.5));
-            set_px(&mut buf, fx + 8, fy + 12, lerp_rgb(skin.mid, mouth_rgb, 0.5));
+            set_px(
+                &mut buf,
+                fx + 7,
+                fy + 12,
+                lerp_rgb(skin.mid, mouth_rgb, 0.5),
+            );
+            set_px(
+                &mut buf,
+                fx + 8,
+                fy + 12,
+                lerp_rgb(skin.mid, mouth_rgb, 0.5),
+            );
         }
         FacialExpression::Underwater => {
             // Puffed cheeks & tight shut mouth holding breath
@@ -1206,7 +1216,12 @@ pub fn compose_character_skin_bytes_with_condition(
             let frost_nose = lerp_rgb(skin.mid, [214, 146, 158], 0.48);
             for lx in [2, 3, 4, 11, 12, 13] {
                 set_px(&mut buf, fx + lx, fy + 10, frost_skin);
-                set_px(&mut buf, fx + lx, fy + 11, lerp_rgb(skin.mid, frost_skin, 0.6));
+                set_px(
+                    &mut buf,
+                    fx + lx,
+                    fy + 11,
+                    lerp_rgb(skin.mid, frost_skin, 0.6),
+                );
             }
             set_px(&mut buf, fx + 7, fy + 10, frost_nose);
             set_px(&mut buf, fx + 8, fy + 10, frost_nose);
@@ -1222,8 +1237,18 @@ pub fn compose_character_skin_bytes_with_condition(
                 for dx in 0..4 {
                     set_px(&mut buf, fx + ex + dx, fy + 7, lid_sh);
                 }
-                set_px(&mut buf, fx + ex + 1, fy + 10, lerp_rgb(skin.mid, [104, 72, 92], 0.35));
-                set_px(&mut buf, fx + ex + 2, fy + 10, lerp_rgb(skin.mid, [104, 72, 92], 0.35));
+                set_px(
+                    &mut buf,
+                    fx + ex + 1,
+                    fy + 10,
+                    lerp_rgb(skin.mid, [104, 72, 92], 0.35),
+                );
+                set_px(
+                    &mut buf,
+                    fx + ex + 2,
+                    fy + 10,
+                    lerp_rgb(skin.mid, [104, 72, 92], 0.35),
+                );
             }
             clear_mouth_box(&mut buf);
             set_px(&mut buf, fx + 6, fy + 14, mouth_rgb);

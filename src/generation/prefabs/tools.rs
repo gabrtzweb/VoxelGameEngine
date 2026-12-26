@@ -172,7 +172,8 @@ fn process_create_plot_request(
         let mut dirty_chunks = std::collections::HashSet::new();
         for wx in (min_x - 1)..=(max_x + 1) {
             for wz in (min_z - 1)..=(max_z + 1) {
-                let on_edge = wx == min_x - 1 || wx == max_x + 1 || wz == min_z - 1 || wz == max_z + 1;
+                let on_edge =
+                    wx == min_x - 1 || wx == max_x + 1 || wz == min_z - 1 || wz == max_z + 1;
                 if on_edge {
                     let is_corner = (wx == min_x - 1 || wx == max_x + 1)
                         && (wz == min_z - 1 || wz == max_z + 1);
@@ -288,8 +289,16 @@ fn draw_display_world_plot_gizmos(
             plot.anchor[2] as f32 + 0.5,
         );
         let arm = 0.65;
-        gizmos.line(anc - Vec3::X * arm, anc + Vec3::X * arm, Color::srgb(0.25, 0.98, 0.55));
-        gizmos.line(anc - Vec3::Z * arm, anc + Vec3::Z * arm, Color::srgb(0.25, 0.98, 0.55));
+        gizmos.line(
+            anc - Vec3::X * arm,
+            anc + Vec3::X * arm,
+            Color::srgb(0.25, 0.98, 0.55),
+        );
+        gizmos.line(
+            anc - Vec3::Z * arm,
+            anc + Vec3::Z * arm,
+            Color::srgb(0.25, 0.98, 0.55),
+        );
         gizmos.line(anc, anc + Vec3::Y * 0.9, Color::srgb(1.0, 0.85, 0.25));
     }
     active_plots.current_plot_idx = current_idx;
@@ -343,7 +352,11 @@ fn snapshot_plot_blocks(world: &VoxelWorld, plot: &LibraryPlot) -> Vec<PrefabBlo
     blocks
 }
 
-fn clear_plot_blocks(world: &mut VoxelWorld, plot: &LibraryPlot, dirty_chunks: &mut HashSet<IVec3>) {
+fn clear_plot_blocks(
+    world: &mut VoxelWorld,
+    plot: &LibraryPlot,
+    dirty_chunks: &mut HashSet<IVec3>,
+) {
     let y_start = plot.min[1].max(14);
     for wy in y_start..=plot.max[1] {
         for wz in plot.min[2]..=plot.max[2] {
@@ -577,7 +590,12 @@ fn update_display_world_plot_banner(
 
     *vis = Visibility::Inherited;
     let base_col = category_gizmo_color(&plot.category, false).to_srgba();
-    *border = BorderColor::all(Color::srgba(base_col.red, base_col.green, base_col.blue, 0.9));
+    *border = BorderColor::all(Color::srgba(
+        base_col.red,
+        base_col.green,
+        base_col.blue,
+        0.9,
+    ));
 
     if let Some(mut text) = text_q.iter_mut().next() {
         let sx = plot.max[0] - plot.min[0] + 1;

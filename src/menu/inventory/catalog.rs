@@ -98,7 +98,9 @@ impl CreativeCategory {
                         || id.starts_with("spike_")
                         || id.starts_with("organic_fossil_"))
             }
-            Self::Trees => tex.starts_with("tree_") || id == "tree_stick_pile" || id == "drop_stick",
+            Self::Trees => {
+                tex.starts_with("tree_") || id == "tree_stick_pile" || id == "drop_stick"
+            }
             Self::Soils => {
                 tex.starts_with("soil_")
                     || is_path

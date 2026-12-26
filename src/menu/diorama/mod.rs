@@ -303,25 +303,37 @@ pub(super) fn parse_diorama_dworld(raw: &str) -> Option<MenuDioramaData> {
             if let Some(rest) = trimmed.strip_prefix("VERSION ") {
                 data.version = rest.parse().ok()?;
             } else if let Some(rest) = trimmed.strip_prefix("CAM_SPLASH ") {
-                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<f32> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 6 {
                     data.camera_splash_pos = [vals[0], vals[1], vals[2]];
                     data.camera_splash_look = [vals[3], vals[4], vals[5]];
                 }
             } else if let Some(rest) = trimmed.strip_prefix("CAM_ACTION ") {
-                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<f32> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 6 {
                     data.camera_action_pos = [vals[0], vals[1], vals[2]];
                     data.camera_action_look = [vals[3], vals[4], vals[5]];
                 }
             } else if let Some(rest) = trimmed.strip_prefix("SEAT ") {
-                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<f32> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 4 {
                     data.seat_pos = [vals[0], vals[1], vals[2]];
                     data.seat_yaw = vals[3];
                 }
             } else if let Some(rest) = trimmed.strip_prefix("CAMPFIRE ") {
-                let vals: Vec<f32> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<f32> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 3 {
                     data.campfire_pos = [vals[0], vals[1], vals[2]];
                 }

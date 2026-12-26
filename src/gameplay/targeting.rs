@@ -184,7 +184,8 @@ fn draw_current_target_highlight(
 
     let (mut box_a, maybe_box_b) = shape.local_boxes(orientation);
     if shape == BlockShape::Bamboo {
-        let (ox, oz) = BlockShape::bamboo_column_offset(target.block_origin.x, target.block_origin.z);
+        let (ox, oz) =
+            BlockShape::bamboo_column_offset(target.block_origin.x, target.block_origin.z);
         let off = Vec3::new(ox, 0.0, oz);
         box_a[0] += off;
         box_a[1] += off;

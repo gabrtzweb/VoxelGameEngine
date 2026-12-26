@@ -27,8 +27,8 @@ pub use wind_streaks::{
     WindStreakBatchMesh, WindStreakPool, setup_wind_streaks, update_wind_streaks,
 };
 pub use world_particles::{
-    WorldParticleBatchMesh, WorldParticleBurst, WorldParticleBurstQueue, WorldParticlePool,
-    observe_footstep_vfx, setup_world_particles, update_world_particles,
+    BoneMealParticleStyle, WorldParticleBatchMesh, WorldParticleBurst, WorldParticleBurstQueue,
+    WorldParticlePool, observe_footstep_vfx, setup_world_particles, update_world_particles,
 };
 
 pub(crate) use world_particles::smooth_in_out_alpha;

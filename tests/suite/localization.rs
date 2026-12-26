@@ -105,7 +105,21 @@ fn test_fallback_and_block_translation() {
 
     // Every non-item block must be translated in both EN and PT with no component/stage suffix leaks
     let item_prefixes = ["craft_", "drop_", "equip_", "food_", "item_", "tool_"];
-    let bad_suffixes = [" Tip", " Body", " Stage0", " Stage1", " Stage2", " Stage3", " Stage 1", " Stage 2", " Stage 3", " (Off)", " Plant", " Attached", " Supporting"];
+    let bad_suffixes = [
+        " Tip",
+        " Body",
+        " Stage0",
+        " Stage1",
+        " Stage2",
+        " Stage3",
+        " Stage 1",
+        " Stage 2",
+        " Stage 3",
+        " (Off)",
+        " Plant",
+        " Attached",
+        " Supporting",
+    ];
     for locale in [Locale::EnUs, Locale::PtBr] {
         loc.set_locale(locale);
         for voxel in Voxel::ALL {
@@ -114,7 +128,10 @@ fn test_fallback_and_block_translation() {
                 continue;
             }
             let label = loc.t_block(voxel);
-            assert_ne!(label, id, "Missing block translation for {id} in {locale:?}");
+            assert_ne!(
+                label, id,
+                "Missing block translation for {id} in {locale:?}"
+            );
             for suffix in bad_suffixes {
                 assert!(
                     !label.ends_with(suffix),

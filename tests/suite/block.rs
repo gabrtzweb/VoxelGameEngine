@@ -257,7 +257,8 @@ fn test_phase19_equipment_stats_and_tiers() {
     assert!(Voxel::EquipSilverGloves.is_gloves());
 
     // Armor defense progression
-    let sum_def = |pieces: [Voxel; 5]| -> u16 { pieces.into_iter().map(Voxel::armor_defense).sum() };
+    let sum_def =
+        |pieces: [Voxel; 5]| -> u16 { pieces.into_iter().map(Voxel::armor_defense).sum() };
     let leather = sum_def([
         Voxel::EquipLeatherHelmet,
         Voxel::EquipLeatherChestplate,
@@ -317,7 +318,10 @@ fn test_phase19b_durability_progression_and_wear() {
 
     // Cloaks have durability; blocks/rings/necklaces do not
     assert!(Voxel::EquipCloakWoven.max_durability().is_some());
-    assert!(Voxel::EquipCloakFur.max_durability().unwrap() > Voxel::EquipCloakWoven.max_durability().unwrap());
+    assert!(
+        Voxel::EquipCloakFur.max_durability().unwrap()
+            > Voxel::EquipCloakWoven.max_durability().unwrap()
+    );
     assert!(Voxel::Grass.max_durability().is_none());
     assert!(Voxel::EquipRingRuby.max_durability().is_none());
     assert!(Voxel::EquipNecklaceDiamond.max_durability().is_none());
@@ -363,14 +367,19 @@ fn test_phase19_consumables_polish() {
 
     // Whole coconut must NOT be edible; only open coconut is edible (hunger + thirst)
     assert!(consumable_spec(Voxel::DropCoconut).is_none());
-    let open_coco = consumable_spec(Voxel::FoodCoconutOpen).expect("FoodCoconutOpen must be edible");
+    let open_coco =
+        consumable_spec(Voxel::FoodCoconutOpen).expect("FoodCoconutOpen must be edible");
     assert!(open_coco.hunger > 0.0 && open_coco.thirst > 0.0);
 
     // Every food_* voxel except the empty canteen must have a consumable spec and positive duration
     for v in Voxel::ALL {
         if v.id().starts_with("food_") && v != Voxel::FoodDrinkWaterCanteenEmpty {
-            let spec = consumable_spec(v).unwrap_or_else(|| panic!("{v:?} missing consumable_spec"));
-            assert!(spec.consume_secs > 0.0, "{v:?} must have positive consume_secs");
+            let spec =
+                consumable_spec(v).unwrap_or_else(|| panic!("{v:?} missing consumable_spec"));
+            assert!(
+                spec.consume_secs > 0.0,
+                "{v:?} must have positive consume_secs"
+            );
         }
     }
 
@@ -397,7 +406,10 @@ fn test_phase19_consumables_polish() {
     ] {
         let buff = consumable_spec(v).unwrap().buff;
         assert!(
-            matches!(buff, ConsumableBuff::MaxMana(_) | ConsumableBuff::ManaRegen(_)),
+            matches!(
+                buff,
+                ConsumableBuff::MaxMana(_) | ConsumableBuff::ManaRegen(_)
+            ),
             "{v:?} expected Mana buff, got {buff:?}"
         );
     }

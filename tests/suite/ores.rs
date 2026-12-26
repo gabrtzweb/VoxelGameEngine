@@ -118,10 +118,7 @@ fn test_lava_basin_generation_and_opaque_fluid_properties() {
         Voxel::LiquidWater,
         Voxel::GraniteRubble
     ));
-    assert!(!should_render_face(
-        Voxel::LiquidWater,
-        Voxel::KarstPebble
-    ));
+    assert!(!should_render_face(Voxel::LiquidWater, Voxel::KarstPebble));
     assert!(Voxel::BasaltRubble.is_rubble());
     assert!(Voxel::BasaltRubble.has_custom_mesh());
 }

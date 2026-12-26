@@ -25,7 +25,15 @@ pub(super) fn edit_voxels(
     ),
     control_settings: Option<Res<crate::core::ControlSettings>>,
     (mut world, mut modifications, mut light_registry, mut queues): WorldEditResources,
-    (fluid_queue, menu_state, inspector, mut map_cache, free_cam): OptionalInteractionParams,
+    (
+        fluid_queue,
+        menu_state,
+        inspector,
+        mut map_cache,
+        free_cam,
+        terrain_gen,
+        mut particle_bursts,
+    ): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
     (selected_subrace, food_buffs, mut toast_state, loc): (
         Option<Res<crate::player::SelectedSubrace>>,
@@ -635,6 +643,58 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
+    } else if place_action && active_place_voxel == Some(Voxel::CraftBoneMeal) {
+        let bm = crate::gameplay::bone_meal::apply_bone_meal_detailed(
+            &mut world,
+            &mut modifications,
+            terrain_gen.as_deref(),
+            target.hit_voxel,
+            target.face_normal,
+            time.elapsed_secs().to_bits() as u64,
+        );
+        if bm.edited.is_empty() {
+            return;
+        }
+        let (sfx_style, vfx_style, radius) = match bm.category {
+            crate::gameplay::bone_meal::BoneMealEffectCategory::Flora => (
+                crate::audio::BoneMealSfxStyle::Flora,
+                crate::environment::BoneMealParticleStyle::Flora,
+                if bm.edited.len() > 2 { 1.85 } else { 0.72 },
+            ),
+            crate::gameplay::bone_meal::BoneMealEffectCategory::BigGrowth => (
+                crate::audio::BoneMealSfxStyle::BigGrowth,
+                crate::environment::BoneMealParticleStyle::BigGrowth,
+                1.55,
+            ),
+            crate::gameplay::bone_meal::BoneMealEffectCategory::Aquatic => (
+                crate::audio::BoneMealSfxStyle::Aquatic,
+                crate::environment::BoneMealParticleStyle::Aquatic,
+                if bm.edited.len() > 2 { 1.85 } else { 0.78 },
+            ),
+        };
+        commands.trigger(crate::audio::GameplaySfxEvent::BoneMeal {
+            position: bm.center,
+            style: sfx_style,
+        });
+        if let Some(ref mut bursts) = particle_bursts {
+            bursts.push_bone_meal(bm.center, radius, vfx_style);
+        }
+        if *game_mode == GameMode::Survival {
+            if using_offhand {
+                if let Some(ref mut inv) = player_inv {
+                    if inv.offhand_count <= 1 {
+                        inv.offhand_slot = None;
+                        inv.offhand_count = 0;
+                    } else {
+                        inv.offhand_count -= 1;
+                    }
+                }
+            } else if let Some(ref mut hb) = hotbar {
+                hb.consume_active(1);
+                selected.0 = hb.slots[hb.active_slot];
+            }
+        }
+        (bm.edited, Vec::new(), true)
     } else if place_action {
         let Some(place_voxel_type) = active_place_voxel else {
             return;
@@ -731,39 +791,6 @@ pub(super) fn edit_voxels(
                 modifications.record_shape(place_position, BlockShape::FlatPad, facing);
             }
             placed
-        } else if place_voxel_type == Voxel::CraftBoneMeal {
-            let hit_vox = world.get_voxel(target.hit_voxel);
-            if crate::gameplay::crops::advance_crop(
-                &mut world,
-                &mut modifications,
-                target.hit_voxel,
-            ) {
-                let mut edited = vec![target.hit_voxel, target.hit_voxel + IVec3::Y];
-                if hit_vox.is_some_and(|v| {
-                    matches!(v, Voxel::CropMelonStemStage2 | Voxel::CropPumpkinStemStage2)
-                }) {
-                    edited.push(target.hit_voxel + IVec3::X);
-                    edited.push(target.hit_voxel + IVec3::NEG_X);
-                    edited.push(target.hit_voxel + IVec3::Z);
-                    edited.push(target.hit_voxel + IVec3::NEG_Z);
-                }
-                edited
-            } else if hit_vox.is_some_and(crate::gameplay::crops::is_sapling) {
-                let p = target.hit_voxel;
-                let mut seed = time.elapsed_secs().to_bits() as u64;
-                seed ^= (p.x as i64 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                seed ^= (p.y as i64 as u64).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-                seed ^= (p.z as i64 as u64).wrapping_mul(0x94D0_49BB_1331_11EB);
-                seed = seed.wrapping_mul(0x517C_C1B7_2722_0A95) ^ (seed >> 29);
-                crate::gameplay::crops::grow_sapling(
-                    &mut world,
-                    &mut modifications,
-                    target.hit_voxel,
-                    seed,
-                )
-            } else {
-                Vec::new()
-            }
         } else if let Some(crop_voxel) = crate::gameplay::crops::seed_to_crop(place_voxel_type) {
             let can_plant = target.face_normal == IVec3::Y
                 && existing_voxel.is_some_and(crate::gameplay::crops::is_tilled_soil);
@@ -807,9 +834,7 @@ pub(super) fn edit_voxels(
             Voxel::FoodApple | Voxel::FoodLemon | Voxel::FoodOrange | Voxel::FoodPear
         ) {
             let is_under = target.face_normal == IVec3::NEG_Y;
-            if !is_under
-                || !existing_voxel.is_some_and(|v| v.is_leaves() || v.is_solid_opaque())
-            {
+            if !is_under || !existing_voxel.is_some_and(|v| v.is_leaves() || v.is_solid_opaque()) {
                 return;
             }
             let crop_v = match place_voxel_type {
@@ -909,9 +934,10 @@ pub(super) fn edit_voxels(
                 placed
             }
         } else if let Some((tip_v, body_v)) = match place_voxel_type {
-            Voxel::VegeHangingCaveVinesTip | Voxel::VegeHangingCaveVinesBody => {
-                Some((Voxel::VegeHangingCaveVinesTip, Voxel::VegeHangingCaveVinesBody))
-            }
+            Voxel::VegeHangingCaveVinesTip | Voxel::VegeHangingCaveVinesBody => Some((
+                Voxel::VegeHangingCaveVinesTip,
+                Voxel::VegeHangingCaveVinesBody,
+            )),
             Voxel::VegeMossHangingTip | Voxel::VegeMossHangingBody => {
                 Some((Voxel::VegeMossHangingTip, Voxel::VegeMossHangingBody))
             }
@@ -1339,7 +1365,10 @@ pub(super) fn edit_voxels(
                 && world
                     .get_voxel(place_position + back_dir * (chain_len as i32 + 1))
                     .is_some_and(|v| v.id().ends_with("_branch"))
-                && world.get_shape(place_position + back_dir * (chain_len as i32 + 1)).1 % 6
+                && world
+                    .get_shape(place_position + back_dir * (chain_len as i32 + 1))
+                    .1
+                    % 6
                     == orient
             {
                 chain_len += 1;
@@ -1526,7 +1555,8 @@ pub(super) fn edit_voxels(
 
     if break_action {
         for &(broken_pos, v, broken_orientation) in &broken_details {
-            let break_voxel = if let Some(fluid) = Voxel::bucket_code_to_fluid(broken_orientation >> 2)
+            let break_voxel = if let Some(fluid) =
+                Voxel::bucket_code_to_fluid(broken_orientation >> 2)
                 && let Some(empty_b) = match v {
                     Voxel::DecoBucketCeramic => Some(Voxel::ToolBucketCeramicEmpty),
                     Voxel::DecoBucketIron => Some(Voxel::ToolBucketIronEmpty),
@@ -1589,9 +1619,10 @@ pub(super) fn edit_voxels(
                         .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
                 ));
                 if let Some(ref mut ts) = toast_state {
-                    let name = loc
-                        .as_deref()
-                        .map_or_else(|| broken.label().to_string(), |l| l.t_block(broken).to_string());
+                    let name = loc.as_deref().map_or_else(
+                        || broken.label().to_string(),
+                        |l| l.t_block(broken).to_string(),
+                    );
                     let fmt = loc
                         .as_deref()
                         .map_or("{item} broke!", |l| l.t("hud.item_broke"));

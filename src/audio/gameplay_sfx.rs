@@ -46,6 +46,30 @@ pub const DRINK_PATHS: &[&str] = &[
 
 pub const XP_ORB_PATHS: &[&str] = &["sounds/gameplay/xp_orb_01.ogg"];
 
+pub const BONEMEAL_FLORA_PATHS: &[&str] = &[
+    "sounds/gameplay/bonemeal_flora_01.wav",
+    "sounds/gameplay/bonemeal_flora_02.wav",
+    "sounds/gameplay/bonemeal_flora_03.wav",
+];
+
+pub const BONEMEAL_BIG_PATHS: &[&str] = &[
+    "sounds/gameplay/bonemeal_big_01.wav",
+    "sounds/gameplay/bonemeal_big_02.wav",
+];
+
+pub const BONEMEAL_AQUATIC_PATHS: &[&str] = &[
+    "sounds/gameplay/bonemeal_aquatic_01.wav",
+    "sounds/gameplay/bonemeal_aquatic_02.wav",
+];
+
+/// Acoustic style for Bone Meal fertilization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoneMealSfxStyle {
+    Flora,
+    BigGrowth,
+    Aquatic,
+}
+
 pub const LEVEL_UP_PATHS: &[&str] = &[
     "sounds/gameplay/level_up_01.ogg",
     "sounds/gameplay/level_up_02.ogg",
@@ -112,6 +136,13 @@ pub const GAMEPLAY_SFX_PATHS: &[&str] = &[
     "sounds/gameplay/drink_03.ogg",
     "sounds/gameplay/drink_04.ogg",
     "sounds/gameplay/xp_orb_01.ogg",
+    "sounds/gameplay/bonemeal_flora_01.wav",
+    "sounds/gameplay/bonemeal_flora_02.wav",
+    "sounds/gameplay/bonemeal_flora_03.wav",
+    "sounds/gameplay/bonemeal_big_01.wav",
+    "sounds/gameplay/bonemeal_big_02.wav",
+    "sounds/gameplay/bonemeal_aquatic_01.wav",
+    "sounds/gameplay/bonemeal_aquatic_02.wav",
     "sounds/gameplay/level_up_01.ogg",
     "sounds/gameplay/level_up_02.ogg",
     "sounds/armor/leather_01.ogg",
@@ -140,8 +171,14 @@ pub const GAMEPLAY_SFX_PATHS: &[&str] = &[
 /// Events for common non-block gameplay sound effects (buckets, drops, consumables, progression, armor).
 #[derive(Event, Debug, Clone, Copy)]
 pub enum GameplaySfxEvent {
-    BucketFill { position: Vec3, viscous: bool },
-    BucketEmpty { position: Vec3, viscous: bool },
+    BucketFill {
+        position: Vec3,
+        viscous: bool,
+    },
+    BucketEmpty {
+        position: Vec3,
+        viscous: bool,
+    },
     ItemDrop,
     ItemPickup,
     EatTick,
@@ -150,6 +187,10 @@ pub enum GameplaySfxEvent {
     DrinkFinish,
     XpOrb,
     LevelUp,
+    BoneMeal {
+        position: Vec3,
+        style: BoneMealSfxStyle,
+    },
     ArmorEquip(ArmorAudioMaterial),
 }
 
@@ -162,6 +203,9 @@ struct GameplaySfxCache {
     eat: Vec<Handle<AudioSource>>,
     drink: Vec<Handle<AudioSource>>,
     xp_orb: Vec<Handle<AudioSource>>,
+    bonemeal_flora: Vec<Handle<AudioSource>>,
+    bonemeal_big: Vec<Handle<AudioSource>>,
+    bonemeal_aquatic: Vec<Handle<AudioSource>>,
     level_up: Vec<Handle<AudioSource>>,
     armor_leather: Vec<Handle<AudioSource>>,
     armor_chain: Vec<Handle<AudioSource>>,
@@ -185,6 +229,9 @@ impl FromWorld for GameplaySfxCache {
             eat: load_all(EAT_PATHS),
             drink: load_all(DRINK_PATHS),
             xp_orb: load_all(XP_ORB_PATHS),
+            bonemeal_flora: load_all(BONEMEAL_FLORA_PATHS),
+            bonemeal_big: load_all(BONEMEAL_BIG_PATHS),
+            bonemeal_aquatic: load_all(BONEMEAL_AQUATIC_PATHS),
             level_up: load_all(LEVEL_UP_PATHS),
             armor_leather: load_all(ARMOR_LEATHER_PATHS),
             armor_chain: load_all(ARMOR_CHAIN_PATHS),
@@ -298,6 +345,19 @@ fn handle_gameplay_sfx(
         GameplaySfxEvent::LevelUp => {
             if let Some(sound) = pick_handle(&mut cache.rng_state, &cache.level_up) {
                 commands.trigger(PlaySfxEvent::new(sound, 0.85));
+            }
+        }
+        GameplaySfxEvent::BoneMeal { position, style } => {
+            let (list, vol) = match style {
+                BoneMealSfxStyle::Flora => (&cache.bonemeal_flora, 0.72),
+                BoneMealSfxStyle::BigGrowth => (&cache.bonemeal_big, 0.84),
+                BoneMealSfxStyle::Aquatic => (&cache.bonemeal_aquatic, 0.76),
+            };
+            if let Some(sound) = pick_handle(&mut cache.rng_state, list) {
+                let speed = 0.94 + cache.next_f32() * 0.14;
+                commands.trigger(
+                    PlaySpatialSfxEvent::new(sound, position, vol, 24.0).with_speed(speed),
+                );
             }
         }
         GameplaySfxEvent::ArmorEquip(mat) => {

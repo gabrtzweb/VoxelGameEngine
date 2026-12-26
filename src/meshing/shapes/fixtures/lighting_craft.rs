@@ -675,7 +675,11 @@ pub fn mesh_campfire(
                          west: Option<CfFace>,
                          up: Option<CfFace>,
                          down: Option<CfFace>| {
-        let (x0, y0, z0) = (fx + from[0] / 16.0, fy + from[1] / 16.0, fz + from[2] / 16.0);
+        let (x0, y0, z0) = (
+            fx + from[0] / 16.0,
+            fy + from[1] / 16.0,
+            fz + from[2] / 16.0,
+        );
         let (x1, y1, z1) = (fx + to[0] / 16.0, fy + to[1] / 16.0, fz + to[2] / 16.0);
         let side_uv = |r: [f32; 4]| {
             let (u1, v1, u2, v2) = (r[0] / 16.0, r[1] / 16.0, r[2] / 16.0, r[3] / 16.0);
@@ -3214,13 +3218,15 @@ pub fn mesh_iron_lantern(
     let fc_glass = -fc_abs;
     let hanging = orientation % 2 == 1;
     let dy = if hanging { 1.0 } else { 0.0 };
-    let ext = if hanging { overhead_ext_px.max(0.0) } else { 0.0 };
+    let ext = if hanging {
+        overhead_ext_px.max(0.0)
+    } else {
+        0.0
+    };
     let pivot_y = (16.0 + ext) / 16.0;
 
     let tint_at = |ly: f32, base_alpha: f32| -> [f32; 4] {
-        let a = if hanging
-            && let Some(d_top) = pendulum_top_depth
-        {
+        let a = if hanging && let Some(d_top) = pendulum_top_depth {
             let dist = (d_top + (pivot_y - ly).max(0.0)).clamp(0.0, 12.0);
             9.0 + dist * 0.25
         } else {
@@ -3655,7 +3661,12 @@ pub fn mesh_gravestone(
             up_uvs,
         );
         // Down (-Y)
-        let (du1, dv1, du2, dv2) = (down[0] / 16.0, down[1] / 16.0, down[2] / 16.0, down[3] / 16.0);
+        let (du1, dv1, du2, dv2) = (
+            down[0] / 16.0,
+            down[1] / 16.0,
+            down[2] / 16.0,
+            down[3] / 16.0,
+        );
         push_quad_face_uvs(
             buf,
             [

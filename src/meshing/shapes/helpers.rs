@@ -448,7 +448,8 @@ pub fn mesh_waterlogged_envelope(
     .into_iter()
     .any(|offset| {
         world.get_voxel(world_voxel + offset).is_some_and(|v| {
-            (fluid_voxel.is_water() && v.is_water()) || (!fluid_voxel.is_water() && v == fluid_voxel)
+            (fluid_voxel.is_water() && v.is_water())
+                || (!fluid_voxel.is_water() && v == fluid_voxel)
         })
     });
     if !has_adjacent_fluid {

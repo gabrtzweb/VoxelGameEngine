@@ -314,6 +314,99 @@ pub fn update_world_particles(
                     }
                 }
             }
+            WorldParticleBurst::BoneMeal {
+                position,
+                radius,
+                style,
+            } => {
+                let count = match style {
+                    BoneMealParticleStyle::BigGrowth => 28usize,
+                    BoneMealParticleStyle::Flora | BoneMealParticleStyle::Aquatic => 18usize,
+                };
+                for i in 0..count {
+                    let angle = pool.next_f32() * TAU;
+                    let r_frac = 0.20 + pool.next_f32().sqrt() * radius;
+                    let v_spread = match style {
+                        BoneMealParticleStyle::BigGrowth => (pool.next_f32() - 0.15) * 1.4,
+                        _ => (pool.next_f32() - 0.30) * 0.75,
+                    };
+                    let ox = angle.cos() * r_frac;
+                    let oz = angle.sin() * r_frac;
+                    let oy = v_spread;
+
+                    let vx = angle.cos() * (0.28 + pool.next_f32() * 0.55)
+                        + (pool.next_f32() - 0.5) * 0.25;
+                    let vz = angle.sin() * (0.28 + pool.next_f32() * 0.55)
+                        + (pool.next_f32() - 0.5) * 0.25;
+                    let vy = match style {
+                        BoneMealParticleStyle::BigGrowth => 0.75 + pool.next_f32() * 0.95,
+                        BoneMealParticleStyle::Aquatic => 0.38 + pool.next_f32() * 0.55,
+                        BoneMealParticleStyle::Flora => 0.48 + pool.next_f32() * 0.70,
+                    };
+
+                    // Crisp pixel sparkles (cells 0..3) and occasional tiny leaf/petal mote (cell 3)
+                    let sprite = SPRITE_BONEMEAL_START
+                        + if i % 5 == 0 {
+                            3
+                        } else {
+                            pool.next_u32() as usize % 3
+                        };
+
+                    let color = match style {
+                        BoneMealParticleStyle::Aquatic => match pool.next_u32() % 4 {
+                            0 => [0.36, 0.98, 0.78], // aqua mint
+                            1 => [0.58, 1.00, 0.70], // seafoam green
+                            2 => [0.46, 0.90, 1.00], // crystal cyan
+                            _ => [0.92, 1.00, 0.88], // warm pearl glint
+                        },
+                        BoneMealParticleStyle::BigGrowth => match pool.next_u32() % 4 {
+                            0 => [0.42, 0.98, 0.40], // lush emerald
+                            1 => [0.76, 1.00, 0.44], // bright spring lime
+                            2 => [1.00, 0.93, 0.54], // sunlit pollen gold
+                            _ => [0.64, 1.00, 0.68], // soft mint
+                        },
+                        BoneMealParticleStyle::Flora => match pool.next_u32() % 4 {
+                            0 => [0.48, 0.96, 0.42], // vibrant emerald
+                            1 => [0.72, 1.00, 0.48], // spring lime
+                            2 => [0.98, 0.95, 0.60], // cream-gold sparkle
+                            _ => [0.56, 0.98, 0.64], // fresh mint
+                        },
+                    };
+
+                    let size = 0.11 + pool.next_f32() * 0.08;
+                    let max_age = 0.55 + pool.next_f32() * 0.55;
+                    let rot = if sprite == SPRITE_BONEMEAL_START + 3 {
+                        pool.next_f32() * TAU
+                    } else {
+                        0.0
+                    };
+                    let spin = if sprite == SPRITE_BONEMEAL_START + 3 {
+                        (pool.next_f32() - 0.5) * 3.0
+                    } else {
+                        0.0
+                    };
+
+                    let phase = pool.next_f32() * TAU;
+                    let freq = 8.5 + pool.next_f32() * 6.0;
+                    pool.spawn(WorldParticle {
+                        kind: WorldParticleKind::BoneMeal,
+                        position: position + Vec3::new(ox, oy, oz),
+                        velocity: Vec3::new(vx, vy, vz),
+                        size,
+                        grow_rate: -0.025,
+                        rotation: rot,
+                        spin,
+                        color,
+                        base_alpha: 0.96,
+                        phase,
+                        freq,
+                        base_sprite_idx: sprite,
+                        age: 0.0,
+                        max_age,
+                        alive: true,
+                    });
+                }
+            }
         }
     }
 
@@ -1016,6 +1109,21 @@ pub fn update_world_particles(
                     p.position = next_pos;
                 }
             }
+            WorldParticleKind::BoneMeal => {
+                // Smooth outward decelerating shimmer with gentle spiral upward float
+                p.velocity.x *= (1.0 - 2.8 * dt).max(0.0);
+                p.velocity.z *= (1.0 - 2.8 * dt).max(0.0);
+                p.velocity.y *= (1.0 - 1.2 * dt).max(0.0);
+                let flutter_x = (p.age * 4.5 + p.phase).sin() * 0.14;
+                let flutter_z = (p.age * 4.2 + p.phase + 1.3).cos() * 0.14;
+                p.position += Vec3::new(
+                    p.velocity.x + flutter_x,
+                    p.velocity.y,
+                    p.velocity.z + flutter_z,
+                ) * dt;
+                p.size = (p.size + p.grow_rate * dt).max(0.04);
+                p.rotation += p.spin * dt;
+            }
         }
 
         let progress = (p.age / p.max_age).clamp(0.0, 1.0);
@@ -1163,6 +1271,12 @@ pub fn update_world_particles(
                     ],
                     a,
                 )
+            }
+            WorldParticleKind::BoneMeal => {
+                let twinkle = 0.78 + 0.28 * (p.age * p.freq + p.phase).sin();
+                let lit = (0.55 + 0.55 * day_light) * twinkle;
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.06, 0.28);
+                ([p.color[0] * lit, p.color[1] * lit, p.color[2] * lit], a)
             }
         };
 

@@ -30,10 +30,7 @@ fn test_sound_material_mapping() {
         SoundMaterial::from_voxel(Voxel::Obsidian),
         SoundMaterial::DeepRock
     );
-    assert_eq!(
-        SoundMaterial::from_voxel(Voxel::Mud),
-        SoundMaterial::Mud
-    );
+    assert_eq!(SoundMaterial::from_voxel(Voxel::Mud), SoundMaterial::Mud);
     assert_eq!(
         SoundMaterial::from_voxel(Voxel::LoamTilled),
         SoundMaterial::Grass

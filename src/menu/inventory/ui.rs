@@ -27,6 +27,8 @@ pub(super) fn build_inventory_ui(
     font_source: Option<FontSource>,
     loc: Option<&crate::core::Localization>,
     dimming_alpha: f32,
+    appearance: Option<&crate::player::CharacterAppearance>,
+    selected_subrace: Option<&crate::player::SelectedSubrace>,
 ) {
     let scale_factor = INVENTORY_SCALE_FACTOR;
     let make_font = |size: f32| -> TextFont {
@@ -90,7 +92,14 @@ pub(super) fn build_inventory_ui(
                             //                       2 Bottom Slots (Off-Hand + Utility), Upgraded Stats
                             // ============================================================
                             const RIGHT_SHIFT_X: f32 = 0.0;
-                            let player_name = "ADVENTURER";
+                            let player_name = appearance
+                                .map(|a| a.name.trim())
+                                .filter(|n| !n.is_empty())
+                                .map(str::to_uppercase)
+                                .unwrap_or_else(|| "ADVENTURER".to_string());
+                            let subrace = selected_subrace
+                                .map_or(crate::player::CharacterSubrace::default(), |s| s.0);
+                            let subrace_str = format!(" - {}", subrace.display_name(loc));
 
                             // ---- LEFT PANEL: Character Sheet, Live 3D Render, 4+4+2 Equipment & Stats (24..142, 28..252) ----
                             card.spawn((
@@ -141,7 +150,7 @@ pub(super) fn build_inventory_ui(
                                 hdr.spawn((
                                     InventoryMenuEntity,
                                     InvCharSubraceLabel,
-                                    Text::new(" - Northern Human"),
+                                    Text::new(subrace_str),
                                     make_font(2.5 * GUI_SCALE),
                                     TextColor(palette::TEXT_MUTED),
                                 ));
@@ -270,9 +279,7 @@ pub(super) fn build_inventory_ui(
                                         player_inv.necklace_slot
                                     }
                                     (Some(AccessorySlotKind::Ring), _) => player_inv.ring_slot,
-                                    (Some(AccessorySlotKind::Gloves), _) => {
-                                        player_inv.gloves_slot
-                                    }
+                                    (Some(AccessorySlotKind::Gloves), _) => player_inv.gloves_slot,
                                     (_, Some(ak)) => player_inv.armor_slot_ref(ak),
                                     (None, None) => None,
                                 };

@@ -373,16 +373,12 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::ToolWandNovice => Some("assets/textures/items/tool_wand_novice.png"),
         Voxel::ToolWandQuartz => Some("assets/textures/items/tool_wand_quartz.png"),
         Voxel::EquipLeatherHelmet => Some("assets/textures/items/equip_leather_helmet.png"),
-        Voxel::EquipLeatherChestplate => {
-            Some("assets/textures/items/equip_leather_chestplate.png")
-        }
+        Voxel::EquipLeatherChestplate => Some("assets/textures/items/equip_leather_chestplate.png"),
         Voxel::EquipLeatherLeggings => Some("assets/textures/items/equip_leather_leggings.png"),
         Voxel::EquipLeatherBoots => Some("assets/textures/items/equip_leather_boots.png"),
         Voxel::EquipLeatherGloves => Some("assets/textures/items/equip_leather_gloves.png"),
         Voxel::EquipSilverHelmet => Some("assets/textures/items/equip_silver_helmet.png"),
-        Voxel::EquipSilverChestplate => {
-            Some("assets/textures/items/equip_silver_chestplate.png")
-        }
+        Voxel::EquipSilverChestplate => Some("assets/textures/items/equip_silver_chestplate.png"),
         Voxel::EquipSilverLeggings => Some("assets/textures/items/equip_silver_leggings.png"),
         Voxel::EquipSilverBoots => Some("assets/textures/items/equip_silver_boots.png"),
         Voxel::EquipSilverGloves => Some("assets/textures/items/equip_silver_gloves.png"),

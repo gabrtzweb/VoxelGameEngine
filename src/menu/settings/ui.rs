@@ -1510,13 +1510,12 @@ pub(super) fn spawn_settings_menu(
                                     },
                                 ))
                                 .with_children(|col_audio| {
-                                    let output_default_lbl = loc.t("menu.settings.audio_output_default");
-                                    let output_display = output_devices
-                                        .as_deref()
-                                        .map_or_else(
-                                            || output_default_lbl.to_string(),
-                                            |d| d.display_label(output_default_lbl),
-                                        );
+                                    let output_default_lbl =
+                                        loc.t("menu.settings.audio_output_default");
+                                    let output_display = output_devices.as_deref().map_or_else(
+                                        || output_default_lbl.to_string(),
+                                        |d| d.display_label(output_default_lbl),
+                                    );
                                     spawn_stepper_row(
                                         col_audio,
                                         loc.t("menu.settings.audio_output"),

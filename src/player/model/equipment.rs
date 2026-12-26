@@ -987,14 +987,84 @@ fn build_quiver_mesh(with_arrows: bool) -> Mesh {
 fn build_necklace_band_mesh() -> Mesh {
     let mut b = UvBoxBuilder::default();
     // Sleek contoured metallic chain collar wrapping neck base (y=11.78*s) with proportional UVs
-    add_proportional_uv_box(&mut b, Vec3::new(4.8, 0.42, 0.42), Vec3::new(0.0, 11.78, 2.24), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
-    add_proportional_uv_box(&mut b, Vec3::new(4.8, 0.42, 0.42), Vec3::new(0.0, 11.78, -2.24), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
-    add_proportional_uv_box(&mut b, Vec3::new(0.42, 0.42, 4.8), Vec3::new(2.24, 11.78, 0.0), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
-    add_proportional_uv_box(&mut b, Vec3::new(0.42, 0.42, 4.8), Vec3::new(-2.24, 11.78, 0.0), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(4.8, 0.42, 0.42),
+        Vec3::new(0.0, 11.78, 2.24),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(4.8, 0.42, 0.42),
+        Vec3::new(0.0, 11.78, -2.24),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(0.42, 0.42, 4.8),
+        Vec3::new(2.24, 11.78, 0.0),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(0.42, 0.42, 4.8),
+        Vec3::new(-2.24, 11.78, 0.0),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
     // Slim front V-drop chain
-    add_proportional_uv_box(&mut b, Vec3::new(0.36, 1.50, 0.36), Vec3::new(0.90, 10.85, 2.28), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
-    add_proportional_uv_box(&mut b, Vec3::new(0.36, 1.50, 0.36), Vec3::new(-0.90, 10.85, 2.28), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
-    add_proportional_uv_box(&mut b, Vec3::new(1.80, 0.36, 0.36), Vec3::new(0.0, 10.15, 2.28), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(0.36, 1.50, 0.36),
+        Vec3::new(0.90, 10.85, 2.28),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(0.36, 1.50, 0.36),
+        Vec3::new(-0.90, 10.85, 2.28),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(1.80, 0.36, 0.36),
+        Vec3::new(0.0, 10.15, 2.28),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
     b.build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
 }
 
@@ -1012,7 +1082,17 @@ fn build_necklace_bezel_mesh() -> Mesh {
         32.0,
     );
     // Tiny bail loop connecting to the V-drop
-    add_proportional_uv_box(&mut b, Vec3::new(0.48, 0.48, 0.38), Vec3::new(0.0, 0.88, 0.0), 0.0, 0.0, 16.0, 16.0, 2.0, 32.0);
+    add_proportional_uv_box(
+        &mut b,
+        Vec3::new(0.48, 0.48, 0.38),
+        Vec3::new(0.0, 0.88, 0.0),
+        0.0,
+        0.0,
+        16.0,
+        16.0,
+        2.0,
+        32.0,
+    );
     b.build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
 }
 
@@ -1549,7 +1629,11 @@ pub fn sync_equipped_3d_visuals(
     assets: Option<Res<EquipmentRenderAssets>>,
     mut initialized: Local<bool>,
     mut armor_q: Query<
-        (&EquipMeshSlot, &mut MeshMaterial3d<StandardMaterial>, &mut Visibility),
+        (
+            &EquipMeshSlot,
+            &mut MeshMaterial3d<StandardMaterial>,
+            &mut Visibility,
+        ),
         (
             Without<EquipCloakCollar>,
             Without<EquipCloakDrapeMesh>,
@@ -1593,7 +1677,11 @@ pub fn sync_equipped_3d_visuals(
         ),
     >,
     mut cloak_drape_q: Query<
-        (&mut Mesh3d, &mut MeshMaterial3d<StandardMaterial>, &mut Visibility),
+        (
+            &mut Mesh3d,
+            &mut MeshMaterial3d<StandardMaterial>,
+            &mut Visibility,
+        ),
         (
             With<EquipCloakDrapeMesh>,
             Without<EquipMeshSlot>,
@@ -1622,7 +1710,11 @@ pub fn sync_equipped_3d_visuals(
         ),
     >,
     mut necklace_band_q: Query<
-        (&mut MeshMaterial3d<StandardMaterial>, &mut Transform, &mut Visibility),
+        (
+            &mut MeshMaterial3d<StandardMaterial>,
+            &mut Transform,
+            &mut Visibility,
+        ),
         (
             With<EquipNecklaceBandMesh>,
             Without<EquipMeshSlot>,
@@ -1791,10 +1883,7 @@ pub fn sync_equipped_3d_visuals(
 
     // Cloak collar & drape — swap distinct 3D mesh for Woven, Fur, and Leaf!
     let (collar_mesh, drape_mesh) = match cloak_var {
-        Some(CloakVariant::Fur) => (
-            &assets.cloak_fur_collar_mesh,
-            &assets.cloak_fur_drape_mesh,
-        ),
+        Some(CloakVariant::Fur) => (&assets.cloak_fur_collar_mesh, &assets.cloak_fur_drape_mesh),
         Some(CloakVariant::Leaf) => (
             &assets.cloak_leaf_collar_mesh,
             &assets.cloak_leaf_drape_mesh,
@@ -1975,9 +2064,12 @@ pub fn animate_equipped_cloaks(
     let dt = time.delta_secs().min(0.05);
     let speed = pose.as_ref().map_or(0.0, |p| p.walk_speed_norm);
     let blend = 1.0 - (-8.5 * dt).exp();
-    let pinned_by_quiver = player_inv
-        .as_ref()
-        .is_some_and(|inv| matches!(inv.utility_slot, Some(Voxel::EquipQuiver | Voxel::EquipQuiverEmpty)));
+    let pinned_by_quiver = player_inv.as_ref().is_some_and(|inv| {
+        matches!(
+            inv.utility_slot,
+            Some(Voxel::EquipQuiver | Voxel::EquipQuiverEmpty)
+        )
+    });
 
     for (mut pivot, mut tf) in &mut pivots {
         let (target_pitch, roll) = if pinned_by_quiver {

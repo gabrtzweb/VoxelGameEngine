@@ -176,11 +176,7 @@ impl Localization {
     /// falling back to `voxel.block_id()`.
     #[inline]
     pub fn t_block<V: LocalizedVoxel>(&self, voxel: V) -> &str {
-        let prefix: &[u8] = if voxel.is_item() {
-            b"item."
-        } else {
-            b"block."
-        };
+        let prefix: &[u8] = if voxel.is_item() { b"item." } else { b"block." };
         let id = voxel.block_id().as_bytes();
         let total = prefix.len() + id.len();
         let mut stack_buf = [0u8; 64];

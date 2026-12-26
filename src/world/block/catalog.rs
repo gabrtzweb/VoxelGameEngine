@@ -773,7 +773,10 @@ impl Voxel {
         ) {
             return 7;
         }
-        if matches!(self, Self::GravelDirty | Self::GravelRocky | Self::GravelSandy) {
+        if matches!(
+            self,
+            Self::GravelDirty | Self::GravelRocky | Self::GravelSandy
+        ) {
             return 6;
         }
         if self == Self::SandCommon {
@@ -782,7 +785,10 @@ impl Voxel {
         if matches!(self, Self::SandDune | Self::SandRed | Self::SandWhite) {
             return 4;
         }
-        if matches!(self, Self::ClayBluish | Self::ClayReddish | Self::Terracotta) {
+        if matches!(
+            self,
+            Self::ClayBluish | Self::ClayReddish | Self::Terracotta
+        ) {
             return 3;
         }
         if matches!(
@@ -904,9 +910,11 @@ impl Voxel {
         match self {
             Self::Air | Self::Occupied | Self::WaterOccupied => [0, 0, 0, 0],
             Self::LiquidWater | Self::LiquidSpringWater => [60, 140, 220, 255],
-            Self::LiquidLava | Self::LiquidCoreMagma | Self::LiquidMolten | Self::Magma | Self::CobbledMagma => {
-                [230, 100, 20, 255]
-            }
+            Self::LiquidLava
+            | Self::LiquidCoreMagma
+            | Self::LiquidMolten
+            | Self::Magma
+            | Self::CobbledMagma => [230, 100, 20, 255],
             Self::LiquidAcid => [120, 230, 40, 255],
             Self::LiquidBlood => [180, 20, 20, 255],
             Self::LiquidMilk => [246, 242, 232, 255],
@@ -940,7 +948,9 @@ impl Voxel {
             Self::GravelRocky => [118, 114, 110, 255],
             Self::Mycelium => [125, 108, 128, 255],
             Self::Terracotta => [162, 92, 68, 255],
-            Self::Limestone | Self::CobbledLimestone | Self::LimestoneBricks => [205, 195, 165, 255],
+            Self::Limestone | Self::CobbledLimestone | Self::LimestoneBricks => {
+                [205, 195, 165, 255]
+            }
             Self::Granite | Self::CobbledGranite | Self::GraniteBricks => [175, 138, 130, 255],
             Self::Andesite | Self::CobbledAndesite | Self::AndesiteBricks => [135, 138, 142, 255],
             Self::Argillite | Self::CobbledArgillite | Self::ArgilliteBricks => [125, 78, 68, 255],
@@ -961,7 +971,9 @@ impl Voxel {
             Self::LampWarm | Self::TorchWarm | Self::Campfire => Color::srgb(1.0, 0.82, 0.42),
             Self::DecoIronLantern => Color::srgb(1.0, 0.78, 0.36),
             Self::LampCold | Self::TorchCold => Color::srgb(0.85, 0.94, 1.0),
-            Self::TorchFire | Self::ElementFire | Self::CandleLit | Self::CandleHolderLit => Color::srgb(1.0, 0.65, 0.25),
+            Self::TorchFire | Self::ElementFire | Self::CandleLit | Self::CandleHolderLit => {
+                Color::srgb(1.0, 0.65, 0.25)
+            }
             Self::ElementBlueFire => Color::srgb(0.25, 0.55, 1.0),
             Self::ElementGreenFire => Color::srgb(0.25, 1.0, 0.35),
             Self::ElementPurpleFire => Color::srgb(0.75, 0.30, 1.0),

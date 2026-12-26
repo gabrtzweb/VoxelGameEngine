@@ -621,10 +621,7 @@ impl MobKind {
                     half_width: 0.30,
                     height: 1.22,
                     disposition: MobDisposition::Hostile,
-                    drops: &[
-                        (Voxel::DropRawCopper, 1, 2),
-                        (Voxel::FoodRottenFlesh, 0, 1),
-                    ],
+                    drops: &[(Voxel::DropRawCopper, 1, 2), (Voxel::FoodRottenFlesh, 0, 1)],
                 },
                 EnemyFamily::Troll => MobSpec {
                     max_health: match subrace {
@@ -643,10 +640,7 @@ impl MobKind {
                     half_width: 0.62,
                     height: 2.48,
                     disposition: MobDisposition::Hostile,
-                    drops: &[
-                        (Voxel::FoodRottenFlesh, 1, 3),
-                        (Voxel::DropRawCopper, 1, 3),
-                    ],
+                    drops: &[(Voxel::FoodRottenFlesh, 1, 3), (Voxel::DropRawCopper, 1, 3)],
                 },
             },
         }

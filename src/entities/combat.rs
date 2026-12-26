@@ -456,9 +456,10 @@ pub fn handle_player_mob_interaction(
                     .unwrap_or(crate::world::ArmorAudioMaterial::Iron),
             ));
             if let Some(ref mut ts) = toast_state {
-                let name = loc
-                    .as_deref()
-                    .map_or_else(|| broken.label().to_string(), |l| l.t_block(broken).to_string());
+                let name = loc.as_deref().map_or_else(
+                    || broken.label().to_string(),
+                    |l| l.t_block(broken).to_string(),
+                );
                 let fmt = loc
                     .as_deref()
                     .map_or("{item} broke!", |l| l.t("hud.item_broke"));

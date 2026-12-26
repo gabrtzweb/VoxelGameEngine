@@ -92,7 +92,8 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
             // Creek & Moonlit Lake on the left (South, +Z) side of camp
             let creek_center_z = 7.5 + (fx * 0.14).sin() * 1.4;
             let creek_half_w = 2.4 + n2 * 0.6;
-            let in_creek = (-22.0..=12.0).contains(&fx) && (fz - creek_center_z).abs() < creek_half_w;
+            let in_creek =
+                (-22.0..=12.0).contains(&fx) && (fz - creek_center_z).abs() < creek_half_w;
             let lake_d = ((fx + 8.0) / 21.0).powi(2) + ((fz - 17.5) / 8.8).powi(2);
             let in_lake = lake_d < 1.0 + n1 * 0.16;
 
@@ -112,8 +113,7 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
         }
     }
 
-    let mut map: HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)> =
-        HashMap::with_capacity(64_000);
+    let mut map: HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)> = HashMap::with_capacity(64_000);
     let mut set_b = |x: i32, y: i32, z: i32, v: Voxel, s: BlockShape, o: u8| {
         if (min_x..=max_x).contains(&x) && (min_z..=max_z).contains(&z) && (12..=62).contains(&y) {
             map.insert((x, y, z), (v, s, o));
@@ -204,12 +204,20 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                 // Shoreline cobble stones & scattered flora/pebbles (clear of camp benches/tent/camera)
                 let near_camp = (-4..=4).contains(&x) && (-12..=4).contains(&z);
                 let in_cam_line = (1..=10).contains(&x) && (-2..=4).contains(&z);
-                let is_border = x <= min_x + 2 || x >= max_x - 2 || z <= min_z + 2 || z >= max_z - 2;
+                let is_border =
+                    x <= min_x + 2 || x >= max_x - 2 || z <= min_z + 2 || z >= max_z - 2;
                 if !near_camp && !in_cam_line && !is_border && drop <= 1 {
                     if sy == water_y && (h % 9 == 0) {
                         set_b(x, sy, z, Voxel::CobbledLimestone, BlockShape::Full, 0);
                     } else if surf_v == Voxel::Grass && (h % 17 == 0) {
-                        set_b(x, sy + 1, z, Voxel::VegeWildgrass, BlockShape::CrossBillboard, 0);
+                        set_b(
+                            x,
+                            sy + 1,
+                            z,
+                            Voxel::VegeWildgrass,
+                            BlockShape::CrossBillboard,
+                            0,
+                        );
                     } else if surf_v == Voxel::Grass && (h % 31 == 0) {
                         set_b(x, sy + 1, z, Voxel::VegeFern, BlockShape::CrossBillboard, 0);
                     } else if (surf_v == Voxel::Moss || moss_n > 0.28) && (h % 14 == 0) {
@@ -235,9 +243,8 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
     }
 
     // 3. Weathered stone ruins on Tier 1 terrace (x in -14..-24, z in -16..10)
-    let ruin_y = |rx: i32, rz: i32| -> i32 {
-        heights[(rz - min_z) as usize * w + (rx - min_x) as usize]
-    };
+    let ruin_y =
+        |rx: i32, rz: i32| -> i32 { heights[(rz - min_z) as usize * w + (rx - min_x) as usize] };
     let brick_var = |x: i32, y: i32, z: i32| -> Voxel {
         let h = hash_2d(x + y * 13, z - y * 7, 0x7011_4412);
         match h % 4 {
@@ -251,56 +258,245 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
     let la_base = ruin_y(-16, 4).max(24);
     for pz in [2, 6] {
         for py in 0..=4 {
-            set_b(-16, la_base + py, pz, brick_var(-16, py, pz), BlockShape::Full, 0);
+            set_b(
+                -16,
+                la_base + py,
+                pz,
+                brick_var(-16, py, pz),
+                BlockShape::Full,
+                0,
+            );
         }
     }
-    set_b(-16, la_base + 3, 3, Voxel::LimestoneBricks, BlockShape::Stair, 7);
-    set_b(-16, la_base + 3, 5, Voxel::LimestoneBricks, BlockShape::Stair, 6);
+    set_b(
+        -16,
+        la_base + 3,
+        3,
+        Voxel::LimestoneBricks,
+        BlockShape::Stair,
+        7,
+    );
+    set_b(
+        -16,
+        la_base + 3,
+        5,
+        Voxel::LimestoneBricks,
+        BlockShape::Stair,
+        6,
+    );
     for pz in 2..=6 {
-        set_b(-16, la_base + 4, pz, brick_var(-16, 4, pz), BlockShape::Full, 0);
+        set_b(
+            -16,
+            la_base + 4,
+            pz,
+            brick_var(-16, 4, pz),
+            BlockShape::Full,
+            0,
+        );
     }
-    set_b(-16, la_base + 5, 3, Voxel::LimestoneBricks, BlockShape::Slab, 0);
-    set_b(-16, la_base + 5, 4, Voxel::AndesiteBricks, BlockShape::Full, 0);
-    set_b(-16, la_base + 5, 5, Voxel::LimestoneBricks, BlockShape::Slab, 0);
+    set_b(
+        -16,
+        la_base + 5,
+        3,
+        Voxel::LimestoneBricks,
+        BlockShape::Slab,
+        0,
+    );
+    set_b(
+        -16,
+        la_base + 5,
+        4,
+        Voxel::AndesiteBricks,
+        BlockShape::Full,
+        0,
+    );
+    set_b(
+        -16,
+        la_base + 5,
+        5,
+        Voxel::LimestoneBricks,
+        BlockShape::Slab,
+        0,
+    );
     // Hanging vines facing +X toward the camera
     for (vy, vz) in [(4, 2), (3, 2), (4, 6), (3, 6), (2, 6)] {
-        set_b(-15, la_base + vy, vz, Voxel::VegeVines, BlockShape::WallDecal, 4);
+        set_b(
+            -15,
+            la_base + vy,
+            vz,
+            Voxel::VegeVines,
+            BlockShape::WallDecal,
+            4,
+        );
     }
     // Crumbling wing stones
-    set_b(-16, la_base + 1, 7, Voxel::CobbledLimestone, BlockShape::Full, 0);
-    set_b(-16, la_base + 2, 7, Voxel::CobbledAndesite, BlockShape::Slab, 0);
-    set_b(-16, la_base + 1, 1, Voxel::CobbledLimestone, BlockShape::Full, 0);
-    set_b(-16, la_base + 2, 1, Voxel::MossCarpet, BlockShape::Carpet, 0);
+    set_b(
+        -16,
+        la_base + 1,
+        7,
+        Voxel::CobbledLimestone,
+        BlockShape::Full,
+        0,
+    );
+    set_b(
+        -16,
+        la_base + 2,
+        7,
+        Voxel::CobbledAndesite,
+        BlockShape::Slab,
+        0,
+    );
+    set_b(
+        -16,
+        la_base + 1,
+        1,
+        Voxel::CobbledLimestone,
+        BlockShape::Full,
+        0,
+    );
+    set_b(
+        -16,
+        la_base + 2,
+        1,
+        Voxel::MossCarpet,
+        BlockShape::Carpet,
+        0,
+    );
 
     // 3b. Central Standing Broken Column (x = -23, z = -1)
     let cc_base = ruin_y(-23, -1).max(25);
     for py in 0..=4 {
-        set_b(-23, cc_base + py, -1, Voxel::LimestoneBricks, BlockShape::Column, 0);
+        set_b(
+            -23,
+            cc_base + py,
+            -1,
+            Voxel::LimestoneBricks,
+            BlockShape::Column,
+            0,
+        );
     }
-    set_b(-23, cc_base + 5, -1, Voxel::AndesiteBricks, BlockShape::Slab, 0);
-    set_b(-22, cc_base + 4, -1, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
-    set_b(-22, cc_base + 3, -1, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+    set_b(
+        -23,
+        cc_base + 5,
+        -1,
+        Voxel::AndesiteBricks,
+        BlockShape::Slab,
+        0,
+    );
+    set_b(
+        -22,
+        cc_base + 4,
+        -1,
+        Voxel::VegeMossVines,
+        BlockShape::WallDecal,
+        4,
+    );
+    set_b(
+        -22,
+        cc_base + 3,
+        -1,
+        Voxel::VegeMossVines,
+        BlockShape::WallDecal,
+        4,
+    );
 
     // 3c. Right Standing Pillar + Ruined Arch Wall (x = -16, z = -6..-13)
     let rp_base = ruin_y(-16, -6).max(24);
     for py in 0..=5 {
-        set_b(-16, rp_base + py, -6, Voxel::LimestoneBricks, BlockShape::Column, 0);
+        set_b(
+            -16,
+            rp_base + py,
+            -6,
+            Voxel::LimestoneBricks,
+            BlockShape::Column,
+            0,
+        );
     }
-    set_b(-16, rp_base + 6, -6, Voxel::AndesiteBricks, BlockShape::Slab, 0);
+    set_b(
+        -16,
+        rp_base + 6,
+        -6,
+        Voxel::AndesiteBricks,
+        BlockShape::Slab,
+        0,
+    );
     let rw_base = ruin_y(-17, -10).max(24);
     for pz in [-9, -13] {
         for py in 0..=3 {
-            set_b(-17, rw_base + py, pz, brick_var(-17, py, pz), BlockShape::Full, 0);
+            set_b(
+                -17,
+                rw_base + py,
+                pz,
+                brick_var(-17, py, pz),
+                BlockShape::Full,
+                0,
+            );
         }
     }
-    set_b(-17, rw_base + 3, -10, Voxel::LimestoneBricks, BlockShape::Stair, 7);
-    set_b(-17, rw_base + 3, -12, Voxel::LimestoneBricks, BlockShape::Stair, 6);
-    set_b(-17, rw_base + 4, -10, Voxel::LimestoneBricks, BlockShape::Full, 0);
-    set_b(-17, rw_base + 4, -11, Voxel::AndesiteBricks, BlockShape::Full, 0);
-    set_b(-17, rw_base + 4, -12, Voxel::LimestoneBricks, BlockShape::Slab, 0);
-    set_b(-16, rw_base + 4, -10, Voxel::VegeVines, BlockShape::WallDecal, 4);
-    set_b(-16, rw_base + 3, -10, Voxel::VegeVines, BlockShape::WallDecal, 4);
-    set_b(-16, rw_base + 3, -12, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+    set_b(
+        -17,
+        rw_base + 3,
+        -10,
+        Voxel::LimestoneBricks,
+        BlockShape::Stair,
+        7,
+    );
+    set_b(
+        -17,
+        rw_base + 3,
+        -12,
+        Voxel::LimestoneBricks,
+        BlockShape::Stair,
+        6,
+    );
+    set_b(
+        -17,
+        rw_base + 4,
+        -10,
+        Voxel::LimestoneBricks,
+        BlockShape::Full,
+        0,
+    );
+    set_b(
+        -17,
+        rw_base + 4,
+        -11,
+        Voxel::AndesiteBricks,
+        BlockShape::Full,
+        0,
+    );
+    set_b(
+        -17,
+        rw_base + 4,
+        -12,
+        Voxel::LimestoneBricks,
+        BlockShape::Slab,
+        0,
+    );
+    set_b(
+        -16,
+        rw_base + 4,
+        -10,
+        Voxel::VegeVines,
+        BlockShape::WallDecal,
+        4,
+    );
+    set_b(
+        -16,
+        rw_base + 3,
+        -10,
+        Voxel::VegeVines,
+        BlockShape::WallDecal,
+        4,
+    );
+    set_b(
+        -16,
+        rw_base + 3,
+        -12,
+        Voxel::VegeMossVines,
+        BlockShape::WallDecal,
+        4,
+    );
 
     // Hanging cliff vines along Tier 1 escarpment face (x = -10..-13)
     for vz in (-12..=5).step_by(3) {
@@ -308,8 +504,22 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
             let cy = ruin_y(vx, vz);
             let nb_y = ruin_y(vx + 1, vz);
             if cy - nb_y >= 2 {
-                set_b(vx + 1, cy, vz, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
-                set_b(vx + 1, cy - 1, vz, Voxel::VegeMossVines, BlockShape::WallDecal, 4);
+                set_b(
+                    vx + 1,
+                    cy,
+                    vz,
+                    Voxel::VegeMossVines,
+                    BlockShape::WallDecal,
+                    4,
+                );
+                set_b(
+                    vx + 1,
+                    cy - 1,
+                    vz,
+                    Voxel::VegeMossVines,
+                    BlockShape::WallDecal,
+                    4,
+                );
                 break;
             }
         }
@@ -363,8 +573,8 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
     for z in min_z..=max_z {
         for x in min_x..=max_x {
             let is_outer = x == min_x || x == max_x || z == min_z || z == max_z;
-            let is_inner = !is_outer
-                && (x == min_x + 1 || x == max_x - 1 || z == min_z + 1 || z == max_z - 1);
+            let is_inner =
+                !is_outer && (x == min_x + 1 || x == max_x - 1 || z == min_z + 1 || z == max_z - 1);
             if !is_outer && !is_inner {
                 continue;
             }

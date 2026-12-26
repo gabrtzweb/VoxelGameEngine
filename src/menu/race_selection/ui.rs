@@ -989,18 +989,20 @@ pub(super) fn spawn_three_columns(
                                                 palette::PANEL_BORDER_SUBTLE
                                             }),
                                         ))
-                                        .with_children(|btn| {
-                                            btn.spawn((
-                                                Pickable::IGNORE,
-                                                Text::new(voice.fallback_label()),
-                                                make_text_font(font_handle, 11.0),
-                                                TextColor(if is_sel {
-                                                    palette::TEXT_ACCENT
-                                                } else {
-                                                    palette::TEXT_PRIMARY
-                                                }),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |btn| {
+                                                btn.spawn((
+                                                    Pickable::IGNORE,
+                                                    Text::new(voice.fallback_label()),
+                                                    make_text_font(font_handle, 11.0),
+                                                    TextColor(if is_sel {
+                                                        palette::TEXT_ACCENT
+                                                    } else {
+                                                        palette::TEXT_PRIMARY
+                                                    }),
+                                                ));
+                                            },
+                                        );
                                     }
                                 });
                             }

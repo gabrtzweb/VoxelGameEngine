@@ -626,33 +626,96 @@ pub fn build_lod_mesh(
                     let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
                     let y_mid = y0 + tree.canopy_height * 0.56;
                     let y_top = base_y + tree.trunk_height + 1.6;
-                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y0, y_mid, lz, r1, bushy_layer, leaf_tint);
+                    push_lod1_bushy_crown(
+                        &mut opaque_buffers,
+                        lx,
+                        y0,
+                        y_mid,
+                        lz,
+                        r1,
+                        bushy_layer,
+                        leaf_tint,
+                    );
                     let r2 = (r1 * 0.62).max(1.4);
-                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y_mid - 0.5, y_top, lz, r2, bushy_layer, leaf_tint);
+                    push_lod1_bushy_crown(
+                        &mut opaque_buffers,
+                        lx,
+                        y_mid - 0.5,
+                        y_top,
+                        lz,
+                        r2,
+                        bushy_layer,
+                        leaf_tint,
+                    );
                 } else {
                     let r1 = tree.canopy_radius * 1.18;
                     let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.50;
                     let y_mid = y0 + tree.canopy_height * 0.72;
                     let y1 = y0 + tree.canopy_height + 0.7;
-                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y0, y_mid, lz, r1, bushy_layer, leaf_tint);
+                    push_lod1_bushy_crown(
+                        &mut opaque_buffers,
+                        lx,
+                        y0,
+                        y_mid,
+                        lz,
+                        r1,
+                        bushy_layer,
+                        leaf_tint,
+                    );
                     let r2 = (r1 * 0.72).max(1.4);
-                    push_lod1_bushy_crown(&mut opaque_buffers, lx, y_mid - 0.6, y1, lz, r2, bushy_layer, leaf_tint);
+                    push_lod1_bushy_crown(
+                        &mut opaque_buffers,
+                        lx,
+                        y_mid - 0.6,
+                        y1,
+                        lz,
+                        r2,
+                        bushy_layer,
+                        leaf_tint,
+                    );
                 }
             } else {
                 let leaf_layer = textures
                     .get_face_texture_info(leaf_voxel, world_pos, FaceDirection::PositiveY)
                     .0 as f32;
                 leaf_tint[3] = 2.0;
-                let ao_tint = [leaf_tint[0] * 0.86, leaf_tint[1] * 0.86, leaf_tint[2] * 0.86, 2.0];
+                let ao_tint = [
+                    leaf_tint[0] * 0.86,
+                    leaf_tint[1] * 0.86,
+                    leaf_tint[2] * 0.86,
+                    2.0,
+                ];
 
                 if tree.is_conifer && !is_lod3 {
                     let r1 = tree.canopy_radius;
                     let y0 = base_y + (tree.trunk_height - tree.canopy_height).max(2.5);
                     let y_mid = y0 + tree.canopy_height * 0.55;
                     let y_top = base_y + tree.trunk_height + 1.5;
-                    push_lod_box(&mut opaque_buffers, lx - r1, y0, lz - r1, lx + r1, y_mid, lz + r1, leaf_layer, ao_tint, true);
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx - r1,
+                        y0,
+                        lz - r1,
+                        lx + r1,
+                        y_mid,
+                        lz + r1,
+                        leaf_layer,
+                        ao_tint,
+                        true,
+                    );
                     let r2 = (r1 * 0.58).max(1.2);
-                    push_lod_box(&mut opaque_buffers, lx - r2, y_mid, lz - r2, lx + r2, y_top, lz + r2, leaf_layer, leaf_tint, true);
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx - r2,
+                        y_mid,
+                        lz - r2,
+                        lx + r2,
+                        y_top,
+                        lz + r2,
+                        leaf_layer,
+                        leaf_tint,
+                        true,
+                    );
                 } else if !is_lod3 {
                     // LOD2 rounded 2-tier broadleaf crown with lower canopy AO
                     let r1 = tree.canopy_radius;
@@ -660,8 +723,30 @@ pub fn build_lod_mesh(
                     let y0 = base_y + tree.trunk_height - tree.canopy_height * 0.45;
                     let y_mid = y0 + tree.canopy_height * 0.70;
                     let y1 = y0 + tree.canopy_height + 0.6;
-                    push_lod_box(&mut opaque_buffers, lx - r1, y0, lz - r1, lx + r1, y_mid, lz + r1, leaf_layer, ao_tint, true);
-                    push_lod_box(&mut opaque_buffers, lx - r2, y_mid, lz - r2, lx + r2, y1, lz + r2, leaf_layer, leaf_tint, true);
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx - r1,
+                        y0,
+                        lz - r1,
+                        lx + r1,
+                        y_mid,
+                        lz + r1,
+                        leaf_layer,
+                        ao_tint,
+                        true,
+                    );
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx - r2,
+                        y_mid,
+                        lz - r2,
+                        lx + r2,
+                        y1,
+                        lz + r2,
+                        leaf_layer,
+                        leaf_tint,
+                        true,
+                    );
                 } else {
                     let r = tree.canopy_radius * r_scale;
                     let y0 = if tree.is_conifer {
@@ -670,7 +755,18 @@ pub fn build_lod_mesh(
                         base_y + tree.trunk_height - tree.canopy_height * 0.45
                     };
                     let y1 = y0 + tree.canopy_height;
-                    push_lod_box(&mut opaque_buffers, lx - r, y0, lz - r, lx + r, y1, lz + r, leaf_layer, leaf_tint, true);
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx - r,
+                        y0,
+                        lz - r,
+                        lx + r,
+                        y1,
+                        lz + r,
+                        leaf_layer,
+                        leaf_tint,
+                        true,
+                    );
                 }
             }
         }

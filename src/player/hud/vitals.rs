@@ -226,9 +226,8 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         vitals.hazard_tick_timer = (vitals.hazard_tick_timer - dt).max(0.0);
         if let Some(ref w) = world {
             use crate::world::Voxel;
-            let body_h = motion.stance_height_for_scale(
-                subrace.rig_race().proportions().root_scale.y,
-            );
+            let body_h =
+                motion.stance_height_for_scale(subrace.rig_race().proportions().root_scale.y);
             let half_w = super::super::PLAYER_WIDTH * 0.5 + 0.06;
             let min_b = Vec3::new(
                 player_tf.translation.x - half_w,
@@ -262,7 +261,10 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
                             | Voxel::ElementBlueFire
                             | Voxel::ElementGreenFire
                             | Voxel::ElementPurpleFire => Some((6.0, 0.65)),
-                            Voxel::Campfire if by >= feet_y + 1 || by == player_tf.translation.y.floor() as i32 => {
+                            Voxel::Campfire
+                                if by >= feet_y + 1
+                                    || by == player_tf.translation.y.floor() as i32 =>
+                            {
                                 Some((4.0, 0.75))
                             }
                             Voxel::Magma | Voxel::CobbledMagma
@@ -633,8 +635,8 @@ pub(super) fn sync_hud_portrait_3d(
 ) {
     let dt = time.delta_secs();
     let cur_menu = menu_state.as_ref().map(|s| *s.get());
-    let in_gameplay = world_session.as_ref().is_some_and(|s| s.is_active)
-        && cur_menu == Some(MenuState::None);
+    let in_gameplay =
+        world_session.as_ref().is_some_and(|s| s.is_active) && cur_menu == Some(MenuState::None);
     let menu_returned = cur_menu == Some(MenuState::None) && *last_menu != Some(MenuState::None);
     *last_menu = cur_menu;
 
@@ -745,7 +747,8 @@ pub(super) fn sync_hud_portrait_3d(
                 }
                 let r = crate::core::FastRng::step_f32(&mut portrait.rng_state);
                 portrait.glance_target_yaw = (r - 0.5) * 0.42;
-                portrait.glance_timer = 1.8 + crate::core::FastRng::step_f32(&mut portrait.rng_state) * 2.4;
+                portrait.glance_timer =
+                    1.8 + crate::core::FastRng::step_f32(&mut portrait.rng_state) * 2.4;
             }
         } else {
             portrait.glance_target_yaw = 0.0;
@@ -754,7 +757,8 @@ pub(super) fn sync_hud_portrait_3d(
             (portrait.glance_target_yaw - portrait.glance_yaw) * (dt * 4.5).min(1.0);
 
         let damage_flinch = damage_imp * (t * 36.0).sin().abs();
-        let walk_bob = (t * (8.5 + pose.walk_speed_norm * 5.0)).sin() * 0.018 * pose.walk_speed_norm;
+        let walk_bob =
+            (t * (8.5 + pose.walk_speed_norm * 5.0)).sin() * 0.018 * pose.walk_speed_norm;
         let idle_breathe = (t * 2.2).sin() * 0.025;
 
         for mut rig_tf in &mut rig_q {
@@ -767,11 +771,12 @@ pub(super) fn sync_hud_portrait_3d(
             torso_tf.rotation = Quat::from_rotation_x(lean_x + idle_breathe * 0.6);
         }
         for (_, mut head_tf) in &mut head_q {
-            let head_yaw = portrait.glance_yaw + if damage_imp > 0.05 {
-                (t * 42.0).sin() * 0.16 * damage_imp
-            } else {
-                0.0
-            };
+            let head_yaw = portrait.glance_yaw
+                + if damage_imp > 0.05 {
+                    (t * 42.0).sin() * 0.16 * damage_imp
+                } else {
+                    0.0
+                };
             let head_pitch = (-damage_flinch * 0.22)
                 + if pose.is_crouching { 0.12 } else { 0.0 }
                 + (t * 2.0).cos() * 0.02;
@@ -790,8 +795,7 @@ pub(super) fn sync_hud_portrait_3d(
         for mut r_tf in &mut right_arm_q {
             let swing_boost = -pose.swing_phase * 0.95;
             let base_x = pose.right_arm_rot.to_euler(EulerRot::XYZ).0 * 0.65;
-            let target =
-                Quat::from_rotation_x(base_x + swing_boost) * Quat::from_rotation_z(-0.06);
+            let target = Quat::from_rotation_x(base_x + swing_boost) * Quat::from_rotation_z(-0.06);
             r_tf.rotation = r_tf.rotation.slerp(target, (dt * 14.0).min(1.0));
         }
 
@@ -868,7 +872,8 @@ pub(super) fn sync_hud_portrait_3d(
     };
 
     for mut cam in &mut cam_q {
-        cam.clear_color = bevy::camera::ClearColorConfig::Custom(Color::srgba(bg.x, bg.y, bg.z, 1.0));
+        cam.clear_color =
+            bevy::camera::ClearColorConfig::Custom(Color::srgba(bg.x, bg.y, bg.z, 1.0));
         if cam.is_active != should_render {
             cam.is_active = should_render;
         }
@@ -883,7 +888,12 @@ pub(super) fn update_portrait_overlay_particles(
     menu_state: Option<Res<State<MenuState>>>,
     textures: Option<Res<crate::environment::screen_visuals::ScreenEffectTextures>>,
     mut screen_fx: Option<ResMut<crate::environment::screen_visuals::ScreenVisualsState>>,
-    mut pool_q: Query<(&mut PortraitOverlayParticle, &mut Node, &mut ImageNode, &mut Visibility)>,
+    mut pool_q: Query<(
+        &mut PortraitOverlayParticle,
+        &mut Node,
+        &mut ImageNode,
+        &mut Visibility,
+    )>,
     mut rng_state: Local<u64>,
     mut spawn_accum: Local<f32>,
 ) {
@@ -1052,7 +1062,11 @@ pub(super) fn update_portrait_overlay_particles(
     for (mut slot, mut node, mut img, mut vis) in &mut pool_q {
         if slot.active {
             slot.age += dt;
-            if slot.age >= slot.lifetime || slot.uv.y > 1.15 || slot.uv.y < -0.20 || slot.uv.x > 1.15 {
+            if slot.age >= slot.lifetime
+                || slot.uv.y > 1.15
+                || slot.uv.y < -0.20
+                || slot.uv.x > 1.15
+            {
                 slot.active = false;
                 if *vis != Visibility::Hidden {
                     *vis = Visibility::Hidden;
@@ -1065,7 +1079,12 @@ pub(super) fn update_portrait_overlay_particles(
             let alpha = slot.base_alpha * (1.0 - t * t) * fx_mult;
             node.left = percent(slot.uv.x * 100.0);
             node.top = percent(slot.uv.y * 100.0);
-            img.color = Color::srgba(slot.tint[0], slot.tint[1], slot.tint[2], alpha.clamp(0.0, 1.0));
+            img.color = Color::srgba(
+                slot.tint[0],
+                slot.tint[1],
+                slot.tint[2],
+                alpha.clamp(0.0, 1.0),
+            );
         } else if let Some((kind, uv, vel, life, size_px, alpha, tint)) = q_iter.next() {
             let rv = next(&mut rng_state);
             slot.active = true;

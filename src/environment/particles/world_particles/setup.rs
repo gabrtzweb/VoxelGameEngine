@@ -90,6 +90,37 @@ pub fn setup_world_particles(
         }
     }
 
+    // Pack 4 Bone Meal sparkle & botanical mote sprites into cells 60..64
+    for (i, path) in BONEMEAL_PARTICLE_FILES.iter().enumerate() {
+        let idx = SPRITE_BONEMEAL_START + i;
+        let col = idx % cols;
+        let row = idx / cols;
+        let ox = col * ATLAS_CELL;
+        let oy = row * ATLAS_CELL;
+        let (w, h) = if let Ok(img) = image::open(path) {
+            let rgba = img.to_rgba8();
+            let (iw, ih) = rgba.dimensions();
+            let cw = (iw as usize).min(ATLAS_CELL);
+            let ch = (ih as usize).min(ATLAS_CELL);
+            for py in 0..ch {
+                for px in 0..cw {
+                    let src = rgba.get_pixel(px as u32, py as u32).0;
+                    let dst_idx = ((oy + py) * ATLAS_W + (ox + px)) * 4;
+                    atlas_bytes[dst_idx..dst_idx + 4].copy_from_slice(&src);
+                }
+            }
+            (cw, ch)
+        } else {
+            (8, 8)
+        };
+        uv_rects[idx] = [
+            ox as f32 / ATLAS_W as f32,
+            oy as f32 / ATLAS_H as f32,
+            (ox + w) as f32 / ATLAS_W as f32,
+            (oy + h) as f32 / ATLAS_H as f32,
+        ];
+    }
+
     let mut atlas_image = Image::new(
         Extent3d {
             width: ATLAS_W as u32,

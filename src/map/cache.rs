@@ -205,8 +205,7 @@ pub fn generate_lod_map_chunk(
                 let pixel = if let Some((h, v)) =
                     crate::generation::generator::chunk_fill::sample_display_world_top_surface(
                         wx, wz,
-                    )
-                {
+                    ) {
                     let c = if v == Voxel::NullBlockPrototypeBlack {
                         [44, 46, 54, 255]
                     } else {

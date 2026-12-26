@@ -68,7 +68,11 @@ pub fn rotated_prefab_bounds(prefab: &PrefabData, anchor: IVec3, rot_steps: u8) 
     let mut bmax = IVec3::splat(i32::MIN);
     for b in &prefab.blocks {
         let (rdx, rdz) = rotate_offset_cw(b.dx, b.dz, rot_steps);
-        let p = IVec3::new(anchor.x + rdx as i32, anchor.y + b.dy as i32, anchor.z + rdz as i32);
+        let p = IVec3::new(
+            anchor.x + rdx as i32,
+            anchor.y + b.dy as i32,
+            anchor.z + rdz as i32,
+        );
         bmin = bmin.min(p);
         bmax = bmax.max(p);
     }
@@ -265,7 +269,11 @@ mod tests {
     };
     use crate::world::{CHUNK_SIZE, Voxel};
 
-    fn make_prefab(id: &str, blocks: Vec<(i16, i16, i16, Voxel)>, sockets: Vec<(i16, i16, i16, u8, &str)>) -> Arc<PrefabData> {
+    fn make_prefab(
+        id: &str,
+        blocks: Vec<(i16, i16, i16, Voxel)>,
+        sockets: Vec<(i16, i16, i16, u8, &str)>,
+    ) -> Arc<PrefabData> {
         let mut p = PrefabData {
             id: id.to_string(),
             category: "structure".to_string(),

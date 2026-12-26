@@ -142,11 +142,17 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         }
         Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 => vec![(Voxel::DropCoconut, 1)],
         Voxel::CropHangingAppleStage3 => vec![(Voxel::FoodApple, (next_rand() % 2) + 1)],
-        Voxel::CropHangingAppleStage1 | Voxel::CropHangingAppleStage2 => vec![(Voxel::FoodApple, 1)],
+        Voxel::CropHangingAppleStage1 | Voxel::CropHangingAppleStage2 => {
+            vec![(Voxel::FoodApple, 1)]
+        }
         Voxel::CropHangingLemonStage3 => vec![(Voxel::FoodLemon, (next_rand() % 2) + 1)],
-        Voxel::CropHangingLemonStage1 | Voxel::CropHangingLemonStage2 => vec![(Voxel::FoodLemon, 1)],
+        Voxel::CropHangingLemonStage1 | Voxel::CropHangingLemonStage2 => {
+            vec![(Voxel::FoodLemon, 1)]
+        }
         Voxel::CropHangingOrangeStage3 => vec![(Voxel::FoodOrange, (next_rand() % 2) + 1)],
-        Voxel::CropHangingOrangeStage1 | Voxel::CropHangingOrangeStage2 => vec![(Voxel::FoodOrange, 1)],
+        Voxel::CropHangingOrangeStage1 | Voxel::CropHangingOrangeStage2 => {
+            vec![(Voxel::FoodOrange, 1)]
+        }
         Voxel::CropHangingPearStage3 => vec![(Voxel::FoodPear, (next_rand() % 2) + 1)],
         Voxel::CropHangingPearStage1 | Voxel::CropHangingPearStage2 => vec![(Voxel::FoodPear, 1)],
 

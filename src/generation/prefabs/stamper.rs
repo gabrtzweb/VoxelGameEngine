@@ -37,49 +37,51 @@ pub fn stamp_prefab_into_chunk(
     }
 
     let mut wrote_any = false;
-    let mut set_local = |wx: i32, wy: i32, wz: i32, v: Voxel, sh: BlockShape, orient: u8, is_solid_struct: bool| {
-        let lx = wx - chunk_origin.x;
-        let ly = wy - chunk_origin.y;
-        let lz = wz - chunk_origin.z;
-        if !(0..CHUNK_SIZE as i32).contains(&lx)
-            || !(0..CHUNK_SIZE as i32).contains(&ly)
-            || !(0..CHUNK_SIZE as i32).contains(&lz)
-        {
-            return;
-        }
-        let idx = lx as usize + lz as usize * CHUNK_SIZE + ly as usize * CHUNK_SIZE * CHUNK_SIZE;
-        let existing = voxels[idx];
+    let mut set_local =
+        |wx: i32, wy: i32, wz: i32, v: Voxel, sh: BlockShape, orient: u8, is_solid_struct: bool| {
+            let lx = wx - chunk_origin.x;
+            let ly = wy - chunk_origin.y;
+            let lz = wz - chunk_origin.z;
+            if !(0..CHUNK_SIZE as i32).contains(&lx)
+                || !(0..CHUNK_SIZE as i32).contains(&ly)
+                || !(0..CHUNK_SIZE as i32).contains(&lz)
+            {
+                return;
+            }
+            let idx =
+                lx as usize + lz as usize * CHUNK_SIZE + ly as usize * CHUNK_SIZE * CHUNK_SIZE;
+            let existing = voxels[idx];
 
-        if v == Voxel::Air {
-            voxels[idx] = Voxel::Air;
+            if v == Voxel::Air {
+                voxels[idx] = Voxel::Air;
+                chunk_shapes.retain(|&(i, _, _)| i != idx);
+                wrote_any = true;
+                return;
+            }
+
+            let can_overwrite = if is_solid_struct {
+                existing == Voxel::Air
+                    || existing.is_leaves()
+                    || existing.is_flora_billboard()
+                    || existing.is_water()
+                    || existing == Voxel::VegeLeafLitter
+            } else {
+                existing == Voxel::Air
+                    || existing.is_flora_billboard()
+                    || existing == Voxel::VegeLeafLitter
+            };
+
+            if !can_overwrite {
+                return;
+            }
+
+            voxels[idx] = v;
             chunk_shapes.retain(|&(i, _, _)| i != idx);
+            if sh != BlockShape::Full || orient != 0 {
+                chunk_shapes.push((idx, sh, orient));
+            }
             wrote_any = true;
-            return;
-        }
-
-        let can_overwrite = if is_solid_struct {
-            existing == Voxel::Air
-                || existing.is_leaves()
-                || existing.is_flora_billboard()
-                || existing.is_water()
-                || existing == Voxel::VegeLeafLitter
-        } else {
-            existing == Voxel::Air
-                || existing.is_flora_billboard()
-                || existing == Voxel::VegeLeafLitter
         };
-
-        if !can_overwrite {
-            return;
-        }
-
-        voxels[idx] = v;
-        chunk_shapes.retain(|&(i, _, _)| i != idx);
-        if sh != BlockShape::Full || orient != 0 {
-            chunk_shapes.push((idx, sh, orient));
-        }
-        wrote_any = true;
-    };
 
     for b in &prefab.blocks {
         if b.voxel.is_prefab_marker() {
@@ -99,7 +101,11 @@ pub fn stamp_prefab_into_chunk(
 
         // Automatic foundation extension on slopes
         match prefab.foundation {
-            FoundationMode::RootsDown if b.dy <= 0 && (v.is_wood_block() || v == Voxel::MushroomStem) && !v.is_branch() => {
+            FoundationMode::RootsDown
+                if b.dy <= 0
+                    && (v.is_wood_block() || v == Voxel::MushroomStem)
+                    && !v.is_branch() =>
+            {
                 let ground_y = terrain_height_at(wx, wz);
                 for fy in (ground_y.max(wy - 6))..wy {
                     set_local(wx, fy, wz, v, BlockShape::Full, 0, true);

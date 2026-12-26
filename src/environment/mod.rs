@@ -19,7 +19,7 @@ use atmosphere::{
 use time::{advance_environment_clock, handle_environment_input};
 
 pub use foliage::{FoliagePlugin, GrassConfig};
-pub use particles::{WorldParticleBurst, WorldParticleBurstQueue};
+pub use particles::{BoneMealParticleStyle, WorldParticleBurst, WorldParticleBurstQueue};
 pub use time::{DayPhase, EnvironmentState};
 pub use weather::{WeatherManager, WeatherPlugin, WeatherType, WindState};
 

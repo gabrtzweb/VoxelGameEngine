@@ -36,8 +36,7 @@ pub struct Mob {
 impl Mob {
     pub fn new(kind: MobKind, skin_variant: u8, home_pos: Vec3) -> Self {
         let spec = kind.spec();
-        let hash = (home_pos.x.to_bits()
-            .wrapping_mul(0x9E37_79B9)
+        let hash = (home_pos.x.to_bits().wrapping_mul(0x9E37_79B9)
             ^ home_pos.z.to_bits().wrapping_mul(0x85EB_CA6B)
             ^ (skin_variant as u32).wrapping_mul(0xC2B2_AE35)) as usize;
         let voice = crate::player::VoiceProfile::ALL[hash % crate::player::VoiceProfile::ALL.len()];

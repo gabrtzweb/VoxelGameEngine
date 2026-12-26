@@ -10,7 +10,10 @@ pub(super) enum SurfaceFloraDecision {
     Bamboo(i32),
     #[allow(dead_code)]
     FlatPad(Voxel),
-    Cross { bot: Voxel, top: Option<Voxel> },
+    Cross {
+        bot: Voxel,
+        top: Option<Voxel>,
+    },
 }
 
 pub(super) fn select_surface_flora_column(

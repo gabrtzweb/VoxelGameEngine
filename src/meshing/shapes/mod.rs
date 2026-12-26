@@ -901,9 +901,8 @@ pub fn mesh_shaped_voxels(
             continue;
         }
         if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
-            let is_cane = |v: Voxel| {
-                matches!(v, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip)
-            };
+            let is_cane =
+                |v: Voxel| matches!(v, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip);
             let mut below_count = 0usize;
             while below_count < 8
                 && world
@@ -1256,7 +1255,9 @@ pub fn mesh_bushy_leaves(
     let chunk_voxel_origin = chunk_coordinate * CHUNK_SIZE as i32;
     let is_hybrid = textures.leaves_style == crate::core::LeavesStyle::Hybrid;
     let half: f32 = if is_hybrid { 0.78 } else { 0.86 };
-    const ANGLES_DEG: [f32; 10] = [-38.0, -30.0, -22.0, -14.0, -8.0, 8.0, 14.0, 22.0, 30.0, 38.0];
+    const ANGLES_DEG: [f32; 10] = [
+        -38.0, -30.0, -22.0, -14.0, -8.0, 8.0, 14.0, 22.0, 30.0, 38.0,
+    ];
     const UV_FULL: [[f32; 2]; 4] = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
     const UV_REV: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
     const CARD_DIRS: [IVec3; 6] = [
@@ -1464,11 +1465,10 @@ fn chain_connections(world: &impl VoxelAccess, world_voxel: IVec3) -> [bool; 6] 
     let is_chain = |p: IVec3| world.get_voxel(p) == Some(Voxel::DecoIronChain);
     let below = world_voxel - IVec3::Y;
     let below_connected = is_chain(below)
-        || (world.get_voxel(below) == Some(Voxel::DecoIronLantern)
-            && {
-                let (s, o) = world.get_shape(below);
-                s == BlockShape::Lantern && o % 2 == 1
-            });
+        || (world.get_voxel(below) == Some(Voxel::DecoIronLantern) && {
+            let (s, o) = world.get_shape(below);
+            s == BlockShape::Lantern && o % 2 == 1
+        });
     [
         is_chain(world_voxel + IVec3::X),
         is_chain(world_voxel - IVec3::X),

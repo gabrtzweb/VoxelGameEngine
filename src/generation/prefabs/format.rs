@@ -250,8 +250,16 @@ pub fn serialize_prefab(data: &PrefabData) -> String {
     let _ = writeln!(out, "ID {}", data.id);
     let _ = writeln!(out, "CATEGORY {}", data.category);
     let _ = writeln!(out, "FAMILY {}", data.family);
-    let _ = writeln!(out, "SIZE {} {} {}", data.size[0], data.size[1], data.size[2]);
-    let _ = writeln!(out, "ORIGIN {} {} {}", data.origin[0], data.origin[1], data.origin[2]);
+    let _ = writeln!(
+        out,
+        "SIZE {} {} {}",
+        data.size[0], data.size[1], data.size[2]
+    );
+    let _ = writeln!(
+        out,
+        "ORIGIN {} {} {}",
+        data.origin[0], data.origin[1], data.origin[2]
+    );
     let _ = writeln!(out, "WEIGHT {:.3}", data.weight.max(0.001));
     let _ = writeln!(out, "ROTATION {}", data.rotation.as_str());
     let _ = writeln!(out, "AIR_MODE {}", data.air_mode.as_str());
@@ -287,7 +295,11 @@ pub fn serialize_prefab(data: &PrefabData) -> String {
     let _ = writeln!(out, "BLOCKS {}", data.blocks.len());
     for b in &data.blocks {
         let pi = pal_map[&b.voxel];
-        let _ = writeln!(out, "{} {} {} {pi} {} {}", b.dx, b.dy, b.dz, b.shape as u8, b.orient);
+        let _ = writeln!(
+            out,
+            "{} {} {} {pi} {} {}",
+            b.dx, b.dy, b.dz, b.shape as u8, b.orient
+        );
     }
     out
 }
@@ -328,12 +340,18 @@ pub fn parse_prefab(raw: &str) -> Option<PrefabData> {
             } else if let Some(rest) = trimmed.strip_prefix("FAMILY ") {
                 family = rest.trim().to_string();
             } else if let Some(rest) = trimmed.strip_prefix("SIZE ") {
-                let vals: Vec<u16> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<u16> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 3 {
                     size = [vals[0], vals[1], vals[2]];
                 }
             } else if let Some(rest) = trimmed.strip_prefix("ORIGIN ") {
-                let vals: Vec<i16> = rest.split_whitespace().filter_map(|s| s.parse().ok()).collect();
+                let vals: Vec<i16> = rest
+                    .split_whitespace()
+                    .filter_map(|s| s.parse().ok())
+                    .collect();
                 if vals.len() == 3 {
                     origin = [vals[0], vals[1], vals[2]];
                 }

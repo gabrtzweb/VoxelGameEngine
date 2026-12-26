@@ -425,8 +425,9 @@ where
                 if let Some(prefab) = prefab_reg.pick_variant("bush", "generic", h) {
                     let bark = bark_for_log(log);
                     let branch = branch_for_log(log);
-                    let swap =
-                        crate::generation::prefabs::PaletteSwap::for_wood(log, bark, branch, leaves);
+                    let swap = crate::generation::prefabs::PaletteSwap::for_wood(
+                        log, bark, branch, leaves,
+                    );
                     let rot_steps = ((h >> 14) & 3) as u8;
                     if crate::generation::prefabs::stamp_prefab_into_chunk(
                         writer.voxels,
@@ -1464,12 +1465,7 @@ where
                             let mz = sz + pz * side_sign;
                             let mcol = column_at(mx, mz);
                             if (mcol.terrain_height - ry).abs() <= 1 {
-                                writer.replace_ground(
-                                    mx,
-                                    mcol.terrain_height,
-                                    mz,
-                                    Voxel::Moss,
-                                );
+                                writer.replace_ground(mx, mcol.terrain_height, mz, Voxel::Moss);
                             }
                         }
                     }

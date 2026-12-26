@@ -1,9 +1,9 @@
 use bevy::{
     asset::Assets,
     audio::{
-        AudioLoader, AudioPlayer, AudioSink, AudioSinkPlayback, AudioSource,
-        Decodable, DefaultSpatialScale, GlobalVolume, Pitch, PlaybackMode, PlaybackSettings,
-        SpatialAudioSink, SpatialListener, SpatialScale,
+        AudioLoader, AudioPlayer, AudioSink, AudioSinkPlayback, AudioSource, Decodable,
+        DefaultSpatialScale, GlobalVolume, Pitch, PlaybackMode, PlaybackSettings, SpatialAudioSink,
+        SpatialListener, SpatialScale,
     },
     ecs::system::SystemParam,
     prelude::*,
@@ -158,13 +158,17 @@ fn open_sink_for_selection(selected: Option<&str>) -> (Option<MixerDeviceSink>, 
                         return (Some(sink), Some(name));
                     }
                     Err(err) => {
-                        warn!("Failed to open audio output device '{target_name}': {err}. Falling back to default.");
+                        warn!(
+                            "Failed to open audio output device '{target_name}': {err}. Falling back to default."
+                        );
                     }
                 }
                 break;
             }
         }
-        warn!("Selected audio output device '{target_name}' not found. Falling back to system default.");
+        warn!(
+            "Selected audio output device '{target_name}' not found. Falling back to system default."
+        );
     }
 
     let default_name = current_default_device_name();
@@ -177,11 +181,7 @@ fn open_sink_for_selection(selected: Option<&str>) -> (Option<MixerDeviceSink>, 
             s
         })
         .ok();
-    let active = if stream.is_some() {
-        default_name
-    } else {
-        None
-    };
+    let active = if stream.is_some() { default_name } else { None };
     (stream, active)
 }
 
@@ -257,8 +257,7 @@ impl Plugin for SwitchableAudioOutputPlugin {
             .insert_resource(SwitchableAudioOutput { stream })
             .configure_sets(
                 PostUpdate,
-                SwitchableAudioPlaybackSystems
-                    .after(TransformSystems::Propagate),
+                SwitchableAudioPlaybackSystems.after(TransformSystems::Propagate),
             )
             .add_systems(
                 PostUpdate,

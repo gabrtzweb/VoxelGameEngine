@@ -36,7 +36,7 @@ C                 Crawl (0.45m prone posture through low openings)
 Z                 Camera Zoom (Hold Z + Mouse Wheel to adjust magnification)
 
 Left Mouse        Break block / Melee attack mobs
-Right Mouse       Place block / Hold to eat or drink / Scoop or pour buckets / Milk cows & goats / Toggle lamps, books, candles & globes
+Right Mouse       Place block / Apply Bone Meal / Hold to eat or drink / Scoop or pour buckets / Milk cows & goats / Toggle lamps, books, candles & globes
 Ctrl + Right      Place 3D buckets, books, or explosives directly in the world
 Middle Mouse      Pick block (Creative: clone any block / Survival: pull from hotbar or inventory)
 

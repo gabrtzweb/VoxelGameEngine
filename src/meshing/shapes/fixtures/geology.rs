@@ -900,16 +900,7 @@ pub fn mesh_fresh_vines(
 ) {
     let orient = orientation % 6;
     if orient == 0 {
-        mesh_wall_decal(
-            buffers,
-            fx,
-            fy,
-            fz,
-            0,
-            base_layer,
-            frame_count,
-            tint_color,
-        );
+        mesh_wall_decal(buffers, fx, fy, fz, 0, base_layer, frame_count, tint_color);
         return;
     }
 
@@ -983,8 +974,24 @@ pub fn mesh_fresh_vines(
         };
         let n_fwd = rot_axis(n1, 1, rot_y_deg.to_radians());
         let n_rev = [-n_fwd[0], -n_fwd[1], -n_fwd[2]];
-        push_quad_face_uvs(buffers, [q0, q1, q2, q3], n_fwd, layer, frame_count, tint_color, uv_fwd);
-        push_quad_face_uvs(buffers, [q3, q2, q1, q0], n_rev, layer, frame_count, tint_color, uv_rev);
+        push_quad_face_uvs(
+            buffers,
+            [q0, q1, q2, q3],
+            n_fwd,
+            layer,
+            frame_count,
+            tint_color,
+            uv_fwd,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [q3, q2, q1, q0],
+            n_rev,
+            layer,
+            frame_count,
+            tint_color,
+            uv_rev,
+        );
     };
 
     if orient == 1 {
@@ -1024,10 +1031,10 @@ pub fn mesh_fresh_vines(
 
     // Wall (`vine_1.json`): canonical wall is at z=15.2 facing -Z (orient 3)
     let rot_y = match orient {
-        2 => 180.0,  // attached to North (-Z) wall, faces +Z
-        3 => 0.0,    // attached to South (+Z) wall, faces -Z
-        4 => -90.0,  // attached to West (-X) wall, faces +X
-        _ => 90.0,   // attached to East (+X) wall, faces -X
+        2 => 180.0, // attached to North (-Z) wall, faces +Z
+        3 => 0.0,   // attached to South (+Z) wall, faces -Z
+        4 => -90.0, // attached to West (-X) wall, faces +X
+        _ => 90.0,  // attached to East (+X) wall, faces -X
     };
     // Base vine plane 0.8 px off wall
     push_plane_rot(

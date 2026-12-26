@@ -1076,8 +1076,24 @@ fn push_crop_plane(
     let q3 = transform_mc_pt(fx, fy, fz, p3, rot);
     let n_up = [0.0, 1.0, 0.0];
     let flora_tint = [tint[0], tint[1], tint[2], 5.0];
-    push_quad_face_uvs(buffers, [q0, q1, q2, q3], n_up, layer, fc, flora_tint, uv_fwd);
-    push_quad_face_uvs(buffers, [q3, q2, q1, q0], n_up, layer, fc, flora_tint, uv_rev);
+    push_quad_face_uvs(
+        buffers,
+        [q0, q1, q2, q3],
+        n_up,
+        layer,
+        fc,
+        flora_tint,
+        uv_fwd,
+    );
+    push_quad_face_uvs(
+        buffers,
+        [q3, q2, q1, q0],
+        n_up,
+        layer,
+        fc,
+        flora_tint,
+        uv_rev,
+    );
 }
 
 /// Emits a rigid 3D box (fruit, bulb, mound, cabbage head) in Minecraft 0..16 pixel coordinates.
@@ -1116,7 +1132,12 @@ fn push_crop_box(
     // +Y (Top)
     push_quad_face_uvs(
         buffers,
-        [pt(x0, y1, z1), pt(x1, y1, z1), pt(x1, y1, z0), pt(x0, y1, z0)],
+        [
+            pt(x0, y1, z1),
+            pt(x1, y1, z1),
+            pt(x1, y1, z0),
+            pt(x0, y1, z0),
+        ],
         nm([0.0, 1.0, 0.0]),
         layer,
         fc,
@@ -1126,7 +1147,12 @@ fn push_crop_box(
     // -Y (Bottom)
     push_quad_face_uvs(
         buffers,
-        [pt(x0, y0, z0), pt(x1, y0, z0), pt(x1, y0, z1), pt(x0, y0, z1)],
+        [
+            pt(x0, y0, z0),
+            pt(x1, y0, z0),
+            pt(x1, y0, z1),
+            pt(x0, y0, z1),
+        ],
         nm([0.0, -1.0, 0.0]),
         layer,
         fc,
@@ -1136,7 +1162,12 @@ fn push_crop_box(
     // +X (East)
     push_quad_face_uvs(
         buffers,
-        [pt(x1, y0, z0), pt(x1, y1, z0), pt(x1, y1, z1), pt(x1, y0, z1)],
+        [
+            pt(x1, y0, z0),
+            pt(x1, y1, z0),
+            pt(x1, y1, z1),
+            pt(x1, y0, z1),
+        ],
         nm([1.0, 0.0, 0.0]),
         layer,
         fc,
@@ -1146,7 +1177,12 @@ fn push_crop_box(
     // -X (West)
     push_quad_face_uvs(
         buffers,
-        [pt(x0, y0, z1), pt(x0, y1, z1), pt(x0, y1, z0), pt(x0, y0, z0)],
+        [
+            pt(x0, y0, z1),
+            pt(x0, y1, z1),
+            pt(x0, y1, z0),
+            pt(x0, y0, z0),
+        ],
         nm([-1.0, 0.0, 0.0]),
         layer,
         fc,
@@ -1156,7 +1192,12 @@ fn push_crop_box(
     // +Z (South)
     push_quad_face_uvs(
         buffers,
-        [pt(x1, y0, z1), pt(x1, y1, z1), pt(x0, y1, z1), pt(x0, y0, z1)],
+        [
+            pt(x1, y0, z1),
+            pt(x1, y1, z1),
+            pt(x0, y1, z1),
+            pt(x0, y0, z1),
+        ],
         nm([0.0, 0.0, 1.0]),
         layer,
         fc,
@@ -1166,7 +1207,12 @@ fn push_crop_box(
     // -Z (North)
     push_quad_face_uvs(
         buffers,
-        [pt(x0, y0, z0), pt(x0, y1, z0), pt(x1, y1, z0), pt(x1, y0, z0)],
+        [
+            pt(x0, y0, z0),
+            pt(x0, y1, z0),
+            pt(x1, y1, z0),
+            pt(x1, y0, z0),
+        ],
         nm([0.0, 0.0, -1.0]),
         layer,
         fc,
@@ -1191,10 +1237,58 @@ fn push_crop_hash_grid(
     tint: [f32; 4],
 ) {
     let uv = [0.0, 0.0, 16.0, 16.0];
-    push_crop_plane(buffers, fx, fy, fz, [4.0, y_min, xz_min], [4.0, y_max, xz_max], None, uv, layer, fc, tint);
-    push_crop_plane(buffers, fx, fy, fz, [12.0, y_min, xz_min], [12.0, y_max, xz_max], None, uv, layer, fc, tint);
-    push_crop_plane(buffers, fx, fy, fz, [xz_min, y_min, 4.0], [xz_max, y_max, 4.0], None, uv, layer, fc, tint);
-    push_crop_plane(buffers, fx, fy, fz, [xz_min, y_min, 12.0], [xz_max, y_max, 12.0], None, uv, layer, fc, tint);
+    push_crop_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [4.0, y_min, xz_min],
+        [4.0, y_max, xz_max],
+        None,
+        uv,
+        layer,
+        fc,
+        tint,
+    );
+    push_crop_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [12.0, y_min, xz_min],
+        [12.0, y_max, xz_max],
+        None,
+        uv,
+        layer,
+        fc,
+        tint,
+    );
+    push_crop_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [xz_min, y_min, 4.0],
+        [xz_max, y_max, 4.0],
+        None,
+        uv,
+        layer,
+        fc,
+        tint,
+    );
+    push_crop_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [xz_min, y_min, 12.0],
+        [xz_max, y_max, 12.0],
+        None,
+        uv,
+        layer,
+        fc,
+        tint,
+    );
 }
 
 /// Emits the two tilted base leaves shared by Excalibur/Farmer's Delight stems and tomato vines.
@@ -1251,7 +1345,15 @@ pub fn mesh_attached_stem_leaves(
         textures.pumpkin_stem_bottom
     };
     if let Some(info) = leaf_info {
-        push_stem_bottom_leaves(buffers, fx, fy, fz, info.start_layer, info.frame_count.max(1) as f32, tint);
+        push_stem_bottom_leaves(
+            buffers,
+            fx,
+            fy,
+            fz,
+            info.start_layer,
+            info.frame_count.max(1) as f32,
+            tint,
+        );
     }
 }
 
@@ -1319,7 +1421,12 @@ pub fn mesh_tree_branch(
         // +Y (top along Z)
         push_quad_face_uvs(
             buffers,
-            [pt(x0, y1, z0), pt(x0, y1, z1), pt(x1, y1, z1), pt(x1, y1, z0)],
+            [
+                pt(x0, y1, z0),
+                pt(x0, y1, z1),
+                pt(x1, y1, z1),
+                pt(x1, y1, z0),
+            ],
             nm([0.0, 1.0, 0.0]),
             bark_layer,
             fc,
@@ -1329,7 +1436,12 @@ pub fn mesh_tree_branch(
         // -Y (bottom along Z)
         push_quad_face_uvs(
             buffers,
-            [pt(x0, y0, z1), pt(x0, y0, z0), pt(x1, y0, z0), pt(x1, y0, z1)],
+            [
+                pt(x0, y0, z1),
+                pt(x0, y0, z0),
+                pt(x1, y0, z0),
+                pt(x1, y0, z1),
+            ],
             nm([0.0, -1.0, 0.0]),
             bark_layer,
             fc,
@@ -1339,7 +1451,12 @@ pub fn mesh_tree_branch(
         // +X (east along Z)
         push_quad_face_uvs(
             buffers,
-            [pt(x1, y0, z0), pt(x1, y1, z0), pt(x1, y1, z1), pt(x1, y0, z1)],
+            [
+                pt(x1, y0, z0),
+                pt(x1, y1, z0),
+                pt(x1, y1, z1),
+                pt(x1, y0, z1),
+            ],
             nm([1.0, 0.0, 0.0]),
             bark_layer,
             fc,
@@ -1349,7 +1466,12 @@ pub fn mesh_tree_branch(
         // -X (west along Z)
         push_quad_face_uvs(
             buffers,
-            [pt(x0, y0, z1), pt(x0, y1, z1), pt(x0, y1, z0), pt(x0, y0, z0)],
+            [
+                pt(x0, y0, z1),
+                pt(x0, y1, z1),
+                pt(x0, y1, z0),
+                pt(x0, y0, z0),
+            ],
             nm([-1.0, 0.0, 0.0]),
             bark_layer,
             fc,
@@ -1359,7 +1481,12 @@ pub fn mesh_tree_branch(
         // +Z (tip cap)
         push_quad_face_uvs(
             buffers,
-            [pt(x1, y0, z1), pt(x1, y1, z1), pt(x0, y1, z1), pt(x0, y0, z1)],
+            [
+                pt(x1, y0, z1),
+                pt(x1, y1, z1),
+                pt(x0, y1, z1),
+                pt(x0, y0, z1),
+            ],
             nm([0.0, 0.0, 1.0]),
             bark_layer,
             fc,
@@ -1369,7 +1496,12 @@ pub fn mesh_tree_branch(
         // -Z (base cap)
         push_quad_face_uvs(
             buffers,
-            [pt(x0, y0, z0), pt(x0, y1, z0), pt(x1, y1, z0), pt(x1, y0, z0)],
+            [
+                pt(x0, y0, z0),
+                pt(x0, y1, z0),
+                pt(x1, y1, z0),
+                pt(x1, y0, z0),
+            ],
             nm([0.0, 0.0, -1.0]),
             bark_layer,
             fc,
@@ -1426,8 +1558,24 @@ pub fn mesh_tree_branch(
             let q1 = map_pt([8.0, 16.0 - y_span, z_start], tilt);
             let q2 = map_pt([8.0, 16.0 - y_span, 16.0], tilt);
             let q3 = map_pt([8.0, y_span, 16.0], tilt);
-            push_quad_face_uvs(buffers, [q0, q1, q2, q3], n_up, layer, fc, rigid_tint, uv_fwd);
-            push_quad_face_uvs(buffers, [q3, q2, q1, q0], n_up, layer, fc, rigid_tint, uv_rev);
+            push_quad_face_uvs(
+                buffers,
+                [q0, q1, q2, q3],
+                n_up,
+                layer,
+                fc,
+                rigid_tint,
+                uv_fwd,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [q3, q2, q1, q0],
+                n_up,
+                layer,
+                fc,
+                rigid_tint,
+                uv_rev,
+            );
         }
     }
 }
@@ -1451,11 +1599,31 @@ pub fn mesh_sugarcane_3d(
     let white = [tint[0], tint[1], tint[2], 1.0];
     // 5 staggered 2x2 stalks matching Rays_Better_Sugarcane `sugar_cane.json`
     let stalks: [([f32; 2], f32, [f32; 4]); 5] = [
-        ([10.0, 13.0], if is_tip { 16.0 } else { 16.0 }, [9.0, 0.0, 11.0, 16.0]),
-        ([12.0, 7.0],  if is_tip { 13.0 } else { 16.0 }, [13.0, 0.0, 15.0, 16.0]),
-        ([2.0, 4.0],   if is_tip { 14.0 } else { 16.0 }, [9.0, 0.0, 11.0, 16.0]),
-        ([8.0, 2.0],   if is_tip { 15.0 } else { 16.0 }, [1.0, 0.0, 3.0, 16.0]),
-        ([3.0, 11.0],  if is_tip { 13.0 } else { 16.0 }, [1.0, 0.0, 3.0, 16.0]),
+        (
+            [10.0, 13.0],
+            if is_tip { 16.0 } else { 16.0 },
+            [9.0, 0.0, 11.0, 16.0],
+        ),
+        (
+            [12.0, 7.0],
+            if is_tip { 13.0 } else { 16.0 },
+            [13.0, 0.0, 15.0, 16.0],
+        ),
+        (
+            [2.0, 4.0],
+            if is_tip { 14.0 } else { 16.0 },
+            [9.0, 0.0, 11.0, 16.0],
+        ),
+        (
+            [8.0, 2.0],
+            if is_tip { 15.0 } else { 16.0 },
+            [1.0, 0.0, 3.0, 16.0],
+        ),
+        (
+            [3.0, 11.0],
+            if is_tip { 13.0 } else { 16.0 },
+            [1.0, 0.0, 3.0, 16.0],
+        ),
     ];
     for ([sx, sz], h, uv_s) in stalks {
         push_crop_box(
@@ -1474,15 +1642,12 @@ pub fn mesh_sugarcane_3d(
         );
     }
 
-    if show_leaves
-        && let Some(info) = leaf_info
-    {
+    if show_leaves && let Some(info) = leaf_info {
         let mut h = (world_voxel.x as u32).wrapping_mul(0x85EB_CA6B);
         h ^= (world_voxel.y as u32).wrapping_mul(0xC2B2_AE35);
         h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
         h ^= h >> 16;
-        let leaf_layer =
-            info.start_layer + (h % info.variant_count.max(1) as u32) as u16;
+        let leaf_layer = info.start_layer + (h % info.variant_count.max(1) as u32) as u16;
         let leaf_tint = [tint[0], tint[1], tint[2], 6.0];
         let uv_full = [0.0, 0.0, 16.0, 16.0];
 
@@ -1550,69 +1715,552 @@ pub fn mesh_hanging_tree_fruit(
     let rigid_stem = [tint[0], tint[1], tint[2], 6.0];
     match voxel {
         Voxel::CropHangingAppleStage1 => {
-            push_crop_box(buffers, fx, fy, fz, [6.5, 13.0, 6.5], [9.5, 16.0, 9.5], None, [4.0, 0.0, 5.5, 1.5], [4.0, 3.0, 5.5, 4.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 12.0, 7.0], [8.0, 16.0, 9.0], Some((45.0, 1, [8.0, 14.0, 8.0])), [5.5, 0.0, 6.5, 2.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 12.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [5.5, 0.0, 6.5, 2.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 13.0, 6.5],
+                [9.5, 16.0, 9.5],
+                None,
+                [4.0, 0.0, 5.5, 1.5],
+                [4.0, 3.0, 5.5, 4.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 12.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((45.0, 1, [8.0, 14.0, 8.0])),
+                [5.5, 0.0, 6.5, 2.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 12.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [5.5, 0.0, 6.5, 2.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingAppleStage2 => {
-            push_crop_box(buffers, fx, fy, fz, [5.5, 10.0, 5.5], [10.5, 15.0, 10.5], None, [0.0, 2.5, 2.5, 5.0], [0.0, 5.0, 2.5, 7.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((45.0, 1, [8.0, 14.0, 8.0])), [2.5, 4.0, 3.5, 5.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [2.5, 4.0, 3.5, 5.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.5, 10.0, 5.5],
+                [10.5, 15.0, 10.5],
+                None,
+                [0.0, 2.5, 2.5, 5.0],
+                [0.0, 5.0, 2.5, 7.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((45.0, 1, [8.0, 14.0, 8.0])),
+                [2.5, 4.0, 3.5, 5.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [2.5, 4.0, 3.5, 5.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingAppleStage3 => {
-            push_crop_box(buffers, fx, fy, fz, [5.0, 8.0, 5.0], [11.0, 14.0, 11.0], None, [6.5, 0.0, 9.5, 3.0], [6.5, 3.0, 9.5, 6.0], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((45.0, 1, [8.0, 14.0, 8.0])), [2.5, 4.0, 3.5, 5.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [2.5, 4.0, 3.5, 5.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 8.0, 5.0],
+                [11.0, 14.0, 11.0],
+                None,
+                [6.5, 0.0, 9.5, 3.0],
+                [6.5, 3.0, 9.5, 6.0],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((45.0, 1, [8.0, 14.0, 8.0])),
+                [2.5, 4.0, 3.5, 5.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [2.5, 4.0, 3.5, 5.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingLemonStage1 => {
-            push_crop_box(buffers, fx, fy, fz, [6.5, 13.0, 6.5], [9.5, 16.0, 9.5], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 13.0, 6.5],
+                [9.5, 16.0, 9.5],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingLemonStage2 => {
-            push_crop_box(buffers, fx, fy, fz, [6.0, 10.0, 6.0], [10.0, 15.0, 10.0], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.0, 10.0, 6.0],
+                [10.0, 15.0, 10.0],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingLemonStage3 => {
-            push_crop_box(buffers, fx, fy, fz, [5.5, 8.0, 5.5], [10.5, 14.0, 10.5], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_box(buffers, fx, fy, fz, [7.0, 7.0, 7.0], [9.0, 15.0, 9.0], None, [7.0, 2.5, 8.0, 3.5], [7.0, 2.0, 8.0, 3.0], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.5, 8.0, 5.5],
+                [10.5, 14.0, 10.5],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 7.0, 7.0],
+                [9.0, 15.0, 9.0],
+                None,
+                [7.0, 2.5, 8.0, 3.5],
+                [7.0, 2.0, 8.0, 3.0],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingOrangeStage1 => {
-            push_crop_box(buffers, fx, fy, fz, [6.5, 13.0, 6.5], [9.5, 16.0, 9.5], None, [8.0, 0.0, 11.0, 3.0], [8.0, 3.0, 11.0, 6.0], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 13.0, 6.5],
+                [9.5, 16.0, 9.5],
+                None,
+                [8.0, 0.0, 11.0, 3.0],
+                [8.0, 3.0, 11.0, 6.0],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingOrangeStage2 => {
-            push_crop_box(buffers, fx, fy, fz, [5.5, 10.0, 5.5], [10.5, 15.0, 10.5], None, [8.0, 0.0, 11.0, 3.0], [8.0, 3.0, 11.0, 6.0], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.5, 10.0, 5.5],
+                [10.5, 15.0, 10.5],
+                None,
+                [8.0, 0.0, 11.0, 3.0],
+                [8.0, 3.0, 11.0, 6.0],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingPearStage1 => {
-            push_crop_box(buffers, fx, fy, fz, [6.5, 13.0, 6.5], [9.5, 16.0, 9.5], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 13.0, 6.5],
+                [9.5, 16.0, 9.5],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingPearStage2 => {
             // Medium pear: rounded lower belly + tapered upper neck
-            push_crop_box(buffers, fx, fy, fz, [6.0, 10.0, 6.0], [10.0, 14.5, 10.0], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_box(buffers, fx, fy, fz, [6.75, 14.0, 6.75], [9.25, 15.5, 9.25], None, [8.0, 0.0, 10.5, 2.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.5, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.5, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.5, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.5, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.0, 10.0, 6.0],
+                [10.0, 14.5, 10.0],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.75, 14.0, 6.75],
+                [9.25, 15.5, 9.25],
+                None,
+                [8.0, 0.0, 10.5, 2.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.5, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.5, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.5, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.5, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         Voxel::CropHangingPearStage3 => {
             // Full pear: wide lower belly + narrower neck + crossed stem
-            push_crop_box(buffers, fx, fy, fz, [5.5, 8.0, 5.5], [10.5, 12.5, 10.5], None, [8.0, 0.0, 10.5, 3.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_box(buffers, fx, fy, fz, [6.5, 12.5, 6.5], [9.5, 14.5, 9.5], None, [8.0, 0.0, 10.5, 2.0], [8.0, 3.0, 10.5, 5.5], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.5, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.5, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.5, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.5, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.5, 8.0, 5.5],
+                [10.5, 12.5, 10.5],
+                None,
+                [8.0, 0.0, 10.5, 3.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 12.5, 6.5],
+                [9.5, 14.5, 9.5],
+                None,
+                [8.0, 0.0, 10.5, 2.0],
+                [8.0, 3.0, 10.5, 5.5],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.5, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.5, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.5, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.5, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
         _ => {
-            push_crop_box(buffers, fx, fy, fz, [5.0, 8.0, 5.0], [11.0, 14.0, 11.0], None, [8.0, 0.0, 11.0, 3.0], [8.0, 3.0, 11.0, 6.0], layer, fc, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.0, 14.0, 8.0], [9.0, 16.0, 8.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 14.0, 7.0], [8.0, 16.0, 9.0], Some((-45.0, 1, [8.0, 14.0, 8.0])), [0.0, 3.0, 1.0, 4.0], layer, fc, rigid_stem);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 8.0, 5.0],
+                [11.0, 14.0, 11.0],
+                None,
+                [8.0, 0.0, 11.0, 3.0],
+                [8.0, 3.0, 11.0, 6.0],
+                layer,
+                fc,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 14.0, 8.0],
+                [9.0, 16.0, 8.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 14.0, 7.0],
+                [8.0, 16.0, 9.0],
+                Some((-45.0, 1, [8.0, 14.0, 8.0])),
+                [0.0, 3.0, 1.0, 4.0],
+                layer,
+                fc,
+                rigid_stem,
+            );
         }
     }
 }
@@ -1643,21 +2291,60 @@ pub fn mesh_3d_crop(
     match voxel {
         // --- Carrots ---
         Voxel::CropCarrotsStage0 | Voxel::CropCarrotsStage1 | Voxel::CropCarrotsStage2 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
         Voxel::CropCarrotsStage3 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 1.0, 15.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                1.0,
+                15.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             const POS: [[f32; 2]; 8] = [
-                [6.5, 11.5], [2.5, 2.5], [11.5, 7.5], [2.5, 6.5],
-                [2.5, 11.5], [11.5, 2.5], [11.5, 11.5], [7.5, 2.5],
+                [6.5, 11.5],
+                [2.5, 2.5],
+                [11.5, 7.5],
+                [2.5, 6.5],
+                [2.5, 11.5],
+                [11.5, 2.5],
+                [11.5, 11.5],
+                [7.5, 2.5],
             ];
             let uv = [7.0, 14.0, 9.0, 16.0];
             for [px, pz] in POS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 2.0, 2.0, pz + 2.0],
-                    None, uv, uv, side_layer, frame_count, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 2.0, 2.0, pz + 2.0],
+                    None,
+                    uv,
+                    uv,
+                    side_layer,
+                    frame_count,
+                    white,
                 );
             }
             true
@@ -1665,22 +2352,60 @@ pub fn mesh_3d_crop(
 
         // --- Beetroots ---
         Voxel::CropBeetrootsStage0 | Voxel::CropBeetrootsStage1 | Voxel::CropBeetrootsStage2 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
         Voxel::CropBeetrootsStage3 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 1.0, 15.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                1.0,
+                15.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             let base = tex_layer(Voxel::CropBeetrootsBase);
             const POS: [[f32; 2]; 8] = [
-                [6.5, 10.5], [2.5, 2.0], [10.5, 6.5], [2.5, 6.5],
-                [2.0, 10.5], [11.0, 2.5], [10.5, 11.0], [6.5, 2.5],
+                [6.5, 10.5],
+                [2.5, 2.0],
+                [10.5, 6.5],
+                [2.5, 6.5],
+                [2.0, 10.5],
+                [11.0, 2.5],
+                [10.5, 11.0],
+                [6.5, 2.5],
             ];
             for [px, pz] in POS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 3.0, 2.0, pz + 3.0],
-                    None, [3.0, 14.0, 6.0, 16.0], [2.0, 10.0, 5.0, 13.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 3.0, 2.0, pz + 3.0],
+                    None,
+                    [3.0, 14.0, 6.0, 16.0],
+                    [2.0, 10.0, 5.0, 13.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1688,23 +2413,61 @@ pub fn mesh_3d_crop(
 
         // --- Potatoes ---
         Voxel::CropPotatoesStage0 | Voxel::CropPotatoesStage1 | Voxel::CropPotatoesStage2 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
         Voxel::CropPotatoesStage3 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 1.0, 14.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                1.0,
+                14.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             let uv_full = [0.0, 0.0, 16.0, 16.0];
             push_crop_plane(
-                buffers, fx, fy, fz,
-                [8.0, 0.0, 0.0], [8.0, 13.0, 16.0],
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 0.0, 0.0],
+                [8.0, 13.0, 16.0],
                 Some((-45.0, 1, [8.0, 6.5, 8.0])),
-                uv_full, side_layer, frame_count, side_tint,
+                uv_full,
+                side_layer,
+                frame_count,
+                side_tint,
             );
             push_crop_plane(
-                buffers, fx, fy, fz,
-                [8.0, 0.0, 0.0], [8.0, 13.0, 16.0],
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 0.0, 0.0],
+                [8.0, 13.0, 16.0],
                 Some((45.0, 1, [8.0, 6.5, 8.0])),
-                uv_full, side_layer, frame_count, side_tint,
+                uv_full,
+                side_layer,
+                frame_count,
+                side_tint,
             );
             let base = tex_layer(Voxel::CropPotatoesBase);
             const MOUNDS: [[[f32; 3]; 2]; 4] = [
@@ -1715,9 +2478,18 @@ pub fn mesh_3d_crop(
             ];
             for [f, t] in MOUNDS {
                 push_crop_box(
-                    buffers, fx, fy, fz, f, t, None,
-                    [2.0, 14.0, 7.0, 16.0], [2.0, 9.0, 7.0, 13.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    f,
+                    t,
+                    None,
+                    [2.0, 14.0, 7.0, 16.0],
+                    [2.0, 9.0, 7.0, 13.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1725,29 +2497,85 @@ pub fn mesh_3d_crop(
 
         // --- Wheat ---
         Voxel::CropWheatStage0 | Voxel::CropWheatStage1 | Voxel::CropWheatStage2 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
         Voxel::CropWheatStage3 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 19.0, -2.0, 18.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                19.0,
+                -2.0,
+                18.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
 
         // --- Onions ---
         Voxel::CropOnionsStage0 | Voxel::CropOnionsStage1 | Voxel::CropOnionsStage2 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
         Voxel::CropOnionsStage3 => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.5, 15.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.5,
+                15.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             let base = tex_layer(Voxel::CropOnionBase);
             const BULBS: [[f32; 2]; 4] = [[9.5, 2.5], [2.5, 2.5], [2.5, 9.5], [9.5, 9.5]];
             for [px, pz] in BULBS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 4.0, 2.0, pz + 4.0],
-                    None, [10.0, 9.0, 14.0, 11.0], [5.0, 7.0, 9.0, 11.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 4.0, 2.0, pz + 4.0],
+                    None,
+                    [10.0, 9.0, 14.0, 11.0],
+                    [5.0, 7.0, 9.0, 11.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1756,45 +2584,323 @@ pub fn mesh_3d_crop(
         // --- Cabbages (3-stage + sprout) ---
         Voxel::CropCabbagesStage0 => {
             let leafs = tex_layer(Voxel::CropCabbageBaseLeafs);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 0.0, 6.5], [8.0, 3.5, 9.5], Some((45.0, 1, [8.0, 1.5, 8.0])), [13.0, 12.0, 15.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [6.5, 0.0, 8.0], [9.5, 3.5, 8.0], Some((45.0, 1, [8.0, 1.5, 8.0])), [13.0, 12.0, 15.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.5, 0.5, 6.0], [10.5, 0.5, 9.0], Some((22.5, 2, [7.5, 0.5, 7.5])), [13.0, 13.0, 16.0, 16.0], leafs, 1.0, white);
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 0.0, 6.5],
+                [8.0, 3.5, 9.5],
+                Some((45.0, 1, [8.0, 1.5, 8.0])),
+                [13.0, 12.0, 15.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.5, 0.0, 8.0],
+                [9.5, 3.5, 8.0],
+                Some((45.0, 1, [8.0, 1.5, 8.0])),
+                [13.0, 12.0, 15.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.5, 0.5, 6.0],
+                [10.5, 0.5, 9.0],
+                Some((22.5, 2, [7.5, 0.5, 7.5])),
+                [13.0, 13.0, 16.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
             true
         }
         Voxel::CropCabbagesStage1 => {
             let leafs = tex_layer(Voxel::CropCabbageBaseLeafs);
-            push_crop_plane(buffers, fx, fy, fz, [8.0, 0.0, 6.0], [8.0, 4.0, 10.0], Some((45.0, 1, [8.0, 2.0, 8.0])), [13.0, 12.0, 15.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [6.0, 0.0, 8.0], [10.0, 4.0, 8.0], Some((45.0, 1, [8.0, 2.0, 8.0])), [13.0, 12.0, 15.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [5.0, 0.6, 8.5], [11.0, 0.6, 12.5], Some((-22.5, 0, [8.0, 0.6, 8.5])), [0.0, 7.0, 10.0, 10.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [5.0, 0.6, 3.5], [11.0, 0.6, 7.5], Some((22.5, 0, [8.0, 0.6, 7.5])), [0.0, 13.0, 10.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [8.5, 0.6, 5.0], [12.5, 0.6, 11.0], Some((22.5, 2, [8.5, 0.6, 8.0])), [0.0, 10.0, 10.0, 13.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [3.5, 0.6, 5.0], [7.5, 0.6, 11.0], Some((-22.5, 2, [7.5, 0.6, 8.0])), [0.0, 4.0, 10.0, 7.0], leafs, 1.0, white);
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 0.0, 6.0],
+                [8.0, 4.0, 10.0],
+                Some((45.0, 1, [8.0, 2.0, 8.0])),
+                [13.0, 12.0, 15.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.0, 0.0, 8.0],
+                [10.0, 4.0, 8.0],
+                Some((45.0, 1, [8.0, 2.0, 8.0])),
+                [13.0, 12.0, 15.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 0.6, 8.5],
+                [11.0, 0.6, 12.5],
+                Some((-22.5, 0, [8.0, 0.6, 8.5])),
+                [0.0, 7.0, 10.0, 10.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 0.6, 3.5],
+                [11.0, 0.6, 7.5],
+                Some((22.5, 0, [8.0, 0.6, 7.5])),
+                [0.0, 13.0, 10.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.5, 0.6, 5.0],
+                [12.5, 0.6, 11.0],
+                Some((22.5, 2, [8.5, 0.6, 8.0])),
+                [0.0, 10.0, 10.0, 13.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.5, 0.6, 5.0],
+                [7.5, 0.6, 11.0],
+                Some((-22.5, 2, [7.5, 0.6, 8.0])),
+                [0.0, 4.0, 10.0, 7.0],
+                leafs,
+                1.0,
+                white,
+            );
             true
         }
         Voxel::CropCabbagesStage2 => {
             let leafs = tex_layer(Voxel::CropCabbageBaseLeafs);
             let head = tex_layer(Voxel::CropCabbage);
-            push_crop_box(buffers, fx, fy, fz, [6.0, 0.0, 6.0], [10.0, 4.0, 10.0], None, [1.0, 4.0, 5.0, 8.0], [7.0, 11.0, 11.0, 15.0], head, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [3.0, 0.6, 9.5], [13.0, 0.6, 12.5], Some((-22.5, 0, [8.0, 0.6, 9.5])), [0.0, 7.0, 10.0, 10.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [3.0, 0.6, 3.5], [13.0, 0.6, 6.5], Some((22.5, 0, [8.0, 0.6, 6.5])), [0.0, 13.0, 10.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [9.5, 0.6, 3.0], [12.5, 0.6, 13.0], Some((22.5, 2, [9.5, 0.6, 8.0])), [0.0, 10.0, 10.0, 13.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [3.5, 0.6, 3.0], [6.5, 0.6, 13.0], Some((-22.5, 2, [6.5, 0.6, 8.0])), [0.0, 4.0, 10.0, 7.0], leafs, 1.0, white);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [6.0, 0.0, 6.0],
+                [10.0, 4.0, 10.0],
+                None,
+                [1.0, 4.0, 5.0, 8.0],
+                [7.0, 11.0, 11.0, 15.0],
+                head,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.0, 0.6, 9.5],
+                [13.0, 0.6, 12.5],
+                Some((-22.5, 0, [8.0, 0.6, 9.5])),
+                [0.0, 7.0, 10.0, 10.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.0, 0.6, 3.5],
+                [13.0, 0.6, 6.5],
+                Some((22.5, 0, [8.0, 0.6, 6.5])),
+                [0.0, 13.0, 10.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [9.5, 0.6, 3.0],
+                [12.5, 0.6, 13.0],
+                Some((22.5, 2, [9.5, 0.6, 8.0])),
+                [0.0, 10.0, 10.0, 13.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.5, 0.6, 3.0],
+                [6.5, 0.6, 13.0],
+                Some((-22.5, 2, [6.5, 0.6, 8.0])),
+                [0.0, 4.0, 10.0, 7.0],
+                leafs,
+                1.0,
+                white,
+            );
             true
         }
         Voxel::CropCabbagesStage3 => {
             let leafs = tex_layer(Voxel::CropCabbageBaseLeafs);
             let head = tex_layer(Voxel::CropCabbageBase);
-            push_crop_box(buffers, fx, fy, fz, [4.0, 0.0, 4.0], [12.0, 7.0, 12.0], None, [0.0, 9.0, 8.0, 16.0], [0.0, 1.0, 8.0, 9.0], head, 1.0, white);
+            push_crop_box(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [4.0, 0.0, 4.0],
+                [12.0, 7.0, 12.0],
+                None,
+                [0.0, 9.0, 8.0, 16.0],
+                [0.0, 1.0, 8.0, 9.0],
+                head,
+                1.0,
+                white,
+            );
             // Outer tilted rosette ring
-            push_crop_plane(buffers, fx, fy, fz, [3.0, 0.5, 11.5], [13.0, 0.5, 14.5], Some((-22.5, 0, [8.0, 0.5, 11.5])), [0.0, 7.0, 10.0, 10.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [3.0, 0.5, 1.5], [13.0, 0.5, 4.5], Some((22.5, 0, [8.0, 0.5, 4.5])), [0.0, 13.0, 10.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [11.5, 0.5, 3.0], [14.5, 0.5, 13.0], Some((22.5, 2, [11.5, 0.5, 8.0])), [0.0, 10.0, 10.0, 13.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [1.5, 0.5, 3.0], [4.5, 0.5, 13.0], Some((-22.5, 2, [4.5, 0.5, 8.0])), [0.0, 4.0, 10.0, 7.0], leafs, 1.0, white);
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.0, 0.5, 11.5],
+                [13.0, 0.5, 14.5],
+                Some((-22.5, 0, [8.0, 0.5, 11.5])),
+                [0.0, 7.0, 10.0, 10.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [3.0, 0.5, 1.5],
+                [13.0, 0.5, 4.5],
+                Some((22.5, 0, [8.0, 0.5, 4.5])),
+                [0.0, 13.0, 10.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [11.5, 0.5, 3.0],
+                [14.5, 0.5, 13.0],
+                Some((22.5, 2, [11.5, 0.5, 8.0])),
+                [0.0, 10.0, 10.0, 13.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [1.5, 0.5, 3.0],
+                [4.5, 0.5, 13.0],
+                Some((-22.5, 2, [4.5, 0.5, 8.0])),
+                [0.0, 4.0, 10.0, 7.0],
+                leafs,
+                1.0,
+                white,
+            );
             // Inner cupping leaves
-            push_crop_plane(buffers, fx, fy, fz, [5.0, 0.5, 11.6], [11.0, 3.5, 11.6], Some((22.5, 0, [8.0, 0.5, 11.6])), [13.0, 10.0, 16.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [5.0, 0.5, 4.4], [11.0, 3.5, 4.4], Some((-22.5, 0, [8.0, 0.5, 4.4])), [13.0, 10.0, 16.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [11.6, 0.5, 5.0], [11.6, 3.5, 11.0], Some((-22.5, 2, [11.6, 0.5, 8.0])), [10.0, 10.0, 13.0, 16.0], leafs, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [4.4, 0.5, 5.0], [4.4, 3.5, 11.0], Some((22.5, 2, [4.4, 0.5, 8.0])), [10.0, 10.0, 13.0, 16.0], leafs, 1.0, white);
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 0.5, 11.6],
+                [11.0, 3.5, 11.6],
+                Some((22.5, 0, [8.0, 0.5, 11.6])),
+                [13.0, 10.0, 16.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 0.5, 4.4],
+                [11.0, 3.5, 4.4],
+                Some((-22.5, 0, [8.0, 0.5, 4.4])),
+                [13.0, 10.0, 16.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [11.6, 0.5, 5.0],
+                [11.6, 3.5, 11.0],
+                Some((-22.5, 2, [11.6, 0.5, 8.0])),
+                [10.0, 10.0, 13.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [4.4, 0.5, 5.0],
+                [4.4, 3.5, 11.0],
+                Some((22.5, 2, [4.4, 0.5, 8.0])),
+                [10.0, 10.0, 13.0, 16.0],
+                leafs,
+                1.0,
+                white,
+            );
             true
         }
 
@@ -1808,7 +2914,15 @@ pub fn mesh_3d_crop(
         | Voxel::CropBuddingTomatoesStage3 => {
             mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count, side_tint);
             if let Some(leaf) = textures.watermelon_stem_bottom {
-                push_stem_bottom_leaves(buffers, fx, fy, fz, leaf.start_layer, leaf.frame_count.max(1) as f32, side_tint);
+                push_stem_bottom_leaves(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    leaf.start_layer,
+                    leaf.frame_count.max(1) as f32,
+                    side_tint,
+                );
             }
             true
         }
@@ -1817,14 +2931,30 @@ pub fn mesh_3d_crop(
         Voxel::CropTomatoesStage0 => {
             mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count, side_tint);
             if let Some(leaf) = textures.watermelon_stem_bottom {
-                push_stem_bottom_leaves(buffers, fx, fy, fz, leaf.start_layer, leaf.frame_count.max(1) as f32, side_tint);
+                push_stem_bottom_leaves(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    leaf.start_layer,
+                    leaf.frame_count.max(1) as f32,
+                    side_tint,
+                );
             }
             true
         }
         Voxel::CropTomatoesStage1 | Voxel::CropTomatoesStage2 | Voxel::CropTomatoesStage3 => {
             mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count, side_tint);
             if let Some(leaf) = textures.watermelon_stem_bottom {
-                push_stem_bottom_leaves(buffers, fx, fy, fz, leaf.start_layer, leaf.frame_count.max(1) as f32, side_tint);
+                push_stem_bottom_leaves(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    leaf.start_layer,
+                    leaf.frame_count.max(1) as f32,
+                    side_tint,
+                );
             }
             let tomato = tex_layer(Voxel::CropTomatoBase);
             let count = match voxel {
@@ -1833,16 +2963,37 @@ pub fn mesh_3d_crop(
                 _ => 4,
             };
             const TOMATOES: [([f32; 3], [f32; 3], (f32, u8, [f32; 3])); 4] = [
-                ([6.25, 8.8, 8.5], [9.25, 11.8, 11.5], (22.5, 0, [7.75, 10.3, 10.0])),
+                (
+                    [6.25, 8.8, 8.5],
+                    [9.25, 11.8, 11.5],
+                    (22.5, 0, [7.75, 10.3, 10.0]),
+                ),
                 ([3.5, 4.3, 3.0], [6.5, 7.3, 6.0], (22.5, 2, [5.0, 5.8, 4.5])),
-                ([9.5, 7.9, 2.6], [12.5, 10.9, 5.6], (-22.5, 0, [11.0, 9.4, 4.1])),
-                ([11.0, 5.8, 9.5], [14.0, 8.8, 12.5], (-22.5, 2, [12.5, 7.3, 11.0])),
+                (
+                    [9.5, 7.9, 2.6],
+                    [12.5, 10.9, 5.6],
+                    (-22.5, 0, [11.0, 9.4, 4.1]),
+                ),
+                (
+                    [11.0, 5.8, 9.5],
+                    [14.0, 8.8, 12.5],
+                    (-22.5, 2, [12.5, 7.3, 11.0]),
+                ),
             ];
             for (f, t, rot) in TOMATOES.into_iter().take(count) {
                 push_crop_box(
-                    buffers, fx, fy, fz, f, t, Some(rot),
-                    [13.0, 0.0, 16.0, 3.0], [13.0, 3.0, 16.0, 6.0],
-                    tomato, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    f,
+                    t,
+                    Some(rot),
+                    [13.0, 0.0, 16.0, 3.0],
+                    [13.0, 3.0, 16.0, 6.0],
+                    tomato,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1861,7 +3012,15 @@ pub fn mesh_3d_crop(
                 textures.pumpkin_stem_bottom
             };
             if let Some(info) = leaf {
-                push_stem_bottom_leaves(buffers, fx, fy, fz, info.start_layer, info.frame_count.max(1) as f32, side_tint);
+                push_stem_bottom_leaves(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    info.start_layer,
+                    info.frame_count.max(1) as f32,
+                    side_tint,
+                );
             }
             true
         }
@@ -1874,14 +3033,30 @@ pub fn mesh_3d_crop(
                 (textures.pumpkin_stem_bottom, textures.pumpkin_growing)
             };
             if let Some(info) = leaf {
-                push_stem_bottom_leaves(buffers, fx, fy, fz, info.start_layer, info.frame_count.max(1) as f32, side_tint);
+                push_stem_bottom_leaves(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    info.start_layer,
+                    info.frame_count.max(1) as f32,
+                    side_tint,
+                );
             }
             if let Some(info) = fruit {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [5.0, 0.0, 0.5], [11.0, 6.0, 6.5],
-                    None, [1.0, 10.0, 7.0, 16.0], [1.0, 1.0, 7.0, 7.0],
-                    info.start_layer, info.frame_count.max(1) as f32, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [5.0, 0.0, 0.5],
+                    [11.0, 6.0, 6.5],
+                    None,
+                    [1.0, 10.0, 7.0, 16.0],
+                    [1.0, 1.0, 7.0, 7.0],
+                    info.start_layer,
+                    info.frame_count.max(1) as f32,
+                    white,
                 );
             }
             true
@@ -1899,7 +3074,19 @@ pub fn mesh_3d_crop(
         | Voxel::CropRiceSupporting
         | Voxel::WildRiceBody
         | Voxel::WildRiceTip => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 16.0, 0.0, 16.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                16.0,
+                0.0,
+                16.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count, side_tint);
             true
         }
@@ -1910,15 +3097,71 @@ pub fn mesh_3d_crop(
             let head = tex_layer(Voxel::WildCabbageBase);
             let leaf = tex_layer(Voxel::WildCabbageLeaf);
             push_crop_box(
-                buffers, fx, fy, fz,
-                [5.0, 0.0, 5.0], [11.0, 4.0, 11.0],
-                None, [1.0, 14.0, 8.0, 16.0], [1.0, 6.0, 8.0, 13.0],
-                head, 1.0, white,
+                buffers,
+                fx,
+                fy,
+                fz,
+                [5.0, 0.0, 5.0],
+                [11.0, 4.0, 11.0],
+                None,
+                [1.0, 14.0, 8.0, 16.0],
+                [1.0, 6.0, 8.0, 13.0],
+                head,
+                1.0,
+                white,
             );
-            push_crop_plane(buffers, fx, fy, fz, [2.0, 1.0, 0.5], [14.0, 1.0, 8.5], Some((22.5, 0, [8.0, 1.0, 8.0])), [0.0, 4.0, 16.0, 12.0], leaf, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [2.0, 1.0, 7.5], [14.0, 1.0, 15.5], Some((-22.5, 0, [8.0, 1.0, 8.0])), [0.0, 4.0, 16.0, 12.0], leaf, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [7.5, 1.0, 2.0], [15.5, 1.0, 14.0], Some((22.5, 2, [8.0, 1.0, 8.0])), [4.0, 0.0, 12.0, 16.0], leaf, 1.0, white);
-            push_crop_plane(buffers, fx, fy, fz, [0.5, 1.0, 2.0], [8.5, 1.0, 14.0], Some((-22.5, 2, [8.0, 1.0, 8.0])), [4.0, 0.0, 12.0, 16.0], leaf, 1.0, white);
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [2.0, 1.0, 0.5],
+                [14.0, 1.0, 8.5],
+                Some((22.5, 0, [8.0, 1.0, 8.0])),
+                [0.0, 4.0, 16.0, 12.0],
+                leaf,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [2.0, 1.0, 7.5],
+                [14.0, 1.0, 15.5],
+                Some((-22.5, 0, [8.0, 1.0, 8.0])),
+                [0.0, 4.0, 16.0, 12.0],
+                leaf,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.5, 1.0, 2.0],
+                [15.5, 1.0, 14.0],
+                Some((22.5, 2, [8.0, 1.0, 8.0])),
+                [4.0, 0.0, 12.0, 16.0],
+                leaf,
+                1.0,
+                white,
+            );
+            push_crop_plane(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [0.5, 1.0, 2.0],
+                [8.5, 1.0, 14.0],
+                Some((-22.5, 2, [8.0, 1.0, 8.0])),
+                [4.0, 0.0, 12.0, 16.0],
+                leaf,
+                1.0,
+                white,
+            );
             true
         }
         Voxel::WildPotatoes => {
@@ -1927,10 +3170,18 @@ pub fn mesh_3d_crop(
             const POS: [[f32; 2]; 3] = [[6.0, 5.5], [2.5, 10.0], [10.0, 2.5]];
             for [px, pz] in POS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 4.0, 2.0, pz + 4.0],
-                    None, [9.0, 14.0, 13.0, 16.0], [10.0, 8.0, 14.0, 13.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 4.0, 2.0, pz + 4.0],
+                    None,
+                    [9.0, 14.0, 13.0, 16.0],
+                    [10.0, 8.0, 14.0, 13.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1941,10 +3192,18 @@ pub fn mesh_3d_crop(
             const POS: [[f32; 2]; 3] = [[6.0, 6.0], [2.5, 10.0], [10.0, 3.0]];
             for [px, pz] in POS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 3.5, 2.0, pz + 3.5],
-                    None, [10.0, 10.0, 14.0, 12.0], [5.0, 12.0, 9.0, 16.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 3.5, 2.0, pz + 3.5],
+                    None,
+                    [10.0, 10.0, 14.0, 12.0],
+                    [5.0, 12.0, 9.0, 16.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1955,10 +3214,18 @@ pub fn mesh_3d_crop(
             const POS: [[f32; 2]; 3] = [[6.5, 6.5], [3.0, 10.5], [10.0, 3.0]];
             for [px, pz] in POS {
                 push_crop_box(
-                    buffers, fx, fy, fz,
-                    [px, 0.0, pz], [px + 3.0, 2.0, pz + 3.0],
-                    None, [5.0, 14.0, 8.0, 16.0], [2.0, 10.0, 5.0, 13.0],
-                    base, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    [px, 0.0, pz],
+                    [px + 3.0, 2.0, pz + 3.0],
+                    None,
+                    [5.0, 14.0, 8.0, 16.0],
+                    [2.0, 10.0, 5.0, 13.0],
+                    base,
+                    1.0,
+                    white,
                 );
             }
             true
@@ -1966,16 +3233,31 @@ pub fn mesh_3d_crop(
         Voxel::WildCarrots => {
             mesh_cross_billboard(buffers, fx, fy, fz, side_layer, frame_count, side_tint);
             push_crop_box(
-                buffers, fx, fy, fz,
-                [7.0, 0.0, 7.0], [9.0, 2.0, 9.0],
-                None, [7.0, 14.0, 9.0, 16.0], [7.0, 14.0, 9.0, 16.0],
-                side_layer, frame_count, white,
+                buffers,
+                fx,
+                fy,
+                fz,
+                [7.0, 0.0, 7.0],
+                [9.0, 2.0, 9.0],
+                None,
+                [7.0, 14.0, 9.0, 16.0],
+                [7.0, 14.0, 9.0, 16.0],
+                side_layer,
+                frame_count,
+                white,
             );
             push_crop_plane(
-                buffers, fx, fy, fz,
-                [8.0, 0.0, 0.0], [8.0, 16.0, 16.0],
-                None, [0.0, 0.0, 16.0, 16.0],
-                side_layer, frame_count, side_tint,
+                buffers,
+                fx,
+                fy,
+                fz,
+                [8.0, 0.0, 0.0],
+                [8.0, 16.0, 16.0],
+                None,
+                [0.0, 0.0, 16.0, 16.0],
+                side_layer,
+                frame_count,
+                side_tint,
             );
             true
         }
@@ -1984,20 +3266,49 @@ pub fn mesh_3d_crop(
             let tomato = tex_layer(Voxel::CropTomatoBase);
             const TOMATOES: [([f32; 3], [f32; 3], (f32, u8, [f32; 3])); 3] = [
                 ([4.0, 5.0, 3.5], [7.0, 8.0, 6.5], (22.5, 2, [5.5, 6.5, 5.0])),
-                ([9.5, 7.0, 4.0], [12.5, 10.0, 7.0], (-22.5, 0, [11.0, 8.5, 5.5])),
-                ([7.0, 4.5, 10.0], [10.0, 7.5, 13.0], (22.5, 0, [8.5, 6.0, 11.5])),
+                (
+                    [9.5, 7.0, 4.0],
+                    [12.5, 10.0, 7.0],
+                    (-22.5, 0, [11.0, 8.5, 5.5]),
+                ),
+                (
+                    [7.0, 4.5, 10.0],
+                    [10.0, 7.5, 13.0],
+                    (22.5, 0, [8.5, 6.0, 11.5]),
+                ),
             ];
             for (f, t, rot) in TOMATOES {
                 push_crop_box(
-                    buffers, fx, fy, fz, f, t, Some(rot),
-                    [13.0, 0.0, 16.0, 3.0], [13.0, 3.0, 16.0, 6.0],
-                    tomato, 1.0, white,
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    f,
+                    t,
+                    Some(rot),
+                    [13.0, 0.0, 16.0, 3.0],
+                    [13.0, 3.0, 16.0, 6.0],
+                    tomato,
+                    1.0,
+                    white,
                 );
             }
             true
         }
         Voxel::WildWheat => {
-            push_crop_hash_grid(buffers, fx, fy, fz, 0.0, 17.0, -1.0, 17.0, side_layer, frame_count, side_tint);
+            push_crop_hash_grid(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0.0,
+                17.0,
+                -1.0,
+                17.0,
+                side_layer,
+                frame_count,
+                side_tint,
+            );
             true
         }
 

@@ -121,10 +121,9 @@ fn for_each_voxel_box<F: FnMut(Vec3, Vec3)>(world: &VoxelWorld, voxel: IVec3, mu
         && let Some(v) = world.get_voxel(voxel)
         && v.is_speleothem()
     {
-        let (dir, piece) = crate::meshing::shapes::fixtures::determine_speleothem_part(world, voxel, v);
-        for (b_min, b_max) in
-            crate::meshing::shapes::fixtures::speleothem_local_boxes(dir, piece)
-        {
+        let (dir, piece) =
+            crate::meshing::shapes::fixtures::determine_speleothem_part(world, voxel, v);
+        for (b_min, b_max) in crate::meshing::shapes::fixtures::speleothem_local_boxes(dir, piece) {
             f(
                 v_pos + Vec3::from_array(b_min) * VOXEL_SIZE,
                 v_pos + Vec3::from_array(b_max) * VOXEL_SIZE,

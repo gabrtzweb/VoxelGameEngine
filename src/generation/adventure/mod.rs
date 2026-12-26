@@ -457,12 +457,12 @@ impl AdventureWorldMap {
         }
 
         let coast_ramp = smoothstep(0.0, 6.0, sdf);
-        let hill_macro =
-            fractal_noise_2d(wx as f32, wz as f32, 0.0045, 3, 0.5, seed ^ 0x44AA_55BB);
-        let hill_detail =
-            fractal_noise_2d(wx as f32, wz as f32, 0.018, 2, 0.5, seed ^ 0x99CC_11DD);
-        let mut raw_height =
-            sea_f + 0.6 + coast_ramp * (elev_bias + ridge_boost) + coast_ramp * (hill_macro * 9.5 + hill_detail * 2.5) * roughness;
+        let hill_macro = fractal_noise_2d(wx as f32, wz as f32, 0.0045, 3, 0.5, seed ^ 0x44AA_55BB);
+        let hill_detail = fractal_noise_2d(wx as f32, wz as f32, 0.018, 2, 0.5, seed ^ 0x99CC_11DD);
+        let mut raw_height = sea_f
+            + 0.6
+            + coast_ramp * (elev_bias + ridge_boost)
+            + coast_ramp * (hill_macro * 9.5 + hill_detail * 2.5) * roughness;
 
         // Subtle micro-biome sculpting matching Laboratory feel
         if biome == BiomeType::GeothermalBasin {
@@ -558,12 +558,7 @@ impl AdventureWorldMap {
         self.evaluate(wx, wz, 1337).biome
     }
 
-    pub fn sample_water_kind(
-        &self,
-        wx: i32,
-        wz: i32,
-        seed: u32,
-    ) -> Option<(i32, bool, bool)> {
+    pub fn sample_water_kind(&self, wx: i32, wz: i32, seed: u32) -> Option<(i32, bool, bool)> {
         let eval = self.evaluate(wx, wz, seed);
         if eval.is_water {
             Some((self.sea_level, eval.is_river, eval.is_lake))
@@ -628,7 +623,10 @@ mod tests {
         let (sx, sz) = map.spawn_world_xz();
         let (h, _, is_water, _) = map.sample_column_data(sx, sz, 1337);
         assert!(!is_water, "Adventure spawn ({sx}, {sz}) must be dry land");
-        assert!(h >= map.sea_level as f32, "Spawn height {h} must be >= sea level");
+        assert!(
+            h >= map.sea_level as f32,
+            "Spawn height {h} must be >= sea level"
+        );
     }
 
     #[test]
@@ -649,6 +647,10 @@ mod tests {
         assert!(continents.contains(&ContinentId::Central));
         assert!(continents.contains(&ContinentId::Eastern));
         assert!(continents.contains(&ContinentId::Ocean));
-        assert!(biomes.len() >= 18, "Expected rich biome variety, got {}", biomes.len());
+        assert!(
+            biomes.len() >= 18,
+            "Expected rich biome variety, got {}",
+            biomes.len()
+        );
     }
 }

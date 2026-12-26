@@ -506,12 +506,7 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
     if id.starts_with("equip_") {
         return Some((JournalTab::Items, "journal.items_cat.accessories"));
     }
-    if id.starts_with("craft_")
-        || matches!(
-            voxel,
-            Voxel::CraftPlantString | Voxel::CraftBoneMeal
-        )
-    {
+    if id.starts_with("craft_") || matches!(voxel, Voxel::CraftPlantString | Voxel::CraftBoneMeal) {
         return Some((JournalTab::Items, "journal.items_cat.crafting"));
     }
     if id.starts_with("drop_") || matches!(voxel, Voxel::DropPlantFiber | Voxel::DropStick) {
@@ -783,7 +778,10 @@ mod tests {
         assert!(oak_log.contains("Best Tool: Axe"), "got: {oak_log}");
 
         let oak_leaves = tooltips::format_journal_voxel_tooltip(Voxel::OakLeaves, true, None);
-        assert!(oak_leaves.contains("Best Tool: Shears"), "got: {oak_leaves}");
+        assert!(
+            oak_leaves.contains("Best Tool: Shears"),
+            "got: {oak_leaves}"
+        );
 
         let coco = tooltips::format_journal_voxel_tooltip(Voxel::FoodCoconutOpen, true, None);
         assert!(coco.contains("Hunger"), "got: {coco}");
@@ -796,20 +794,29 @@ mod tests {
 
         // Biomes, Native Peoples, Wildlife/Hostile
         let biome = tooltips::format_journal_biome_tooltip(BiomeType::VerdantWoods, true, None);
-        assert!(biome.contains("Surface:") && biome.contains("Stone:"), "got: {biome}");
+        assert!(
+            biome.contains("Surface:") && biome.contains("Stone:"),
+            "got: {biome}"
+        );
 
         let npc = tooltips::format_journal_subrace_tooltip(
             crate::player::CharacterSubrace::Nordling,
             true,
             None,
         );
-        assert!(npc.contains("Health:") && npc.contains("Stamina:"), "got: {npc}");
+        assert!(
+            npc.contains("Health:") && npc.contains("Stamina:"),
+            "got: {npc}"
+        );
 
         let wolf = tooltips::format_journal_mob_tooltip(
             crate::entities::MobKind::Animal(crate::entities::AnimalKind::Wolf),
             true,
             None,
         );
-        assert!(wolf.contains("Health:") && wolf.contains("Attack:"), "got: {wolf}");
+        assert!(
+            wolf.contains("Health:") && wolf.contains("Attack:"),
+            "got: {wolf}"
+        );
     }
 }

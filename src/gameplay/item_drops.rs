@@ -392,9 +392,10 @@ pub fn create_voxel_item_mesh(
     for (face_dir, quad_positions, normal, face_uvs) in &ITEM_CUBE_FACES {
         let base_index = positions.len() as u32;
 
-        let (layer, frames) = chunk_material
-            .texture_registry
-            .get_face_texture_info(voxel, IVec3::ZERO, *face_dir);
+        let (layer, frames) =
+            chunk_material
+                .texture_registry
+                .get_face_texture_info(voxel, IVec3::ZERO, *face_dir);
         let frame_count = if voxel.is_light() {
             -(frames.max(1) as f32)
         } else {
@@ -750,11 +751,8 @@ fn update_item_drops(
                 if remaining > 0
                     && let Some(ref mut inv) = player_inv
                 {
-                    remaining = inv.add_item_stack_with_durability(
-                        drop.voxel,
-                        remaining,
-                        drop.durability,
-                    );
+                    remaining =
+                        inv.add_item_stack_with_durability(drop.voxel, remaining, drop.durability);
                 }
 
                 if remaining == 0 {

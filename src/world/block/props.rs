@@ -186,7 +186,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !matches!(
             v,
             Voxel::DecoBook
-            | Voxel::DecoBookOpen
+                | Voxel::DecoBookOpen
                 | Voxel::DecoExplosive
                 | Voxel::CobwebArch
                 | Voxel::CobwebFloor
@@ -611,8 +611,12 @@ impl Voxel {
         match self {
             // Leather Armor — light defense, strong cold insulation & stamina mobility
             Self::EquipLeatherHelmet => EquipmentStats::new(1, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-            Self::EquipLeatherChestplate => EquipmentStats::new(2, 0.10, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
-            Self::EquipLeatherLeggings => EquipmentStats::new(2, 0.07, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
+            Self::EquipLeatherChestplate => {
+                EquipmentStats::new(2, 0.10, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0)
+            }
+            Self::EquipLeatherLeggings => {
+                EquipmentStats::new(2, 0.07, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0)
+            }
             Self::EquipLeatherBoots => EquipmentStats::new(1, 0.04, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
             Self::EquipLeatherGloves => EquipmentStats::new(1, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
             // Copper Armor — entry metal set (total 12 defense)
@@ -629,7 +633,9 @@ impl Voxel {
             Self::EquipIronGloves => EquipmentStats::def(2),
             // Silver Armor — balanced high defense + arcane mana affinity (total 17 def, +35 mana, +1.5/s regen)
             Self::EquipSilverHelmet => EquipmentStats::new(3, 0.0, 0.0, 0.0, 0.0, 8.0, 0.3, 0.0),
-            Self::EquipSilverChestplate => EquipmentStats::new(5, 0.0, 0.0, 0.0, 0.0, 12.0, 0.5, 0.0),
+            Self::EquipSilverChestplate => {
+                EquipmentStats::new(5, 0.0, 0.0, 0.0, 0.0, 12.0, 0.5, 0.0)
+            }
             Self::EquipSilverLeggings => EquipmentStats::new(4, 0.0, 0.0, 0.0, 0.0, 7.0, 0.3, 0.0),
             Self::EquipSilverBoots => EquipmentStats::new(3, 0.0, 0.0, 0.0, 0.0, 4.0, 0.2, 0.0),
             Self::EquipSilverGloves => EquipmentStats::new(2, 0.0, 0.0, 0.0, 0.0, 4.0, 0.2, 0.0),
@@ -642,7 +648,9 @@ impl Voxel {
             | Self::EquipCloakWovenPink
             | Self::EquipCloakWovenPurple
             | Self::EquipCloakWovenRed
-            | Self::EquipCloakWovenYellow => EquipmentStats::new(1, 0.10, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0),
+            | Self::EquipCloakWovenYellow => {
+                EquipmentStats::new(1, 0.10, 0.06, 0.0, 0.0, 0.0, 0.0, 0.0)
+            }
             Self::EquipCloakFur => EquipmentStats::new(2, 0.32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
             Self::EquipCloakLeaf => EquipmentStats::new(1, 0.04, 0.12, 0.0, 15.0, 0.0, 0.0, 0.0),
             // Necklaces
@@ -651,13 +659,25 @@ impl Voxel {
             Self::EquipNecklaceIron => EquipmentStats::new(1, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0),
             Self::EquipNecklaceSilver => EquipmentStats::new(0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.4, 0.0),
             Self::EquipNecklaceGold => EquipmentStats::new(0, 0.0, 0.0, 8.0, 0.0, 8.0, 0.2, 0.0),
-            Self::EquipNecklaceTungsten => EquipmentStats::new(2, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0),
+            Self::EquipNecklaceTungsten => {
+                EquipmentStats::new(2, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0)
+            }
             Self::EquipNecklaceRuby => EquipmentStats::new(0, 0.0, 0.08, 12.0, 0.0, 0.0, 0.0, 1.5),
-            Self::EquipNecklaceSapphire => EquipmentStats::new(0, 0.08, 0.0, 0.0, 0.0, 20.0, 0.6, 0.0),
-            Self::EquipNecklaceEmerald => EquipmentStats::new(0, 0.0, 0.0, 10.0, 15.0, 0.0, 0.0, 0.0),
-            Self::EquipNecklaceTopaz => EquipmentStats::new(0, 0.0, 0.06, 0.0, 15.0, 10.0, 0.2, 0.0),
-            Self::EquipNecklaceJade => EquipmentStats::new(0, 0.05, 0.05, 10.0, 10.0, 0.0, 0.0, 0.0),
-            Self::EquipNecklaceDiamond => EquipmentStats::new(2, 0.0, 0.0, 15.0, 0.0, 15.0, 0.4, 1.0),
+            Self::EquipNecklaceSapphire => {
+                EquipmentStats::new(0, 0.08, 0.0, 0.0, 0.0, 20.0, 0.6, 0.0)
+            }
+            Self::EquipNecklaceEmerald => {
+                EquipmentStats::new(0, 0.0, 0.0, 10.0, 15.0, 0.0, 0.0, 0.0)
+            }
+            Self::EquipNecklaceTopaz => {
+                EquipmentStats::new(0, 0.0, 0.06, 0.0, 15.0, 10.0, 0.2, 0.0)
+            }
+            Self::EquipNecklaceJade => {
+                EquipmentStats::new(0, 0.05, 0.05, 10.0, 10.0, 0.0, 0.0, 0.0)
+            }
+            Self::EquipNecklaceDiamond => {
+                EquipmentStats::new(2, 0.0, 0.0, 15.0, 0.0, 15.0, 0.4, 1.0)
+            }
             // Rings
             Self::EquipRingCopper => EquipmentStats::new(0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5),
             Self::EquipRingZinc => EquipmentStats::new(0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0),
@@ -974,7 +994,8 @@ impl Voxel {
             || id.starts_with("liquid_frost_");
         let is_wood_like = id.starts_with("tree_") || id.starts_with("util_") || self.is_campfire();
         let is_soil_like = id.starts_with("soil_") || id.starts_with("deco_path_");
-        let is_crop_or_leaf = self.is_crop_billboard() || self.is_leaves_const() || id.starts_with("wild_");
+        let is_crop_or_leaf =
+            self.is_crop_billboard() || self.is_leaves_const() || id.starts_with("wild_");
         let is_organic = id.starts_with("organic_") || id.starts_with("nest_");
 
         match held {
@@ -996,16 +1017,8 @@ impl Voxel {
             {
                 4.8
             }
-            Some(Self::ToolCopperKnife)
-                if is_organic || self.is_shearable_vegetation() =>
-            {
-                2.8
-            }
-            Some(Self::ToolIronKnife)
-                if is_organic || self.is_shearable_vegetation() =>
-            {
-                3.8
-            }
+            Some(Self::ToolCopperKnife) if is_organic || self.is_shearable_vegetation() => 2.8,
+            Some(Self::ToolIronKnife) if is_organic || self.is_shearable_vegetation() => 3.8,
             Some(Self::ToolCopperHammer) if is_rock_like || id.starts_with("deco_") => 2.6,
             Some(Self::ToolIronHammer) if is_rock_like || id.starts_with("deco_") => 3.6,
             Some(Self::ToolCopperChisel) if is_rock_like || id.starts_with("deco_") => 2.4,
@@ -1419,7 +1432,10 @@ impl Voxel {
     }
 
     pub fn can_be_placed_on_ground(self, ground: Voxel) -> bool {
-        if matches!(self, Self::WildCactus | Self::VegeCactusBarrel | Self::VegeCactusPrickly) {
+        if matches!(
+            self,
+            Self::WildCactus | Self::VegeCactusBarrel | Self::VegeCactusPrickly
+        ) {
             return ground.is_sandy_soil() || ground == Self::WildCactus;
         }
         let is_ground_flora = self.is_flora_billboard() && !self.is_hanging_flora();

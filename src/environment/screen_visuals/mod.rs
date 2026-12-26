@@ -430,7 +430,9 @@ fn update_screen_visuals(
     fx.ripple_strength = (fx.ripple_strength - dt * 1.25).max(0.0);
     fx.recent_damage_impulse = (fx.recent_damage_impulse - dt / 0.6).max(0.0);
 
-    let is_survival = game_mode.as_ref().is_some_and(|m| **m == GameMode::Survival);
+    let is_survival = game_mode
+        .as_ref()
+        .is_some_and(|m| **m == GameMode::Survival);
     let mut spawn_queue: Vec<ParticleSpawn> = Vec::new();
     let tau = std::f32::consts::TAU;
 
@@ -634,8 +636,8 @@ fn update_screen_visuals(
         if intensity_mult > 0.0 && profile.category == FluidVisualCategory::Molten {
             internal.ember_delay -= dt;
             if internal.ember_delay <= 0.0 {
-                internal.ember_delay = (0.12 + next_rand(&mut internal.rng_state) * 0.28)
-                    / intensity_mult.max(0.25);
+                internal.ember_delay =
+                    (0.12 + next_rand(&mut internal.rng_state) * 0.28) / intensity_mult.max(0.25);
                 spawn_queue.push(ParticleSpawn {
                     kind: ScreenParticleKind::Fire,
                     uv: Vec2::new(

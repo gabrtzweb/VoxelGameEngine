@@ -20,7 +20,7 @@ pub use block_audio::BlockAudioPlugin;
 pub use entity_audio::{EntityAudioEvent, EntityAudioPlugin};
 pub use fire_audio::{FireAudioEvent, FireAudioPlugin};
 pub use footsteps::{FootstepAudioPlugin, FootstepVfxEvent};
-pub use gameplay_sfx::{GameplaySfxEvent, GameplaySfxPlugin};
+pub use gameplay_sfx::{BoneMealSfxStyle, GameplaySfxEvent, GameplaySfxPlugin};
 pub use material::SoundMaterial;
 pub use music::GameplayMusicPlugin;
 pub use output::{AudioOutputDevices, SwitchableAudioOutputPlugin, UnderwaterMuffled};

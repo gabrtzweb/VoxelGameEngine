@@ -4,10 +4,11 @@ use crate::world::{BlockShape, Voxel, VoxelWorld, WorldModificationStore};
 
 fn is_fixture_submerged_in_water(world: &VoxelWorld, world_voxel: IVec3) -> bool {
     const CHECK_DIRS: [IVec3; 5] = [IVec3::Y, IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z];
-    if CHECK_DIRS
-        .into_iter()
-        .any(|off| world.get_voxel(world_voxel + off).is_some_and(Voxel::is_water))
-    {
+    if CHECK_DIRS.into_iter().any(|off| {
+        world
+            .get_voxel(world_voxel + off)
+            .is_some_and(Voxel::is_water)
+    }) {
         return true;
     }
 
@@ -215,7 +216,8 @@ pub(super) fn remove_block_detailed(
                         edited_out: &mut Vec<IVec3>|
      -> bool {
         let mut extra = Vec::new();
-        if let Some((pv, po)) = remove_voxel_collecting(world, modifications, pos, &mut extra, false)
+        if let Some((pv, po)) =
+            remove_voxel_collecting(world, modifications, pos, &mut extra, false)
         {
             edited_out.push(pos);
             edited_out.extend(extra);

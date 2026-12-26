@@ -68,10 +68,24 @@ pub(super) fn stamp_giant_mushroom(
 
     for dy in 0..height {
         if bends && dy == 2 {
-            w.set_log_shaped(tx, ry + dy, tz, Voxel::MushroomStem, BlockShape::Stair, up_st);
+            w.set_log_shaped(
+                tx,
+                ry + dy,
+                tz,
+                Voxel::MushroomStem,
+                BlockShape::Stair,
+                up_st,
+            );
             tx += lean_x;
             tz += lean_z;
-            w.set_log_shaped(tx, ry + dy, tz, Voxel::MushroomStem, BlockShape::Stair, inv_st);
+            w.set_log_shaped(
+                tx,
+                ry + dy,
+                tz,
+                Voxel::MushroomStem,
+                BlockShape::Stair,
+                inv_st,
+            );
         } else {
             w.set_log(tx, ry + dy, tz, Voxel::MushroomStem);
         }

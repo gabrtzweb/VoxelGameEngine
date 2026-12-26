@@ -28,8 +28,8 @@ pub use appearance::{
     CharacterRoster, FacialExpression, HairStyle, MAX_SAVED_CHARACTERS, PlayerCharacterMaterial,
     SavedCharacter, SkinRamp, VoiceProfile, skin_ramps_for_origin,
 };
-pub use model::PlayerPoseSnapshot;
 pub use controller::{InspectorInteraction, PlayerCamera, PlayerMotion, PlayerStance};
+pub use model::PlayerPoseSnapshot;
 
 pub use game_mode::{FreeCamState, GameMode};
 pub use inventory::PlayerInventory;

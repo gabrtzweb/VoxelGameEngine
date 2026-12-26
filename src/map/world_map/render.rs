@@ -112,7 +112,9 @@ pub(super) fn sync_world_map_terrain(
     } else {
         [1.0, 1.0, 1.0]
     };
-    let is_block_lab = terrain_generator.as_deref().is_some_and(|g| g.block_lab_mode);
+    let is_block_lab = terrain_generator
+        .as_deref()
+        .is_some_and(|g| g.block_lab_mode);
     let lab_bounds = if is_block_lab {
         None
     } else {

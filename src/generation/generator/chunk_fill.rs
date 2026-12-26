@@ -452,8 +452,7 @@ fn get_or_init_display_world_layout() -> std::sync::Arc<BlockLabLayout> {
     {
         return arc.clone();
     }
-    let loaded = load_display_world_file()
-        .unwrap_or_else(build_default_display_world_layout);
+    let loaded = load_display_world_file().unwrap_or_else(build_default_display_world_layout);
     let arc = std::sync::Arc::new(loaded);
     if let Ok(mut guard) = lock.write() {
         *guard = Some(arc.clone());
@@ -500,7 +499,10 @@ fn load_display_world_file() -> Option<BlockLabLayout> {
             continue;
         };
         if let Some(&v) = palette.get(pi) {
-            let sh = BlockShape::all().get(sh_u8).copied().unwrap_or(BlockShape::Full);
+            let sh = BlockShape::all()
+                .get(sh_u8)
+                .copied()
+                .unwrap_or(BlockShape::Full);
             overrides.insert((wx, wy, wz), (v, sh, orient));
         }
     }
@@ -601,355 +603,362 @@ pub fn save_display_world_layout(
     }
     let lock = DISPLAY_WORLD_CACHE.get_or_init(|| std::sync::RwLock::new(None));
     if let Ok(mut guard) = lock.write() {
-        *guard = Some(std::sync::Arc::new(BlockLabLayout::from_overrides(overrides)));
+        *guard = Some(std::sync::Arc::new(BlockLabLayout::from_overrides(
+            overrides,
+        )));
     }
     Ok(saved_count)
 }
 
 fn build_default_display_world_layout() -> BlockLabLayout {
-            use std::collections::{HashMap, HashSet};
-            let mut map: HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)> = HashMap::new();
-            let mut placed: HashSet<Voxel> = HashSet::new();
+    use std::collections::{HashMap, HashSet};
+    let mut map: HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)> = HashMap::new();
+    let mut placed: HashSet<Voxel> = HashSet::new();
 
-            let mut set_block_orient =
-                |wx: i32, wy: i32, wz: i32, v: Voxel, orient: u8| {
-                    map.insert((wx, wy, wz), (v, v.default_shape(), orient));
-                };
-            macro_rules! set_block {
-                ($wx:expr, $wy:expr, $wz:expr, $v:expr) => {{
-                    let v = $v;
-                    let orient = if v.is_pebble() || v == Voxel::VegeLeafLitter {
-                        3 << 2
+    let mut set_block_orient = |wx: i32, wy: i32, wz: i32, v: Voxel, orient: u8| {
+        map.insert((wx, wy, wz), (v, v.default_shape(), orient));
+    };
+    macro_rules! set_block {
+        ($wx:expr, $wy:expr, $wz:expr, $v:expr) => {{
+            let v = $v;
+            let orient = if v.is_pebble() || v == Voxel::VegeLeafLitter {
+                3 << 2
+            } else {
+                0
+            };
+            set_block_orient($wx, $wy, $wz, v, orient);
+        }};
+    }
+
+    // Collect ordered world blocks from catalog groups
+    let mut all_world_blocks: Vec<Voxel> = Vec::new();
+    let mut soils_and_rocks: Vec<Voxel> = Vec::new();
+    let mut aquatic_blocks: Vec<Voxel> = Vec::new();
+
+    for &(group_name, blocks) in Voxel::catalog_groups() {
+        for &v in blocks {
+            if v.is_empty() || v.is_inventory_only_item() {
+                continue;
+            }
+            all_world_blocks.push(v);
+            if (group_name == "Soils & Turfs"
+                || group_name == "Rocks & Pebbles"
+                || v.id().contains("_bricks")
+                || v.id().ends_with("_planks"))
+                && v.default_shape() == BlockShape::Full
+                && !v.is_carpet()
+            {
+                soils_and_rocks.push(v);
+            } else if group_name == "Aquatic & Corals" {
+                aquatic_blocks.push(v);
+            }
+        }
+    }
+
+    // 1. Liquids Zone: 2x2 pools, 2 blocks deep (wy=12..=13 liquid, wy=11 floor, NullBlockPrototypeBlack rim)
+    let liquids = [
+        Voxel::LiquidWater,
+        Voxel::LiquidSpringWater,
+        Voxel::LiquidLava,
+        Voxel::LiquidCoreMagma,
+        Voxel::LiquidMolten,
+        Voxel::LiquidAcid,
+        Voxel::LiquidBlood,
+        Voxel::LiquidMilk,
+        Voxel::LiquidOoze,
+        Voxel::LiquidSludge,
+        Voxel::LiquidTar,
+    ];
+    let liq_z0 = 4;
+    // First lay NullBlockPrototypeBlack surround & pool bottoms so adjacent pools stay cleanly separated
+    for i in 0..liquids.len() {
+        let bx = 4 + (i as i32) * 3;
+        for dz in -1..=2 {
+            for dx in -1..=2 {
+                for wy in 11..=13 {
+                    set_block!(bx + dx, wy, liq_z0 + dz, Voxel::NullBlockPrototypeBlack);
+                }
+            }
+        }
+    }
+    // Carve each 2x2x2 liquid volume
+    for (i, &liq) in liquids.iter().enumerate() {
+        placed.insert(liq);
+        let bx = 4 + (i as i32) * 3;
+        for dz in 0..=1 {
+            for dx in 0..=1 {
+                for wy in 12..=13 {
+                    set_block!(bx + dx, wy, liq_z0 + dz, liq);
+                }
+            }
+        }
+    }
+
+    // 2. Soils & Rocks Zone: 2-wide x 3-deep floor (wy=13) + 2-wide x 2-tall back wall (wy=14..=15)
+    let sr_cols = 12i32;
+    let sr_z0 = 8i32;
+    for (i, &v) in soils_and_rocks.iter().enumerate() {
+        placed.insert(v);
+        let col = (i as i32) % sr_cols;
+        let row = (i as i32) / sr_cols;
+        let bx = 4 + col * 3;
+        let bz = sr_z0 + row * 4;
+        for dx in 0..=1 {
+            for dz in 0..=2 {
+                set_block!(bx + dx, 13, bz + dz, v);
+            }
+            for wy in 14..=15 {
+                set_block!(bx + dx, wy, bz + 2, v);
+            }
+        }
+    }
+    let sr_rows = ((soils_and_rocks.len() as i32) + sr_cols - 1) / sr_cols;
+
+    // 3. Columns (1x3 pillars) & Leaves (2x2x2 cubes)
+    let mut columns: Vec<Voxel> = Vec::new();
+    let mut leaves: Vec<Voxel> = Vec::new();
+    for &v in &all_world_blocks {
+        if placed.contains(&v) {
+            continue;
+        }
+        if v.is_leaves() {
+            leaves.push(v);
+        } else if v.is_axis_aligned()
+            && v != Voxel::GeothermalVent
+            && !matches!(v, Voxel::HayBale | Voxel::RiceBale | Voxel::StrawBale)
+            || matches!(
+                v,
+                Voxel::WildCactus | Voxel::WildBambooStalk | Voxel::MushroomStem
+            )
+        {
+            columns.push(v);
+        }
+    }
+
+    let col_z0 = sr_z0 + sr_rows * 4 + 2;
+    let col_per_row = 18i32;
+    for (i, &v) in columns.iter().enumerate() {
+        placed.insert(v);
+        let col = (i as i32) % col_per_row;
+        let row = (i as i32) / col_per_row;
+        let wx = 4 + col * 2;
+        let wz = col_z0 + row * 2;
+        for wy in 14..=16 {
+            set_block!(wx, wy, wz, v);
+        }
+    }
+    let col_rows = ((columns.len() as i32) + col_per_row - 1) / col_per_row;
+
+    let leaves_z0 = col_z0 + col_rows * 2 + 2;
+    let leaves_per_row = 12i32;
+    for (i, &v) in leaves.iter().enumerate() {
+        placed.insert(v);
+        let col = (i as i32) % leaves_per_row;
+        let row = (i as i32) / leaves_per_row;
+        let bx = 4 + col * 3;
+        let bz = leaves_z0 + row * 3;
+        for dx in 0..=1 {
+            for dz in 0..=1 {
+                for wy in 14..=15 {
+                    set_block!(bx + dx, wy, bz + dz, v);
+                }
+            }
+        }
+    }
+    let leaves_rows = ((leaves.len() as i32) + leaves_per_row - 1) / leaves_per_row;
+
+    // 4. Aquatic Trench Zone: 5-block-deep water trench (wy=9..=13 LiquidWater, wy=8 NullBlockPrototypeBlack floor)
+    enum AquaticExhibit {
+        Single(Voxel),
+        StackedAlgae(Voxel, Voxel),
+        Double(Voxel, Voxel),
+        Floating(Voxel),
+    }
+    let mut aq_exhibits: Vec<AquaticExhibit> = Vec::new();
+    let algae_pairs = [
+        (Voxel::AlgaeBullwhipPlant, Voxel::AlgaeBullwhip),
+        (Voxel::AlgaeDelesseriaPlant, Voxel::AlgaeDelesseria),
+        (Voxel::AlgaeKelpPlant, Voxel::AlgaeKelp),
+        (Voxel::AlgaeSargassumPlant, Voxel::AlgaeSargassum),
+    ];
+    for (body, tip) in algae_pairs {
+        placed.insert(body);
+        placed.insert(tip);
+        aq_exhibits.push(AquaticExhibit::StackedAlgae(body, tip));
+    }
+    placed.insert(Voxel::SeagrassBody);
+    placed.insert(Voxel::SeagrassTip);
+    aq_exhibits.push(AquaticExhibit::Double(
+        Voxel::SeagrassBody,
+        Voxel::SeagrassTip,
+    ));
+
+    for &v in &aquatic_blocks {
+        if placed.contains(&v) {
+            continue;
+        }
+        placed.insert(v);
+        if v.is_flat_pad_const() {
+            aq_exhibits.push(AquaticExhibit::Floating(v));
+        } else {
+            aq_exhibits.push(AquaticExhibit::Single(v));
+        }
+    }
+
+    let aq_cols = 12i32;
+    let aq_rows = ((aq_exhibits.len() as i32) + aq_cols - 1) / aq_cols;
+    let trench_x0 = 4i32;
+    let trench_x1 = 4 + aq_cols * 2 + 1;
+    let trench_z0 = leaves_z0 + leaves_rows * 3 + 2;
+    let trench_z1 = trench_z0 + aq_rows * 2 + 1;
+
+    // Carve trench water and NullBlockPrototypeBlack basin
+    for wx in (trench_x0 - 1)..=(trench_x1 + 1) {
+        for wz in (trench_z0 - 1)..=(trench_z1 + 1) {
+            let is_wall = wx < trench_x0 || wx > trench_x1 || wz < trench_z0 || wz > trench_z1;
+            set_block!(wx, 8, wz, Voxel::NullBlockPrototypeBlack);
+            for wy in 9..=13 {
+                set_block!(
+                    wx,
+                    wy,
+                    wz,
+                    if is_wall {
+                        Voxel::NullBlockPrototypeBlack
                     } else {
-                        0
-                    };
-                    set_block_orient($wx, $wy, $wz, v, orient);
-                }};
-            }
-
-            // Collect ordered world blocks from catalog groups
-            let mut all_world_blocks: Vec<Voxel> = Vec::new();
-            let mut soils_and_rocks: Vec<Voxel> = Vec::new();
-            let mut aquatic_blocks: Vec<Voxel> = Vec::new();
-
-            for &(group_name, blocks) in Voxel::catalog_groups() {
-                for &v in blocks {
-                    if v.is_empty() || v.is_inventory_only_item() {
-                        continue;
+                        Voxel::LiquidWater
                     }
-                    all_world_blocks.push(v);
-                    if (group_name == "Soils & Turfs"
-                        || group_name == "Rocks & Pebbles"
-                        || v.id().contains("_bricks")
-                        || v.id().ends_with("_planks"))
-                        && v.default_shape() == BlockShape::Full
-                        && !v.is_carpet()
-                    {
-                        soils_and_rocks.push(v);
-                    } else if group_name == "Aquatic & Corals" {
-                        aquatic_blocks.push(v);
+                );
+            }
+        }
+    }
+    // Place aquatic exhibits inside trench
+    for (i, ex) in aq_exhibits.into_iter().enumerate() {
+        let col = (i as i32) % aq_cols;
+        let row = (i as i32) / aq_cols;
+        let wx = trench_x0 + 1 + col * 2;
+        let wz = trench_z0 + 1 + row * 2;
+        match ex {
+            AquaticExhibit::Single(v) => {
+                if v == Voxel::GeothermalVent {
+                    for wy in 9..=11 {
+                        set_block!(wx, wy, wz, v);
                     }
-                }
-            }
-
-            // 1. Liquids Zone: 2x2 pools, 2 blocks deep (wy=12..=13 liquid, wy=11 floor, NullBlockPrototypeBlack rim)
-            let liquids = [
-                Voxel::LiquidWater,
-                Voxel::LiquidSpringWater,
-                Voxel::LiquidLava,
-                Voxel::LiquidCoreMagma,
-                Voxel::LiquidMolten,
-                Voxel::LiquidAcid,
-                Voxel::LiquidBlood,
-                Voxel::LiquidMilk,
-                Voxel::LiquidOoze,
-                Voxel::LiquidSludge,
-                Voxel::LiquidTar,
-            ];
-            let liq_z0 = 4;
-            // First lay NullBlockPrototypeBlack surround & pool bottoms so adjacent pools stay cleanly separated
-            for i in 0..liquids.len() {
-                let bx = 4 + (i as i32) * 3;
-                for dz in -1..=2 {
-                    for dx in -1..=2 {
-                        for wy in 11..=13 {
-                            set_block!(bx + dx, wy, liq_z0 + dz, Voxel::NullBlockPrototypeBlack);
-                        }
-                    }
-                }
-            }
-            // Carve each 2x2x2 liquid volume
-            for (i, &liq) in liquids.iter().enumerate() {
-                placed.insert(liq);
-                let bx = 4 + (i as i32) * 3;
-                for dz in 0..=1 {
-                    for dx in 0..=1 {
-                        for wy in 12..=13 {
-                            set_block!(bx + dx, wy, liq_z0 + dz, liq);
-                        }
-                    }
-                }
-            }
-
-            // 2. Soils & Rocks Zone: 2-wide x 3-deep floor (wy=13) + 2-wide x 2-tall back wall (wy=14..=15)
-            let sr_cols = 12i32;
-            let sr_z0 = 8i32;
-            for (i, &v) in soils_and_rocks.iter().enumerate() {
-                placed.insert(v);
-                let col = (i as i32) % sr_cols;
-                let row = (i as i32) / sr_cols;
-                let bx = 4 + col * 3;
-                let bz = sr_z0 + row * 4;
-                for dx in 0..=1 {
-                    for dz in 0..=2 {
-                        set_block!(bx + dx, 13, bz + dz, v);
-                    }
-                    for wy in 14..=15 {
-                        set_block!(bx + dx, wy, bz + 2, v);
-                    }
-                }
-            }
-            let sr_rows = ((soils_and_rocks.len() as i32) + sr_cols - 1) / sr_cols;
-
-            // 3. Columns (1x3 pillars) & Leaves (2x2x2 cubes)
-            let mut columns: Vec<Voxel> = Vec::new();
-            let mut leaves: Vec<Voxel> = Vec::new();
-            for &v in &all_world_blocks {
-                if placed.contains(&v) {
-                    continue;
-                }
-                if v.is_leaves() {
-                    leaves.push(v);
-                } else if v.is_axis_aligned() && v != Voxel::GeothermalVent
-                    && !matches!(v, Voxel::HayBale | Voxel::RiceBale | Voxel::StrawBale)
-                    || matches!(v, Voxel::WildCactus | Voxel::WildBambooStalk | Voxel::MushroomStem)
-                {
-                    columns.push(v);
-                }
-            }
-
-            let col_z0 = sr_z0 + sr_rows * 4 + 2;
-            let col_per_row = 18i32;
-            for (i, &v) in columns.iter().enumerate() {
-                placed.insert(v);
-                let col = (i as i32) % col_per_row;
-                let row = (i as i32) / col_per_row;
-                let wx = 4 + col * 2;
-                let wz = col_z0 + row * 2;
-                for wy in 14..=16 {
-                    set_block!(wx, wy, wz, v);
-                }
-            }
-            let col_rows = ((columns.len() as i32) + col_per_row - 1) / col_per_row;
-
-            let leaves_z0 = col_z0 + col_rows * 2 + 2;
-            let leaves_per_row = 12i32;
-            for (i, &v) in leaves.iter().enumerate() {
-                placed.insert(v);
-                let col = (i as i32) % leaves_per_row;
-                let row = (i as i32) / leaves_per_row;
-                let bx = 4 + col * 3;
-                let bz = leaves_z0 + row * 3;
-                for dx in 0..=1 {
-                    for dz in 0..=1 {
-                        for wy in 14..=15 {
-                            set_block!(bx + dx, wy, bz + dz, v);
-                        }
-                    }
-                }
-            }
-            let leaves_rows = ((leaves.len() as i32) + leaves_per_row - 1) / leaves_per_row;
-
-            // 4. Aquatic Trench Zone: 5-block-deep water trench (wy=9..=13 LiquidWater, wy=8 NullBlockPrototypeBlack floor)
-            enum AquaticExhibit {
-                Single(Voxel),
-                StackedAlgae(Voxel, Voxel),
-                Double(Voxel, Voxel),
-                Floating(Voxel),
-            }
-            let mut aq_exhibits: Vec<AquaticExhibit> = Vec::new();
-            let algae_pairs = [
-                (Voxel::AlgaeBullwhipPlant, Voxel::AlgaeBullwhip),
-                (Voxel::AlgaeDelesseriaPlant, Voxel::AlgaeDelesseria),
-                (Voxel::AlgaeKelpPlant, Voxel::AlgaeKelp),
-                (Voxel::AlgaeSargassumPlant, Voxel::AlgaeSargassum),
-            ];
-            for (body, tip) in algae_pairs {
-                placed.insert(body);
-                placed.insert(tip);
-                aq_exhibits.push(AquaticExhibit::StackedAlgae(body, tip));
-            }
-            placed.insert(Voxel::SeagrassBody);
-            placed.insert(Voxel::SeagrassTip);
-            aq_exhibits.push(AquaticExhibit::Double(Voxel::SeagrassBody, Voxel::SeagrassTip));
-
-            for &v in &aquatic_blocks {
-                if placed.contains(&v) {
-                    continue;
-                }
-                placed.insert(v);
-                if v.is_flat_pad_const() {
-                    aq_exhibits.push(AquaticExhibit::Floating(v));
                 } else {
-                    aq_exhibits.push(AquaticExhibit::Single(v));
+                    set_block!(wx, 9, wz, v);
                 }
             }
-
-            let aq_cols = 12i32;
-            let aq_rows = ((aq_exhibits.len() as i32) + aq_cols - 1) / aq_cols;
-            let trench_x0 = 4i32;
-            let trench_x1 = 4 + aq_cols * 2 + 1;
-            let trench_z0 = leaves_z0 + leaves_rows * 3 + 2;
-            let trench_z1 = trench_z0 + aq_rows * 2 + 1;
-
-            // Carve trench water and NullBlockPrototypeBlack basin
-            for wx in (trench_x0 - 1)..=(trench_x1 + 1) {
-                for wz in (trench_z0 - 1)..=(trench_z1 + 1) {
-                    let is_wall =
-                        wx < trench_x0 || wx > trench_x1 || wz < trench_z0 || wz > trench_z1;
-                    set_block!(wx, 8, wz, Voxel::NullBlockPrototypeBlack);
-                    for wy in 9..=13 {
-                        set_block!(
-                            wx,
-                            wy,
-                            wz,
-                            if is_wall {
-                                Voxel::NullBlockPrototypeBlack
-                            } else {
-                                Voxel::LiquidWater
-                            }
-                        );
-                    }
+            AquaticExhibit::StackedAlgae(body, tip) => {
+                for wy in 9..=11 {
+                    set_block!(wx, wy, wz, body);
                 }
+                set_block!(wx, 12, wz, tip);
             }
-            // Place aquatic exhibits inside trench
-            for (i, ex) in aq_exhibits.into_iter().enumerate() {
-                let col = (i as i32) % aq_cols;
-                let row = (i as i32) / aq_cols;
-                let wx = trench_x0 + 1 + col * 2;
-                let wz = trench_z0 + 1 + row * 2;
-                match ex {
-                    AquaticExhibit::Single(v) => {
-                        if v == Voxel::GeothermalVent {
-                            for wy in 9..=11 {
-                                set_block!(wx, wy, wz, v);
-                            }
-                        } else {
-                            set_block!(wx, 9, wz, v);
-                        }
-                    }
-                    AquaticExhibit::StackedAlgae(body, tip) => {
-                        for wy in 9..=11 {
-                            set_block!(wx, wy, wz, body);
-                        }
-                        set_block!(wx, 12, wz, tip);
-                    }
-                    AquaticExhibit::Double(body, tip) => {
-                        set_block!(wx, 9, wz, body);
-                        set_block!(wx, 10, wz, tip);
-                    }
-                    AquaticExhibit::Floating(v) => {
-                        set_block!(wx, 14, wz, v);
-                    }
-                }
+            AquaticExhibit::Double(body, tip) => {
+                set_block!(wx, 9, wz, body);
+                set_block!(wx, 10, wz, tip);
             }
+            AquaticExhibit::Floating(v) => {
+                set_block!(wx, 14, wz, v);
+            }
+        }
+    }
 
-            // 5. General Compact Square Grid (remaining blocks + paired multi-height terrestrial plants)
-            enum GridExhibit {
-                Single(Voxel),
-                StandingPair(Voxel, Voxel),
-                HangingPair(Voxel, Voxel, Voxel),
-                ElevatedCarpet(Voxel),
-                WallVine,
-            }
-            let mut grid_exhibits: Vec<GridExhibit> = Vec::new();
+    // 5. General Compact Square Grid (remaining blocks + paired multi-height terrestrial plants)
+    enum GridExhibit {
+        Single(Voxel),
+        StandingPair(Voxel, Voxel),
+        HangingPair(Voxel, Voxel, Voxel),
+        ElevatedCarpet(Voxel),
+        WallVine,
+    }
+    let mut grid_exhibits: Vec<GridExhibit> = Vec::new();
 
-            let standing_pairs = [
-                (Voxel::VegeCattailBody, Voxel::VegeCattailTip),
-                (Voxel::VegeJungleFernBody, Voxel::VegeJungleFernTip),
-                (Voxel::VegeSeaOatsBody, Voxel::VegeSeaOatsTip),
-                (Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip),
-                (Voxel::WildSugarCaneBody, Voxel::WildSugarCaneTip),
-                (Voxel::WildRiceBody, Voxel::WildRiceTip),
-            ];
-            for (body, tip) in standing_pairs {
-                placed.insert(body);
-                placed.insert(tip);
-                grid_exhibits.push(GridExhibit::StandingPair(body, tip));
-            }
+    let standing_pairs = [
+        (Voxel::VegeCattailBody, Voxel::VegeCattailTip),
+        (Voxel::VegeJungleFernBody, Voxel::VegeJungleFernTip),
+        (Voxel::VegeSeaOatsBody, Voxel::VegeSeaOatsTip),
+        (Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip),
+        (Voxel::WildSugarCaneBody, Voxel::WildSugarCaneTip),
+        (Voxel::WildRiceBody, Voxel::WildRiceTip),
+    ];
+    for (body, tip) in standing_pairs {
+        placed.insert(body);
+        placed.insert(tip);
+        grid_exhibits.push(GridExhibit::StandingPair(body, tip));
+    }
 
-            let hanging_pairs = [
-                (
-                    Voxel::Moss,
-                    Voxel::VegeHangingCaveVinesBody,
-                    Voxel::VegeHangingCaveVinesTip,
-                ),
-                (
-                    Voxel::Moss,
-                    Voxel::VegeMossHangingBody,
-                    Voxel::VegeMossHangingTip,
-                ),
-                (
-                    Voxel::ArcticMoss,
-                    Voxel::VegeArcticMossHangingBody,
-                    Voxel::VegeArcticMossHangingTip,
-                ),
-            ];
-            for (support, body, tip) in hanging_pairs {
-                placed.insert(body);
-                placed.insert(tip);
-                grid_exhibits.push(GridExhibit::HangingPair(support, body, tip));
-            }
+    let hanging_pairs = [
+        (
+            Voxel::Moss,
+            Voxel::VegeHangingCaveVinesBody,
+            Voxel::VegeHangingCaveVinesTip,
+        ),
+        (
+            Voxel::Moss,
+            Voxel::VegeMossHangingBody,
+            Voxel::VegeMossHangingTip,
+        ),
+        (
+            Voxel::ArcticMoss,
+            Voxel::VegeArcticMossHangingBody,
+            Voxel::VegeArcticMossHangingTip,
+        ),
+    ];
+    for (support, body, tip) in hanging_pairs {
+        placed.insert(body);
+        placed.insert(tip);
+        grid_exhibits.push(GridExhibit::HangingPair(support, body, tip));
+    }
 
-            for carpet in [Voxel::MossCarpet, Voxel::ArcticMossCarpet] {
-                if placed.insert(carpet) {
-                    grid_exhibits.push(GridExhibit::ElevatedCarpet(carpet));
-                }
-            }
-            if placed.insert(Voxel::VegeVines) {
-                grid_exhibits.push(GridExhibit::WallVine);
-            }
+    for carpet in [Voxel::MossCarpet, Voxel::ArcticMossCarpet] {
+        if placed.insert(carpet) {
+            grid_exhibits.push(GridExhibit::ElevatedCarpet(carpet));
+        }
+    }
+    if placed.insert(Voxel::VegeVines) {
+        grid_exhibits.push(GridExhibit::WallVine);
+    }
 
-            // Candle and CandleLit are the same block in unlit/lit state
-            placed.insert(Voxel::CandleLit);
+    // Candle and CandleLit are the same block in unlit/lit state
+    placed.insert(Voxel::CandleLit);
 
-            for v in all_world_blocks {
-                if placed.insert(v) {
-                    grid_exhibits.push(GridExhibit::Single(v));
-                }
-            }
+    for v in all_world_blocks {
+        if placed.insert(v) {
+            grid_exhibits.push(GridExhibit::Single(v));
+        }
+    }
 
-            let grid_cols = (grid_exhibits.len() as f32).sqrt().ceil() as i32;
-            let grid_z0 = trench_z1 + 4;
-            for (i, ex) in grid_exhibits.into_iter().enumerate() {
-                let col = (i as i32) % grid_cols;
-                let row = (i as i32) / grid_cols;
-                let wx = 4 + col * 2;
-                let wz = grid_z0 + row * 2;
-                match ex {
-                    GridExhibit::Single(v) => set_block!(wx, 14, wz, v),
-                    GridExhibit::StandingPair(body, tip) => {
-                        set_block!(wx, 14, wz, body);
-                        set_block!(wx, 15, wz, tip);
-                    }
-                    GridExhibit::HangingPair(support, body, tip) => {
-                        set_block!(wx, 18, wz, support);
-                        set_block!(wx, 17, wz, body);
-                        set_block!(wx, 16, wz, body);
-                        set_block!(wx, 15, wz, tip);
-                    }
-                    GridExhibit::ElevatedCarpet(carpet) => {
-                        set_block!(wx, 14, wz, Voxel::Limestone);
-                        set_block!(wx, 15, wz, carpet);
-                    }
-                    GridExhibit::WallVine => {
-                        set_block!(wx, 14, wz, Voxel::Limestone);
-                        set_block!(wx, 15, wz, Voxel::Limestone);
-                        set_block_orient(wx, 14, wz - 1, Voxel::VegeVines, 3);
-                        set_block_orient(wx, 15, wz - 1, Voxel::VegeVines, 3);
-                    }
-                }
+    let grid_cols = (grid_exhibits.len() as f32).sqrt().ceil() as i32;
+    let grid_z0 = trench_z1 + 4;
+    for (i, ex) in grid_exhibits.into_iter().enumerate() {
+        let col = (i as i32) % grid_cols;
+        let row = (i as i32) / grid_cols;
+        let wx = 4 + col * 2;
+        let wz = grid_z0 + row * 2;
+        match ex {
+            GridExhibit::Single(v) => set_block!(wx, 14, wz, v),
+            GridExhibit::StandingPair(body, tip) => {
+                set_block!(wx, 14, wz, body);
+                set_block!(wx, 15, wz, tip);
             }
+            GridExhibit::HangingPair(support, body, tip) => {
+                set_block!(wx, 18, wz, support);
+                set_block!(wx, 17, wz, body);
+                set_block!(wx, 16, wz, body);
+                set_block!(wx, 15, wz, tip);
+            }
+            GridExhibit::ElevatedCarpet(carpet) => {
+                set_block!(wx, 14, wz, Voxel::Limestone);
+                set_block!(wx, 15, wz, carpet);
+            }
+            GridExhibit::WallVine => {
+                set_block!(wx, 14, wz, Voxel::Limestone);
+                set_block!(wx, 15, wz, Voxel::Limestone);
+                set_block_orient(wx, 14, wz - 1, Voxel::VegeVines, 3);
+                set_block_orient(wx, 15, wz - 1, Voxel::VegeVines, 3);
+            }
+        }
+    }
 
     BlockLabLayout::from_overrides(map)
 }

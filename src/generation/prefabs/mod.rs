@@ -11,9 +11,7 @@ pub use format::{
     AirMode, FoundationMode, PrefabBlock, PrefabData, PrefabLodMetrics, PrefabMarkerEntry,
     PrefabRotation, PrefabSocketEntry, compute_lod_metrics, parse_prefab, serialize_prefab,
 };
-pub use jigsaw::{
-    JigsawPiece, assemble_jigsaw_structure, stamp_assembled_structure_into_chunk,
-};
+pub use jigsaw::{JigsawPiece, assemble_jigsaw_structure, stamp_assembled_structure_into_chunk};
 pub use registry::{
     LIBRARY_PLOTS_PATH, LibraryPlot, LibraryPlotsManifest, PrefabRegistry, get_prefab_registry,
     load_library_plots_manifest, reload_prefab_registry, save_library_plots_manifest,

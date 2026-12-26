@@ -197,8 +197,8 @@ pub(super) fn handle_main_menu_action_buttons(
 
                         let (sx, sz) = terrain_gen.active_spawn_world_xz();
                         let col = terrain_gen.sample_column(sx, sz);
-                        let sy = (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32
-                            * VOXEL_SIZE;
+                        let sy =
+                            (col.terrain_height.max(terrain_gen.sea_level) + 2) as f32 * VOXEL_SIZE;
                         let spawn_pos =
                             Vec3::new(sx as f32 * VOXEL_SIZE, sy, sz as f32 * VOXEL_SIZE);
                         if let Some(ref mut ws) = launch.world_spawn {

@@ -441,7 +441,8 @@ fn handle_entity_audio(
         return;
     };
     let speed = species_pitch(kind, sound) * (0.93 + cache.next_f32() * 0.14);
-    commands.trigger(PlaySpatialSfxEvent::new(handle, position, volume, max_dist).with_speed(speed));
+    commands
+        .trigger(PlaySpatialSfxEvent::new(handle, position, volume, max_dist).with_speed(speed));
 }
 
 fn is_fish(kind: AnimalKind) -> bool {
@@ -489,9 +490,9 @@ fn update_animal_idle_audio(
         if is_fish(kind) {
             continue;
         }
-        let timer = timers.entry(entity).or_insert_with(|| {
-            9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0
-        });
+        let timer = timers
+            .entry(entity)
+            .or_insert_with(|| 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0);
         *timer -= dt;
         if *timer <= 0.0 {
             *timer = 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0;

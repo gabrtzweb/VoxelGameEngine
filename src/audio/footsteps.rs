@@ -222,7 +222,11 @@ fn update_player_footstep_audio(
                 let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
                 let surface_y = detect_water_surface_y(&world, transform.translation);
                 commands.trigger(FootstepVfxEvent::Splash3D {
-                    position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),
+                    position: Vec3::new(
+                        transform.translation.x,
+                        surface_y,
+                        transform.translation.z,
+                    ),
                     width: 0.95,
                     speed: fall_speed,
                     fluid: active_fluid,

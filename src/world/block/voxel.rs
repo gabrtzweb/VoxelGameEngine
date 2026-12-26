@@ -1442,11 +1442,7 @@ const GROUP_ELEMENTS: &[Voxel] = &[
     Voxel::ElementPurpleFire,
 ];
 
-const GROUP_PREFAB_TOOLS: &[Voxel] = &[
-    Voxel::PrefabAnchor,
-    Voxel::PrefabVoid,
-    Voxel::PrefabSocket,
-];
+const GROUP_PREFAB_TOOLS: &[Voxel] = &[Voxel::PrefabAnchor, Voxel::PrefabVoid, Voxel::PrefabSocket];
 
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Liquids & Frost", GROUP_LIQUIDS_FROST),
@@ -1601,9 +1597,7 @@ impl Voxel {
     pub const fn is_empty_bucket(self) -> bool {
         matches!(
             self,
-            Self::ToolBucketCeramicEmpty
-                | Self::ToolBucketIronEmpty
-                | Self::ToolBucketWoodEmpty
+            Self::ToolBucketCeramicEmpty | Self::ToolBucketIronEmpty | Self::ToolBucketWoodEmpty
         )
     }
 
@@ -1625,9 +1619,7 @@ impl Voxel {
                 Some(Self::ToolBucketCeramicSpringWater)
             }
             (Self::ToolBucketCeramicEmpty, Self::LiquidMilk) => Some(Self::ToolBucketCeramicMilk),
-            (Self::ToolBucketCeramicEmpty, Self::LiquidBlood) => {
-                Some(Self::ToolBucketCeramicBlood)
-            }
+            (Self::ToolBucketCeramicEmpty, Self::LiquidBlood) => Some(Self::ToolBucketCeramicBlood),
             (Self::ToolBucketIronEmpty, Self::LiquidWater | Self::WaterOccupied) => {
                 Some(Self::ToolBucketIronWater)
             }
@@ -1658,16 +1650,12 @@ impl Voxel {
             }
             Self::ToolBucketWoodMilk => Some((Self::LiquidMilk, Self::ToolBucketWoodEmpty)),
             Self::ToolBucketWoodBlood => Some((Self::LiquidBlood, Self::ToolBucketWoodEmpty)),
-            Self::ToolBucketCeramicWater => {
-                Some((Self::LiquidWater, Self::ToolBucketCeramicEmpty))
-            }
+            Self::ToolBucketCeramicWater => Some((Self::LiquidWater, Self::ToolBucketCeramicEmpty)),
             Self::ToolBucketCeramicSpringWater => {
                 Some((Self::LiquidSpringWater, Self::ToolBucketCeramicEmpty))
             }
             Self::ToolBucketCeramicMilk => Some((Self::LiquidMilk, Self::ToolBucketCeramicEmpty)),
-            Self::ToolBucketCeramicBlood => {
-                Some((Self::LiquidBlood, Self::ToolBucketCeramicEmpty))
-            }
+            Self::ToolBucketCeramicBlood => Some((Self::LiquidBlood, Self::ToolBucketCeramicEmpty)),
             Self::ToolBucketIronWater => Some((Self::LiquidWater, Self::ToolBucketIronEmpty)),
             Self::ToolBucketIronSpringWater => {
                 Some((Self::LiquidSpringWater, Self::ToolBucketIronEmpty))

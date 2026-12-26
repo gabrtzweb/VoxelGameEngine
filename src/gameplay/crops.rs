@@ -222,7 +222,7 @@ pub fn advance_crop(
             )
         }
 
-        // Arboreal Hanging Coconuts
+        // Arboreal Hanging Coconuts & Hanging Tree Fruits
         Voxel::CropCoconutStage1 => set_shaped_block(
             world,
             modifications,
@@ -236,6 +236,70 @@ pub fn advance_crop(
             modifications,
             pos,
             Voxel::CropCoconutStage3,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingAppleStage1 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingAppleStage2,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingAppleStage2 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingAppleStage3,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingLemonStage1 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingLemonStage2,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingLemonStage2 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingLemonStage3,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingOrangeStage1 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingOrangeStage2,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingOrangeStage2 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingOrangeStage3,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingPearStage1 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingPearStage2,
+            BlockShape::HangingFruit,
+            0,
+        ),
+        Voxel::CropHangingPearStage2 => set_shaped_block(
+            world,
+            modifications,
+            pos,
+            Voxel::CropHangingPearStage3,
             BlockShape::HangingFruit,
             0,
         ),
@@ -510,7 +574,8 @@ pub fn grow_sapling(
         let (rdx, rdz) = crate::generation::prefabs::rotate_offset_cw(b.dx, b.dz, rot_steps);
         let wp = IVec3::new(pos.x + rdx as i32, pos.y + b.dy as i32, pos.z + rdz as i32);
         let v = swap.apply(b.voxel);
-        let orient = crate::generation::prefabs::rotate_shape_orient_cw(v, b.shape, b.orient, rot_steps);
+        let orient =
+            crate::generation::prefabs::rotate_shape_orient_cw(v, b.shape, b.orient, rot_steps);
         let is_solid_struct = !v.is_leaves()
             && !v.is_flora_billboard()
             && !matches!(
@@ -642,6 +707,16 @@ pub fn update_crop_growth(
                 Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 => world
                     .get_voxel(sample_pos + IVec3::Y)
                     .is_some_and(|v| matches!(v, Voxel::PalmLeaves | Voxel::PalmLog)),
+                Voxel::CropHangingAppleStage1
+                | Voxel::CropHangingAppleStage2
+                | Voxel::CropHangingLemonStage1
+                | Voxel::CropHangingLemonStage2
+                | Voxel::CropHangingOrangeStage1
+                | Voxel::CropHangingOrangeStage2
+                | Voxel::CropHangingPearStage1
+                | Voxel::CropHangingPearStage2 => world
+                    .get_voxel(sample_pos + IVec3::Y)
+                    .is_some_and(|v| v.is_leaves() || v.is_solid_opaque()),
                 _ => world
                     .get_voxel(sample_pos - IVec3::Y)
                     .is_some_and(is_tilled_soil),

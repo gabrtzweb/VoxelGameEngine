@@ -371,14 +371,17 @@ pub(super) fn update_inventory_tooltip(
 
     let mut hovered_text: Option<String> = None;
 
-    let get_label = |v: Voxel, dur: Option<u16>| -> String {
-        format_item_tooltip(v, dur, loc.as_deref())
-    };
+    let get_label =
+        |v: Voxel, dur: Option<u16>| -> String { format_item_tooltip(v, dur, loc.as_deref()) };
 
     for (hovered, slot) in &storage_query {
         if hovered.get() {
             if let Some(voxel) = player_inv.slots.get(slot.slot_index).copied().flatten() {
-                let dur = player_inv.durabilities.get(slot.slot_index).copied().flatten();
+                let dur = player_inv
+                    .durabilities
+                    .get(slot.slot_index)
+                    .copied()
+                    .flatten();
                 hovered_text = Some(get_label(voxel, dur));
             }
             break;
@@ -453,10 +456,9 @@ pub(super) fn update_inventory_tooltip(
                     "inventory.slot.helmet" => {
                         (player_inv.helmet_slot, player_inv.helmet_durability)
                     }
-                    "inventory.slot.chestplate" => (
-                        player_inv.chestplate_slot,
-                        player_inv.chestplate_durability,
-                    ),
+                    "inventory.slot.chestplate" => {
+                        (player_inv.chestplate_slot, player_inv.chestplate_durability)
+                    }
                     "inventory.slot.leggings" => {
                         (player_inv.leggings_slot, player_inv.leggings_durability)
                     }
@@ -577,7 +579,11 @@ pub(crate) fn format_item_tooltip(
 
     if let Some((dmg, reach)) = voxel.melee_stats() {
         if (dmg - dmg.round()).abs() < 0.05 {
-            lines.push(format!("{}: +{}", t("tooltip.stat.damage", "Damage"), dmg.round() as i32));
+            lines.push(format!(
+                "{}: +{}",
+                t("tooltip.stat.damage", "Damage"),
+                dmg.round() as i32
+            ));
         } else {
             lines.push(format!("{}: +{dmg:.1}", t("tooltip.stat.damage", "Damage")));
         }

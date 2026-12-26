@@ -29,7 +29,8 @@ pub(super) const SPRITE_RAIN_DROP_START: usize = 42;
 pub(super) const SPRITE_EMBER_START: usize = 45;
 pub(super) const SPRITE_UW_DUST_START: usize = 48;
 pub(super) const SPRITE_BUTTERFLY_START: usize = 51; // 3 variants x 3 flap frames = 9 cells (51..60)
-pub(super) const TOTAL_WORLD_SPRITES: usize = 60;
+pub(super) const SPRITE_BONEMEAL_START: usize = 60; // 4 Bone Meal sparkle/leaf cells (60..64)
+pub(super) const TOTAL_WORLD_SPRITES: usize = 64;
 
 pub(super) const WORLD_PARTICLE_FILES: [&str; 51] = [
     // 0..3: Bubble (colored, 8x8)
@@ -104,6 +105,21 @@ pub(super) const BUTTERFLY_STRIP_FILES: [&str; 3] = [
     "assets/textures/particles/ambience_butterfly2.png",
 ];
 
+pub(super) const BONEMEAL_PARTICLE_FILES: [&str; 4] = [
+    "assets/textures/particles/bonemeal_sparkle0.png",
+    "assets/textures/particles/bonemeal_sparkle1.png",
+    "assets/textures/particles/bonemeal_sparkle2.png",
+    "assets/textures/particles/bonemeal_sparkle3.png",
+];
+
+/// Palette style for Bone Meal fertilization particle bursts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoneMealParticleStyle {
+    Flora,
+    BigGrowth,
+    Aquatic,
+}
+
 /// Event-like burst requests pushed by gameplay/audio systems and drained each frame.
 #[derive(Clone, Copy, Debug)]
 pub enum WorldParticleBurst {
@@ -124,6 +140,11 @@ pub enum WorldParticleBurst {
         speed: f32,
         fluid: Voxel,
         water_tint: [f32; 3],
+    },
+    BoneMeal {
+        position: Vec3,
+        radius: f32,
+        style: BoneMealParticleStyle,
     },
 }
 
@@ -170,6 +191,15 @@ impl WorldParticleBurstQueue {
             water_tint,
         });
     }
+
+    #[inline]
+    pub fn push_bone_meal(&mut self, position: Vec3, radius: f32, style: BoneMealParticleStyle) {
+        self.bursts.push(WorldParticleBurst::BoneMeal {
+            position,
+            radius,
+            style,
+        });
+    }
 }
 
 pub fn observe_footstep_vfx(
@@ -214,6 +244,7 @@ pub(super) enum WorldParticleKind {
     Butterfly,
     Ember,
     UnderwaterDust,
+    BoneMeal,
 }
 
 #[derive(Clone, Copy)]

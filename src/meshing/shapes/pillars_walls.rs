@@ -382,12 +382,7 @@ pub fn mesh_column_cocoon(
 
             // +X (East): rows 0..3
             if is_below_exposed(IVec3::X) {
-                let uvs = [
-                    [0.0, 3.0 / 16.0],
-                    [0.0, 0.0],
-                    [1.0, 0.0],
-                    [1.0, 3.0 / 16.0],
-                ];
+                let uvs = [[0.0, 3.0 / 16.0], [0.0, 0.0], [1.0, 0.0], [1.0, 3.0 / 16.0]];
                 push_quad_face_uvs(
                     buffers,
                     [

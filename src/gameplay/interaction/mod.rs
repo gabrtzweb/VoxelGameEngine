@@ -31,6 +31,8 @@ pub(super) type OptionalInteractionParams<'w> = (
     Option<Res<'w, InspectorInteraction>>,
     Option<ResMut<'w, crate::map::MapCache>>,
     Option<Res<'w, crate::player::FreeCamState>>,
+    Option<Res<'w, crate::generation::TerrainGenerator>>,
+    Option<ResMut<'w, crate::environment::WorldParticleBurstQueue>>,
 );
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]

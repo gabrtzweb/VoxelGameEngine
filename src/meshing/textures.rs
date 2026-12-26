@@ -221,7 +221,10 @@ impl VoxelTextureRegistry {
         h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
         h ^= h >> 16;
         let variant = (h as usize % face.variant_count as usize) as u16;
-        (face.start_layer + variant * face.frame_count, face.frame_count)
+        (
+            face.start_layer + variant * face.frame_count,
+            face.frame_count,
+        )
     }
 
     pub fn register_multi_face_directional(
@@ -1094,7 +1097,8 @@ fn apply_bushy_leaf_mask(frame: &[u8], res: u32) -> Vec<u8> {
             // Organic starburst edge (inspired by Rainbow's Foliage bushy silhouette):
             // keeps core intact while clipping harsh 90-degree square corners into feathery tufts.
             let lobe = 0.11 * (angle * 5.0).sin() + 0.08 * (angle * 7.0 + 1.1).cos();
-            let pixel_hash = (((x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263))) >> 8) & 15;
+            let pixel_hash =
+                (((x.wrapping_mul(374761393)) ^ (y.wrapping_mul(668265263))) >> 8) & 15;
             let jitter = ((pixel_hash as f32) / 15.0 - 0.5) * 0.14;
             let cutoff = 0.80 + lobe + jitter;
             if dist > cutoff {
@@ -1308,7 +1312,8 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
     // of target_res x target_res per frame. Crop the top-left tile directly instead of downscaling so
     // pixel art stays 1:1 and downward scrolling motion is preserved, striding evenly across the cycle
     // when capped at 8 GPU array layers.
-    let is_double_flow_strip = path.contains("_flow") && width == target_res * 2 && height % width == 0;
+    let is_double_flow_strip =
+        path.contains("_flow") && width == target_res * 2 && height % width == 0;
     if is_double_flow_strip {
         let raw_frame_count = (height / width) as usize;
         let frame_count = raw_frame_count.min(8);

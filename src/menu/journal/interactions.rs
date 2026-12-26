@@ -158,7 +158,12 @@ pub(super) fn update_journal_tooltip(
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     ui_scale: Option<Res<UiScale>>,
     mut cards_q: Query<
-        (&Hovered, &JournalSearchableCard, &JournalCardTooltip, &mut BorderColor),
+        (
+            &Hovered,
+            &JournalSearchableCard,
+            &JournalCardTooltip,
+            &mut BorderColor,
+        ),
         (Without<JournalTooltipBox>, Without<JournalSearchBox>),
     >,
     mut tip_box_q: Query<

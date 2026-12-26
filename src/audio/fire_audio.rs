@@ -94,13 +94,15 @@ fn handle_fire_audio_event(
         FireAudioEvent::Ignite(pos) => {
             if let Some(handle) = pick_fire(&mut cache.rng_state, &cache.ignite) {
                 let speed = 0.94 + crate::core::FastRng::step_f32(&mut cache.rng_state) * 0.12;
-                commands.trigger(PlaySpatialSfxEvent::new(handle, pos, 0.72, 18.0).with_speed(speed));
+                commands
+                    .trigger(PlaySpatialSfxEvent::new(handle, pos, 0.72, 18.0).with_speed(speed));
             }
         }
         FireAudioEvent::Extinguish(pos) => {
             if let Some(handle) = pick_fire(&mut cache.rng_state, &cache.extinguish) {
                 let speed = 0.94 + crate::core::FastRng::step_f32(&mut cache.rng_state) * 0.12;
-                commands.trigger(PlaySpatialSfxEvent::new(handle, pos, 0.65, 18.0).with_speed(speed));
+                commands
+                    .trigger(PlaySpatialSfxEvent::new(handle, pos, 0.65, 18.0).with_speed(speed));
             }
         }
     }

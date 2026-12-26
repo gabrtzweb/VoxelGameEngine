@@ -1,3 +1,4 @@
+pub mod bone_meal;
 pub mod consumables;
 pub mod crops;
 pub mod debug;

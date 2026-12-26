@@ -101,106 +101,104 @@ where
             }
 
             let (p_cat, p_fam, p_swap) = super::trees::tree_archetype_prefab_key(archetype);
-            let (trunk_h, canopy_r, canopy_h, log_v, leaf_v, is_conifer) =
-                if let Some(lod_m) = prefab_reg
-                    .pick_variant(p_cat, p_fam, h)
-                    .and_then(|p| p.lod)
-                {
-                    (
-                        lod_m.trunk_height,
-                        lod_m.canopy_radius,
-                        lod_m.canopy_height,
-                        p_swap.apply(lod_m.log_voxel),
-                        lod_m.leaf_voxel.map(|lv| p_swap.apply(lv)),
-                        lod_m.is_conifer,
-                    )
-                } else {
-                    match archetype {
-                TreeArchetype::Oak => {
-                    (6.5, 3.0, 4.0, Voxel::OakWood, Some(Voxel::OakLeaves), false)
-                }
-                TreeArchetype::Birch => (
-                    7.5,
-                    2.5,
-                    4.2,
-                    Voxel::BirchWood,
-                    Some(Voxel::BirchLeaves),
-                    false,
-                ),
-                TreeArchetype::Maple(l) => (7.0, 3.2, 4.0, Voxel::MapleWood, Some(l), false),
-                TreeArchetype::Cherry => (
-                    6.5,
-                    3.4,
-                    3.5,
-                    Voxel::CherryWood,
-                    Some(Voxel::CherryLeaves),
-                    false,
-                ),
-                TreeArchetype::Pine => (
-                    11.0,
-                    3.0,
-                    8.0,
-                    Voxel::PineWood,
-                    Some(Voxel::PineLeaves),
-                    true,
-                ),
-                TreeArchetype::Acacia => (
-                    6.5,
-                    3.6,
-                    2.2,
-                    Voxel::AcaciaWood,
-                    Some(Voxel::AcaciaLeaves),
-                    false,
-                ),
-                TreeArchetype::Palm => (
-                    6.5,
-                    2.8,
-                    2.0,
-                    Voxel::PalmWood,
-                    Some(Voxel::PalmLeaves),
-                    false,
-                ),
-                TreeArchetype::Mahogany => (
-                    10.5,
-                    3.8,
-                    4.5,
-                    Voxel::MahoganyWood,
-                    Some(Voxel::MahoganyLeaves),
-                    false,
-                ),
-                TreeArchetype::Willow => (
-                    7.0,
-                    3.8,
-                    5.0,
-                    Voxel::WillowWood,
-                    Some(Voxel::WillowLeaves),
-                    false,
-                ),
-                TreeArchetype::Mangrove => (
-                    7.5 + water_depth as f32,
-                    4.0,
-                    4.2,
-                    Voxel::MangroveWood,
-                    Some(Voxel::MangroveLeaves),
-                    false,
-                ),
-                TreeArchetype::Yew => (
-                    14.5,
-                    5.0,
-                    6.0,
-                    Voxel::YewWood,
-                    Some(Voxel::YewLeaves),
-                    false,
-                ),
-                TreeArchetype::Charred => (5.0, 0.0, 0.0, Voxel::CharredWood, None, false),
-                TreeArchetype::GiantMushroom(cap) => {
-                    if ((h >> 22) % 10) >= 3 {
-                        continue;
+            let (trunk_h, canopy_r, canopy_h, log_v, leaf_v, is_conifer) = if let Some(lod_m) =
+                prefab_reg.pick_variant(p_cat, p_fam, h).and_then(|p| p.lod)
+            {
+                (
+                    lod_m.trunk_height,
+                    lod_m.canopy_radius,
+                    lod_m.canopy_height,
+                    p_swap.apply(lod_m.log_voxel),
+                    lod_m.leaf_voxel.map(|lv| p_swap.apply(lv)),
+                    lod_m.is_conifer,
+                )
+            } else {
+                match archetype {
+                    TreeArchetype::Oak => {
+                        (6.5, 3.0, 4.0, Voxel::OakWood, Some(Voxel::OakLeaves), false)
                     }
-                    (6.0, 2.8, 2.4, Voxel::MushroomStem, Some(cap), false)
+                    TreeArchetype::Birch => (
+                        7.5,
+                        2.5,
+                        4.2,
+                        Voxel::BirchWood,
+                        Some(Voxel::BirchLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Maple(l) => (7.0, 3.2, 4.0, Voxel::MapleWood, Some(l), false),
+                    TreeArchetype::Cherry => (
+                        6.5,
+                        3.4,
+                        3.5,
+                        Voxel::CherryWood,
+                        Some(Voxel::CherryLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Pine => (
+                        11.0,
+                        3.0,
+                        8.0,
+                        Voxel::PineWood,
+                        Some(Voxel::PineLeaves),
+                        true,
+                    ),
+                    TreeArchetype::Acacia => (
+                        6.5,
+                        3.6,
+                        2.2,
+                        Voxel::AcaciaWood,
+                        Some(Voxel::AcaciaLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Palm => (
+                        6.5,
+                        2.8,
+                        2.0,
+                        Voxel::PalmWood,
+                        Some(Voxel::PalmLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Mahogany => (
+                        10.5,
+                        3.8,
+                        4.5,
+                        Voxel::MahoganyWood,
+                        Some(Voxel::MahoganyLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Willow => (
+                        7.0,
+                        3.8,
+                        5.0,
+                        Voxel::WillowWood,
+                        Some(Voxel::WillowLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Mangrove => (
+                        7.5 + water_depth as f32,
+                        4.0,
+                        4.2,
+                        Voxel::MangroveWood,
+                        Some(Voxel::MangroveLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Yew => (
+                        14.5,
+                        5.0,
+                        6.0,
+                        Voxel::YewWood,
+                        Some(Voxel::YewLeaves),
+                        false,
+                    ),
+                    TreeArchetype::Charred => (5.0, 0.0, 0.0, Voxel::CharredWood, None, false),
+                    TreeArchetype::GiantMushroom(cap) => {
+                        if ((h >> 22) % 10) >= 3 {
+                            continue;
+                        }
+                        (6.0, 2.8, 2.4, Voxel::MushroomStem, Some(cap), false)
+                    }
                 }
-            }
-                };
+            };
 
             out.push(LodTreeDesc {
                 root_x,

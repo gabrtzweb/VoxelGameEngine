@@ -403,15 +403,20 @@ pub(super) fn setup_hotbar_ui(
                                         ));
 
                                         let dur_pair = initial_voxel.and_then(|v| {
-                                            v.effective_durability(initial_hotbar.durabilities[index])
+                                            v.effective_durability(
+                                                initial_hotbar.durabilities[index],
+                                            )
                                         });
                                         let (dur_vis, dur_pct, dur_col) = match dur_pair {
                                             Some((cur, max)) if cur < max => {
-                                                let r = (cur as f32 / max.max(1) as f32).clamp(0.0, 1.0);
+                                                let r = (cur as f32 / max.max(1) as f32)
+                                                    .clamp(0.0, 1.0);
                                                 (
                                                     Visibility::Inherited,
                                                     r * 100.0,
-                                                    crate::player::inventory::durability_bar_color(r),
+                                                    crate::player::inventory::durability_bar_color(
+                                                        r,
+                                                    ),
                                                 )
                                             }
                                             _ => (
@@ -660,12 +665,7 @@ pub(super) fn sync_hotbar_ui(
             Without<HotbarSlotFrame>,
         ),
     >,
-    (
-        mut slot_dur_track_q,
-        mut slot_dur_fill_q,
-        mut off_dur_track_q,
-        mut off_dur_fill_q,
-    ): (
+    (mut slot_dur_track_q, mut slot_dur_fill_q, mut off_dur_track_q, mut off_dur_fill_q): (
         Query<
             (&HotbarSlotDurabilityTrack, &mut Visibility),
             (

@@ -1206,7 +1206,17 @@ pub(super) fn stamp_tree(
                     bz,
                     h,
                 );
-                stamp_hanging_vines(w, rx, ry + th - 1, rz, 4, Voxel::VegeHangingVinesTip, 7, 4, h);
+                stamp_hanging_vines(
+                    w,
+                    rx,
+                    ry + th - 1,
+                    rz,
+                    4,
+                    Voxel::VegeHangingVinesTip,
+                    7,
+                    4,
+                    h,
+                );
                 maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
                 th
             } else if size_roll >= 3 {
@@ -1257,7 +1267,17 @@ pub(super) fn stamp_tree(
                     Voxel::MahoganyLeaves,
                     h ^ 0x101,
                 );
-                stamp_hanging_vines(w, rx, ry + th - 1, rz, 3, Voxel::VegeHangingVinesTip, 8, 3, h);
+                stamp_hanging_vines(
+                    w,
+                    rx,
+                    ry + th - 1,
+                    rz,
+                    3,
+                    Voxel::VegeHangingVinesTip,
+                    8,
+                    3,
+                    h,
+                );
                 maybe_stamp_tree_nests(w, rx, ry + th - 1, rz, true, h);
                 th
             } else {
@@ -1561,16 +1581,7 @@ pub(super) fn stamp_tree(
             }
             if height >= 5 {
                 let bx = if ((h >> 10) & 1) == 0 { 1 } else { -1 };
-                stamp_horizontal_branch(
-                    w,
-                    rx,
-                    ry + height - 2,
-                    rz,
-                    bx,
-                    0,
-                    1,
-                    Voxel::CharredLog,
-                );
+                stamp_horizontal_branch(w, rx, ry + height - 2, rz, bx, 0, 1, Voxel::CharredLog);
             }
         }
         TreeArchetype::GiantMushroom(cap_voxel) => {

@@ -140,8 +140,14 @@ fn test_pillar_and_leaves_textures_and_tinting() {
     // 1. Pillar blocks must have distinct bark/side textures, never top rings on sides!
     assert_eq!(Voxel::OakLog.side_texture_name(), Some("tree_oak_bark"));
     assert_eq!(Voxel::OakLog.top_texture_name(), Some("tree_oak_log"));
-    assert_eq!(Voxel::BoneBlock.side_texture_name(), Some("organic_bone_side"));
-    assert_eq!(Voxel::BoneBlock.top_texture_name(), Some("organic_bone_top"));
+    assert_eq!(
+        Voxel::BoneBlock.side_texture_name(),
+        Some("organic_bone_side")
+    );
+    assert_eq!(
+        Voxel::BoneBlock.top_texture_name(),
+        Some("organic_bone_top")
+    );
     assert_eq!(
         Voxel::WildBambooStalk.texture_name(),
         Some("wild_bamboo_stalk")

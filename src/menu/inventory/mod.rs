@@ -744,6 +744,7 @@ pub(super) fn sync_inventory_character_panel(
     mut preview_assets: Option<ResMut<InventoryCharPreviewAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
     window_q: Query<&Window, With<PrimaryWindow>>,
+    root_added: Query<(), Added<InventoryMenuRoot>>,
     (
         mut preview_cam_q,
         mut preview_root_q,
@@ -843,6 +844,10 @@ pub(super) fn sync_inventory_character_panel(
     )>,
 ) {
     use crate::player::model::PIXEL_SCALE;
+
+    if !root_added.is_empty() {
+        *last_panel_stats = Default::default();
+    }
 
     if *tab_state != InventoryTab::Player {
         for mut cam in &mut preview_cam_q {
@@ -1095,6 +1100,7 @@ pub(super) fn sync_inventory_character_panel(
     }
 }
 
+#[allow(clippy::type_complexity)]
 pub(super) fn spawn_inventory_menu(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
@@ -1108,9 +1114,13 @@ pub(super) fn spawn_inventory_menu(
     active_cat: Res<ActiveCreativeCategory>,
     scroll_state: Res<InventoryScrollState>,
     search_query: Res<CreativeSearchQuery>,
-    app_font: Option<Res<AppFont>>,
-    loc: Option<Res<crate::core::Localization>>,
-    local_config: Option<Res<crate::core::LocalConfig>>,
+    (app_font, loc, local_config, appearance, selected_subrace): (
+        Option<Res<AppFont>>,
+        Option<Res<crate::core::Localization>>,
+        Option<Res<crate::core::LocalConfig>>,
+        Option<Res<crate::player::CharacterAppearance>>,
+        Option<Res<crate::player::SelectedSubrace>>,
+    ),
 ) {
     let is_creative = game_mode.is_none_or(|m| *m == crate::player::GameMode::Creative);
     if !is_creative {
@@ -1140,6 +1150,8 @@ pub(super) fn spawn_inventory_menu(
         app_font.as_ref().map(|f| f.source()),
         loc.as_deref(),
         dimming_alpha,
+        appearance.as_deref(),
+        selected_subrace.as_deref(),
     );
 }
 

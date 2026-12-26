@@ -194,7 +194,12 @@ impl TerrainGenerator {
         world_z: i32,
     ) -> (f32, BiomeType, bool, ClimateSample) {
         if self.block_lab_mode {
-            return (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
+            return (
+                13.0,
+                BiomeType::Grasslands,
+                false,
+                TerrainColumn::default().climate,
+            );
         }
         self.active_sample_column_data(world_x, world_z)
     }
@@ -216,7 +221,12 @@ impl TerrainGenerator {
         world_zs: [i32; 4],
     ) -> [(f32, BiomeType, bool, ClimateSample); 4] {
         if self.block_lab_mode {
-            let flat = (13.0, BiomeType::Grasslands, false, TerrainColumn::default().climate);
+            let flat = (
+                13.0,
+                BiomeType::Grasslands,
+                false,
+                TerrainColumn::default().climate,
+            );
             return [flat; 4];
         }
         [

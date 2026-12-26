@@ -305,7 +305,8 @@ impl Plugin for SurvivalHudPlugin {
             .add_systems(
                 Update,
                 (
-                    sync_hud_portrait_3d.after(crate::environment::screen_visuals::ScreenVisualsSet),
+                    sync_hud_portrait_3d
+                        .after(crate::environment::screen_visuals::ScreenVisualsSet),
                     update_portrait_overlay_particles
                         .after(crate::environment::screen_visuals::ScreenVisualsSet),
                     sync_vitals_with_subrace_and_movement,

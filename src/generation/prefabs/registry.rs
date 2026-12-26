@@ -195,8 +195,11 @@ fn collect_prefab_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 static PREFAB_REGISTRY_CACHE: OnceLock<RwLock<Arc<PrefabRegistry>>> = OnceLock::new();
 
 pub fn get_prefab_registry() -> Arc<PrefabRegistry> {
-    let lock = PREFAB_REGISTRY_CACHE
-        .get_or_init(|| RwLock::new(Arc::new(PrefabRegistry::load_from_dir(Path::new(PREFABS_DIR)))));
+    let lock = PREFAB_REGISTRY_CACHE.get_or_init(|| {
+        RwLock::new(Arc::new(PrefabRegistry::load_from_dir(Path::new(
+            PREFABS_DIR,
+        ))))
+    });
     if let Ok(guard) = lock.read() {
         return guard.clone();
     }

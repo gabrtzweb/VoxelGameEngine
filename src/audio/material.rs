@@ -153,9 +153,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         if id.ends_with("_bricks") || id.starts_with("deco_plaster") || id == "deco_shingles" {
             return SoundMaterial::Masonry;
         }
-        if id.starts_with("deco_ceramic")
-            || id == "deco_flower_pot"
-            || id == "deco_bucket_ceramic"
+        if id.starts_with("deco_ceramic") || id == "deco_flower_pot" || id == "deco_bucket_ceramic"
         {
             return SoundMaterial::Ceramic;
         }
@@ -303,7 +301,9 @@ impl SoundMaterial {
             Self::Water => sound_list!(
                 "water",
                 "step",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
         }
     }
@@ -337,7 +337,9 @@ impl SoundMaterial {
             Self::Water => sound_list!(
                 "water",
                 "step",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
         }
     }
@@ -371,7 +373,9 @@ impl SoundMaterial {
             Self::Water => sound_list!(
                 "water",
                 "step",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
         }
     }
@@ -392,7 +396,9 @@ impl SoundMaterial {
             Self::Snow => sound_list!(
                 "snow",
                 "step",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
             Self::Wood | Self::WoodLight | Self::WoodHeavy | Self::SmallProp => {
                 sound_list!("wood", "step", ["01", "02", "03", "04", "05", "06"])
@@ -410,7 +416,9 @@ impl SoundMaterial {
             Self::Water => sound_list!(
                 "water",
                 "step",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
         }
     }
@@ -420,7 +428,9 @@ impl SoundMaterial {
             Self::Snow => sound_list!(
                 "snow",
                 "run",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
             _ => self.walk_sounds(),
         }
@@ -431,7 +441,9 @@ impl SoundMaterial {
             Self::Snow => sound_list!(
                 "snow",
                 "run",
-                ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+                [
+                    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"
+                ]
             ),
             _ => self.walk_sounds(),
         }
@@ -543,10 +555,7 @@ mod tests {
                 ("land", mat.land_sounds()),
             ];
             for (kind, paths) in lists {
-                assert!(
-                    !paths.is_empty(),
-                    "{mat:?} has empty {kind} sound list"
-                );
+                assert!(!paths.is_empty(), "{mat:?} has empty {kind} sound list");
                 for rel in paths {
                     let full = assets_dir.join(rel);
                     assert!(
