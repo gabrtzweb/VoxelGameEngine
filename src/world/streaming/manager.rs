@@ -95,12 +95,14 @@ pub struct GeneratedChunk {
 pub struct LodMeshingTask {
     pub coordinate: IVec2,
     pub lod: ChunkLod,
+    pub mod_revision: u64,
     pub task: Task<CompletedLodMesh>,
 }
 
 pub struct CompletedLodMesh {
     pub coordinate: IVec2,
     pub lod: ChunkLod,
+    pub mod_revision: u64,
     pub meshes: crate::meshing::greedy::ChunkMeshes,
     pub map_chunks: Vec<(IVec2, crate::map::MapChunk)>,
 }

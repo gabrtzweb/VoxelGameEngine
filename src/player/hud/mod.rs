@@ -85,6 +85,21 @@ impl PlayerExperience {
     pub fn progress_fraction(&self) -> f32 {
         (self.xp as f32 / self.xp_to_next.max(1) as f32).clamp(0.0, 1.0)
     }
+
+    pub fn load_from_saved(&mut self, data: &crate::player::CharacterProgressionData) {
+        self.level = data.level.max(1);
+        self.xp_to_next = Self::xp_required_for_level(self.level);
+        self.xp = data.xp.min(self.xp_to_next.saturating_sub(1));
+        self.skill_points = data.skill_points;
+        self.total_xp = data.total_xp;
+    }
+
+    pub fn write_to_saved(&self, data: &mut crate::player::CharacterProgressionData) {
+        data.level = self.level.max(1);
+        data.xp = self.xp;
+        data.skill_points = self.skill_points;
+        data.total_xp = self.total_xp;
+    }
 }
 
 #[derive(Event, Debug, Clone, Copy)]

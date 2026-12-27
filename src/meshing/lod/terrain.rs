@@ -155,6 +155,7 @@ pub fn build_lod_mesh(
     lod: ChunkLod,
     generator: &TerrainGenerator,
     textures: &VoxelTextureRegistry,
+    region_mods: Option<&crate::world::modifications::LodRegionMods>,
 ) -> ChunkMeshes {
     let stride = lod.stride();
     let region_size = lod.chunk_extent() * CHUNK_SIZE as i32;
@@ -184,8 +185,17 @@ pub fn build_lod_mesh(
                 generator.sample_column(world_x, world_z)
             };
             let k = idx(i, j);
-            let (eff_height, eff_mat) =
+            let (mut eff_height, eff_mat) =
                 generator.lod_surface_height_and_material(world_x, world_z, col);
+            if let Some(mods) = region_mods
+                && let Some(broken) = mods.broken_blocks.get(&(world_x, world_z))
+            {
+                let mut steps = 0u8;
+                while steps < 16 && broken.contains(&eff_height) {
+                    eff_height -= 1;
+                    steps += 1;
+                }
+            }
             cols[k] = col;
             heights[k] = eff_height;
             water_levels[k] = col.water_level;
@@ -470,6 +480,10 @@ pub fn build_lod_mesh(
                 let ground = materials[k];
                 let world_z = chunk_origin_z + j * stride + sample_offset;
 
+                if region_mods.is_some_and(|m| m.modified_columns.contains(&(world_x, world_z))) {
+                    continue;
+                }
+
                 let Some(prop) = crate::generation::flora::sample_lod_surface_prop(
                     world_x,
                     world_z,
@@ -586,6 +600,21 @@ pub fn build_lod_mesh(
         // to preserve dense horizon silhouettes at half the triangle count.
         if is_lod3 && ((tree.root_x.div_euclid(7) ^ tree.root_z.div_euclid(7)) & 1) != 0 {
             continue;
+        }
+        // Skip procedural trees whose trunk neighborhood was edited (chopped/cleared) by the player.
+        if let Some(mods) = region_mods {
+            let mut touched = false;
+            'check_tree: for dz in -1..=1 {
+                for dx in -1..=1 {
+                    if mods.modified_columns.contains(&(tree.root_x + dx, tree.root_z + dz)) {
+                        touched = true;
+                        break 'check_tree;
+                    }
+                }
+            }
+            if touched {
+                continue;
+            }
         }
 
         let lx = (tree.root_x - chunk_origin_x) as f32 + 0.5;
@@ -769,6 +798,64 @@ pub fn build_lod_mesh(
                     );
                 }
             }
+        }
+    }
+
+    // --- E. Player-Built 3D Structures (RLE vertical columns for fast distant visibility) ---
+    if let Some(mods) = region_mods {
+        let pad = if is_lod3 { 0.25 } else { 0.0 };
+        let max_x = chunk_origin_x + region_size;
+        let max_z = chunk_origin_z + region_size;
+        let mut run: Option<(i32, i32, i32, i32, Voxel)> = None;
+
+        let flush_run = |opaque: &mut MeshBuffers,
+                         transparent: &mut MeshBuffers,
+                         r: (i32, i32, i32, i32, Voxel)| {
+            let (wx, wz, y0, y1, voxel) = r;
+            let lx = (wx - chunk_origin_x) as f32;
+            let lz = (wz - chunk_origin_z) as f32;
+            let wpos = IVec3::new(wx, y1, wz);
+            let layer = textures
+                .get_face_texture_info(voxel, wpos, FaceDirection::PositiveX)
+                .0 as f32;
+            let mut tint = voxel.tint_color_at(wpos);
+            tint[3] = 1.0;
+            let buf = if voxel.is_transparent() || voxel.is_fluid_transparent() {
+                transparent
+            } else {
+                opaque
+            };
+            push_lod_box(
+                buf,
+                lx - pad,
+                y0 as f32,
+                lz - pad,
+                lx + 1.0 + pad,
+                (y1 + 1) as f32,
+                lz + 1.0 + pad,
+                layer,
+                tint,
+                true,
+            );
+        };
+
+        for &(pos, voxel) in &mods.placed_blocks {
+            if !(chunk_origin_x..max_x).contains(&pos.x)
+                || !(chunk_origin_z..max_z).contains(&pos.z)
+            {
+                continue;
+            }
+            if let Some((rx, rz, ry0, ry1, rv)) = run {
+                if rx == pos.x && rz == pos.z && rv == voxel && pos.y == ry1 + 1 {
+                    run = Some((rx, rz, ry0, pos.y, rv));
+                    continue;
+                }
+                flush_run(&mut opaque_buffers, &mut transparent_buffers, (rx, rz, ry0, ry1, rv));
+            }
+            run = Some((pos.x, pos.z, pos.y, pos.y, voxel));
+        }
+        if let Some(r) = run {
+            flush_run(&mut opaque_buffers, &mut transparent_buffers, r);
         }
     }
 

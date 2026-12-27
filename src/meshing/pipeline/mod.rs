@@ -249,6 +249,7 @@ impl ChunkMeshRegistry {
 pub struct LodMeshRegistry {
     entries: HashMap<IVec2, ChunkRenderData>,
     lods: HashMap<IVec2, super::lod::ChunkLod>,
+    mod_revisions: HashMap<IVec2, u64>,
     total_vertices: usize,
     total_triangles: usize,
 }
@@ -280,6 +281,10 @@ impl LodMeshRegistry {
         self.lods.get(coordinate).copied()
     }
 
+    pub fn get_mod_revision(&self, coordinate: &IVec2) -> u64 {
+        self.mod_revisions.get(coordinate).copied().unwrap_or(0)
+    }
+
     pub fn clear(&mut self, commands: &mut Commands) {
         for (_, data) in self.entries.drain() {
             if let Some(part) = data.opaque {
@@ -290,6 +295,7 @@ impl LodMeshRegistry {
             }
         }
         self.lods.clear();
+        self.mod_revisions.clear();
         self.total_vertices = 0;
         self.total_triangles = 0;
     }

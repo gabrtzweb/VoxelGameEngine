@@ -19,6 +19,7 @@ pub fn start_lod_meshing_tasks(
     mut commands: Commands,
     terrain_generator: Res<TerrainGenerator>,
     material: Option<Res<ChunkMaterial>>,
+    modifications: Option<Res<crate::world::WorldModificationStore>>,
     active_tasks: Query<&LodMeshingTask>,
     mut queues: ResMut<ChunkStreamingQueues>,
 ) {
@@ -47,9 +48,21 @@ pub fn start_lod_meshing_tasks(
 
         let generator = terrain_generator.clone();
         let textures = material.texture_registry.clone();
+        let mod_revision = modifications
+            .as_ref()
+            .map_or(0, |m| m.region_revision(coordinate, lod.chunk_extent()));
+        let region_mods = modifications
+            .as_ref()
+            .and_then(|m| m.snapshot_lod_region(coordinate, lod.chunk_extent()));
 
         let task = pool.spawn(async move {
-            let meshes = build_lod_mesh(coordinate, lod, &generator, &textures);
+            let meshes = build_lod_mesh(
+                coordinate,
+                lod,
+                &generator,
+                &textures,
+                region_mods.as_ref(),
+            );
             let mut map_chunks = Vec::new();
             for dx in 0..lod.chunk_extent() {
                 for dz in 0..lod.chunk_extent() {
@@ -62,6 +75,7 @@ pub fn start_lod_meshing_tasks(
             CompletedLodMesh {
                 coordinate,
                 lod,
+                mod_revision,
                 meshes,
                 map_chunks,
             }
@@ -70,6 +84,7 @@ pub fn start_lod_meshing_tasks(
         commands.spawn(LodMeshingTask {
             coordinate,
             lod,
+            mod_revision,
             task,
         });
     }
@@ -123,6 +138,7 @@ pub fn collect_lod_meshing_tasks(
             &mut commands,
             completed.coordinate,
             completed.lod,
+            completed.mod_revision,
             completed.meshes,
             &mut lod_registry,
             &mut meshes,

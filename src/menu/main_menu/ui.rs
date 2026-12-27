@@ -986,11 +986,21 @@ pub(super) fn spawn_main_menu(
                                                                     }),
                                                                     text_shadow_default(),
                                                                 ));
+                                                                let lv_lbl = loc
+                                                                    .as_ref()
+                                                                    .map_or("Lv.", |l| {
+                                                                        l.t("menu.main.char_level")
+                                                                    });
                                                                 info.spawn((
                                                                     Pickable::IGNORE,
                                                                     Text::new(format!(
-                                                                        "{}  ·  Lv. 1",
-                                                                        s_origin
+                                                                        "{}  ·  {} {}",
+                                                                        s_origin,
+                                                                        lv_lbl,
+                                                                        saved
+                                                                            .progression
+                                                                            .level
+                                                                            .max(1)
                                                                     )),
                                                                     make_font(12.0),
                                                                     TextColor(palette::TEXT_MUTED),

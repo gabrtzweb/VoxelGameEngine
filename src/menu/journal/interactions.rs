@@ -228,6 +228,63 @@ pub(super) fn handle_journal_nav_clicks(
     }
 }
 
+pub(super) fn handle_journal_stats_scope_toggle(
+    active_tab: Res<JournalTab>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut scope: ResMut<JournalStatsScope>,
+    mut btns_q: Query<
+        (&Hovered, &JournalStatsScopeBtn, &mut BackgroundColor, &mut BorderColor, &Children),
+        With<Button>,
+    >,
+    mut text_color_q: Query<&mut TextColor>,
+    mut stat_val_q: Query<(&JournalStatValue, &mut Text)>,
+) {
+    if *active_tab != JournalTab::Statistics {
+        return;
+    }
+    if mouse.just_pressed(MouseButton::Left) {
+        for (hovered, btn, _, _, _) in &btns_q {
+            if hovered.get() && *scope != btn.0 {
+                *scope = btn.0;
+            }
+        }
+    }
+    if !scope.is_changed() {
+        return;
+    }
+    for (_, btn, mut bg, mut border, children) in &mut btns_q {
+        let is_active = btn.0 == *scope;
+        *bg = BackgroundColor(if is_active {
+            palette::SLOT_SELECTED_BG
+        } else {
+            Color::NONE
+        });
+        *border = BorderColor::all(if is_active {
+            palette::CRIMSON_BORDER
+        } else {
+            Color::NONE
+        });
+        for child in children.iter() {
+            if let Ok(mut tc) = text_color_q.get_mut(child) {
+                tc.0 = if is_active {
+                    palette::TEXT_SILVER_BRIGHT
+                } else {
+                    palette::TEXT_MUTED
+                };
+            }
+        }
+    }
+    for (val, mut text) in &mut stat_val_q {
+        let target = match *scope {
+            JournalStatsScope::ThisWorld => &val.world_val,
+            JournalStatsScope::CharacterTotal => &val.character_val,
+        };
+        if text.0 != *target {
+            text.0 = target.clone();
+        }
+    }
+}
+
 pub(super) fn update_journal_tab_view(
     active_tab: Res<JournalTab>,
     nav_query: Query<(&JournalNavButton, &Hovered, &Children)>,
@@ -267,8 +324,9 @@ pub(super) fn update_journal_tab_view(
         return;
     }
 
+    let active_hub = active_tab.hub_category();
     for (sec, mut node) in &mut sections_query {
-        let next = if sec.0 == *active_tab {
+        let next = if sec.0 == active_hub {
             Display::Flex
         } else {
             Display::None
@@ -407,8 +465,10 @@ pub(super) fn update_journal_tooltip(
 
     let mut hovered_text: Option<String> = None;
 
+    let active_hub = active_tab.hub_category();
     for (hovered, card, tip, mut border) in &mut cards_q {
-        let is_active_hover = card.tab == *active_tab && hovered.get();
+        let is_active_hover =
+            card.hub == active_hub && active_tab.matches_group(card.subtab) && hovered.get();
         let next_border = BorderColor::all(if is_active_hover {
             palette::ACCENT_LINE
         } else {
@@ -483,10 +543,11 @@ pub(super) fn handle_journal_search_input(
         search.is_focused = false;
     }
 
+    let active_hub = active_tab.hub_category();
     if mouse.just_pressed(MouseButton::Left) {
         let mut clicked_box = false;
         for (hovered, box_tab, _) in &boxes_q {
-            if box_tab.0 == *active_tab && hovered.get() {
+            if box_tab.0 == active_hub && hovered.get() {
                 clicked_box = true;
                 break;
             }
@@ -513,7 +574,7 @@ pub(super) fn handle_journal_search_input(
             l.t("journal.search.placeholder")
         });
         for (_, box_tab, mut border) in &mut boxes_q {
-            let active_focus = search.is_focused && box_tab.0 == *active_tab;
+            let active_focus = search.is_focused && box_tab.0 == active_hub;
             *border = BorderColor::all(if active_focus {
                 palette::ACCENT_LINE
             } else {
@@ -521,7 +582,7 @@ pub(super) fn handle_journal_search_input(
             });
         }
         for (txt_tab, mut text, mut color) in &mut texts_q {
-            if txt_tab.0 != *active_tab {
+            if txt_tab.0 != active_hub {
                 continue;
             }
             if search.query.is_empty() {
@@ -559,14 +620,18 @@ pub(super) fn apply_journal_search_filter(
     if !search.is_changed() && !active_tab.is_changed() {
         return;
     }
+    let active_hub = active_tab.hub_category();
     let q_norm = normalize_journal_search(search.query.trim());
     let mut visible_cats: HashSet<Entity> = HashSet::new();
+    let mut cats_with_cards: HashSet<Entity> = HashSet::new();
 
     for (card, mut node) in &mut cards_q {
-        if card.tab != *active_tab {
+        if card.hub != active_hub {
             continue;
         }
-        let matches = q_norm.is_empty() || card.norm_name.contains(&q_norm);
+        cats_with_cards.insert(card.cat_entity);
+        let tab_match = active_tab.matches_group(card.subtab);
+        let matches = tab_match && (q_norm.is_empty() || card.norm_name.contains(&q_norm));
         node.display = if matches {
             visible_cats.insert(card.cat_entity);
             Display::Flex
@@ -576,14 +641,18 @@ pub(super) fn apply_journal_search_filter(
     }
 
     for (cat_entity, cat, mut node) in &mut cats_q {
-        if cat.0 != *active_tab {
+        if cat.hub != active_hub {
             continue;
         }
-        node.display = if q_norm.is_empty() || visible_cats.contains(&cat_entity) {
-            Display::Flex
-        } else {
-            Display::None
-        };
+        let tab_match = active_tab.matches_group(cat.subtab);
+        let is_placeholder = !cats_with_cards.contains(&cat_entity);
+        let show = tab_match
+            && if is_placeholder {
+                q_norm.is_empty()
+            } else {
+                q_norm.is_empty() || visible_cats.contains(&cat_entity)
+            };
+        node.display = if show { Display::Flex } else { Display::None };
     }
 }
 

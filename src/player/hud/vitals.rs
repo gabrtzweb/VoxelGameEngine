@@ -301,7 +301,7 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         if damage_this_frame > 0.0 {
             vitals.health = (vitals.health - damage_this_frame).max(0.0);
             if let Some(ref mut j) = journal {
-                j.damage_taken += damage_this_frame;
+                j.record_damage_taken(damage_this_frame);
             }
             if vitals.health <= 0.0 {
                 commands.trigger(crate::audio::PlayerVoiceEvent::Death);
@@ -331,7 +331,7 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         // 4. Death & Respawn at world spawn
         if vitals.health <= 0.0 {
             if let Some(ref mut j) = journal {
-                j.deaths += 1;
+                j.record_death();
             }
             let spawn_pos = world_spawn.map_or(Vec3::new(-10.0, 20.0, 14.0), |s| s.0);
             player_tf.translation = spawn_pos;

@@ -238,6 +238,7 @@ pub struct PaletteSwap {
     pub rock_base: Option<Voxel>,
     pub wood_log: Option<Voxel>,
     pub wood_bark: Option<Voxel>,
+    pub wood_planks: Option<Voxel>,
     pub wood_branch: Option<Voxel>,
     pub wood_leaves: Option<Voxel>,
     pub maple_leaves: Option<Voxel>,
@@ -249,6 +250,7 @@ impl PaletteSwap {
             rock_base: None,
             wood_log: None,
             wood_bark: None,
+            wood_planks: None,
             wood_branch: None,
             wood_leaves: None,
             maple_leaves: None,
@@ -276,6 +278,20 @@ impl PaletteSwap {
         Self {
             rock_base: Some(host_stone),
             ..Self::none()
+        }
+    }
+
+    /// Adapts generic Oak/Andesite structures (such as `supply_cache_01`) to match the biome.
+    pub fn for_biome_structure(biome: crate::generation::BiomeType, host_stone: Voxel) -> Self {
+        let (log, bark, planks, branch, leaves) = wood_family_for_biome(biome);
+        Self {
+            rock_base: Some(host_stone),
+            wood_log: Some(log),
+            wood_bark: Some(bark),
+            wood_planks: Some(planks),
+            wood_branch: Some(branch),
+            wood_leaves: Some(leaves),
+            maple_leaves: None,
         }
     }
 
@@ -310,6 +326,11 @@ impl PaletteSwap {
             && voxel == Voxel::OakWood
         {
             return bark;
+        }
+        if let Some(planks) = self.wood_planks
+            && voxel == Voxel::OakPlanks
+        {
+            return planks;
         }
         if let Some(branch) = self.wood_branch
             && voxel == Voxel::OakBranch
@@ -375,6 +396,98 @@ fn rock_family_for(rock: Voxel) -> (Voxel, Voxel, Voxel, Voxel) {
             Voxel::AndesitePebble,
             Voxel::AndesiteRubble,
             Voxel::AndesiteSpike,
+        ),
+    }
+}
+
+pub fn wood_family_for_biome(
+    biome: crate::generation::BiomeType,
+) -> (Voxel, Voxel, Voxel, Voxel, Voxel) {
+    use crate::generation::BiomeType;
+    match biome {
+        BiomeType::Taiga | BiomeType::Tundra | BiomeType::Glacier | BiomeType::AlpinePeaks => (
+            Voxel::PineLog,
+            Voxel::PineWood,
+            Voxel::PinePlanks,
+            Voxel::PineBranch,
+            Voxel::PineLeaves,
+        ),
+        BiomeType::Savanna | BiomeType::Badlands => (
+            Voxel::AcaciaLog,
+            Voxel::AcaciaWood,
+            Voxel::AcaciaPlanks,
+            Voxel::AcaciaBranch,
+            Voxel::AcaciaLeaves,
+        ),
+        BiomeType::Desert | BiomeType::SandyBeach | BiomeType::GravelBeach => (
+            Voxel::PalmLog,
+            Voxel::PalmWood,
+            Voxel::PalmPlanks,
+            Voxel::PalmBranch,
+            Voxel::PalmLeaves,
+        ),
+        BiomeType::Rainforest | BiomeType::BambooGrove => (
+            Voxel::MahoganyLog,
+            Voxel::MahoganyWood,
+            Voxel::MahoganyPlanks,
+            Voxel::MahoganyBranch,
+            Voxel::MahoganyLeaves,
+        ),
+        BiomeType::MangroveSwamp => (
+            Voxel::MangroveLog,
+            Voxel::MangroveWood,
+            Voxel::MangrovePlanks,
+            Voxel::MangroveBranch,
+            Voxel::MangroveLeaves,
+        ),
+        BiomeType::WillowMarsh | BiomeType::Mudflats => (
+            Voxel::WillowLog,
+            Voxel::WillowWood,
+            Voxel::WillowPlanks,
+            Voxel::WillowBranch,
+            Voxel::WillowLeaves,
+        ),
+        BiomeType::AutumnForest => (
+            Voxel::MapleLog,
+            Voxel::MapleWood,
+            Voxel::MaplePlanks,
+            Voxel::MapleBranch,
+            Voxel::MapleLeavesOrange,
+        ),
+        BiomeType::SakuraGrove => (
+            Voxel::CherryLog,
+            Voxel::CherryWood,
+            Voxel::CherryPlanks,
+            Voxel::CherryBranch,
+            Voxel::CherryLeaves,
+        ),
+        BiomeType::MistyWoods => (
+            Voxel::YewLog,
+            Voxel::YewWood,
+            Voxel::YewPlanks,
+            Voxel::YewBranch,
+            Voxel::YewLeaves,
+        ),
+        BiomeType::FlowerMeadow => (
+            Voxel::BirchLog,
+            Voxel::BirchWood,
+            Voxel::BirchPlanks,
+            Voxel::BirchBranch,
+            Voxel::BirchLeaves,
+        ),
+        BiomeType::VolcanicWastes | BiomeType::GeothermalBasin => (
+            Voxel::CharredLog,
+            Voxel::CharredWood,
+            Voxel::CharredPlanks,
+            Voxel::CharredBranch,
+            Voxel::MapleLeavesDead,
+        ),
+        _ => (
+            Voxel::OakLog,
+            Voxel::OakWood,
+            Voxel::OakPlanks,
+            Voxel::OakBranch,
+            Voxel::OakLeaves,
         ),
     }
 }

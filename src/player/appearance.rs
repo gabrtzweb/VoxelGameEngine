@@ -576,11 +576,86 @@ pub struct PlayerCharacterMaterial {
 pub const MAX_SAVED_CHARACTERS: usize = 3;
 pub const CHARACTERS_FILE_PATH: &str = "characters.json";
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CharacterLifetimeStats {
+    #[serde(default)]
+    pub time_played_secs: f32,
+    #[serde(default)]
+    pub days_survived: u64,
+    #[serde(default)]
+    pub blocks_placed: u64,
+    #[serde(default)]
+    pub blocks_broken: u64,
+    #[serde(default)]
+    pub ores_mined: u64,
+    #[serde(default)]
+    pub timber_chopped: u64,
+    #[serde(default)]
+    pub crops_harvested: u64,
+    #[serde(default)]
+    pub items_dropped: u64,
+    #[serde(default)]
+    pub distance_traveled: f32,
+    #[serde(default)]
+    pub distance_swum: f32,
+    #[serde(default)]
+    pub jumps_performed: u64,
+    #[serde(default)]
+    pub deaths: u64,
+    #[serde(default)]
+    pub damage_taken: f32,
+    #[serde(default)]
+    pub max_altitude: Option<i32>,
+    #[serde(default)]
+    pub min_altitude: Option<i32>,
+}
+
+fn default_char_level() -> u32 {
+    1
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CharacterProgressionData {
+    #[serde(default = "default_char_level")]
+    pub level: u32,
+    #[serde(default)]
+    pub xp: u32,
+    #[serde(default)]
+    pub skill_points: u32,
+    #[serde(default)]
+    pub total_xp: u64,
+    #[serde(default)]
+    pub discovered_biomes: Vec<String>,
+    #[serde(default)]
+    pub discovered_voxels: Vec<String>,
+    #[serde(default)]
+    pub discovered_mobs: Vec<String>,
+    #[serde(default)]
+    pub stats: CharacterLifetimeStats,
+}
+
+impl Default for CharacterProgressionData {
+    fn default() -> Self {
+        Self {
+            level: 1,
+            xp: 0,
+            skill_points: 0,
+            total_xp: 0,
+            discovered_biomes: Vec::new(),
+            discovered_voxels: Vec::new(),
+            discovered_mobs: Vec::new(),
+            stats: CharacterLifetimeStats::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedCharacter {
     pub id: u64,
     pub origin: CharacterSubrace,
     pub appearance: CharacterAppearance,
+    #[serde(default)]
+    pub progression: CharacterProgressionData,
 }
 
 /// Persistent roster of up to 3 saved player characters stored in `characters.json`.
@@ -637,6 +712,10 @@ impl CharacterRoster {
         self.active_index.and_then(|i| self.characters.get(i))
     }
 
+    pub fn active_mut(&mut self) -> Option<&mut SavedCharacter> {
+        self.active_index.and_then(|i| self.characters.get_mut(i))
+    }
+
     pub fn add_character(
         &mut self,
         origin: CharacterSubrace,
@@ -649,6 +728,7 @@ impl CharacterRoster {
                 .min(self.characters.len() - 1);
             self.characters[idx].origin = origin;
             self.characters[idx].appearance = appearance;
+            self.characters[idx].progression = CharacterProgressionData::default();
             self.active_index = Some(idx);
             self.save_to_disk();
             return idx;
@@ -659,6 +739,7 @@ impl CharacterRoster {
             id,
             origin,
             appearance,
+            progression: CharacterProgressionData::default(),
         });
         let idx = self.characters.len() - 1;
         self.active_index = Some(idx);

@@ -150,6 +150,29 @@ impl PrefabRegistry {
         self.total_prefabs
     }
 
+    pub fn all_prefabs_sorted(&self) -> Vec<Arc<PrefabData>> {
+        let mut all: Vec<Arc<PrefabData>> = self
+            .by_family
+            .values()
+            .flat_map(|list| list.iter().cloned())
+            .collect();
+        all.sort_by(|a, b| {
+            a.category
+                .cmp(&b.category)
+                .then_with(|| a.family.cmp(&b.family))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        all
+    }
+
+    pub fn find_by_id(&self, id: &str) -> Option<Arc<PrefabData>> {
+        self.by_family
+            .values()
+            .flat_map(|list| list.iter())
+            .find(|p| p.id == id)
+            .cloned()
+    }
+
     pub fn variants(&self, category: &str, family: &str) -> &[Arc<PrefabData>] {
         self.by_family
             .get(&(category.to_string(), family.to_string()))

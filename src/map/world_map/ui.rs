@@ -333,7 +333,7 @@ pub(super) fn spawn_world_map_ui(
                 strip.spawn((
                     Pickable::IGNORE,
                     ImageNode {
-                        image: UiIcon::Map.load(&asset_server),
+                        image: UiIcon::Globe.load(&asset_server),
                         color: palette::TEXT_SILVER_BRIGHT,
                         ..default()
                     },

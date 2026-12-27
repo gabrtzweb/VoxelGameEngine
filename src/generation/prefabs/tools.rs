@@ -4,7 +4,8 @@ use bevy::{picking::Pickable, prelude::*};
 
 use super::format::PrefabBlock;
 use super::registry::{
-    LibraryPlot, LibraryPlotsManifest, load_library_plots_manifest, save_library_plots_manifest,
+    LibraryPlot, LibraryPlotsManifest, get_prefab_registry, load_library_plots_manifest,
+    save_library_plots_manifest,
 };
 use super::transform::{
     mirror_offset_x, mirror_offset_z, mirror_shape_orient_x, mirror_shape_orient_z,
@@ -32,6 +33,13 @@ pub struct CreatePlotRequest {
 }
 
 #[derive(Clone, Debug)]
+pub struct SpawnPrefabPlotRequest {
+    pub prefab_id: String,
+    pub center_xz: IVec2,
+    pub rot_steps: u8,
+}
+
+#[derive(Clone, Debug)]
 pub struct PlotClipboard {
     pub source_id: String,
     pub blocks: Vec<PrefabBlock>,
@@ -44,6 +52,7 @@ pub enum PlotEditAction {
     MirrorActiveX,
     MirrorActiveZ,
     ClearActive,
+    DeleteActive,
 }
 
 #[derive(Component)]
@@ -68,6 +77,11 @@ pub struct ActiveLibraryPlots {
     pub clipboard: Option<PlotClipboard>,
     pub paste_rot_steps: u8,
     pub pending_edit: Option<PlotEditAction>,
+    pub spawn_filter: String,
+    pub selected_spawn_prefab_id: String,
+    pub spawn_rot_steps: u8,
+    pub pending_spawn: Option<SpawnPrefabPlotRequest>,
+    pub confirm_delete_plot_id: Option<String>,
 }
 
 impl Default for ActiveLibraryPlots {
@@ -87,6 +101,11 @@ impl Default for ActiveLibraryPlots {
             clipboard: None,
             paste_rot_steps: 0,
             pending_edit: None,
+            spawn_filter: String::new(),
+            selected_spawn_prefab_id: String::new(),
+            spawn_rot_steps: 0,
+            pending_spawn: None,
+            confirm_delete_plot_id: None,
         }
     }
 }
@@ -99,6 +118,7 @@ impl Plugin for PrefabLibraryToolsPlugin {
             Update,
             (
                 process_create_plot_request,
+                process_spawn_prefab_plot_request,
                 process_plot_edit_action,
                 draw_display_world_plot_gizmos,
                 update_display_world_plot_banner,
@@ -209,6 +229,140 @@ fn process_create_plot_request(
         error!("Failed to save library_plots.json: {e}");
     } else {
         info!("Created new prefab plot '{clean_id}' at ({ax}, 14, {az})");
+    }
+}
+
+fn process_spawn_prefab_plot_request(
+    mut active_plots: ResMut<ActiveLibraryPlots>,
+    world: Option<ResMut<VoxelWorld>>,
+    mut queues: Option<ResMut<ChunkStreamingQueues>>,
+    mut map_cache: Option<ResMut<MapCache>>,
+) {
+    let Some(req) = active_plots.pending_spawn.take() else {
+        return;
+    };
+    let Some(prefab) = get_prefab_registry().find_by_id(&req.prefab_id) else {
+        warn!("Spawn plot failed: prefab '{}' not found", req.prefab_id);
+        return;
+    };
+    let Some(mut w) = world else {
+        return;
+    };
+
+    let half_x = (prefab.size[0] as i32 / 2).max(4);
+    let half_z = (prefab.size[2] as i32 / 2).max(4);
+    let height = (prefab.size[1] as i32).max(10);
+    let (rot_hx, rot_hz) = if (req.rot_steps & 1) == 1 {
+        (half_z, half_x)
+    } else {
+        (half_x, half_z)
+    };
+    let ax = req.center_xz.x;
+    let az = req.center_xz.y;
+    let min_x = ax - rot_hx;
+    let max_x = ax + rot_hx;
+    let min_z = az - rot_hz;
+    let max_z = az + rot_hz;
+    let min_y = 14;
+    let max_y = (14 + height - 1).min(78);
+
+    // Reuse prefab id if unused, otherwise suffix _2, _3, ...
+    let mut plot_id = prefab.id.clone();
+    if active_plots.manifest.plots.iter().any(|p| p.id == plot_id) {
+        let mut n = 2usize;
+        while active_plots
+            .manifest
+            .plots
+            .iter()
+            .any(|p| p.id == format!("{}_{n}", prefab.id))
+        {
+            n += 1;
+        }
+        plot_id = format!("{}_{n}", prefab.id);
+    }
+
+    let folder = match prefab.category.as_str() {
+        "tree" => format!("trees/{}", prefab.family),
+        "bush" => "bushes".to_string(),
+        "boulder" => "boulders".to_string(),
+        "fallen_log" => "fallen_logs".to_string(),
+        "mushroom" => format!("mushrooms/{}", prefab.family),
+        "marine" => format!("marine/{}", prefab.family),
+        "structure" => format!("structures/{}", prefab.family),
+        other => format!("{other}/{}", prefab.family),
+    };
+    let plot = LibraryPlot {
+        id: plot_id.clone(),
+        category: prefab.category.clone(),
+        family: prefab.family.clone(),
+        variant: "spawned".to_string(),
+        prefab_path: format!("{folder}/{plot_id}.dprefab"),
+        min: [min_x, min_y, min_z],
+        max: [max_x, max_y, max_z],
+        anchor: [ax, 14, az],
+        weight: prefab.weight,
+        rotation: "any90".to_string(),
+        air_mode: match prefab.air_mode {
+            super::format::AirMode::Carve => "carve".to_string(),
+            super::format::AirMode::Ignore => "ignore".to_string(),
+        },
+        foundation: match prefab.foundation {
+            super::format::FoundationMode::None => "none".to_string(),
+            super::format::FoundationMode::RootsDown => "roots_down".to_string(),
+            super::format::FoundationMode::StoneSkirt => "stone_skirt".to_string(),
+        },
+        palette_binding: None,
+    };
+
+    let border_v = border_voxel_for_category(&prefab.category);
+    let mut dirty_chunks = HashSet::new();
+    clear_plot_blocks(&mut w, &plot, &mut dirty_chunks);
+    for wx in (min_x - 1)..=(max_x + 1) {
+        for wz in (min_z - 1)..=(max_z + 1) {
+            let on_edge = wx == min_x - 1 || wx == max_x + 1 || wz == min_z - 1 || wz == max_z + 1;
+            if on_edge {
+                let is_corner = (wx == min_x - 1 || wx == max_x + 1)
+                    && (wz == min_z - 1 || wz == max_z + 1);
+                let pos = IVec3::new(wx, 13, wz);
+                w.set_voxel(
+                    pos,
+                    if is_corner {
+                        Voxel::NullBlockPrototypeWhite
+                    } else {
+                        border_v
+                    },
+                );
+                w.set_shape(pos, BlockShape::Full, 0);
+                let (cc, _) = VoxelWorld::world_voxel_to_chunk(pos);
+                dirty_chunks.insert(cc);
+            }
+        }
+    }
+    let anchor_pos = IVec3::new(ax, 13, az);
+    w.set_voxel(anchor_pos, Voxel::PrefabAnchor);
+    w.set_shape(anchor_pos, BlockShape::Full, 0);
+    let (acc, _) = VoxelWorld::world_voxel_to_chunk(anchor_pos);
+    dirty_chunks.insert(acc);
+
+    write_transformed_plot_blocks(
+        &mut w,
+        &plot,
+        &prefab.blocks,
+        &mut dirty_chunks,
+        |dx, dz| rotate_offset_cw(dx, dz, req.rot_steps),
+        |v, sh, o| rotate_shape_orient_cw(v, sh, o, req.rot_steps),
+    );
+    mark_plot_chunks_dirty(&dirty_chunks, &mut queues, &mut map_cache);
+
+    active_plots.manifest.plots.push(plot);
+    if let Err(e) = save_library_plots_manifest(&active_plots.manifest) {
+        error!("Failed to save library_plots.json: {e}");
+    } else {
+        info!(
+            "Spawned prefab '{}' as plot '{plot_id}' at ({ax}, 14, {az}) ({}°)",
+            prefab.id,
+            (req.rot_steps & 3) * 90
+        );
     }
 }
 
@@ -510,6 +664,27 @@ fn process_plot_edit_action(
                 mirror_shape_orient_z,
             );
             info!("Mirrored plot '{}' along Z axis", plot.id);
+        }
+        PlotEditAction::DeleteActive => {
+            clear_plot_blocks(&mut w, &plot, &mut dirty_chunks);
+            for wx in (plot.min[0] - 1)..=(plot.max[0] + 1) {
+                for wz in (plot.min[2] - 1)..=(plot.max[2] + 1) {
+                    let pos = IVec3::new(wx, 13, wz);
+                    let base = display_world_base_voxel(wx, 13, wz);
+                    w.set_voxel(pos, base);
+                    w.set_shape(pos, BlockShape::Full, 0);
+                    let (cc, _) = VoxelWorld::world_voxel_to_chunk(pos);
+                    dirty_chunks.insert(cc);
+                }
+            }
+            active_plots.manifest.plots.remove(idx);
+            active_plots.current_plot_idx = None;
+            active_plots.confirm_delete_plot_id = None;
+            if let Err(e) = save_library_plots_manifest(&active_plots.manifest) {
+                error!("Failed to save library_plots.json after delete: {e}");
+            } else {
+                info!("Deleted plot '{}' and restored base floor", plot.id);
+            }
         }
     }
 

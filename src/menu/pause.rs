@@ -825,6 +825,9 @@ type PauseSessionParams<'w> = (
     Option<ResMut<'w, crate::menu::main_menu::MainMenuPhase>>,
     Option<ResMut<'w, crate::menu::diorama::MenuDioramaState>>,
     Option<ResMut<'w, crate::player::hud::GameModeToastState>>,
+    Option<ResMut<'w, crate::player::CharacterRoster>>,
+    Option<Res<'w, crate::player::PlayerExperience>>,
+    Option<ResMut<'w, crate::menu::journal::JournalProgress>>,
 );
 
 fn handle_pause_menu_buttons(
@@ -846,7 +849,14 @@ fn handle_pause_menu_buttons(
         game_mode_query,
         world_spawn_query,
     ): PauseRestartParams,
-    (mut main_menu_phase, mut diorama_state, mut toast_state): PauseSessionParams,
+    (
+        mut main_menu_phase,
+        mut diorama_state,
+        mut toast_state,
+        mut char_roster,
+        player_xp,
+        mut journal_progress,
+    ): PauseSessionParams,
     lightning_entities_query: Query<
         Entity,
         Or<(
@@ -872,6 +882,18 @@ fn handle_pause_menu_buttons(
                     next_state.set(MenuState::None);
                 }
                 PauseMenuAction::SaveWorld => {
+                    if let (Some(ref mut roster), Some(xp), Some(ref mut jp)) = (
+                        char_roster.as_deref_mut(),
+                        player_xp.as_deref(),
+                        journal_progress.as_deref_mut(),
+                    ) && let Some(active) = roster.active_mut()
+                    {
+                        xp.write_to_saved(&mut active.progression);
+                        jp.write_to_saved(&mut active.progression);
+                        jp.dirty_save = false;
+                        roster.save_to_disk();
+                    }
+
                     if let (Some(world), Some(ref mut diorama)) =
                         (world_query.as_deref(), diorama_state.as_deref_mut())
                         && diorama.editing
@@ -930,7 +952,10 @@ fn handle_pause_menu_buttons(
                             Err(err) => error!("Failed to save Display World layout: {err}"),
                         }
                     } else {
-                        info!("Save World placeholder triggered.");
+                        info!("Character progression saved to characters.json.");
+                        if let Some(ref mut toast) = toast_state {
+                            toast.show_message("Character progress saved!");
+                        }
                     }
                 }
                 PauseMenuAction::Settings => {

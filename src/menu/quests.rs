@@ -11,7 +11,7 @@ use super::{
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
         DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, UiIcon, palette,
-        spawn_fantasy_ribbon_bg, spawn_left_docked_stone_sidebar_bg, spawn_ui_icon,
+        spawn_fantasy_ribbon_bg, spawn_left_docked_stone_sidebar_bg,
     },
 };
 
@@ -601,13 +601,12 @@ fn spawn_quests_menu(
                                         })
                                         .with_children(
                                             |row| {
-                                                spawn_ui_icon(
-                                                    row,
-                                                    &asset_server,
-                                                    UiIcon::Bullet,
-                                                    12.0,
-                                                    palette::TEXT_MUTED,
-                                                );
+                                                row.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new("•"),
+                                                    make_font(14.0),
+                                                    TextColor(palette::TEXT_MUTED),
+                                                ));
                                                 row.spawn((
                                                     Text::new(t(obj_key, obj_fallback)),
                                                     make_font(13.5),

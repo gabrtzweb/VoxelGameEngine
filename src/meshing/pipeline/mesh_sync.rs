@@ -299,6 +299,7 @@ pub fn apply_lod_mesh(
     commands: &mut Commands,
     coordinate: IVec2,
     lod: crate::meshing::lod::ChunkLod,
+    mod_revision: u64,
     rebuilt: ChunkMeshes,
     registry: &mut LodMeshRegistry,
     meshes: &mut Assets<Mesh>,
@@ -365,8 +366,10 @@ pub fn apply_lod_mesh(
     if is_empty {
         registry.entries.remove(&coordinate);
         registry.lods.remove(&coordinate);
+        registry.mod_revisions.remove(&coordinate);
     } else {
         registry.lods.insert(coordinate, lod);
+        registry.mod_revisions.insert(coordinate, mod_revision);
     }
 }
 
@@ -377,6 +380,7 @@ pub fn remove_lod_render(
     meshes: &mut Assets<Mesh>,
 ) {
     registry.lods.remove(&coordinate);
+    registry.mod_revisions.remove(&coordinate);
     let Some(mut render_data) = registry.entries.remove(&coordinate) else {
         return;
     };

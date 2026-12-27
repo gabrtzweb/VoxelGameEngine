@@ -23,6 +23,7 @@ pub(super) fn spawn_journal_menu(
     mut commands: Commands,
     active_tab: Res<JournalTab>,
     mut journal_view: ResMut<JournalView>,
+    stats_scope: Res<JournalStatsScope>,
     progress: Res<JournalProgress>,
     map_cache: Option<Res<crate::map::cache::MapCache>>,
     env_state: Option<Res<EnvironmentState>>,
@@ -122,10 +123,9 @@ pub(super) fn spawn_journal_menu(
     };
     let (blocks_disc, blocks_total) = count_tabs(JournalHubCategory::Blocks.tabs());
     let (items_disc, items_total) = count_tabs(JournalHubCategory::Items.tabs());
-    let time_played_str = format_duration(progress.time_played_secs);
+    let time_played_str = format_duration(progress.world_stats.time_played_secs);
 
     let idle_frame = asset_server.load("textures/interfaces/journal/card_frame_idle.png");
-    let back_lbl = t("journal.hub.back", "Back to Journal");
     let compendium_entries_count = progress.discovered_biomes.len()
         + progress.discovered_voxels.len()
         + progress.discovered_mobs.len()
@@ -561,35 +561,46 @@ pub(super) fn spawn_journal_menu(
                                 BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                             ))
                             .with_children(|card| {
-                                card.spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    JournalBackButton,
-                                    Node {
-                                        width: percent(100.0),
-                                        height: px(32.0),
-                                        padding: UiRect::horizontal(px(4.0)),
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Row,
-                                        align_items: AlignItems::Center,
-                                        column_gap: px(8.0),
-                                        ..default()
-                                    },
-                                    BackgroundColor(Color::NONE),
-                                ))
-                                .with_children(|btn| {
-                                    spawn_ui_icon(
-                                        btn,
-                                        &asset_server,
-                                        UiIcon::ArrowLeft,
-                                        14.0,
-                                        palette::TEXT_ACCENT,
-                                    );
-                                    btn.spawn((
-                                        bevy::picking::Pickable::IGNORE,
-                                        Text::new(back_lbl),
-                                        make_font(13.5),
-                                        TextColor(palette::TEXT_PRIMARY),
+                                card.spawn(Node {
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Center,
+                                    column_gap: px(8.0),
+                                    ..default()
+                                })
+                                .with_children(|title_row| {
+                                    title_row
+                                        .spawn((
+                                            Button,
+                                            Hovered::default(),
+                                            JournalBackButton,
+                                            Node {
+                                                width: px(28.0),
+                                                height: px(28.0),
+                                                flex_shrink: 0.0,
+                                                display: Display::Flex,
+                                                align_items: AlignItems::Center,
+                                                justify_content: JustifyContent::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::NONE),
+                                        ))
+                                        .with_children(|btn| {
+                                            spawn_ui_icon(
+                                                btn,
+                                                &asset_server,
+                                                UiIcon::ArrowLeft,
+                                                16.0,
+                                                palette::TEXT_ACCENT,
+                                            );
+                                        });
+
+                                    title_row.spawn((
+                                        JournalDetailTitle,
+                                        Text::new(""),
+                                        make_heading_font(19.0),
+                                        TextColor(palette::TEXT_SILVER_BRIGHT),
                                         text_shadow_default(),
                                     ));
                                 });
@@ -604,15 +615,12 @@ pub(super) fn spawn_journal_menu(
                                     BackgroundColor(palette::PANEL_BORDER_SUBTLE),
                                 ));
 
-                                card.spawn((
-                                    JournalDetailTitle,
-                                    Text::new(""),
-                                    make_heading_font(18.0),
-                                    TextColor(palette::TEXT_SILVER_BRIGHT),
-                                    text_shadow_default(),
-                                ));
-
-                                for cat in [JournalHubCategory::Blocks, JournalHubCategory::Items] {
+                                for cat in [
+                                    JournalHubCategory::Bestiary,
+                                    JournalHubCategory::Locations,
+                                    JournalHubCategory::Blocks,
+                                    JournalHubCategory::Items,
+                                ] {
                                     card.spawn((
                                         JournalSubTabRow(cat),
                                         Node {
@@ -902,12 +910,14 @@ pub(super) fn spawn_journal_menu(
                                         },
                                     ))
                                     .with_children(|main| {
-                        // 1. Biomes & Regions (44 biomes grouped by climate, visited biomes highlighted)
+                        // 1. Locations (Biomes, Regions, Structures)
                         main.spawn((
-                            JournalSection(JournalTab::Biomes),
+                            JournalSection(JournalHubCategory::Locations),
                             Node {
                                 width: percent(100.0),
-                                display: if *active_tab == JournalTab::Biomes {
+                                display: if active_tab.hub_category()
+                                    == JournalHubCategory::Locations
+                                {
                                     Display::Flex
                                 } else {
                                     Display::None
@@ -937,8 +947,7 @@ pub(super) fn spawn_journal_menu(
                                 .with_children(|top| {
                                     top.spawn((
                                         Text::new(
-                                            t("journal.tab.biomes", "Biomes & Regions")
-                                                .to_uppercase(),
+                                            t("journal.hub.locations", "LOCATIONS").to_uppercase(),
                                         ),
                                         make_font(18.0),
                                         TextColor(palette::TEXT_ACCENT),
@@ -957,7 +966,7 @@ pub(super) fn spawn_journal_menu(
                                 hdr.spawn((
                                     Text::new(t(
                                         "journal.biomes.subtitle",
-                                        "78 distinct surface and aquatic climates across the world.",
+                                        "Biomes, regions, and notable structures across the world.",
                                     )),
                                     make_font(13.0),
                                     TextColor(palette::TEXT_MUTED),
@@ -967,7 +976,7 @@ pub(super) fn spawn_journal_menu(
                             spawn_journal_search_bar(
                                 sec,
                                 &asset_server,
-                                JournalTab::Biomes,
+                                JournalHubCategory::Locations,
                                 &search_placeholder,
                                 &make_font,
                             );
@@ -1001,7 +1010,10 @@ pub(super) fn spawn_journal_menu(
                                 let cat_title = t(cat_key, cat_key);
                                 let mut cat_entity = Entity::PLACEHOLDER;
                                 sec.spawn((
-                                    JournalCategoryContainer(JournalTab::Biomes),
+                                    JournalCategoryContainer {
+                                        hub: JournalHubCategory::Locations,
+                                        subtab: JournalTab::LocationsBiomes,
+                                    },
                                     Node {
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Column,
@@ -1084,7 +1096,8 @@ pub(super) fn spawn_journal_menu(
                                                 grid.spawn((
                                                     Hovered::default(),
                                                     JournalSearchableCard {
-                                                        tab: JournalTab::Biomes,
+                                                        hub: JournalHubCategory::Locations,
+                                                        subtab: JournalTab::LocationsBiomes,
                                                         norm_name,
                                                         cat_entity,
                                                     },
@@ -1137,6 +1150,10 @@ pub(super) fn spawn_journal_menu(
 
                             if !any_biome {
                                 sec.spawn((
+                                    JournalCategoryContainer {
+                                        hub: JournalHubCategory::Locations,
+                                        subtab: JournalTab::LocationsBiomes,
+                                    },
                                     Node {
                                         width: percent(100.0),
                                         padding: UiRect::all(px(24.0)),
@@ -1154,9 +1171,95 @@ pub(super) fn spawn_journal_menu(
                                     ));
                                 });
                             }
+
+                            // Regions placeholder group
+                            sec.spawn((
+                                JournalCategoryContainer {
+                                    hub: JournalHubCategory::Locations,
+                                    subtab: JournalTab::LocationsRegions,
+                                },
+                                Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(8.0),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|grp| {
+                                grp.spawn((
+                                    Text::new(
+                                        t("journal.subtab.regions", "Regions").to_uppercase(),
+                                    ),
+                                    make_font(12.0),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+                                grp.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        padding: UiRect::axes(px(16.0), px(14.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.45)),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|box_node| {
+                                    box_node.spawn((
+                                        Text::new(t(
+                                            "journal.locations.regions_empty",
+                                            "Major named regions discovered during your adventure will be recorded here.",
+                                        )),
+                                        make_font(12.5),
+                                        TextColor(palette::TEXT_MUTED),
+                                    ));
+                                });
+                            });
+
+                            // Structures placeholder group
+                            sec.spawn((
+                                JournalCategoryContainer {
+                                    hub: JournalHubCategory::Locations,
+                                    subtab: JournalTab::LocationsStructures,
+                                },
+                                Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(8.0),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|grp| {
+                                grp.spawn((
+                                    Text::new(
+                                        t("journal.subtab.structures", "Structures").to_uppercase(),
+                                    ),
+                                    make_font(12.0),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+                                grp.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        padding: UiRect::axes(px(16.0), px(14.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.45)),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|box_node| {
+                                    box_node.spawn((
+                                        Text::new(t(
+                                            "journal.locations.structures_empty",
+                                            "Notable ruins, camps, towers, and landmarks found in the world will be recorded here.",
+                                        )),
+                                        make_font(12.5),
+                                        TextColor(palette::TEXT_MUTED),
+                                    ));
+                                });
+                            });
                         });
 
-                        // 2. Bestiary & Races (categorized, standardized 36x36 cards with click-to-expand descriptions)
+                        // 2. Bestiary & Races (Peoples, Wildlife, Hostile Creatures)
                         let active_subrace = selected_subrace
                             .as_deref()
                             .map_or(crate::player::CharacterSubrace::default(), |s| s.0);
@@ -1170,10 +1273,12 @@ pub(super) fn spawn_journal_menu(
                                 .filter(|&s| s == active_subrace || show_undiscovered)
                                 .collect();
                         main.spawn((
-                            JournalSection(JournalTab::Bestiary),
+                            JournalSection(JournalHubCategory::Bestiary),
                             Node {
                                 width: percent(100.0),
-                                display: if *active_tab == JournalTab::Bestiary {
+                                display: if active_tab.hub_category()
+                                    == JournalHubCategory::Bestiary
+                                {
                                     Display::Flex
                                 } else {
                                     Display::None
@@ -1203,8 +1308,7 @@ pub(super) fn spawn_journal_menu(
                                 .with_children(|top| {
                                     top.spawn((
                                         Text::new(
-                                            t("journal.tab.bestiary", "Bestiary & Races")
-                                                .to_uppercase(),
+                                            t("journal.hub.bestiary", "BESTIARY").to_uppercase(),
                                         ),
                                         make_font(18.0),
                                         TextColor(palette::TEXT_ACCENT),
@@ -1236,18 +1340,24 @@ pub(super) fn spawn_journal_menu(
                             spawn_journal_search_bar(
                                 sec,
                                 &asset_server,
-                                JournalTab::Bestiary,
+                                JournalHubCategory::Bestiary,
                                 &search_placeholder,
                                 &make_font,
                             );
 
-                            // Future Story Characters placeholder group
-                            sec.spawn(Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(8.0),
-                                ..default()
-                            })
+                            // Future Story Characters placeholder group (Peoples subtab)
+                            sec.spawn((
+                                JournalCategoryContainer {
+                                    hub: JournalHubCategory::Bestiary,
+                                    subtab: JournalTab::BestiaryPeoples,
+                                },
+                                Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(8.0),
+                                    ..default()
+                                },
+                            ))
                             .with_children(|grp| {
                                 grp.spawn((
                                     Text::new(
@@ -1282,7 +1392,10 @@ pub(super) fn spawn_journal_menu(
                             // Category: Native Peoples
                             let mut bestiary_cat_entity = Entity::PLACEHOLDER;
                             sec.spawn((
-                                JournalCategoryContainer(JournalTab::Bestiary),
+                                JournalCategoryContainer {
+                                    hub: JournalHubCategory::Bestiary,
+                                    subtab: JournalTab::BestiaryPeoples,
+                                },
                                 Node {
                                     width: percent(100.0),
                                     display: Display::Flex,
@@ -1366,7 +1479,8 @@ pub(super) fn spawn_journal_menu(
                                             grid.spawn((
                                                 Hovered::default(),
                                                 JournalSearchableCard {
-                                                    tab: JournalTab::Bestiary,
+                                                    hub: JournalHubCategory::Bestiary,
+                                                    subtab: JournalTab::BestiaryPeoples,
                                                     norm_name,
                                                     cat_entity: bestiary_cat_entity,
                                                 },
@@ -1416,11 +1530,12 @@ pub(super) fn spawn_journal_menu(
                             });
 
                             // Wildlife & Hostile Creatures Bestiary groups
-                            let mob_groups: [(&str, Vec<crate::entities::MobKind>); 2] = [
+                            let mob_groups: [(&str, JournalTab, Vec<crate::entities::MobKind>); 2] = [
                                 (
                                     loc.as_deref().map_or("WILDLIFE & ANIMALS", |l| {
                                         l.t("journal.bestiary.wildlife")
                                     }),
+                                    JournalTab::BestiaryWildlife,
                                     crate::entities::AnimalKind::ALL
                                         .iter()
                                         .copied()
@@ -1431,6 +1546,7 @@ pub(super) fn spawn_journal_menu(
                                     loc.as_deref().map_or("HOSTILE CREATURES", |l| {
                                         l.t("journal.bestiary.hostile")
                                     }),
+                                    JournalTab::BestiaryCreatures,
                                     crate::entities::EnemySubrace::ALL
                                         .iter()
                                         .copied()
@@ -1439,7 +1555,7 @@ pub(super) fn spawn_journal_menu(
                                 ),
                             ];
 
-                            for (group_title, kinds) in mob_groups {
+                            for (group_title, group_subtab, kinds) in mob_groups {
                                 let discovered_in_group = kinds
                                     .iter()
                                     .filter(|k| progress.discovered_mobs.contains(k.id()))
@@ -1460,7 +1576,10 @@ pub(super) fn spawn_journal_menu(
 
                                 let mut mob_cat_entity = Entity::PLACEHOLDER;
                                 sec.spawn((
-                                    JournalCategoryContainer(JournalTab::Bestiary),
+                                    JournalCategoryContainer {
+                                        hub: JournalHubCategory::Bestiary,
+                                        subtab: group_subtab,
+                                    },
                                     Node {
                                         width: percent(100.0),
                                         display: Display::Flex,
@@ -1545,7 +1664,8 @@ pub(super) fn spawn_journal_menu(
                                                 grid.spawn((
                                                     Hovered::default(),
                                                     JournalSearchableCard {
-                                                        tab: JournalTab::Bestiary,
+                                                        hub: JournalHubCategory::Bestiary,
+                                                        subtab: group_subtab,
                                                         norm_name,
                                                         cat_entity: mob_cat_entity,
                                                     },
@@ -1596,44 +1716,36 @@ pub(super) fn spawn_journal_menu(
                             }
                         });
 
-                        // 3. Live Discovered Catalogs: Flora, Agriculture, Blocks, Decorations, Items
-                        let catalog_tabs = [
+                        // 3. Live Discovered Catalogs: Blocks & Items (one section each, filtered by sub-tabs)
+                        let catalog_hubs = [
                             (
-                                JournalTab::Flora,
-                                "journal.flora.subtitle",
-                                "Wild flora, flowers, mushrooms, aquatic plants, and organic nests discovered so far.",
-                            ),
-                            (
-                                JournalTab::Agriculture,
-                                "journal.agriculture.subtitle",
-                                "Crops, seeds, ingredients, foods, and drinks discovered so far.",
-                            ),
-                            (
-                                JournalTab::Blocks,
+                                JournalHubCategory::Blocks,
+                                "journal.hub.blocks",
+                                "BLOCKS",
                                 "journal.blocks.subtitle",
-                                "Rocks, soils, ores, gems, timber, ice, and liquids discovered so far.",
+                                "Rocks, soils, nature, flora, and decorative blocks discovered so far.",
                             ),
                             (
-                                JournalTab::Decorations,
-                                "journal.decorations.subtitle",
-                                "Lighting, containers, furniture, and crafted building blocks discovered so far.",
-                            ),
-                            (
-                                JournalTab::Items,
+                                JournalHubCategory::Items,
+                                "journal.hub.items",
+                                "ITEMS",
                                 "journal.items.subtitle",
-                                "Tools, buckets, rings, necklaces, crafting materials, and world drops discovered so far.",
+                                "Equipment, tools, food, agriculture, and materials discovered so far.",
                             ),
                         ];
 
-                        for (tab, sub_key, sub_fallback) in catalog_tabs {
-                            let tab_title = t(tab.loc_key(), tab.fallback_label());
+                        for (hub, title_key, title_fb, sub_key, sub_fallback) in catalog_hubs {
+                            let hub_title = t(title_key, title_fb);
+                            let leaf_tabs = hub.leaf_tabs();
                             let discovered_count = progress
                                 .discovered_voxels
                                 .iter()
                                 .copied()
                                 .filter(|&v| {
                                     !v.is_secondary_light_variant()
-                                        && voxel_matches_journal_tab(tab, v)
+                                        && leaf_tabs
+                                            .iter()
+                                            .any(|&lt| voxel_matches_journal_tab(lt, v))
                                 })
                                 .count();
 
@@ -1644,7 +1756,9 @@ pub(super) fn spawn_journal_menu(
                                     .filter(|&v| {
                                         v != Voxel::Air
                                             && !v.is_secondary_light_variant()
-                                            && voxel_matches_journal_tab(tab, v)
+                                            && leaf_tabs
+                                                .iter()
+                                                .any(|&lt| voxel_matches_journal_tab(lt, v))
                                     })
                                     .collect()
                             } else {
@@ -1654,27 +1768,31 @@ pub(super) fn spawn_journal_menu(
                                     .copied()
                                     .filter(|&v| {
                                         !v.is_secondary_light_variant()
-                                        && voxel_matches_journal_tab(tab, v)
+                                            && leaf_tabs
+                                                .iter()
+                                                .any(|&lt| voxel_matches_journal_tab(lt, v))
                                     })
                                     .collect()
                             };
                             visible_voxels.sort_by_key(|v| *v as u16);
 
-                            let total_in_tab = Voxel::ALL
+                            let total_in_hub = Voxel::ALL
                                 .iter()
                                 .copied()
                                 .filter(|&v| {
                                     v != Voxel::Air
                                         && !v.is_secondary_light_variant()
-                                        && voxel_matches_journal_tab(tab, v)
+                                        && leaf_tabs
+                                            .iter()
+                                            .any(|&lt| voxel_matches_journal_tab(lt, v))
                                 })
                                 .count();
 
                             main.spawn((
-                                JournalSection(tab),
+                                JournalSection(hub),
                                 Node {
                                     width: percent(100.0),
-                                    display: if *active_tab == tab {
+                                    display: if active_tab.hub_category() == hub {
                                         Display::Flex
                                     } else {
                                         Display::None
@@ -1703,14 +1821,14 @@ pub(super) fn spawn_journal_menu(
                                     })
                                     .with_children(|top| {
                                         top.spawn((
-                                            Text::new(tab_title.to_uppercase()),
+                                            Text::new(hub_title.to_uppercase()),
                                             make_font(18.0),
                                             TextColor(palette::TEXT_ACCENT),
                                             text_shadow_default(),
                                         ));
                                         top.spawn((
                                             Text::new(format!(
-                                                "{discovered_lbl}: {discovered_count} / {total_in_tab}"
+                                                "{discovered_lbl}: {discovered_count} / {total_in_hub}"
                                             )),
                                             make_font(13.0),
                                             TextColor(palette::TEXT_ACCENT),
@@ -1726,7 +1844,7 @@ pub(super) fn spawn_journal_menu(
                                 spawn_journal_search_bar(
                                     sec,
                                     &asset_server,
-                                    tab,
+                                    hub,
                                     &search_placeholder,
                                     &make_font,
                                 );
@@ -1750,189 +1868,197 @@ pub(super) fn spawn_journal_menu(
                                         ));
                                     });
                                 } else {
-                                    for &(cat_key, cat_fallback) in journal_subcategories_for(tab) {
-                                        let cat_voxels: Vec<Voxel> = visible_voxels
-                                            .iter()
-                                            .copied()
-                                            .filter(|&v| {
-                                                voxel_journal_subcategory(tab, v) == Some(cat_key)
-                                            })
-                                            .collect();
-                                        if cat_voxels.is_empty() {
-                                            continue;
-                                        }
-
-                                        let cat_total = Voxel::ALL
-                                            .iter()
-                                            .copied()
-                                            .filter(|&v| {
-                                                v != Voxel::Air
-                                                    && !v.is_secondary_light_variant()
-                                                    && voxel_matches_journal_tab(tab, v)
-                                                    && voxel_journal_subcategory(tab, v)
+                                    for &leaf_tab in leaf_tabs {
+                                        for &(cat_key, cat_fallback) in
+                                            journal_subcategories_for(leaf_tab)
+                                        {
+                                            let cat_voxels: Vec<Voxel> = visible_voxels
+                                                .iter()
+                                                .copied()
+                                                .filter(|&v| {
+                                                    voxel_journal_subcategory(leaf_tab, v)
                                                         == Some(cat_key)
-                                            })
-                                            .count();
-                                        let cat_discovered = progress
-                                            .discovered_voxels
-                                            .iter()
-                                            .copied()
-                                            .filter(|&v| {
-                                                !v.is_secondary_light_variant()
-                                                    && voxel_matches_journal_tab(tab, v)
-                                                    && voxel_journal_subcategory(tab, v)
-                                                        == Some(cat_key)
-                                            })
-                                            .count();
-
-                                        let mut vox_cat_entity = Entity::PLACEHOLDER;
-                                        sec.spawn((
-                                            JournalCategoryContainer(tab),
-                                            Node {
-                                                display: Display::Flex,
-                                                flex_direction: FlexDirection::Column,
-                                                row_gap: px(10.0),
-                                                ..default()
-                                            },
-                                        ))
-                                        .with_children(|group| {
-                                            vox_cat_entity = group.target_entity();
-                                            group
-                                                .spawn(Node {
-                                                    display: Display::Flex,
-                                                    flex_direction: FlexDirection::Row,
-                                                    align_items: AlignItems::Center,
-                                                    column_gap: px(8.0),
-                                                    ..default()
                                                 })
-                                                .with_children(|chdr| {
-                                                    chdr.spawn((
-                                                        Text::new(
-                                                            t(cat_key, cat_fallback).to_uppercase(),
-                                                        ),
-                                                        make_font(12.0),
-                                                        TextColor(palette::TEXT_MUTED),
-                                                    ));
-                                                    chdr.spawn((
-                                                        Text::new(format!(
-                                                            "({cat_discovered} / {cat_total})"
-                                                        )),
-                                                        make_font(11.5),
-                                                        TextColor(Color::srgba(
-                                                            0.62, 0.66, 0.74, 0.55,
-                                                        )),
-                                                    ));
-                                                });
+                                                .collect();
+                                            if cat_voxels.is_empty() {
+                                                continue;
+                                            }
 
-                                            group
-                                                .spawn(Node {
-                                                    display: Display::Flex,
-                                                    flex_direction: FlexDirection::Row,
-                                                    flex_wrap: FlexWrap::Wrap,
-                                                    align_items: AlignItems::FlexStart,
-                                                    column_gap: px(12.0),
-                                                    row_gap: px(12.0),
-                                                    ..default()
+                                            let cat_total = Voxel::ALL
+                                                .iter()
+                                                .copied()
+                                                .filter(|&v| {
+                                                    v != Voxel::Air
+                                                        && !v.is_secondary_light_variant()
+                                                        && voxel_journal_subcategory(leaf_tab, v)
+                                                            == Some(cat_key)
                                                 })
-                                                .with_children(|grid| {
-                                                    for voxel in cat_voxels {
-                                                        let is_discovered = progress
-                                                            .discovered_voxels
-                                                            .contains(&voxel);
-                                                        let name = loc.as_ref().map_or_else(
-                                                            || voxel.label().to_string(),
-                                                            |l| l.t_block(voxel).to_string(),
-                                                        );
-                                                        let icon_img = block_icons
-                                                            .as_ref()
-                                                            .map(|b| b.get(voxel));
-                                                        let tip_text =
-                                                            tooltips::format_journal_voxel_tooltip(
-                                                                voxel,
-                                                                is_discovered,
-                                                                loc.as_deref(),
+                                                .count();
+                                            let cat_discovered = progress
+                                                .discovered_voxels
+                                                .iter()
+                                                .copied()
+                                                .filter(|&v| {
+                                                    !v.is_secondary_light_variant()
+                                                        && voxel_journal_subcategory(leaf_tab, v)
+                                                            == Some(cat_key)
+                                                })
+                                                .count();
+
+                                            let mut vox_cat_entity = Entity::PLACEHOLDER;
+                                            sec.spawn((
+                                                JournalCategoryContainer {
+                                                    hub,
+                                                    subtab: leaf_tab,
+                                                },
+                                                Node {
+                                                    display: Display::Flex,
+                                                    flex_direction: FlexDirection::Column,
+                                                    row_gap: px(10.0),
+                                                    ..default()
+                                                },
+                                            ))
+                                            .with_children(|group| {
+                                                vox_cat_entity = group.target_entity();
+                                                group
+                                                    .spawn(Node {
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Row,
+                                                        align_items: AlignItems::Center,
+                                                        column_gap: px(8.0),
+                                                        ..default()
+                                                    })
+                                                    .with_children(|chdr| {
+                                                        chdr.spawn((
+                                                            Text::new(
+                                                                t(cat_key, cat_fallback)
+                                                                    .to_uppercase(),
+                                                            ),
+                                                            make_font(12.0),
+                                                            TextColor(palette::TEXT_MUTED),
+                                                        ));
+                                                        chdr.spawn((
+                                                            Text::new(format!(
+                                                                "({cat_discovered} / {cat_total})"
+                                                            )),
+                                                            make_font(11.5),
+                                                            TextColor(Color::srgba(
+                                                                0.62, 0.66, 0.74, 0.55,
+                                                            )),
+                                                        ));
+                                                    });
+
+                                                group
+                                                    .spawn(Node {
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Row,
+                                                        flex_wrap: FlexWrap::Wrap,
+                                                        align_items: AlignItems::FlexStart,
+                                                        column_gap: px(12.0),
+                                                        row_gap: px(12.0),
+                                                        ..default()
+                                                    })
+                                                    .with_children(|grid| {
+                                                        for voxel in cat_voxels {
+                                                            let is_discovered = progress
+                                                                .discovered_voxels
+                                                                .contains(&voxel);
+                                                            let name = loc.as_ref().map_or_else(
+                                                                || voxel.label().to_string(),
+                                                                |l| l.t_block(voxel).to_string(),
                                                             );
-                                                        let card_bg = if is_discovered {
-                                                            palette::PANEL_INNER_BG
-                                                        } else {
-                                                            Color::srgba(0.08, 0.09, 0.12, 0.52)
-                                                        };
-                                                        let card_border = if is_discovered {
-                                                            palette::PANEL_BORDER_SUBTLE
-                                                        } else {
-                                                            Color::srgba(0.32, 0.35, 0.42, 0.32)
-                                                        };
-                                                        let icon_tint = if is_discovered {
-                                                            Color::WHITE
-                                                        } else {
-                                                            Color::srgba(0.65, 0.68, 0.75, 0.50)
-                                                        };
-                                                        let text_col = if is_discovered {
-                                                            palette::TEXT_PRIMARY
-                                                        } else {
-                                                            Color::srgba(0.62, 0.66, 0.74, 0.58)
-                                                        };
+                                                            let icon_img = block_icons
+                                                                .as_ref()
+                                                                .map(|b| b.get(voxel));
+                                                            let tip_text =
+                                                                tooltips::format_journal_voxel_tooltip(
+                                                                    voxel,
+                                                                    is_discovered,
+                                                                    loc.as_deref(),
+                                                                );
+                                                            let card_bg = if is_discovered {
+                                                                palette::PANEL_INNER_BG
+                                                            } else {
+                                                                Color::srgba(0.08, 0.09, 0.12, 0.52)
+                                                            };
+                                                            let card_border = if is_discovered {
+                                                                palette::PANEL_BORDER_SUBTLE
+                                                            } else {
+                                                                Color::srgba(0.32, 0.35, 0.42, 0.32)
+                                                            };
+                                                            let icon_tint = if is_discovered {
+                                                                Color::WHITE
+                                                            } else {
+                                                                Color::srgba(0.65, 0.68, 0.75, 0.50)
+                                                            };
+                                                            let text_col = if is_discovered {
+                                                                palette::TEXT_PRIMARY
+                                                            } else {
+                                                                Color::srgba(0.62, 0.66, 0.74, 0.58)
+                                                            };
 
-                                                        let norm_name =
-                                                            normalize_journal_search(&name);
+                                                            let norm_name =
+                                                                normalize_journal_search(&name);
 
-                                                        grid.spawn((
-                                                            Hovered::default(),
-                                                            JournalSearchableCard {
-                                                                tab,
-                                                                norm_name,
-                                                                cat_entity: vox_cat_entity,
-                                                            },
-                                                            JournalCardTooltip {
-                                                                text: tip_text,
-                                                                base_border: card_border,
-                                                            },
-                                                            Node {
-                                                                width: px(235.0),
-                                                                padding: UiRect::axes(
-                                                                    px(12.0),
-                                                                    px(10.0),
-                                                                ),
-                                                                border: UiRect::all(px(1.5)),
-                                                                display: Display::Flex,
-                                                                flex_direction: FlexDirection::Row,
-                                                                align_items: AlignItems::Center,
-                                                                column_gap: px(12.0),
-                                                                ..default()
-                                                            },
-                                                            BackgroundColor(card_bg),
-                                                            BorderColor::all(card_border),
-                                                        ))
-                                                        .with_children(|card| {
-                                                            if let Some(handle) = icon_img {
+                                                            grid.spawn((
+                                                                Hovered::default(),
+                                                                JournalSearchableCard {
+                                                                    hub,
+                                                                    subtab: leaf_tab,
+                                                                    norm_name,
+                                                                    cat_entity: vox_cat_entity,
+                                                                },
+                                                                JournalCardTooltip {
+                                                                    text: tip_text,
+                                                                    base_border: card_border,
+                                                                },
+                                                                Node {
+                                                                    width: px(235.0),
+                                                                    padding: UiRect::axes(
+                                                                        px(12.0),
+                                                                        px(10.0),
+                                                                    ),
+                                                                    border: UiRect::all(px(1.5)),
+                                                                    display: Display::Flex,
+                                                                    flex_direction:
+                                                                        FlexDirection::Row,
+                                                                    align_items: AlignItems::Center,
+                                                                    column_gap: px(12.0),
+                                                                    ..default()
+                                                                },
+                                                                BackgroundColor(card_bg),
+                                                                BorderColor::all(card_border),
+                                                            ))
+                                                            .with_children(|card| {
+                                                                if let Some(handle) = icon_img {
+                                                                    card.spawn((
+                                                                        bevy::picking::Pickable::IGNORE,
+                                                                        ImageNode {
+                                                                            image: handle,
+                                                                            color: icon_tint,
+                                                                            image_mode: NodeImageMode::Stretch,
+                                                                            ..default()
+                                                                        },
+                                                                        Node {
+                                                                            width: px(36.0),
+                                                                            height: px(36.0),
+                                                                            flex_shrink: 0.0,
+                                                                            ..default()
+                                                                        },
+                                                                    ));
+                                                                }
                                                                 card.spawn((
                                                                     bevy::picking::Pickable::IGNORE,
-                                                                    ImageNode {
-                                                                        image: handle,
-                                                                        color: icon_tint,
-                                                                        image_mode:
-                                                                            NodeImageMode::Stretch,
-                                                                        ..default()
-                                                                    },
-                                                                    Node {
-                                                                        width: px(36.0),
-                                                                        height: px(36.0),
-                                                                        flex_shrink: 0.0,
-                                                                        ..default()
-                                                                    },
+                                                                    Text::new(name),
+                                                                    make_font(13.0),
+                                                                    TextColor(text_col),
+                                                                    text_shadow_default(),
                                                                 ));
-                                                            }
-                                                            card.spawn((
-                                                                bevy::picking::Pickable::IGNORE,
-                                                                Text::new(name),
-                                                                make_font(13.0),
-                                                                TextColor(text_col),
-                                                                text_shadow_default(),
-                                                            ));
-                                                        });
-                                                    }
-                                                });
-                                        });
+                                                            });
+                                                        }
+                                                    });
+                                            });
+                                        }
                                     }
                                 }
                             });
@@ -1940,7 +2066,7 @@ pub(super) fn spawn_journal_menu(
 
                         // 4. Live Statistics (4 categorized groups, no search bar needed)
                         main.spawn((
-                            JournalSection(JournalTab::Statistics),
+                            JournalSection(JournalHubCategory::Statistics),
                             Node {
                                 width: percent(100.0),
                                 display: if *active_tab == JournalTab::Statistics {
@@ -1956,31 +2082,133 @@ pub(super) fn spawn_journal_menu(
                         ))
                         .with_children(|sec| {
                             sec.spawn(Node {
+                                width: percent(100.0),
                                 display: Display::Flex,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(4.0),
+                                flex_direction: FlexDirection::Row,
+                                justify_content: JustifyContent::SpaceBetween,
+                                align_items: AlignItems::FlexStart,
+                                column_gap: px(16.0),
                                 ..default()
                             })
-                            .with_children(|hdr| {
-                                hdr.spawn((
-                                    Text::new(
-                                        t("journal.tab.statistics", "Statistics").to_uppercase(),
-                                    ),
-                                    make_font(18.0),
-                                    TextColor(palette::TEXT_ACCENT),
-                                    text_shadow_default(),
-                                ));
-                                hdr.spawn((
-                                    Text::new(t(
-                                        "journal.statistics.subtitle",
-                                        "Live records of your exploration, gathering, building, and survival milestones.",
-                                    )),
-                                    make_font(13.0),
-                                    TextColor(palette::TEXT_MUTED),
-                                ));
+                            .with_children(|hdr_row| {
+                                hdr_row
+                                    .spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: px(4.0),
+                                        ..default()
+                                    })
+                                    .with_children(|hdr| {
+                                        hdr.spawn((
+                                            Text::new(
+                                                t("journal.tab.statistics", "Statistics")
+                                                    .to_uppercase(),
+                                            ),
+                                            make_font(18.0),
+                                            TextColor(palette::TEXT_ACCENT),
+                                            text_shadow_default(),
+                                        ));
+                                        hdr.spawn((
+                                            Text::new(t(
+                                                "journal.statistics.subtitle",
+                                                "Live records of your exploration, gathering, building, and survival milestones.",
+                                            )),
+                                            make_font(13.0),
+                                            TextColor(palette::TEXT_MUTED),
+                                        ));
+                                    });
+
+                                hdr_row
+                                    .spawn((
+                                        Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Row,
+                                            align_items: AlignItems::Center,
+                                            column_gap: px(4.0),
+                                            padding: UiRect::all(px(3.0)),
+                                            border: UiRect::all(px(1.0)),
+                                            flex_shrink: 0.0,
+                                            ..default()
+                                        },
+                                        BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.85)),
+                                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                    ))
+                                    .with_children(|toggle| {
+                                        for (scope, key, fb) in [
+                                            (
+                                                JournalStatsScope::ThisWorld,
+                                                "journal.stats.scope_world",
+                                                "This World",
+                                            ),
+                                            (
+                                                JournalStatsScope::CharacterTotal,
+                                                "journal.stats.scope_character",
+                                                "Character Total",
+                                            ),
+                                        ] {
+                                            let is_active = *stats_scope == scope;
+                                            toggle
+                                                .spawn((
+                                                    Button,
+                                                    Hovered::default(),
+                                                    JournalStatsScopeBtn(scope),
+                                                    Node {
+                                                        padding: UiRect::axes(px(12.0), px(6.0)),
+                                                        border: UiRect::all(px(1.0)),
+                                                        display: Display::Flex,
+                                                        align_items: AlignItems::Center,
+                                                        justify_content: JustifyContent::Center,
+                                                        ..default()
+                                                    },
+                                                    BackgroundColor(if is_active {
+                                                        palette::SLOT_SELECTED_BG
+                                                    } else {
+                                                        Color::NONE
+                                                    }),
+                                                    BorderColor::all(if is_active {
+                                                        palette::CRIMSON_BORDER
+                                                    } else {
+                                                        Color::NONE
+                                                    }),
+                                                ))
+                                                .with_children(|btn| {
+                                                    btn.spawn((
+                                                        bevy::picking::Pickable::IGNORE,
+                                                        Text::new(t(key, fb).to_uppercase()),
+                                                        make_font(11.5),
+                                                        TextColor(if is_active {
+                                                            palette::TEXT_SILVER_BRIGHT
+                                                        } else {
+                                                            palette::TEXT_MUTED
+                                                        }),
+                                                    ));
+                                                });
+                                        }
+                                    });
                             });
 
-                            let stat_groups: [(&str, &str, Vec<(&str, String, String)>); 4] = [
+                            let ws = &progress.world_stats;
+                            let cs = &progress.character_stats;
+                            let world_days = ws.days_survived.max(day_num as u64);
+                            let char_days = cs.days_survived.max(day_num as u64);
+                            let biomes_str = format!(
+                                "{} / {}",
+                                progress.discovered_biomes.len(),
+                                BiomeType::ALL.len()
+                            );
+                            let chunks_str = format!(
+                                "{}",
+                                map_cache.as_ref().map_or(0, |c| c.explored_chunk_count())
+                            );
+                            let comp_str = format!(
+                                "{}",
+                                progress.discovered_biomes.len()
+                                    + progress.discovered_voxels.len()
+                                    + progress.discovered_mobs.len()
+                                    + 1
+                            );
+
+                            let stat_groups: [(&str, &str, Vec<(&str, String, String, String)>); 4] = [
                                 (
                                     "journal.stats.cat.exploration",
                                     "Exploration & World",
@@ -1988,60 +2216,60 @@ pub(super) fn spawn_journal_menu(
                                         (
                                             "time_played",
                                             t("journal.stats.time_played", "Time Played"),
-                                            format_duration(progress.time_played_secs),
+                                            format_duration(ws.time_played_secs),
+                                            format_duration(cs.time_played_secs),
                                         ),
                                         (
                                             "days_survived",
                                             t("journal.stats.days_survived", "Days Survived"),
-                                            format!("{day_num}"),
+                                            format!("{world_days}"),
+                                            format!("{char_days}"),
                                         ),
                                         (
                                             "biomes_discovered",
                                             t("journal.stats.biomes_discovered", "Biomes Discovered"),
-                                            format!(
-                                                "{} / {}",
-                                                progress.discovered_biomes.len(),
-                                                BiomeType::ALL.len()
-                                            ),
+                                            biomes_str.clone(),
+                                            biomes_str,
                                         ),
                                         (
                                             "distance_traveled",
                                             t("journal.stats.distance_traveled", "Distance Walked"),
-                                            format_distance(progress.distance_traveled),
+                                            format_distance(ws.distance_traveled),
+                                            format_distance(cs.distance_traveled),
                                         ),
                                         (
                                             "distance_swum",
                                             t("journal.stats.distance_swum", "Distance Swum"),
-                                            format_distance(progress.distance_swum),
+                                            format_distance(ws.distance_swum),
+                                            format_distance(cs.distance_swum),
                                         ),
                                         (
                                             "jumps_performed",
                                             t("journal.stats.jumps_performed", "Jumps Performed"),
-                                            format!("{}", progress.jumps_performed),
+                                            format!("{}", ws.jumps_performed),
+                                            format!("{}", cs.jumps_performed),
                                         ),
                                         (
                                             "highest_altitude",
                                             t("journal.stats.highest_altitude", "Highest Altitude"),
-                                            progress
-                                                .max_altitude
+                                            ws.max_altitude
+                                                .map_or("--".to_string(), |y| format!("{y} m")),
+                                            cs.max_altitude
                                                 .map_or("--".to_string(), |y| format!("{y} m")),
                                         ),
                                         (
                                             "deepest_depth",
                                             t("journal.stats.deepest_depth", "Deepest Depth"),
-                                            progress
-                                                .min_altitude
+                                            ws.min_altitude
+                                                .map_or("--".to_string(), |y| format!("{y} m")),
+                                            cs.min_altitude
                                                 .map_or("--".to_string(), |y| format!("{y} m")),
                                         ),
                                         (
                                             "chunks_explored",
                                             t("journal.stats.chunks_explored", "Chunks Explored"),
-                                            format!(
-                                                "{}",
-                                                map_cache
-                                                    .as_ref()
-                                                    .map_or(0, |c| c.explored_chunk_count())
-                                            ),
+                                            chunks_str.clone(),
+                                            chunks_str,
                                         ),
                                     ],
                                 ),
@@ -2052,32 +2280,38 @@ pub(super) fn spawn_journal_menu(
                                         (
                                             "blocks_placed",
                                             t("journal.stats.blocks_placed", "Blocks Placed"),
-                                            format!("{}", progress.blocks_placed),
+                                            format!("{}", ws.blocks_placed),
+                                            format!("{}", cs.blocks_placed),
                                         ),
                                         (
                                             "blocks_broken",
                                             t("journal.stats.blocks_broken", "Blocks Broken"),
-                                            format!("{}", progress.blocks_broken),
+                                            format!("{}", ws.blocks_broken),
+                                            format!("{}", cs.blocks_broken),
                                         ),
                                         (
                                             "ores_mined",
                                             t("journal.stats.ores_mined", "Ores & Gems Mined"),
-                                            format!("{}", progress.ores_mined),
+                                            format!("{}", ws.ores_mined),
+                                            format!("{}", cs.ores_mined),
                                         ),
                                         (
                                             "timber_chopped",
                                             t("journal.stats.timber_chopped", "Timber Chopped"),
-                                            format!("{}", progress.timber_chopped),
+                                            format!("{}", ws.timber_chopped),
+                                            format!("{}", cs.timber_chopped),
                                         ),
                                         (
                                             "crops_harvested",
                                             t("journal.stats.crops_harvested", "Crops Harvested"),
-                                            format!("{}", progress.crops_harvested),
+                                            format!("{}", ws.crops_harvested),
+                                            format!("{}", cs.crops_harvested),
                                         ),
                                         (
                                             "items_dropped",
                                             t("journal.stats.items_dropped", "Items Dropped"),
-                                            format!("{}", progress.items_dropped),
+                                            format!("{}", ws.items_dropped),
+                                            format!("{}", cs.items_dropped),
                                         ),
                                     ],
                                 ),
@@ -2089,31 +2323,37 @@ pub(super) fn spawn_journal_menu(
                                             "creatures_defeated",
                                             t("journal.stats.creatures_defeated", "Creatures Defeated"),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "creatures_tamed",
                                             t("journal.stats.creatures_tamed", "Creatures Tamed"),
+                                            "0".to_string(),
                                             "0".to_string(),
                                         ),
                                         (
                                             "bosses_defeated",
                                             t("journal.stats.bosses_defeated", "Bosses Defeated"),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "deaths",
                                             t("journal.stats.deaths", "Deaths"),
-                                            format!("{}", progress.deaths),
+                                            format!("{}", ws.deaths),
+                                            format!("{}", cs.deaths),
                                         ),
                                         (
                                             "damage_dealt",
                                             t("journal.stats.damage_dealt", "Damage Dealt"),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "damage_taken",
                                             t("journal.stats.damage_taken", "Damage Taken"),
-                                            format!("{}", progress.damage_taken.round() as u64),
+                                            format!("{}", ws.damage_taken.round() as u64),
+                                            format!("{}", cs.damage_taken.round() as u64),
                                         ),
                                     ],
                                 ),
@@ -2125,20 +2365,24 @@ pub(super) fn spawn_journal_menu(
                                             "quests_completed",
                                             t("journal.stats.quests_completed", "Quests Completed"),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "items_crafted",
                                             t("journal.stats.items_crafted", "Items Crafted"),
+                                            "0".to_string(),
                                             "0".to_string(),
                                         ),
                                         (
                                             "consumables_used",
                                             t("journal.stats.consumables_used", "Consumables Used"),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "gold_earned",
                                             t("journal.stats.gold_earned", "Gold Earned"),
+                                            "0".to_string(),
                                             "0".to_string(),
                                         ),
                                         (
@@ -2148,6 +2392,7 @@ pub(super) fn spawn_journal_menu(
                                                 "Skill Points Spent",
                                             ),
                                             "0".to_string(),
+                                            "0".to_string(),
                                         ),
                                         (
                                             "compendium_entries",
@@ -2155,13 +2400,8 @@ pub(super) fn spawn_journal_menu(
                                                 "journal.stats.compendium_entries",
                                                 "Compendium Entries",
                                             ),
-                                            format!(
-                                                "{}",
-                                                progress.discovered_biomes.len()
-                                                    + progress.discovered_voxels.len()
-                                                    + progress.discovered_mobs.len()
-                                                    + 1
-                                            ),
+                                            comp_str.clone(),
+                                            comp_str,
                                         ),
                                     ],
                                 ),
@@ -2191,7 +2431,15 @@ pub(super) fn spawn_journal_menu(
                                             ..default()
                                         })
                                         .with_children(|grid| {
-                                            for (icon_id, label, val) in stats {
+                                            for (icon_id, label, world_val, character_val) in stats {
+                                                let initial_val = match *stats_scope {
+                                                    JournalStatsScope::ThisWorld => {
+                                                        world_val.clone()
+                                                    }
+                                                    JournalStatsScope::CharacterTotal => {
+                                                        character_val.clone()
+                                                    }
+                                                };
                                                 let icon_handle = asset_server.load(format!(
                                                     "textures/interfaces/icons/stats/stat_{icon_id}.png"
                                                 ));
@@ -2237,7 +2485,11 @@ pub(super) fn spawn_journal_menu(
                                                             TextColor(palette::TEXT_MUTED),
                                                         ));
                                                         txt.spawn((
-                                                            Text::new(val),
+                                                            JournalStatValue {
+                                                                world_val,
+                                                                character_val,
+                                                            },
+                                                            Text::new(initial_val),
                                                             make_font(17.0),
                                                             TextColor(palette::TEXT_PRIMARY),
                                                             text_shadow_default(),

@@ -32,6 +32,7 @@ pub fn plan_chunk_streaming(
     meshing_tasks: Query<&crate::meshing::ChunkMeshingTask>,
     lod_tasks: Query<&LodMeshingTask>,
     lod_registry: Res<LodMeshRegistry>,
+    modifications: Option<Res<crate::world::WorldModificationStore>>,
     mut queues: ResMut<ChunkStreamingQueues>,
     mut scratch: Local<StreamingPlannerScratch>,
 ) {
@@ -53,7 +54,8 @@ pub fn plan_chunk_streaming(
     // Only replan when settings change, the player crosses a chunk boundary, or the camera turns
     // while queues still have work. Do NOT trigger on `mesh_registry.is_changed()` — `collect_meshing_tasks`
     // already removes covered LOD1 columns immediately when surface chunks finish meshing.
-    let needs_full_replan = settings.is_changed() || moved_chunk;
+    let mods_changed = modifications.as_ref().is_some_and(|m| m.is_changed());
+    let needs_full_replan = settings.is_changed() || moved_chunk || mods_changed;
     if !needs_full_replan
         && (!camera_turned || (queues.load.is_empty() && queues.lod_load.is_empty()))
     {
@@ -376,19 +378,24 @@ pub fn plan_chunk_streaming(
         .lod_unload
         .extend(scratch.lod_to_unload.iter().copied());
 
-    // LOD columns to load
+    // LOD columns to load (including columns whose player-edit revision changed)
     scratch.active_lod.clear();
     scratch
         .active_lod
-        .extend(lod_tasks.iter().map(|task| (task.coordinate, task.lod)));
+        .extend(lod_tasks.iter().map(|task| (task.coordinate, (task.lod, task.mod_revision))));
 
     scratch.lod_to_load.clear();
     scratch.lod_to_load.extend(
         desired_lod
             .iter()
             .filter(|(coord, lod)| {
-                lod_registry.get_lod(coord) != Some(**lod)
-                    && scratch.active_lod.get(*coord) != Some(lod)
+                let mod_rev = modifications
+                    .as_ref()
+                    .map_or(0, |m| m.region_revision(**coord, lod.chunk_extent()));
+                let up_to_date = lod_registry.get_lod(coord) == Some(**lod)
+                    && lod_registry.get_mod_revision(coord) == mod_rev;
+                let in_flight = scratch.active_lod.get(*coord) == Some(&(**lod, mod_rev));
+                !up_to_date && !in_flight
             })
             .map(|(&coord, &lod)| (coord, lod)),
     );
@@ -423,7 +430,7 @@ pub struct StreamingPlannerScratch {
     chunks_to_unload: Vec<IVec3>,
     active_meshing_cols: HashSet<IVec2>,
     lod_to_unload: Vec<IVec2>,
-    active_lod: HashMap<IVec2, ChunkLod>,
+    active_lod: HashMap<IVec2, (ChunkLod, u64)>,
     lod_to_load: Vec<(IVec2, ChunkLod)>,
 }
 

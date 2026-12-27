@@ -19,22 +19,29 @@ use crate::{
 
 use super::{MenuState, inventory::CreativeCategory, theme::palette};
 
-#[derive(Resource, Default)]
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum JournalStatsScope {
+    #[default]
+    ThisWorld,
+    CharacterTotal,
+}
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalStatsScopeBtn(pub(super) JournalStatsScope);
+
+#[derive(Component)]
+pub(super) struct JournalStatValue {
+    pub(super) world_val: String,
+    pub(super) character_val: String,
+}
+
+#[derive(Resource, Default, Clone)]
 pub struct JournalProgress {
-    pub time_played_secs: f32,
-    pub blocks_placed: u64,
-    pub blocks_broken: u64,
-    pub ores_mined: u64,
-    pub timber_chopped: u64,
-    pub crops_harvested: u64,
-    pub items_dropped: u64,
-    pub distance_traveled: f32,
-    pub distance_swum: f32,
-    pub jumps_performed: u64,
-    pub deaths: u64,
-    pub damage_taken: f32,
-    pub max_altitude: Option<i32>,
-    pub min_altitude: Option<i32>,
+    pub active_character_id: Option<u64>,
+    pub world_stats: crate::player::CharacterLifetimeStats,
+    pub character_stats: crate::player::CharacterLifetimeStats,
+    pub last_world_day: u32,
+    pub dirty_save: bool,
     pub(super) was_grounded: bool,
     pub(super) last_player_pos: Option<Vec3>,
     pub discovered_biomes: HashSet<BiomeType>,
@@ -44,16 +51,161 @@ pub struct JournalProgress {
 
 impl JournalProgress {
     pub(super) fn record_voxel(&mut self, voxel: Voxel) -> bool {
-        voxel != Voxel::Air && self.discovered_voxels.insert(voxel)
+        if voxel != Voxel::Air && self.discovered_voxels.insert(voxel) {
+            self.dirty_save = true;
+            true
+        } else {
+            false
+        }
     }
 
     pub fn record_mob(&mut self, mob_id: &str) -> bool {
         if !self.discovered_mobs.contains(mob_id) {
             self.discovered_mobs.insert(mob_id.to_string());
+            self.dirty_save = true;
             true
         } else {
             false
         }
+    }
+
+    pub fn record_block_placed(&mut self) {
+        self.world_stats.blocks_placed += 1;
+        self.character_stats.blocks_placed += 1;
+    }
+
+    pub fn record_block_broken(&mut self) {
+        self.world_stats.blocks_broken += 1;
+        self.character_stats.blocks_broken += 1;
+    }
+
+    pub fn record_ore_mined(&mut self) {
+        self.world_stats.ores_mined += 1;
+        self.character_stats.ores_mined += 1;
+    }
+
+    pub fn record_timber_chopped(&mut self) {
+        self.world_stats.timber_chopped += 1;
+        self.character_stats.timber_chopped += 1;
+    }
+
+    pub fn record_crop_harvested(&mut self) {
+        self.world_stats.crops_harvested += 1;
+        self.character_stats.crops_harvested += 1;
+    }
+
+    pub fn record_item_dropped(&mut self) {
+        self.world_stats.items_dropped += 1;
+        self.character_stats.items_dropped += 1;
+    }
+
+    pub fn record_jump(&mut self) {
+        self.world_stats.jumps_performed += 1;
+        self.character_stats.jumps_performed += 1;
+    }
+
+    pub fn record_death(&mut self) {
+        self.world_stats.deaths += 1;
+        self.character_stats.deaths += 1;
+        self.dirty_save = true;
+    }
+
+    pub fn record_damage_taken(&mut self, amount: f32) {
+        self.world_stats.damage_taken += amount;
+        self.character_stats.damage_taken += amount;
+    }
+
+    pub fn add_time(&mut self, secs: f32) {
+        self.world_stats.time_played_secs += secs;
+        self.character_stats.time_played_secs += secs;
+    }
+
+    pub fn add_distance(&mut self, delta: f32, in_water: bool) {
+        if in_water {
+            self.world_stats.distance_swum += delta;
+            self.character_stats.distance_swum += delta;
+        } else {
+            self.world_stats.distance_traveled += delta;
+            self.character_stats.distance_traveled += delta;
+        }
+    }
+
+    pub fn update_altitude(&mut self, y_int: i32) {
+        self.world_stats.max_altitude = Some(self.world_stats.max_altitude.map_or(y_int, |m| m.max(y_int)));
+        self.world_stats.min_altitude = Some(self.world_stats.min_altitude.map_or(y_int, |m| m.min(y_int)));
+        self.character_stats.max_altitude =
+            Some(self.character_stats.max_altitude.map_or(y_int, |m| m.max(y_int)));
+        self.character_stats.min_altitude =
+            Some(self.character_stats.min_altitude.map_or(y_int, |m| m.min(y_int)));
+    }
+
+    pub fn sync_world_day(&mut self, day_count: u32) {
+        self.world_stats.days_survived = day_count as u64;
+        if day_count > self.last_world_day {
+            let delta = (day_count - self.last_world_day) as u64;
+            self.character_stats.days_survived = self.character_stats.days_survived.saturating_add(delta);
+            self.last_world_day = day_count;
+            self.dirty_save = true;
+        }
+    }
+
+    pub fn reset_world_session(&mut self) {
+        self.world_stats = crate::player::CharacterLifetimeStats::default();
+        self.last_world_day = 0;
+        self.was_grounded = false;
+        self.last_player_pos = None;
+    }
+
+    pub fn load_for_character(
+        &mut self,
+        char_id: u64,
+        data: &crate::player::CharacterProgressionData,
+    ) {
+        self.active_character_id = Some(char_id);
+        self.reset_world_session();
+        self.character_stats = data.stats.clone();
+        self.discovered_biomes.clear();
+        for key in &data.discovered_biomes {
+            if let Some(&biome) = BiomeType::ALL
+                .iter()
+                .find(|b| b.translation_key() == key.as_str())
+            {
+                self.discovered_biomes.insert(biome);
+            }
+        }
+        self.discovered_voxels.clear();
+        for id in &data.discovered_voxels {
+            if let Some(v) = Voxel::from_id(id)
+                && v != Voxel::Air
+            {
+                self.discovered_voxels.insert(v);
+            }
+        }
+        self.discovered_mobs = data.discovered_mobs.iter().cloned().collect();
+        self.dirty_save = false;
+    }
+
+    pub fn write_to_saved(&self, data: &mut crate::player::CharacterProgressionData) {
+        data.stats = self.character_stats.clone();
+        let mut biomes: Vec<String> = self
+            .discovered_biomes
+            .iter()
+            .map(|b| b.translation_key().to_string())
+            .collect();
+        biomes.sort();
+        data.discovered_biomes = biomes;
+
+        let mut voxels: Vec<String> = self
+            .discovered_voxels
+            .iter()
+            .map(|v| v.id().to_string())
+            .collect();
+        voxels.sort();
+        data.discovered_voxels = voxels;
+
+        let mut mobs: Vec<String> = self.discovered_mobs.iter().cloned().collect();
+        mobs.sort();
+        data.discovered_mobs = mobs;
     }
 }
 
@@ -116,39 +268,111 @@ pub(super) struct BiomeDiscoveryBannerCount;
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum JournalTab {
     #[default]
-    Biomes,
-    Bestiary,
-    Flora,
-    Agriculture,
-    Blocks,
-    Decorations,
-    Items,
+    BestiaryAll,
+    BestiaryWildlife,
+    BestiaryPeoples,
+    BestiaryCreatures,
+    LocationsAll,
+    LocationsBiomes,
+    LocationsRegions,
+    LocationsStructures,
+    BlocksAll,
+    BlocksRocks,
+    BlocksSoils,
+    BlocksNature,
+    BlocksFlora,
+    BlocksDecorations,
+    ItemsAll,
+    ItemsEquipment,
+    ItemsTools,
+    ItemsFood,
+    ItemsAgriculture,
+    ItemsMisc,
     Statistics,
 }
 
 impl JournalTab {
+    pub(super) fn hub_category(self) -> JournalHubCategory {
+        match self {
+            Self::BestiaryAll
+            | Self::BestiaryWildlife
+            | Self::BestiaryPeoples
+            | Self::BestiaryCreatures => JournalHubCategory::Bestiary,
+            Self::LocationsAll
+            | Self::LocationsBiomes
+            | Self::LocationsRegions
+            | Self::LocationsStructures => JournalHubCategory::Locations,
+            Self::BlocksAll
+            | Self::BlocksRocks
+            | Self::BlocksSoils
+            | Self::BlocksNature
+            | Self::BlocksFlora
+            | Self::BlocksDecorations => JournalHubCategory::Blocks,
+            Self::ItemsAll
+            | Self::ItemsEquipment
+            | Self::ItemsTools
+            | Self::ItemsFood
+            | Self::ItemsAgriculture
+            | Self::ItemsMisc => JournalHubCategory::Items,
+            Self::Statistics => JournalHubCategory::Statistics,
+        }
+    }
+
+    pub(super) fn is_all(self) -> bool {
+        matches!(
+            self,
+            Self::BestiaryAll | Self::LocationsAll | Self::BlocksAll | Self::ItemsAll
+        )
+    }
+
+    pub(super) fn matches_group(self, group_tab: JournalTab) -> bool {
+        self == group_tab || (self.is_all() && self.hub_category() == group_tab.hub_category())
+    }
+
     pub(super) fn loc_key(self) -> &'static str {
         match self {
-            Self::Biomes => "journal.tab.biomes",
-            Self::Bestiary => "journal.tab.bestiary",
-            Self::Flora => "journal.tab.flora",
-            Self::Agriculture => "journal.tab.agriculture",
-            Self::Blocks => "journal.tab.blocks",
-            Self::Decorations => "journal.tab.decorations",
-            Self::Items => "journal.tab.items",
+            Self::BestiaryAll | Self::LocationsAll | Self::BlocksAll | Self::ItemsAll => {
+                "journal.subtab.all"
+            }
+            Self::BestiaryWildlife => "journal.subtab.wildlife",
+            Self::BestiaryPeoples => "journal.subtab.peoples",
+            Self::BestiaryCreatures => "journal.subtab.creatures",
+            Self::LocationsBiomes => "journal.subtab.biomes",
+            Self::LocationsRegions => "journal.subtab.regions",
+            Self::LocationsStructures => "journal.subtab.structures",
+            Self::BlocksRocks => "journal.subtab.rocks",
+            Self::BlocksSoils => "journal.subtab.soils",
+            Self::BlocksNature => "journal.subtab.nature",
+            Self::BlocksFlora => "journal.subtab.flora",
+            Self::BlocksDecorations => "journal.subtab.decorations",
+            Self::ItemsEquipment => "journal.subtab.equipment",
+            Self::ItemsTools => "journal.subtab.tools",
+            Self::ItemsFood => "journal.subtab.food",
+            Self::ItemsAgriculture => "journal.subtab.agriculture",
+            Self::ItemsMisc => "journal.subtab.misc",
             Self::Statistics => "journal.tab.statistics",
         }
     }
 
     pub(super) fn fallback_label(self) -> &'static str {
         match self {
-            Self::Biomes => "Biomes & Regions",
-            Self::Bestiary => "Bestiary & Races",
-            Self::Flora => "Flora & Nature",
-            Self::Agriculture => "Food & Agriculture",
-            Self::Blocks => "Blocks & Minerals",
-            Self::Decorations => "Decorations & Utility",
-            Self::Items => "Items & Equipment",
+            Self::BestiaryAll | Self::LocationsAll | Self::BlocksAll | Self::ItemsAll => "All",
+            Self::BestiaryWildlife => "Wildlife",
+            Self::BestiaryPeoples => "Peoples",
+            Self::BestiaryCreatures => "Creatures",
+            Self::LocationsBiomes => "Biomes",
+            Self::LocationsRegions => "Regions",
+            Self::LocationsStructures => "Structures",
+            Self::BlocksRocks => "Rocks",
+            Self::BlocksSoils => "Soils",
+            Self::BlocksNature => "Nature",
+            Self::BlocksFlora => "Flora",
+            Self::BlocksDecorations => "Decorations & Utility",
+            Self::ItemsEquipment => "Equipment",
+            Self::ItemsTools => "Tools & Weapons",
+            Self::ItemsFood => "Food & Drinks",
+            Self::ItemsAgriculture => "Agriculture",
+            Self::ItemsMisc => "Misc & Materials",
             Self::Statistics => "Statistics",
         }
     }
@@ -178,10 +402,64 @@ pub enum JournalHubCategory {
 impl JournalHubCategory {
     pub(super) fn tabs(self) -> &'static [JournalTab] {
         match self {
-            Self::Bestiary => &[JournalTab::Bestiary],
-            Self::Locations => &[JournalTab::Biomes],
-            Self::Blocks => &[JournalTab::Blocks, JournalTab::Flora, JournalTab::Decorations],
-            Self::Items => &[JournalTab::Items, JournalTab::Agriculture],
+            Self::Bestiary => &[
+                JournalTab::BestiaryAll,
+                JournalTab::BestiaryWildlife,
+                JournalTab::BestiaryPeoples,
+                JournalTab::BestiaryCreatures,
+            ],
+            Self::Locations => &[
+                JournalTab::LocationsAll,
+                JournalTab::LocationsBiomes,
+                JournalTab::LocationsRegions,
+                JournalTab::LocationsStructures,
+            ],
+            Self::Blocks => &[
+                JournalTab::BlocksAll,
+                JournalTab::BlocksRocks,
+                JournalTab::BlocksSoils,
+                JournalTab::BlocksNature,
+                JournalTab::BlocksFlora,
+                JournalTab::BlocksDecorations,
+            ],
+            Self::Items => &[
+                JournalTab::ItemsAll,
+                JournalTab::ItemsEquipment,
+                JournalTab::ItemsTools,
+                JournalTab::ItemsFood,
+                JournalTab::ItemsAgriculture,
+                JournalTab::ItemsMisc,
+            ],
+            Self::Statistics => &[JournalTab::Statistics],
+        }
+    }
+
+    pub(super) fn leaf_tabs(self) -> &'static [JournalTab] {
+        match self {
+            Self::Bestiary => &[
+                JournalTab::BestiaryWildlife,
+                JournalTab::BestiaryPeoples,
+                JournalTab::BestiaryCreatures,
+            ],
+            Self::Locations => &[
+                JournalTab::LocationsBiomes,
+                JournalTab::LocationsRegions,
+                JournalTab::LocationsStructures,
+            ],
+            Self::Blocks => &[
+                JournalTab::BlocksRocks,
+                JournalTab::BlocksSoils,
+                JournalTab::BlocksNature,
+                JournalTab::BlocksFlora,
+                JournalTab::BlocksDecorations,
+            ],
+            Self::Items => &[
+                JournalTab::ItemsEquipment,
+                JournalTab::ItemsTools,
+                JournalTab::ItemsFood,
+                JournalTab::ItemsAgriculture,
+                JournalTab::ItemsMisc,
+            ],
             Self::Statistics => &[JournalTab::Statistics],
         }
     }
@@ -253,7 +531,7 @@ pub(super) struct JournalSubTabUnderline;
 pub(super) struct JournalNavButton(pub(super) JournalTab);
 
 #[derive(Component, Clone, Copy)]
-pub(super) struct JournalSection(pub(super) JournalTab);
+pub(super) struct JournalSection(pub(super) JournalHubCategory);
 
 #[derive(Component)]
 pub(super) struct JournalSeasonText;
@@ -301,17 +579,21 @@ pub struct JournalSearchQuery {
 }
 
 #[derive(Component)]
-pub(super) struct JournalSearchBox(pub(super) JournalTab);
+pub(super) struct JournalSearchBox(pub(super) JournalHubCategory);
 
 #[derive(Component)]
-pub(super) struct JournalSearchText(pub(super) JournalTab);
+pub(super) struct JournalSearchText(pub(super) JournalHubCategory);
 
-#[derive(Component)]
-pub(super) struct JournalCategoryContainer(pub(super) JournalTab);
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalCategoryContainer {
+    pub(super) hub: JournalHubCategory,
+    pub(super) subtab: JournalTab,
+}
 
 #[derive(Component)]
 pub(super) struct JournalSearchableCard {
-    pub(super) tab: JournalTab,
+    pub(super) hub: JournalHubCategory,
+    pub(super) subtab: JournalTab,
     pub(super) norm_name: String,
     pub(super) cat_entity: Entity,
 }
@@ -335,7 +617,7 @@ pub(super) fn normalize_journal_search(s: &str) -> String {
 pub(super) fn spawn_journal_search_bar(
     parent: &mut ChildSpawnerCommands,
     asset_server: &AssetServer,
-    tab: JournalTab,
+    hub: JournalHubCategory,
     placeholder: &str,
     make_font: &impl Fn(f32) -> TextFont,
 ) {
@@ -343,7 +625,7 @@ pub(super) fn spawn_journal_search_bar(
         .spawn((
             Button,
             Hovered::default(),
-            JournalSearchBox(tab),
+            JournalSearchBox(hub),
             Node {
                 width: px(320.0),
                 height: px(34.0),
@@ -367,7 +649,7 @@ pub(super) fn spawn_journal_search_bar(
                 palette::TEXT_MUTED,
             );
             box_node.spawn((
-                JournalSearchText(tab),
+                JournalSearchText(hub),
                 Text::new(placeholder.to_string()),
                 make_font(12.5),
                 TextColor(Color::srgba(0.60, 0.64, 0.72, 0.60)),
@@ -386,6 +668,7 @@ impl Plugin for JournalMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<JournalTab>()
             .init_resource::<JournalView>()
+            .init_resource::<JournalStatsScope>()
             .init_resource::<JournalProgress>()
             .init_resource::<JournalScrollDrag>()
             .init_resource::<JournalSearchQuery>()
@@ -397,13 +680,19 @@ impl Plugin for JournalMenuPlugin {
             .add_systems(OnExit(MenuState::Journal), despawn_journal_menu)
             .add_systems(
                 Update,
-                (track_journal_progress, update_biome_discovery_banner),
+                (
+                    sync_character_progression_with_roster,
+                    track_journal_progress,
+                    update_biome_discovery_banner,
+                )
+                    .chain(),
             )
             .add_systems(
                 Update,
                 (
                     handle_journal_hub_interactions,
                     handle_journal_nav_clicks,
+                    handle_journal_stats_scope_toggle,
                     update_journal_tab_view,
                     handle_journal_search_input,
                     apply_journal_search_filter,
@@ -416,6 +705,56 @@ impl Plugin for JournalMenuPlugin {
     }
 }
 
+pub(super) fn sync_character_progression_with_roster(
+    time: Res<Time>,
+    world_session: Option<Res<WorldSession>>,
+    roster: Option<ResMut<crate::player::CharacterRoster>>,
+    xp: Option<ResMut<crate::player::PlayerExperience>>,
+    mut progress: ResMut<JournalProgress>,
+    mut banner: ResMut<BiomeDiscoveryBannerState>,
+    mut save_timer: Local<f32>,
+) {
+    let (Some(mut roster), Some(mut xp)) = (roster, xp) else {
+        return;
+    };
+
+    match roster.active() {
+        Some(active) if progress.active_character_id != Some(active.id) => {
+            xp.load_from_saved(&active.progression);
+            progress.load_for_character(active.id, &active.progression);
+            banner.active = None;
+            banner.pending = None;
+            *save_timer = 0.0;
+            return;
+        }
+        None if progress.active_character_id.is_some() => {
+            *xp = crate::player::PlayerExperience::default();
+            *progress = JournalProgress::default();
+            banner.active = None;
+            banner.pending = None;
+            *save_timer = 0.0;
+            return;
+        }
+        _ => {}
+    }
+
+    if !world_session.as_ref().is_some_and(|s| s.is_active) {
+        return;
+    }
+
+    *save_timer += time.delta_secs();
+    let should_save = xp.is_changed() || progress.dirty_save || *save_timer >= 5.0;
+    if should_save
+        && let Some(active) = roster.active_mut()
+    {
+        xp.write_to_saved(&mut active.progression);
+        progress.write_to_saved(&mut active.progression);
+        progress.dirty_save = false;
+        *save_timer = 0.0;
+        roster.save_to_disk();
+    }
+}
+
 pub(super) fn on_journal_block_break(
     trigger: On<BlockBreakEvent>,
     mut commands: Commands,
@@ -425,16 +764,16 @@ pub(super) fn on_journal_block_break(
     if voxel == Voxel::Air {
         return;
     }
-    progress.blocks_broken += 1;
+    progress.record_block_broken();
     let newly_discovered = progress.record_voxel(voxel);
     if CreativeCategory::Ores.matches(voxel) {
-        progress.ores_mined += 1;
+        progress.record_ore_mined();
     }
     if CreativeCategory::Trees.matches(voxel) {
-        progress.timber_chopped += 1;
+        progress.record_timber_chopped();
     }
     if CreativeCategory::Vegetation.matches(voxel) {
-        progress.crops_harvested += 1;
+        progress.record_crop_harvested();
     }
     let xp = harvest_or_mine_xp(voxel) + if newly_discovered { 5 } else { 0 };
     if xp > 0 {
@@ -451,7 +790,7 @@ pub(super) fn on_journal_block_place(
     if voxel == Voxel::Air {
         return;
     }
-    progress.blocks_placed += 1;
+    progress.record_block_placed();
     if progress.record_voxel(voxel) {
         commands.trigger(crate::player::GrantXpEvent { amount: 5 });
     }
@@ -465,7 +804,7 @@ pub(super) fn on_journal_item_drop(
     if voxel == Voxel::Air || voxel.is_fluid() {
         return;
     }
-    progress.items_dropped += 1;
+    progress.record_item_dropped();
     progress.record_voxel(voxel);
 }
 
@@ -475,6 +814,7 @@ pub(super) fn track_journal_progress(
     time: Res<Time>,
     world_session: Option<Res<WorldSession>>,
     generator: Option<Res<crate::generation::TerrainGenerator>>,
+    env_state: Option<Res<crate::environment::EnvironmentState>>,
     menu_state: Option<Res<State<MenuState>>>,
     player_q: Query<(&Transform, &PlayerMotion), With<Player>>,
     env_status: Option<Res<PlayerEnvironmentStatus>>,
@@ -496,29 +836,27 @@ pub(super) fn track_journal_progress(
         return;
     }
 
-    progress.time_played_secs += time.delta_secs();
+    progress.add_time(time.delta_secs());
+    if let Some(env) = env_state {
+        progress.sync_world_day(env.day_count);
+    }
 
     let in_water = env_status.as_ref().is_some_and(|e| e.submersion > 0.25);
 
     if let Ok((tf, motion)) = player_q.single() {
         let pos = tf.translation;
         let y_int = pos.y.round() as i32;
-        progress.max_altitude = Some(progress.max_altitude.map_or(y_int, |m| m.max(y_int)));
-        progress.min_altitude = Some(progress.min_altitude.map_or(y_int, |m| m.min(y_int)));
+        progress.update_altitude(y_int);
 
         if progress.was_grounded && !motion.grounded && !motion.flying && motion.velocity.y > 2.0 {
-            progress.jumps_performed += 1;
+            progress.record_jump();
         }
         progress.was_grounded = motion.grounded;
 
         if let Some(prev) = progress.last_player_pos {
             let delta = Vec2::new(pos.x - prev.x, pos.z - prev.z).length();
             if delta > 0.001 && delta < 10.0 {
-                if in_water {
-                    progress.distance_swum += delta;
-                } else {
-                    progress.distance_traveled += delta;
-                }
+                progress.add_distance(delta, in_water);
             }
         }
         progress.last_player_pos = Some(pos);
@@ -528,6 +866,7 @@ pub(super) fn track_journal_progress(
         && let Some(env) = env_status
         && progress.discovered_biomes.insert(env.current_biome)
     {
+        progress.dirty_save = true;
         if banner.active.is_some() {
             banner.pending = Some(env.current_biome);
         } else {
@@ -567,7 +906,7 @@ pub(super) fn track_journal_progress(
         }
     }
 
-    if newly_discovered_count > 0 && progress.time_played_secs > 1.0 {
+    if newly_discovered_count > 0 && progress.world_stats.time_played_secs > 1.0 {
         commands.trigger(crate::player::GrantXpEvent {
             amount: newly_discovered_count * 5,
         });
@@ -589,19 +928,29 @@ pub(super) fn format_duration(secs: f32) -> String {
 }
 
 pub(super) fn voxel_matches_journal_tab(tab: JournalTab, voxel: Voxel) -> bool {
-    voxel_journal_subcategory(tab, voxel).is_some()
+    classify_journal_voxel(voxel).is_some_and(|(leaf, _)| tab.matches_group(leaf))
 }
 
 pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'static str)> {
     let id = voxel.id();
     let tex = voxel.texture_name().unwrap_or("");
 
-    // 1. Food & Agriculture (seeds, drinks, foods/ingredients, wild crops)
-    if id.ends_with("_seeds") {
-        return Some((JournalTab::Agriculture, "journal.agri_cat.seeds"));
+    // 1. Items -> Equipment, Tools & Weapons, Food & Drinks, Agriculture, Misc & Materials
+    if voxel.is_ring()
+        || id.starts_with("equip_necklace_")
+        || id.starts_with("equip_quiver")
+        || id.starts_with("equip_amulet")
+    {
+        return Some((JournalTab::ItemsEquipment, "journal.items_cat.jewelry"));
+    }
+    if id.starts_with("equip_") {
+        return Some((JournalTab::ItemsEquipment, "journal.items_cat.armor"));
+    }
+    if id.starts_with("tool_") {
+        return Some((JournalTab::ItemsTools, "journal.items_cat.tools"));
     }
     if id.starts_with("drink_") {
-        return Some((JournalTab::Agriculture, "journal.agri_cat.drinks"));
+        return Some((JournalTab::ItemsFood, "journal.agri_cat.drinks"));
     }
     if id.starts_with("food_")
         || matches!(
@@ -621,35 +970,34 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
                 | Voxel::DropCoconut
         )
     {
-        return Some((JournalTab::Agriculture, "journal.agri_cat.foods"));
+        return Some((JournalTab::ItemsFood, "journal.agri_cat.foods"));
     }
-    if id.starts_with("wild_")
-        || matches!(
-            voxel,
-            Voxel::MelonBlock | Voxel::PumpkinBlock | Voxel::DropSugarCane | Voxel::DropRicePanicle
-        )
+    if id.ends_with("_seeds") {
+        return Some((JournalTab::ItemsAgriculture, "journal.agri_cat.seeds"));
+    }
+    if matches!(
+        voxel,
+        Voxel::CraftBoneMeal
+            | Voxel::DropSugarCane
+            | Voxel::DropRicePanicle
+            | Voxel::DropGrassClump
+            | Voxel::DropTundraGrassClump
+    ) {
+        return Some((JournalTab::ItemsAgriculture, "journal.agri_cat.farming"));
+    }
+    if id.starts_with("craft_") || voxel == Voxel::CraftPlantString {
+        return Some((JournalTab::ItemsMisc, "journal.items_cat.crafting"));
+    }
+    if id.starts_with("drop_")
+        || id.starts_with("loot_")
+        || id == "item_book"
+        || voxel == Voxel::DropPlantFiber
+        || voxel == Voxel::DropStick
     {
-        return Some((JournalTab::Agriculture, "journal.agri_cat.crops"));
+        return Some((JournalTab::ItemsMisc, "journal.items_cat.drops"));
     }
 
-    // 2. Items & Equipment (pure items: tools, buckets, jewelry, gear, craft materials, world drops)
-    if id.starts_with("tool_") {
-        return Some((JournalTab::Items, "journal.items_cat.tools"));
-    }
-    if voxel.is_ring() {
-        return Some((JournalTab::Items, "journal.items_cat.jewelry"));
-    }
-    if id.starts_with("equip_") {
-        return Some((JournalTab::Items, "journal.items_cat.accessories"));
-    }
-    if id.starts_with("craft_") || matches!(voxel, Voxel::CraftPlantString | Voxel::CraftBoneMeal) {
-        return Some((JournalTab::Items, "journal.items_cat.crafting"));
-    }
-    if id.starts_with("drop_") || matches!(voxel, Voxel::DropPlantFiber | Voxel::DropStick) {
-        return Some((JournalTab::Items, "journal.items_cat.drops"));
-    }
-
-    // 3. Decorations & Utility (lighting, fire, containers, crafted building blocks)
+    // 2. Blocks -> Decorations & Utility
     if tex.starts_with("emit_")
         || matches!(
             voxel,
@@ -665,49 +1013,60 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
                 | Voxel::ElementPurpleFire
         )
     {
-        return Some((JournalTab::Decorations, "journal.deco_cat.lighting"));
+        return Some((JournalTab::BlocksDecorations, "journal.deco_cat.lighting"));
     }
     if tex.starts_with("util_") {
-        return Some((JournalTab::Decorations, "journal.deco_cat.storage"));
+        return Some((JournalTab::BlocksDecorations, "journal.deco_cat.storage"));
     }
-    if tex.starts_with("deco_") && !id.starts_with("path_") {
-        return Some((JournalTab::Decorations, "journal.deco_cat.building"));
+    if tex.starts_with("deco_") && !id.starts_with("path_") && !id.starts_with("deco_path_") {
+        return Some((JournalTab::BlocksDecorations, "journal.deco_cat.building"));
     }
 
-    // 4. Blocks & Minerals (ice & liquids, ores/gems/crystals, timber, soils, rocks)
-    if tex.starts_with("frost_") || tex.starts_with("liquid_") {
-        return Some((JournalTab::Blocks, "journal.blocks_cat.liquids"));
+    // 3. Blocks -> Soils
+    if (tex.starts_with("soil_") && !id.ends_with("_burrow"))
+        || id.starts_with("path_")
+        || id.starts_with("deco_path_")
+    {
+        return Some((JournalTab::BlocksSoils, "journal.blocks_cat.soils"));
     }
-    if id.starts_with("ore_") || id.starts_with("gem_") || id.starts_with("crystal_") {
-        return Some((JournalTab::Blocks, "journal.blocks_cat.ores"));
-    }
-    if tex.starts_with("tree_") || id == "stick_pile" {
-        return Some((JournalTab::Blocks, "journal.blocks_cat.timber"));
-    }
-    if (tex.starts_with("soil_") && !id.ends_with("_burrow")) || id.starts_with("path_") {
-        return Some((JournalTab::Blocks, "journal.blocks_cat.soils"));
-    }
+
+    // 4. Blocks -> Rocks
     if tex.starts_with("rock_")
         || tex.starts_with("cave_")
         || id.starts_with("pebble_")
+        || id.starts_with("rubble_")
         || id.starts_with("dripstone_")
         || id.starts_with("speleothem_")
         || id.starts_with("spike_")
         || id.starts_with("fossil_")
     {
-        return Some((JournalTab::Blocks, "journal.blocks_cat.rocks"));
+        return Some((JournalTab::BlocksRocks, "journal.blocks_cat.rocks"));
     }
 
-    // 5. Flora & Nature (organics, mushrooms, aquatic flora, wild vegetation & flowers)
+    // 5. Blocks -> Nature (Timber, Ores/Gems/Crystals, Ice/Liquids, Organics/Nests)
+    if tex.starts_with("frost_") || tex.starts_with("liquid_") {
+        return Some((JournalTab::BlocksNature, "journal.blocks_cat.liquids"));
+    }
+    if id.starts_with("ore_") || id.starts_with("gem_") || id.starts_with("crystal_") {
+        return Some((JournalTab::BlocksNature, "journal.blocks_cat.ores"));
+    }
+    if tex.starts_with("tree_") || id == "stick_pile" {
+        return Some((JournalTab::BlocksNature, "journal.blocks_cat.timber"));
+    }
     if tex.starts_with("bio_")
         || tex.starts_with("organic_")
         || tex.starts_with("nest_")
         || id.ends_with("_burrow")
     {
-        return Some((JournalTab::Flora, "journal.flora_cat.organics"));
+        return Some((JournalTab::BlocksNature, "journal.flora_cat.organics"));
+    }
+
+    // 6. Blocks -> Flora (Wild flora, Wild crops, Fungi/Mushrooms, Aquatic flora)
+    if id.starts_with("wild_") || matches!(voxel, Voxel::MelonBlock | Voxel::PumpkinBlock) {
+        return Some((JournalTab::BlocksFlora, "journal.agri_cat.crops"));
     }
     if tex.starts_with("fungi_") || id.contains("fungi") || id.contains("mushroom") {
-        return Some((JournalTab::Flora, "journal.flora_cat.mushrooms"));
+        return Some((JournalTab::BlocksFlora, "journal.flora_cat.mushrooms"));
     }
     if tex.starts_with("aqua_")
         || id.contains("coral")
@@ -715,51 +1074,56 @@ pub(super) fn classify_journal_voxel(voxel: Voxel) -> Option<(JournalTab, &'stat
         || id.contains("seagrass")
         || id.contains("algae")
     {
-        return Some((JournalTab::Flora, "journal.flora_cat.aquatic"));
+        return Some((JournalTab::BlocksFlora, "journal.flora_cat.aquatic"));
     }
     if tex.starts_with("vege_") || tex.starts_with("flower_") || id.starts_with("moss_") {
-        return Some((JournalTab::Flora, "journal.flora_cat.plants"));
+        return Some((JournalTab::BlocksFlora, "journal.flora_cat.plants"));
     }
 
     None
 }
 
 pub(super) fn voxel_journal_subcategory(tab: JournalTab, voxel: Voxel) -> Option<&'static str> {
-    classify_journal_voxel(voxel).and_then(|(t, sub)| (t == tab).then_some(sub))
+    classify_journal_voxel(voxel).and_then(|(t, sub)| tab.matches_group(t).then_some(sub))
 }
 
 pub(super) fn journal_subcategories_for(
     tab: JournalTab,
 ) -> &'static [(&'static str, &'static str)] {
     match tab {
-        JournalTab::Flora => &[
-            ("journal.flora_cat.plants", "Wild Flora & Flowers"),
-            ("journal.flora_cat.mushrooms", "Fungi & Mushrooms"),
-            ("journal.flora_cat.aquatic", "Aquatic Flora & Corals"),
+        JournalTab::BlocksRocks => &[("journal.blocks_cat.rocks", "Rocks & Stone")],
+        JournalTab::BlocksSoils => &[("journal.blocks_cat.soils", "Soils & Sands")],
+        JournalTab::BlocksNature => &[
+            ("journal.blocks_cat.timber", "Logs & Timber"),
+            ("journal.blocks_cat.ores", "Ores, Gems & Crystals"),
+            ("journal.blocks_cat.liquids", "Ice & Liquids"),
             ("journal.flora_cat.organics", "Organics & Nests"),
         ],
-        JournalTab::Agriculture => &[
-            ("journal.agri_cat.crops", "Crops & Wild Plants"),
-            ("journal.agri_cat.seeds", "Seeds"),
-            ("journal.agri_cat.foods", "Food & Ingredients"),
-            ("journal.agri_cat.drinks", "Drinks"),
+        JournalTab::BlocksFlora => &[
+            ("journal.flora_cat.plants", "Wild Flora & Grasses"),
+            ("journal.agri_cat.crops", "Wild Crops"),
+            ("journal.flora_cat.mushrooms", "Fungi & Mushrooms"),
+            ("journal.flora_cat.aquatic", "Aquatic Flora & Corals"),
         ],
-        JournalTab::Blocks => &[
-            ("journal.blocks_cat.rocks", "Rocks & Stone"),
-            ("journal.blocks_cat.soils", "Soils & Sands"),
-            ("journal.blocks_cat.ores", "Ores, Gems & Crystals"),
-            ("journal.blocks_cat.timber", "Logs & Timber"),
-            ("journal.blocks_cat.liquids", "Ice & Liquids"),
-        ],
-        JournalTab::Decorations => &[
+        JournalTab::BlocksDecorations => &[
             ("journal.deco_cat.lighting", "Lighting & Fire"),
             ("journal.deco_cat.storage", "Storage & Utility"),
             ("journal.deco_cat.building", "Building & Decorations"),
         ],
-        JournalTab::Items => &[
-            ("journal.items_cat.tools", "Tools & Buckets"),
+        JournalTab::ItemsEquipment => &[
+            ("journal.items_cat.armor", "Armor & Cloaks"),
             ("journal.items_cat.jewelry", "Rings & Necklaces"),
-            ("journal.items_cat.accessories", "Accessories & Gear"),
+        ],
+        JournalTab::ItemsTools => &[("journal.items_cat.tools", "Tools & Weapons")],
+        JournalTab::ItemsFood => &[
+            ("journal.agri_cat.foods", "Food & Ingredients"),
+            ("journal.agri_cat.drinks", "Drinks"),
+        ],
+        JournalTab::ItemsAgriculture => &[
+            ("journal.agri_cat.seeds", "Seeds"),
+            ("journal.agri_cat.farming", "Farming Supplies"),
+        ],
+        JournalTab::ItemsMisc => &[
             ("journal.items_cat.crafting", "Crafting Materials"),
             ("journal.items_cat.drops", "World & Creature Drops"),
         ],

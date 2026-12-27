@@ -622,7 +622,7 @@ pub fn update_mob_ai(
                             commands.trigger(crate::audio::PlayerVoiceEvent::Hurt);
                         }
                         if let Some(ref mut j) = journal {
-                            j.damage_taken += mitigated;
+                            j.record_damage_taken(mitigated);
                         }
                         if let Some((_, ref mut p_motion)) = player_entry {
                             let kb_res = (1.0 - attrs.knockback_resistance).clamp(0.1, 1.0);

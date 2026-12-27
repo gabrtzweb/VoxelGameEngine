@@ -642,6 +642,26 @@ fn check_loading_transition(
 /// Centralized session teardown shared when returning to the Main Menu (`deactivate_session = true`)
 /// or restarting the active session (`deactivate_session = false`).
 pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
+    // Persist active character's XP, discoveries, and lifetime stats before resetting world stats
+    if let (Some(xp), Some(journal)) = (
+        w.get_resource::<crate::player::PlayerExperience>().cloned(),
+        w.get_resource::<crate::menu::journal::JournalProgress>()
+            .map(|j| {
+                let mut snap = j.clone();
+                snap.active_character_id = j.active_character_id;
+                snap
+            }),
+    ) && let Some(mut roster) = w.get_resource_mut::<crate::player::CharacterRoster>()
+        && let Some(active) = roster.active_mut()
+    {
+        xp.write_to_saved(&mut active.progression);
+        journal.write_to_saved(&mut active.progression);
+        roster.save_to_disk();
+    }
+    if let Some(mut journal) = w.get_resource_mut::<crate::menu::journal::JournalProgress>() {
+        journal.reset_world_session();
+    }
+
     if deactivate_session
         && let Some(mut session) = w.get_resource_mut::<crate::world::WorldSession>()
     {
