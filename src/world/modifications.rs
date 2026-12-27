@@ -224,4 +224,257 @@ impl WorldModificationStore {
         coords.dedup();
         coords
     }
+
+    /// Encodes all modified chunks, shapes, extra slabs, and fluid levels into a compact binary delta.
+    pub fn export_binary(&self) -> Vec<u8> {
+        let mut palette: Vec<Voxel> = Vec::new();
+        let mut pal_map: HashMap<Voxel, u16> = HashMap::new();
+        let mut intern = |v: Voxel| -> u16 {
+            if let Some(&idx) = pal_map.get(&v) {
+                idx
+            } else {
+                let idx = palette.len() as u16;
+                palette.push(v);
+                pal_map.insert(v, idx);
+                idx
+            }
+        };
+
+        let mut chunk_entries: Vec<(IVec3, Vec<(u8, u8, u8, u16)>)> = Vec::new();
+        for (&cc, map) in &self.chunks {
+            let mut list = Vec::with_capacity(map.len());
+            for (&lc, &v) in map {
+                list.push((lc.x as u8, lc.y as u8, lc.z as u8, intern(v)));
+            }
+            chunk_entries.push((cc, list));
+        }
+
+        let mut extra_entries: Vec<(IVec3, Vec<(u8, u8, u8, u8, u16, u8)>)> = Vec::new();
+        for (&cc, map) in &self.extra_slabs {
+            let mut list = Vec::with_capacity(map.len());
+            for (&lc, &extra) in map {
+                match extra {
+                    Some((v, orient)) => {
+                        list.push((lc.x as u8, lc.y as u8, lc.z as u8, 1, intern(v), orient));
+                    }
+                    None => {
+                        list.push((lc.x as u8, lc.y as u8, lc.z as u8, 0, 0, 0));
+                    }
+                }
+            }
+            extra_entries.push((cc, list));
+        }
+
+        let mut buf: Vec<u8> = Vec::with_capacity(1024);
+        buf.extend_from_slice(b"VGECHUNK");
+        buf.extend_from_slice(&1u32.to_le_bytes());
+
+        // Palette
+        buf.extend_from_slice(&(palette.len() as u32).to_le_bytes());
+        for v in palette {
+            let s = v.id().as_bytes();
+            buf.extend_from_slice(&(s.len() as u16).to_le_bytes());
+            buf.extend_from_slice(s);
+        }
+
+        // Chunks table
+        buf.extend_from_slice(&(chunk_entries.len() as u32).to_le_bytes());
+        for (cc, list) in chunk_entries {
+            buf.extend_from_slice(&cc.x.to_le_bytes());
+            buf.extend_from_slice(&cc.y.to_le_bytes());
+            buf.extend_from_slice(&cc.z.to_le_bytes());
+            buf.extend_from_slice(&(list.len() as u16).to_le_bytes());
+            for (lx, ly, lz, pid) in list {
+                buf.push(lx);
+                buf.push(ly);
+                buf.push(lz);
+                buf.extend_from_slice(&pid.to_le_bytes());
+            }
+        }
+
+        // Shapes table
+        buf.extend_from_slice(&(self.shapes.len() as u32).to_le_bytes());
+        for (&cc, map) in &self.shapes {
+            buf.extend_from_slice(&cc.x.to_le_bytes());
+            buf.extend_from_slice(&cc.y.to_le_bytes());
+            buf.extend_from_slice(&cc.z.to_le_bytes());
+            buf.extend_from_slice(&(map.len() as u16).to_le_bytes());
+            for (&lc, &(shape, orient)) in map {
+                buf.push(lc.x as u8);
+                buf.push(lc.y as u8);
+                buf.push(lc.z as u8);
+                buf.push(shape as u8);
+                buf.push(orient);
+            }
+        }
+
+        // Extra slabs table
+        buf.extend_from_slice(&(extra_entries.len() as u32).to_le_bytes());
+        for (cc, list) in extra_entries {
+            buf.extend_from_slice(&cc.x.to_le_bytes());
+            buf.extend_from_slice(&cc.y.to_le_bytes());
+            buf.extend_from_slice(&cc.z.to_le_bytes());
+            buf.extend_from_slice(&(list.len() as u16).to_le_bytes());
+            for (lx, ly, lz, has_some, pid, orient) in list {
+                buf.push(lx);
+                buf.push(ly);
+                buf.push(lz);
+                buf.push(has_some);
+                buf.extend_from_slice(&pid.to_le_bytes());
+                buf.push(orient);
+            }
+        }
+
+        // Fluid levels table
+        buf.extend_from_slice(&(self.fluid_levels.len() as u32).to_le_bytes());
+        for (&cc, map) in &self.fluid_levels {
+            buf.extend_from_slice(&cc.x.to_le_bytes());
+            buf.extend_from_slice(&cc.y.to_le_bytes());
+            buf.extend_from_slice(&cc.z.to_le_bytes());
+            buf.extend_from_slice(&(map.len() as u16).to_le_bytes());
+            for (&lc, &level) in map {
+                buf.push(lc.x as u8);
+                buf.push(lc.y as u8);
+                buf.push(lc.z as u8);
+                buf.push(level);
+            }
+        }
+
+        buf
+    }
+
+    /// Replaces the modification store with a binary delta created by `export_binary`.
+    pub fn import_binary(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let mut cursor = 0usize;
+        let read_bytes = |c: &mut usize, n: usize| -> Result<&[u8], String> {
+            let end = c.checked_add(n).ok_or("binary overflow")?;
+            if end > bytes.len() {
+                return Err("unexpected EOF in chunks.bin".to_string());
+            }
+            let slice = &bytes[*c..end];
+            *c = end;
+            Ok(slice)
+        };
+        let read_u8 = |c: &mut usize| -> Result<u8, String> { Ok(read_bytes(c, 1)?[0]) };
+        let read_u16 = |c: &mut usize| -> Result<u16, String> {
+            let s = read_bytes(c, 2)?;
+            Ok(u16::from_le_bytes([s[0], s[1]]))
+        };
+        let read_u32 = |c: &mut usize| -> Result<u32, String> {
+            let s = read_bytes(c, 4)?;
+            Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        };
+        let read_i32 = |c: &mut usize| -> Result<i32, String> {
+            let s = read_bytes(c, 4)?;
+            Ok(i32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        };
+
+        let magic = read_bytes(&mut cursor, 8)?;
+        if magic != b"VGECHUNK" {
+            return Err("invalid chunks.bin magic".to_string());
+        }
+        let version = read_u32(&mut cursor)?;
+        if version != 1 {
+            return Err(format!("unsupported chunks.bin version {version}"));
+        }
+
+        let pal_count = read_u32(&mut cursor)? as usize;
+        let mut palette = Vec::with_capacity(pal_count);
+        for _ in 0..pal_count {
+            let len = read_u16(&mut cursor)? as usize;
+            let raw = read_bytes(&mut cursor, len)?;
+            let id = std::str::from_utf8(raw).map_err(|e| e.to_string())?;
+            palette.push(Voxel::from_id(id).unwrap_or(Voxel::Air));
+        }
+
+        self.clear();
+        let all_shapes = BlockShape::all();
+
+        let num_chunks = read_u32(&mut cursor)? as usize;
+        for _ in 0..num_chunks {
+            let cc = IVec3::new(
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+            );
+            let count = read_u16(&mut cursor)? as usize;
+            let map = self.chunks.entry(cc).or_default();
+            for _ in 0..count {
+                let lx = read_u8(&mut cursor)? as u32;
+                let ly = read_u8(&mut cursor)? as u32;
+                let lz = read_u8(&mut cursor)? as u32;
+                let pid = read_u16(&mut cursor)? as usize;
+                let v = palette.get(pid).copied().unwrap_or(Voxel::Air);
+                map.insert(UVec3::new(lx, ly, lz), v);
+            }
+            self.next_revision = self.next_revision.wrapping_add(1).max(1);
+            self.column_revisions
+                .insert(IVec2::new(cc.x, cc.z), self.next_revision);
+        }
+
+        let num_shapes = read_u32(&mut cursor)? as usize;
+        for _ in 0..num_shapes {
+            let cc = IVec3::new(
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+            );
+            let count = read_u16(&mut cursor)? as usize;
+            let map = self.shapes.entry(cc).or_default();
+            for _ in 0..count {
+                let lx = read_u8(&mut cursor)? as u32;
+                let ly = read_u8(&mut cursor)? as u32;
+                let lz = read_u8(&mut cursor)? as u32;
+                let sh_u8 = read_u8(&mut cursor)? as usize;
+                let orient = read_u8(&mut cursor)?;
+                let shape = all_shapes.get(sh_u8).copied().unwrap_or(BlockShape::Full);
+                map.insert(UVec3::new(lx, ly, lz), (shape, orient));
+            }
+        }
+
+        let num_extras = read_u32(&mut cursor)? as usize;
+        for _ in 0..num_extras {
+            let cc = IVec3::new(
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+            );
+            let count = read_u16(&mut cursor)? as usize;
+            let map = self.extra_slabs.entry(cc).or_default();
+            for _ in 0..count {
+                let lx = read_u8(&mut cursor)? as u32;
+                let ly = read_u8(&mut cursor)? as u32;
+                let lz = read_u8(&mut cursor)? as u32;
+                let has_some = read_u8(&mut cursor)?;
+                let pid = read_u16(&mut cursor)? as usize;
+                let orient = read_u8(&mut cursor)?;
+                let extra = if has_some != 0 {
+                    Some((palette.get(pid).copied().unwrap_or(Voxel::Air), orient))
+                } else {
+                    None
+                };
+                map.insert(UVec3::new(lx, ly, lz), extra);
+            }
+        }
+
+        let num_fluids = read_u32(&mut cursor)? as usize;
+        for _ in 0..num_fluids {
+            let cc = IVec3::new(
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+                read_i32(&mut cursor)?,
+            );
+            let count = read_u16(&mut cursor)? as usize;
+            let map = self.fluid_levels.entry(cc).or_default();
+            for _ in 0..count {
+                let lx = read_u8(&mut cursor)? as u32;
+                let ly = read_u8(&mut cursor)? as u32;
+                let lz = read_u8(&mut cursor)? as u32;
+                let level = read_u8(&mut cursor)?;
+                map.insert(UVec3::new(lx, ly, lz), level);
+            }
+        }
+
+        Ok(())
+    }
 }

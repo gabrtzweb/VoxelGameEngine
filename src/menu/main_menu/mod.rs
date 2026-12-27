@@ -13,7 +13,11 @@ pub enum MainMenuPhase {
     Splash,
     ActionMenu,
     NewGameModeSelect,
+    LoadSaveSelect,
 }
+
+#[derive(Resource, Clone, Debug, Default)]
+pub struct MainMenuSavesList(pub Vec<crate::world::CampaignSaveMeta>);
 
 #[derive(Component)]
 pub struct MainMenuRoot;
@@ -26,6 +30,9 @@ pub struct MainMenuActionContainer;
 
 #[derive(Component)]
 pub struct MainMenuNewGameContainer;
+
+#[derive(Component)]
+pub struct MainMenuLoadSaveContainer;
 
 #[derive(Component)]
 pub struct MainMenuPromptText;
@@ -42,9 +49,13 @@ pub struct MainMenuSplashDivider;
 #[derive(Component)]
 pub struct MainMenuQuitModal;
 
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub enum MainMenuButtonAction {
+    Continue,
     NewGame,
+    LoadSaveMenu,
+    LoadSaveSlot(String),
+    DeleteSaveSlot(String),
     StartAdventure,
     StartLaboratory,
     StartBlockLaboratory,
@@ -71,6 +82,7 @@ pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<MainMenuPhase>()
+            .init_resource::<MainMenuSavesList>()
             .add_systems(OnEnter(MenuState::MainMenu), spawn_main_menu)
             .add_systems(OnExit(MenuState::MainMenu), despawn_main_menu)
             .add_systems(

@@ -138,6 +138,7 @@ pub(super) fn spawn_race_selection_menu(
                     &current_app,
                     active_drawer.0,
                     name_input.focused,
+                    name_input.cursor,
                     is_editing,
                     &asset_server,
                     &kit,
@@ -221,6 +222,7 @@ pub(super) fn spawn_three_columns(
     appearance: &CharacterAppearance,
     active_drawer: Option<CreatorDrawer>,
     name_focused: bool,
+    name_cursor: usize,
     is_editing: bool,
     asset_server: &AssetServer,
     kit: &crate::menu::theme::DarkFantasyUiKit,
@@ -373,13 +375,13 @@ pub(super) fn spawn_three_columns(
                                 make_text_font(font_handle, 11.0),
                                 TextColor(palette::TEXT_MUTED),
                             ));
-                            let display_name = if name_focused {
-                                format!("{}|", appearance.name)
-                            } else if appearance.name.is_empty() {
-                                name_ph.to_string()
-                            } else {
-                                appearance.name.clone()
-                            };
+                            let (display_name, is_placeholder) =
+                                crate::menu::text_input::format_text_input_display(
+                                    &appearance.name,
+                                    name_cursor,
+                                    name_focused,
+                                    name_ph,
+                                );
                             left_panel
                                 .spawn((
                                     Button,
@@ -408,7 +410,7 @@ pub(super) fn spawn_three_columns(
                                         CreatorNameInputText,
                                         Text::new(display_name),
                                         make_text_font(font_handle, 14.0),
-                                        TextColor(if appearance.name.is_empty() && !name_focused {
+                                        TextColor(if is_placeholder {
                                             palette::TEXT_MUTED
                                         } else {
                                             palette::TEXT_PRIMARY
@@ -1839,14 +1841,14 @@ pub(super) fn rebuild_race_selection_columns(
         let name_ph = loc.as_deref().map_or("Enter name...", |l| {
             l.t("menu.char_creator.name_placeholder")
         });
-        let display_name = if name_input.focused {
-            format!("{}|", appearance.name)
-        } else if appearance.name.is_empty() {
-            name_ph.to_string()
-        } else {
-            appearance.name.clone()
-        };
-        let next_color = if appearance.name.is_empty() && !name_input.focused {
+        let (display_name, is_placeholder) =
+            crate::menu::text_input::format_text_input_display(
+                &appearance.name,
+                name_input.cursor,
+                name_input.focused,
+                name_ph,
+            );
+        let next_color = if is_placeholder {
             palette::TEXT_MUTED
         } else {
             palette::TEXT_PRIMARY
@@ -1878,6 +1880,7 @@ pub(super) fn rebuild_race_selection_columns(
                 &appearance,
                 active_drawer.0,
                 name_input.focused,
+                name_input.cursor,
                 creator_mode.is_editing(),
                 &asset_server,
                 &kit,

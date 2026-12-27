@@ -5,7 +5,9 @@ use super::{
     controller::{PlayerCamera, PlayerMotion},
 };
 
-#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(
+    Resource, Default, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize,
+)]
 pub enum GameMode {
     #[default]
     Survival,

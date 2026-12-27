@@ -380,6 +380,7 @@ fn handle_menu_bar_shortcuts(
     mut next_state: ResMut<NextState<MenuState>>,
     search_query: Option<Res<CreativeSearchQuery>>,
     journal_search: Option<Res<crate::menu::journal::JournalSearchQuery>>,
+    pause_saves_ui: Option<Res<crate::menu::pause::PauseSavesUiState>>,
 ) {
     // Only allow in-game top-bar Q/E tab cycling when a world session or diorama editor is active
     let active = world_session.as_ref().is_some_and(|s| s.is_active)
@@ -393,9 +394,10 @@ fn handle_menu_bar_shortcuts(
         return;
     }
 
-    // Do not trigger tab cycling while typing in any search box!
+    // Do not trigger tab cycling while typing in any search/text box!
     if search_query.as_ref().is_some_and(|s| s.is_focused)
         || journal_search.as_ref().is_some_and(|s| s.is_focused)
+        || pause_saves_ui.as_ref().is_some_and(|s| s.input_focused)
     {
         return;
     }

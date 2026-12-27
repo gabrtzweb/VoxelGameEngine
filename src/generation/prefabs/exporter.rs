@@ -112,10 +112,27 @@ pub fn export_plot_from_world(
 
     let new_text = serialize_prefab(&data);
     let out_path = Path::new(PREFABS_DIR).join(&plot.prefab_path);
-    if let Ok(existing) = std::fs::read_to_string(&out_path)
-        && existing.replace("\r\n", "\n") == new_text
-    {
-        return Ok((data.blocks.len(), false));
+    if let Ok(existing) = std::fs::read_to_string(&out_path) {
+        if existing.replace("\r\n", "\n") == new_text {
+            return Ok((data.blocks.len(), false));
+        }
+        if let Some(mut parsed) = super::format::parse_prefab(&existing) {
+            parsed.blocks.sort_by_key(|b| (b.dy, b.dz, b.dx));
+            let semantically_equal = parsed.id == data.id
+                && parsed.category == data.category
+                && parsed.family == data.family
+                && parsed.size == data.size
+                && parsed.origin == data.origin
+                && (parsed.weight - data.weight).abs() < 1e-3
+                && parsed.rotation == data.rotation
+                && parsed.air_mode == data.air_mode
+                && parsed.foundation == data.foundation
+                && parsed.sockets == data.sockets
+                && parsed.blocks == data.blocks;
+            if semantically_equal {
+                return Ok((data.blocks.len(), false));
+            }
+        }
     }
     if let Some(parent) = out_path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

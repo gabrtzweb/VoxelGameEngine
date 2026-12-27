@@ -641,8 +641,12 @@ pub struct LocalConfig {
     pub render_scale: f32,
 
     /// Whether natural in-game time flow is paused.
-    #[serde(default = "default_is_time_paused", alias = "time_paused")]
-    pub is_time_paused: bool,
+    #[serde(
+        default = "default_display_world_time_paused",
+        alias = "is_time_paused",
+        alias = "time_paused"
+    )]
+    pub display_world_time_paused: bool,
 
     /// Master volume level (0.0 ..= 1.0).
     #[serde(default = "default_master_volume")]
@@ -1085,7 +1089,7 @@ fn default_mesh_upload_budget() -> usize {
     24
 }
 
-fn default_is_time_paused() -> bool {
+fn default_display_world_time_paused() -> bool {
     false
 }
 
@@ -1157,7 +1161,7 @@ impl Default for LocalConfig {
             anti_aliasing: default_anti_aliasing(),
             god_rays_enabled: default_god_rays_enabled(),
             render_scale: default_render_scale(),
-            is_time_paused: default_is_time_paused(),
+            display_world_time_paused: default_display_world_time_paused(),
             master_volume: default_master_volume(),
             weather_volume: default_weather_volume(),
             sfx_volume: default_sfx_volume(),

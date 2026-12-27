@@ -722,14 +722,8 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     if let Some(mut q) = w.get_resource_mut::<ChunkStreamingQueues>() {
         *q = ChunkStreamingQueues::default();
     }
-    let is_paused = w
-        .get_resource::<crate::core::LocalConfig>()
-        .is_some_and(|c| c.is_time_paused);
     if let Some(mut env) = w.get_resource_mut::<crate::environment::EnvironmentState>() {
-        *env = crate::environment::EnvironmentState {
-            is_time_paused: is_paused,
-            ..Default::default()
-        };
+        *env = crate::environment::EnvironmentState::default();
     }
     if let Some(mut weather) = w.get_resource_mut::<crate::environment::weather::WeatherManager>() {
         *weather = crate::environment::weather::WeatherManager::default();
@@ -756,9 +750,6 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     }
     if let Some(mut vitals) = w.get_resource_mut::<crate::player::PlayerVitals>() {
         *vitals = crate::player::PlayerVitals::default();
-    }
-    if let Some(mut xp) = w.get_resource_mut::<crate::player::PlayerExperience>() {
-        *xp = crate::player::PlayerExperience::default();
     }
     if let Some(mut hb) = w.get_resource_mut::<crate::player::hotbar::Hotbar>() {
         *hb = crate::player::hotbar::Hotbar::default();

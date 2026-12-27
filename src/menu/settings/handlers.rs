@@ -24,7 +24,7 @@ pub(super) fn handle_settings_buttons(
     mut settings_tab: ResMut<SettingsTab>,
     mut detail_open: ResMut<SettingsDetailOpen>,
     mut loc: ResMut<Localization>,
-    mut env_state: Option<ResMut<EnvironmentState>>,
+    _env_state: Option<Res<EnvironmentState>>,
     mut dynamic_fps_settings: Option<ResMut<DynamicFpsSettings>>,
     mut debug_hud_settings: Option<ResMut<crate::core::DebugHudSettings>>,
     menu_return_target: Res<MenuReturnTarget>,
@@ -399,14 +399,6 @@ pub(super) fn handle_settings_buttons(
                         dyn_fps.enabled = local_config.dynamic_fps_enabled;
                     }
                 }
-                SettingsAction::ToggleTimePause => {
-                    local_config.is_time_paused = !local_config.is_time_paused;
-                    if let Some(ref mut env) = env_state {
-                        env.is_time_paused = local_config.is_time_paused;
-                    }
-                    local_config.save_debounced();
-                    sync_config = false;
-                }
                 SettingsAction::DecCoatedTextures => {
                     local_config.coated_textures = local_config.coated_textures.prev();
                 }
@@ -652,7 +644,6 @@ pub(super) fn update_settings_labels(
                 Option<&FogLabel>,
                 Option<&AtmosphericFogLabel>,
                 Option<&TransmissionLabel>,
-                Option<&TimePauseLabel>,
             ),
             (
                 Option<&MenuBlurLabel>,
@@ -701,7 +692,6 @@ pub(super) fn update_settings_labels(
                 With<FogLabel>,
                 With<AtmosphericFogLabel>,
                 With<TransmissionLabel>,
-                With<TimePauseLabel>,
                 With<MenuBlurLabel>,
                 With<BackgroundDimmingLabel>,
             )>,
@@ -759,7 +749,6 @@ pub(super) fn update_settings_labels(
             fog,
             atmospheric_fog,
             transmission,
-            time_pause,
         ),
         (menu_blur, background_dimming, proc_grass, grass_density),
         (
@@ -1044,18 +1033,6 @@ pub(super) fn update_settings_labels(
                     &[&chunk_settings.mesh_upload_budget.to_string()],
                 );
             }
-        }
-        if (config_changed || env_changed) && time_pause.is_some() {
-            let paused = local_config.is_time_paused;
-            text.0 = format!(
-                "{}: {}",
-                loc.t("menu.settings.time_flow"),
-                if paused {
-                    loc.t("common.paused")
-                } else {
-                    loc.t("common.running")
-                }
-            );
         }
     }
 }

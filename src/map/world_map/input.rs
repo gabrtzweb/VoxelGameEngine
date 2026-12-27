@@ -130,11 +130,16 @@ pub(super) fn handle_world_map_sidebar_buttons(
     if clicked {
         for (hovered, ren) in &rename_query {
             if hovered.get() {
-                waypoints.editing_id = if waypoints.editing_id == Some(ren.0) {
-                    None
+                if waypoints.editing_id == Some(ren.0) {
+                    waypoints.editing_id = None;
                 } else {
-                    Some(ren.0)
-                };
+                    waypoints.edit_cursor = waypoints
+                        .waypoints
+                        .iter()
+                        .find(|w| w.id == ren.0)
+                        .map_or(0, |w| w.name.chars().count());
+                    waypoints.editing_id = Some(ren.0);
+                }
                 waypoints.ui_dirty = true;
                 return;
             }
@@ -350,19 +355,28 @@ pub(super) fn handle_waypoint_rename_typing(
 
     let mut changed = false;
     let mut stop_editing = false;
+    let mut cursor = waypoints.edit_cursor;
 
     for ev in key_events.read() {
         let mut outcome = crate::menu::text_input::TextInputOutcome::Unchanged;
         if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id) {
-            outcome = crate::menu::text_input::apply_keyboard_input(ev, &mut wp.name, 20, false);
+            outcome = crate::menu::text_input::apply_keyboard_input_with_cursor(
+                ev,
+                &mut wp.name,
+                &mut cursor,
+                20,
+                false,
+            );
         }
         match outcome {
-            crate::menu::text_input::TextInputOutcome::Modified => changed = true,
+            crate::menu::text_input::TextInputOutcome::Modified
+            | crate::menu::text_input::TextInputOutcome::CursorMoved => changed = true,
             crate::menu::text_input::TextInputOutcome::Submitted
             | crate::menu::text_input::TextInputOutcome::Cancelled => stop_editing = true,
             crate::menu::text_input::TextInputOutcome::Unchanged => {}
         }
     }
+    waypoints.edit_cursor = cursor;
 
     if stop_editing {
         if let Some(wp) = waypoints.waypoints.iter_mut().find(|w| w.id == edit_id)
@@ -373,7 +387,12 @@ pub(super) fn handle_waypoint_rename_typing(
         waypoints.editing_id = None;
         waypoints.ui_dirty = true;
     } else if changed && let Some(wp) = waypoints.waypoints.iter().find(|w| w.id == edit_id) {
-        let editing_title = format!("{}_", wp.name);
+        let (editing_title, _) = crate::menu::text_input::format_text_input_display(
+            &wp.name,
+            waypoints.edit_cursor,
+            true,
+            "",
+        );
         for (lbl, mut txt) in &mut wp_labels {
             if lbl.id != edit_id {
                 continue;

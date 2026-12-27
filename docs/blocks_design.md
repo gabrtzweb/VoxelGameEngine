@@ -3,8 +3,8 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 845 Registry Entries (3 Internal System Markers + 842 Active Gameplay Entries in `Voxel::ALL`: 536 Blocks + 306 Items)**  
-> Backed by **885** block textures in `assets/textures/blocks/`, **307** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
+> **Project Grand Total: 856 Registry Entries (3 Internal System Markers + 853 Active Gameplay Entries in `Voxel::ALL`: 538 Blocks + 315 Items)**  
+> Backed by **901** block textures in `assets/textures/blocks/`, **364** item icons in `assets/textures/items/`, **119** connected-texture masks in `assets/textures/masks/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
 
 - **Unified Display Localization:** All 534 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
@@ -21,19 +21,19 @@ This master document catalogs **all blocks and items currently implemented in th
 | **03** | **Soils, Sands, Clays, Gravel & Snow** (`soils`) | **38** | 4.9% |
 | **04** | **Geology, Rocks, Cobble, Pebbles, Rubble & Spikes** (`rocks`) | **48** | 6.2% |
 | **05** | **Ores & Crystals** (`ores_crystals`) | **27** | 3.3% |
-| **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **47** | 6.1% |
-| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **88** | 11.5% |
-| **08** | **Mushrooms & Fungi** (`mushrooms`) | **10** | 1.3% |
-| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **39** | 5.0% |
-| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 13.3% |
-| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **23** | 3.0% |
-| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **65** | 8.4% |
-| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.4% |
-| **14** | **Crafting Materials & Drops** (`materials`) | **98** | 11.9% |
+| **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **48** | 5.6% |
+| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **88** | 10.3% |
+| **08** | **Mushrooms & Fungi** (`mushrooms`) | **10** | 1.2% |
+| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **39** | 4.6% |
+| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 11.9% |
+| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **23** | 2.7% |
+| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **66** | 7.7% |
+| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 4.0% |
+| **14** | **Crafting Materials & Drops** (`materials`) | **107** | 12.5% |
 | **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 6.7% |
-| **16** | **Foods & Drinks** (`consumables`) | **69** | 8.2% |
-| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 9.7% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=844`)** | **845** | **100%** |
+| **16** | **Foods & Drinks** (`consumables`) | **69** | 8.1% |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 9.6% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=855`)** | **856** | **100%** |
 
 ---
 
@@ -210,7 +210,7 @@ Standalone ore blocks (chemical, gem, and metal) plus crystal solid blocks, clus
 
 ---
 
-## 06. Oceans, Coral Reefs & Marine Flora (`oceans`) — 47 Entries
+## 06. Oceans, Coral Reefs & Marine Flora (`oceans`) — 48 Entries
 
 Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal vents/cobble, algae, seagrass, floating aquatic pads with 1px 3D extruded edges, and water lilies.
 
@@ -263,6 +263,7 @@ Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal ve
 | `172` | `SeagrassTip` | `aqua_seagrass_tip` | Tall Seagrass | `aqua_seagrass_tip` |
 | `173` | `Seaweed` | `aqua_seaweed` | Seaweed | `aqua_seaweed` |
 | `767` | `AquaConferva` | `aqua_conferva` | Conferva | `aqua_conferva` |
+| `854` | `AquaSeaShells` | `aqua_sea_shells` | Seashells | `aqua_sea_shells` |
 
 ---
 
@@ -622,7 +623,7 @@ Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), 
 
 ---
 
-## 12. Bricks, Building Materials, Lighting & Decorations (`decorations`) — 62 Entries
+## 12. Bricks, Building Materials, Lighting & Decorations (`decorations`) — 63 Entries
 
 Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, paths, 3D books, 3D buckets, explosives, campfires, candles & holders, pots, globes, lamps, and torches.
 
@@ -690,6 +691,7 @@ Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, 
 | `480` | `TorchBlue` | `deco_torch_blue` | Blue Torch | `deco_torch_blue` |
 | `481` | `TorchGreen` | `deco_torch_green` | Green Torch | `deco_torch_green` |
 | `482` | `TorchRed` | `deco_torch_red` | Red Torch | `deco_torch_red` |
+| `855` | `FlowerPotLarge` | `deco_flower_pot_large` | Large Flower Pot | `deco_flower_pot_large` |
 
 ---
 
@@ -736,7 +738,7 @@ Recessed barrels, bookshelves, empty & produce crates, hay/rice/straw bales, TNT
 
 ---
 
-## 14. Crafting Materials & Drops (`materials`) — 80 Entries
+## 14. Crafting Materials & Drops (`materials`) — 89 Entries
 
 Processed crafting intermediates, ingots, bricks, powders, seeds, gems, raw ore drops, organic drops, and plant fibers.
 
@@ -822,6 +824,15 @@ Processed crafting intermediates, ingots, bricks, powders, seeds, gems, raw ore 
 | `587` | `DropTundraGrassClump` | `drop_tundra_grass_clump` | Drop Tundra Grass Clump | `drop_tundra_grass_clump` |
 | `588` | `DropWheat` | `drop_wheat` | Drop Wheat | `drop_wheat` |
 | `589` | `DropWorm` | `drop_worm` | Drop Worm | `drop_worm` |
+| `845` | `CraftFabric` | `craft_fabric` | Fabric | `craft_fabric` |
+| `846` | `CraftFabricBlack` | `craft_fabric_black` | Black Fabric | `craft_fabric_black` |
+| `847` | `CraftFabricBlue` | `craft_fabric_blue` | Blue Fabric | `craft_fabric_blue` |
+| `848` | `CraftFabricGreen` | `craft_fabric_green` | Green Fabric | `craft_fabric_green` |
+| `849` | `CraftFabricOrange` | `craft_fabric_orange` | Orange Fabric | `craft_fabric_orange` |
+| `850` | `CraftFabricPink` | `craft_fabric_pink` | Pink Fabric | `craft_fabric_pink` |
+| `851` | `CraftFabricPurple` | `craft_fabric_purple` | Purple Fabric | `craft_fabric_purple` |
+| `852` | `CraftFabricRed` | `craft_fabric_red` | Red Fabric | `craft_fabric_red` |
+| `853` | `CraftFabricYellow` | `craft_fabric_yellow` | Yellow Fabric | `craft_fabric_yellow` |
 
 ---
 

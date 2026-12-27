@@ -77,6 +77,7 @@ pub(super) struct ActiveCreatorDrawer(pub(super) Option<CreatorDrawer>);
 pub(super) struct CreatorNameInputState {
     pub(super) focused: bool,
     pub(super) just_unfocused: bool,
+    pub(super) cursor: usize,
 }
 
 #[derive(Resource, Default)]

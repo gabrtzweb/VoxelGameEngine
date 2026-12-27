@@ -541,6 +541,7 @@ pub(super) fn handle_journal_search_input(
     if active_tab.is_changed() {
         search.query.clear();
         search.is_focused = false;
+        search.cursor = 0;
     }
 
     let active_hub = active_tab.hub_category();
@@ -552,12 +553,22 @@ pub(super) fn handle_journal_search_input(
                 break;
             }
         }
+        if clicked_box && !search.is_focused {
+            search.cursor = search.query.chars().count();
+        }
         search.is_focused = clicked_box;
     }
 
     if search.is_focused {
+        let mut cursor = search.cursor;
         for ev in key_events.read() {
-            match crate::menu::text_input::apply_keyboard_input(ev, &mut search.query, 28, false) {
+            match crate::menu::text_input::apply_keyboard_input_with_cursor(
+                ev,
+                &mut search.query,
+                &mut cursor,
+                28,
+                false,
+            ) {
                 crate::menu::text_input::TextInputOutcome::Submitted
                 | crate::menu::text_input::TextInputOutcome::Cancelled => {
                     search.is_focused = false;
@@ -565,6 +576,7 @@ pub(super) fn handle_journal_search_input(
                 _ => {}
             }
         }
+        search.cursor = cursor;
     } else {
         key_events.clear();
     }
@@ -581,29 +593,22 @@ pub(super) fn handle_journal_search_input(
                 palette::PANEL_BORDER_SUBTLE
             });
         }
+        let (display_text, is_placeholder) = crate::menu::text_input::format_text_input_display(
+            &search.query,
+            search.cursor,
+            search.is_focused,
+            placeholder,
+        );
         for (txt_tab, mut text, mut color) in &mut texts_q {
             if txt_tab.0 != active_hub {
                 continue;
             }
-            if search.query.is_empty() {
-                text.0 = if search.is_focused {
-                    "|".to_string()
-                } else {
-                    placeholder.to_string()
-                };
-                color.0 = if search.is_focused {
-                    palette::TEXT_PRIMARY
-                } else {
-                    Color::srgba(0.60, 0.64, 0.72, 0.60)
-                };
+            text.0 = display_text.clone();
+            color.0 = if is_placeholder {
+                Color::srgba(0.60, 0.64, 0.72, 0.60)
             } else {
-                text.0 = if search.is_focused {
-                    format!("{}|", search.query)
-                } else {
-                    search.query.clone()
-                };
-                color.0 = palette::TEXT_PRIMARY;
-            }
+                palette::TEXT_PRIMARY
+            };
         }
     }
 }

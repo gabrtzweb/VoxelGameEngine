@@ -111,6 +111,10 @@ pub(super) struct WorldLaunchParams<'w, 's> {
         Query<'w, 's, &'static mut Transform, (With<PlayerCamera>, Without<Player>)>,
     pub(super) world_session: Option<ResMut<'w, WorldSession>>,
     pub(super) game_mode: Option<ResMut<'w, crate::player::GameMode>>,
+    pub(super) env_state: Option<ResMut<'w, crate::environment::EnvironmentState>>,
+    pub(super) local_config: Option<Res<'w, crate::core::LocalConfig>>,
+    pub(super) active_save: Option<ResMut<'w, crate::world::ActiveCampaignSave>>,
+    pub(super) saves_list: Option<ResMut<'w, MainMenuSavesList>>,
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -145,7 +149,9 @@ pub(super) fn handle_main_menu_action_buttons(
 
     if keyboard.just_pressed(KeyCode::Escape) {
         *phase = match *phase {
-            MainMenuPhase::NewGameModeSelect => MainMenuPhase::ActionMenu,
+            MainMenuPhase::NewGameModeSelect | MainMenuPhase::LoadSaveSelect => {
+                MainMenuPhase::ActionMenu
+            }
             MainMenuPhase::ActionMenu => MainMenuPhase::Splash,
             MainMenuPhase::Splash => MainMenuPhase::Splash,
         };
@@ -164,7 +170,61 @@ pub(super) fn handle_main_menu_action_buttons(
     for (clicked_entity, hovered, action) in &buttons_query {
         if hovered.get() {
             commands.entity(clicked_entity).remove::<Pressed>();
-            match *action {
+            match action {
+                MainMenuButtonAction::Continue => {
+                    if *phase == MainMenuPhase::Splash
+                        || !character_ready.as_ref().is_some_and(|r| r.0)
+                    {
+                        return;
+                    }
+                    if let Some(latest) = launch
+                        .saves_list
+                        .as_ref()
+                        .and_then(|l| l.0.first().cloned())
+                        && let Some(ref mut active_save) = launch.active_save
+                    {
+                        active_save.pending_load_slot = Some(latest.slot_id);
+                        commands.trigger(UiSound::Click);
+                    }
+                }
+                MainMenuButtonAction::LoadSaveMenu => {
+                    if *phase == MainMenuPhase::Splash
+                        || !character_ready.as_ref().is_some_and(|r| r.0)
+                    {
+                        return;
+                    }
+                    *phase = if *phase == MainMenuPhase::LoadSaveSelect {
+                        MainMenuPhase::ActionMenu
+                    } else {
+                        MainMenuPhase::LoadSaveSelect
+                    };
+                    commands.trigger(UiSound::Click);
+                }
+                MainMenuButtonAction::LoadSaveSlot(slot_id) => {
+                    if *phase != MainMenuPhase::LoadSaveSelect
+                        || !character_ready.as_ref().is_some_and(|r| r.0)
+                    {
+                        return;
+                    }
+                    if let Some(ref mut active_save) = launch.active_save {
+                        active_save.pending_load_slot = Some(slot_id.clone());
+                        commands.trigger(UiSound::Click);
+                    }
+                }
+                MainMenuButtonAction::DeleteSaveSlot(slot_id) => {
+                    if *phase != MainMenuPhase::LoadSaveSelect {
+                        return;
+                    }
+                    if let Err(e) = crate::world::saves::delete_campaign_save(slot_id) {
+                        error!("Failed to delete save '{slot_id}': {e}");
+                    } else {
+                        commands.trigger(UiSound::Click);
+                        if let Some(ref mut active_save) = launch.active_save {
+                            active_save.saves_dirty = true;
+                        }
+                        roster.set_changed();
+                    }
+                }
                 MainMenuButtonAction::NewGame => {
                     if *phase == MainMenuPhase::Splash
                         || !character_ready.as_ref().is_some_and(|r| r.0)
@@ -216,6 +276,23 @@ pub(super) fn handle_main_menu_action_buttons(
                     if let (Some(sub), Some(race)) = (&selected_subrace, selected_race.as_mut()) {
                         race.0 = sub.0.rig_race();
                     }
+                    if let Some(ref mut env) = launch.env_state {
+                        env.day_count = 1;
+                        env.time_of_day = crate::environment::time::NEW_WORLD_START_TIME;
+                        env.phase = crate::environment::DayPhase::Morning;
+                        env.is_time_paused = false;
+                    }
+                    if let Some(ref mut active_save) = launch.active_save {
+                        let (host_name, host_id) = roster
+                            .active()
+                            .map(|c| (c.appearance.name.clone(), c.id))
+                            .unwrap_or_else(|| ("Adventurer".to_string(), 0));
+                        active_save.current_slot_id = None;
+                        active_save.current_save_name.clear();
+                        active_save.host_character_name = host_name;
+                        active_save.host_character_id = host_id;
+                        active_save.autosave_elapsed_secs = 0.0;
+                    }
                     if let Some(ref mut session) = launch.world_session {
                         session.is_active = true;
                     }
@@ -231,9 +308,22 @@ pub(super) fn handle_main_menu_action_buttons(
                         return;
                     }
                     let is_block_lab =
-                        matches!(*action, MainMenuButtonAction::StartBlockLaboratory);
+                        matches!(action, MainMenuButtonAction::StartBlockLaboratory);
                     if let Some(ref mut gm) = launch.game_mode {
                         **gm = crate::player::GameMode::Creative;
+                    }
+                    if let Some(ref mut env) = launch.env_state {
+                        env.day_count = 1;
+                        env.time_of_day = crate::environment::time::NEW_WORLD_START_TIME;
+                        env.phase = crate::environment::DayPhase::Morning;
+                        env.is_time_paused = if is_block_lab {
+                            launch
+                                .local_config
+                                .as_deref()
+                                .is_some_and(|c| c.display_world_time_paused)
+                        } else {
+                            false
+                        };
                     }
 
                     if let Some(ref mut terrain_gen) = launch.terrain_generator {
@@ -303,9 +393,9 @@ pub(super) fn handle_main_menu_action_buttons(
                     if *phase == MainMenuPhase::Splash {
                         return;
                     }
-                    if let Some(saved) = roster.characters.get(idx).cloned() {
+                    if let Some(saved) = roster.characters.get(*idx).cloned() {
                         commands.trigger(UiSound::Click);
-                        roster.active_index = Some(idx);
+                        roster.active_index = Some(*idx);
                         roster.save_to_disk();
                         if let Some(ref mut sub) = selected_subrace {
                             sub.0 = saved.origin;
@@ -423,6 +513,7 @@ pub(super) fn refresh_main_menu_on_roster_change(
     appearance: Option<Res<crate::player::CharacterAppearance>>,
     roster: Option<Res<crate::player::CharacterRoster>>,
     character_ready: Option<Res<CharacterReady>>,
+    saves_list: Option<ResMut<MainMenuSavesList>>,
 ) {
     if !roster.as_ref().is_some_and(|r| r.is_changed()) || *phase == MainMenuPhase::Splash {
         return;
@@ -441,6 +532,7 @@ pub(super) fn refresh_main_menu_on_roster_change(
         appearance,
         roster,
         character_ready,
+        saves_list,
     );
 }
 
@@ -540,6 +632,7 @@ pub(super) fn sync_main_menu_phase(
             With<MainMenuSplashContainer>,
             Without<MainMenuActionContainer>,
             Without<MainMenuNewGameContainer>,
+            Without<MainMenuLoadSaveContainer>,
         ),
     >,
     mut action_query: Query<
@@ -548,6 +641,7 @@ pub(super) fn sync_main_menu_phase(
             With<MainMenuActionContainer>,
             Without<MainMenuSplashContainer>,
             Without<MainMenuNewGameContainer>,
+            Without<MainMenuLoadSaveContainer>,
         ),
     >,
     mut new_game_query: Query<
@@ -556,6 +650,16 @@ pub(super) fn sync_main_menu_phase(
             With<MainMenuNewGameContainer>,
             Without<MainMenuSplashContainer>,
             Without<MainMenuActionContainer>,
+            Without<MainMenuLoadSaveContainer>,
+        ),
+    >,
+    mut load_save_query: Query<
+        (&mut Node, &mut Visibility),
+        (
+            With<MainMenuLoadSaveContainer>,
+            Without<MainMenuSplashContainer>,
+            Without<MainMenuActionContainer>,
+            Without<MainMenuNewGameContainer>,
         ),
     >,
     mut nav_styles: Query<(&MainMenuButtonAction, &mut FantasyButtonStyle)>,
@@ -563,13 +667,15 @@ pub(super) fn sync_main_menu_phase(
     let is_splash = *phase == MainMenuPhase::Splash;
     let is_action = *phase != MainMenuPhase::Splash;
     let is_new_game = *phase == MainMenuPhase::NewGameModeSelect;
+    let is_load_save = *phase == MainMenuPhase::LoadSaveSelect;
 
     if !phase.is_changed() {
         return;
     }
 
     for (action, mut style) in &mut nav_styles {
-        let next = is_new_game && matches!(action, MainMenuButtonAction::NewGame);
+        let next = (is_new_game && matches!(action, MainMenuButtonAction::NewGame))
+            || (is_load_save && matches!(action, MainMenuButtonAction::LoadSaveMenu));
         if style.active != next {
             style.active = next;
         }
@@ -608,6 +714,19 @@ pub(super) fn sync_main_menu_phase(
             Display::None
         };
         *vis = if is_new_game {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+
+    for (mut node, mut vis) in &mut load_save_query {
+        node.display = if is_load_save {
+            Display::Flex
+        } else {
+            Display::None
+        };
+        *vis = if is_load_save {
             Visibility::Visible
         } else {
             Visibility::Hidden

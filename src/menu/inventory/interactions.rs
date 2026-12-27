@@ -226,7 +226,7 @@ pub(super) fn handle_creative_search_input(
         if is_over_search {
             if !search_query.is_focused {
                 search_query.is_focused = true;
-                search_query.cursor = search_query.query.len();
+                search_query.cursor = search_query.query.chars().count();
                 focus_changed = true;
             }
         } else if search_query.is_focused {
@@ -235,18 +235,23 @@ pub(super) fn handle_creative_search_input(
         }
     }
 
+    let mut cursor_moved = false;
     if search_query.is_focused {
+        let mut cursor = search_query.cursor;
         for ev in key_events.read() {
-            match crate::menu::text_input::apply_keyboard_input(
+            match crate::menu::text_input::apply_keyboard_input_with_cursor(
                 ev,
                 &mut search_query.query,
+                &mut cursor,
                 20,
                 false,
             ) {
                 crate::menu::text_input::TextInputOutcome::Modified => {
-                    search_query.cursor = search_query.query.len();
                     scroll_state.scroll_row = 0;
                     query_changed = true;
+                }
+                crate::menu::text_input::TextInputOutcome::CursorMoved => {
+                    cursor_moved = true;
                 }
                 crate::menu::text_input::TextInputOutcome::Submitted
                 | crate::menu::text_input::TextInputOutcome::Cancelled => {
@@ -256,23 +261,22 @@ pub(super) fn handle_creative_search_input(
                 crate::menu::text_input::TextInputOutcome::Unchanged => {}
             }
         }
+        search_query.cursor = cursor;
     } else {
         key_events.clear();
     }
 
-    if focus_changed || query_changed {
+    if focus_changed || query_changed || cursor_moved {
         let placeholder = loc
             .as_deref()
             .map_or("Search...", |l| l.t("creative.search_placeholder"));
-        let is_empty = search_query.query.is_empty();
-        let display_text = if !search_query.is_focused && is_empty {
-            placeholder.to_string()
-        } else if search_query.is_focused && is_empty {
-            "|".to_string()
-        } else {
-            search_query.query.clone()
-        };
-        let next_col = if !search_query.is_focused && is_empty {
+        let (display_text, is_placeholder) = crate::menu::text_input::format_text_input_display(
+            &search_query.query,
+            search_query.cursor,
+            search_query.is_focused,
+            placeholder,
+        );
+        let next_col = if is_placeholder {
             Color::srgba(0.65, 0.68, 0.75, 0.60)
         } else {
             crate::menu::theme::palette::TEXT_PRIMARY

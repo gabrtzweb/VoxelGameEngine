@@ -187,7 +187,12 @@ pub(super) fn spawn_main_menu(
     _appearance: Option<Res<crate::player::CharacterAppearance>>,
     roster: Option<Res<crate::player::CharacterRoster>>,
     character_ready: Option<Res<CharacterReady>>,
+    mut saves_list: Option<ResMut<MainMenuSavesList>>,
 ) {
+    let loaded_saves = crate::world::saves::list_campaign_saves();
+    if let Some(ref mut list) = saves_list {
+        list.0 = loaded_saves.clone();
+    }
     let font_handle = app_font.as_ref().map(|f| f.source());
     let heading_handle = app_font.as_ref().map(|f| f.heading());
 
@@ -424,6 +429,18 @@ pub(super) fn spawn_main_menu(
             } else {
                 Visibility::Hidden
             };
+            let is_load_save_open = current_phase == MainMenuPhase::LoadSaveSelect;
+            let load_save_display = if is_load_save_open {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            let load_save_visibility = if is_load_save_open {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            };
+            let has_saves = !loaded_saves.is_empty();
 
             root.spawn((
                 MainMenuActionContainer,
@@ -483,12 +500,26 @@ pub(super) fn spawn_main_menu(
                                     heading_handle.as_ref(),
                                 );
 
-                                // 1. Continue (placeholder until saves/progression exist)
-                                spawn_disabled_text_nav_button(
-                                    left_col,
-                                    "Continue",
-                                    make_font(19.0),
-                                );
+                                // 1. Continue (loads most recent campaign save)
+                                let continue_str = loc
+                                    .as_ref()
+                                    .map_or("Continue", |l| l.t("menu.main.continue"));
+                                if is_char_ready && has_saves {
+                                    spawn_text_nav_button(
+                                        left_col,
+                                        MainMenuButtonAction::Continue,
+                                        continue_str,
+                                        make_font(19.0),
+                                        &kit,
+                                        false,
+                                    );
+                                } else {
+                                    spawn_disabled_text_nav_button(
+                                        left_col,
+                                        continue_str,
+                                        make_font(19.0),
+                                    );
+                                }
 
                                 // 2. New Game (locked until a character is created/selected)
                                 if is_char_ready {
@@ -526,12 +557,26 @@ pub(super) fn spawn_main_menu(
                                         });
                                 }
 
-                                // 3. Load Save (placeholder until saves exist)
-                                spawn_disabled_text_nav_button(
-                                    left_col,
-                                    "Load Save",
-                                    make_font(19.0),
-                                );
+                                // 3. Load Save (opens cascading save-slot selector)
+                                let load_save_str = loc
+                                    .as_ref()
+                                    .map_or("Load Save", |l| l.t("menu.main.load_save"));
+                                if is_char_ready && has_saves {
+                                    spawn_text_nav_button(
+                                        left_col,
+                                        MainMenuButtonAction::LoadSaveMenu,
+                                        load_save_str,
+                                        make_font(19.0),
+                                        &kit,
+                                        false,
+                                    );
+                                } else {
+                                    spawn_disabled_text_nav_button(
+                                        left_col,
+                                        load_save_str,
+                                        make_font(19.0),
+                                    );
+                                }
 
                                 // 4-7. Secondary text-only navigation items (Title Case, uniform size)
                                 let screenshots_str = loc
@@ -785,6 +830,282 @@ pub(super) fn spawn_main_menu(
                                                             ));
                                                         });
                                                     });
+                                            });
+                                    });
+                            });
+
+                        // Column 2 (Alt): Cascading Campaign Save-Slot Selector
+                        left_strip
+                            .spawn((
+                                MainMenuLoadSaveContainer,
+                                Node {
+                                    height: percent(100.0),
+                                    display: load_save_display,
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Stretch,
+                                    ..default()
+                                },
+                                load_save_visibility,
+                                ZIndex(2),
+                            ))
+                            .with_children(|ls_outer| {
+                                spawn_divider_v(
+                                    ls_outer,
+                                    &kit,
+                                    percent(88.0),
+                                    UiRect::horizontal(px(4.0)),
+                                    Color::WHITE,
+                                );
+
+                                ls_outer
+                                    .spawn(Node {
+                                        width: px(540.0),
+                                        height: percent(100.0),
+                                        padding: UiRect::new(
+                                            px(24.0),
+                                            px(48.0),
+                                            px(88.0),
+                                            px(44.0),
+                                        ),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Column,
+                                        justify_content: JustifyContent::FlexStart,
+                                        align_items: AlignItems::Stretch,
+                                        row_gap: px(14.0),
+                                        ..default()
+                                    })
+                                    .with_children(|ls_col| {
+                                        let title_str = loc.as_ref().map_or("Load Save", |l| {
+                                            l.t("menu.saves.title_load")
+                                        });
+                                        let host_lbl = loc
+                                            .as_ref()
+                                            .map_or("Host", |l| l.t("menu.saves.host"));
+                                        let auto_lbl = loc
+                                            .as_ref()
+                                            .map_or("AUTO", |l| l.t("menu.saves.auto_badge"));
+                                        let empty_str = loc.as_ref().map_or(
+                                            "No campaign saves yet.",
+                                            |l| l.t("menu.saves.empty"),
+                                        );
+                                        let max_total = crate::world::MAX_MANUAL_SAVES
+                                            + crate::world::MAX_AUTO_SAVES;
+
+                                        ls_col
+                                            .spawn(Node {
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Row,
+                                                justify_content: JustifyContent::SpaceBetween,
+                                                align_items: AlignItems::Baseline,
+                                                ..default()
+                                            })
+                                            .with_children(|hdr| {
+                                                hdr.spawn((
+                                                    Pickable::IGNORE,
+                                                    Text::new(title_str),
+                                                    make_font(24.0),
+                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                    text_shadow_default(),
+                                                ));
+                                                hdr.spawn((
+                                                    Pickable::IGNORE,
+                                                    Text::new(format!(
+                                                        "{} / {}",
+                                                        loaded_saves.len(),
+                                                        max_total
+                                                    )),
+                                                    make_font(13.0),
+                                                    TextColor(palette::TEXT_MUTED),
+                                                ));
+                                            });
+
+                                        spawn_divider_h(
+                                            ls_col,
+                                            &kit,
+                                            percent(100.0),
+                                            UiRect::ZERO,
+                                            Color::WHITE,
+                                        );
+
+                                        ls_col
+                                            .spawn(Node {
+                                                flex_grow: 1.0,
+                                                min_height: px(0.0),
+                                                display: Display::Flex,
+                                                flex_direction: FlexDirection::Column,
+                                                row_gap: px(8.0),
+                                                overflow: Overflow::scroll_y(),
+                                                ..default()
+                                            })
+                                            .with_children(|list| {
+                                                if loaded_saves.is_empty() {
+                                                    list.spawn((
+                                                        Pickable::IGNORE,
+                                                        Text::new(empty_str),
+                                                        make_font(14.0),
+                                                        TextColor(palette::TEXT_MUTED),
+                                                    ));
+                                                }
+                                                for save in &loaded_saves {
+                                                    let (hh, mm) = crate::environment::time::clock_hour_minute(save.time_of_day);
+                                                    let sub_line = format!(
+                                                        "Day {} · {:02}:{:02}  •  {}: {}  •  {}",
+                                                        save.day_count,
+                                                        hh,
+                                                        mm,
+                                                        host_lbl,
+                                                        if save.host_character_name.is_empty() {
+                                                            "Adventurer"
+                                                        } else {
+                                                            &save.host_character_name
+                                                        },
+                                                        save.saved_at_display
+                                                    );
+
+                                                    list.spawn(Node {
+                                                        width: percent(100.0),
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Row,
+                                                        align_items: AlignItems::Stretch,
+                                                        column_gap: px(6.0),
+                                                        flex_shrink: 0.0,
+                                                        ..default()
+                                                    })
+                                                    .with_children(|row| {
+                                                        row.spawn((
+                                                            Button,
+                                                            Hovered::default(),
+                                                            ThemedButton::subtle(),
+                                                            MainMenuButtonAction::LoadSaveSlot(
+                                                                save.slot_id.clone(),
+                                                            ),
+                                                            Node {
+                                                                flex_grow: 1.0,
+                                                                padding: UiRect::axes(
+                                                                    px(14.0),
+                                                                    px(10.0),
+                                                                ),
+                                                                border: UiRect::all(px(1.5)),
+                                                                display: Display::Flex,
+                                                                flex_direction:
+                                                                    FlexDirection::Column,
+                                                                row_gap: px(3.0),
+                                                                ..default()
+                                                            },
+                                                            BackgroundColor(
+                                                                palette::PANEL_INNER_BG,
+                                                            ),
+                                                            BorderColor::all(
+                                                                palette::PANEL_BORDER_SUBTLE,
+                                                            ),
+                                                        ))
+                                                        .with_children(|card| {
+                                                            card.spawn((
+                                                                Pickable::IGNORE,
+                                                                Node {
+                                                                    display: Display::Flex,
+                                                                    flex_direction:
+                                                                        FlexDirection::Row,
+                                                                    align_items: AlignItems::Center,
+                                                                    column_gap: px(8.0),
+                                                                    ..default()
+                                                                },
+                                                            ))
+                                                            .with_children(|top| {
+                                                                top.spawn((
+                                                                    Pickable::IGNORE,
+                                                                    Text::new(save.name.clone()),
+                                                                    make_font(15.5),
+                                                                    TextColor(
+                                                                        palette::TEXT_SILVER_BRIGHT,
+                                                                    ),
+                                                                    text_shadow_default(),
+                                                                ));
+                                                                if save.is_autosave {
+                                                                    top.spawn((
+                                                                        Pickable::IGNORE,
+                                                                        Node {
+                                                                            padding: UiRect::axes(
+                                                                                px(6.0),
+                                                                                px(1.0),
+                                                                            ),
+                                                                            border: UiRect::all(px(
+                                                                                1.0,
+                                                                            )),
+                                                                            ..default()
+                                                                        },
+                                                                        BackgroundColor(
+                                                                            Color::srgba(
+                                                                                0.48, 0.10, 0.13,
+                                                                                0.85,
+                                                                            ),
+                                                                        ),
+                                                                        BorderColor::all(
+                                                                            palette::CRIMSON_BORDER,
+                                                                        ),
+                                                                    ))
+                                                                    .with_children(|b| {
+                                                                        b.spawn((
+                                                                            Pickable::IGNORE,
+                                                                            Text::new(auto_lbl),
+                                                                            make_font(10.0),
+                                                                            TextColor(
+                                                                                palette::TEXT_SILVER_BRIGHT,
+                                                                            ),
+                                                                        ));
+                                                                    });
+                                                                }
+                                                            });
+
+                                                            card.spawn((
+                                                                Pickable::IGNORE,
+                                                                Text::new(sub_line),
+                                                                make_font(11.5),
+                                                                TextColor(palette::TEXT_MUTED),
+                                                            ));
+                                                        });
+
+                                                        row.spawn((
+                                                            Button,
+                                                            Hovered::default(),
+                                                            ThemedButton {
+                                                                normal_bg: palette::PANEL_INNER_BG,
+                                                                normal_border: palette::PANEL_BORDER_SUBTLE,
+                                                                hover_bg: palette::CRIMSON_BG_HOVER,
+                                                                hover_border: palette::CRIMSON_BORDER,
+                                                                pressed_bg: palette::BTN_PRESSED_BG,
+                                                            },
+                                                            MainMenuButtonAction::DeleteSaveSlot(
+                                                                save.slot_id.clone(),
+                                                            ),
+                                                            Node {
+                                                                width: px(40.0),
+                                                                flex_shrink: 0.0,
+                                                                border: UiRect::all(px(1.5)),
+                                                                display: Display::Flex,
+                                                                align_items: AlignItems::Center,
+                                                                justify_content:
+                                                                    JustifyContent::Center,
+                                                                ..default()
+                                                            },
+                                                            BackgroundColor(
+                                                                palette::PANEL_INNER_BG,
+                                                            ),
+                                                            BorderColor::all(
+                                                                palette::PANEL_BORDER_SUBTLE,
+                                                            ),
+                                                        ))
+                                                        .with_children(|del| {
+                                                            crate::menu::theme::spawn_ui_icon(
+                                                                del,
+                                                                &asset_server,
+                                                                crate::menu::theme::UiIcon::Trash,
+                                                                15.0,
+                                                                palette::TEXT_ACCENT,
+                                                            );
+                                                        });
+                                                    });
+                                                }
                                             });
                                     });
                             });

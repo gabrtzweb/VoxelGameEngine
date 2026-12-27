@@ -31,7 +31,6 @@ pub(super) fn spawn_settings_menu(
     let fov = local_config.fov_degrees as i32;
     let fog_enabled = local_config.fog_enabled;
     let atmospheric_fog_enabled = local_config.atmospheric_fog_enabled;
-    let time_paused = local_config.is_time_paused;
     let font_handle = app_font.as_ref().map(|f| f.source());
     let heading_handle = app_font.as_ref().map(|f| f.heading());
 
@@ -1042,24 +1041,6 @@ pub(super) fn spawn_settings_menu(
                                             ..default()
                                         })
                                         .with_children(|col_world_extra| {
-                                            // Time Pause Toggle Button
-                                            spawn_toggle_button(
-                                                col_world_extra,
-                                                SettingsAction::ToggleTimePause,
-                                                format!(
-                                                    "{}: {}",
-                                                    loc.t("menu.settings.time_flow"),
-                                                    if time_paused {
-                                                        loc.t("common.paused")
-                                                    } else {
-                                                        loc.t("common.running")
-                                                    }
-                                                ),
-                                                TimePauseLabel,
-                                                font_handle.as_ref(),
-                                                &kit,
-                                            );
-
                                             // Menu Pause Behavior Stepper
                                             spawn_stepper_row(
                                                 col_world_extra,

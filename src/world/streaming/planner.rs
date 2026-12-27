@@ -239,10 +239,28 @@ pub fn plan_chunk_streaming(
         let min_macro_z = (center_2d.y - total_r) & !3;
         let max_macro_z = (center_2d.y + total_r) & !3;
 
+        let display_overlaps = |cx: i32, cz: i32, ext: i32| -> bool {
+            if !terrain_generator.block_lab_mode {
+                return true;
+            }
+            use crate::generation::generator::chunk_fill::{
+                DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z, DISPLAY_WORLD_CHUNK_MIN_X,
+                DISPLAY_WORLD_CHUNK_MIN_Z,
+            };
+            cx + ext - 1 >= DISPLAY_WORLD_CHUNK_MIN_X
+                && cx <= DISPLAY_WORLD_CHUNK_MAX_X
+                && cz + ext - 1 >= DISPLAY_WORLD_CHUNK_MIN_Z
+                && cz <= DISPLAY_WORLD_CHUNK_MAX_Z
+        };
+
         let mut mz = min_macro_z;
         while mz <= max_macro_z {
             let mut mx = min_macro_x;
             while mx <= max_macro_x {
+                if !display_overlaps(mx, mz, 4) {
+                    mx += 4;
+                    continue;
+                }
                 let mut any_in_total = false;
                 let mut any_inside_lod2 = false;
 
@@ -275,6 +293,9 @@ pub fn plan_chunk_streaming(
                     for sx_off in [0, 2] {
                         let sx = mx + sx_off;
                         let sz = mz + sz_off;
+                        if !display_overlaps(sx, sz, 2) {
+                            continue;
+                        }
                         let mut sub_in_total = false;
                         let mut any_inside_lod1 = false;
 
@@ -301,6 +322,9 @@ pub fn plan_chunk_streaming(
                             for oz in 0..2 {
                                 for ox in 0..2 {
                                     let col = IVec2::new(sx + ox, sz + oz);
+                                    if !display_overlaps(col.x, col.y, 1) {
+                                        continue;
+                                    }
                                     let delta = col - center_2d;
                                     let dist_sq = (delta.x * delta.x + delta.y * delta.y) as f32;
                                     if dist_sq <= r_real_sq {

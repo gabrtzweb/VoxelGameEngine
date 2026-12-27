@@ -691,7 +691,7 @@ pub(super) fn sync_diorama_lifecycle(
     mut meshes: ResMut<Assets<Mesh>>,
     chunk_material: Option<Res<ChunkMaterial>>,
     mut env_state: Option<ResMut<EnvironmentState>>,
-    local_config: Option<Res<crate::core::LocalConfig>>,
+    _local_config: Option<Res<crate::core::LocalConfig>>,
     mut light_registry: Option<ResMut<VoxelLightRegistry>>,
     mut fluid_queue: Option<ResMut<crate::simulation::fluid::FluidUpdateQueue>>,
     campfire_lights: Query<Entity, With<DioramaCampfireLight>>,
@@ -737,12 +737,6 @@ pub(super) fn sync_diorama_lifecycle(
             diorama.editing = false;
             diorama.cam_initialized = false;
             crate::generation::biome::set_forced_biome_tint(None);
-            if let Some(ref mut env) = env_state {
-                env.day_count = 1;
-                env.time_of_day = crate::environment::time::NEW_WORLD_START_TIME;
-                env.phase = crate::environment::DayPhase::Morning;
-                env.is_time_paused = local_config.as_ref().is_some_and(|c| c.is_time_paused);
-            }
         }
         return;
     }

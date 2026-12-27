@@ -29,14 +29,7 @@ pub struct EnvironmentPlugin;
 
 impl Plugin for EnvironmentPlugin {
     fn build(&self, app: &mut App) {
-        let is_paused = app
-            .world()
-            .get_resource::<crate::core::config::LocalConfig>()
-            .is_some_and(|c| c.is_time_paused);
-        let default_state = EnvironmentState {
-            is_time_paused: is_paused,
-            ..Default::default()
-        };
+        let default_state = EnvironmentState::default();
         let initial_ambient = sample_ambient_color(default_state.time_of_day);
         let initial_brightness = sample_ambient_brightness(default_state.time_of_day);
 

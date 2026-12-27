@@ -7,7 +7,18 @@ use crate::{
 pub const F7_HOLD_THRESHOLD: f32 = 0.25;
 
 /// High-level weather classifications supported by the simulation.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Reflect)]
+#[derive(
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Reflect,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub enum WeatherType {
     #[default]
     Clear,

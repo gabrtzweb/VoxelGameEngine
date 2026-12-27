@@ -2,7 +2,9 @@ use bevy::prelude::*;
 
 use crate::core::Localization;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize,
+)]
 pub enum WaypointKind {
     #[default]
     Target,
@@ -62,7 +64,7 @@ impl WaypointKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MapWaypoint {
     pub id: u32,
     pub name: String,
@@ -77,6 +79,7 @@ pub struct WorldWaypoints {
     pub next_id: u32,
     pub selected_kind: WaypointKind,
     pub editing_id: Option<u32>,
+    pub edit_cursor: usize,
     pub placing_mode: bool,
     pub ui_dirty: bool,
 }
@@ -88,6 +91,7 @@ impl Default for WorldWaypoints {
             next_id: 1,
             selected_kind: WaypointKind::Target,
             editing_id: None,
+            edit_cursor: 0,
             placing_mode: false,
             ui_dirty: true,
         }

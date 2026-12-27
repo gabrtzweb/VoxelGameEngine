@@ -423,8 +423,9 @@ fn handle_menu_key_inputs(
     menu_state: Res<State<MenuState>>,
     menu_return_target: Res<MenuReturnTarget>,
     mut next_state: ResMut<NextState<MenuState>>,
-    search_query: Option<Res<crate::menu::inventory::CreativeSearchQuery>>,
+    mut search_query: Option<ResMut<crate::menu::inventory::CreativeSearchQuery>>,
     mut journal_search: Option<ResMut<crate::menu::journal::JournalSearchQuery>>,
+    mut pause_saves_ui: Option<ResMut<pause::PauseSavesUiState>>,
     mut journal_view: Option<ResMut<crate::menu::journal::JournalView>>,
     mut settings_detail: Option<ResMut<settings::SettingsDetailOpen>>,
     mut controls_detail: Option<ResMut<controls::ControlsDetailOpen>>,
@@ -435,13 +436,26 @@ fn handle_menu_key_inputs(
     }
     let current = *menu_state.get();
     let any_search_focused = search_query.as_ref().is_some_and(|s| s.is_focused)
-        || journal_search.as_ref().is_some_and(|s| s.is_focused);
+        || journal_search.as_ref().is_some_and(|s| s.is_focused)
+        || pause_saves_ui.as_ref().is_some_and(|s| s.input_focused);
 
     if keyboard.just_pressed(KeyCode::Escape) {
         if let Some(ref mut js) = journal_search
             && js.is_focused
         {
             js.is_focused = false;
+            return;
+        }
+        if let Some(ref mut ps) = pause_saves_ui
+            && ps.input_focused
+        {
+            ps.input_focused = false;
+            return;
+        }
+        if let Some(ref mut sq) = search_query
+            && sq.is_focused
+        {
+            sq.is_focused = false;
             return;
         }
         match current {

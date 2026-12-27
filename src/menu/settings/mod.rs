@@ -102,7 +102,6 @@ pub(super) enum SettingsAction {
     IncGrassDensity,
     ToggleVsync,
     ToggleDynamicFps,
-    ToggleTimePause,
     DecMenuBlur,
     IncMenuBlur,
     DecBackgroundDimming,
@@ -311,9 +310,6 @@ pub(super) struct VsyncLabel;
 
 #[derive(Component)]
 pub(super) struct DynamicFpsLabel;
-
-#[derive(Component)]
-pub(super) struct TimePauseLabel;
 
 #[derive(Component)]
 pub(super) struct MasterVolLabel;

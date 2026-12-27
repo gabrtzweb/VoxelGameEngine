@@ -123,7 +123,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | **07** | **[Interactive Tools, Throwables, Archery & Magic Foundations](#phase-7-interactive-tools-throwables-archery--magic-foundations-planned)** | **Planned** | Bombs/explosives, painting/shaping tools, fishing rod & canteen refills, bow/arrow/quiver ammo, wand/staff/rune Mana spells, and coin economy |
 | **08** | **[Lore, Worldbuilding & Regional Identity](#phase-8-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization |
 | **09** | **[Quests, Objectives & Narrative Tracking](#phase-9-quests-objectives--narrative-tracking-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World |
-| **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-planned)** | **Planned** | Create, load, rename, and delete saved worlds separated by mode (`Campaign / Adventure`, `Laboratory`, `Display`) with thumbnails and character links *(moved from v0.3 Phase 20)* |
+| **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-completed)** | **Completed** | Campaign save slots (`saves/<slot_id>/` with `meta.json`, `world_state.json`, binary `chunks.bin`), 3 rotating auto-saves + 9 manual saves, per-world inventory/vitals/time-flow, Main Menu `Continue`/`Load Save`, Pause `Save World`/`Load Save` *(moved from v0.3 Phase 20)* |
 | **11** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
 
 ---
@@ -144,14 +144,18 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 - [x] **Zero-Reflow Collapsible Skills Attributes Sidebar (`src/menu/skills/`)**:
   - Converted the left Character/Attributes/Racial Traits column into a stationary compact left strip (`Race Icon` + `Lv. X` + subtle borderless chevron) with an absolute overlay sliding drawer that never re-layouts the skill tree grid, using deterministic cursor bounds for smooth hover/click pinning.
 - [x] **Unified `UiIcon` Pixel Icon Library & Split Light Input Atlases (`src/menu/theme.rs`, `src/core/input_prompts.rs`, `assets/textures/interfaces/icons/ui/`)**:
-  - Replaced legacy ASCII/Unicode arrows (`>`, `<`, `v`, `‹`, `›`, `x`) and `icon_diamond_bullet.png` with 21 genuine HackerNoon Pixel Icon Library (Solid, CC BY 4.0) glyphs rasterized as `48×48` pure-white bitmaps with linear filtering (`UiIcon`, `spawn_ui_icon`).
+  - Replaced legacy ASCII/Unicode arrows (`>`, `<`, `v`, `‹`, `›`, `x`) and `icon_diamond_bullet.png` with **57** genuine HackerNoon Pixel Icon Library (Solid, CC BY 4.0) glyphs rasterized as `48×48` pure-white bitmaps with linear filtering (`UiIcon`, `spawn_ui_icon`), including 27 expanded icons for UI actions, media, audio, and social links.
   - Split the legacy dual-theme `inputs_tilemap.png` into two Light-only `48×48` zero-padding sheets (`inputs_kbm.png` `816×432` and `inputs_xbox.png` `432×240`) with linear filtering, matching `UiIcon` scale and brightness across all menus, plus a dedicated `MouseScroll` wheel prompt for Zoom hints.
+- [x] **Unified Movable-Caret Text Input & Global Input Lock (`src/menu/text_input.rs`)**:
+  - Upgraded shared text editing with a movable `|` caret (`ArrowLeft`/`ArrowRight`/`Home`/`End`/`Backspace`/`Delete`), instant placeholder hiding on focus, UTF-8 safety, and global menu hotkey suppression while typing across Pause Save Name, Journal Search, Creative Search, Character Creator Name, and World Map Waypoint Rename.
+- [x] **Per-World `Time Flow` & Display World Distant LODs (`src/menu/pause.rs`, `src/meshing/lod/terrain.rs`, `src/world/modifications.rs`)**:
+  - Moved `Time Flow` from `Settings → World` into `Pause → World & Session` with independent per-world persistence (`meta.json` for Campaign, immediate `local_config.json` flush for Display World, always running on Biome Lab start).
+  - Enabled bounded Display World distant LODs (`sample_display_world_top_surface`) and added player-built/broken block RLE rendering in distant terrain LODs across all worlds.
 - [x] **Subtle Weathered Stone Top Bar & Left Sidebars (`src/menu/theme.rs`, `src/menu/menu_bar.rs`, `assets/textures/interfaces/containers/`)**:
   - Rebuilt `stone_menubar_tile.png` (`864×80`), `stone_sidebar_tile.png` (`312×416`), and `stone_sidebar_edge_right.png` (`20×416`) directly from the smooth weathered stone texture and palette (`#636363` / `#5e5e5e` / `#595959` / `#525252` / `#191919`) of the reference UI, removing all heavy brick seams and oval blotches.
   - Applied fixed, non-collapsible stone sidebars to `Journal` and `Quests` (with vertically centered contents) and collapsible overlay stone sidebars to `Skills` and `World Map`, while preserving the black torn-cloth banner on `System` / Pause / Main Menu.
-- [x] **Journal Floating Left Column, Clean Hub & Full-Width Detail Sub-Header (`src/menu/journal/`)**:
-  - Placed the vertically centered Almanac banner, candlelit Statistics ledger card, and dark Compendium summary inside the fixed `310px` carved stone left sidebar beside 4 Valor Mortis-inspired scalloped gothic cards (*Bestiary*, *Locations*, *Blocks*, *Items*) without the redundant `"COMPENDIUM"` header.
-  - Added an edge-to-edge `JournalDetailSubHeader` spanning above both columns with `[← Back to Journal | CATEGORY]` aligned over the left sidebar and horizontal sub-tabs aligned flush above the search bar (now featuring `UiIcon::Search`).
+- [x] **Journal Floating Left Column, Clean Hub & Integrated Sidebar Detail Navigation (`src/menu/journal/`)**:
+  - Placed the vertically centered Almanac banner, candlelit Statistics ledger card, dark Compendium summary, and integrated detail back/category/sub-tab navigation (icon-only crimson back arrow + unified `All` tab first across all 4 categories) inside the fixed `310px` carved stone left sidebar beside 4 Valor Mortis-inspired scalloped gothic cards (*Bestiary*, *Locations*, *Blocks*, *Items*) without the redundant `"COMPENDIUM"` header.
 - [x] **Quests Screen Visual Rework (`src/menu/quests.rs`)**:
   - Moved the quest list into a fixed `310px` carved stone left sidebar with bright silver typography and borderless crimson hover ribbons, with the 3-column story/objectives/rewards + stacked parchment voxel woodcut card centered vertically beside it.
 - [x] **Opaque Interactive 5-Branch Constellation Skill Tree (`src/menu/skills/`)**:
@@ -174,6 +178,9 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Extended `PlayerExperience` with `skill_points`, `total_xp`, linear leveling curve (`100 + (level - 1) * 50`), and `GrantXpEvent` observer honoring racial `xp_gain_multiplier`.
   - Wired XP gains for harvesting mature/wild crops, mining ores/crystals, killing mobs (hostile > neutral > passive), discovering new biomes, and first-time Journal discoveries, with throttled `XpOrb` audio, `LevelUp` audio/toast, and `+1` Skill Point per level.
   - Synced live Level, XP progress bar, and Skill Points across the Hotbar and Skills screen, resetting cleanly on world reload.
+- [x] **Per-Character Persistent Progression & Journal Sync (`src/player/appearance.rs`, `src/menu/journal/`)**:
+  - Persisted `PlayerExperience` (`level`, `xp`, `skill_points`, `total_xp`), Journal discoveries, and lifetime stats per character in `characters.json`, displaying live character levels on Main Menu roster cards and a `This World` / `Character Total` toggle in Journal Statistics.
+  - Fixed session teardown XP wipe that previously reset character level on world reload.
 - [ ] **Functional Skill Point Spending & 60 Active Perks**:
   - Enable unlocking tiers/ranks across Combat, Gathering, Crafting, Exploration, and Racial trees and wire passive/active bonuses into gameplay systems.
 
@@ -242,10 +249,16 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 10: Multi-World Save-Slot Manager (Planned)
+### Phase 10: Multi-World Save-Slot Manager (Completed)
 
-- [ ] **Multi-World Save Management** *(moved from v0.3 Phase 20)*:
-  - Dedicated World Selection & Save Management screen to create, load, rename, and delete saved worlds separated by mode (`Campaign / Adventure`, `Laboratory`, `Display`) with thumbnails, timestamps, and character links.
+- [x] **Campaign Save-Slot Backend (`src/world/saves.rs`, `src/world/modifications.rs`, `.gitignore`)**:
+  - Implemented `saves/<slot_id>/` storage (gitignored) with `meta.json`, `world_state.json` (per-world inventory, hotbar, equipment, vitals, and waypoints), and compact binary chunk delta `chunks.bin` (`VGECHUNK` v1).
+  - Supports **3 rotating auto-save slots** (`autosave_1..3` driven by Settings `auto_save_minutes`) and up to **9 manual saves** (`MAX_MANUAL_SAVES = 9`, 12 total), with visual-only `Host` character metadata and any character allowed to enter any save.
+  - Keeps `assets/worlds/display_world.dworld` isolated from Campaign saves and prevents untouched `.dprefab` files from being falsely rewritten on Display World save via semantic comparison.
+- [x] **Main Menu & Pause Menu Save/Load Drawers (`src/menu/main_menu/`, `src/menu/pause.rs`)**:
+  - Main Menu `Continue` loads the newest campaign save; `Load Save` opens a `540px` cascading save-slot drawer with `[AUTO]` badges, Day/Time, `Host`, timestamp, hover feedback (`ThemedButton`), and delete actions.
+  - Pause `Save World` opens the Campaign `SaveWorldPanel` (movable-caret name input, 2-click `Overwrite` confirm, `Delete`), keeps direct save in Display World & Diorama Edit mode, and renders disabled in Biome Lab.
+  - Pause `Load Save` works from all gameplay world modes and is disabled inside Diorama Edit mode.
 
 ---
 

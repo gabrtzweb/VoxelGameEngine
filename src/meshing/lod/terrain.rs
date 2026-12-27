@@ -22,6 +22,7 @@ fn emit_lod_axis_walls(
     chunk_origin_z: i32,
     heights: &[i32],
     materials: &[Voxel],
+    in_bounds: &[bool],
     idx: impl Fn(i32, i32) -> usize,
     textures: &VoxelTextureRegistry,
 ) {
@@ -56,10 +57,16 @@ fn emit_lod_axis_walls(
 
         let mut q = 0;
         while q < num_cells {
-            let h_curr = heights[cell_idx(p, q)];
+            let ck = cell_idx(p, q);
+            if !in_bounds[ck] {
+                q += 1;
+                continue;
+            }
+            let h_curr = heights[ck];
             let top_y = (h_curr + 1) as f32;
-            let h_neigh = heights[neighbor_idx(p, q)];
-            let bot_y = if is_boundary(p) {
+            let nk = neighbor_idx(p, q);
+            let h_neigh = heights[nk];
+            let bot_y = if is_boundary(p) || !in_bounds[nk] {
                 ((h_neigh + 1) as f32).min(top_y - skirt_depth)
             } else {
                 (h_neigh + 1) as f32
@@ -68,18 +75,23 @@ fn emit_lod_axis_walls(
                 q += 1;
                 continue;
             }
-            let voxel = materials[cell_idx(p, q)];
+            let voxel = materials[ck];
             let mut run = 1;
             while q + run < num_cells {
-                let nh = heights[cell_idx(p, q + run)];
+                let nck = cell_idx(p, q + run);
+                if !in_bounds[nck] {
+                    break;
+                }
+                let nh = heights[nck];
                 let ntop = (nh + 1) as f32;
-                let nneigh = heights[neighbor_idx(p, q + run)];
-                let nbot = if is_boundary(p) {
+                let nnk = neighbor_idx(p, q + run);
+                let nneigh = heights[nnk];
+                let nbot = if is_boundary(p) || !in_bounds[nnk] {
                     ((nneigh + 1) as f32).min(ntop - skirt_depth)
                 } else {
                     (nneigh + 1) as f32
                 };
-                if ntop != top_y || nbot != bot_y || materials[cell_idx(p, q + run)] != voxel {
+                if ntop != top_y || nbot != bot_y || materials[nck] != voxel {
                     break;
                 }
                 run += 1;
@@ -170,6 +182,7 @@ pub fn build_lod_mesh(
     let mut heights = vec![0i32; total_samples];
     let mut materials = vec![Voxel::Air; total_samples];
     let mut water_levels = vec![None; total_samples];
+    let mut in_bounds = vec![true; total_samples];
 
     let idx = |i: i32, j: i32| -> usize { ((i + 1) * grid_dim + (j + 1)) as usize };
     let sample_offset = if stride > 1 { stride / 2 } else { 0 };
@@ -179,12 +192,40 @@ pub fn build_lod_mesh(
         let world_x = chunk_origin_x + i * stride + sample_offset;
         for j in -1..=num_cells {
             let world_z = chunk_origin_z + j * stride + sample_offset;
+            let k = idx(i, j);
+            if generator.block_lab_mode {
+                if let Some((top_y, top_vox)) =
+                    crate::generation::generator::chunk_fill::sample_display_world_top_surface(
+                        world_x, world_z,
+                    )
+                {
+                    let mut h = top_y as i32;
+                    if let Some(mods) = region_mods
+                        && let Some(broken) = mods.broken_blocks.get(&(world_x, world_z))
+                    {
+                        let mut steps = 0u8;
+                        while steps < 16 && broken.contains(&h) {
+                            h -= 1;
+                            steps += 1;
+                        }
+                    }
+                    heights[k] = h;
+                    materials[k] = top_vox;
+                    water_levels[k] = if top_vox.is_water() { Some(h) } else { None };
+                    in_bounds[k] = true;
+                } else {
+                    heights[k] = 0;
+                    materials[k] = Voxel::Air;
+                    water_levels[k] = None;
+                    in_bounds[k] = false;
+                }
+                continue;
+            }
             let col = if stride == 1 {
                 generator.sample_column_cached(world_x, world_z)
             } else {
                 generator.sample_column(world_x, world_z)
             };
-            let k = idx(i, j);
             let (mut eff_height, eff_mat) =
                 generator.lod_surface_height_and_material(world_x, world_z, col);
             if let Some(mods) = region_mods
@@ -252,7 +293,8 @@ pub fn build_lod_mesh(
     for j in 0..num_cells {
         for i in 0..num_cells {
             let start_ci = (i as usize) * n + (j as usize);
-            if visited[start_ci] {
+            if visited[start_ci] || !in_bounds[idx(i, j)] {
+                visited[start_ci] = true;
                 continue;
             }
             let h0 = heights[idx(i, j)];
@@ -264,6 +306,7 @@ pub fn build_lod_mesh(
             while i + w < num_cells {
                 let ci = ((i + w) as usize) * n + (j as usize);
                 if visited[ci]
+                    || !in_bounds[idx(i + w, j)]
                     || heights[idx(i + w, j)] != h0
                     || top_layers[ci] != layer0
                     || top_tint_q[ci] != tq0
@@ -278,6 +321,7 @@ pub fn build_lod_mesh(
                 for di in 0..w {
                     let ci = ((i + di) as usize) * n + ((j + d) as usize);
                     if visited[ci]
+                        || !in_bounds[idx(i + di, j + d)]
                         || heights[idx(i + di, j + d)] != h0
                         || top_layers[ci] != layer0
                         || top_tint_q[ci] != tq0
@@ -343,6 +387,7 @@ pub fn build_lod_mesh(
             chunk_origin_z,
             &heights,
             &materials,
+            &in_bounds,
             idx,
             textures,
         );

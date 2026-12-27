@@ -576,6 +576,7 @@ pub(super) struct JournalTooltipText;
 pub struct JournalSearchQuery {
     pub query: String,
     pub is_focused: bool,
+    pub cursor: usize,
 }
 
 #[derive(Component)]

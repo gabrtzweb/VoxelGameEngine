@@ -159,7 +159,7 @@ impl MoonPhase {
     }
 }
 
-#[derive(Resource)]
+#[derive(Resource, Clone)]
 pub struct EnvironmentState {
     pub time_of_day: f32,
     pub day_length_seconds: f32,

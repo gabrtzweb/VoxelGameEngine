@@ -29,10 +29,12 @@ pub(super) fn handle_creator_name_typing(
         return;
     }
 
+    let mut cursor = name_input.cursor;
     for ev in key_evr.read() {
-        match crate::menu::text_input::apply_filtered_keyboard_input(
+        match crate::menu::text_input::apply_filtered_keyboard_input_with_cursor(
             ev,
             &mut appearance.name,
+            &mut cursor,
             20,
             false,
             false,
@@ -43,9 +45,13 @@ pub(super) fn handle_creator_name_typing(
                 name_input.focused = false;
                 name_input.just_unfocused = true;
             }
+            crate::menu::text_input::TextInputOutcome::CursorMoved => {
+                name_input.cursor = cursor;
+            }
             _ => {}
         }
     }
+    name_input.cursor = cursor;
 }
 
 pub(super) fn handle_center_turntable_drag(
@@ -281,6 +287,7 @@ pub(super) fn handle_race_selection_buttons(
         if !name_input.focused {
             commands.trigger(UiSound::Click);
             name_input.focused = true;
+            name_input.cursor = appearance.name.chars().count();
         }
         return;
     } else if name_input.focused {
