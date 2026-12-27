@@ -2465,8 +2465,8 @@ pub(super) fn spawn_journal_menu(
                                                             ..default()
                                                         },
                                                         Node {
-                                                            width: px(34.0),
-                                                            height: px(34.0),
+                                                            width: px(32.0),
+                                                            height: px(32.0),
                                                             flex_shrink: 0.0,
                                                             ..default()
                                                         },

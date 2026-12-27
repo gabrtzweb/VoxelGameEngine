@@ -333,20 +333,17 @@ pub(super) fn spawn_skills_menu(
                                         ZIndex(5),
                                     ))
                                     .with_children(|node| {
-                                        // Rotated diamond border card
+                                        // Square RPG node border card
                                         node.spawn((
                                             Pickable::IGNORE,
                                             SkillNodeDiamondFrame,
                                             Node {
                                                 position_type: PositionType::Absolute,
-                                                width: px(44.0),
-                                                height: px(44.0),
+                                                width: px(54.0),
+                                                height: px(54.0),
                                                 border: UiRect::all(px(2.0)),
                                                 ..default()
                                             },
-                                            UiTransform::from_rotation(Rot2::radians(
-                                                std::f32::consts::FRAC_PI_4,
-                                            )),
                                             BackgroundColor(init_bg),
                                             BorderColor::all(init_border),
                                             ZIndex(0),
@@ -363,8 +360,8 @@ pub(super) fn spawn_skills_menu(
                                                 ..default()
                                             },
                                             Node {
-                                                width: px(30.0),
-                                                height: px(30.0),
+                                                width: px(48.0),
+                                                height: px(48.0),
                                                 ..default()
                                             },
                                             ZIndex(2),
@@ -1108,8 +1105,8 @@ pub(super) fn spawn_skills_menu(
                         Pickable::IGNORE,
                         ImageNode::default(),
                         Node {
-                            width: px(32.0),
-                            height: px(32.0),
+                            width: px(48.0),
+                            height: px(48.0),
                             flex_shrink: 0.0,
                             ..default()
                         },
