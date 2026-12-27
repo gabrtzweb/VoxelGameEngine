@@ -1865,5 +1865,15 @@
   "tooltip.stat.durability": "Durabilidade",
   "hud.item_broke": "{item} quebrou!",
   "hud.level_up": "Subiu de Nível! Nível {level} (+1 Ponto de Habilidade)",
-  "hud.level_up_multi": "Subiu de Nível! Nível {level} (+{points} Pontos de Habilidade)"
+  "hud.level_up_multi": "Subiu de Nível! Nível {level} (+{points} Pontos de Habilidade)",
+  "skills.status.unlocked_max": "Nível Máximo (3/3)",
+  "skills.status.click_upgrade": "Clique para investir 1 Ponto",
+  "skills.status.requires_prev": "Desbloqueie a habilidade anterior primeiro",
+  "skills.status.no_points": "Sem Pontos de Habilidade disponíveis",
+  "skills.reset_btn": "Resetar Habilidades",
+  "skills.reset_toast": "Pontos de habilidade devolvidos!",
+  "skills.unavailable.crafting": "Indisponível — Chega na Phase 6 (Crafting)",
+  "skills.unavailable.archery": "Indisponível — Chega na Phase 7 (Arquearia e Magia)",
+  "skills.unavailable.caverns": "Indisponível — Chega na Phase 5 (Cavernas)",
+  "skills.unavailable.landmarks": "Indisponível — Chega na Phase 8 (Lore e Marcos)"
 }

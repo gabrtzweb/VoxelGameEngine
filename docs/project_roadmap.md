@@ -116,15 +116,20 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | :---: | :--- | :---: | :--- |
 | **01** | **[Inventory & Creative Catalog Visual Rework](#phase-1-inventory--creative-catalog-visual-rework-in-progress)** | **In Progress** | Dedicated Dark Fantasy visual pass on 9×4 storage, pocket crafting layout, equipment silhouettes, and creative catalog (`src/menu/inventory/`) |
 | **02** | **[Menu Tabs Visual Redesign & UX Polish](#phase-2-menu-tabs-visual-redesign--ux-polish-in-progress)** | **In Progress** | Centered top menu bar, horizontally collapsible Skills attributes sidebar, and upcoming visual polish across remaining menu tabs |
-| **03** | **[XP Progression & Functional Skill Trees](#phase-3-xp-progression--functional-skill-trees-in-progress)** | **In Progress** | Simple XP/leveling loop awarding `+1` Skill Point per level synced across HUD/Skills, followed by spendable perks across 60 skills |
+| **03** | **[XP Progression & Functional Skill Trees](#phase-3-xp-progression--functional-skill-trees-completed)** | **Completed** | XP/leveling awarding `+1` Skill Point per level, per-character persistence, **52** active 3-rank passive skills + Respec, and **8** future-system skills gated as unavailable |
 | **04** | **[Structure Worldgen, Biome Spawning & Fixed Adventure POIs](#phase-4-structure-worldgen-biome-spawning--fixed-adventure-pois-planned)** | **Planned** | Biome-driven scatter spawning for small/medium `.dprefab` structures plus explicit `prefab_id` anchors in `POI_ANCHORS` for handcrafted landmarks |
 | **05** | **[Massive Subterranean Caverns & Underground Biomes](#phase-5-massive-subterranean-caverns--underground-biomes-planned)** | **Planned** | Colossal 30–70 block tall subterranean hollows across `Y = -254..+16` (Ice Age / Alex's Caves / Hytale style) with themed underground biomes, cave entrances, aquifers, lighting, and geodes *(moved from v0.3 Phase 11)* |
 | **06** | **[Crafting, Workbenches & Placeable Containers](#phase-6-crafting-workbenches--placeable-containers-planned)** | **Planned** | Functional 3×3 Pocket Crafting, crafting stations (Workbench, Campfire Cooking, Kiln/Furnace, Anvil), and placeable Chests/Containers *(moved from v0.3 Phase 18)* |
 | **07** | **[Interactive Tools, Throwables, Archery & Magic Foundations](#phase-7-interactive-tools-throwables-archery--magic-foundations-planned)** | **Planned** | Bombs/explosives, painting/shaping tools, fishing rod & canteen refills, bow/arrow/quiver ammo, wand/staff/rune Mana spells, and coin economy |
-| **08** | **[Lore, Worldbuilding & Regional Identity](#phase-8-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization |
-| **09** | **[Quests, Objectives & Narrative Tracking](#phase-9-quests-objectives--narrative-tracking-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World |
+| **08** | **[Lore, Worldbuilding & Regional Identity](#phase-8-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization ([lore_design.md](lore_design.md)) |
+| **09** | **[Quests, Objectives & Narrative Tracking](#phase-9-quests-objectives--narrative-tracking-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World ([quests_design.md](quests_design.md)) |
 | **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-completed)** | **Completed** | Campaign save slots (`saves/<slot_id>/` with `meta.json`, `world_state.json`, binary `chunks.bin`), 3 rotating auto-saves + 9 manual saves, per-world inventory/vitals/time-flow, Main Menu `Continue`/`Load Save`, Pause `Save World`/`Load Save` *(moved from v0.3 Phase 20)* |
 | **11** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
+| **12** | **[Interactive World Blocks (Doors, Beds, Bedrolls & Campfire Rest)](#phase-12-interactive-world-blocks-doors-beds-bedrolls--campfire-rest-planned)** | **Planned** | Functional doors, beds, bedrolls, campfire rest to skip night & restore vitals, and personal respawn points |
+| **13** | **[Wildlife, Mobs & Enemy Mechanics Overhaul](#phase-13-wildlife-mobs--enemy-mechanics-overhaul-planned)** | **Planned** | Dynamic day/night wildlife routines, predator/prey behavior, campfire deterrence, redesigned enemy mechanics, and entity UI polish |
+| **14** | **[3D Held Items & Equipment Rendering](#phase-14-3d-held-items--equipment-rendering-planned)** | **Planned** | Dedicated 3D first/third-person held models for tools, weapons, swords, shields, bows, and magic implements |
+| **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-planned)** | **Planned** | Upgraded procedural/keyframed animations for walking, sprinting, swimming, mining, combat swings, eating, and idle stances |
+| **16** | **[Combat Polish, Rebalancing & Interactive Loot Drops](#phase-16-combat-polish-rebalancing--interactive-loot-drops-planned)** | **Planned** | Shield blocking, dodge roll with i-frames, floating damage/crit numbers, hit-stop, combat/mob rebalancing, and lootable pots/barrels/crates |
 
 ---
 
@@ -172,17 +177,23 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 3: XP Progression & Functional Skill Trees (In Progress)
+### Phase 3: XP Progression & Functional Skill Trees (Completed)
 
 - [x] **Core XP & Leveling Engine (`src/player/hud/mod.rs`, `src/menu/journal/mod.rs`, `src/entities/combat.rs`)**:
   - Extended `PlayerExperience` with `skill_points`, `total_xp`, linear leveling curve (`100 + (level - 1) * 50`), and `GrantXpEvent` observer honoring racial `xp_gain_multiplier`.
   - Wired XP gains for harvesting mature/wild crops, mining ores/crystals, killing mobs (hostile > neutral > passive), discovering new biomes, and first-time Journal discoveries, with throttled `XpOrb` audio, `LevelUp` audio/toast, and `+1` Skill Point per level.
   - Synced live Level, XP progress bar, and Skill Points across the Hotbar and Skills screen, resetting cleanly on world reload.
 - [x] **Per-Character Persistent Progression & Journal Sync (`src/player/appearance.rs`, `src/menu/journal/`)**:
-  - Persisted `PlayerExperience` (`level`, `xp`, `skill_points`, `total_xp`), Journal discoveries, and lifetime stats per character in `characters.json`, displaying live character levels on Main Menu roster cards and a `This World` / `Character Total` toggle in Journal Statistics.
+  - Persisted `PlayerExperience` (`level`, `xp`, `skill_points`, `total_xp`, `skill_ranks`), Journal discoveries, and lifetime stats per character in `characters.json`, displaying live character levels on Main Menu roster cards and a `This World` / `Character Total` toggle in Journal Statistics.
   - Fixed session teardown XP wipe that previously reset character level on world reload.
-- [ ] **Functional Skill Point Spending & 60 Active Perks**:
-  - Enable unlocking tiers/ranks across Combat, Gathering, Crafting, Exploration, and Racial trees and wire passive/active bonuses into gameplay systems.
+- [x] **Functional Skill Point Spending & 52 Active Passive Skills (`src/player/skills.rs`, `src/menu/skills/`)**:
+  - Added pre-aggregated `ActiveSkillBonuses` (zero per-frame recalculation), `skill_ranks` persisted per character in `characters.json`, prerequisite validation across `RACIAL_EDGES`/`STANDARD_EDGES`, live constellation node/edge lighting, dynamic tooltip status footer, effective stat display in the Attributes drawer, and a **Reset Skills (Respec)** button.
+  - Wired all **52 currently available 3-rank passive skills** into vitals, movement, jumping, fall/hazard/fire damage, climate resistance, cave vision, mining speed/reach, bonus gathering drops, durability wear savings, melee/crit/stealth/executioner combat, knockback resistance, food/drink buff duration & restore, XP gain, and map reveal radius (`pathfinder`).
+- [ ] **8 Gated Future-System Skills *(revisit as target phases land)***:
+  - `ore_sense` — **Phase 5** (Massive Subterranean Caverns)
+  - `neat_joinery`, `stonecutter`, `smelter`, `masterwork` — **Phase 6** (Crafting, Workbenches & Containers)
+  - `eagle_eye`, `ancestral_bow` — **Phase 7** (Interactive Tools, Archery & Magic)
+  - `cartographer` — **Phase 8** (Lore, Worldbuilding & Landmarks)
 
 ---
 
@@ -235,14 +246,18 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ### Phase 8: Lore, Worldbuilding & Regional Identity (Planned)
 
+> Skeleton document ready at [lore_design.md](lore_design.md).
+
 - [ ] **Official World Naming & Geography Lore**:
   - Replace generic placeholder names (Western/Central/Eastern Continents, Southern/Volcano Archipelagos, 12 Official Regions) with official lore names, history, and flavor descriptions across `assets/lang/en_us.json`, `assets/lang/pt_br.json`, World Map tooltips, Discovery Banners, and the Journal.
 - [ ] **Landmarks, Ruins & Cultural Identity**:
-  - Define named points of interest (POIs), ancient ruins, trade routes, faction territories, and regional storytelling hooks tied directly to the Adventure Mode continents and regions.
+  - Define named points of interest (POIs), ancient ruins, trade routes, faction territories, and regional storytelling hooks tied directly to the Adventure Mode continents and regions (and reactivate `cartographer` skill).
 
 ---
 
 ### Phase 9: Quests, Objectives & Narrative Tracking (Planned)
+
+> Skeleton document ready at [quests_design.md](quests_design.md).
 
 - [ ] **Quest State Machine & Tracking**:
   - Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World (building on Phase 3 XP/skill progression).
@@ -267,3 +282,44 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 - [ ] **Material Presets & Optional LabPBR Maps** *(moved from v0.3 Phase 20)*:
   - Add shader-level per-material roughness/metallic presets in `assets/shaders/voxel_opaque.wesl` (matte stone/wood/foliage vs. reflective ores/crystals/metals/ice).
   - Extend `src/meshing/textures.rs` with optional LabPBR-style `_n` (Normal Map) and `_s` (Specular/Roughness/Metallic) texture support strictly for high-impact blocks (bricks, carved stone, ores, metals, crystals), falling back cleanly when absent.
+
+---
+
+### Phase 12: Interactive World Blocks (Doors, Beds, Bedrolls & Campfire Rest) (Planned)
+
+- [ ] **Doors & Hinged/Interactive Furniture**:
+  - Add openable/closable wooden doors, trapdoors, gates, and interactive world props with proper collision toggling and material SFX.
+- [ ] **Beds, Bedrolls & Campfire Rest**:
+  - Interact with beds, bedrolls, or campfires to fade through the night until dawn, restore Health/Stamina/Comfort, and bind a personal respawn point.
+
+---
+
+### Phase 13: Wildlife, Mobs & Enemy Mechanics Overhaul (Planned)
+
+- [ ] **Dynamic Wildlife Routines & Ecosystems**:
+  - Add day/night animal schedules, predator/prey interactions (e.g., wolves hunting passive wildlife), and campfire/torch deterrence against nocturnal hostiles.
+- [ ] **Enemy Mechanics & Entity UI Redesign**:
+  - Rework hostile AI patterns (Orcs, Goblins, Trolls) with clearer telegraphed attacks, faction behaviors, and upgraded entity/target HUD widgets.
+
+---
+
+### Phase 14: 3D Held Items & Equipment Rendering (Planned)
+
+- [ ] **Dedicated 3D Tool, Weapon & Shield Meshes**:
+  - Replace flat extruded held sprites where appropriate with bespoke 3D models for pickaxes, axes, swords, shields, hammers, bows, wands, and staffs across first-person and third-person views.
+
+---
+
+### Phase 15: Character Animations & Locomotion Overhaul (Planned)
+
+- [ ] **Upgraded Locomotion & Action Animations**:
+  - Refine character rig animations across idle, walk, sprint, jump, fall, crouch, crawl, swim, block, dodge, mining swings, melee combos, and eating/drinking poses.
+
+---
+
+### Phase 16: Combat Polish, Rebalancing & Interactive Loot Drops (Planned)
+
+- [ ] **Active Defense & Combat Feel**:
+  - Add RMB shield/weapon blocking (full `iron_guard` synergy), dodge roll with i-frames (`second_wind` synergy), floating damage/critical numbers, subtle hit-stop, and camera impact impulses.
+- [ ] **Balance Pass & Lootable Containers**:
+  - Rebalance weapon tiers, mob HP/damage, XP curves, and drop tables; make breaking decorative pots, barrels, and crates in `.dprefab` structures yield coins, seeds, food, and gems.

@@ -10,6 +10,7 @@ pub mod inventory;
 pub mod model;
 pub mod movement;
 pub mod race;
+pub mod skills;
 pub mod spectator;
 pub mod state;
 pub mod water;
@@ -38,6 +39,7 @@ pub use race::{
     CharacterRace, CharacterReady, CharacterSubrace, RaceAttributes, RaceProportions, SelectedRace,
     SelectedSubrace,
 };
+pub use skills::{ActiveSkillBonuses, MAX_SKILL_RANK, SkillAvailability, skill_availability};
 pub use state::PlayerEnvironmentStatus;
 
 pub const PLAYER_WIDTH: f32 = 0.6;

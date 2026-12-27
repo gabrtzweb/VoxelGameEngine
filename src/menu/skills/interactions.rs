@@ -127,27 +127,99 @@ pub(super) fn handle_skills_canvas_navigation(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn handle_skill_node_selection_and_detail(
+    mut commands: Commands,
+    mouse: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,
     ui_scale: Option<Res<UiScale>>,
     selected_subrace: Option<Res<SelectedSubrace>>,
-    loc: Option<Res<Localization>>,
-    asset_server: Option<Res<AssetServer>>,
+    (loc, asset_server, mut xp_state, mut toast_state): (
+        Option<Res<Localization>>,
+        Option<Res<AssetServer>>,
+        Option<ResMut<crate::player::PlayerExperience>>,
+        Option<ResMut<crate::player::hud::GameModeToastState>>,
+    ),
     sidebar_state: Res<SkillsSidebarState>,
     mut canvas_state: ResMut<SkillsCanvasState>,
-    nodes_q: Query<(&Hovered, &SkillNodeButton, &Children), With<Button>>,
-    mut frames_q: Query<(&mut BackgroundColor, &mut BorderColor), With<SkillNodeDiamondFrame>>,
+    (nodes_q, mut reset_btn_q): (
+        Query<(&Hovered, &SkillNodeButton, &Children), With<Button>>,
+        Query<
+            (&Hovered, &mut BackgroundColor, &mut BorderColor),
+            (
+                With<Button>,
+                With<SkillsResetButton>,
+                Without<SkillNodeDiamondFrame>,
+                Without<SkillTooltipBox>,
+                Without<SkillEdgeLine>,
+            ),
+        >,
+    ),
+    (mut frames_q, mut node_icons_q, mut rank_texts_q, mut edges_q): (
+        Query<
+            (&mut BackgroundColor, &mut BorderColor),
+            (
+                With<SkillNodeDiamondFrame>,
+                Without<SkillTooltipBox>,
+                Without<SkillsResetButton>,
+                Without<SkillEdgeLine>,
+            ),
+        >,
+        Query<
+            &mut ImageNode,
+            (
+                With<SkillNodeIcon>,
+                Without<SkillTooltipIcon>,
+                Without<SkillTooltipFootIcon>,
+            ),
+        >,
+        Query<
+            (&SkillNodeRankText, &mut Text, &mut TextColor),
+            (
+                Without<SkillTooltipTitle>,
+                Without<SkillTooltipMeta>,
+                Without<SkillTooltipDesc>,
+                Without<SkillTooltipFootText>,
+            ),
+        >,
+        Query<
+            (&SkillEdgeLine, &mut BackgroundColor),
+            (Without<SkillNodeDiamondFrame>, Without<SkillsResetButton>),
+        >,
+    ),
     mut tip_box_q: Query<
         (&mut Node, &mut Visibility, &mut BorderColor, &ComputedNode),
-        (With<SkillTooltipBox>, Without<SkillNodeDiamondFrame>),
+        (
+            With<SkillTooltipBox>,
+            Without<SkillNodeDiamondFrame>,
+            Without<SkillsResetButton>,
+        ),
     >,
-    mut tip_icon_q: Query<&mut ImageNode, With<SkillTooltipIcon>>,
-    (mut tip_title_q, mut tip_meta_q, mut tip_desc_q): (
+    (mut tip_icon_q, mut tip_foot_icon_q): (
+        Query<
+            &mut ImageNode,
+            (
+                With<SkillTooltipIcon>,
+                Without<SkillNodeIcon>,
+                Without<SkillTooltipFootIcon>,
+            ),
+        >,
+        Query<
+            &mut ImageNode,
+            (
+                With<SkillTooltipFootIcon>,
+                Without<SkillNodeIcon>,
+                Without<SkillTooltipIcon>,
+            ),
+        >,
+    ),
+    (mut tip_title_q, mut tip_meta_q, mut tip_desc_q, mut tip_foot_text_q): (
         Query<
             &mut Text,
             (
                 With<SkillTooltipTitle>,
                 Without<SkillTooltipMeta>,
                 Without<SkillTooltipDesc>,
+                Without<SkillTooltipFootText>,
+                Without<SkillNodeRankText>,
             ),
         >,
         Query<
@@ -156,6 +228,8 @@ pub(super) fn handle_skill_node_selection_and_detail(
                 With<SkillTooltipMeta>,
                 Without<SkillTooltipTitle>,
                 Without<SkillTooltipDesc>,
+                Without<SkillTooltipFootText>,
+                Without<SkillNodeRankText>,
             ),
         >,
         Query<
@@ -164,6 +238,18 @@ pub(super) fn handle_skill_node_selection_and_detail(
                 With<SkillTooltipDesc>,
                 Without<SkillTooltipTitle>,
                 Without<SkillTooltipMeta>,
+                Without<SkillTooltipFootText>,
+                Without<SkillNodeRankText>,
+            ),
+        >,
+        Query<
+            (&mut Text, &mut TextColor),
+            (
+                With<SkillTooltipFootText>,
+                Without<SkillTooltipTitle>,
+                Without<SkillTooltipMeta>,
+                Without<SkillTooltipDesc>,
+                Without<SkillNodeRankText>,
             ),
         >,
     ),
@@ -184,25 +270,129 @@ pub(super) fn handle_skill_node_selection_and_detail(
         false
     };
 
+    let clicked = mouse.just_pressed(MouseButton::Left);
     let allow_hover = !sidebar_blocking && !canvas_state.dragging;
+    let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
+
+    // Handle Reset Skills button hover + click
+    for (hovered, mut bg, mut border) in &mut reset_btn_q {
+        let hov = allow_hover && hovered.get();
+        let next_bg = if hov {
+            palette::BTN_HOVER_BG
+        } else {
+            Color::srgba(0.07, 0.06, 0.09, 0.90)
+        };
+        let next_border = BorderColor::all(if hov {
+            palette::CRIMSON_BORDER
+        } else {
+            palette::PANEL_BORDER_SUBTLE
+        });
+        if bg.0 != next_bg {
+            bg.0 = next_bg;
+        }
+        if *border != next_border {
+            *border = next_border;
+        }
+        if clicked
+            && hov
+            && let Some(ref mut xp) = xp_state
+            && xp.reset_all_skills() > 0
+        {
+            commands.trigger(crate::audio::UiSound::Click);
+            canvas_state.last_displayed_skill = None;
+            if let Some(ref mut ts) = toast_state {
+                let msg = loc
+                    .as_deref()
+                    .map_or("Skill points refunded!", |l| l.t("skills.reset_toast"));
+                ts.show_message(msg);
+            }
+        }
+    }
+
     let mut new_hovered = None;
+    let mut clicked_skill: Option<(SkillTreeTab, usize)> = None;
 
     for (hovered, node, children) in &nodes_q {
         let is_hov = allow_hover && hovered.get();
         if is_hov {
             new_hovered = Some((node.branch, node.index));
+            if clicked {
+                clicked_skill = Some((node.branch, node.index));
+            }
         }
+
+        let skills = node.branch.skills_for(subrace);
+        let skill = skills[node.index.min(5)];
+        let is_coming_soon = matches!(
+            crate::player::skill_availability(skill.id),
+            crate::player::SkillAvailability::ComingSoon { .. }
+        );
+        let (rank, can_buy) = if let Some(ref xp) = xp_state {
+            let r = xp.skill_rank(skill.id);
+            let prereq = is_skill_prerequisite_met(node.branch, node.index, subrace, xp);
+            (
+                r,
+                !is_coming_soon
+                    && r < crate::player::MAX_SKILL_RANK
+                    && xp.skill_points > 0
+                    && prereq,
+            )
+        } else {
+            (0, false)
+        };
         let branch_col = node.branch.branch_color();
 
-        let (bg_col, border_col) = if is_hov {
+        let (bg_col, border_col, icon_col) = if is_coming_soon {
             (
-                Color::srgba(0.14, 0.11, 0.17, 0.98),
-                palette::SILVER_BORDER_BRIGHT,
+                Color::srgba(0.035, 0.032, 0.042, 0.85),
+                if is_hov {
+                    Color::srgba(0.42, 0.42, 0.48, 0.55)
+                } else {
+                    Color::srgba(0.28, 0.28, 0.34, 0.35)
+                },
+                Color::srgba(0.38, 0.38, 0.42, 0.38),
+            )
+        } else if rank > 0 {
+            (
+                if is_hov {
+                    branch_col.with_alpha(0.32)
+                } else {
+                    branch_col.with_alpha(0.18)
+                },
+                if is_hov {
+                    palette::SILVER_BORDER_BRIGHT
+                } else {
+                    branch_col.with_alpha(0.95)
+                },
+                Color::WHITE,
+            )
+        } else if can_buy {
+            (
+                if is_hov {
+                    Color::srgba(0.15, 0.12, 0.19, 0.98)
+                } else {
+                    Color::srgba(0.085, 0.075, 0.105, 0.98)
+                },
+                if is_hov {
+                    palette::SILVER_BORDER_BRIGHT
+                } else {
+                    branch_col.with_alpha(0.80)
+                },
+                Color::WHITE,
             )
         } else {
             (
-                Color::srgba(0.065, 0.058, 0.082, 0.98),
-                branch_col.with_alpha(0.55),
+                if is_hov {
+                    Color::srgba(0.11, 0.095, 0.135, 0.98)
+                } else {
+                    Color::srgba(0.058, 0.052, 0.072, 0.96)
+                },
+                if is_hov {
+                    palette::PANEL_BORDER
+                } else {
+                    branch_col.with_alpha(0.28)
+                },
+                Color::srgba(0.76, 0.78, 0.84, 0.72),
             )
         };
 
@@ -215,6 +405,75 @@ pub(super) fn handle_skill_node_selection_and_detail(
                 if *border != next_border {
                     *border = next_border;
                 }
+            }
+            if let Ok(mut img) = node_icons_q.get_mut(child)
+                && img.color != icon_col
+            {
+                img.color = icon_col;
+            }
+        }
+    }
+
+    // Attempt unlocking clicked skill if Available & prerequisites met
+    if let Some((branch, idx)) = clicked_skill
+        && let Some(ref mut xp) = xp_state
+    {
+        let skill = branch.skills_for(subrace)[idx.min(5)];
+        if matches!(
+            crate::player::skill_availability(skill.id),
+            crate::player::SkillAvailability::Available
+        ) && is_skill_prerequisite_met(branch, idx, subrace, xp)
+            && xp.try_unlock_skill(skill.id)
+        {
+            commands.trigger(crate::audio::UiSound::Click);
+            canvas_state.last_displayed_skill = None;
+        }
+    }
+
+    // Update rank pills and constellation edge lighting when xp state is present
+    if let Some(ref xp) = xp_state {
+        for (tag, mut text, mut color) in &mut rank_texts_q {
+            let skill = tag.branch.skills_for(subrace)[tag.index.min(5)];
+            let (next_txt, next_col) = if matches!(
+                crate::player::skill_availability(skill.id),
+                crate::player::SkillAvailability::ComingSoon { .. }
+            ) {
+                ("—".to_string(), Color::srgba(0.45, 0.46, 0.50, 0.65))
+            } else {
+                let r = xp.skill_rank(skill.id);
+                let col = if r >= crate::player::MAX_SKILL_RANK {
+                    tag.branch.branch_color()
+                } else if r > 0 {
+                    palette::TEXT_SILVER_BRIGHT
+                } else {
+                    palette::TEXT_MUTED
+                };
+                (format!("{r}/{}", crate::player::MAX_SKILL_RANK), col)
+            };
+            if text.0 != next_txt {
+                text.0 = next_txt;
+            }
+            if color.0 != next_col {
+                color.0 = next_col;
+            }
+        }
+
+        for (edge, mut bg) in &mut edges_q {
+            let skills = edge.branch.skills_for(subrace);
+            let to_rank = xp.skill_rank(skills[edge.to.min(5)].id);
+            let from_lit = edge
+                .from
+                .is_none_or(|fi| xp.skill_rank(skills[fi.min(5)].id) > 0);
+            let branch_col = edge.branch.branch_color();
+            let next_col = if to_rank > 0 && from_lit {
+                branch_col.with_alpha(0.90)
+            } else if from_lit {
+                branch_col.with_alpha(0.48)
+            } else {
+                branch_col.with_alpha(0.18)
+            };
+            if bg.0 != next_col {
+                bg.0 = next_col;
             }
         }
     }
@@ -235,9 +494,10 @@ pub(super) fn handle_skill_node_selection_and_detail(
     if canvas_state.last_displayed_skill != Some((branch, idx)) {
         canvas_state.last_displayed_skill = Some((branch, idx));
 
-        let subrace = selected_subrace.map_or(CharacterSubrace::default(), |s| s.0);
         let skills = branch.skills_for(subrace);
         let skill = skills[idx.min(5)];
+        let availability = crate::player::skill_availability(skill.id);
+        let rank = xp_state.as_deref().map_or(0, |x| x.skill_rank(skill.id));
 
         let branch_lbl = loc
             .as_ref()
@@ -245,15 +505,78 @@ pub(super) fn handle_skill_node_selection_and_detail(
         let tier_lbl = loc.as_ref().map_or("Tier", |l| l.t("skills.tier"));
         let title = loc.as_ref().map_or(skill.id, |l| l.t(skill.name_key));
         let desc = loc.as_ref().map_or("", |l| l.t(skill.desc_key));
-        let meta = format!(
-            "{}  ·  {} {}  ·  0/3",
-            branch_lbl.to_uppercase(),
-            tier_lbl,
-            skill.tier
-        );
+        let meta = match availability {
+            crate::player::SkillAvailability::ComingSoon { .. } => {
+                format!(
+                    "{}  ·  {} {}",
+                    branch_lbl.to_uppercase(),
+                    tier_lbl,
+                    skill.tier
+                )
+            }
+            crate::player::SkillAvailability::Available => format!(
+                "{}  ·  {} {}  ·  {}/{}",
+                branch_lbl.to_uppercase(),
+                tier_lbl,
+                skill.tier,
+                rank,
+                crate::player::MAX_SKILL_RANK
+            ),
+        };
         let branch_col = branch.branch_color();
 
-        let next_border = BorderColor::all(branch_col.with_alpha(0.85));
+        let (foot_icon, foot_text, foot_col) = match availability {
+            crate::player::SkillAvailability::ComingSoon { loc_key, fallback } => {
+                let msg = loc.as_ref().map_or(fallback, |l| l.t(loc_key)).to_string();
+                (UiIcon::Lock, msg, Color::srgba(0.60, 0.56, 0.52, 0.90))
+            }
+            crate::player::SkillAvailability::Available => {
+                if rank >= crate::player::MAX_SKILL_RANK {
+                    let msg = loc
+                        .as_ref()
+                        .map_or("Max Rank (3/3)", |l| l.t("skills.status.unlocked_max"))
+                        .to_string();
+                    (UiIcon::Check, msg, branch_col)
+                } else if let Some(ref xp) = xp_state {
+                    if !is_skill_prerequisite_met(branch, idx, subrace, xp) {
+                        let msg = loc
+                            .as_ref()
+                            .map_or("Unlock connected previous skill first", |l| {
+                                l.t("skills.status.requires_prev")
+                            })
+                            .to_string();
+                        (UiIcon::Lock, msg, palette::TEXT_MUTED)
+                    } else if xp.skill_points > 0 {
+                        let msg = loc
+                            .as_ref()
+                            .map_or("Click to invest 1 Skill Point", |l| {
+                                l.t("skills.status.click_upgrade")
+                            })
+                            .to_string();
+                        (UiIcon::Plus, msg, palette::TEXT_SILVER_BRIGHT)
+                    } else {
+                        let msg = loc
+                            .as_ref()
+                            .map_or("No Skill Points available", |l| {
+                                l.t("skills.status.no_points")
+                            })
+                            .to_string();
+                        (UiIcon::Lock, msg, palette::TEXT_MUTED)
+                    }
+                } else {
+                    (
+                        UiIcon::Lock,
+                        "Cost: 1 Skill Point".to_string(),
+                        palette::TEXT_MUTED,
+                    )
+                }
+            }
+        };
+
+        let next_border = BorderColor::all(match availability {
+            crate::player::SkillAvailability::ComingSoon { .. } => palette::PANEL_BORDER_SUBTLE,
+            crate::player::SkillAvailability::Available => branch_col.with_alpha(0.85),
+        });
         if *box_border != next_border {
             *box_border = next_border;
         }
@@ -262,6 +585,15 @@ pub(super) fn handle_skill_node_selection_and_detail(
             for mut img in &mut tip_icon_q {
                 if img.image != icon_h {
                     img.image = icon_h.clone();
+                }
+            }
+            let foot_h = foot_icon.load(asv);
+            for mut img in &mut tip_foot_icon_q {
+                if img.image != foot_h {
+                    img.image = foot_h.clone();
+                }
+                if img.color != foot_col {
+                    img.color = foot_col;
                 }
             }
         }
@@ -281,6 +613,14 @@ pub(super) fn handle_skill_node_selection_and_detail(
         for mut t in &mut tip_desc_q {
             if t.0 != desc {
                 t.0 = desc.to_string();
+            }
+        }
+        for (mut t, mut col) in &mut tip_foot_text_q {
+            if t.0 != foot_text {
+                t.0 = foot_text.clone();
+            }
+            if col.0 != foot_col {
+                col.0 = foot_col;
             }
         }
     }

@@ -102,10 +102,11 @@ pub fn update_atmosphere(
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
     weather: Option<Res<super::weather::WeatherManager>>,
     lightning: Option<Res<super::weather::LightningState>>,
-    (local_config, sky_palette, world_session): (
+    (local_config, sky_palette, world_session, player_xp): (
         Option<Res<crate::core::LocalConfig>>,
         Option<Res<super::sky::SkyPaletteState>>,
         Option<Res<crate::world::WorldSession>>,
+        Option<Res<crate::player::PlayerExperience>>,
     ),
     mut biome_fog: Local<BiomeFogBlend>,
 ) {
@@ -319,6 +320,9 @@ pub fn update_atmosphere(
             selected_subrace
                 .as_ref()
                 .map_or(0.0, |s| s.0.attributes().cave_vision_bonus)
+                + player_xp
+                    .as_deref()
+                    .map_or(0.0, |x| x.bonuses.cave_vision_bonus)
         } else {
             0.0
         };

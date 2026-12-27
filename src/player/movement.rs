@@ -143,12 +143,13 @@ pub fn creative_movement(
     mouse_scroll: Res<AccumulatedMouseScroll>,
     time: Res<Time>,
     game_mode: Res<GameMode>,
-    (selected_race, selected_subrace, fast_flight, free_cam, food_buffs): (
+    (selected_race, selected_subrace, fast_flight, free_cam, food_buffs, player_xp): (
         Option<Res<SelectedRace>>,
         Option<Res<SelectedSubrace>>,
         Option<Res<super::FastFlightState>>,
         Option<Res<super::FreeCamState>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+        Option<Res<super::PlayerExperience>>,
     ),
     inspector_interaction: Res<InspectorInteraction>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
@@ -308,15 +309,25 @@ pub fn creative_movement(
                 let can_jump = *game_mode != GameMode::Survival
                     || vitals.as_ref().is_none_or(|v| v.stamina >= 5.0);
                 if can_jump {
-                    let jump_vel = selected_subrace
-                        .as_ref()
-                        .map_or(JUMP_SPEED, |s| s.0.attributes().jump_speed(GRAVITY));
+                    let skill_jump_bonus = player_xp
+                        .as_deref()
+                        .map_or(0.0, |x| x.bonuses.jump_height_bonus);
+                    let jump_vel = selected_subrace.as_ref().map_or(
+                        (2.0 * GRAVITY * (1.25 + skill_jump_bonus + 0.08)).sqrt(),
+                        |s| {
+                            let base_h = s.0.attributes().jump_height_blocks + skill_jump_bonus;
+                            (2.0 * GRAVITY * (base_h + 0.08)).sqrt()
+                        },
+                    );
                     motion.velocity.y = jump_vel;
                     motion.grounded = false;
                     if *game_mode == GameMode::Survival
                         && let Some(ref mut v) = vitals
                     {
-                        v.stamina = (v.stamina - 12.0).max(0.0);
+                        let drain_mult = player_xp
+                            .as_deref()
+                            .map_or(1.0, |x| x.bonuses.stamina_drain_mult);
+                        v.stamina = (v.stamina - 12.0 * drain_mult).max(0.0);
                         v.stamina_regen_delay = 0.65;
                         if v.stamina <= 0.0 {
                             v.stamina_exhausted = true;
@@ -416,11 +427,24 @@ pub fn creative_movement(
     };
 
     let stance_h = motion.stance_height_for_scale(race_height_scale);
+    let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
     let (base_move_mult, swim_speed_multiplier) =
         selected_subrace.as_ref().map_or((1.0, 1.0), |s| {
             let a = s.0.attributes();
-            (a.move_speed_multiplier, a.swim_speed_multiplier)
+            (
+                a.move_speed_multiplier * sb.move_speed_mult,
+                a.swim_speed_multiplier * sb.swim_speed_mult,
+            )
         });
+    let temp = vitals.as_ref().map_or(50.0, |v| v.temperature);
+    let climate_speed_mult = if temp < 36.0 {
+        sb.cold_biome_speed_mult
+    } else if temp > 64.0 {
+        sb.arid_biome_speed_mult
+    } else {
+        1.0
+    };
+    let sprint_skill_mult = if is_fast { sb.forest_sprint_mult } else { 1.0 };
     let food_move_mult = food_buffs
         .as_ref()
         .map_or(1.0, |b| b.move_speed_multiplier());
@@ -429,7 +453,8 @@ pub fn creative_movement(
     } else {
         1.0
     };
-    let move_speed_multiplier = base_move_mult * food_move_mult * thirst_slow;
+    let move_speed_multiplier =
+        base_move_mult * climate_speed_mult * sprint_skill_mult * food_move_mult * thirst_slow;
     if motion.flying {
         let boost_mult = if (*game_mode == GameMode::Creative || *game_mode == GameMode::Spectator)
             && fast_flight.as_ref().is_some_and(|f| f.0)

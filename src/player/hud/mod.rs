@@ -42,6 +42,8 @@ pub struct PlayerExperience {
     pub xp_to_next: u32,
     pub skill_points: u32,
     pub total_xp: u64,
+    pub skill_ranks: std::collections::BTreeMap<String, u8>,
+    pub bonuses: crate::player::skills::ActiveSkillBonuses,
 }
 
 impl Default for PlayerExperience {
@@ -52,6 +54,8 @@ impl Default for PlayerExperience {
             xp_to_next: Self::xp_required_for_level(1),
             skill_points: 0,
             total_xp: 0,
+            skill_ranks: std::collections::BTreeMap::new(),
+            bonuses: crate::player::skills::ActiveSkillBonuses::default(),
         }
     }
 }
@@ -86,12 +90,63 @@ impl PlayerExperience {
         (self.xp as f32 / self.xp_to_next.max(1) as f32).clamp(0.0, 1.0)
     }
 
+    pub fn skill_rank(&self, id: &str) -> u8 {
+        self.skill_ranks
+            .get(id)
+            .copied()
+            .unwrap_or(0)
+            .min(crate::player::skills::MAX_SKILL_RANK)
+    }
+
+    pub fn total_spent_skill_points(&self) -> u32 {
+        self.skill_ranks
+            .values()
+            .map(|&r| r.min(crate::player::skills::MAX_SKILL_RANK) as u32)
+            .sum()
+    }
+
+    pub fn recompute_bonuses(&mut self) {
+        self.bonuses = crate::player::skills::compute_skill_bonuses(&self.skill_ranks);
+    }
+
+    pub fn try_unlock_skill(&mut self, id: &str) -> bool {
+        if self.skill_points == 0
+            || !matches!(
+                crate::player::skills::skill_availability(id),
+                crate::player::skills::SkillAvailability::Available
+            )
+        {
+            return false;
+        }
+        let cur = self.skill_rank(id);
+        if cur >= crate::player::skills::MAX_SKILL_RANK {
+            return false;
+        }
+        self.skill_ranks.insert(id.to_string(), cur + 1);
+        self.skill_points -= 1;
+        self.recompute_bonuses();
+        true
+    }
+
+    pub fn reset_all_skills(&mut self) -> u32 {
+        let refunded = self.total_spent_skill_points();
+        if refunded == 0 {
+            return 0;
+        }
+        self.skill_ranks.clear();
+        self.skill_points = self.skill_points.saturating_add(refunded);
+        self.recompute_bonuses();
+        refunded
+    }
+
     pub fn load_from_saved(&mut self, data: &crate::player::CharacterProgressionData) {
         self.level = data.level.max(1);
         self.xp_to_next = Self::xp_required_for_level(self.level);
         self.xp = data.xp.min(self.xp_to_next.saturating_sub(1));
         self.skill_points = data.skill_points;
         self.total_xp = data.total_xp;
+        self.skill_ranks = data.skill_ranks.clone();
+        self.recompute_bonuses();
     }
 
     pub fn write_to_saved(&self, data: &mut crate::player::CharacterProgressionData) {
@@ -99,6 +154,7 @@ impl PlayerExperience {
         data.xp = self.xp;
         data.skill_points = self.skill_points;
         data.total_xp = self.total_xp;
+        data.skill_ranks = self.skill_ranks.clone();
     }
 }
 
@@ -366,11 +422,17 @@ impl Plugin for SurvivalHudPlugin {
                     update_portrait_overlay_particles
                         .after(crate::environment::screen_visuals::ScreenVisualsSet),
                     sync_vitals_with_subrace_and_movement,
-                    update_player_temperature,
+                    update_player_temperature.run_if(
+                        |s: Option<Res<crate::world::WorldSession>>| s.is_some_and(|s| s.is_active),
+                    ),
                     sync_survival_hud_scale,
                     update_survival_hud_ui,
-                    sync_survival_buffs_hud,
-                    update_mining_progress_bar,
+                    sync_survival_buffs_hud.run_if(|s: Option<Res<crate::world::WorldSession>>| {
+                        s.is_some_and(|s| s.is_active)
+                    }),
+                    update_mining_progress_bar.run_if(
+                        |s: Option<Res<crate::world::WorldSession>>| s.is_some_and(|s| s.is_active),
+                    ),
                     update_game_mode_toast,
                 ),
             );
@@ -517,7 +579,8 @@ fn on_grant_xp(
         return;
     }
 
-    let mult = selected_subrace.map_or(1.0, |s| s.0.attributes().xp_gain_multiplier);
+    let mult = selected_subrace.map_or(1.0, |s| s.0.attributes().xp_gain_multiplier)
+        * xp.bonuses.xp_gain_mult;
     let levels_gained = xp.grant_xp(trigger.event().amount, mult);
 
     if levels_gained > 0 {

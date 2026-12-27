@@ -704,8 +704,86 @@ pub(super) struct SkillNodeButton {
     pub(super) index: usize,
 }
 
+/// Returns whether the prerequisite chain leading into `(tab, idx)` is satisfied.
+/// Horizontal sibling links `(0 -> 1)` and `(2 -> 3)` are ignored for parent gating,
+/// and `ComingSoon` parents are transparently traversed so available downstream skills never softlock.
+pub(super) fn is_skill_prerequisite_met(
+    tab: SkillTreeTab,
+    idx: usize,
+    subrace: CharacterSubrace,
+    xp: &crate::player::PlayerExperience,
+) -> bool {
+    let skills = tab.skills_for(subrace);
+    let edges = if tab == SkillTreeTab::Racial {
+        RACIAL_EDGES
+    } else {
+        STANDARD_EDGES
+    };
+    is_prereq_rec(idx, edges, &skills, xp, 0)
+}
+
+fn is_prereq_rec(
+    idx: usize,
+    edges: &[(Option<usize>, usize)],
+    skills: &[SkillDef; 6],
+    xp: &crate::player::PlayerExperience,
+    depth: u8,
+) -> bool {
+    if depth > 8 {
+        return true;
+    }
+    let mut has_parent_edge = false;
+    for &(from_opt, to_idx) in edges {
+        if to_idx != idx {
+            continue;
+        }
+        // Skip horizontal sibling connectors on standard branches so both Tier I nodes start unlocked
+        if matches!((from_opt, to_idx), (Some(0), 1) | (Some(2), 3))
+            && edges.len() == STANDARD_EDGES.len()
+        {
+            continue;
+        }
+        has_parent_edge = true;
+        match from_opt {
+            None => return true,
+            Some(parent_idx) => {
+                let parent_id = skills[parent_idx.min(5)].id;
+                match crate::player::skill_availability(parent_id) {
+                    crate::player::SkillAvailability::Available => {
+                        if xp.skill_rank(parent_id) >= 1 {
+                            return true;
+                        }
+                    }
+                    crate::player::SkillAvailability::ComingSoon { .. } => {
+                        if is_prereq_rec(parent_idx, edges, skills, xp, depth + 1) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    !has_parent_edge
+}
+
 #[derive(Component)]
 pub(super) struct SkillNodeDiamondFrame;
+
+#[derive(Component)]
+pub(super) struct SkillNodeIcon;
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct SkillNodeRankText {
+    pub(super) branch: SkillTreeTab,
+    pub(super) index: usize,
+}
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct SkillEdgeLine {
+    pub(super) branch: SkillTreeTab,
+    pub(super) from: Option<usize>,
+    pub(super) to: usize,
+}
 
 #[derive(Component)]
 pub(super) struct SkillTooltipBox;
@@ -721,6 +799,15 @@ pub(super) struct SkillTooltipMeta;
 
 #[derive(Component)]
 pub(super) struct SkillTooltipDesc;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipFootIcon;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipFootText;
+
+#[derive(Component)]
+pub(super) struct SkillsResetButton;
 
 pub struct SkillsMenuPlugin;
 

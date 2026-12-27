@@ -51,6 +51,7 @@ fn update_current_target(
     diorama: Option<Res<crate::menu::diorama::MenuDioramaState>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
+    player_xp: Option<Res<crate::player::PlayerExperience>>,
     hotbar: Option<Res<crate::player::hotbar::Hotbar>>,
     mut current_target: ResMut<CurrentTarget>,
 ) {
@@ -106,7 +107,10 @@ fn update_current_target(
     let max_reach = MAX_TARGET_DISTANCE
         + selected_subrace
             .as_ref()
-            .map_or(0.0, |s| s.0.attributes().reach_bonus_blocks * VOXEL_SIZE);
+            .map_or(0.0, |s| s.0.attributes().reach_bonus_blocks * VOXEL_SIZE)
+        + player_xp
+            .as_deref()
+            .map_or(0.0, |x| x.bonuses.reach_bonus_blocks * VOXEL_SIZE);
 
     current_target.hit = raycast_world(&world, ray_origin, ray_direction, max_reach, ignore_fluids)
         .map(|hit| {

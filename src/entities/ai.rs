@@ -217,8 +217,9 @@ pub fn update_mob_ai(
     game_mode: Res<GameMode>,
     generator: Option<Res<crate::generation::TerrainGenerator>>,
     debug: Res<MobDebugSettings>,
-    (selected_subrace, mut player_inv, mut toast_state, loc): (
+    (selected_subrace, player_xp, mut player_inv, mut toast_state, loc): (
         Option<Res<SelectedSubrace>>,
+        Option<Res<crate::player::PlayerExperience>>,
         Option<ResMut<crate::player::PlayerInventory>>,
         Option<ResMut<crate::player::GameModeToastState>>,
         Option<Res<crate::core::Localization>>,
@@ -255,10 +256,11 @@ pub fn update_mob_ai(
         .as_ref()
         .map_or(CharacterSubrace::default(), |s| s.0);
     let attrs = subrace.attributes();
+    let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
     let mut player_entry = player_q.iter_mut().next();
     let player_info = player_entry.as_ref().map(|(tf, motion)| {
         let speed_xz = Vec2::new(motion.velocity.x, motion.velocity.z).length();
-        let race_noise = attrs.footstep_noise_multiplier;
+        let race_noise = attrs.footstep_noise_multiplier * sb.footstep_noise_mult;
         let stance_mult = match motion.stance {
             PlayerStance::Standing => {
                 if speed_xz > 6.2 {
@@ -339,8 +341,8 @@ pub fn update_mob_ai(
             let in_fov = forward.dot(dir_xz) > -0.15 || dist_to_player < 4.0;
             let sight_mult = match stance {
                 PlayerStance::Standing => 1.0,
-                PlayerStance::Crouching => 0.72,
-                PlayerStance::Crawling => 0.50,
+                PlayerStance::Crouching => 0.72 * sb.crouch_detection_mult,
+                PlayerStance::Crawling => 0.50 * sb.crouch_detection_mult,
             };
 
             if dist_to_player <= spec.sight_range * sight_mult
@@ -577,12 +579,25 @@ pub fn update_mob_ai(
                         let armor_def = player_inv
                             .as_deref()
                             .map_or(0.0, |inv| inv.total_armor_defense());
-                        let defense = attrs.defense as f32 + armor_def;
-                        let mitigated =
-                            (spec.attack_damage * (100.0 / (100.0 + defense * 6.0))).max(1.0);
+                        let heavy_bonus = if player_inv
+                            .as_deref()
+                            .is_some_and(|inv| inv.chestplate_slot.is_some())
+                        {
+                            sb.heavy_armor_defense_flat
+                        } else {
+                            0.0
+                        };
+                        let defense =
+                            attrs.defense as f32 + armor_def + sb.defense_flat + heavy_bonus;
+                        let mitigated = ((spec.attack_damage * (100.0 / (100.0 + defense * 6.0)))
+                            * (1.0 - sb.incoming_damage_reduction))
+                            .max(1.0);
                         v.health = (v.health - mitigated).max(0.0);
                         // Survival armor, gloves, and cloak durability wear when taking mob damage
+                        let armor_save_roll = ((ai.next_rand_u32() % 1000) as f32) / 1000.0;
                         if *game_mode == GameMode::Survival
+                            && !(sb.tool_wear_save_chance > 0.0
+                                && armor_save_roll < sb.tool_wear_save_chance)
                             && let Some(ref mut inv) = player_inv
                         {
                             let wear = (mitigated / 6.0).ceil().clamp(1.0, 4.0) as u16;
@@ -625,7 +640,9 @@ pub fn update_mob_ai(
                             j.record_damage_taken(mitigated);
                         }
                         if let Some((_, ref mut p_motion)) = player_entry {
-                            let kb_res = (1.0 - attrs.knockback_resistance).clamp(0.1, 1.0);
+                            let kb_res = (1.0
+                                - (attrs.knockback_resistance + sb.knockback_resistance))
+                                .clamp(0.1, 1.0);
                             let kb_dir = to_player.normalize_or_zero();
                             p_motion.velocity.x += kb_dir.x * 5.2 * kb_res;
                             p_motion.velocity.z += kb_dir.y * 5.2 * kb_res;

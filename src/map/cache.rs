@@ -102,25 +102,12 @@ impl MapCache {
             return;
         }
 
-        const MAX_DIRTY_COLUMNS_PER_FRAME: usize = 1;
-        let dirty_list: Vec<IVec2> = self
-            .dirty_columns
-            .iter()
-            .take(MAX_DIRTY_COLUMNS_PER_FRAME)
-            .copied()
-            .collect();
-        let mut any_changed = false;
-
-        for col in dirty_list {
+        if let Some(&col) = self.dirty_columns.iter().next() {
             self.dirty_columns.remove(&col);
             if let Some(map_chunk) = extract_column_surface(world, col) {
                 self.chunks.insert(col, map_chunk);
-                any_changed = true;
+                self.version = self.version.wrapping_add(1);
             }
-        }
-
-        if any_changed {
-            self.version = self.version.wrapping_add(1);
         }
     }
 

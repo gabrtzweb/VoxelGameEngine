@@ -312,9 +312,10 @@ fn update_consumable_eating(
         Res<InspectorInteraction>,
         Res<GameMode>,
     ),
-    (world, current_target): (
+    (world, current_target, player_xp): (
         Option<Res<VoxelWorld>>,
         Option<Res<super::super::CurrentTarget>>,
+        Option<Res<crate::player::PlayerExperience>>,
     ),
     player_q: Query<&Transform, With<crate::player::Player>>,
     (mut selected, mut hotbar, mut player_inv, mut vitals, mut buffs, mut consuming): (
@@ -425,18 +426,23 @@ fn update_consumable_eating(
             }
         }
 
+        let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
         // Apply nutrition, healing, thermal shift, and timed Enshrouded-style buff
         if let Some(ref mut v) = vitals {
-            v.hunger = (v.hunger + spec.hunger).clamp(0.0, 100.0);
-            v.thirst = (v.thirst + spec.thirst).clamp(0.0, 100.0);
+            v.hunger = (v.hunger + spec.hunger * sb.food_restore_mult).clamp(0.0, 100.0);
+            v.thirst = (v.thirst + spec.thirst * sb.food_restore_mult).clamp(0.0, 100.0);
             if spec.heal > 0.0 {
-                v.health = (v.health + spec.heal).min(v.max_health);
+                v.health = (v.health + spec.heal * sb.food_restore_mult).min(v.max_health);
             } else if spec.heal < 0.0 {
                 v.health = (v.health + spec.heal).max(5.0);
             }
             v.temperature = (v.temperature + spec.thermal).clamp(0.0, 100.0);
         }
-        buffs.apply(voxel, spec.buff, spec.buff_duration_secs);
+        buffs.apply(
+            voxel,
+            spec.buff,
+            spec.buff_duration_secs * sb.food_buff_duration_mult,
+        );
 
         // Consume 1 item in Survival and return empty bowl/bottle if applicable
         if *game_mode == GameMode::Survival {

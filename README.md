@@ -13,6 +13,8 @@ More information about how the project works and future plans can be found in:
 - [project_context.md](docs/project_context.md) — Current engine architecture, implemented systems, and full project structure
 - [blocks_design.md](docs/blocks_design.md) — Master block & item registry catalog (856 entries)
 - [biomes_design.md](docs/biomes_design.md) — Biome definitions and design reference
+- [lore_design.md](docs/lore_design.md) — World lore, regions, races, and naming skeleton (Phase 8)
+- [quests_design.md](docs/quests_design.md) — Quests, objectives, and tracking design skeleton (Phase 9)
 - [project_roadmap.md](docs/project_roadmap.md) — Development milestones and active roadmap
 
 ## Current Game Controls

@@ -17,7 +17,7 @@ use super::super::{
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
         CanvasControlsConfig, DarkFantasyUiKit, UiIcon, palette, spawn_canvas_controls_bar,
-        spawn_divider_h, spawn_left_docked_stone_sidebar_bg, spawn_nine_slice_card, spawn_ui_icon,
+        spawn_divider_h, spawn_left_docked_stone_sidebar_bg, spawn_nine_slice_card,
     },
 };
 
@@ -56,6 +56,10 @@ pub(super) fn spawn_skills_menu(
         .as_ref()
         .map_or(0.0, |x| x.progress_fraction() * 100.0);
     let skill_points = xp_state.as_ref().map_or(0, |x| x.skill_points);
+    let xp_bonuses = xp_state.as_deref().map(|x| x.bonuses).unwrap_or_default();
+    let reset_lbl = loc
+        .as_ref()
+        .map_or("Reset Skills", |l| l.t("skills.reset_btn"));
 
     let font_handle = app_font.as_ref().map(|f| f.source());
     let heading_handle = app_font.as_ref().map(|f| f.heading());
@@ -222,6 +226,11 @@ pub(super) fn spawn_skills_menu(
 
                                 world.spawn((
                                     Pickable::IGNORE,
+                                    SkillEdgeLine {
+                                        branch: tab,
+                                        from: from_opt,
+                                        to: to_idx,
+                                    },
                                     Node {
                                         position_type: PositionType::Absolute,
                                         left: px(mid.x - len * 0.5),
@@ -270,6 +279,36 @@ pub(super) fn spawn_skills_menu(
                             for (idx, skill) in skills.iter().enumerate() {
                                 let p = positions[idx];
                                 let icon_handle = asset_server.load(skill.icon_path());
+                                let is_coming_soon = matches!(
+                                    crate::player::skill_availability(skill.id),
+                                    crate::player::SkillAvailability::ComingSoon { .. }
+                                );
+                                let cur_rank =
+                                    xp_state.as_deref().map_or(0, |x| x.skill_rank(skill.id));
+                                let init_bg = if is_coming_soon {
+                                    Color::srgba(0.035, 0.032, 0.042, 0.85)
+                                } else if cur_rank > 0 {
+                                    branch_col.with_alpha(0.18)
+                                } else {
+                                    Color::srgba(0.065, 0.058, 0.082, 0.98)
+                                };
+                                let init_border = if is_coming_soon {
+                                    Color::srgba(0.28, 0.28, 0.34, 0.35)
+                                } else if cur_rank > 0 {
+                                    branch_col.with_alpha(0.92)
+                                } else {
+                                    branch_col.with_alpha(0.45)
+                                };
+                                let init_icon_color = if is_coming_soon {
+                                    Color::srgba(0.38, 0.38, 0.42, 0.38)
+                                } else {
+                                    Color::WHITE
+                                };
+                                let pill_text = if is_coming_soon {
+                                    "—".to_string()
+                                } else {
+                                    format!("{cur_rank}/{}", crate::player::MAX_SKILL_RANK)
+                                };
 
                                 world
                                     .spawn((
@@ -308,19 +347,19 @@ pub(super) fn spawn_skills_menu(
                                             UiTransform::from_rotation(Rot2::radians(
                                                 std::f32::consts::FRAC_PI_4,
                                             )),
-                                            BackgroundColor(Color::srgba(
-                                                0.065, 0.058, 0.082, 0.98,
-                                            )),
-                                            BorderColor::all(branch_col.with_alpha(0.55)),
+                                            BackgroundColor(init_bg),
+                                            BorderColor::all(init_border),
                                             ZIndex(0),
                                         ));
 
                                         // Unrotated skill icon
                                         node.spawn((
                                             Pickable::IGNORE,
+                                            SkillNodeIcon,
                                             ImageNode {
                                                 image: icon_handle,
                                                 image_mode: NodeImageMode::Stretch,
+                                                color: init_icon_color,
                                                 ..default()
                                             },
                                             Node {
@@ -331,7 +370,7 @@ pub(super) fn spawn_skills_menu(
                                             ZIndex(2),
                                         ));
 
-                                        // Compact rank pill ("0/3")
+                                        // Compact rank pill ("0/3" or "—")
                                         node.spawn((
                                             Pickable::IGNORE,
                                             Node {
@@ -349,9 +388,17 @@ pub(super) fn spawn_skills_menu(
                                             |pill| {
                                                 pill.spawn((
                                                     Pickable::IGNORE,
-                                                    Text::new("0/3"),
+                                                    SkillNodeRankText {
+                                                        branch: tab,
+                                                        index: idx,
+                                                    },
+                                                    Text::new(pill_text),
                                                     make_font(10.0),
-                                                    TextColor(palette::TEXT_MUTED),
+                                                    TextColor(if cur_rank > 0 {
+                                                        palette::TEXT_SILVER_BRIGHT
+                                                    } else {
+                                                        palette::TEXT_MUTED
+                                                    }),
                                                 ));
                                             },
                                         );
@@ -405,7 +452,9 @@ pub(super) fn spawn_skills_menu(
                                     top: px(50.0),
                                     width: px(190.0),
                                     display: Display::Flex,
-                                    justify_content: JustifyContent::Center,
+                                    flex_direction: FlexDirection::Column,
+                                    align_items: AlignItems::Center,
+                                    row_gap: px(6.0),
                                     ..default()
                                 },
                                 ZIndex(4),
@@ -420,6 +469,26 @@ pub(super) fn spawn_skills_menu(
                                     TextColor(palette::TEXT_ACCENT),
                                     text_shadow_default(),
                                 ));
+                                pts.spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    SkillsResetButton,
+                                    Node {
+                                        padding: UiRect::axes(px(10.0), px(3.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba(0.07, 0.06, 0.09, 0.90)),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|rb| {
+                                    rb.spawn((
+                                        Pickable::IGNORE,
+                                        Text::new(reset_lbl),
+                                        make_font(10.5),
+                                        TextColor(palette::TEXT_MUTED),
+                                    ));
+                                });
                             });
                     });
             });
@@ -684,38 +753,58 @@ pub(super) fn spawn_skills_menu(
                                     .as_ref()
                                     .map_or(attrs.carry_slots as usize, |inv| inv.unlocked_slots);
 
+                                let eff_max_hp =
+                                    ((attrs.max_health as f32 + xp_bonuses.max_health_flat)
+                                        * xp_bonuses.max_health_mult)
+                                        .round() as u32;
+                                let eff_max_stam = (attrs.max_stamina as f32
+                                    + xp_bonuses.max_stamina_flat)
+                                    .round()
+                                    as u32;
+                                let eff_def =
+                                    (attrs.defense as f32 + xp_bonuses.defense_flat).round() as u32;
                                 let stats = [
                                     (
                                         loc.as_ref().map_or("Health", |l| l.t("attr.health")),
-                                        format!("{} / {}", cur_hp, attrs.max_health),
+                                        format!("{} / {}", cur_hp, eff_max_hp),
                                     ),
                                     (
                                         loc.as_ref().map_or("Stamina", |l| l.t("attr.stamina")),
-                                        format!("{} / {}", cur_stam, attrs.max_stamina),
+                                        format!("{} / {}", cur_stam, eff_max_stam),
                                     ),
                                     (
                                         loc.as_ref().map_or("Defense", |l| l.t("attr.defense")),
-                                        format!("{}", attrs.defense),
+                                        format!("{}", eff_def),
                                     ),
                                     (
                                         loc.as_ref()
                                             .map_or("Move Speed", |l| l.t("attr.move_speed")),
                                         format!(
                                             "{}%",
-                                            (attrs.move_speed_multiplier * 100.0).round() as i32
+                                            (attrs.move_speed_multiplier
+                                                * xp_bonuses.move_speed_mult
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
                                         loc.as_ref()
                                             .map_or("Jump Height", |l| l.t("attr.jump_height")),
-                                        format!("{:.2}b", attrs.jump_height_blocks),
+                                        format!(
+                                            "{:.2}b",
+                                            attrs.jump_height_blocks + xp_bonuses.jump_height_bonus
+                                        ),
                                     ),
                                     (
                                         loc.as_ref()
                                             .map_or("Step Noise", |l| l.t("attr.footstep_noise")),
                                         format!(
                                             "{}%",
-                                            (attrs.footstep_noise_multiplier * 100.0).round()
+                                            (attrs.footstep_noise_multiplier
+                                                * xp_bonuses.footstep_noise_mult
+                                                * 100.0)
+                                                .round()
                                                 as i32
                                         ),
                                     ),
@@ -724,7 +813,11 @@ pub(super) fn spawn_skills_menu(
                                             .map_or("Swim Speed", |l| l.t("attr.swim_speed")),
                                         format!(
                                             "{}%",
-                                            (attrs.swim_speed_multiplier * 100.0).round() as i32
+                                            (attrs.swim_speed_multiplier
+                                                * xp_bonuses.swim_speed_mult
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
@@ -732,20 +825,32 @@ pub(super) fn spawn_skills_menu(
                                             .map_or("Mining Speed", |l| l.t("attr.mining_speed")),
                                         format!(
                                             "{}%",
-                                            (attrs.mining_speed_multiplier * 100.0).round() as i32
+                                            (attrs.mining_speed_multiplier
+                                                * xp_bonuses.mining_speed_mult
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
                                         loc.as_ref()
                                             .map_or("Mining Reach", |l| l.t("attr.reach_bonus")),
-                                        format!("+{:.2}b", attrs.reach_bonus_blocks),
+                                        format!(
+                                            "+{:.2}b",
+                                            attrs.reach_bonus_blocks
+                                                + xp_bonuses.reach_bonus_blocks
+                                        ),
                                     ),
                                     (
                                         loc.as_ref()
                                             .map_or("Cave Vision", |l| l.t("attr.cave_vision")),
                                         format!(
                                             "+{}%",
-                                            (attrs.cave_vision_bonus * 100.0).round() as i32
+                                            ((attrs.cave_vision_bonus
+                                                + xp_bonuses.cave_vision_bonus)
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
@@ -754,7 +859,12 @@ pub(super) fn spawn_skills_menu(
                                         }),
                                         format!(
                                             "+{}%",
-                                            (attrs.fall_damage_reduction * 100.0).round() as i32
+                                            ((attrs.fall_damage_reduction
+                                                + xp_bonuses.fall_damage_reduction)
+                                                .clamp(0.0, 0.90)
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
@@ -763,7 +873,12 @@ pub(super) fn spawn_skills_menu(
                                         }),
                                         format!(
                                             "+{}%",
-                                            (attrs.knockback_resistance * 100.0).round() as i32
+                                            ((attrs.knockback_resistance
+                                                + xp_bonuses.knockback_resistance)
+                                                .clamp(0.0, 0.85)
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
@@ -771,7 +886,11 @@ pub(super) fn spawn_skills_menu(
                                             .map_or("Cold Resistance", |l| l.t("attr.cold_res")),
                                         format!(
                                             "+{}%",
-                                            (attrs.cold_resistance * 100.0).round() as i32
+                                            ((attrs.cold_resistance + xp_bonuses.cold_resistance)
+                                                .clamp(0.0, 0.90)
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
@@ -779,14 +898,21 @@ pub(super) fn spawn_skills_menu(
                                             .map_or("Heat Resistance", |l| l.t("attr.heat_res")),
                                         format!(
                                             "+{}%",
-                                            (attrs.heat_resistance * 100.0).round() as i32
+                                            ((attrs.heat_resistance + xp_bonuses.heat_resistance)
+                                                .clamp(0.0, 0.90)
+                                                * 100.0)
+                                                .round()
+                                                as i32
                                         ),
                                     ),
                                     (
                                         loc.as_ref().map_or("XP Gain", |l| l.t("attr.xp_gain")),
                                         format!(
                                             "+{}%",
-                                            ((attrs.xp_gain_multiplier - 1.0) * 100.0).round()
+                                            ((attrs.xp_gain_multiplier * xp_bonuses.xp_gain_mult
+                                                - 1.0)
+                                                * 100.0)
+                                                .round()
                                                 as i32
                                         ),
                                     ),
@@ -1047,8 +1173,23 @@ pub(super) fn spawn_skills_menu(
                     },
                 ))
                 .with_children(|foot| {
-                    spawn_ui_icon(foot, &asset_server, UiIcon::Lock, 12.0, palette::TEXT_MUTED);
                     foot.spawn((
+                        SkillTooltipFootIcon,
+                        Pickable::IGNORE,
+                        ImageNode {
+                            image: UiIcon::Lock.load(&asset_server),
+                            color: palette::TEXT_MUTED,
+                            ..default()
+                        },
+                        Node {
+                            width: px(12.0),
+                            height: px(12.0),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+                    foot.spawn((
+                        SkillTooltipFootText,
                         Pickable::IGNORE,
                         Text::new(cost_display),
                         make_font(11.5),

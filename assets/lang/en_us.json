@@ -1865,5 +1865,15 @@
   "tooltip.stat.durability": "Durability",
   "hud.item_broke": "{item} broke!",
   "hud.level_up": "Level Up! Level {level} (+1 Skill Point)",
-  "hud.level_up_multi": "Level Up! Level {level} (+{points} Skill Points)"
+  "hud.level_up_multi": "Level Up! Level {level} (+{points} Skill Points)",
+  "skills.status.unlocked_max": "Max Rank (3/3)",
+  "skills.status.click_upgrade": "Click to invest 1 Skill Point",
+  "skills.status.requires_prev": "Unlock connected previous skill first",
+  "skills.status.no_points": "No Skill Points available",
+  "skills.reset_btn": "Reset Skills",
+  "skills.reset_toast": "Skill points refunded!",
+  "skills.unavailable.crafting": "Unavailable — Coming in Phase 6 (Crafting)",
+  "skills.unavailable.archery": "Unavailable — Coming in Phase 7 (Archery & Magic)",
+  "skills.unavailable.caverns": "Unavailable — Coming in Phase 5 (Massive Caverns)",
+  "skills.unavailable.landmarks": "Unavailable — Coming in Phase 8 (Lore & Landmarks)"
 }

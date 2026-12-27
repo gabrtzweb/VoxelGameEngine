@@ -412,6 +412,7 @@ pub fn update_falling_leaf_particles(
     mut meshes: ResMut<Assets<Mesh>>,
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     mut batch_query: Query<&mut Visibility, With<FallingLeafBatchMesh>>,
+    mut mesh_was_empty: Local<bool>,
 ) {
     let Some(ref mut pool) = pool else {
         return;
@@ -517,6 +518,14 @@ pub fn update_falling_leaf_particles(
     }
 
     // 2. Simulate all active falling leaves and build batched camera-facing quads
+    let any_alive = pool.leaves.iter().any(|l| l.alive);
+    if !any_alive && *mesh_was_empty {
+        if *batch_vis != Visibility::Hidden {
+            *batch_vis = Visibility::Hidden;
+        }
+        return;
+    }
+
     let cam_right = *cam_transform.right();
     let cam_up = *cam_transform.up();
 
@@ -679,6 +688,7 @@ pub fn update_falling_leaf_particles(
     }
 
     if positions.is_empty() {
+        *mesh_was_empty = true;
         if *batch_vis != Visibility::Hidden {
             *batch_vis = Visibility::Hidden;
         }
@@ -695,6 +705,7 @@ pub fn update_falling_leaf_particles(
         return;
     }
 
+    *mesh_was_empty = false;
     if *batch_vis != Visibility::Visible {
         *batch_vis = Visibility::Visible;
     }

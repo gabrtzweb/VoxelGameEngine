@@ -219,10 +219,11 @@ pub fn handle_player_mob_interaction(
     inspector: Res<InspectorInteraction>,
     game_mode: Res<GameMode>,
     mut selected: ResMut<SelectedVoxel>,
-    (mut hotbar, mut journal, player_inv, mut toast_state, loc): (
+    (mut hotbar, mut journal, player_inv, player_xp, mut toast_state, loc): (
         Option<ResMut<Hotbar>>,
         Option<ResMut<JournalProgress>>,
         Option<Res<crate::player::inventory::PlayerInventory>>,
+        Option<Res<crate::player::PlayerExperience>>,
         Option<ResMut<crate::player::GameModeToastState>>,
         Option<Res<crate::core::Localization>>,
     ),
@@ -231,7 +232,10 @@ pub fn handle_player_mob_interaction(
         ResMut<Assets<Mesh>>,
         ResMut<Assets<StandardMaterial>>,
     ),
-    camera_q: Query<&GlobalTransform, With<PlayerCamera>>,
+    (camera_q, player_motion_q): (
+        Query<&GlobalTransform, With<PlayerCamera>>,
+        Query<&crate::player::PlayerMotion, With<crate::player::Player>>,
+    ),
     mut mob_q: Query<(Entity, &Transform, &mut Mob, &mut MobPhysics, &mut MobAi)>,
 ) {
     if *menu_state.get() != MenuState::None
@@ -263,11 +267,32 @@ pub fn handle_player_mob_interaction(
     let origin = cam_tf.translation();
     let dir = cam_tf.forward().as_vec3();
 
+    let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
+    let is_crouching = player_motion_q
+        .single()
+        .is_ok_and(|m| m.stance == crate::player::PlayerStance::Crouching);
+    let is_heavy_weapon = matches!(
+        selected.0,
+        Some(
+            Voxel::ToolCopperAxe
+                | Voxel::ToolIronAxe
+                | Voxel::ToolCopperMace
+                | Voxel::ToolIronMace
+                | Voxel::ToolCopperPickaxe
+                | Voxel::ToolIronPickaxe
+        )
+    );
     let (base_damage, reach) = weapon_melee_stats(selected.0);
-    let damage = base_damage
+    let damage = (base_damage
         + player_inv
             .as_ref()
-            .map_or(0.0, |i| i.total_melee_damage_bonus());
+            .map_or(0.0, |i| i.total_melee_damage_bonus()))
+        * sb.melee_damage_mult
+        * if is_heavy_weapon {
+            sb.heavy_weapon_damage_mult
+        } else {
+            1.0
+        };
     let max_dist = if attack_pressed { reach } else { 3.5 };
 
     // Find closest intersected mob
@@ -326,9 +351,23 @@ pub fn handle_player_mob_interaction(
     let mut pack_alert_origin: Option<Vec3> = None;
     let mut landed_hit = false;
 
+    let mut weapon_save_roll = 1.0f32;
     if let Ok((entity, tf, mut mob, mut phys, mut ai)) = mob_q.get_mut(hit_entity) {
         landed_hit = true;
-        mob.health -= damage;
+        let mut strike_damage = damage;
+        if mob.health / mob.max_health.max(1.0) < 0.45 {
+            strike_damage *= 1.0 + sb.executioner_damage_bonus;
+        }
+        let crit_roll = ((ai.next_rand_u32() % 1000) as f32) / 1000.0;
+        let is_crit = sb.crit_chance > 0.0 && crit_roll < sb.crit_chance;
+        if is_crit {
+            strike_damage *= 1.35 + sb.crit_damage_bonus;
+        }
+        if is_crouching && (ai.state != MobAiState::Chase || is_crit) {
+            strike_damage *= 1.0 + sb.stealth_crit_damage_bonus;
+        }
+        weapon_save_roll = ((ai.next_rand_u32() % 1000) as f32) / 1000.0;
+        mob.health -= strike_damage;
         mob.hurt_flash_timer = 0.18;
         commands.trigger(crate::audio::PlayerVoiceEvent::Attack);
         if let MobKind::Animal(animal) = mob.kind {
@@ -399,6 +438,12 @@ pub fn handle_player_mob_interaction(
                     killed_drops.push((drop_voxel, base_pos + offset));
                 }
             }
+            if sb.bonus_rare_drop_chance > 0.0
+                && !killed_drops.is_empty()
+                && ((ai.next_rand_u32() % 1000) as f32) / 1000.0 < sb.bonus_rare_drop_chance
+            {
+                killed_drops.push(killed_drops[0]);
+            }
             commands.entity(entity).despawn();
         } else {
             let disp = mob.kind.spec().disposition;
@@ -462,7 +507,9 @@ pub fn handle_player_mob_interaction(
         } else {
             2
         };
-        if let Some(broken) = hb.damage_active_tool(wear) {
+        if !(sb.tool_wear_save_chance > 0.0 && weapon_save_roll < sb.tool_wear_save_chance)
+            && let Some(broken) = hb.damage_active_tool(wear)
+        {
             selected.0 = None;
             commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
                 broken

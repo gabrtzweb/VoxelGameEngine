@@ -631,6 +631,8 @@ pub struct CharacterProgressionData {
     #[serde(default)]
     pub discovered_mobs: Vec<String>,
     #[serde(default)]
+    pub skill_ranks: std::collections::BTreeMap<String, u8>,
+    #[serde(default)]
     pub stats: CharacterLifetimeStats,
 }
 
@@ -644,6 +646,7 @@ impl Default for CharacterProgressionData {
             discovered_biomes: Vec::new(),
             discovered_voxels: Vec::new(),
             discovered_mobs: Vec::new(),
+            skill_ranks: std::collections::BTreeMap::new(),
             stats: CharacterLifetimeStats::default(),
         }
     }

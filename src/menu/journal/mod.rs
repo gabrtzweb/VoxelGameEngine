@@ -694,14 +694,12 @@ impl Plugin for JournalMenuPlugin {
             .add_observer(on_journal_item_drop)
             .add_systems(OnEnter(MenuState::Journal), spawn_journal_menu)
             .add_systems(OnExit(MenuState::Journal), despawn_journal_menu)
+            .add_systems(Update, sync_character_progression_with_roster)
             .add_systems(
                 Update,
-                (
-                    sync_character_progression_with_roster,
-                    track_journal_progress,
-                    update_biome_discovery_banner,
-                )
-                    .chain(),
+                (track_journal_progress, update_biome_discovery_banner)
+                    .chain()
+                    .run_if(|s: Option<Res<WorldSession>>| s.is_some_and(|s| s.is_active)),
             )
             .add_systems(
                 Update,

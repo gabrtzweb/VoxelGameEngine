@@ -20,7 +20,10 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         Option<Res<State<MenuState>>>,
         Option<Res<crate::world::VoxelWorld>>,
     ),
-    selected_subrace: Option<Res<SelectedSubrace>>,
+    (selected_subrace, player_xp): (
+        Option<Res<SelectedSubrace>>,
+        Option<Res<super::PlayerExperience>>,
+    ),
     env_status: Option<Res<PlayerEnvironmentStatus>>,
     world_spawn: Option<Res<WorldSpawnPoint>>,
     loc: Option<Res<Localization>>,
@@ -34,20 +37,24 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
 ) {
     let subrace = selected_subrace.map_or(super::super::CharacterSubrace::default(), |s| s.0);
     let attrs = subrace.attributes();
+    let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
     let bonus_hp = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_health())
         + player_inv
             .as_ref()
-            .map_or(0.0, |inv| inv.total_max_health_bonus());
+            .map_or(0.0, |inv| inv.total_max_health_bonus())
+        + sb.max_health_flat;
     let bonus_stam = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_stamina())
         + player_inv
             .as_ref()
             .map_or(0.0, |inv| inv.total_max_stamina_bonus())
+        + sb.max_stamina_flat
         + if vitals.rested_timer > 0.0 { 15.0 } else { 0.0 };
     let bonus_mana = food_buffs.as_ref().map_or(0.0, |b| b.bonus_max_mana())
         + player_inv
             .as_ref()
-            .map_or(0.0, |inv| inv.total_max_mana_bonus());
-    let target_max_hp = attrs.max_health as f32 + bonus_hp;
+            .map_or(0.0, |inv| inv.total_max_mana_bonus())
+        + sb.max_mana_flat;
+    let target_max_hp = ((attrs.max_health as f32 + bonus_hp) * sb.max_health_mult).round();
     let target_max_stam = attrs.max_stamina as f32 + bonus_stam;
     let target_max_mana = 100.0 + bonus_mana;
     let target_max_oxy = if subrace == super::super::CharacterSubrace::CoastalHuman {
@@ -145,16 +152,20 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
     let sprint_hunger_mul = if vitals.is_sprinting { 2.2 } else { 1.0 };
     let sprint_thirst_mul = if vitals.is_sprinting { 2.5 } else { 1.0 };
     let cold_hunger_mul = if vitals.temperature < 28.0 { 1.5 } else { 1.0 };
-    let heat_thirst_mul = if vitals.temperature > 72.0 { 1.8 } else { 1.0 };
+    let heat_thirst_mul = if vitals.temperature > 72.0 {
+        1.8 * sb.heat_thirst_drain_mult
+    } else {
+        1.0
+    };
     vitals.hunger = (vitals.hunger - 0.13 * sprint_hunger_mul * cold_hunger_mul * dt).max(0.0);
     vitals.thirst = (vitals.thirst - 0.19 * sprint_thirst_mul * heat_thirst_mul * dt).max(0.0);
 
-    // 1. Stamina drain (sprinting on ground or mid-air) & regeneration (scaled by food, rested, hunger/thirst, climate)
+    // 1. Stamina drain (sprinting on ground or mid-air) & regeneration (scaled by food, rested, hunger/thirst, climate, skills)
     if vitals.stamina_regen_delay > 0.0 {
         vitals.stamina_regen_delay = (vitals.stamina_regen_delay - dt).max(0.0);
     }
     if vitals.is_sprinting {
-        vitals.stamina = (vitals.stamina - 16.0 * dt).max(0.0);
+        vitals.stamina = (vitals.stamina - 16.0 * sb.stamina_drain_mult * dt).max(0.0);
         vitals.stamina_regen_delay = 0.55;
         if vitals.stamina <= 0.0 {
             vitals.stamina_exhausted = true;
@@ -162,7 +173,17 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
     } else if vitals.stamina_regen_delay <= 0.0 {
         let mut regen_mul = food_buffs
             .as_ref()
-            .map_or(1.0, |b| b.stamina_regen_multiplier());
+            .map_or(1.0, |b| b.stamina_regen_multiplier())
+            * sb.stamina_regen_mult;
+        if player_q
+            .single()
+            .is_ok_and(|(tf, _)| tf.translation.y >= 12.0)
+        {
+            regen_mul *= sb.outdoor_stamina_regen_mult;
+        }
+        if vitals.temperature < 42.0 {
+            regen_mul *= sb.cold_stamina_regen_mult;
+        }
         if vitals.rested_timer > 0.0 {
             regen_mul *= 1.25;
         }
@@ -187,7 +208,7 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
         .as_ref()
         .is_some_and(|e| e.is_camera_in_water || e.submersion > 0.85);
     if submerged {
-        vitals.oxygen = (vitals.oxygen - 12.0 * dt).max(0.0);
+        vitals.oxygen = (vitals.oxygen - 12.0 * sb.oxygen_drain_mult * dt).max(0.0);
         if vitals.oxygen <= 0.0 {
             vitals.drown_tick_timer += dt;
             if vitals.drown_tick_timer >= 1.0 {
@@ -213,10 +234,12 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
             && let Some(peak_y) = vitals.fall_peak_y.take()
         {
             let fall_dist = peak_y - player_y;
-            let safe_height = 3.5 + attrs.jump_height_blocks;
+            let safe_height = 3.5 + attrs.jump_height_blocks + sb.jump_height_bonus;
             if fall_dist > safe_height {
                 let raw_dmg = (fall_dist - safe_height) * 10.0;
-                let mitigated = raw_dmg * (1.0 - attrs.fall_damage_reduction.clamp(0.0, 0.9));
+                let total_fall_red =
+                    (attrs.fall_damage_reduction + sb.fall_damage_reduction).clamp(0.0, 0.9);
+                let mitigated = raw_dmg * (1.0 - total_fall_red);
                 damage_this_frame += mitigated;
             }
         }
@@ -254,34 +277,37 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
                         };
                         let candidate = match v {
                             Voxel::LiquidLava | Voxel::LiquidCoreMagma | Voxel::LiquidMolten => {
-                                Some((14.0, 0.55))
+                                Some((14.0 * (1.0 - sb.fire_lava_damage_reduction), 0.55))
                             }
                             Voxel::LiquidAcid => Some((8.0, 0.65)),
                             Voxel::ElementFire
                             | Voxel::ElementBlueFire
                             | Voxel::ElementGreenFire
-                            | Voxel::ElementPurpleFire => Some((6.0, 0.65)),
+                            | Voxel::ElementPurpleFire => {
+                                Some((6.0 * (1.0 - sb.fire_lava_damage_reduction), 0.65))
+                            }
                             Voxel::Campfire
                                 if by > feet_y || by == player_tf.translation.y.floor() as i32 =>
                             {
-                                Some((4.0, 0.75))
+                                Some((4.0 * (1.0 - sb.fire_lava_damage_reduction), 0.75))
                             }
                             Voxel::Magma | Voxel::CobbledMagma
                                 if by == feet_y
                                     && motion.grounded
                                     && motion.stance != super::super::PlayerStance::Crouching =>
                             {
-                                Some((5.0, 0.70))
+                                Some((5.0 * (1.0 - sb.fire_lava_damage_reduction), 0.70))
                             }
                             Voxel::WildCactus
                             | Voxel::VegeCactusBarrel
                             | Voxel::VegeCactusPrickly => Some((4.0, 0.65)),
                             _ => None,
                         };
-                        if let Some((dmg, cd)) = candidate
-                            && worst_hazard.is_none_or(|(best_d, _)| dmg > best_d)
-                        {
-                            worst_hazard = Some((dmg, cd));
+                        if let Some((dmg, cd)) = candidate {
+                            let scaled_dmg = dmg * (1.0 - sb.hazard_damage_reduction);
+                            if worst_hazard.is_none_or(|(best_d, _)| scaled_dmg > best_d) {
+                                worst_hazard = Some((scaled_dmg, cd));
+                            }
                         }
                     }
                 }
@@ -323,7 +349,8 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
                 + player_inv
                     .as_ref()
                     .map_or(0.0, |inv| inv.total_mana_regen_bonus());
-            let mana_regen = (if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 }) + mana_bonus;
+            let mana_regen = ((if vitals.rested_timer > 0.0 { 6.0 } else { 4.0 }) + mana_bonus)
+                * sb.mana_regen_mult;
             vitals.mana = (vitals.mana + mana_regen * dt).min(vitals.max_mana);
         }
 
@@ -376,10 +403,11 @@ pub(super) fn update_player_temperature(
     game_mode: Res<GameMode>,
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
-    (selected_subrace, food_buffs, player_inv): (
+    (selected_subrace, food_buffs, player_inv, player_xp): (
         Option<Res<SelectedSubrace>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
         Option<Res<PlayerInventory>>,
+        Option<Res<super::PlayerExperience>>,
     ),
     env_state: Option<Res<crate::environment::EnvironmentState>>,
     weather: Option<Res<crate::environment::WeatherManager>>,
@@ -507,13 +535,19 @@ pub(super) fn update_player_temperature(
             + food_buffs.as_ref().map_or(0.0, |b| b.cold_resist_bonus())
             + player_inv
                 .as_ref()
-                .map_or(0.0, |inv| inv.total_cold_resistance()))
+                .map_or(0.0, |inv| inv.total_cold_resistance())
+            + player_xp
+                .as_deref()
+                .map_or(0.0, |x| x.bonuses.cold_resistance))
         .clamp(0.0, 0.90);
         let heat_resist = (attrs.heat_resistance
             + food_buffs.as_ref().map_or(0.0, |b| b.heat_resist_bonus())
             + player_inv
                 .as_ref()
-                .map_or(0.0, |inv| inv.total_heat_resistance()))
+                .map_or(0.0, |inv| inv.total_heat_resistance())
+            + player_xp
+                .as_deref()
+                .map_or(0.0, |x| x.bonuses.heat_resistance))
         .clamp(0.0, 0.90);
         if target < 50.0 {
             let cold_delta = 50.0 - target;

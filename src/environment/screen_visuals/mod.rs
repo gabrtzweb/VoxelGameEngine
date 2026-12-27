@@ -392,6 +392,7 @@ fn update_screen_visuals(
         Without<ScreenVisualsRoot>,
     >,
     mut internal: Local<ScreenVisualsInternal>,
+    mut spawn_queue: Local<Vec<ParticleSpawn>>,
 ) {
     let dt = time.delta_secs().clamp(0.0, 0.1);
     let in_gameplay = world_session.as_ref().is_some_and(|s| s.is_active)
@@ -433,7 +434,7 @@ fn update_screen_visuals(
     let is_survival = game_mode
         .as_ref()
         .is_some_and(|m| **m == GameMode::Survival);
-    let mut spawn_queue: Vec<ParticleSpawn> = Vec::new();
+    spawn_queue.clear();
     let tau = std::f32::consts::TAU;
 
     // 1. Damage tracking, organic blood splatters, and low-health heartbeat

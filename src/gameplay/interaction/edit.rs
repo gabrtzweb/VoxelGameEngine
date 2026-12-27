@@ -35,9 +35,10 @@ pub(super) fn edit_voxels(
         mut particle_bursts,
     ): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
-    (selected_subrace, food_buffs, mut toast_state, loc): (
+    (selected_subrace, food_buffs, player_xp, mut toast_state, loc): (
         Option<Res<crate::player::SelectedSubrace>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
+        Option<Res<crate::player::PlayerExperience>>,
         Option<ResMut<crate::player::GameModeToastState>>,
         Option<Res<crate::core::Localization>>,
     ),
@@ -106,9 +107,45 @@ pub(super) fn edit_voxels(
                     let food_mining = food_buffs
                         .as_ref()
                         .map_or(1.0, |b| b.mining_speed_multiplier());
-                    let speed =
-                        (hit_voxel.tool_speed_multiplier(selected.0) * racial_mining * food_mining)
-                            .max(0.1);
+                    let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
+                    let is_rock_or_ore = crate::menu::inventory::CreativeCategory::Rocks
+                        .matches(hit_voxel)
+                        || crate::menu::inventory::CreativeCategory::Ores.matches(hit_voxel);
+                    let is_deep_rock = matches!(
+                        hit_voxel,
+                        Voxel::Basalt
+                            | Voxel::CobbledBasalt
+                            | Voxel::Gabbro
+                            | Voxel::CobbledGabbro
+                            | Voxel::Granite
+                            | Voxel::CobbledGranite
+                            | Voxel::Karst
+                            | Voxel::CobbledKarst
+                            | Voxel::Obsidian
+                            | Voxel::Mantle
+                            | Voxel::CobbledMantle
+                    );
+                    let skill_mining = sb.mining_speed_mult
+                        * if is_rock_or_ore {
+                            sb.stone_mining_mult
+                        } else {
+                            1.0
+                        }
+                        * if is_deep_rock {
+                            sb.deep_stone_mining_mult
+                        } else {
+                            1.0
+                        }
+                        * if hit_voxel.is_wood_block() {
+                            sb.wood_mining_mult
+                        } else {
+                            1.0
+                        };
+                    let speed = (hit_voxel.tool_speed_multiplier(selected.0)
+                        * racial_mining
+                        * food_mining
+                        * skill_mining)
+                        .max(0.1);
                     let duration = (base_time / speed).max(0.08);
                     if breaking_state.target != Some(target.hit_voxel) {
                         breaking_state.target = Some(target.hit_voxel);
@@ -1554,6 +1591,7 @@ pub(super) fn edit_voxels(
     }
 
     if break_action {
+        let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
         for &(broken_pos, v, broken_orientation) in &broken_details {
             let break_voxel = if let Some(fluid) =
                 Voxel::bucket_code_to_fluid(broken_orientation >> 2)
@@ -1573,6 +1611,38 @@ pub(super) fn edit_voxels(
                 position: broken_pos,
                 voxel: break_voxel,
             });
+            // Skill-driven bonus gathering drops in Survival (ores, crystals, crops/plants)
+            if *game_mode == GameMode::Survival {
+                let hash = ((broken_pos.x as u32).wrapping_mul(73856093)
+                    ^ (broken_pos.y as u32).wrapping_mul(19349663)
+                    ^ (broken_pos.z as u32).wrapping_mul(83492791)
+                    ^ (v as u32).wrapping_mul(2654435761))
+                    % 1000;
+                let roll = (hash as f32) / 1000.0;
+                let is_crystal = v.id().starts_with("crystal_");
+                let is_ore =
+                    !is_crystal && crate::menu::inventory::CreativeCategory::Ores.matches(v);
+                let is_flora = v.is_crop_stage()
+                    || crate::menu::inventory::CreativeCategory::Vegetation.matches(v);
+                let bonus_chance = if is_crystal {
+                    sb.bonus_crystal_drop_chance + sb.bonus_rare_drop_chance * 0.5
+                } else if is_ore {
+                    sb.bonus_ore_drop_chance + sb.bonus_rare_drop_chance * 0.5
+                } else if is_flora {
+                    sb.bonus_crop_drop_chance
+                } else {
+                    0.0
+                };
+                if bonus_chance > 0.0 && roll < bonus_chance {
+                    commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
+                        position: broken_pos.as_vec3() + Vec3::new(0.5, 0.35, 0.5),
+                        velocity: Vec3::new(0.35, 2.5, -0.35),
+                        voxel: break_voxel,
+                        pickup_delay: 0.32,
+                        durability: None,
+                    });
+                }
+            }
             // Stacked Leaf Litter or Pebbles (1..=4 segments) drop 1 item per segment when broken in Survival
             if (v == Voxel::VegeLeafLitter || v.is_pebble()) && *game_mode == GameMode::Survival {
                 let extra_drops = (broken_orientation >> 2) & 0x03;
@@ -1594,6 +1664,19 @@ pub(super) fn edit_voxels(
             && let Some(held) = hb.slots[hb.active_slot]
             && held.max_durability().is_some()
         {
+            let save_chance = (sb.tool_wear_save_chance
+                + if target.hit_voxel.y < 12 {
+                    sb.underground_wear_save_chance
+                } else {
+                    0.0
+                })
+            .clamp(0.0, 0.75);
+            let wear_roll = (((target.hit_voxel.x as u32).wrapping_mul(374761393)
+                ^ (target.hit_voxel.y as u32).wrapping_mul(668265263)
+                ^ (target.hit_voxel.z as u32).wrapping_mul(2147483647))
+                % 1000) as f32
+                / 1000.0;
+            let skip_wear = save_chance > 0.0 && wear_roll < save_chance;
             let wear = if matches!(
                 held,
                 Voxel::ToolWoodenSword
@@ -1611,7 +1694,7 @@ pub(super) fn edit_voxels(
             } else {
                 1
             };
-            if let Some(broken) = hb.damage_active_tool(wear) {
+            if !skip_wear && let Some(broken) = hb.damage_active_tool(wear) {
                 selected.0 = None;
                 commands.trigger(crate::audio::GameplaySfxEvent::ArmorEquip(
                     broken
