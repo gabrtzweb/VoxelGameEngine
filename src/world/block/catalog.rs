@@ -158,6 +158,7 @@ impl Voxel {
             Self::CampfireUnlit => Some("deco_campfire"),
             Self::CeramicPot => Some("deco_ceramic_pot_base"),
             Self::FlowerPot => Some("soil_loam_dirt"),
+            Self::FlowerPotLarge => Some("soil_loam_dirt"),
             Self::Globe => Some("deco_globe_ball_a"),
             Self::LampWarm => Some("deco_lamp_warm_top_on"),
             Self::LampWarmOff => Some("deco_lamp_warm_top"),
@@ -344,6 +345,7 @@ impl Voxel {
             Self::CoralTube => BlockShape::CrossBillboard,
             Self::CoralTubeFan => BlockShape::CoralFan,
             Self::Duckweed => BlockShape::FlatPad,
+            Self::AquaSeaShells => BlockShape::FlatPad,
             Self::LilyPad => BlockShape::FlatPad,
             Self::VictoriaAmazonica => BlockShape::FlatPad,
             Self::WaterLiliesPink => BlockShape::FlatPad,
@@ -545,6 +547,7 @@ impl Voxel {
             Self::CandleHolderLit => BlockShape::Candle,
             Self::CeramicPot => BlockShape::CeramicPot,
             Self::FlowerPot => BlockShape::FlowerPot,
+            Self::FlowerPotLarge => BlockShape::FlowerPotLarge,
             Self::Globe => BlockShape::Globe,
             Self::TorchFire => BlockShape::Torch,
             Self::TorchWarm => BlockShape::Torch,
@@ -590,6 +593,7 @@ impl Voxel {
                     | Self::HayNest
                     | Self::BeeNest
                     | Self::FlowerPot
+                    | Self::FlowerPotLarge
                     | Self::CeramicPot
                     | Self::DecoBook
                     | Self::DecoBookOpen

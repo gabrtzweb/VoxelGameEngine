@@ -235,6 +235,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
             v,
             Voxel::WildCactus
                 | Voxel::FlowerPot
+                | Voxel::FlowerPotLarge
                 | Voxel::CeramicPot
                 | Voxel::DecoBook
                 | Voxel::DecoBookOpen
@@ -491,6 +492,7 @@ impl Voxel {
                 | Self::WaterLiliesWhite
                 | Self::WaterLiliesYellow
                 | Self::AquaConferva
+                | Self::AquaSeaShells
                 | Self::VegeLeafLitter
         )
     }
@@ -572,7 +574,7 @@ impl Voxel {
         let id = self as u16;
         (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
-            || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::EquipCloakLeaf as u16)
+            || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::CraftFabricYellow as u16)
     }
 
     #[inline(always)]
@@ -1285,9 +1287,11 @@ impl Voxel {
             || self.is_campfire()
             || self.is_mushroom_const()
             || self.is_coral_fan_const()
+            || self.is_flat_pad_const()
             || matches!(
                 self,
                 Self::FlowerPot
+                    | Self::FlowerPotLarge
                     | Self::CeramicPot
                     | Self::DecoBook
                     | Self::DecoBookOpen

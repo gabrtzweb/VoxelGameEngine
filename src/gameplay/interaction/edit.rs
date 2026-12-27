@@ -1304,6 +1304,7 @@ pub(super) fn edit_voxels(
         } else if place_voxel_type.is_pebble()
             || place_voxel_type.is_rubble()
             || place_voxel_type.is_stick_pile()
+            || place_voxel_type == Voxel::AquaSeaShells
         {
             if target.face_normal != IVec3::Y {
                 return;

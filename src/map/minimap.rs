@@ -346,7 +346,7 @@ fn setup_minimap(
                 ));
                 row.spawn((
                     MinimapTimeIcon,
-                    ImageNode::new(asset_server.load("textures/interfaces/icons/time_morning.png")),
+                    ImageNode::new(asset_server.load("textures/interfaces/icons/cycles/time_morning.png")),
                     Node {
                         width: px(18.0),
                         height: px(18.0),
@@ -379,7 +379,7 @@ fn setup_minimap(
                 row.spawn((
                     MinimapWeatherIcon,
                     ImageNode::new(
-                        asset_server.load("textures/interfaces/icons/weather_clear.png"),
+                        asset_server.load("textures/interfaces/icons/cycles/weather_clear.png"),
                     ),
                     Node {
                         width: px(18.0),
@@ -833,10 +833,10 @@ fn update_minimap_ui(
         }
     }
     let time_icon_path = match h {
-        5..=10 => "textures/interfaces/icons/time_morning.png",
-        11..=16 => "textures/interfaces/icons/time_noon.png",
-        17..=20 => "textures/interfaces/icons/time_evening.png",
-        _ => "textures/interfaces/icons/time_night.png",
+        5..=10 => "textures/interfaces/icons/cycles/time_morning.png",
+        11..=16 => "textures/interfaces/icons/cycles/time_noon.png",
+        17..=20 => "textures/interfaces/icons/cycles/time_evening.png",
+        _ => "textures/interfaces/icons/cycles/time_night.png",
     };
     if last_icons.2 != Some(time_icon_path) {
         last_icons.2 = Some(time_icon_path);

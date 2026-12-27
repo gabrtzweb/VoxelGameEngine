@@ -373,6 +373,12 @@ pub fn mesh_shaped_voxels(
             fixtures::mesh_flower_pot(buffers, fx, fy, fz, side_layer, dirt_layer);
             continue;
         }
+        if shape == BlockShape::FlowerPotLarge {
+            let (dirt_layer, _) =
+                textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
+            fixtures::mesh_flower_pot_large(buffers, fx, fy, fz, side_layer, dirt_layer);
+            continue;
+        }
         if shape == BlockShape::Globe {
             let (ball_a_layer, _) =
                 textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
@@ -1029,6 +1035,25 @@ pub fn mesh_shaped_voxels(
                 top_tint,
                 textures,
             );
+            if voxel == Voxel::AquaSeaShells
+                && let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel)
+            {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
             continue;
         }
         if shape == BlockShape::WallDecal {
@@ -1113,6 +1138,7 @@ pub fn mesh_shaped_voxels(
             | BlockShape::HangingFruit
             | BlockShape::Campfire
             | BlockShape::FlowerPot
+            | BlockShape::FlowerPotLarge
             | BlockShape::Globe
             | BlockShape::Candle
             | BlockShape::Mushroom

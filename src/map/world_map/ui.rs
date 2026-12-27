@@ -9,14 +9,16 @@ use bevy::{
 
 use crate::{
     core::{
-        AppFont, ControlSettings, DynamicInputPrompt, InputAction, InputPromptAtlas, Localization,
-        spawn_input_prompt, text_shadow_default,
+        AppFont, ControlSettings, InputAction, InputPromptAtlas, Localization,
+        text_shadow_default,
     },
     menu::{
         ThemedButton,
         menu_bar::MENU_BAR_HEIGHT,
         theme::{
-            DarkFantasyUiKit, palette, spawn_nine_slice_card, spawn_right_docked_banner_overhang_bg,
+            CanvasControlsConfig, DarkFantasyUiKit, UiIcon, palette,
+            spawn_canvas_controls_bar, spawn_left_docked_stone_sidebar_bg,
+            spawn_nine_slice_card, spawn_ui_icon,
         },
     },
     player::{GameMode, Player},
@@ -28,6 +30,7 @@ pub(super) fn spawn_world_map_ui(
     mut map_state: ResMut<WorldMapState>,
     mut waypoints: ResMut<WorldWaypoints>,
     mut ctx_menu: ResMut<WorldMapContextMenu>,
+    mut sidebar_state: ResMut<WorldMapSidebarState>,
     layers: Res<WorldMapLayers>,
     game_mode: Option<Res<GameMode>>,
     player_query: Query<&Transform, With<Player>>,
@@ -38,6 +41,11 @@ pub(super) fn spawn_world_map_ui(
     input_prompts: Option<Res<InputPromptAtlas>>,
     controls: Option<Res<ControlSettings>>,
 ) {
+    sidebar_state.hover_expanded = false;
+    sidebar_state.suppress_hover_until_leave = false;
+    sidebar_state.collapse_grace = 0.0;
+    sidebar_state.anim_t = if sidebar_state.pinned_open { 1.0 } else { 0.0 };
+    let initial_left = -MAP_SIDEBAR_HIDDEN_OFFSET * (1.0 - sidebar_state.anim_t);
     let font_handle = app_font.as_ref().map(|f| f.source()).unwrap_or_default();
     let make_font = |size: f32| TextFont {
         font: font_handle.clone(),
@@ -283,103 +291,130 @@ pub(super) fn spawn_world_map_ui(
                             });
                         }
                     });
-
-                // Subtle bottom-left controls hint with Kenney pixel-art input prompts
-                let pan_lbl = t("map.hint.pan", "Move");
-                let actions_lbl = t("map.hint.actions", "Actions");
-                let center_lbl = t("map.hint.center", "Center");
-                let close_lbl = t("map.hint.close", "Close");
-                viewport
-                    .spawn((
-                        Pickable::IGNORE,
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(18.0),
-                            bottom: px(14.0),
-                            padding: UiRect::axes(px(12.0), px(6.0)),
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: px(14.0),
-                            ..default()
-                        },
-                        BackgroundColor(Color::srgba(0.05, 0.06, 0.08, 0.82)),
-                        ZIndex(40),
-                    ))
-                    .with_children(|pill| {
-                        if let Some(ref atlas) = input_prompts {
-                            let items: [(DynamicInputPrompt, &str); 4] = [
-                                (DynamicInputPrompt::Mouse(MouseButton::Left), &pan_lbl),
-                                (DynamicInputPrompt::Mouse(MouseButton::Right), &actions_lbl),
-                                (DynamicInputPrompt::Key(KeyCode::Space), &center_lbl),
-                                (
-                                    DynamicInputPrompt::Action(InputAction::WorldMap),
-                                    &close_lbl,
-                                ),
-                            ];
-                            for (prompt, label) in items {
-                                pill.spawn((
-                                    Pickable::IGNORE,
-                                    Node {
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Row,
-                                        align_items: AlignItems::Center,
-                                        column_gap: px(6.0),
-                                        ..default()
-                                    },
-                                ))
-                                .with_children(|grp| {
-                                    spawn_input_prompt(
-                                        grp,
-                                        atlas,
-                                        prompt,
-                                        controls.as_deref(),
-                                        20.0,
-                                    );
-                                    grp.spawn((
-                                        Pickable::IGNORE,
-                                        Text::new(label),
-                                        make_font(13.0),
-                                        TextColor(palette::TEXT_MUTED),
-                                        text_shadow_default(),
-                                    ));
-                                });
-                            }
-                        } else {
-                            let hint_text = t(
-                                "map.controls_hint",
-                                "LMB Drag: Pan  |  RMB: Actions  |  Scroll: Zoom  |  Space: Center",
-                            );
-                            pill.spawn((
-                                Pickable::IGNORE,
-                                Text::new(hint_text),
-                                make_font(13.0),
-                                TextColor(palette::TEXT_MUTED),
-                                text_shadow_default(),
-                            ));
-                        }
-                    });
             });
 
-            // Right-Docked Full-Height Map Sidebar (Dark Fantasy banner + left ragged edge)
+            // Unified bottom-right canvas controls bar (Kenney input prompts + zoom/reset controls)
+            spawn_canvas_controls_bar(
+                root,
+                &asset_server,
+                input_prompts.as_deref(),
+                controls.as_deref(),
+                loc.as_deref(),
+                &make_font,
+                CanvasControlsConfig {
+                    show_rmb_actions: true,
+                    close_action: InputAction::WorldMap,
+                    initial_zoom: map_state.zoom,
+                },
+            );
+
+            // Stationary Left Collapsed Strip (aged weathered parchment matching Skills/Journal/Quests)
             root.spawn((
+                WorldMapSidebarCollapsedStrip,
                 Node {
-                    position_type: PositionType::Relative,
-                    width: px(palette::DRAWER_COL1_WIDTH),
-                    min_width: px(palette::DRAWER_COL1_WIDTH),
-                    flex_shrink: 0.0,
-                    height: percent(100.0),
-                    padding: UiRect::all(px(20.0)),
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(MAP_SIDEBAR_COLLAPSED_WIDTH),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
-                    row_gap: px(14.0),
+                    align_items: AlignItems::Center,
+                    padding: UiRect::top(px(22.0)),
+                    row_gap: px(12.0),
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
-                ZIndex(10),
+                ZIndex(9),
             ))
-            .with_children(|sidebar| {
-                spawn_right_docked_banner_overhang_bg(sidebar, &kit);
+            .with_children(|strip| {
+                spawn_left_docked_stone_sidebar_bg(strip, &kit);
+
+                strip.spawn((
+                    Pickable::IGNORE,
+                    ImageNode {
+                        image: UiIcon::Map.load(&asset_server),
+                        color: palette::TEXT_SILVER_BRIGHT,
+                        ..default()
+                    },
+                    Node {
+                        width: px(24.0),
+                        height: px(24.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    ZIndex(2),
+                ));
+                strip.spawn((
+                    Node {
+                        width: px(2.0),
+                        height: px(22.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    BackgroundColor(palette::CRIMSON_BORDER),
+                    ZIndex(2),
+                ));
+                strip.spawn((
+                    WorldMapSidebarStripArrow,
+                    Pickable::IGNORE,
+                    ImageNode {
+                        image: UiIcon::ChevronRight.load(&asset_server),
+                        color: palette::STONE_TEXT_MUTED,
+                        ..default()
+                    },
+                    Node {
+                        position_type: PositionType::Absolute,
+                        right: px(6.0),
+                        top: percent(48.0),
+                        width: px(16.0),
+                        height: px(16.0),
+                        ..default()
+                    },
+                    ZIndex(3),
+                ));
+            });
+
+            // Zero-reflow Sliding Full Overlay Map Sidebar (Left-Docked, weathered parchment deckled edge)
+            root.spawn((
+                WorldMapSidebarDrawer,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(initial_left),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(MAP_SIDEBAR_EXPANDED_WIDTH),
+                    min_width: px(MAP_SIDEBAR_EXPANDED_WIDTH),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+                if sidebar_state.pinned_open {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                },
+                ZIndex(14),
+            ))
+            .with_children(|drawer| {
+                spawn_left_docked_stone_sidebar_bg(drawer, &kit);
+
+                drawer
+                    .spawn((
+                        Node {
+                            width: px(MAP_SIDEBAR_EXPANDED_WIDTH),
+                            min_width: px(MAP_SIDEBAR_EXPANDED_WIDTH),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            padding: UiRect::new(px(20.0), px(30.0), px(20.0), px(20.0)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(14.0),
+                            overflow: Overflow::scroll_y(),
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
+                    .with_children(|sidebar| {
 
                 // Quick Actions
                 sidebar
@@ -396,7 +431,8 @@ pub(super) fn spawn_world_map_ui(
                         actions.spawn((
                             Text::new(t("map.tools", "MAP TOOLS").to_uppercase()),
                             make_font(12.0),
-                            TextColor(palette::TEXT_MUTED),
+                            TextColor(palette::STONE_TEXT_MUTED),
+                    text_shadow_default(),
                         ));
 
                         let btn_theme = ThemedButton::subtle();
@@ -473,7 +509,8 @@ pub(super) fn spawn_world_map_ui(
                         picker_sec.spawn((
                             Text::new(t("map.waypoint_icon", "WAYPOINT ICON").to_uppercase()),
                             make_font(11.0),
-                            TextColor(palette::TEXT_MUTED),
+                            TextColor(palette::STONE_TEXT_MUTED),
+                    text_shadow_default(),
                         ));
 
                         picker_sec
@@ -550,7 +587,8 @@ pub(super) fn spawn_world_map_ui(
                         wps.spawn((
                             Text::new(t("map.waypoints", "WAYPOINTS").to_uppercase()),
                             make_font(11.0),
-                            TextColor(palette::TEXT_MUTED),
+                            TextColor(palette::STONE_TEXT_MUTED),
+                    text_shadow_default(),
                         ));
 
                         wps.spawn((
@@ -590,7 +628,8 @@ pub(super) fn spawn_world_map_ui(
                         layer_sec.spawn((
                             Text::new(t("map.layers", "LAYERS & FILTERS").to_uppercase()),
                             make_font(11.0),
-                            TextColor(palette::TEXT_MUTED),
+                            TextColor(palette::STONE_TEXT_MUTED),
+                    text_shadow_default(),
                         ));
 
                         {
@@ -747,6 +786,52 @@ pub(super) fn spawn_world_map_ui(
                             text_shadow_default(),
                         ));
                     });
+                    });
+
+                // Subtle borderless toggle/pin chevron on the drawer's inner right edge
+                drawer
+                    .spawn((
+                        Button,
+                        Hovered::default(),
+                        WorldMapSidebarToggleBtn,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            right: px(6.0),
+                            top: percent(47.0),
+                            width: px(24.0),
+                            height: px(48.0),
+                            display: Display::Flex,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                        ZIndex(20),
+                    ))
+                    .with_children(|btn| {
+                        btn.spawn((
+                            WorldMapSidebarToggleIcon,
+                            Pickable::IGNORE,
+                            ImageNode {
+                                image: if sidebar_state.pinned_open {
+                                    UiIcon::ChevronLeft.load(&asset_server)
+                                } else {
+                                    UiIcon::ChevronRight.load(&asset_server)
+                                },
+                                color: if sidebar_state.pinned_open {
+                                    palette::TEXT_ACCENT
+                                } else {
+                                    palette::STONE_TEXT_MUTED
+                                },
+                                ..default()
+                            },
+                            Node {
+                                width: px(16.0),
+                                height: px(16.0),
+                                ..default()
+                            },
+                        ));
+                    });
             });
         });
 }
@@ -860,7 +945,8 @@ pub(super) fn rebuild_waypoint_ui_if_dirty(
                 list.spawn((
                     Text::new(empty_text),
                     make_font(11.0),
-                    TextColor(palette::TEXT_MUTED),
+                    TextColor(palette::STONE_TEXT_MUTED),
+                    text_shadow_default(),
                 ));
                 return;
             }
@@ -980,16 +1066,17 @@ pub(super) fn rebuild_waypoint_ui_if_dirty(
                         }),
                     ))
                     .with_children(|ren| {
-                        ren.spawn((
-                            Pickable::IGNORE,
-                            Text::new("E"),
-                            make_font(10.0),
-                            TextColor(if is_editing {
+                        spawn_ui_icon(
+                            ren,
+                            &asset_server,
+                            UiIcon::Edit,
+                            12.0,
+                            if is_editing {
                                 Color::srgb(0.08, 0.08, 0.10)
                             } else {
                                 palette::TEXT_PRIMARY
-                            }),
-                        ));
+                            },
+                        );
                     });
 
                     // Delete button
@@ -1008,12 +1095,13 @@ pub(super) fn rebuild_waypoint_ui_if_dirty(
                         BackgroundColor(Color::srgba(0.28, 0.12, 0.14, 0.70)),
                     ))
                     .with_children(|del| {
-                        del.spawn((
-                            Pickable::IGNORE,
-                            Text::new("x"),
-                            make_font(11.0),
-                            TextColor(Color::srgb(0.96, 0.65, 0.65)),
-                        ));
+                        spawn_ui_icon(
+                            del,
+                            &asset_server,
+                            UiIcon::Trash,
+                            12.0,
+                            Color::srgb(0.96, 0.65, 0.65),
+                        );
                     });
                 });
             }

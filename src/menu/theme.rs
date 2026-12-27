@@ -58,7 +58,7 @@ pub mod palette {
     pub const TEXT_MUTED: Color = Color::srgb(0.58, 0.59, 0.63);
 
     pub const TEXT_SILVER_BRIGHT: Color = Color::srgb(0.95, 0.96, 0.98);
-    pub const TEXT_NAV_IDLE: Color = Color::srgb(0.78, 0.79, 0.82);
+    pub const TEXT_NAV_IDLE: Color = Color::srgb(0.88, 0.89, 0.92);
     pub const CRIMSON_BG: Color = Color::srgba(0.30, 0.06, 0.09, 0.88);
     pub const CRIMSON_BG_HOVER: Color = Color::srgba(0.44, 0.09, 0.13, 0.96);
     pub const CRIMSON_BORDER: Color = Color::srgba(0.82, 0.22, 0.27, 0.96);
@@ -66,6 +66,11 @@ pub mod palette {
 
     pub const BANNER_OBS_BG: Color =
         Color::srgba(9.0 / 255.0, 8.0 / 255.0, 11.0 / 255.0, 250.0 / 255.0);
+
+    // Subtle weathered stone sidebar palette (high contrast over #5e5e5e-#636363 stone)
+    pub const STONE_TEXT_MUTED: Color = Color::srgb(0.86, 0.87, 0.90);
+    pub const STONE_DIVIDER: Color = Color::srgba(0.14, 0.14, 0.16, 0.85);
+    pub const STONE_CARD_BG: Color = Color::srgba(0.06, 0.058, 0.070, 0.90);
 }
 
 /// Pure-code button styling component supporting Obsidian/Silver/Crimson states.
@@ -128,6 +133,9 @@ pub struct DarkFantasyUiKit {
     pub banner_edge_left: Handle<Image>,
     pub banner_edge_right: Handle<Image>,
     pub banner_center_tile: Handle<Image>,
+    pub stone_menubar_tile: Handle<Image>,
+    pub stone_sidebar_tile: Handle<Image>,
+    pub stone_sidebar_edge_right: Handle<Image>,
     pub tab_underline_left: Handle<Image>,
     pub tab_underline_line: Handle<Image>,
     pub tab_underline_center: Handle<Image>,
@@ -149,6 +157,9 @@ pub struct DarkFantasyUiKit {
     pub button_square_idle: Handle<Image>,
     pub button_square_hover: Handle<Image>,
     pub button_square_accent: Handle<Image>,
+    pub ui_chevron_left: Handle<Image>,
+    pub ui_chevron_right: Handle<Image>,
+    pub ui_close: Handle<Image>,
 }
 
 impl DarkFantasyUiKit {
@@ -160,6 +171,12 @@ impl DarkFantasyUiKit {
                 .load("textures/interfaces/containers/banner_edge_right.png"),
             banner_center_tile: asset_server
                 .load("textures/interfaces/containers/banner_center_tile.png"),
+            stone_menubar_tile: asset_server
+                .load("textures/interfaces/containers/stone_menubar_tile.png"),
+            stone_sidebar_tile: asset_server
+                .load("textures/interfaces/containers/stone_sidebar_tile.png"),
+            stone_sidebar_edge_right: asset_server
+                .load("textures/interfaces/containers/stone_sidebar_edge_right.png"),
             tab_underline_left: asset_server
                 .load("textures/interfaces/containers/tab_underline_left.png"),
             tab_underline_line: asset_server
@@ -193,6 +210,9 @@ impl DarkFantasyUiKit {
                 .load("textures/interfaces/containers/button_square_hover.png"),
             button_square_accent: asset_server
                 .load("textures/interfaces/containers/button_square_accent.png"),
+            ui_chevron_left: UiIcon::ChevronLeft.load(asset_server),
+            ui_chevron_right: UiIcon::ChevronRight.load(asset_server),
+            ui_close: UiIcon::Close.load(asset_server),
         }
     }
 }
@@ -532,6 +552,84 @@ pub fn spawn_right_docked_banner_overhang_bg(
                     ..default()
                 },
                 ZIndex(1),
+            ));
+        });
+}
+
+/// Left-docked carved slate-stone sidebar with beveled right edge, chipped notches, and drop shadow.
+pub fn spawn_left_docked_stone_sidebar_bg(
+    parent: &mut ChildSpawnerCommands,
+    kit: &DarkFantasyUiKit,
+) {
+    parent
+        .spawn((
+            bevy::picking::Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(0.0),
+                right: px(0.0),
+                bottom: px(0.0),
+                ..default()
+            },
+            ZIndex(0),
+        ))
+        .with_children(|wrap| {
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.stone_sidebar_tile.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: true,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    ..default()
+                },
+                ZIndex(0),
+            ));
+            // Subtle cast shadow beneath the Menu Top Bar
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    height: px(4.0),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.35)),
+                ZIndex(1),
+            ));
+            wrap.spawn((
+                bevy::picking::Pickable::IGNORE,
+                ImageNode {
+                    image: kit.stone_sidebar_edge_right.clone(),
+                    image_mode: NodeImageMode::Tiled {
+                        tile_x: false,
+                        tile_y: true,
+                        stretch_value: 1.0,
+                    },
+                    ..default()
+                },
+                Node {
+                    position_type: PositionType::Absolute,
+                    right: px(-8.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(20.0),
+                    ..default()
+                },
+                ZIndex(2),
             ));
         });
 }
@@ -971,4 +1069,347 @@ pub fn spawn_banner_header(
         UiRect::axes(px(0.0), px(14.0)),
         Color::WHITE,
     );
+}
+
+/// Curated pixel-art UI icons sourced from the HackerNoon Pixel Icon Library (Solid, CC BY 4.0).
+/// Each asset is a 48x48 pure-white RGBA bitmap (2x integer upscale of the 24x24 source grid)
+/// loaded with linear filtering so tinting and fractional `UiScale` scaling stay symmetrical.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum UiIcon {
+    ArrowLeft,
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
+    ChevronDown,
+    ChevronUp,
+    Search,
+    Plus,
+    Minus,
+    Close,
+    Check,
+    Edit,
+    Trash,
+    Pin,
+    Map,
+    Reset,
+    Lock,
+    Unlock,
+    Sparkle,
+    Star,
+    Bullet,
+}
+
+impl UiIcon {
+    pub const fn asset_path(self) -> &'static str {
+        match self {
+            Self::ArrowLeft => "textures/interfaces/icons/ui/ui_arrow_left.png",
+            Self::ArrowRight => "textures/interfaces/icons/ui/ui_arrow_right.png",
+            Self::ChevronLeft => "textures/interfaces/icons/ui/ui_chevron_left.png",
+            Self::ChevronRight => "textures/interfaces/icons/ui/ui_chevron_right.png",
+            Self::ChevronDown => "textures/interfaces/icons/ui/ui_chevron_down.png",
+            Self::ChevronUp => "textures/interfaces/icons/ui/ui_chevron_up.png",
+            Self::Search => "textures/interfaces/icons/ui/ui_search.png",
+            Self::Plus => "textures/interfaces/icons/ui/ui_plus.png",
+            Self::Minus => "textures/interfaces/icons/ui/ui_minus.png",
+            Self::Close => "textures/interfaces/icons/ui/ui_close.png",
+            Self::Check => "textures/interfaces/icons/ui/ui_check.png",
+            Self::Edit => "textures/interfaces/icons/ui/ui_edit.png",
+            Self::Trash => "textures/interfaces/icons/ui/ui_trash.png",
+            Self::Pin => "textures/interfaces/icons/ui/ui_pin.png",
+            Self::Map => "textures/interfaces/icons/ui/ui_map.png",
+            Self::Reset => "textures/interfaces/icons/ui/ui_reset.png",
+            Self::Lock => "textures/interfaces/icons/ui/ui_lock.png",
+            Self::Unlock => "textures/interfaces/icons/ui/ui_unlock.png",
+            Self::Sparkle => "textures/interfaces/icons/ui/ui_sparkle.png",
+            Self::Star => "textures/interfaces/icons/ui/ui_star.png",
+            Self::Bullet => "textures/interfaces/icons/ui/ui_bullet.png",
+        }
+    }
+
+    pub fn load(self, asset_server: &AssetServer) -> Handle<Image> {
+        asset_server
+            .load_builder()
+            .with_settings(|s: &mut bevy::image::ImageLoaderSettings| {
+                s.sampler = bevy::image::ImageSampler::linear();
+            })
+            .load(self.asset_path())
+    }
+}
+
+/// Spawns a crisp, tinted, non-pickable `UiIcon` image node.
+pub fn spawn_ui_icon(
+    parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
+    icon: UiIcon,
+    size_px: f32,
+    color: Color,
+) {
+    spawn_ui_icon_z(parent, asset_server, icon, size_px, color, 0);
+}
+
+/// Spawns a crisp, tinted, non-pickable `UiIcon` image node with an explicit `ZIndex`.
+pub fn spawn_ui_icon_z(
+    parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
+    icon: UiIcon,
+    size_px: f32,
+    color: Color,
+    z_index: i32,
+) {
+    parent.spawn((
+        bevy::picking::Pickable::IGNORE,
+        ImageNode {
+            image: icon.load(asset_server),
+            color,
+            ..default()
+        },
+        Node {
+            width: px(size_px),
+            height: px(size_px),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        ZIndex(z_index),
+    ));
+}
+
+/// Marker on the unified bottom-right navigation/zoom controls bar shared by Skills and World Map.
+#[derive(Component)]
+pub struct CanvasControlsBar;
+
+/// Action triggered by buttons on `CanvasControlsBar`.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasControlAction {
+    ZoomIn,
+    ZoomOut,
+    ResetView,
+}
+
+/// Interactive button on `CanvasControlsBar`.
+#[derive(Component, Clone, Copy)]
+pub struct CanvasControlBtn(pub CanvasControlAction);
+
+/// Dynamic zoom percentage label on `CanvasControlsBar`.
+#[derive(Component)]
+pub struct CanvasZoomText;
+
+/// Configuration for `spawn_canvas_controls_bar`.
+pub struct CanvasControlsConfig {
+    pub show_rmb_actions: bool,
+    pub close_action: crate::core::InputAction,
+    pub initial_zoom: f32,
+}
+
+/// Spawns the unified bottom-right canvas navigation bar combining Kenney input prompts
+/// with interactive zoom (`-` / `%` / `+`) and reset controls.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_canvas_controls_bar(
+    parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
+    input_prompts: Option<&crate::core::InputPromptAtlas>,
+    controls: Option<&crate::core::ControlSettings>,
+    loc: Option<&crate::core::Localization>,
+    make_font: &impl Fn(f32) -> TextFont,
+    cfg: CanvasControlsConfig,
+) {
+    let t = |key: &str, fallback: &str| -> String {
+        loc.map_or_else(|| fallback.to_string(), |l| {
+            let s = l.t(key);
+            if s == key {
+                fallback.to_string()
+            } else {
+                s.to_string()
+            }
+        })
+    };
+
+    let pan_lbl = t("map.hint.pan", "Move");
+    let actions_lbl = t("map.hint.actions", "Actions");
+    let zoom_lbl = t("map.hint.zoom", "Zoom");
+    let center_lbl = t("map.hint.center", "Center");
+    let close_lbl = t("map.hint.close", "Close");
+
+    parent
+        .spawn((
+            CanvasControlsBar,
+            bevy::picking::hover::Hovered::default(),
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(24.0),
+                bottom: px(18.0),
+                padding: UiRect::axes(px(12.0), px(6.0)),
+                border: UiRect::all(px(1.0)),
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(12.0),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.04, 0.036, 0.052, 0.90)),
+            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+            ZIndex(40),
+        ))
+        .with_children(|bar| {
+            // Left section: input prompt hints
+            if let Some(atlas) = input_prompts {
+                let mut items: Vec<(crate::core::DynamicInputPrompt, &str)> = Vec::with_capacity(5);
+                items.push((
+                    crate::core::DynamicInputPrompt::Mouse(MouseButton::Left),
+                    &pan_lbl,
+                ));
+                if cfg.show_rmb_actions {
+                    items.push((
+                        crate::core::DynamicInputPrompt::Mouse(MouseButton::Right),
+                        &actions_lbl,
+                    ));
+                }
+                items.push((
+                    crate::core::DynamicInputPrompt::MouseScroll,
+                    &zoom_lbl,
+                ));
+                items.push((
+                    crate::core::DynamicInputPrompt::Key(KeyCode::Space),
+                    &center_lbl,
+                ));
+                items.push((
+                    crate::core::DynamicInputPrompt::Action(cfg.close_action),
+                    &close_lbl,
+                ));
+
+                for (prompt, label) in items {
+                    bar.spawn((
+                        bevy::picking::Pickable::IGNORE,
+                        Node {
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: px(5.0),
+                            ..default()
+                        },
+                    ))
+                    .with_children(|grp| {
+                        crate::core::spawn_input_prompt(grp, atlas, prompt, controls, 24.0);
+                        grp.spawn((
+                            bevy::picking::Pickable::IGNORE,
+                            Text::new(label),
+                            make_font(12.5),
+                            TextColor(palette::TEXT_MUTED),
+                            crate::core::text_shadow_default(),
+                        ));
+                    });
+                }
+            } else {
+                let fallback = if cfg.show_rmb_actions {
+                    "LMB: Move  |  RMB: Actions  |  Scroll: Zoom  |  Space: Center"
+                } else {
+                    "LMB: Move  |  Scroll: Zoom  |  Space: Center"
+                };
+                bar.spawn((
+                    bevy::picking::Pickable::IGNORE,
+                    Text::new(fallback),
+                    make_font(12.5),
+                    TextColor(palette::TEXT_MUTED),
+                    crate::core::text_shadow_default(),
+                ));
+            }
+
+            // Divider between prompt hints and interactive zoom/reset controls
+            bar.spawn((
+                bevy::picking::Pickable::IGNORE,
+                Node {
+                    width: px(1.0),
+                    height: px(18.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                BackgroundColor(palette::PANEL_BORDER_SUBTLE),
+            ));
+
+            // Right section: interactive Zoom Out / % / Zoom In / Reset controls
+            bar.spawn((
+                Node {
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(3.0),
+                    ..default()
+                },
+            ))
+            .with_children(|ctrls| {
+                ctrls
+                    .spawn((
+                        bevy::ui_widgets::Button,
+                        bevy::picking::hover::Hovered::default(),
+                        CanvasControlBtn(CanvasControlAction::ZoomOut),
+                        Node {
+                            width: px(26.0),
+                            height: px(26.0),
+                            display: Display::Flex,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                    ))
+                    .with_children(|b| {
+                        spawn_ui_icon(b, asset_server, UiIcon::Minus, 14.0, palette::TEXT_PRIMARY);
+                    });
+
+                ctrls
+                    .spawn(Node {
+                        min_width: px(46.0),
+                        display: Display::Flex,
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        ..default()
+                    })
+                    .with_children(|z| {
+                        z.spawn((
+                            bevy::picking::Pickable::IGNORE,
+                            CanvasZoomText,
+                            Text::new(format!("{}%", (cfg.initial_zoom * 100.0).round() as i32)),
+                            make_font(12.0),
+                            TextColor(palette::TEXT_PRIMARY),
+                        ));
+                    });
+
+                ctrls
+                    .spawn((
+                        bevy::ui_widgets::Button,
+                        bevy::picking::hover::Hovered::default(),
+                        CanvasControlBtn(CanvasControlAction::ZoomIn),
+                        Node {
+                            width: px(26.0),
+                            height: px(26.0),
+                            display: Display::Flex,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                    ))
+                    .with_children(|b| {
+                        spawn_ui_icon(b, asset_server, UiIcon::Plus, 14.0, palette::TEXT_PRIMARY);
+                    });
+
+                ctrls
+                    .spawn((
+                        bevy::ui_widgets::Button,
+                        bevy::picking::hover::Hovered::default(),
+                        CanvasControlBtn(CanvasControlAction::ResetView),
+                        Node {
+                            width: px(26.0),
+                            height: px(26.0),
+                            display: Display::Flex,
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                    ))
+                    .with_children(|b| {
+                        spawn_ui_icon(b, asset_server, UiIcon::Reset, 14.0, palette::TEXT_PRIMARY);
+                    });
+            });
+        });
 }

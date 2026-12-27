@@ -636,11 +636,17 @@ fn rebuild_screenshots_ui_if_needed(
                                         );
                                         del.spawn((
                                             bevy::picking::Pickable::IGNORE,
-                                            crate::menu::theme::FantasyButtonText,
-                                            Text::new("X"),
-                                            make_font(13.0),
-                                            TextColor(palette::TEXT_SILVER_BRIGHT),
-                                            text_shadow_default(),
+                                            ImageNode {
+                                                image: kit.ui_close.clone(),
+                                                color: palette::TEXT_SILVER_BRIGHT,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(12.0),
+                                                height: px(12.0),
+                                                flex_shrink: 0.0,
+                                                ..default()
+                                            },
                                             ZIndex(2),
                                         ));
                                     });

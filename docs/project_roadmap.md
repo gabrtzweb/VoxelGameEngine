@@ -141,10 +141,30 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 - [x] **Centered Top Menu Bar (`src/menu/menu_bar.rs`)**:
   - Removed the right-side Level and Clock status badges from the shared top bar, centered the `[Q] ... [E]` navigation strip across the screen, and kept `[ESC]` pinned to the right edge.
-- [x] **Horizontally Collapsible Skills Attributes Sidebar (`src/menu/skills/`)**:
-  - Converted the left Character/Attributes/Racial Traits column into a smooth hover-and-click collapsible drawer with a compact collapsed badge strip (`Race Icon` + `Lv. X`), giving skill trees significantly more horizontal space.
-- [ ] **Remaining Menu Tabs Polish**:
-  - Visual/layout overhaul of the Skills tree grid, Journal, Quests, World Map, and System screens.
+- [x] **Zero-Reflow Collapsible Skills Attributes Sidebar (`src/menu/skills/`)**:
+  - Converted the left Character/Attributes/Racial Traits column into a stationary compact left strip (`Race Icon` + `Lv. X` + subtle borderless chevron) with an absolute overlay sliding drawer that never re-layouts the skill tree grid, using deterministic cursor bounds for smooth hover/click pinning.
+- [x] **Unified `UiIcon` Pixel Icon Library & Split Light Input Atlases (`src/menu/theme.rs`, `src/core/input_prompts.rs`, `assets/textures/interfaces/icons/ui/`)**:
+  - Replaced legacy ASCII/Unicode arrows (`>`, `<`, `v`, `‹`, `›`, `x`) and `icon_diamond_bullet.png` with 21 genuine HackerNoon Pixel Icon Library (Solid, CC BY 4.0) glyphs rasterized as `48×48` pure-white bitmaps with linear filtering (`UiIcon`, `spawn_ui_icon`).
+  - Split the legacy dual-theme `inputs_tilemap.png` into two Light-only `48×48` zero-padding sheets (`inputs_kbm.png` `816×432` and `inputs_xbox.png` `432×240`) with linear filtering, matching `UiIcon` scale and brightness across all menus, plus a dedicated `MouseScroll` wheel prompt for Zoom hints.
+- [x] **Subtle Weathered Stone Top Bar & Left Sidebars (`src/menu/theme.rs`, `src/menu/menu_bar.rs`, `assets/textures/interfaces/containers/`)**:
+  - Rebuilt `stone_menubar_tile.png` (`864×80`), `stone_sidebar_tile.png` (`312×416`), and `stone_sidebar_edge_right.png` (`20×416`) directly from the smooth weathered stone texture and palette (`#636363` / `#5e5e5e` / `#595959` / `#525252` / `#191919`) of the reference UI, removing all heavy brick seams and oval blotches.
+  - Applied fixed, non-collapsible stone sidebars to `Journal` and `Quests` (with vertically centered contents) and collapsible overlay stone sidebars to `Skills` and `World Map`, while preserving the black torn-cloth banner on `System` / Pause / Main Menu.
+- [x] **Journal Floating Left Column, Clean Hub & Full-Width Detail Sub-Header (`src/menu/journal/`)**:
+  - Placed the vertically centered Almanac banner, candlelit Statistics ledger card, and dark Compendium summary inside the fixed `310px` carved stone left sidebar beside 4 Valor Mortis-inspired scalloped gothic cards (*Bestiary*, *Locations*, *Blocks*, *Items*) without the redundant `"COMPENDIUM"` header.
+  - Added an edge-to-edge `JournalDetailSubHeader` spanning above both columns with `[← Back to Journal | CATEGORY]` aligned over the left sidebar and horizontal sub-tabs aligned flush above the search bar (now featuring `UiIcon::Search`).
+- [x] **Quests Screen Visual Rework (`src/menu/quests.rs`)**:
+  - Moved the quest list into a fixed `310px` carved stone left sidebar with bright silver typography and borderless crimson hover ribbons, with the 3-column story/objectives/rewards + stacked parchment voxel woodcut card centered vertically beside it.
+- [x] **Opaque Interactive 5-Branch Constellation Skill Tree (`src/menu/skills/`)**:
+  - Replaced the flat tab grid with an opaque obsidian full-canvas constellation map displaying all 30 subrace skills across 5 radial branches (*Racial*, *Combat*, *Gathering*, *Crafting*, *Exploration*), connected by rotated edge lines, LMB-drag pan, scroll/`+/-`/Space zoom & reset, floating cursor-following hover tooltip (`SkillTooltipBox`, matching `Journal`), and a collapsible carved stone left Attributes/Traits sidebar.
+- [x] **World Map Left Collapsible Carved Stone Sidebar & Unified Canvas Controls Bar (`src/map/world_map/`, `src/menu/theme.rs`)**:
+  - Moved the World Map sidebar to the left using the same zero-reflow carved stone collapsible overlay strip/drawer as `Skills`, upgraded edit/delete buttons to `UiIcon::Edit`/`Trash`, and guarded map pan/zoom/right-click inputs against hovering the sidebar or controls bar.
+  - Added a single shared `spawn_canvas_controls_bar` combining Kenney input prompt hints (LMB Move, optional RMB Actions, Middle/Scroll Zoom, Space Center, Close) with interactive `-` / `%` / `+` / Reset buttons across both `Skills` and `World Map`.
+- [x] **Consistent Background Dimming Across Tabs**:
+  - Removed opaque `DRAWER_COL2_BG` overlays from `Journal` and `Quests` so Background Dimming & Blur settings behave identically across transparent menus, while `Skills` and `World Map` use matching opaque dark obsidian canvases.
+- [ ] **Remaining Dark Fantasy UI Kit Pass**:
+  - Refine shared Dark Fantasy containers/frames across the remaining menu tabs (`World Map`, `System`, and `Skills` grid).
+- [ ] **Per-Biome × Time-of-Day Painterly Almanac Backdrops**:
+  - Future polish: replace the 4 generic time/weather Almanac banners with gouache-styled screenshots of each biome across time-of-day and weather states.
 
 ---
 

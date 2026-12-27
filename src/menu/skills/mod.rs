@@ -75,6 +75,26 @@ impl SkillTreeTab {
         }
     }
 
+    pub(super) fn branch_color(self) -> Color {
+        match self {
+            Self::Racial => Color::srgb(0.86, 0.24, 0.30),
+            Self::Combat => Color::srgb(0.86, 0.36, 0.24),
+            Self::Gathering => Color::srgb(0.32, 0.74, 0.46),
+            Self::Crafting => Color::srgb(0.88, 0.66, 0.28),
+            Self::Exploration => Color::srgb(0.34, 0.66, 0.90),
+        }
+    }
+
+    pub(super) fn branch_angle_rad(self) -> f32 {
+        match self {
+            Self::Racial => -90.0_f32.to_radians(),
+            Self::Gathering => -18.0_f32.to_radians(),
+            Self::Exploration => 54.0_f32.to_radians(),
+            Self::Crafting => 126.0_f32.to_radians(),
+            Self::Combat => -162.0_f32.to_radians(),
+        }
+    }
+
     pub fn skills_for(self, subrace: CharacterSubrace) -> [SkillDef; 6] {
         match self {
             Self::Combat => [
@@ -527,8 +547,73 @@ impl SkillTreeTab {
     }
 }
 
-pub(super) const SIDEBAR_COLLAPSED_WIDTH: f32 = 58.0;
+pub(super) const SIDEBAR_COLLAPSED_WIDTH: f32 = 56.0;
 pub(super) const SIDEBAR_EXPANDED_WIDTH: f32 = super::theme::palette::DRAWER_COL1_WIDTH;
+pub(super) const SIDEBAR_HIDDEN_OFFSET: f32 = SIDEBAR_EXPANDED_WIDTH + 14.0;
+
+pub(super) const CANVAS_DEFAULT_PAN: Vec2 = Vec2::new(28.0, 28.0);
+pub(super) const CANVAS_DEFAULT_ZOOM: f32 = 0.86;
+pub(super) const CANVAS_MIN_ZOOM: f32 = 0.55;
+pub(super) const CANVAS_MAX_ZOOM: f32 = 1.65;
+
+const RACIAL_EDGES: &[(Option<usize>, usize)] = &[
+    (None, 0),
+    (None, 1),
+    (Some(0), 2),
+    (Some(1), 2),
+    (Some(2), 3),
+    (Some(2), 4),
+    (Some(2), 5),
+];
+
+const STANDARD_EDGES: &[(Option<usize>, usize)] = &[
+    (None, 0),
+    (None, 1),
+    (Some(0), 2),
+    (Some(1), 3),
+    (Some(2), 4),
+    (Some(3), 5),
+    (Some(0), 1),
+    (Some(2), 3),
+];
+
+/// Returns `(node_offsets, edges, branch_label_pos)` relative to the origin medallion `(0, 0)`.
+pub(super) fn constellation_node_offsets(
+    tab: SkillTreeTab,
+) -> ([Vec2; 6], &'static [(Option<usize>, usize)], Vec2) {
+    let ang = tab.branch_angle_rad();
+    let u = Vec2::new(ang.cos(), ang.sin());
+    let v = Vec2::new(-ang.sin(), ang.cos());
+    let pt = |r: f32, p: f32| u * r + v * p;
+
+    if tab == SkillTreeTab::Racial {
+        (
+            [
+                pt(145.0, -44.0),
+                pt(145.0, 44.0),
+                pt(248.0, 0.0),
+                pt(354.0, -88.0),
+                pt(376.0, 0.0),
+                pt(354.0, 88.0),
+            ],
+            RACIAL_EDGES,
+            pt(442.0, 0.0),
+        )
+    } else {
+        (
+            [
+                pt(145.0, -40.0),
+                pt(145.0, 40.0),
+                pt(256.0, -58.0),
+                pt(256.0, 58.0),
+                pt(366.0, -46.0),
+                pt(366.0, 46.0),
+            ],
+            STANDARD_EDGES,
+            pt(436.0, 0.0),
+        )
+    }
+}
 
 #[derive(Resource, Debug)]
 pub(super) struct SkillsSidebarState {
@@ -551,23 +636,46 @@ impl Default for SkillsSidebarState {
     }
 }
 
+#[derive(Resource, Debug)]
+pub(super) struct SkillsCanvasState {
+    pub(super) pan: Vec2,
+    pub(super) zoom: f32,
+    pub(super) dragging: bool,
+    pub(super) last_cursor: Option<Vec2>,
+    pub(super) hovered_skill: Option<(SkillTreeTab, usize)>,
+    pub(super) last_displayed_skill: Option<(SkillTreeTab, usize)>,
+}
+
+impl Default for SkillsCanvasState {
+    fn default() -> Self {
+        Self {
+            pan: CANVAS_DEFAULT_PAN,
+            zoom: CANVAS_DEFAULT_ZOOM,
+            dragging: false,
+            last_cursor: None,
+            hovered_skill: None,
+            last_displayed_skill: None,
+        }
+    }
+}
+
 #[derive(Component)]
 pub(super) struct SkillsMenuRoot;
 
 #[derive(Component)]
-pub(super) struct SkillsSidebarPanel;
-
-#[derive(Component)]
-pub(super) struct SkillsSidebarClip;
+pub(super) struct SkillsSidebarDrawer;
 
 #[derive(Component)]
 pub(super) struct SkillsSidebarCollapsedStrip;
 
 #[derive(Component)]
+pub(super) struct SkillsSidebarStripArrow;
+
+#[derive(Component)]
 pub(super) struct SkillsSidebarToggleBtn;
 
 #[derive(Component)]
-pub(super) struct SkillsSidebarToggleLabel;
+pub(super) struct SkillsSidebarToggleIcon;
 
 #[derive(Component)]
 pub(super) struct SkillsLevelText;
@@ -584,17 +692,35 @@ pub(super) struct SkillsXpFill;
 #[derive(Component)]
 pub(super) struct SkillsPointsText;
 
-#[derive(Component, Clone, Copy)]
-pub(super) struct SkillTabButton(pub(super) SkillTreeTab);
+#[derive(Component)]
+pub(super) struct SkillsCanvasViewport;
 
 #[derive(Component)]
-pub(super) struct SkillTabLabel;
+pub(super) struct SkillsCanvasWorld;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SkillNodeButton {
+    pub(super) branch: SkillTreeTab,
+    pub(super) index: usize,
+}
 
 #[derive(Component)]
-pub(super) struct SkillTabUnderline;
+pub(super) struct SkillNodeDiamondFrame;
 
-#[derive(Component, Clone, Copy)]
-pub(super) struct SkillTreeSection(pub(super) SkillTreeTab);
+#[derive(Component)]
+pub(super) struct SkillTooltipBox;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipIcon;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipTitle;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipMeta;
+
+#[derive(Component)]
+pub(super) struct SkillTooltipDesc;
 
 pub struct SkillsMenuPlugin;
 
@@ -602,13 +728,14 @@ impl Plugin for SkillsMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkillTreeTab>()
             .init_resource::<SkillsSidebarState>()
+            .init_resource::<SkillsCanvasState>()
             .add_systems(OnEnter(MenuState::Skills), spawn_skills_menu)
             .add_systems(OnExit(MenuState::Skills), despawn_skills_menu)
             .add_systems(
                 Update,
                 (
-                    handle_skill_tab_clicks,
-                    update_skill_tab_view,
+                    handle_skills_canvas_navigation,
+                    handle_skill_node_selection_and_detail,
                     update_skills_sidebar_collapse,
                     sync_skills_experience_ui,
                 )

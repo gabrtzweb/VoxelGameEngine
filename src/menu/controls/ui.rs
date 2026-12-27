@@ -352,9 +352,17 @@ pub(super) fn spawn_controls_menu(
                                             ));
                                             btn.spawn((
                                                 bevy::picking::Pickable::IGNORE,
-                                                Text::new(">"),
-                                                nav_font.clone(),
-                                                TextColor(palette::TEXT_MUTED),
+                                                ImageNode {
+                                                    image: kit.ui_chevron_right.clone(),
+                                                    color: palette::TEXT_MUTED,
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    width: px(14.0),
+                                                    height: px(14.0),
+                                                    flex_shrink: 0.0,
+                                                    ..default()
+                                                },
                                                 ZIndex(2),
                                             ));
                                         });

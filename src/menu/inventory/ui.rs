@@ -1322,9 +1322,18 @@ pub(super) fn build_inventory_ui(
                                             .with_children(|lock_overlay| {
                                                 lock_overlay.spawn((
                                                     InventoryMenuEntity,
-                                                    Text::new("X"),
-                                                    make_font(3.2 * GUI_SCALE),
-                                                    TextColor(Color::srgba(0.38, 0.42, 0.52, 0.50)),
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    ImageNode {
+                                                        image: kit.ui_close.clone(),
+                                                        color: Color::srgba(0.38, 0.42, 0.52, 0.50),
+                                                        ..default()
+                                                    },
+                                                    Node {
+                                                        width: px(12.0),
+                                                        height: px(12.0),
+                                                        flex_shrink: 0.0,
+                                                        ..default()
+                                                    },
                                                 ));
                                             });
                                         }
@@ -1566,10 +1575,18 @@ pub(super) fn build_inventory_ui(
                             .with_children(|btn| {
                                 btn.spawn((
                                     InventoryMenuEntity,
-                                    Text::new("x"),
-                                    title_font.clone(),
-                                    TextColor(palette::TEXT_ACCENT),
-                                    text_shadow_default(),
+                                    bevy::picking::Pickable::IGNORE,
+                                    ImageNode {
+                                        image: kit.ui_close.clone(),
+                                        color: palette::TEXT_ACCENT,
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(14.0),
+                                        height: px(14.0),
+                                        flex_shrink: 0.0,
+                                        ..default()
+                                    },
                                 ));
                             });
 

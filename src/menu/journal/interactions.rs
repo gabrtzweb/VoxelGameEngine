@@ -15,17 +15,210 @@ use crate::{
     world::WorldSession,
 };
 
-use super::super::{
-    MenuState,
-    theme::{FantasyButtonStyle, palette},
-};
+use super::super::{MenuState, theme::palette};
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(super) fn handle_journal_hub_interactions(
+    mouse: Res<ButtonInput<MouseButton>>,
+    keyboard: Res<ButtonInput<KeyCode>>,
+    asset_server: Option<Res<AssetServer>>,
+    loc: Option<Res<Localization>>,
+    mut search: ResMut<JournalSearchQuery>,
+    mut journal_view: ResMut<JournalView>,
+    mut active_tab: ResMut<JournalTab>,
+    cards_q: Query<(&Hovered, &JournalHubCard, &Children), With<Button>>,
+    mut card_bg_q: Query<&mut ImageNode, (With<JournalHubCardBg>, Without<JournalHubCardFrame>)>,
+    mut card_frame_q: Query<&mut ImageNode, (With<JournalHubCardFrame>, Without<JournalHubCardBg>)>,
+    mut card_title_q: Query<&mut TextColor, With<JournalHubCardTitle>>,
+    (back_q, mut stats_btn_q): (
+        Query<&Hovered, (With<JournalBackButton>, With<Button>)>,
+        Query<(&Hovered, &mut BorderColor), (With<JournalStatsSidebarBtn>, With<Button>)>,
+    ),
+    (
+        mut hub_cont_q,
+        mut detail_cont_q,
+        mut subhdr_q,
+        mut detail_title_q,
+        mut subtab_rows_q,
+    ): (
+        Query<
+            &mut Node,
+            (
+                With<JournalHubContainer>,
+                Without<JournalDetailContainer>,
+                Without<JournalDetailSubHeader>,
+                Without<JournalSubTabRow>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<JournalDetailContainer>,
+                Without<JournalHubContainer>,
+                Without<JournalDetailSubHeader>,
+                Without<JournalSubTabRow>,
+            ),
+        >,
+        Query<
+            &mut Node,
+            (
+                With<JournalDetailSubHeader>,
+                Without<JournalHubContainer>,
+                Without<JournalDetailContainer>,
+                Without<JournalSubTabRow>,
+            ),
+        >,
+        Query<&mut Text, With<JournalDetailTitle>>,
+        Query<
+            (&JournalSubTabRow, &mut Node),
+            (
+                Without<JournalHubContainer>,
+                Without<JournalDetailContainer>,
+                Without<JournalDetailSubHeader>,
+            ),
+        >,
+    ),
+) {
+    let clicked = mouse.just_pressed(MouseButton::Left);
+    let frames = asset_server.as_ref().map(|a| {
+        (
+            a.load("textures/interfaces/journal/card_frame_idle.png"),
+            a.load("textures/interfaces/journal/card_frame_hover.png"),
+        )
+    });
+
+    // Hover feedback & click navigation on the 4 clickable floating Hub cards
+    for (hovered, card, children) in &cards_q {
+        let is_lit = hovered.get();
+        let target_bg = if is_lit {
+            Color::WHITE
+        } else {
+            Color::srgba(0.84, 0.84, 0.88, 1.0)
+        };
+        let target_title = if is_lit {
+            palette::TEXT_SILVER_BRIGHT
+        } else {
+            palette::TEXT_PRIMARY
+        };
+        let target_frame = frames
+            .as_ref()
+            .map(|(idle, hover)| if is_lit { hover } else { idle });
+
+        for child in children.iter() {
+            if let Ok(mut img) = card_bg_q.get_mut(child)
+                && img.color != target_bg
+            {
+                img.color = target_bg;
+            }
+            if let Some(tf) = target_frame
+                && let Ok(mut img) = card_frame_q.get_mut(child)
+                && img.image != *tf
+            {
+                img.image = tf.clone();
+            }
+            if let Ok(mut tc) = card_title_q.get_mut(child) {
+                if tc.0 != target_title {
+                    tc.0 = target_title;
+                }
+            }
+        }
+
+        if clicked && is_lit && *journal_view == JournalView::Hub {
+            *journal_view = JournalView::Detail(card.0);
+            *active_tab = card.0.tabs()[0];
+            search.query.clear();
+            search.is_focused = false;
+        }
+    }
+
+    // Left sidebar clickable Statistics banner card
+    let stats_active = *journal_view == JournalView::Detail(JournalHubCategory::Statistics);
+    for (hovered, mut border) in &mut stats_btn_q {
+        let next_border = BorderColor::all(if stats_active {
+            palette::CRIMSON_BORDER
+        } else if hovered.get() {
+            palette::SILVER_BORDER_BRIGHT
+        } else {
+            palette::PANEL_BORDER_SUBTLE
+        });
+        if *border != next_border {
+            *border = next_border;
+        }
+        if clicked && hovered.get() {
+            if stats_active {
+                *journal_view = JournalView::Hub;
+            } else {
+                *journal_view = JournalView::Detail(JournalHubCategory::Statistics);
+                *active_tab = JournalTab::Statistics;
+            }
+            search.query.clear();
+            search.is_focused = false;
+        }
+    }
+
+    // Back button or Backspace returns from Detail to the 6-card Hub
+    let back_clicked = clicked && back_q.iter().any(|h| h.get());
+    let back_key = !search.is_focused && keyboard.just_pressed(KeyCode::Backspace);
+    if matches!(*journal_view, JournalView::Detail(_)) && (back_clicked || back_key) {
+        *journal_view = JournalView::Hub;
+        search.query.clear();
+        search.is_focused = false;
+    }
+
+    if !journal_view.is_changed() {
+        return;
+    }
+
+    match *journal_view {
+        JournalView::Hub => {
+            for mut n in &mut hub_cont_q {
+                n.display = Display::Flex;
+            }
+            for mut n in &mut detail_cont_q {
+                n.display = Display::None;
+            }
+            for mut n in &mut subhdr_q {
+                n.display = Display::None;
+            }
+        }
+        JournalView::Detail(cat) => {
+            for mut n in &mut hub_cont_q {
+                n.display = Display::None;
+            }
+            for mut n in &mut detail_cont_q {
+                n.display = Display::Flex;
+            }
+            for mut n in &mut subhdr_q {
+                n.display = Display::Flex;
+            }
+            let (title_key, fallback) = cat.title_key();
+            let title_str = loc
+                .as_ref()
+                .map_or_else(|| fallback.to_string(), |l| l.t(title_key).to_string())
+                .to_uppercase();
+            for mut t in &mut detail_title_q {
+                if t.0 != title_str {
+                    t.0 = title_str.clone();
+                }
+            }
+            for (row, mut n) in &mut subtab_rows_q {
+                n.display = if row.0 == cat && cat.tabs().len() > 1 {
+                    Display::Flex
+                } else {
+                    Display::None
+                };
+            }
+        }
+    }
+}
 
 pub(super) fn handle_journal_nav_clicks(
+    journal_view: Res<JournalView>,
     query: Query<(&Hovered, &JournalNavButton), With<Button>>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut active_tab: ResMut<JournalTab>,
 ) {
-    if !mouse.just_pressed(MouseButton::Left) {
+    if !matches!(*journal_view, JournalView::Detail(_)) || !mouse.just_pressed(MouseButton::Left) {
         return;
     }
     for (hovered, nav_btn) in &query {
@@ -37,18 +230,41 @@ pub(super) fn handle_journal_nav_clicks(
 
 pub(super) fn update_journal_tab_view(
     active_tab: Res<JournalTab>,
-    mut nav_query: Query<(&JournalNavButton, &mut FantasyButtonStyle)>,
+    nav_query: Query<(&JournalNavButton, &Hovered, &Children)>,
+    mut labels_query: Query<&mut TextColor, With<JournalSubTabLabel>>,
+    mut underlines_query: Query<&mut Visibility, With<JournalSubTabUnderline>>,
     mut sections_query: Query<(&JournalSection, &mut Node)>,
 ) {
-    if !active_tab.is_changed() {
-        return;
+    for (nav_btn, hovered, children) in &nav_query {
+        let is_active = nav_btn.0 == *active_tab;
+        for child in children.iter() {
+            if let Ok(mut color) = labels_query.get_mut(child) {
+                let next_color = if is_active {
+                    palette::TEXT_ACCENT
+                } else if hovered.get() {
+                    palette::TEXT_PRIMARY
+                } else {
+                    palette::TEXT_MUTED
+                };
+                if color.0 != next_color {
+                    color.0 = next_color;
+                }
+            }
+            if let Ok(mut vis) = underlines_query.get_mut(child) {
+                let next_vis = if is_active {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                };
+                if *vis != next_vis {
+                    *vis = next_vis;
+                }
+            }
+        }
     }
 
-    for (nav_btn, mut fantasy) in &mut nav_query {
-        let next = nav_btn.0 == *active_tab;
-        if fantasy.active != next {
-            fantasy.active = next;
-        }
+    if !active_tab.is_changed() {
+        return;
     }
 
     for (sec, mut node) in &mut sections_query {
@@ -154,6 +370,7 @@ pub(super) fn handle_journal_scroll_and_scrollbar(
 
 #[allow(clippy::type_complexity)]
 pub(super) fn update_journal_tooltip(
+    journal_view: Res<JournalView>,
     active_tab: Res<JournalTab>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     ui_scale: Option<Res<UiScale>>,
@@ -179,6 +396,15 @@ pub(super) fn update_journal_tooltip(
         ),
     >,
 ) {
+    if *journal_view == JournalView::Hub {
+        if let Ok((_, mut box_vis, _)) = tip_box_q.single_mut()
+            && *box_vis != Visibility::Hidden
+        {
+            *box_vis = Visibility::Hidden;
+        }
+        return;
+    }
+
     let mut hovered_text: Option<String> = None;
 
     for (hovered, card, tip, mut border) in &mut cards_q {
@@ -361,6 +587,23 @@ pub(super) fn apply_journal_search_filter(
     }
 }
 
+pub(super) fn almanac_bg_path(
+    hour: u32,
+    weather: crate::environment::weather::WeatherType,
+) -> &'static str {
+    use crate::environment::weather::WeatherType;
+    if matches!(weather, WeatherType::Snow | WeatherType::Blizzard) {
+        "textures/interfaces/journal/sidebar_almanac_snow.png"
+    } else if (7..17).contains(&hour) {
+        "textures/interfaces/journal/sidebar_almanac_day.png"
+    } else if (5..7).contains(&hour) || (17..20).contains(&hour) {
+        "textures/interfaces/journal/sidebar_almanac_dusk.png"
+    } else {
+        "textures/interfaces/journal/sidebar_almanac_night.png"
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn update_journal_almanac(
     env_state: Option<Res<EnvironmentState>>,
     weather: Option<Res<WeatherManager>>,
@@ -402,8 +645,30 @@ pub(super) fn update_journal_almanac(
             Without<JournalTimeText>,
         ),
     >,
-    mut time_icon_q: Query<&mut ImageNode, (With<JournalTimeIcon>, Without<JournalWeatherIcon>)>,
-    mut weather_icon_q: Query<&mut ImageNode, (With<JournalWeatherIcon>, Without<JournalTimeIcon>)>,
+    mut time_icon_q: Query<
+        &mut ImageNode,
+        (
+            With<JournalTimeIcon>,
+            Without<JournalWeatherIcon>,
+            Without<JournalAlmanacBg>,
+        ),
+    >,
+    mut weather_icon_q: Query<
+        &mut ImageNode,
+        (
+            With<JournalWeatherIcon>,
+            Without<JournalTimeIcon>,
+            Without<JournalAlmanacBg>,
+        ),
+    >,
+    mut almanac_bg_q: Query<
+        &mut ImageNode,
+        (
+            With<JournalAlmanacBg>,
+            Without<JournalTimeIcon>,
+            Without<JournalWeatherIcon>,
+        ),
+    >,
     mut last_env: Local<Option<(u32, u32, u32, crate::core::Locale)>>,
     mut last_weather: Local<
         Option<(
@@ -411,13 +676,16 @@ pub(super) fn update_journal_almanac(
             crate::core::Locale,
         )>,
     >,
+    mut last_bg: Local<Option<&'static str>>,
 ) {
     let locale_key = loc
         .as_ref()
         .map_or(crate::core::Locale::EnUs, |l| l.active_locale);
+    let mut cur_hour = 8u32;
     if let Some(ref env) = env_state {
         let day_num = env.day_count;
         let (hour, minute) = crate::environment::time::clock_hour_minute(env.time_of_day);
+        cur_hour = hour;
         if *last_env != Some((day_num, hour, minute, locale_key)) {
             *last_env = Some((day_num, hour, minute, locale_key));
             let season_name = loc.as_ref().map_or("SPRING".to_string(), |l| {
@@ -451,6 +719,11 @@ pub(super) fn update_journal_almanac(
         }
     }
 
+    let cur_weather = weather
+        .as_ref()
+        .map_or(crate::environment::weather::WeatherType::Clear, |w| {
+            w.current
+        });
     if let Some(ref w) = weather
         && *last_weather != Some((w.current, locale_key))
     {
@@ -469,6 +742,17 @@ pub(super) fn update_journal_almanac(
         for mut img in &mut weather_icon_q {
             if img.image != icon_handle {
                 img.image = icon_handle.clone();
+            }
+        }
+    }
+
+    let bg_path = almanac_bg_path(cur_hour, cur_weather);
+    if *last_bg != Some(bg_path) {
+        *last_bg = Some(bg_path);
+        let bg_handle = asset_server.load(bg_path);
+        for mut img in &mut almanac_bg_q {
+            if img.image != bg_handle {
+                img.image = bg_handle.clone();
             }
         }
     }

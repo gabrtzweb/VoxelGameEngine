@@ -1072,12 +1072,13 @@ pub(super) fn spawn_three_columns(
                                         ))
                                         .with_children(
                                             |b| {
-                                                b.spawn((
-                                                    Pickable::IGNORE,
-                                                    Text::new("<"),
-                                                    make_text_font(font_handle, 13.0),
-                                                    TextColor(palette::TEXT_ACCENT),
-                                                ));
+                                                crate::menu::theme::spawn_ui_icon(
+                                                    b,
+                                                    asset_server,
+                                                    crate::menu::theme::UiIcon::ChevronLeft,
+                                                    13.0,
+                                                    palette::TEXT_ACCENT,
+                                                );
                                             },
                                         );
                                         bar.spawn((
@@ -1102,12 +1103,13 @@ pub(super) fn spawn_three_columns(
                                         ))
                                         .with_children(
                                             |b| {
-                                                b.spawn((
-                                                    Pickable::IGNORE,
-                                                    Text::new(">"),
-                                                    make_text_font(font_handle, 13.0),
-                                                    TextColor(palette::TEXT_ACCENT),
-                                                ));
+                                                crate::menu::theme::spawn_ui_icon(
+                                                    b,
+                                                    asset_server,
+                                                    crate::menu::theme::UiIcon::ChevronRight,
+                                                    13.0,
+                                                    palette::TEXT_ACCENT,
+                                                );
                                             },
                                         );
                                     });

@@ -130,6 +130,7 @@ The texturing aesthetic and art direction of the game are heavily inspired by th
 
 - **Ashen** by [Aim_Boot](https://modrinth.com/resourcepack/ashen) (Visual Style & Art Inspiration)
 - **Excalibur** by [Maffhew](https://modrinth.com/resourcepack/excal) (Aesthetic Inspiration & Reference)
+- **HackerNoon Pixel Icon Library** ([hackernoon/pixel-icon-library](https://github.com/hackernoon/pixel-icon-library), CC BY 4.0) — Solid UI icon glyphs rasterized under `assets/textures/interfaces/icons/ui/`
 
 While the project adopts this distinctive visual language, the textures are not direct or identical 1:1 copies. Virtually all textures in the engine have been custom-crafted, repainted, recolored, expanded with animation frames, or tailored specifically for this engine. Both creators are credited here as a matter of creative inspiration, artistic acknowledgement, and legal safety.
 

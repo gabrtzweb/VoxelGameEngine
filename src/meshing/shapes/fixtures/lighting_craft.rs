@@ -1090,6 +1090,175 @@ pub fn mesh_flower_pot(
     );
 }
 
+/// Wide stepped square terracotta planter (same 6/16 height as regular FlowerPot,
+/// 12/16 lower body with overhanging 14/16 rim collar and recessed loam soil bed).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_pot_large(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    pot_layer: u16,
+    dirt_layer: u16,
+) {
+    let tint = [1.0, 1.0, 1.0, 0.0];
+
+    // 1. Lower stepped body [2..14, 0..4, 2..14] with 2px thick walls & bottom base
+    // North wall
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [2.0, 0.0, 2.0],
+        [14.0, 4.0, 4.0],
+        pot_layer,
+        1.0,
+        tint,
+        [2.0, 0.0, 14.0, 2.0],
+        [2.0, 14.0, 14.0, 16.0],
+        [2.0, 10.0, 14.0, 14.0],
+    );
+    // South wall
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [2.0, 0.0, 12.0],
+        [14.0, 4.0, 14.0],
+        pot_layer,
+        1.0,
+        tint,
+        [2.0, 0.0, 14.0, 2.0],
+        [2.0, 14.0, 14.0, 16.0],
+        [2.0, 10.0, 14.0, 14.0],
+    );
+    // West wall
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [2.0, 0.0, 4.0],
+        [4.0, 4.0, 12.0],
+        pot_layer,
+        1.0,
+        tint,
+        [1.0, 0.0, 3.0, 8.0],
+        [2.0, 14.0, 10.0, 16.0],
+        [4.0, 10.0, 12.0, 14.0],
+    );
+    // East wall
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [12.0, 0.0, 4.0],
+        [14.0, 4.0, 12.0],
+        pot_layer,
+        1.0,
+        tint,
+        [1.0, 0.0, 3.0, 8.0],
+        [2.0, 14.0, 10.0, 16.0],
+        [4.0, 10.0, 12.0, 14.0],
+    );
+    // Bottom base [4..12, 0..1, 4..12]
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [4.0, 0.0, 4.0],
+        [12.0, 1.0, 12.0],
+        pot_layer,
+        1.0,
+        tint,
+        [4.0, 0.0, 12.0, 8.0],
+        [4.0, 14.0, 12.0, 16.0],
+        [4.0, 14.0, 12.0, 16.0],
+    );
+
+    // 2. Upper overhanging rim collar [1..15, 4..6, 1..15] with 2px thick walls & hollow [3..13]
+    // North rim
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [1.0, 4.0, 1.0],
+        [15.0, 6.0, 3.0],
+        pot_layer,
+        1.0,
+        tint,
+        [1.0, 0.0, 15.0, 2.0],
+        [1.0, 14.0, 15.0, 16.0],
+        [1.0, 8.0, 15.0, 10.0],
+    );
+    // South rim
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [1.0, 4.0, 13.0],
+        [15.0, 6.0, 15.0],
+        pot_layer,
+        1.0,
+        tint,
+        [1.0, 2.0, 15.0, 4.0],
+        [1.0, 14.0, 15.0, 16.0],
+        [1.0, 8.0, 15.0, 10.0],
+    );
+    // West rim
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [1.0, 4.0, 3.0],
+        [3.0, 6.0, 13.0],
+        pot_layer,
+        1.0,
+        tint,
+        [1.0, 0.0, 3.0, 8.0],
+        [1.0, 14.0, 11.0, 16.0],
+        [3.0, 8.0, 13.0, 10.0],
+    );
+    // East rim
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [13.0, 4.0, 3.0],
+        [15.0, 6.0, 13.0],
+        pot_layer,
+        1.0,
+        tint,
+        [13.0, 0.0, 15.0, 8.0],
+        [1.0, 14.0, 11.0, 16.0],
+        [3.0, 8.0, 13.0, 10.0],
+    );
+
+    // 3. Recessed inner loam dirt bed [3..13, 1..4.5, 3..13]
+    emit_pixel_box(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [3.0, 1.0, 3.0],
+        [13.0, 4.5, 13.0],
+        dirt_layer,
+        1.0,
+        tint,
+        [3.0, 3.0, 13.0, 13.0],
+        [3.0, 3.0, 13.0, 13.0],
+        [3.0, 11.5, 13.0, 15.0],
+    );
+}
+
 /// Rotating brass-stand world globe (`deco_globe_stand` stays fixed while the inner globe spins).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_globe(

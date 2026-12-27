@@ -13,14 +13,16 @@ use crate::{
 use super::super::{
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
-        DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg,
-        spawn_nine_slice_card,
+        DarkFantasyUiKit, UiIcon, palette, spawn_divider_h, spawn_left_docked_stone_sidebar_bg,
+        spawn_ui_icon,
     },
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_journal_menu(
     mut commands: Commands,
     active_tab: Res<JournalTab>,
+    mut journal_view: ResMut<JournalView>,
     progress: Res<JournalProgress>,
     map_cache: Option<Res<crate::map::cache::MapCache>>,
     env_state: Option<Res<EnvironmentState>>,
@@ -33,13 +35,25 @@ pub(super) fn spawn_journal_menu(
     local_config: Option<Res<crate::core::LocalConfig>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
 ) {
+    *journal_view = JournalView::Hub;
     let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
     let make_font = |size: f32| {
         let mut tf = TextFont {
             font_size: FontSize::Px(size),
             ..default()
         };
         if let Some(ref font) = font_handle {
+            tf.font = font.clone();
+        }
+        tf
+    };
+    let make_heading_font = |size: f32| {
+        let mut tf = TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        };
+        if let Some(ref font) = heading_handle {
             tf.font = font.clone();
         }
         tf
@@ -73,7 +87,6 @@ pub(super) fn spawn_journal_menu(
     let weather_str = t(weather_loc_key(&weather_debug), &weather_debug);
     let weather_icon = asset_server.load(weather_type.icon_path());
 
-    let compendium_header = t("journal.compendium", "COMPENDIUM");
     let search_placeholder = t("journal.search.placeholder", "Search compendium...");
     let _entry_lbl = t("journal.entry", "Entry");
     let _undiscovered_lbl = t("journal.undiscovered", "Undiscovered");
@@ -82,6 +95,41 @@ pub(super) fn spawn_journal_menu(
         "journal.empty_catalog",
         "No entries discovered yet. Collect or place items in your inventory to record them here.",
     );
+
+    // Precompute compact discovery counters for the 6 Hub cards
+    let bestiary_discovered = 1 + progress.discovered_mobs.len();
+    let bestiary_total = crate::player::CharacterSubrace::ALL.len()
+        + crate::entities::AnimalKind::ALL.len()
+        + crate::entities::EnemySubrace::ALL.len();
+    let biomes_discovered = progress.discovered_biomes.len();
+    let biomes_total = BiomeType::ALL.len();
+
+    let count_tabs = |tabs: &[JournalTab]| -> (usize, usize) {
+        let mut disc = 0usize;
+        let mut total = 0usize;
+        for v in Voxel::ALL {
+            if v == Voxel::Air || v.is_secondary_light_variant() {
+                continue;
+            }
+            if tabs.iter().any(|&tb| voxel_matches_journal_tab(tb, v)) {
+                total += 1;
+                if progress.discovered_voxels.contains(&v) {
+                    disc += 1;
+                }
+            }
+        }
+        (disc, total)
+    };
+    let (blocks_disc, blocks_total) = count_tabs(JournalHubCategory::Blocks.tabs());
+    let (items_disc, items_total) = count_tabs(JournalHubCategory::Items.tabs());
+    let time_played_str = format_duration(progress.time_played_secs);
+
+    let idle_frame = asset_server.load("textures/interfaces/journal/card_frame_idle.png");
+    let back_lbl = t("journal.hub.back", "Back to Journal");
+    let compendium_entries_count = progress.discovered_biomes.len()
+        + progress.discovered_voxels.len()
+        + progress.discovered_mobs.len()
+        + 1;
 
     commands
         .spawn((
@@ -102,7 +150,7 @@ pub(super) fn spawn_journal_menu(
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Left Column: Almanac + Compendium Header + Sub-tabs + Statistics (Dark Fantasy banner + right ragged edge)
+            // Left Fixed Stone Sidebar (non-collapsible, top-aligned so Detail nav fits below Compendium)
             root.spawn((
                 Node {
                     position_type: PositionType::Relative,
@@ -110,208 +158,750 @@ pub(super) fn spawn_journal_menu(
                     min_width: px(palette::DRAWER_COL1_WIDTH),
                     flex_shrink: 0.0,
                     height: percent(100.0),
-                    padding: UiRect::vertical(px(20.0)),
+                    padding: UiRect::new(px(20.0), px(20.0), px(20.0), px(20.0)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
-                    row_gap: px(2.0),
+                    justify_content: JustifyContent::FlexStart,
+                    row_gap: px(4.0),
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
                 ZIndex(10),
             ))
-            .with_children(|nav| {
-                spawn_left_docked_banner_overhang_bg(nav, &kit);
+            .with_children(|sidebar| {
+                spawn_left_docked_stone_sidebar_bg(sidebar, &kit);
 
-                // Compact World Almanac Card at top
-                nav.spawn((
-                    Node {
-                        margin: UiRect::new(px(18.0), px(18.0), px(0.0), px(16.0)),
-                        padding: UiRect::all(px(12.0)),
-                        display: Display::Flex,
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(8.0),
-                        ..default()
-                    },
-                    ZIndex(2),
-                ))
-                .with_children(|almanac| {
-                    spawn_nine_slice_card(almanac, &kit);
-                    almanac
-                        .spawn((
-                            Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                justify_content: JustifyContent::SpaceBetween,
-                                align_items: AlignItems::Center,
+                // 1. Live World Almanac Card (dynamic time-of-day / weather background)
+                sidebar
+                    .spawn((
+                        Node {
+                            position_type: PositionType::Relative,
+                            width: percent(100.0),
+                            height: px(138.0),
+                            border: UiRect::all(px(1.5)),
+                            overflow: Overflow::clip(),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::SpaceBetween,
+                            padding: UiRect::all(px(14.0)),
+                            ..default()
+                        },
+                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                        ZIndex(2),
+                    ))
+                    .with_children(|almanac| {
+                        almanac.spawn((
+                            JournalAlmanacBg,
+                            bevy::picking::Pickable::IGNORE,
+                            ImageNode {
+                                image: asset_server.load(almanac_bg_path(hour, weather_type)),
+                                image_mode: NodeImageMode::Stretch,
                                 ..default()
                             },
-                            ZIndex(2),
-                        ))
-                        .with_children(|row| {
-                            row.spawn((
-                                JournalSeasonText,
-                                Text::new(season_str),
-                                make_font(13.0),
-                                TextColor(palette::TEXT_ACCENT),
-                                text_shadow_default(),
-                            ));
-                            row.spawn((
-                                JournalDayText,
-                                Text::new(format!("{day_lbl} {day_num}")),
-                                make_font(13.0),
-                                TextColor(palette::TEXT_MUTED),
-                            ));
-                        });
-
-                    almanac
-                        .spawn((
                             Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                justify_content: JustifyContent::SpaceBetween,
-                                align_items: AlignItems::Center,
+                                position_type: PositionType::Absolute,
+                                left: px(0.0),
+                                top: px(0.0),
+                                right: px(0.0),
+                                bottom: px(0.0),
                                 ..default()
                             },
+                            ZIndex(0),
+                        ));
+
+                        almanac.spawn((
+                            Text::new(t("journal.hub.almanac", "ALMANAC").to_uppercase()),
+                            make_font(11.0),
+                            TextColor(palette::TEXT_MUTED),
+                            text_shadow_default(),
                             ZIndex(2),
-                        ))
-                        .with_children(|row| {
-                            row.spawn(Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: px(6.0),
-                                ..default()
-                            })
-                            .with_children(|time_row| {
-                                time_row.spawn((
-                                    JournalTimeIcon,
-                                    ImageNode {
-                                        image: time_icon,
+                        ));
+
+                        almanac
+                            .spawn((
+                                Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(8.0),
+                                    ..default()
+                                },
+                                ZIndex(2),
+                            ))
+                            .with_children(|rows| {
+                                rows.spawn(Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                })
+                                .with_children(|r1| {
+                                    r1.spawn((
+                                        JournalSeasonText,
+                                        Text::new(season_str),
+                                        make_font(14.0),
+                                        TextColor(palette::TEXT_ACCENT),
+                                        text_shadow_default(),
+                                    ));
+                                    r1.spawn((
+                                        JournalDayText,
+                                        Text::new(format!("{day_lbl} {day_num}")),
+                                        make_font(13.0),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                        text_shadow_default(),
+                                    ));
+                                });
+
+                                rows.spawn(Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                })
+                                .with_children(|r2| {
+                                    r2.spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        column_gap: px(6.0),
                                         ..default()
-                                    },
-                                    Node {
-                                        width: px(18.0),
-                                        height: px(18.0),
+                                    })
+                                    .with_children(|time_row| {
+                                        time_row.spawn((
+                                            JournalTimeIcon,
+                                            ImageNode {
+                                                image: time_icon,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(18.0),
+                                                height: px(18.0),
+                                                ..default()
+                                            },
+                                        ));
+                                        time_row.spawn((
+                                            JournalTimeText,
+                                            Text::new(time_str),
+                                            make_font(15.0),
+                                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                                            text_shadow_default(),
+                                        ));
+                                    });
+
+                                    r2.spawn(Node {
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        column_gap: px(6.0),
                                         ..default()
-                                    },
-                                ));
-                                time_row.spawn((
-                                    JournalTimeText,
-                                    Text::new(time_str),
-                                    make_font(13.0),
-                                    TextColor(palette::TEXT_PRIMARY),
-                                ));
+                                    })
+                                    .with_children(|weather_row| {
+                                        weather_row.spawn((
+                                            JournalWeatherIcon,
+                                            ImageNode {
+                                                image: weather_icon,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(18.0),
+                                                height: px(18.0),
+                                                ..default()
+                                            },
+                                        ));
+                                        weather_row.spawn((
+                                            JournalWeatherText,
+                                            Text::new(weather_str),
+                                            make_font(13.0),
+                                            TextColor(palette::TEXT_PRIMARY),
+                                            text_shadow_default(),
+                                        ));
+                                    });
+                                });
                             });
+                    });
 
-                            row.spawn(Node {
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::Center,
-                                column_gap: px(6.0),
-                                ..default()
-                            })
-                            .with_children(|weather_row| {
-                                weather_row.spawn((
-                                    JournalWeatherIcon,
-                                    ImageNode {
-                                        image: weather_icon,
-                                        ..default()
-                                    },
-                                    Node {
-                                        width: px(18.0),
-                                        height: px(18.0),
-                                        ..default()
-                                    },
-                                ));
-                                weather_row.spawn((
-                                    JournalWeatherText,
-                                    Text::new(weather_str),
-                                    make_font(13.0),
-                                    TextColor(palette::TEXT_PRIMARY),
-                                ));
-                            });
-                        });
-                });
-
-                // COMPENDIUM section header
-                nav.spawn((
-                    Text::new(compendium_header.to_uppercase()),
-                    make_font(11.0),
-                    TextColor(palette::TEXT_MUTED),
-                    Node {
-                        margin: UiRect::new(px(26.0), px(22.0), px(4.0), px(6.0)),
-                        ..default()
-                    },
-                    ZIndex(2),
-                ));
-
-                for tab in JournalTab::COMPENDIUM_TABS {
-                    let lbl = t(tab.loc_key(), tab.fallback_label());
-                    spawn_nav_item(
-                        nav,
-                        &kit,
-                        tab,
-                        tab == *active_tab,
-                        &lbl,
-                        make_font(15.0),
-                        make_font(14.0),
-                    );
-                }
-
-                // Ornate horizontal divider before Statistics
                 spawn_divider_h(
-                    nav,
+                    sidebar,
                     &kit,
-                    px(palette::DRAWER_COL1_WIDTH - 48.0),
-                    UiRect::new(px(24.0), px(24.0), px(8.0), px(6.0)),
+                    Val::Percent(100.0),
+                    UiRect::vertical(px(12.0)),
                     Color::WHITE,
                 );
 
-                let stats_lbl = t(
-                    JournalTab::Statistics.loc_key(),
-                    JournalTab::Statistics.fallback_label(),
-                );
-                spawn_nav_item(
-                    nav,
-                    &kit,
-                    JournalTab::Statistics,
-                    *active_tab == JournalTab::Statistics,
-                    &stats_lbl,
-                    make_font(15.0),
-                    make_font(14.0),
-                );
+                // 2. Clickable Statistics Banner Card (candlelit ledger & oil lamp background)
+                sidebar
+                    .spawn((
+                        Button,
+                        Hovered::default(),
+                        JournalStatsSidebarBtn,
+                        Node {
+                            position_type: PositionType::Relative,
+                            width: percent(100.0),
+                            height: px(126.0),
+                            border: UiRect::all(px(1.5)),
+                            overflow: Overflow::clip(),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::SpaceBetween,
+                            padding: UiRect::all(px(14.0)),
+                            ..default()
+                        },
+                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                        ZIndex(2),
+                    ))
+                    .with_children(|stats| {
+                        stats.spawn((
+                            bevy::picking::Pickable::IGNORE,
+                            ImageNode {
+                                image: asset_server
+                                    .load("textures/interfaces/journal/sidebar_stats_bg.png"),
+                                image_mode: NodeImageMode::Stretch,
+                                ..default()
+                            },
+                            Node {
+                                position_type: PositionType::Absolute,
+                                left: px(0.0),
+                                top: px(0.0),
+                                right: px(0.0),
+                                bottom: px(0.0),
+                                ..default()
+                            },
+                            ZIndex(0),
+                        ));
+
+                        stats
+                            .spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                Node {
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
+                                    ..default()
+                                },
+                                ZIndex(2),
+                            ))
+                            .with_children(|top| {
+                                top.spawn((
+                                    Text::new(t("journal.hub.statistics", "STATISTICS").to_uppercase()),
+                                    make_heading_font(18.0),
+                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                    text_shadow_default(),
+                                ));
+                                spawn_ui_icon(
+                                    top,
+                                    &asset_server,
+                                    UiIcon::ChevronRight,
+                                    16.0,
+                                    palette::TEXT_ACCENT,
+                                );
+                            });
+
+                        stats
+                            .spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                Node {
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(4.0),
+                                    ..default()
+                                },
+                                ZIndex(2),
+                            ))
+                            .with_children(|metrics| {
+                                metrics.spawn((
+                                    Text::new(format!(
+                                        "{}: {}",
+                                        t("journal.stats.time_played", "Time Played"),
+                                        time_played_str
+                                    )),
+                                    make_font(12.5),
+                                    TextColor(palette::TEXT_PRIMARY),
+                                    text_shadow_default(),
+                                ));
+                                metrics.spawn((
+                                    Text::new(format!(
+                                        "{}: {}",
+                                        t("journal.stats.compendium_entries", "Compendium Entries"),
+                                        compendium_entries_count
+                                    )),
+                                    make_font(12.0),
+                                    TextColor(palette::TEXT_MUTED),
+                                    text_shadow_default(),
+                                ));
+                            });
+                    });
+
+                // 3. Compact Compendium Progress Summary (dark sepia-inked frame for high contrast on parchment)
+                sidebar
+                    .spawn((
+                        Node {
+                            width: percent(100.0),
+                            margin: UiRect::top(px(14.0)),
+                            padding: UiRect::all(px(14.0)),
+                            border: UiRect::all(px(1.5)),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(10.0),
+                            ..default()
+                        },
+                        BackgroundColor(palette::STONE_CARD_BG),
+                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                        ZIndex(2),
+                    ))
+                    .with_children(|sum| {
+                        sum.spawn((
+                            Text::new(t("journal.compendium", "COMPENDIUM").to_uppercase()),
+                            make_font(11.0),
+                            TextColor(palette::TEXT_MUTED),
+                        ));
+                        let summary_rows = [
+                            (
+                                t("journal.hub.bestiary", "Bestiary"),
+                                bestiary_discovered,
+                                bestiary_total,
+                            ),
+                            (
+                                t("journal.hub.locations", "Locations"),
+                                biomes_discovered,
+                                biomes_total,
+                            ),
+                            (t("journal.hub.blocks", "Blocks"), blocks_disc, blocks_total),
+                            (t("journal.hub.items", "Items"), items_disc, items_total),
+                        ];
+                        for (lbl, disc, tot) in summary_rows {
+                            let frac = (disc as f32 / tot.max(1) as f32).clamp(0.0, 1.0) * 100.0;
+                            sum.spawn(Node {
+                                width: percent(100.0),
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(4.0),
+                                ..default()
+                            })
+                            .with_children(|r| {
+                                r.spawn(Node {
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    ..default()
+                                })
+                                .with_children(|top| {
+                                    top.spawn((
+                                        Text::new(lbl),
+                                        make_font(12.5),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                    ));
+                                    top.spawn((
+                                        Text::new(format!("{disc} / {tot}")),
+                                        make_font(12.0),
+                                        TextColor(palette::TEXT_MUTED),
+                                    ));
+                                });
+                                r.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(4.0),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::SLOT_EMPTY_BG),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|bar| {
+                                    bar.spawn((
+                                        Node {
+                                            width: percent(frac),
+                                            height: percent(100.0),
+                                            ..default()
+                                        },
+                                        BackgroundColor(palette::CRIMSON_BORDER),
+                                    ));
+                                });
+                            });
+                        }
+                    });
+
+                // 4. Detail Navigation Card (visible only in Detail view, directly beneath Compendium)
+                sidebar
+                    .spawn((
+                        JournalDetailSubHeader,
+                        Node {
+                            width: percent(100.0),
+                            margin: UiRect::top(px(14.0)),
+                            display: Display::None,
+                            flex_direction: FlexDirection::Column,
+                            ..default()
+                        },
+                        ZIndex(2),
+                    ))
+                    .with_children(|subhdr| {
+                        spawn_divider_h(
+                            subhdr,
+                            &kit,
+                            Val::Percent(100.0),
+                            UiRect::bottom(px(12.0)),
+                            Color::WHITE,
+                        );
+
+                        subhdr
+                            .spawn((
+                                Node {
+                                    width: percent(100.0),
+                                    padding: UiRect::all(px(12.0)),
+                                    border: UiRect::all(px(1.5)),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Column,
+                                    row_gap: px(10.0),
+                                    ..default()
+                                },
+                                BackgroundColor(palette::STONE_CARD_BG),
+                                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                            ))
+                            .with_children(|card| {
+                                card.spawn((
+                                    Button,
+                                    Hovered::default(),
+                                    JournalBackButton,
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(32.0),
+                                        padding: UiRect::horizontal(px(4.0)),
+                                        display: Display::Flex,
+                                        flex_direction: FlexDirection::Row,
+                                        align_items: AlignItems::Center,
+                                        column_gap: px(8.0),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::NONE),
+                                ))
+                                .with_children(|btn| {
+                                    spawn_ui_icon(
+                                        btn,
+                                        &asset_server,
+                                        UiIcon::ArrowLeft,
+                                        14.0,
+                                        palette::TEXT_ACCENT,
+                                    );
+                                    btn.spawn((
+                                        bevy::picking::Pickable::IGNORE,
+                                        Text::new(back_lbl),
+                                        make_font(13.5),
+                                        TextColor(palette::TEXT_PRIMARY),
+                                        text_shadow_default(),
+                                    ));
+                                });
+
+                                card.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(1.0),
+                                        flex_shrink: 0.0,
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::PANEL_BORDER_SUBTLE),
+                                ));
+
+                                card.spawn((
+                                    JournalDetailTitle,
+                                    Text::new(""),
+                                    make_heading_font(18.0),
+                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                    text_shadow_default(),
+                                ));
+
+                                for cat in [JournalHubCategory::Blocks, JournalHubCategory::Items] {
+                                    card.spawn((
+                                        JournalSubTabRow(cat),
+                                        Node {
+                                            width: percent(100.0),
+                                            display: Display::None,
+                                            flex_direction: FlexDirection::Column,
+                                            row_gap: px(4.0),
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|tabs| {
+                                        for &tab in cat.tabs() {
+                                            let is_active = tab == *active_tab;
+                                            let lbl = t(tab.loc_key(), tab.fallback_label());
+                                            tabs.spawn((
+                                                Button,
+                                                Hovered::default(),
+                                                JournalNavButton(tab),
+                                                Node {
+                                                    position_type: PositionType::Relative,
+                                                    width: percent(100.0),
+                                                    height: px(30.0),
+                                                    padding: UiRect::new(
+                                                        px(12.0),
+                                                        px(8.0),
+                                                        px(0.0),
+                                                        px(0.0),
+                                                    ),
+                                                    display: Display::Flex,
+                                                    flex_direction: FlexDirection::Row,
+                                                    align_items: AlignItems::Center,
+                                                    ..default()
+                                                },
+                                                BackgroundColor(Color::NONE),
+                                            ))
+                                            .with_children(|tb| {
+                                                tb.spawn((
+                                                    JournalSubTabUnderline,
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Node {
+                                                        position_type: PositionType::Absolute,
+                                                        left: px(0.0),
+                                                        top: px(4.0),
+                                                        bottom: px(4.0),
+                                                        width: px(2.5),
+                                                        ..default()
+                                                    },
+                                                    BackgroundColor(palette::CRIMSON_BORDER),
+                                                    if is_active {
+                                                        Visibility::Visible
+                                                    } else {
+                                                        Visibility::Hidden
+                                                    },
+                                                ));
+                                                tb.spawn((
+                                                    JournalSubTabLabel,
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new(lbl.to_uppercase()),
+                                                    make_font(12.5),
+                                                    TextColor(if is_active {
+                                                        palette::TEXT_ACCENT
+                                                    } else {
+                                                        palette::TEXT_MUTED
+                                                    }),
+                                                    text_shadow_default(),
+                                                ));
+                                            });
+                                        }
+                                    });
+                                }
+                            });
+                    });
             });
 
-            // Right Main Panel Wrapper (Scrollable content + Right-edge Scrollbar)
+            // Right Main Stage: switches cleanly between 4-Card Voxel Hub and Detail View
             root.spawn((
                 Node {
                     flex_grow: 1.0,
                     height: percent(100.0),
                     display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
+                    flex_direction: FlexDirection::Column,
                     align_items: AlignItems::Stretch,
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL2_BG),
+                BackgroundColor(Color::NONE),
                 ZIndex(1),
             ))
-            .with_children(|right_wrap| {
-                // Scrollable Journal Content Area
-                right_wrap
+            .with_children(|stage| {
+                // 1. Centered 4-Card Valor Mortis Voxel Hub
+                stage
                     .spawn((
-                        JournalScrollArea,
-                        ScrollPosition::default(),
+                        JournalHubContainer,
                         Node {
-                            flex_grow: 1.0,
+                            width: percent(100.0),
                             height: percent(100.0),
-                            padding: UiRect::new(px(50.0), px(20.0), px(32.0), px(32.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
-                            overflow: Overflow::scroll_y(),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            padding: UiRect::new(px(48.0), px(36.0), px(12.0), px(12.0)),
+                            row_gap: px(20.0),
                             ..default()
                         },
+                        ZIndex(10),
                     ))
-                    .with_children(|main| {
+                    .with_children(|hub| {
+                        hub.spawn(Node {
+                            width: percent(100.0),
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Row,
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::Center,
+                            column_gap: px(26.0),
+                            ..default()
+                        })
+                        .with_children(|row| {
+                            let spawn_clickable_card =
+                                |parent: &mut ChildSpawnerCommands,
+                                 cat: JournalHubCategory,
+                                 bg_path: &'static str,
+                                 sub_text: String| {
+                                    let (title_key, fallback) = cat.title_key();
+                                    let title_str = t(title_key, fallback).to_uppercase();
+                                    let bg_handle = asset_server.load(bg_path);
+                                    parent
+                                        .spawn((
+                                            Button,
+                                            Hovered::default(),
+                                            JournalHubCard(cat),
+                                            Node {
+                                                position_type: PositionType::Relative,
+                                                width: px(268.0),
+                                                max_height: px(490.0),
+                                                flex_shrink: 1.0,
+                                                aspect_ratio: Some(280.0 / 512.0),
+                                                display: Display::Flex,
+                                                justify_content: JustifyContent::Center,
+                                                align_items: AlignItems::Center,
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::NONE),
+                                        ))
+                                        .with_children(|card| {
+                                            card.spawn((
+                                                JournalHubCardBg,
+                                                bevy::picking::Pickable::IGNORE,
+                                                ImageNode {
+                                                    image: bg_handle,
+                                                    image_mode: NodeImageMode::Stretch,
+                                                    color: Color::srgba(0.84, 0.84, 0.88, 1.0),
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(0.0),
+                                                    top: px(0.0),
+                                                    right: px(0.0),
+                                                    bottom: px(0.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(0),
+                                            ));
+                                            card.spawn((
+                                                JournalHubCardFrame,
+                                                bevy::picking::Pickable::IGNORE,
+                                                ImageNode {
+                                                    image: idle_frame.clone(),
+                                                    image_mode: NodeImageMode::Stretch,
+                                                    ..default()
+                                                },
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(0.0),
+                                                    top: px(0.0),
+                                                    right: px(0.0),
+                                                    bottom: px(0.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(1),
+                                            ));
+                                            card.spawn((
+                                                JournalHubCardTitle,
+                                                bevy::picking::Pickable::IGNORE,
+                                                Text::new(title_str),
+                                                TextLayout::justify(Justify::Center),
+                                                make_heading_font(24.0),
+                                                TextColor(palette::TEXT_PRIMARY),
+                                                text_shadow_default(),
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(16.0),
+                                                    right: px(16.0),
+                                                    bottom: px(84.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(2),
+                                            ));
+                                            card.spawn((
+                                                bevy::picking::Pickable::IGNORE,
+                                                Text::new(sub_text),
+                                                TextLayout::justify(Justify::Center),
+                                                make_font(12.5),
+                                                TextColor(palette::TEXT_MUTED),
+                                                text_shadow_default(),
+                                                Node {
+                                                    position_type: PositionType::Absolute,
+                                                    left: px(16.0),
+                                                    right: px(16.0),
+                                                    bottom: px(40.0),
+                                                    ..default()
+                                                },
+                                                ZIndex(2),
+                                            ));
+                                        });
+                                };
+
+                            spawn_clickable_card(
+                                row,
+                                JournalHubCategory::Bestiary,
+                                "textures/interfaces/journal/card_bg_bestiary.png",
+                                format!("{bestiary_discovered} / {bestiary_total}"),
+                            );
+                            spawn_clickable_card(
+                                row,
+                                JournalHubCategory::Locations,
+                                "textures/interfaces/journal/card_bg_locations.png",
+                                format!("{biomes_discovered} / {biomes_total}"),
+                            );
+                            spawn_clickable_card(
+                                row,
+                                JournalHubCategory::Blocks,
+                                "textures/interfaces/journal/card_bg_blocks.png",
+                                format!("{blocks_disc} / {blocks_total}"),
+                            );
+                            spawn_clickable_card(
+                                row,
+                                JournalHubCategory::Items,
+                                "textures/interfaces/journal/card_bg_items.png",
+                                format!("{items_disc} / {items_total}"),
+                            );
+                        });
+                    });
+
+                // 2. Detail Container inside Right Stage (Top Sub-Header + Scrollable Content)
+                stage
+                    .spawn((
+                        JournalDetailContainer,
+                        Node {
+                            width: percent(100.0),
+                            height: percent(100.0),
+                            display: Display::None,
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::Stretch,
+                            ..default()
+                        },
+                        ZIndex(10),
+                    ))
+                    .with_children(|detail| {
+                        // Full-width scrollable body row (sub-header now spans edge-to-edge at top of root)
+                        detail
+                            .spawn((
+                                Node {
+                                    flex_grow: 1.0,
+                                    min_height: px(0.0),
+                                    width: percent(100.0),
+                                    display: Display::Flex,
+                                    flex_direction: FlexDirection::Row,
+                                    align_items: AlignItems::Stretch,
+                                    ..default()
+                                },
+                                ZIndex(1),
+                            ))
+                            .with_children(|right_wrap| {
+                                // Scrollable Journal Content Area
+                                right_wrap
+                                    .spawn((
+                                        JournalScrollArea,
+                                        ScrollPosition::default(),
+                                        Node {
+                                            flex_grow: 1.0,
+                                            height: percent(100.0),
+                                            padding: UiRect::new(px(48.0), px(24.0), px(28.0), px(32.0)),
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Column,
+                                            overflow: Overflow::scroll_y(),
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(|main| {
                         // 1. Biomes & Regions (44 biomes grouped by climate, visited biomes highlighted)
                         main.spawn((
                             JournalSection(JournalTab::Biomes),
@@ -376,6 +966,7 @@ pub(super) fn spawn_journal_menu(
 
                             spawn_journal_search_bar(
                                 sec,
+                                &asset_server,
                                 JournalTab::Biomes,
                                 &search_placeholder,
                                 &make_font,
@@ -644,10 +1235,49 @@ pub(super) fn spawn_journal_menu(
                             // Search bar inside Bestiary & Races
                             spawn_journal_search_bar(
                                 sec,
+                                &asset_server,
                                 JournalTab::Bestiary,
                                 &search_placeholder,
                                 &make_font,
                             );
+
+                            // Future Story Characters placeholder group
+                            sec.spawn(Node {
+                                display: Display::Flex,
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(8.0),
+                                ..default()
+                            })
+                            .with_children(|grp| {
+                                grp.spawn((
+                                    Text::new(
+                                        t("journal.bestiary.cat.characters", "Story Characters")
+                                            .to_uppercase(),
+                                    ),
+                                    make_font(12.0),
+                                    TextColor(palette::TEXT_MUTED),
+                                ));
+                                grp.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        padding: UiRect::axes(px(16.0), px(14.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.45)),
+                                    BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                ))
+                                .with_children(|box_node| {
+                                    box_node.spawn((
+                                        Text::new(t(
+                                            "journal.bestiary.characters_empty",
+                                            "Notable characters met during your journey will be recorded here.",
+                                        )),
+                                        make_font(12.5),
+                                        TextColor(palette::TEXT_MUTED),
+                                    ));
+                                });
+                            });
 
                             // Category: Native Peoples
                             let mut bestiary_cat_entity = Entity::PLACEHOLDER;
@@ -1095,6 +1725,7 @@ pub(super) fn spawn_journal_menu(
 
                                 spawn_journal_search_bar(
                                     sec,
+                                    &asset_server,
                                     tab,
                                     &search_placeholder,
                                     &make_font,
@@ -1654,6 +2285,8 @@ pub(super) fn spawn_journal_menu(
                             BackgroundColor(palette::ACCENT_LINE),
                         ));
                     });
+                    });
+            });
             });
 
             // Floating Dark Fantasy hover tooltip for all Journal Compendium cards

@@ -248,6 +248,176 @@ pub fn mesh_flat_pad(
     tint_color: [f32; 4],
     textures: &VoxelTextureRegistry,
 ) {
+    if voxel == Voxel::AquaSeaShells {
+        // 4-variant 8x8 quadrant sheet (16x16 atlas): pick quadrant, 90° Y rotation,
+        // and subtle floor jitter deterministically from world coordinates.
+        let mut h = (world_voxel.x as u32).wrapping_mul(0x9E37_79B1);
+        h ^= (world_voxel.y as u32).wrapping_mul(0x85EB_CA6B);
+        h ^= (world_voxel.z as u32).wrapping_mul(0xC2B2_AE35);
+        h ^= h >> 15;
+        let q_idx = (h & 3) as usize;
+        let qx = (q_idx & 1) as f32;
+        let qy = ((q_idx >> 1) & 1) as f32;
+        let u_min = qx * 0.5;
+        let v_min = qy * 0.5;
+        let u_max = u_min + 0.5;
+        let v_max = v_min + 0.5;
+
+        let rot = ((h >> 2).wrapping_add(orientation as u32) & 3) as usize;
+        let ox = (((h >> 4) & 3) as f32 - 1.5) * (1.5 / 16.0);
+        let oz = (((h >> 6) & 3) as f32 - 1.5) * (1.5 / 16.0);
+        let base_x = fx + 0.25 + ox;
+        let base_z = fz + 0.25 + oz;
+        let y_bot = fy + 0.004;
+        let y_top = y_bot + 1.0 / 16.0;
+        let shell_tint = [1.0, 1.0, 1.0, 0.0];
+
+        let rot_xz = |lx: f32, lz: f32| -> (f32, f32) {
+            let (rx, rz) = match rot {
+                0 => (lx, lz),
+                1 => (0.5 - lz, lx),
+                2 => (0.5 - lx, 0.5 - lz),
+                _ => (lz, 0.5 - lx),
+            };
+            (base_x + rx, base_z + rz)
+        };
+        let rot_normal = |nx: f32, nz: f32| -> [f32; 3] {
+            match rot {
+                0 => [nx, 0.0, nz],
+                1 => [-nz, 0.0, nx],
+                2 => [-nx, 0.0, -nz],
+                _ => [nz, 0.0, -nx],
+            }
+        };
+
+        let (tx0, tz0) = rot_xz(0.0, 0.5);
+        let (tx1, tz1) = rot_xz(0.5, 0.5);
+        let (tx2, tz2) = rot_xz(0.5, 0.0);
+        let (tx3, tz3) = rot_xz(0.0, 0.0);
+
+        // Top face (+Y)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [tx0, y_top, tz0],
+                [tx1, y_top, tz1],
+                [tx2, y_top, tz2],
+                [tx3, y_top, tz3],
+            ],
+            [0.0, 1.0, 0.0],
+            texture_layer,
+            frame_count,
+            shell_tint,
+            [
+                [u_min, v_max],
+                [u_max, v_max],
+                [u_max, v_min],
+                [u_min, v_min],
+            ],
+        );
+        // Bottom face (-Y)
+        push_quad_face_uvs(
+            buffers,
+            [
+                [tx3, y_bot, tz3],
+                [tx2, y_bot, tz2],
+                [tx1, y_bot, tz1],
+                [tx0, y_bot, tz0],
+            ],
+            [0.0, -1.0, 0.0],
+            texture_layer,
+            frame_count,
+            shell_tint,
+            [
+                [u_min, v_min],
+                [u_max, v_min],
+                [u_max, v_max],
+                [u_min, v_max],
+            ],
+        );
+
+        // Extruded 1px alpha-silhouette side walls for the selected quadrant
+        if let Some(side_quads) = textures.pad_side_edges.get(&texture_layer) {
+            for q in side_quads {
+                if q.u0 < u_min || q.u0 >= u_max || q.v0 < v_min || q.v0 >= v_max {
+                    continue;
+                }
+                let lx0 = q.x0 - u_min;
+                let lx1 = q.x1 - u_min;
+                let lz0 = q.z0 - v_min;
+                let lz1 = q.z1 - v_min;
+                let (verts, normal, uvs) = match q.normal_dir {
+                    0 => {
+                        let (ax, az) = rot_xz(lx1, lz0);
+                        let (bx, bz) = rot_xz(lx0, lz0);
+                        (
+                            [
+                                [ax, y_bot, az],
+                                [bx, y_bot, bz],
+                                [bx, y_top, bz],
+                                [ax, y_top, az],
+                            ],
+                            rot_normal(0.0, -1.0),
+                            [[q.u1, q.v1], [q.u0, q.v1], [q.u0, q.v0], [q.u1, q.v0]],
+                        )
+                    }
+                    1 => {
+                        let (ax, az) = rot_xz(lx0, lz0);
+                        let (bx, bz) = rot_xz(lx1, lz0);
+                        (
+                            [
+                                [ax, y_bot, az],
+                                [bx, y_bot, bz],
+                                [bx, y_top, bz],
+                                [ax, y_top, az],
+                            ],
+                            rot_normal(0.0, 1.0),
+                            [[q.u0, q.v1], [q.u1, q.v1], [q.u1, q.v0], [q.u0, q.v0]],
+                        )
+                    }
+                    2 => {
+                        let (ax, az) = rot_xz(lx0, lz0);
+                        let (bx, bz) = rot_xz(lx0, lz1);
+                        (
+                            [
+                                [ax, y_bot, az],
+                                [bx, y_bot, bz],
+                                [bx, y_top, bz],
+                                [ax, y_top, az],
+                            ],
+                            rot_normal(-1.0, 0.0),
+                            [[q.u0, q.v0], [q.u0, q.v1], [q.u1, q.v1], [q.u1, q.v0]],
+                        )
+                    }
+                    _ => {
+                        let (ax, az) = rot_xz(lx0, lz1);
+                        let (bx, bz) = rot_xz(lx0, lz0);
+                        (
+                            [
+                                [ax, y_bot, az],
+                                [bx, y_bot, bz],
+                                [bx, y_top, bz],
+                                [ax, y_top, az],
+                            ],
+                            rot_normal(1.0, 0.0),
+                            [[q.u0, q.v1], [q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1]],
+                        )
+                    }
+                };
+                push_quad_face_uvs(
+                    buffers,
+                    verts,
+                    normal,
+                    texture_layer,
+                    frame_count,
+                    shell_tint,
+                    uvs,
+                );
+            }
+        }
+        return;
+    }
+
     if voxel == Voxel::VegeLeafLitter {
         // Segmented Leaf Litter with slight 3D leaf-bed thickness:
         // bits 0..1 = horizontal facing (0..=3), bits 2..3 = segments - 1 (1..=4 quadrants).

@@ -425,6 +425,7 @@ fn handle_menu_key_inputs(
     mut next_state: ResMut<NextState<MenuState>>,
     search_query: Option<Res<crate::menu::inventory::CreativeSearchQuery>>,
     mut journal_search: Option<ResMut<crate::menu::journal::JournalSearchQuery>>,
+    mut journal_view: Option<ResMut<crate::menu::journal::JournalView>>,
     mut settings_detail: Option<ResMut<settings::SettingsDetailOpen>>,
     mut controls_detail: Option<ResMut<controls::ControlsDetailOpen>>,
     waypoints: Option<Res<crate::map::world_map::WorldWaypoints>>,
@@ -478,7 +479,13 @@ fn handle_menu_key_inputs(
                 next_state.set(MenuState::None);
             }
             MenuState::Journal => {
-                next_state.set(MenuState::None);
+                if let Some(ref mut jv) = journal_view
+                    && matches!(**jv, crate::menu::journal::JournalView::Detail(_))
+                {
+                    **jv = crate::menu::journal::JournalView::Hub;
+                } else {
+                    next_state.set(MenuState::None);
+                }
             }
             MenuState::MainMenu | MenuState::Loading | MenuState::Screenshots => {}
         }

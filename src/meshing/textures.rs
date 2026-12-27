@@ -953,7 +953,7 @@ pub fn build_voxel_texture_array_with_resolution(
         let off = layer_idx * layer_stride + (py as usize * res + px as usize) * 4 + 3;
         raw_layers.get(off).is_some_and(|&a| a > 128)
     };
-    const AQUATIC_PADS: [Voxel; 7] = [
+    const AQUATIC_PADS: [Voxel; 8] = [
         Voxel::LilyPad,
         Voxel::Duckweed,
         Voxel::VictoriaAmazonica,
@@ -961,6 +961,7 @@ pub fn build_voxel_texture_array_with_resolution(
         Voxel::WaterLiliesWhite,
         Voxel::WaterLiliesYellow,
         Voxel::AquaConferva,
+        Voxel::AquaSeaShells,
     ];
     for pad_voxel in AQUATIC_PADS {
         if let Some(Some(mapping)) = registry.mappings.get(pad_voxel as usize) {

@@ -2,16 +2,17 @@ use bevy::{picking::Pickable, prelude::*};
 
 use super::controls::{ControlSettings, InputAction, InputBinding};
 
-const TILEMAP_PATH: &str = "textures/interfaces/icons/inputs_tilemap.png";
-const TILEMAP_COLS: u32 = 34;
-const TILEMAP_ROWS: u32 = 24;
-const TILE_SIZE: u32 = 16;
-const TILE_PADDING: u32 = 1;
+const KBM_TILEMAP_PATH: &str = "textures/interfaces/icons/ui/inputs_kbm.png";
+const XBOX_TILEMAP_PATH: &str = "textures/interfaces/icons/ui/inputs_xbox.png";
+const KBM_COLS: u32 = 17;
+const KBM_ROWS: u32 = 9;
+const XBOX_COLS: u32 = 9;
+const XBOX_ROWS: u32 = 5;
+const TILE_SIZE: u32 = 48;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum InputPromptStyle {
     #[default]
-    DarkSteel,
     Light,
 }
 
@@ -32,6 +33,8 @@ pub enum InputPromptTiles {
 pub struct InputPromptAtlas {
     pub texture: Handle<Image>,
     pub layout: Handle<TextureAtlasLayout>,
+    pub xbox_texture: Handle<Image>,
+    pub xbox_layout: Handle<TextureAtlasLayout>,
     pub style: InputPromptStyle,
     pub device: InputPromptDevice,
 }
@@ -39,144 +42,134 @@ pub struct InputPromptAtlas {
 impl InputPromptAtlas {
     #[inline]
     const fn idx(col: usize, row: usize) -> usize {
-        row * (TILEMAP_COLS as usize) + col
+        row * (KBM_COLS as usize) + col
     }
 
     pub fn tiles_for_key(&self, key: KeyCode) -> InputPromptTiles {
-        let row_offset = match self.style {
-            InputPromptStyle::DarkSteel => 8,
-            InputPromptStyle::Light => 0,
-        };
-        let r = |base_row: usize| base_row + row_offset;
-
         match key {
-            // Function row (base row 0 -> dark row 8)
-            KeyCode::Escape => InputPromptTiles::Single(Self::idx(17, r(0))),
-            KeyCode::F1 => InputPromptTiles::Single(Self::idx(18, r(0))),
-            KeyCode::F2 => InputPromptTiles::Single(Self::idx(19, r(0))),
-            KeyCode::F3 => InputPromptTiles::Single(Self::idx(20, r(0))),
-            KeyCode::F4 => InputPromptTiles::Single(Self::idx(21, r(0))),
-            KeyCode::F5 => InputPromptTiles::Single(Self::idx(22, r(0))),
-            KeyCode::F6 => InputPromptTiles::Single(Self::idx(23, r(0))),
-            KeyCode::F7 => InputPromptTiles::Single(Self::idx(24, r(0))),
-            KeyCode::F8 => InputPromptTiles::Single(Self::idx(25, r(0))),
-            KeyCode::F9 => InputPromptTiles::Single(Self::idx(26, r(0))),
-            KeyCode::F10 => InputPromptTiles::Single(Self::idx(27, r(0))),
-            KeyCode::F11 => InputPromptTiles::Single(Self::idx(28, r(0))),
-            KeyCode::F12 => InputPromptTiles::Single(Self::idx(29, r(0))),
-            KeyCode::Backquote => InputPromptTiles::Single(Self::idx(30, r(0))),
+            // Function row (row 0)
+            KeyCode::Escape => InputPromptTiles::Single(Self::idx(0, 0)),
+            KeyCode::F1 => InputPromptTiles::Single(Self::idx(1, 0)),
+            KeyCode::F2 => InputPromptTiles::Single(Self::idx(2, 0)),
+            KeyCode::F3 => InputPromptTiles::Single(Self::idx(3, 0)),
+            KeyCode::F4 => InputPromptTiles::Single(Self::idx(4, 0)),
+            KeyCode::F5 => InputPromptTiles::Single(Self::idx(5, 0)),
+            KeyCode::F6 => InputPromptTiles::Single(Self::idx(6, 0)),
+            KeyCode::F7 => InputPromptTiles::Single(Self::idx(7, 0)),
+            KeyCode::F8 => InputPromptTiles::Single(Self::idx(8, 0)),
+            KeyCode::F9 => InputPromptTiles::Single(Self::idx(9, 0)),
+            KeyCode::F10 => InputPromptTiles::Single(Self::idx(10, 0)),
+            KeyCode::F11 => InputPromptTiles::Single(Self::idx(11, 0)),
+            KeyCode::F12 => InputPromptTiles::Single(Self::idx(12, 0)),
+            KeyCode::Backquote => InputPromptTiles::Single(Self::idx(13, 0)),
 
-            // Number row (base row 1 -> dark row 9)
-            KeyCode::Digit1 | KeyCode::Numpad1 => InputPromptTiles::Single(Self::idx(17, r(1))),
-            KeyCode::Digit2 | KeyCode::Numpad2 => InputPromptTiles::Single(Self::idx(18, r(1))),
-            KeyCode::Digit3 | KeyCode::Numpad3 => InputPromptTiles::Single(Self::idx(19, r(1))),
-            KeyCode::Digit4 | KeyCode::Numpad4 => InputPromptTiles::Single(Self::idx(20, r(1))),
-            KeyCode::Digit5 | KeyCode::Numpad5 => InputPromptTiles::Single(Self::idx(21, r(1))),
-            KeyCode::Digit6 | KeyCode::Numpad6 => InputPromptTiles::Single(Self::idx(22, r(1))),
-            KeyCode::Digit7 | KeyCode::Numpad7 => InputPromptTiles::Single(Self::idx(23, r(1))),
-            KeyCode::Digit8 | KeyCode::Numpad8 => InputPromptTiles::Single(Self::idx(24, r(1))),
-            KeyCode::Digit9 | KeyCode::Numpad9 => InputPromptTiles::Single(Self::idx(25, r(1))),
-            KeyCode::Digit0 | KeyCode::Numpad0 => InputPromptTiles::Single(Self::idx(26, r(1))),
-            KeyCode::Minus | KeyCode::NumpadSubtract => {
-                InputPromptTiles::Single(Self::idx(27, r(1)))
-            }
-            KeyCode::NumpadAdd => InputPromptTiles::Single(Self::idx(28, r(1))),
-            KeyCode::Equal => InputPromptTiles::Single(Self::idx(29, r(1))),
-            KeyCode::Backspace => InputPromptTiles::Wide(Self::idx(32, r(1)), Self::idx(33, r(1))),
+            // Number row (row 1)
+            KeyCode::Digit1 | KeyCode::Numpad1 => InputPromptTiles::Single(Self::idx(0, 1)),
+            KeyCode::Digit2 | KeyCode::Numpad2 => InputPromptTiles::Single(Self::idx(1, 1)),
+            KeyCode::Digit3 | KeyCode::Numpad3 => InputPromptTiles::Single(Self::idx(2, 1)),
+            KeyCode::Digit4 | KeyCode::Numpad4 => InputPromptTiles::Single(Self::idx(3, 1)),
+            KeyCode::Digit5 | KeyCode::Numpad5 => InputPromptTiles::Single(Self::idx(4, 1)),
+            KeyCode::Digit6 | KeyCode::Numpad6 => InputPromptTiles::Single(Self::idx(5, 1)),
+            KeyCode::Digit7 | KeyCode::Numpad7 => InputPromptTiles::Single(Self::idx(6, 1)),
+            KeyCode::Digit8 | KeyCode::Numpad8 => InputPromptTiles::Single(Self::idx(7, 1)),
+            KeyCode::Digit9 | KeyCode::Numpad9 => InputPromptTiles::Single(Self::idx(8, 1)),
+            KeyCode::Digit0 | KeyCode::Numpad0 => InputPromptTiles::Single(Self::idx(9, 1)),
+            KeyCode::Minus | KeyCode::NumpadSubtract => InputPromptTiles::Single(Self::idx(10, 1)),
+            KeyCode::NumpadAdd => InputPromptTiles::Single(Self::idx(11, 1)),
+            KeyCode::Equal => InputPromptTiles::Single(Self::idx(12, 1)),
+            KeyCode::Backspace => InputPromptTiles::Wide(Self::idx(15, 1), Self::idx(16, 1)),
 
-            // QWERTY row (base row 2 -> dark row 10)
-            KeyCode::KeyQ => InputPromptTiles::Single(Self::idx(17, r(2))),
-            KeyCode::KeyW => InputPromptTiles::Single(Self::idx(18, r(2))),
-            KeyCode::KeyE => InputPromptTiles::Single(Self::idx(19, r(2))),
-            KeyCode::KeyR => InputPromptTiles::Single(Self::idx(20, r(2))),
-            KeyCode::KeyT => InputPromptTiles::Single(Self::idx(21, r(2))),
-            KeyCode::KeyY => InputPromptTiles::Single(Self::idx(22, r(2))),
-            KeyCode::KeyU => InputPromptTiles::Single(Self::idx(23, r(2))),
-            KeyCode::KeyI => InputPromptTiles::Single(Self::idx(24, r(2))),
-            KeyCode::KeyO => InputPromptTiles::Single(Self::idx(25, r(2))),
-            KeyCode::KeyP => InputPromptTiles::Single(Self::idx(26, r(2))),
-            KeyCode::BracketLeft => InputPromptTiles::Single(Self::idx(27, r(2))),
-            KeyCode::BracketRight => InputPromptTiles::Single(Self::idx(28, r(2))),
-            KeyCode::Backslash => InputPromptTiles::Single(Self::idx(31, r(2))),
+            // QWERTY row (row 2)
+            KeyCode::KeyQ => InputPromptTiles::Single(Self::idx(0, 2)),
+            KeyCode::KeyW => InputPromptTiles::Single(Self::idx(1, 2)),
+            KeyCode::KeyE => InputPromptTiles::Single(Self::idx(2, 2)),
+            KeyCode::KeyR => InputPromptTiles::Single(Self::idx(3, 2)),
+            KeyCode::KeyT => InputPromptTiles::Single(Self::idx(4, 2)),
+            KeyCode::KeyY => InputPromptTiles::Single(Self::idx(5, 2)),
+            KeyCode::KeyU => InputPromptTiles::Single(Self::idx(6, 2)),
+            KeyCode::KeyI => InputPromptTiles::Single(Self::idx(7, 2)),
+            KeyCode::KeyO => InputPromptTiles::Single(Self::idx(8, 2)),
+            KeyCode::KeyP => InputPromptTiles::Single(Self::idx(9, 2)),
+            KeyCode::BracketLeft => InputPromptTiles::Single(Self::idx(10, 2)),
+            KeyCode::BracketRight => InputPromptTiles::Single(Self::idx(11, 2)),
+            KeyCode::Backslash => InputPromptTiles::Single(Self::idx(14, 2)),
 
-            // ASDF row (base row 3 -> dark row 11)
-            KeyCode::KeyA => InputPromptTiles::Single(Self::idx(18, r(3))),
-            KeyCode::KeyS => InputPromptTiles::Single(Self::idx(19, r(3))),
-            KeyCode::KeyD => InputPromptTiles::Single(Self::idx(20, r(3))),
-            KeyCode::KeyF => InputPromptTiles::Single(Self::idx(21, r(3))),
-            KeyCode::KeyG => InputPromptTiles::Single(Self::idx(22, r(3))),
-            KeyCode::KeyH => InputPromptTiles::Single(Self::idx(23, r(3))),
-            KeyCode::KeyJ => InputPromptTiles::Single(Self::idx(24, r(3))),
-            KeyCode::KeyK => InputPromptTiles::Single(Self::idx(25, r(3))),
-            KeyCode::KeyL => InputPromptTiles::Single(Self::idx(26, r(3))),
-            KeyCode::Quote => InputPromptTiles::Single(Self::idx(27, r(3))),
-            KeyCode::Semicolon => InputPromptTiles::Single(Self::idx(30, r(3))),
-            KeyCode::NumpadMultiply => InputPromptTiles::Single(Self::idx(31, r(3))),
+            // ASDF row (row 3)
+            KeyCode::KeyA => InputPromptTiles::Single(Self::idx(1, 3)),
+            KeyCode::KeyS => InputPromptTiles::Single(Self::idx(2, 3)),
+            KeyCode::KeyD => InputPromptTiles::Single(Self::idx(3, 3)),
+            KeyCode::KeyF => InputPromptTiles::Single(Self::idx(4, 3)),
+            KeyCode::KeyG => InputPromptTiles::Single(Self::idx(5, 3)),
+            KeyCode::KeyH => InputPromptTiles::Single(Self::idx(6, 3)),
+            KeyCode::KeyJ => InputPromptTiles::Single(Self::idx(7, 3)),
+            KeyCode::KeyK => InputPromptTiles::Single(Self::idx(8, 3)),
+            KeyCode::KeyL => InputPromptTiles::Single(Self::idx(9, 3)),
+            KeyCode::Quote => InputPromptTiles::Single(Self::idx(10, 3)),
+            KeyCode::Semicolon => InputPromptTiles::Single(Self::idx(13, 3)),
+            KeyCode::NumpadMultiply => InputPromptTiles::Single(Self::idx(14, 3)),
             KeyCode::Enter | KeyCode::NumpadEnter => {
-                InputPromptTiles::Wide(Self::idx(32, r(3)), Self::idx(33, r(3)))
+                InputPromptTiles::Wide(Self::idx(15, 3), Self::idx(16, 3))
             }
 
-            // ZXCV + Arrows row (base row 4 -> dark row 12)
-            KeyCode::Space => InputPromptTiles::Single(Self::idx(17, r(4))),
-            KeyCode::KeyZ => InputPromptTiles::Single(Self::idx(19, r(4))),
-            KeyCode::KeyX => InputPromptTiles::Single(Self::idx(20, r(4))),
-            KeyCode::KeyC => InputPromptTiles::Single(Self::idx(21, r(4))),
-            KeyCode::KeyV => InputPromptTiles::Single(Self::idx(22, r(4))),
-            KeyCode::KeyB => InputPromptTiles::Single(Self::idx(23, r(4))),
-            KeyCode::KeyN => InputPromptTiles::Single(Self::idx(24, r(4))),
-            KeyCode::KeyM => InputPromptTiles::Single(Self::idx(25, r(4))),
-            KeyCode::Comma => InputPromptTiles::Single(Self::idx(27, r(6))),
-            KeyCode::Period => InputPromptTiles::Single(Self::idx(27, r(5))),
-            KeyCode::Slash | KeyCode::NumpadDivide => InputPromptTiles::Single(Self::idx(29, r(4))),
-            KeyCode::ArrowUp => InputPromptTiles::Single(Self::idx(30, r(4))),
-            KeyCode::ArrowRight => InputPromptTiles::Single(Self::idx(31, r(4))),
-            KeyCode::ArrowDown => InputPromptTiles::Single(Self::idx(32, r(4))),
-            KeyCode::ArrowLeft => InputPromptTiles::Single(Self::idx(33, r(4))),
+            // ZXCV + Arrows row (row 4)
+            KeyCode::Space => InputPromptTiles::Single(Self::idx(0, 4)),
+            KeyCode::KeyZ => InputPromptTiles::Single(Self::idx(2, 4)),
+            KeyCode::KeyX => InputPromptTiles::Single(Self::idx(3, 4)),
+            KeyCode::KeyC => InputPromptTiles::Single(Self::idx(4, 4)),
+            KeyCode::KeyV => InputPromptTiles::Single(Self::idx(5, 4)),
+            KeyCode::KeyB => InputPromptTiles::Single(Self::idx(6, 4)),
+            KeyCode::KeyN => InputPromptTiles::Single(Self::idx(7, 4)),
+            KeyCode::KeyM => InputPromptTiles::Single(Self::idx(8, 4)),
+            KeyCode::Comma => InputPromptTiles::Single(Self::idx(10, 6)),
+            KeyCode::Period => InputPromptTiles::Single(Self::idx(10, 5)),
+            KeyCode::Slash | KeyCode::NumpadDivide => InputPromptTiles::Single(Self::idx(12, 4)),
+            KeyCode::ArrowUp => InputPromptTiles::Single(Self::idx(13, 4)),
+            KeyCode::ArrowRight => InputPromptTiles::Single(Self::idx(14, 4)),
+            KeyCode::ArrowDown => InputPromptTiles::Single(Self::idx(15, 4)),
+            KeyCode::ArrowLeft => InputPromptTiles::Single(Self::idx(16, 4)),
 
-            // Wide modifier & navigation keys (base rows 5..=7 -> dark rows 13..=15)
+            // Wide modifier & navigation keys (rows 5..=7)
             KeyCode::AltLeft | KeyCode::AltRight => {
-                InputPromptTiles::Wide(Self::idx(17, r(5)), Self::idx(18, r(5)))
+                InputPromptTiles::Wide(Self::idx(0, 5), Self::idx(1, 5))
             }
-            KeyCode::Tab => InputPromptTiles::Wide(Self::idx(19, r(5)), Self::idx(20, r(5))),
-            KeyCode::Delete => InputPromptTiles::Wide(Self::idx(21, r(5)), Self::idx(22, r(5))),
-            KeyCode::End => InputPromptTiles::Wide(Self::idx(23, r(5)), Self::idx(24, r(5))),
-            KeyCode::NumLock => InputPromptTiles::Wide(Self::idx(25, r(5)), Self::idx(26, r(5))),
+            KeyCode::Tab => InputPromptTiles::Wide(Self::idx(2, 5), Self::idx(3, 5)),
+            KeyCode::Delete => InputPromptTiles::Wide(Self::idx(4, 5), Self::idx(5, 5)),
+            KeyCode::End => InputPromptTiles::Wide(Self::idx(6, 5), Self::idx(7, 5)),
+            KeyCode::NumLock => InputPromptTiles::Wide(Self::idx(8, 5), Self::idx(9, 5)),
 
             KeyCode::ControlLeft | KeyCode::ControlRight => {
-                InputPromptTiles::Wide(Self::idx(17, r(6)), Self::idx(18, r(6)))
+                InputPromptTiles::Wide(Self::idx(0, 6), Self::idx(1, 6))
             }
-            KeyCode::CapsLock => InputPromptTiles::Wide(Self::idx(19, r(6)), Self::idx(20, r(6))),
-            KeyCode::Home => InputPromptTiles::Wide(Self::idx(21, r(6)), Self::idx(22, r(6))),
-            KeyCode::PageUp => InputPromptTiles::Wide(Self::idx(23, r(6)), Self::idx(24, r(6))),
-            KeyCode::PageDown => InputPromptTiles::Wide(Self::idx(25, r(6)), Self::idx(26, r(6))),
+            KeyCode::CapsLock => InputPromptTiles::Wide(Self::idx(2, 6), Self::idx(3, 6)),
+            KeyCode::Home => InputPromptTiles::Wide(Self::idx(4, 6), Self::idx(5, 6)),
+            KeyCode::PageUp => InputPromptTiles::Wide(Self::idx(6, 6), Self::idx(7, 6)),
+            KeyCode::PageDown => InputPromptTiles::Wide(Self::idx(8, 6), Self::idx(9, 6)),
 
             KeyCode::ShiftLeft | KeyCode::ShiftRight => {
-                InputPromptTiles::Wide(Self::idx(17, r(7)), Self::idx(18, r(7)))
+                InputPromptTiles::Wide(Self::idx(0, 7), Self::idx(1, 7))
             }
-            KeyCode::Insert => InputPromptTiles::Wide(Self::idx(19, r(7)), Self::idx(20, r(7))),
-            KeyCode::PrintScreen => {
-                InputPromptTiles::Wide(Self::idx(21, r(7)), Self::idx(22, r(7)))
-            }
-            KeyCode::ScrollLock => InputPromptTiles::Wide(Self::idx(23, r(7)), Self::idx(24, r(7))),
-            KeyCode::Pause => InputPromptTiles::Wide(Self::idx(25, r(7)), Self::idx(26, r(7))),
+            KeyCode::Insert => InputPromptTiles::Wide(Self::idx(2, 7), Self::idx(3, 7)),
+            KeyCode::PrintScreen => InputPromptTiles::Wide(Self::idx(4, 7), Self::idx(5, 7)),
+            KeyCode::ScrollLock => InputPromptTiles::Wide(Self::idx(6, 7), Self::idx(7, 7)),
+            KeyCode::Pause => InputPromptTiles::Wide(Self::idx(8, 7), Self::idx(9, 7)),
 
-            // Blank dark/light keycap fallback
-            _ => InputPromptTiles::Single(Self::idx(29, r(6))),
+            // Blank light keycap fallback
+            _ => InputPromptTiles::Single(Self::idx(12, 6)),
         }
     }
 
     pub fn tiles_for_mouse(&self, button: MouseButton) -> InputPromptTiles {
-        let row = match self.style {
-            InputPromptStyle::DarkSteel => 3,
-            InputPromptStyle::Light => 2,
-        };
         let col = match button {
-            MouseButton::Left => 9,
-            MouseButton::Right => 10,
-            MouseButton::Middle => 11,
-            _ => 8,
+            MouseButton::Left => 1,
+            MouseButton::Right => 2,
+            MouseButton::Middle => 3,
+            _ => 0,
         };
-        InputPromptTiles::Single(Self::idx(col, row))
+        InputPromptTiles::Single(Self::idx(col, 8))
+    }
+
+    pub fn tiles_for_mouse_scroll(&self) -> InputPromptTiles {
+        InputPromptTiles::Single(Self::idx(6, 8))
     }
 
     pub fn tiles_for_binding(&self, binding: InputBinding) -> InputPromptTiles {
@@ -207,6 +200,7 @@ impl InputPromptAtlas {
             DynamicInputPrompt::Action(action) => self.tiles_for_action(action, controls),
             DynamicInputPrompt::Key(key) => self.tiles_for_key(key),
             DynamicInputPrompt::Mouse(btn) => self.tiles_for_mouse(btn),
+            DynamicInputPrompt::MouseScroll => self.tiles_for_mouse_scroll(),
         }
     }
 }
@@ -216,6 +210,7 @@ pub enum DynamicInputPrompt {
     Action(InputAction),
     Key(KeyCode),
     Mouse(MouseButton),
+    MouseScroll,
 }
 
 #[derive(Component)]
@@ -306,19 +301,40 @@ fn setup_input_prompt_atlas(
     asset_server: Res<AssetServer>,
     mut layouts: ResMut<Assets<TextureAtlasLayout>>,
 ) {
-    let texture = asset_server.load(TILEMAP_PATH);
+    let texture = asset_server
+        .load_builder()
+        .with_settings(|s: &mut bevy::image::ImageLoaderSettings| {
+            s.sampler = bevy::image::ImageSampler::linear();
+        })
+        .load(KBM_TILEMAP_PATH);
     let layout = layouts.add(TextureAtlasLayout::from_grid(
         UVec2::splat(TILE_SIZE),
-        TILEMAP_COLS,
-        TILEMAP_ROWS,
-        Some(UVec2::splat(TILE_PADDING)),
+        KBM_COLS,
+        KBM_ROWS,
+        None,
+        None,
+    ));
+
+    let xbox_texture = asset_server
+        .load_builder()
+        .with_settings(|s: &mut bevy::image::ImageLoaderSettings| {
+            s.sampler = bevy::image::ImageSampler::linear();
+        })
+        .load(XBOX_TILEMAP_PATH);
+    let xbox_layout = layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::splat(TILE_SIZE),
+        XBOX_COLS,
+        XBOX_ROWS,
+        None,
         None,
     ));
 
     commands.insert_resource(InputPromptAtlas {
         texture,
         layout,
-        style: InputPromptStyle::DarkSteel,
+        xbox_texture,
+        xbox_layout,
+        style: InputPromptStyle::Light,
         device: InputPromptDevice::KeyboardMouse,
     });
 }

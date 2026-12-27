@@ -393,7 +393,12 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
         | BlockShape::StickPile
         | BlockShape::Stair => true,
         BlockShape::Slab => world.get_extra_slab(pos).is_none(),
-        _ => voxel.is_rubble() || voxel.is_pebble() || voxel.is_stick_pile(),
+        _ => {
+            voxel.is_rubble()
+                || voxel.is_pebble()
+                || voxel.is_stick_pile()
+                || voxel == Voxel::AquaSeaShells
+        }
     };
     if !is_waterloggable {
         return None;

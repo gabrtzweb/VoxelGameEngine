@@ -611,9 +611,17 @@ fn spawn_sidebar_item(
             if has_submenu {
                 btn.spawn((
                     bevy::picking::Pickable::IGNORE,
-                    Text::new(">"),
-                    make_font(15.0),
-                    TextColor(palette::TEXT_MUTED),
+                    ImageNode {
+                        image: kit.ui_chevron_right.clone(),
+                        color: palette::TEXT_MUTED,
+                        ..default()
+                    },
+                    Node {
+                        width: px(14.0),
+                        height: px(14.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
                     ZIndex(2),
                 ));
             }

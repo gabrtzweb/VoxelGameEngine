@@ -8,7 +8,6 @@ use ui::*;
 use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
 
 use crate::{
-    core::text_shadow_default,
     gameplay::{
         feedback::{BlockBreakEvent, BlockPlaceEvent},
         item_drops::SpawnItemDropEvent,
@@ -18,13 +17,7 @@ use crate::{
     world::{Voxel, WorldSession},
 };
 
-use super::{
-    MenuState,
-    inventory::CreativeCategory,
-    theme::{
-        DarkFantasyUiKit, FantasyButtonStyle, FantasyButtonText, palette, spawn_fantasy_ribbon_bg,
-    },
-};
+use super::{MenuState, inventory::CreativeCategory, theme::palette};
 
 #[derive(Resource, Default)]
 pub struct JournalProgress {
@@ -134,16 +127,6 @@ pub enum JournalTab {
 }
 
 impl JournalTab {
-    pub(super) const COMPENDIUM_TABS: [Self; 7] = [
-        Self::Biomes,
-        Self::Bestiary,
-        Self::Flora,
-        Self::Agriculture,
-        Self::Blocks,
-        Self::Decorations,
-        Self::Items,
-    ];
-
     pub(super) fn loc_key(self) -> &'static str {
         match self {
             Self::Biomes => "journal.tab.biomes",
@@ -183,8 +166,88 @@ pub(super) const BIOME_CATEGORY_ORDER: [&str; 9] = [
     "journal.biome_cat.volcanic",
 ];
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JournalHubCategory {
+    Bestiary,
+    Locations,
+    Blocks,
+    Items,
+    Statistics,
+}
+
+impl JournalHubCategory {
+    pub(super) fn tabs(self) -> &'static [JournalTab] {
+        match self {
+            Self::Bestiary => &[JournalTab::Bestiary],
+            Self::Locations => &[JournalTab::Biomes],
+            Self::Blocks => &[JournalTab::Blocks, JournalTab::Flora, JournalTab::Decorations],
+            Self::Items => &[JournalTab::Items, JournalTab::Agriculture],
+            Self::Statistics => &[JournalTab::Statistics],
+        }
+    }
+
+    pub(super) fn title_key(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Bestiary => ("journal.hub.bestiary", "BESTIARY"),
+            Self::Locations => ("journal.hub.locations", "LOCATIONS"),
+            Self::Blocks => ("journal.hub.blocks", "BLOCKS"),
+            Self::Items => ("journal.hub.items", "ITEMS"),
+            Self::Statistics => ("journal.hub.statistics", "STATISTICS"),
+        }
+    }
+}
+
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum JournalView {
+    #[default]
+    Hub,
+    Detail(JournalHubCategory),
+}
+
 #[derive(Component)]
 pub(super) struct JournalMenuRoot;
+
+#[derive(Component)]
+pub(super) struct JournalHubContainer;
+
+#[derive(Component)]
+pub(super) struct JournalDetailContainer;
+
+#[derive(Component)]
+pub(super) struct JournalDetailSubHeader;
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalHubCard(pub(super) JournalHubCategory);
+
+#[derive(Component)]
+pub(super) struct JournalHubCardBg;
+
+#[derive(Component)]
+pub(super) struct JournalHubCardFrame;
+
+#[derive(Component)]
+pub(super) struct JournalHubCardTitle;
+
+#[derive(Component)]
+pub(super) struct JournalBackButton;
+
+#[derive(Component)]
+pub(super) struct JournalDetailTitle;
+
+#[derive(Component)]
+pub(super) struct JournalStatsSidebarBtn;
+
+#[derive(Component)]
+pub(super) struct JournalAlmanacBg;
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct JournalSubTabRow(pub(super) JournalHubCategory);
+
+#[derive(Component)]
+pub(super) struct JournalSubTabLabel;
+
+#[derive(Component)]
+pub(super) struct JournalSubTabUnderline;
 
 #[derive(Component, Clone, Copy)]
 pub(super) struct JournalNavButton(pub(super) JournalTab);
@@ -271,6 +334,7 @@ pub(super) fn normalize_journal_search(s: &str) -> String {
 
 pub(super) fn spawn_journal_search_bar(
     parent: &mut ChildSpawnerCommands,
+    asset_server: &AssetServer,
     tab: JournalTab,
     placeholder: &str,
     make_font: &impl Fn(f32) -> TextFont,
@@ -288,12 +352,20 @@ pub(super) fn spawn_journal_search_bar(
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
+                column_gap: px(8.0),
                 ..default()
             },
             BackgroundColor(Color::srgba(0.05, 0.06, 0.09, 0.85)),
             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
         ))
         .with_children(|box_node| {
+            crate::menu::theme::spawn_ui_icon(
+                box_node,
+                asset_server,
+                crate::menu::theme::UiIcon::Search,
+                14.0,
+                palette::TEXT_MUTED,
+            );
             box_node.spawn((
                 JournalSearchText(tab),
                 Text::new(placeholder.to_string()),
@@ -313,6 +385,7 @@ pub struct JournalMenuPlugin;
 impl Plugin for JournalMenuPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<JournalTab>()
+            .init_resource::<JournalView>()
             .init_resource::<JournalProgress>()
             .init_resource::<JournalScrollDrag>()
             .init_resource::<JournalSearchQuery>()
@@ -329,6 +402,7 @@ impl Plugin for JournalMenuPlugin {
             .add_systems(
                 Update,
                 (
+                    handle_journal_hub_interactions,
                     handle_journal_nav_clicks,
                     update_journal_tab_view,
                     handle_journal_search_input,
@@ -722,82 +796,15 @@ pub(super) fn weather_loc_key(weather_debug: &str) -> &'static str {
     }
 }
 
-pub(super) fn spawn_nav_item(
-    parent: &mut ChildSpawnerCommands,
-    kit: &DarkFantasyUiKit,
-    tab: JournalTab,
-    is_active: bool,
-    label: &str,
-    font: TextFont,
-    arrow_font: TextFont,
-) {
-    parent
-        .spawn((
-            Button,
-            Hovered::default(),
-            JournalNavButton(tab),
-            FantasyButtonStyle {
-                idle_tex: None,
-                hover_tex: kit.hover_frame.clone(),
-                active: is_active,
-                idle_text: palette::TEXT_PRIMARY,
-                hover_text: palette::TEXT_SILVER_BRIGHT,
-                pressed_text: palette::TEXT_ACCENT,
-            },
-            Node {
-                position_type: PositionType::Relative,
-                width: px(palette::DRAWER_COL1_WIDTH - 28.0),
-                height: px(44.0),
-                margin: UiRect::horizontal(px(14.0)),
-                padding: UiRect::horizontal(px(16.0)),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                ..default()
-            },
-            ZIndex(2),
-        ))
-        .with_children(|btn| {
-            spawn_fantasy_ribbon_bg(
-                btn,
-                kit.hover_frame.clone(),
-                BorderRect::axes(24.0, 12.0),
-                Color::WHITE,
-                is_active,
-            );
-
-            btn.spawn((
-                bevy::picking::Pickable::IGNORE,
-                FantasyButtonText,
-                Text::new(label),
-                font,
-                TextColor(if is_active {
-                    palette::TEXT_SILVER_BRIGHT
-                } else {
-                    palette::TEXT_PRIMARY
-                }),
-                text_shadow_default(),
-                ZIndex(2),
-            ));
-
-            btn.spawn((
-                bevy::picking::Pickable::IGNORE,
-                Text::new(">"),
-                arrow_font,
-                TextColor(palette::TEXT_MUTED),
-                ZIndex(2),
-            ));
-        });
-}
-
 pub(super) fn despawn_journal_menu(
     mut commands: Commands,
     query: Query<Entity, With<JournalMenuRoot>>,
     mut search: ResMut<JournalSearchQuery>,
+    mut journal_view: ResMut<JournalView>,
 ) {
     search.query.clear();
     search.is_focused = false;
+    *journal_view = JournalView::Hub;
     for entity in &query {
         commands.entity(entity).despawn();
     }
@@ -811,14 +818,17 @@ mod tests {
     fn journal_systems_have_no_ecs_query_conflicts() {
         let mut app = App::new();
         app.init_resource::<JournalTab>()
+            .init_resource::<JournalView>()
             .init_resource::<JournalScrollDrag>()
             .init_resource::<JournalSearchQuery>()
             .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<bevy::input::mouse::AccumulatedMouseScroll>()
             .add_message::<bevy::input::keyboard::KeyboardInput>()
             .add_systems(
                 Update,
                 (
+                    handle_journal_hub_interactions,
                     handle_journal_nav_clicks,
                     update_journal_tab_view,
                     handle_journal_search_input,

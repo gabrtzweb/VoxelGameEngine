@@ -92,6 +92,47 @@ pub(super) struct WorldMapContextMenu {
     pub(super) world_z: i32,
 }
 
+pub(super) const MAP_SIDEBAR_COLLAPSED_WIDTH: f32 = 56.0;
+pub(super) const MAP_SIDEBAR_EXPANDED_WIDTH: f32 =
+    crate::menu::theme::palette::DRAWER_COL1_WIDTH;
+pub(super) const MAP_SIDEBAR_HIDDEN_OFFSET: f32 = MAP_SIDEBAR_EXPANDED_WIDTH + 14.0;
+
+#[derive(Resource, Debug)]
+pub(super) struct WorldMapSidebarState {
+    pub(super) pinned_open: bool,
+    pub(super) hover_expanded: bool,
+    pub(super) suppress_hover_until_leave: bool,
+    pub(super) collapse_grace: f32,
+    pub(super) anim_t: f32,
+}
+
+impl Default for WorldMapSidebarState {
+    fn default() -> Self {
+        Self {
+            pinned_open: false,
+            hover_expanded: false,
+            suppress_hover_until_leave: false,
+            collapse_grace: 0.0,
+            anim_t: 0.0,
+        }
+    }
+}
+
+#[derive(Component)]
+pub(super) struct WorldMapSidebarCollapsedStrip;
+
+#[derive(Component)]
+pub(super) struct WorldMapSidebarDrawer;
+
+#[derive(Component)]
+pub(super) struct WorldMapSidebarStripArrow;
+
+#[derive(Component)]
+pub(super) struct WorldMapSidebarToggleBtn;
+
+#[derive(Component)]
+pub(super) struct WorldMapSidebarToggleIcon;
+
 #[derive(Component)]
 pub struct WorldMapRoot;
 
@@ -197,6 +238,7 @@ impl Plugin for WorldMapPlugin {
         app.init_resource::<WorldWaypoints>()
             .init_resource::<WorldMapLayers>()
             .init_resource::<WorldMapContextMenu>()
+            .init_resource::<WorldMapSidebarState>()
             .init_resource::<PreloadedWorldMap>()
             .add_systems(Startup, setup_world_map_resources)
             .add_systems(Update, sync_preloaded_world_map)
@@ -206,6 +248,7 @@ impl Plugin for WorldMapPlugin {
                 Update,
                 (
                     handle_waypoint_rename_typing,
+                    update_world_map_sidebar_collapse,
                     handle_world_map_input,
                     handle_world_map_sidebar_buttons,
                     handle_context_menu_buttons,

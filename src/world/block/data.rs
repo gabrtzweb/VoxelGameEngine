@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 845] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 856] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2300,4 +2300,15 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 845] = [
     ),
     ("equip_cloak_fur", "Fur Cloak", "equip_cloak_fur"),
     ("equip_cloak_leaf", "Leaf Cloak", "equip_cloak_leaf"),
+    ("craft_fabric", "Fabric", "craft_fabric"),
+    ("craft_fabric_black", "Black Fabric", "craft_fabric_black"),
+    ("craft_fabric_blue", "Blue Fabric", "craft_fabric_blue"),
+    ("craft_fabric_green", "Green Fabric", "craft_fabric_green"),
+    ("craft_fabric_orange", "Orange Fabric", "craft_fabric_orange"),
+    ("craft_fabric_pink", "Pink Fabric", "craft_fabric_pink"),
+    ("craft_fabric_purple", "Purple Fabric", "craft_fabric_purple"),
+    ("craft_fabric_red", "Red Fabric", "craft_fabric_red"),
+    ("craft_fabric_yellow", "Yellow Fabric", "craft_fabric_yellow"),
+    ("aqua_sea_shells", "Seashells", "aqua_sea_shells"),
+    ("deco_flower_pot_large", "Large Flower Pot", "deco_flower_pot_large"),
 ];

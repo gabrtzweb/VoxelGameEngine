@@ -46,13 +46,13 @@ impl WeatherType {
 
     pub const fn icon_path(self) -> &'static str {
         match self {
-            Self::Clear => "textures/interfaces/icons/weather_clear.png",
-            Self::Rain => "textures/interfaces/icons/weather_raining.png",
-            Self::HeavyRain => "textures/interfaces/icons/weather_heavy_rain.png",
-            Self::Thunderstorm => "textures/interfaces/icons/weather_thunder.png",
-            Self::Snow => "textures/interfaces/icons/weather_snow.png",
-            Self::Blizzard => "textures/interfaces/icons/weather_blizzard.png",
-            Self::DustStorm => "textures/interfaces/icons/weather_dust_storm.png",
+            Self::Clear => "textures/interfaces/icons/cycles/weather_clear.png",
+            Self::Rain => "textures/interfaces/icons/cycles/weather_raining.png",
+            Self::HeavyRain => "textures/interfaces/icons/cycles/weather_heavy_rain.png",
+            Self::Thunderstorm => "textures/interfaces/icons/cycles/weather_thunder.png",
+            Self::Snow => "textures/interfaces/icons/cycles/weather_snow.png",
+            Self::Blizzard => "textures/interfaces/icons/cycles/weather_blizzard.png",
+            Self::DustStorm => "textures/interfaces/icons/cycles/weather_dust_storm.png",
         }
     }
 

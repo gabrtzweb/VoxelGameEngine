@@ -25,10 +25,10 @@ pub fn format_game_clock(time_of_day: f32) -> String {
 #[inline]
 pub const fn time_icon_for_hour(hour: u32) -> &'static str {
     match hour {
-        5..=10 => "textures/interfaces/icons/time_morning.png",
-        11..=16 => "textures/interfaces/icons/time_noon.png",
-        17..=20 => "textures/interfaces/icons/time_evening.png",
-        _ => "textures/interfaces/icons/time_night.png",
+        5..=10 => "textures/interfaces/icons/cycles/time_morning.png",
+        11..=16 => "textures/interfaces/icons/cycles/time_noon.png",
+        17..=20 => "textures/interfaces/icons/cycles/time_evening.png",
+        _ => "textures/interfaces/icons/cycles/time_night.png",
     }
 }
 

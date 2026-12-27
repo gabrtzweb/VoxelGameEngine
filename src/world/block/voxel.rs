@@ -863,6 +863,17 @@ pub enum Voxel {
     EquipCloakWovenYellow = 842,
     EquipCloakFur = 843,
     EquipCloakLeaf = 844,
+    CraftFabric = 845,
+    CraftFabricBlack = 846,
+    CraftFabricBlue = 847,
+    CraftFabricGreen = 848,
+    CraftFabricOrange = 849,
+    CraftFabricPink = 850,
+    CraftFabricPurple = 851,
+    CraftFabricRed = 852,
+    CraftFabricYellow = 853,
+    AquaSeaShells = 854,
+    FlowerPotLarge = 855,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1052,6 +1063,7 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::WaterLiliesWhite,
     Voxel::WaterLiliesYellow,
     Voxel::AquaConferva,
+    Voxel::AquaSeaShells,
     Voxel::Seagrass,
     Voxel::SeagrassBody,
     Voxel::SeagrassTip,
@@ -1386,6 +1398,7 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::DecoIronChain,
     Voxel::DecoIronLantern,
     Voxel::FlowerPot,
+    Voxel::FlowerPotLarge,
     Voxel::Globe,
     Voxel::LampWarm,
     Voxel::LampWarmOff,
@@ -1464,8 +1477,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=844).
-    pub const ALL: [Voxel; 842] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=855).
+    pub const ALL: [Voxel; 853] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 536;
 
@@ -1477,8 +1490,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 844 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 844.
+        if val <= 855 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 855.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1894,8 +1907,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 842] {
-    let mut arr = [Voxel::Air; 842];
+const fn generate_all_voxels() -> [Voxel; 853] {
+    let mut arr = [Voxel::Air; 853];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1906,5 +1919,5 @@ const fn generate_all_voxels() -> [Voxel; 842] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 844);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 855);
 };

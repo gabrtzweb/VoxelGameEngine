@@ -43,6 +43,7 @@ pub enum BlockShape {
     Chain = 34,
     Lantern = 35,
     Gravestone = 36,
+    FlowerPotLarge = 37,
 }
 
 #[repr(u8)]
@@ -77,8 +78,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 37 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 37] {
+    /// All 38 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 38] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -117,6 +118,7 @@ impl BlockShape {
             BlockShape::Chain,
             BlockShape::Lantern,
             BlockShape::Gravestone,
+            BlockShape::FlowerPotLarge,
         ]
     }
 
@@ -155,6 +157,7 @@ impl BlockShape {
             Self::Carpet => "Carpet",
             Self::Nest => "Nest",
             Self::FlowerPot => "Flower Pot",
+            Self::FlowerPotLarge => "Large Flower Pot",
             Self::Globe => "Globe",
             Self::Candle => "Candle",
             Self::Mushroom => "Mushroom",
@@ -197,6 +200,7 @@ impl BlockShape {
             Self::Carpet => "CARPET",
             Self::Nest => "NEST",
             Self::FlowerPot => "FLOWER_POT",
+            Self::FlowerPotLarge => "LARGE_POT",
             Self::Globe => "GLOBE",
             Self::Candle => "CANDLE",
             Self::Mushroom => "MUSHROOM",
@@ -228,6 +232,7 @@ impl BlockShape {
             | Self::Carpet
             | Self::Nest
             | Self::FlowerPot
+            | Self::FlowerPotLarge
             | Self::Candle
             | Self::Mushroom
             | Self::RecessedBox => 1,
@@ -339,6 +344,7 @@ impl BlockShape {
             Self::Carpet
             | Self::Nest
             | Self::FlowerPot
+            | Self::FlowerPotLarge
             | Self::Candle
             | Self::Mushroom
             | Self::RecessedBox => "Floor",
@@ -525,6 +531,13 @@ impl BlockShape {
                 [
                     Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
                     Vec3::new(11.0 / 16.0, 6.0 / 16.0, 11.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::FlowerPotLarge => (
+                [
+                    Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
+                    Vec3::new(15.0 / 16.0, 6.0 / 16.0, 15.0 / 16.0),
                 ],
                 None,
             ),

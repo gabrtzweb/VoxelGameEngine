@@ -1,23 +1,28 @@
 use super::*;
-use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
+use bevy::{
+    picking::{Pickable, hover::Hovered},
+    prelude::*,
+    ui::UiTransform,
+    ui_widgets::Button,
+};
 
 use crate::{
-    core::{AppFont, Localization, text_shadow_default},
+    core::{AppFont, ControlSettings, InputAction, InputPromptAtlas, Localization, text_shadow_default},
     player::{CharacterSubrace, SelectedSubrace},
 };
 
 use super::super::{
     menu_bar::MENU_BAR_HEIGHT,
     theme::{
-        DarkFantasyUiKit, palette, spawn_divider_h, spawn_left_docked_banner_overhang_bg,
-        spawn_nine_slice_card,
+        CanvasControlsConfig, DarkFantasyUiKit, UiIcon, palette, spawn_canvas_controls_bar,
+        spawn_divider_h, spawn_left_docked_stone_sidebar_bg, spawn_nine_slice_card, spawn_ui_icon,
     },
 };
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_skills_menu(
     mut commands: Commands,
-    active_tab: Res<SkillTreeTab>,
+    mut canvas_state: ResMut<SkillsCanvasState>,
     mut sidebar_state: ResMut<SkillsSidebarState>,
     selected_subrace: Option<Res<SelectedSubrace>>,
     player_inv: Option<Res<crate::player::PlayerInventory>>,
@@ -27,15 +32,20 @@ pub(super) fn spawn_skills_menu(
     asset_server: Res<AssetServer>,
     kit: Res<DarkFantasyUiKit>,
     app_font: Option<Res<AppFont>>,
-    local_config: Option<Res<crate::core::LocalConfig>>,
     appearance: Option<Res<crate::player::CharacterAppearance>>,
+    input_prompts: Option<Res<InputPromptAtlas>>,
+    controls: Option<Res<ControlSettings>>,
 ) {
     sidebar_state.hover_expanded = false;
     sidebar_state.suppress_hover_until_leave = false;
     sidebar_state.collapse_grace = 0.0;
     sidebar_state.anim_t = if sidebar_state.pinned_open { 1.0 } else { 0.0 };
-    let initial_w = SIDEBAR_COLLAPSED_WIDTH
-        + (SIDEBAR_EXPANDED_WIDTH - SIDEBAR_COLLAPSED_WIDTH) * sidebar_state.anim_t;
+    let initial_left = -SIDEBAR_HIDDEN_OFFSET * (1.0 - sidebar_state.anim_t);
+
+    canvas_state.dragging = false;
+    canvas_state.last_cursor = None;
+    canvas_state.hovered_skill = None;
+    canvas_state.last_displayed_skill = None;
 
     let level = xp_state.as_ref().map_or(1, |x| x.level.max(1));
     let cur_xp = xp_state.as_ref().map_or(0, |x| x.xp);
@@ -46,12 +56,23 @@ pub(super) fn spawn_skills_menu(
     let skill_points = xp_state.as_ref().map_or(0, |x| x.skill_points);
 
     let font_handle = app_font.as_ref().map(|f| f.source());
+    let heading_handle = app_font.as_ref().map(|f| f.heading());
     let make_font = |size: f32| {
         let mut tf = TextFont {
             font_size: FontSize::Px(size),
             ..default()
         };
         if let Some(ref font) = font_handle {
+            tf.font = font.clone();
+        }
+        tf
+    };
+    let make_heading_font = |size: f32| {
+        let mut tf = TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        };
+        if let Some(ref font) = heading_handle {
             tf.font = font.clone();
         }
         tf
@@ -67,11 +88,17 @@ pub(super) fn spawn_skills_menu(
         .map(|a| a.name.trim().to_string())
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| "Adventurer".to_string());
-    let dimming_alpha = local_config.map_or(0.65, |s| s.background_dimming.alpha());
     let points_lbl = loc
         .as_ref()
         .map_or("Skill Points", |l| l.t("skills.points"));
-    let tier_lbl = loc.as_ref().map_or("Tier", |l| l.t("skills.tier"));
+    let init_cost = loc
+        .as_ref()
+        .map_or("Cost: 1 Skill Point", |l| l.t("skills.cost_one"));
+    let cost_display = if init_cost == "skills.cost_one" {
+        "Cost: 1 Skill Point"
+    } else {
+        init_cost
+    };
 
     commands
         .spawn((
@@ -83,222 +110,531 @@ pub(super) fn spawn_skills_menu(
                 top: px(MENU_BAR_HEIGHT),
                 right: px(0.0),
                 bottom: px(0.0),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Stretch,
+                overflow: Overflow::clip(),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, dimming_alpha)),
+            // Opaque dark obsidian backdrop matching WorldMapRoot
+            BackgroundColor(palette::PANEL_INNER_BG),
             ZIndex(300),
         ))
         .with_children(|root| {
-            // Collapsible Left Column: Character & Race Sheet (Dark Fantasy banner + overhanging right ragged edge)
+            // 1. Full-Screen Interactive Constellation Canvas Viewport
             root.spawn((
-                SkillsSidebarPanel,
-                Hovered::default(),
+                SkillsCanvasViewport,
                 Node {
-                    position_type: PositionType::Relative,
-                    width: px(initial_w),
-                    min_width: px(initial_w),
-                    flex_shrink: 0.0,
-                    height: percent(100.0),
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    right: px(0.0),
+                    bottom: px(0.0),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                BackgroundColor(Color::srgb(0.028, 0.024, 0.036)),
+                ZIndex(1),
+            ))
+            .with_children(|viewport| {
+                // World space container transformed by pan & zoom
+                viewport
+                    .spawn((
+                        SkillsCanvasWorld,
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: percent(50.0),
+                            top: percent(50.0),
+                            width: px(0.0),
+                            height: px(0.0),
+                            ..default()
+                        },
+                        UiTransform {
+                            translation: Val2::px(canvas_state.pan.x, canvas_state.pan.y),
+                            scale: Vec2::splat(canvas_state.zoom),
+                            ..default()
+                        },
+                    ))
+                    .with_children(|world| {
+                        // Subtle starfield dust (deterministic LCG)
+                        let mut seed: u32 = 0x5A3E_91C7;
+                        let mut next_u32 = || {
+                            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                            seed
+                        };
+                        for _ in 0..58 {
+                            let sx = ((next_u32() % 1560) as f32) - 780.0;
+                            let sy = ((next_u32() % 1080) as f32) - 540.0;
+                            let sz = if next_u32() % 4 == 0 { 3.0 } else { 2.0 };
+                            let alpha = 0.08 + ((next_u32() % 15) as f32) * 0.01;
+                            let col = if next_u32() % 6 == 0 {
+                                Color::srgba(0.86, 0.28, 0.34, alpha * 0.85)
+                            } else {
+                                Color::srgba(0.82, 0.85, 0.94, alpha)
+                            };
+                            world.spawn((
+                                Pickable::IGNORE,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(sx),
+                                    top: px(sy),
+                                    width: px(sz),
+                                    height: px(sz),
+                                    ..default()
+                                },
+                                BackgroundColor(col),
+                                ZIndex(0),
+                            ));
+                        }
+
+                        // Two concentric orbital guide rings
+                        for radius in [145.0_f32, 310.0_f32] {
+                            world.spawn((
+                                Pickable::IGNORE,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(-radius),
+                                    top: px(-radius),
+                                    width: px(radius * 2.0),
+                                    height: px(radius * 2.0),
+                                    border: UiRect::all(px(1.0)),
+                                    border_radius: BorderRadius::MAX,
+                                    ..default()
+                                },
+                                BackgroundColor(Color::NONE),
+                                BorderColor::all(Color::srgba(0.55, 0.58, 0.68, 0.14)),
+                                ZIndex(0),
+                            ));
+                        }
+
+                        // Edges, branch headings, and 30 diamond skill nodes across all 5 branches
+                        for tab in SkillTreeTab::ALL {
+                            let (positions, edges, label_pos) = constellation_node_offsets(tab);
+                            let branch_col = tab.branch_color();
+                            let edge_col = branch_col.with_alpha(0.32);
+
+                            for &(from_opt, to_idx) in edges {
+                                let p0 = from_opt.map_or(Vec2::ZERO, |i| positions[i]);
+                                let p1 = positions[to_idx];
+                                let delta = p1 - p0;
+                                let len = delta.length();
+                                let mid = (p0 + p1) * 0.5;
+                                let angle = delta.y.atan2(delta.x);
+
+                                world.spawn((
+                                    Pickable::IGNORE,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(mid.x - len * 0.5),
+                                        top: px(mid.y - 1.0),
+                                        width: px(len),
+                                        height: px(2.0),
+                                        ..default()
+                                    },
+                                    UiTransform::from_rotation(Rot2::radians(angle)),
+                                    BackgroundColor(edge_col),
+                                    ZIndex(1),
+                                ));
+                            }
+
+                            let branch_lbl = loc
+                                .as_ref()
+                                .map_or(tab.fallback_label(), |l| l.t(tab.loc_key()));
+                            world
+                                .spawn((
+                                    Pickable::IGNORE,
+                                    Node {
+                                        position_type: PositionType::Absolute,
+                                        left: px(label_pos.x - 90.0),
+                                        top: px(label_pos.y - 15.0),
+                                        width: px(180.0),
+                                        height: px(30.0),
+                                        display: Display::Flex,
+                                        justify_content: JustifyContent::Center,
+                                        align_items: AlignItems::Center,
+                                        ..default()
+                                    },
+                                    ZIndex(2),
+                                ))
+                                .with_children(|lbl| {
+                                    lbl.spawn((
+                                        Pickable::IGNORE,
+                                        Text::new(branch_lbl.to_uppercase()),
+                                        TextLayout::justify(Justify::Center),
+                                        make_heading_font(15.0),
+                                        TextColor(branch_col),
+                                        text_shadow_default(),
+                                    ));
+                                });
+
+                            let skills = tab.skills_for(subrace);
+                            for (idx, skill) in skills.iter().enumerate() {
+                                let p = positions[idx];
+                                let icon_handle = asset_server.load(skill.icon_path());
+
+                                world
+                                    .spawn((
+                                        Button,
+                                        Hovered::default(),
+                                        SkillNodeButton {
+                                            branch: tab,
+                                            index: idx,
+                                        },
+                                        Node {
+                                            position_type: PositionType::Absolute,
+                                            left: px(p.x - 29.0),
+                                            top: px(p.y - 29.0),
+                                            width: px(58.0),
+                                            height: px(58.0),
+                                            display: Display::Flex,
+                                            align_items: AlignItems::Center,
+                                            justify_content: JustifyContent::Center,
+                                            ..default()
+                                        },
+                                        BackgroundColor(Color::NONE),
+                                        ZIndex(5),
+                                    ))
+                                    .with_children(|node| {
+                                        // Rotated diamond border card
+                                        node.spawn((
+                                            Pickable::IGNORE,
+                                            SkillNodeDiamondFrame,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                width: px(44.0),
+                                                height: px(44.0),
+                                                border: UiRect::all(px(2.0)),
+                                                ..default()
+                                            },
+                                            UiTransform::from_rotation(Rot2::radians(
+                                                std::f32::consts::FRAC_PI_4,
+                                            )),
+                                            BackgroundColor(Color::srgba(0.065, 0.058, 0.082, 0.98)),
+                                            BorderColor::all(branch_col.with_alpha(0.55)),
+                                            ZIndex(0),
+                                        ));
+
+                                        // Unrotated skill icon
+                                        node.spawn((
+                                            Pickable::IGNORE,
+                                            ImageNode {
+                                                image: icon_handle,
+                                                image_mode: NodeImageMode::Stretch,
+                                                ..default()
+                                            },
+                                            Node {
+                                                width: px(30.0),
+                                                height: px(30.0),
+                                                ..default()
+                                            },
+                                            ZIndex(2),
+                                        ));
+
+                                        // Compact rank pill ("0/3")
+                                        node.spawn((
+                                            Pickable::IGNORE,
+                                            Node {
+                                                position_type: PositionType::Absolute,
+                                                bottom: px(-7.0),
+                                                padding: UiRect::axes(px(5.0), px(1.0)),
+                                                border: UiRect::all(px(1.0)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::srgba(0.04, 0.036, 0.05, 0.95)),
+                                            BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                                            ZIndex(3),
+                                        ))
+                                        .with_children(|pill| {
+                                            pill.spawn((
+                                                Pickable::IGNORE,
+                                                Text::new("0/3"),
+                                                make_font(10.0),
+                                                TextColor(palette::TEXT_MUTED),
+                                            ));
+                                        });
+                                    });
+                            }
+                        }
+
+                        // Center Origin Medallion (Subrace icon + live Skill Points)
+                        world
+                            .spawn((
+                                Pickable::IGNORE,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(-43.0),
+                                    top: px(-43.0),
+                                    width: px(86.0),
+                                    height: px(86.0),
+                                    border: UiRect::all(px(2.0)),
+                                    border_radius: BorderRadius::MAX,
+                                    display: Display::Flex,
+                                    align_items: AlignItems::Center,
+                                    justify_content: JustifyContent::Center,
+                                    ..default()
+                                },
+                                BackgroundColor(Color::srgba(0.07, 0.055, 0.085, 0.98)),
+                                BorderColor::all(palette::CRIMSON_BORDER),
+                                ZIndex(4),
+                            ))
+                            .with_children(|med| {
+                                med.spawn((
+                                    Pickable::IGNORE,
+                                    ImageNode {
+                                        image: race_icon.clone(),
+                                        image_mode: NodeImageMode::Stretch,
+                                        ..default()
+                                    },
+                                    Node {
+                                        width: px(48.0),
+                                        height: px(48.0),
+                                        ..default()
+                                    },
+                                ));
+                            });
+
+                        world
+                            .spawn((
+                                Pickable::IGNORE,
+                                Node {
+                                    position_type: PositionType::Absolute,
+                                    left: px(-95.0),
+                                    top: px(50.0),
+                                    width: px(190.0),
+                                    display: Display::Flex,
+                                    justify_content: JustifyContent::Center,
+                                    ..default()
+                                },
+                                ZIndex(4),
+                            ))
+                            .with_children(|pts| {
+                                pts.spawn((
+                                    Pickable::IGNORE,
+                                    SkillsPointsText,
+                                    Text::new(format!("{points_lbl}: {skill_points}")),
+                                    TextLayout::justify(Justify::Center),
+                                    make_font(13.0),
+                                    TextColor(palette::TEXT_ACCENT),
+                                    text_shadow_default(),
+                                ));
+                            });
+                    });
+            });
+
+            // 2. Stationary Collapsed Strip on the left edge (aged parchment!)
+            root.spawn((
+                SkillsSidebarCollapsedStrip,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(SIDEBAR_COLLAPSED_WIDTH),
+                    display: Display::Flex,
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    padding: UiRect::top(px(22.0)),
+                    row_gap: px(10.0),
                     ..default()
                 },
                 BackgroundColor(Color::NONE),
-                ZIndex(10),
+                ZIndex(9),
+            ))
+            .with_children(|strip| {
+                spawn_left_docked_stone_sidebar_bg(strip, &kit);
+
+                strip.spawn((
+                    ImageNode {
+                        image: race_icon.clone(),
+                        ..default()
+                    },
+                    Node {
+                        width: px(32.0),
+                        height: px(32.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    ZIndex(2),
+                ));
+                strip.spawn((
+                    SkillsCollapsedLevelText,
+                    Text::new(format!("Lv. {level}")),
+                    make_font(12.0),
+                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                    text_shadow_default(),
+                    ZIndex(2),
+                ));
+                strip.spawn((
+                    Node {
+                        width: px(2.0),
+                        height: px(22.0),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    BackgroundColor(palette::CRIMSON_BORDER),
+                    ZIndex(2),
+                ));
+
+                strip.spawn((
+                    SkillsSidebarStripArrow,
+                    Pickable::IGNORE,
+                    ImageNode {
+                        image: UiIcon::ChevronRight.load(&asset_server),
+                        color: palette::STONE_TEXT_MUTED,
+                        ..default()
+                    },
+                    Node {
+                        position_type: PositionType::Absolute,
+                        right: px(6.0),
+                        top: percent(48.0),
+                        width: px(16.0),
+                        height: px(16.0),
+                        ..default()
+                    },
+                    ZIndex(3),
+                ));
+            });
+
+            // 3. Zero-reflow Sliding Full Overlay Drawer (aged parchment!)
+            root.spawn((
+                SkillsSidebarDrawer,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(initial_left),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                    width: px(SIDEBAR_EXPANDED_WIDTH),
+                    min_width: px(SIDEBAR_EXPANDED_WIDTH),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+                if sidebar_state.pinned_open {
+                    Visibility::Visible
+                } else {
+                    Visibility::Hidden
+                },
+                ZIndex(14),
             ))
             .with_children(|left_col| {
-                spawn_left_docked_banner_overhang_bg(left_col, &kit);
+                spawn_left_docked_stone_sidebar_bg(left_col, &kit);
 
-                // Collapsed compact strip (visible when sidebar is collapsed)
                 left_col
                     .spawn((
-                        SkillsSidebarCollapsedStrip,
                         Node {
-                            position_type: PositionType::Absolute,
-                            left: px(0.0),
-                            top: px(0.0),
-                            width: px(SIDEBAR_COLLAPSED_WIDTH),
-                            bottom: px(0.0),
-                            padding: UiRect::top(px(22.0)),
+                            width: px(SIDEBAR_EXPANDED_WIDTH),
+                            min_width: px(SIDEBAR_EXPANDED_WIDTH),
+                            flex_shrink: 0.0,
+                            height: percent(100.0),
+                            padding: UiRect::new(px(24.0), px(30.0), px(24.0), px(24.0)),
                             display: Display::Flex,
                             flex_direction: FlexDirection::Column,
-                            align_items: AlignItems::Center,
-                            row_gap: px(10.0),
+                            row_gap: px(14.0),
+                            overflow: Overflow::scroll_y(),
                             ..default()
-                        },
-                        if sidebar_state.pinned_open {
-                            Visibility::Hidden
-                        } else {
-                            Visibility::Visible
-                        },
-                        ZIndex(3),
-                    ))
-                    .with_children(|strip| {
-                        strip.spawn((
-                            ImageNode {
-                                image: race_icon.clone(),
-                                ..default()
-                            },
-                            Node {
-                                width: px(32.0),
-                                height: px(32.0),
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                        strip.spawn((
-                            SkillsCollapsedLevelText,
-                            Text::new(format!("Lv. {level}")),
-                            make_font(12.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                            text_shadow_default(),
-                        ));
-                        strip.spawn((
-                            Node {
-                                width: px(2.0),
-                                height: px(28.0),
-                                ..default()
-                            },
-                            BackgroundColor(palette::CRIMSON_BORDER),
-                        ));
-                    });
-
-                // Clipped scrollable character sheet (fixed inner width prevents wrapping during slide animation)
-                left_col
-                    .spawn((
-                        SkillsSidebarClip,
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(0.0),
-                            top: px(0.0),
-                            right: px(0.0),
-                            bottom: px(0.0),
-                            overflow: Overflow::clip(),
-                            ..default()
-                        },
-                        if sidebar_state.pinned_open {
-                            Visibility::Visible
-                        } else {
-                            Visibility::Hidden
                         },
                         ZIndex(2),
                     ))
-                    .with_children(|clip| {
-                        clip.spawn((
-                            Node {
-                                width: px(SIDEBAR_EXPANDED_WIDTH),
-                                height: percent(100.0),
-                                padding: UiRect::all(px(24.0)),
+                    .with_children(|sheet| {
+                        // Player Name, Race Icon & Level Header
+                        sheet
+                            .spawn(Node {
                                 display: Display::Flex,
                                 flex_direction: FlexDirection::Column,
-                                row_gap: px(14.0),
-                                overflow: Overflow::scroll_y(),
+                                row_gap: px(8.0),
+                                padding: UiRect::bottom(px(14.0)),
+                                border: UiRect::bottom(px(1.0)),
                                 ..default()
-                            },
-                            ZIndex(2),
-                        ))
-                        .with_children(|sheet| {
-                            // Player Name, Race Icon & Level Header
-                            sheet
-                                .spawn(Node {
+                            })
+                            .insert(BorderColor::all(palette::STONE_DIVIDER))
+                            .with_children(|hdr| {
+                                hdr.spawn(Node {
                                     display: Display::Flex,
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: px(8.0),
-                                    padding: UiRect::bottom(px(14.0)),
-                                    border: UiRect::bottom(px(1.0)),
+                                    flex_direction: FlexDirection::Row,
+                                    justify_content: JustifyContent::SpaceBetween,
+                                    align_items: AlignItems::Center,
                                     ..default()
                                 })
-                                .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
-                                .with_children(|hdr| {
-                                    hdr.spawn(Node {
+                                .with_children(|row| {
+                                    row.spawn(Node {
                                         display: Display::Flex,
                                         flex_direction: FlexDirection::Row,
-                                        justify_content: JustifyContent::SpaceBetween,
                                         align_items: AlignItems::Center,
+                                        column_gap: px(10.0),
                                         ..default()
                                     })
-                                    .with_children(|row| {
-                                        row.spawn(Node {
-                                            display: Display::Flex,
-                                            flex_direction: FlexDirection::Row,
-                                            align_items: AlignItems::Center,
-                                            column_gap: px(10.0),
-                                            ..default()
-                                        })
-                                        .with_children(|id| {
-                                            id.spawn((
-                                                ImageNode {
-                                                    image: race_icon,
-                                                    ..default()
-                                                },
-                                                Node {
-                                                    width: px(32.0),
-                                                    height: px(32.0),
-                                                    ..default()
-                                                },
-                                            ));
-                                            id.spawn(Node {
-                                                display: Display::Flex,
-                                                flex_direction: FlexDirection::Column,
-                                                row_gap: px(2.0),
-                                                ..default()
-                                            })
-                                            .with_children(|col| {
-                                                col.spawn((
-                                                    Text::new(player_name),
-                                                    make_font(16.0),
-                                                    TextColor(palette::TEXT_PRIMARY),
-                                                    text_shadow_default(),
-                                                ));
-                                                col.spawn((
-                                                    Text::new(subrace_name.to_uppercase()),
-                                                    make_font(11.0),
-                                                    TextColor(palette::TEXT_ACCENT),
-                                                ));
-                                            });
-                                        });
-
-                                        row.spawn((
-                                            SkillsLevelText,
-                                            Text::new(format!("Lv. {level}")),
-                                            make_font(14.0),
-                                            TextColor(palette::TEXT_PRIMARY),
-                                        ));
-                                    });
-
-                                    // XP Bar
-                                    hdr.spawn((
-                                        Node {
-                                            width: percent(100.0),
-                                            height: px(6.0),
-                                            margin: UiRect::top(px(4.0)),
-                                            border: UiRect::all(px(1.0)),
-                                            ..default()
-                                        },
-                                        BackgroundColor(palette::SLOT_EMPTY_BG),
-                                        BorderColor::all(palette::PANEL_BORDER_SUBTLE),
-                                    ))
-                                    .with_children(|bar| {
-                                        bar.spawn((
-                                            SkillsXpFill,
-                                            Node {
-                                                width: percent(xp_pct),
-                                                height: percent(100.0),
+                                    .with_children(|id| {
+                                        id.spawn((
+                                            ImageNode {
+                                                image: race_icon,
                                                 ..default()
                                             },
-                                            BackgroundColor(palette::CRIMSON_BORDER),
+                                            Node {
+                                                width: px(32.0),
+                                                height: px(32.0),
+                                                ..default()
+                                            },
                                         ));
+                                        id.spawn(Node {
+                                            display: Display::Flex,
+                                            flex_direction: FlexDirection::Column,
+                                            row_gap: px(2.0),
+                                            ..default()
+                                        })
+                                        .with_children(|col| {
+                                            col.spawn((
+                                                Text::new(player_name),
+                                                make_font(16.0),
+                                                TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                text_shadow_default(),
+                                            ));
+                                            col.spawn((
+                                                Text::new(subrace_name.to_uppercase()),
+                                                make_font(11.0),
+                                                TextColor(palette::TEXT_ACCENT),
+                                                text_shadow_default(),
+                                            ));
+                                        });
                                     });
 
-                                    hdr.spawn((
-                                        SkillsXpText,
-                                        Text::new(format!("{cur_xp} / {xp_needed} XP")),
-                                        TextLayout::justify(Justify::Right),
-                                        make_font(11.0),
-                                        TextColor(palette::TEXT_MUTED),
+                                    row.spawn((
+                                        SkillsLevelText,
+                                        Text::new(format!("Lv. {level}")),
+                                        make_font(14.0),
+                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                        text_shadow_default(),
                                     ));
                                 });
+
+                                // XP Bar
+                                hdr.spawn((
+                                    Node {
+                                        width: percent(100.0),
+                                        height: px(6.0),
+                                        margin: UiRect::top(px(4.0)),
+                                        border: UiRect::all(px(1.0)),
+                                        ..default()
+                                    },
+                                    BackgroundColor(palette::STONE_CARD_BG),
+                                    BorderColor::all(palette::STONE_DIVIDER),
+                                ))
+                                .with_children(|bar| {
+                                    bar.spawn((
+                                        SkillsXpFill,
+                                        Node {
+                                            width: percent(xp_pct),
+                                            height: percent(100.0),
+                                            ..default()
+                                        },
+                                        BackgroundColor(palette::CRIMSON_BORDER),
+                                    ));
+                                });
+
+                                hdr.spawn((
+                                    SkillsXpText,
+                                    Text::new(format!("{cur_xp} / {xp_needed} XP")),
+                                    TextLayout::justify(Justify::Right),
+                                    make_font(11.0),
+                                    TextColor(palette::STONE_TEXT_MUTED),
+                                    text_shadow_default(),
+                                ));
+                            });
 
                         spawn_divider_h(
                             sheet,
@@ -326,7 +662,8 @@ pub(super) fn spawn_skills_menu(
                                             .to_uppercase(),
                                     ),
                                     make_font(12.0),
-                                    TextColor(palette::TEXT_MUTED),
+                                    TextColor(palette::STONE_TEXT_MUTED),
+                                    text_shadow_default(),
                                 ));
 
                                 let cur_hp = vitals
@@ -504,7 +841,8 @@ pub(super) fn spawn_skills_menu(
                                             .to_uppercase(),
                                     ),
                                     make_font(12.0),
-                                    TextColor(palette::TEXT_MUTED),
+                                    TextColor(palette::STONE_TEXT_MUTED),
+                                    text_shadow_default(),
                                 ));
 
                                 for (title_key, desc_key) in trait_keys {
@@ -535,10 +873,9 @@ pub(super) fn spawn_skills_menu(
                                     });
                                 }
                             });
-                        });
                     });
 
-                // Edge toggle handle button (hover expands temporarily; click pins open/closed)
+                // Subtle borderless toggle/pin chevron on the drawer's inner right edge
                 left_col
                     .spawn((
                         Button,
@@ -546,228 +883,176 @@ pub(super) fn spawn_skills_menu(
                         SkillsSidebarToggleBtn,
                         Node {
                             position_type: PositionType::Absolute,
-                            right: px(-16.0),
-                            top: percent(46.0),
+                            right: px(6.0),
+                            top: percent(47.0),
                             width: px(24.0),
-                            height: px(76.0),
-                            border: UiRect::all(px(1.5)),
+                            height: px(48.0),
                             display: Display::Flex,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::Center,
                             ..default()
                         },
-                        BackgroundColor(palette::BTN_NORMAL_BG),
-                        BorderColor::all(palette::PANEL_BORDER),
-                        ZIndex(25),
+                        BackgroundColor(Color::NONE),
+                        ZIndex(20),
                     ))
                     .with_children(|btn| {
                         btn.spawn((
-                            SkillsSidebarToggleLabel,
-                            Text::new(if sidebar_state.pinned_open {
-                                "«"
-                            } else {
-                                "»"
-                            }),
-                            make_font(16.0),
-                            TextColor(palette::TEXT_SILVER_BRIGHT),
-                            text_shadow_default(),
+                            SkillsSidebarToggleIcon,
+                            Pickable::IGNORE,
+                            ImageNode {
+                                image: if sidebar_state.pinned_open {
+                                    UiIcon::ChevronLeft.load(&asset_server)
+                                } else {
+                                    UiIcon::ChevronRight.load(&asset_server)
+                                },
+                                color: if sidebar_state.pinned_open {
+                                    palette::TEXT_ACCENT
+                                } else {
+                                    palette::STONE_TEXT_MUTED
+                                },
+                                ..default()
+                            },
+                            Node {
+                                width: px(16.0),
+                                height: px(16.0),
+                                ..default()
+                            },
                         ));
                     });
             });
 
-            // Right Main Panel: Skill Trees
+            // 4. Unified Bottom-Right Canvas Controls Bar
+            spawn_canvas_controls_bar(
+                root,
+                &asset_server,
+                input_prompts.as_deref(),
+                controls.as_deref(),
+                loc.as_deref(),
+                &make_font,
+                CanvasControlsConfig {
+                    show_rmb_actions: false,
+                    close_action: InputAction::Skills,
+                    initial_zoom: canvas_state.zoom,
+                },
+            );
+
+            // 5. Floating Cursor-Following Skill Tooltip (matching Journal's hover tooltip)
             root.spawn((
+                SkillTooltipBox,
+                Pickable::IGNORE,
                 Node {
-                    flex_grow: 1.0,
-                    height: percent(100.0),
-                    padding: UiRect::new(px(42.0), px(28.0), px(28.0), px(28.0)),
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    max_width: px(310.0),
+                    padding: UiRect::all(px(12.0)),
+                    border: UiRect::all(px(1.5)),
                     display: Display::Flex,
                     flex_direction: FlexDirection::Column,
-                    row_gap: px(22.0),
+                    row_gap: px(8.0),
                     ..default()
                 },
-                BackgroundColor(palette::DRAWER_COL2_BG),
-                ZIndex(1),
+                BackgroundColor(Color::srgba(0.055, 0.050, 0.072, 0.96)),
+                BorderColor::all(palette::PANEL_BORDER_SUBTLE),
+                GlobalZIndex(900),
+                Visibility::Hidden,
             ))
-            .with_children(|main| {
-                // Sub-tabs bar + Skill Points counter
-                main.spawn(Node {
-                    width: percent(100.0),
-                    height: px(44.0),
-                    border: UiRect::bottom(px(1.0)),
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::Center,
-                    ..default()
-                })
-                .insert(BorderColor::all(palette::PANEL_BORDER_SUBTLE))
-                .with_children(|header| {
-                    header
-                        .spawn(Node {
-                            height: percent(100.0),
-                            display: Display::Flex,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: px(36.0),
-                            ..default()
-                        })
-                        .with_children(|tabs| {
-                            for tab in SkillTreeTab::ALL {
-                                let is_active = tab == *active_tab;
-                                let tab_text = loc
-                                    .as_ref()
-                                    .map_or(tab.fallback_label(), |l| l.t(tab.loc_key()));
-                                tabs.spawn((
-                                    Button,
-                                    Hovered::default(),
-                                    SkillTabButton(tab),
-                                    Node {
-                                        height: percent(100.0),
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Row,
-                                        align_items: AlignItems::Center,
-                                        justify_content: JustifyContent::Center,
-                                        ..default()
-                                    },
-                                    BackgroundColor(Color::NONE),
-                                ))
-                                .with_children(|btn| {
-                                    btn.spawn((
-                                        SkillTabLabel,
-                                        Text::new(tab_text),
-                                        make_font(14.0),
-                                        TextColor(if is_active {
-                                            palette::TEXT_ACCENT
-                                        } else {
-                                            palette::TEXT_MUTED
-                                        }),
-                                        text_shadow_default(),
-                                    ));
-                                    btn.spawn((
-                                        SkillTabUnderline,
-                                        Node {
-                                            position_type: PositionType::Absolute,
-                                            left: px(0.0),
-                                            right: px(0.0),
-                                            bottom: px(0.0),
-                                            height: px(2.5),
-                                            ..default()
-                                        },
-                                        BackgroundColor(palette::CRIMSON_BORDER),
-                                        if is_active {
-                                            Visibility::Visible
-                                        } else {
-                                            Visibility::Hidden
-                                        },
-                                    ));
-                                });
-                            }
-                        });
-
-                    header.spawn((
-                        SkillsPointsText,
-                        Text::new(format!("{points_lbl}: {skill_points}")),
-                        make_font(14.0),
-                        TextColor(palette::TEXT_ACCENT),
-                        text_shadow_default(),
-                    ));
-                });
-
-                // Skill Nodes Grid per Tab
-                for tab in SkillTreeTab::ALL {
-                    main.spawn((
-                        SkillTreeSection(tab),
+            .with_children(|tip| {
+                tip.spawn((
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(10.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|hdr| {
+                    hdr.spawn((
+                        SkillTooltipIcon,
+                        Pickable::IGNORE,
+                        ImageNode::default(),
                         Node {
-                            width: percent(100.0),
-                            display: if tab == *active_tab {
-                                Display::Flex
-                            } else {
-                                Display::None
-                            },
-                            flex_direction: FlexDirection::Row,
-                            flex_wrap: FlexWrap::Wrap,
-                            column_gap: px(16.0),
-                            row_gap: px(16.0),
+                            width: px(32.0),
+                            height: px(32.0),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+
+                    hdr.spawn((
+                        Pickable::IGNORE,
+                        Node {
+                            flex_grow: 1.0,
+                            display: Display::Flex,
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(2.0),
                             ..default()
                         },
                     ))
-                    .with_children(|grid| {
-                        for skill in tab.skills_for(subrace) {
-                            let icon_handle = asset_server.load(skill.icon_path());
-                            let title = loc.as_ref().map_or(skill.id, |l| l.t(skill.name_key));
-                            let desc = loc.as_ref().map_or("", |l| l.t(skill.desc_key));
-
-                            grid.spawn(Node {
-                                width: px(310.0),
-                                padding: UiRect::all(px(14.0)),
-                                display: Display::Flex,
-                                flex_direction: FlexDirection::Row,
-                                align_items: AlignItems::FlexStart,
-                                column_gap: px(12.0),
-                                ..default()
-                            })
-                            .with_children(|card| {
-                                spawn_nine_slice_card(card, &kit);
-                                // Dedicated 16x16 Skill Icon scaled crisply to 40x40
-                                card.spawn((
-                                    ImageNode {
-                                        image: icon_handle,
-                                        image_mode: NodeImageMode::Stretch,
-                                        ..default()
-                                    },
-                                    Node {
-                                        width: px(40.0),
-                                        height: px(40.0),
-                                        flex_shrink: 0.0,
-                                        ..default()
-                                    },
-                                    ZIndex(2),
-                                ));
-
-                                card.spawn((
-                                    Node {
-                                        flex_grow: 1.0,
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Column,
-                                        row_gap: px(6.0),
-                                        ..default()
-                                    },
-                                    ZIndex(2),
-                                ))
-                                .with_children(|info| {
-                                    info.spawn(Node {
-                                        width: percent(100.0),
-                                        display: Display::Flex,
-                                        flex_direction: FlexDirection::Row,
-                                        justify_content: JustifyContent::SpaceBetween,
-                                        align_items: AlignItems::Center,
-                                        ..default()
-                                    })
-                                    .with_children(|top| {
-                                        top.spawn((
-                                            Text::new(title),
-                                            make_font(14.0),
-                                            TextColor(palette::TEXT_PRIMARY),
-                                            text_shadow_default(),
-                                        ));
-                                        top.spawn((
-                                            Text::new(format!("{tier_lbl} {}  -  0/3", skill.tier)),
-                                            make_font(11.0),
-                                            TextColor(palette::TEXT_ACCENT),
-                                        ));
-                                    });
-
-                                    info.spawn((
-                                        Text::new(desc),
-                                        make_font(12.0),
-                                        TextColor(palette::TEXT_MUTED),
-                                    ));
-                                });
-                            });
-                        }
+                    .with_children(|titles| {
+                        titles.spawn((
+                            SkillTooltipTitle,
+                            Pickable::IGNORE,
+                            Text::new(""),
+                            make_font(14.5),
+                            TextColor(palette::TEXT_SILVER_BRIGHT),
+                            text_shadow_default(),
+                        ));
+                        titles.spawn((
+                            SkillTooltipMeta,
+                            Pickable::IGNORE,
+                            Text::new(""),
+                            make_font(11.0),
+                            TextColor(palette::TEXT_ACCENT),
+                        ));
                     });
-                }
+                });
+
+                tip.spawn((
+                    Pickable::IGNORE,
+                    Node {
+                        width: percent(100.0),
+                        height: px(1.0),
+                        ..default()
+                    },
+                    BackgroundColor(palette::PANEL_BORDER_SUBTLE),
+                ));
+
+                tip.spawn((
+                    SkillTooltipDesc,
+                    Pickable::IGNORE,
+                    Text::new(""),
+                    make_font(12.5),
+                    TextColor(palette::TEXT_PRIMARY),
+                ));
+
+                tip.spawn((
+                    Pickable::IGNORE,
+                    Node {
+                        display: Display::Flex,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(6.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|foot| {
+                    spawn_ui_icon(
+                        foot,
+                        &asset_server,
+                        UiIcon::Lock,
+                        12.0,
+                        palette::TEXT_MUTED,
+                    );
+                    foot.spawn((
+                        Pickable::IGNORE,
+                        Text::new(cost_display),
+                        make_font(11.5),
+                        TextColor(palette::TEXT_MUTED),
+                    ));
+                });
             });
         });
 }

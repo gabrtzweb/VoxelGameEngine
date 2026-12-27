@@ -422,6 +422,152 @@ pub(super) fn cursor_to_map_coords(
     Some((Vec2::new(in_x, in_y), vp_size, wx, wz))
 }
 
+pub(super) fn update_world_map_sidebar_collapse(
+    time: Res<Time<Real>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    window: Option<Single<&Window, With<PrimaryWindow>>>,
+    ui_scale: Option<Res<UiScale>>,
+    asset_server: Option<Res<AssetServer>>,
+    map_state: Res<WorldMapState>,
+    waypoints: Res<WorldWaypoints>,
+    mut state: ResMut<WorldMapSidebarState>,
+    mut drawer_q: Query<(&mut Node, &mut Visibility), With<WorldMapSidebarDrawer>>,
+    toggle_q: Query<&Hovered, With<WorldMapSidebarToggleBtn>>,
+    mut toggle_icon_q: Query<
+        &mut ImageNode,
+        (
+            With<WorldMapSidebarToggleIcon>,
+            Without<WorldMapSidebarStripArrow>,
+        ),
+    >,
+    mut strip_arrow_q: Query<
+        &mut ImageNode,
+        (
+            With<WorldMapSidebarStripArrow>,
+            Without<WorldMapSidebarToggleIcon>,
+        ),
+    >,
+) {
+    let scale = ui_scale.map_or(1.0, |s| s.0).max(0.01);
+    let cursor = window
+        .as_deref()
+        .and_then(|w| w.cursor_position())
+        .map(|p| p / scale);
+
+    let (in_strip, in_drawer) = if let Some(c) = cursor {
+        let in_body = c.y >= crate::menu::menu_bar::MENU_BAR_HEIGHT;
+        (
+            in_body && c.x <= MAP_SIDEBAR_COLLAPSED_WIDTH + 10.0,
+            in_body && c.x <= MAP_SIDEBAR_EXPANDED_WIDTH + 10.0,
+        )
+    } else {
+        (false, false)
+    };
+
+    let toggle_hovered = toggle_q.iter().any(|h| h.get());
+
+    if !in_drawer || (!state.pinned_open && !state.hover_expanded && !in_strip) {
+        state.suppress_hover_until_leave = false;
+    }
+
+    if mouse.just_pressed(MouseButton::Left)
+        && !map_state.is_dragging
+        && (toggle_hovered || (!state.pinned_open && !state.hover_expanded && in_strip))
+    {
+        if state.pinned_open {
+            state.pinned_open = false;
+            state.hover_expanded = false;
+            state.suppress_hover_until_leave = true;
+            state.collapse_grace = 0.0;
+        } else {
+            state.pinned_open = true;
+            state.hover_expanded = true;
+            state.suppress_hover_until_leave = false;
+        }
+    }
+
+    let dt = time.delta_secs().min(0.1);
+    if waypoints.editing_id.is_some() {
+        state.hover_expanded = true;
+        state.collapse_grace = 0.2;
+    } else if !state.pinned_open {
+        if !state.hover_expanded {
+            if in_strip && !map_state.is_dragging && !state.suppress_hover_until_leave {
+                state.hover_expanded = true;
+                state.collapse_grace = 0.14;
+            }
+        } else if in_drawer {
+            state.collapse_grace = 0.14;
+        } else {
+            state.collapse_grace -= dt;
+            if state.collapse_grace <= 0.0 {
+                state.hover_expanded = false;
+            }
+        }
+    }
+
+    let target = if state.pinned_open || state.hover_expanded {
+        1.0
+    } else {
+        0.0
+    };
+    let alpha = 1.0 - (-16.0 * dt).exp();
+    state.anim_t += (target - state.anim_t) * alpha;
+    if (target - state.anim_t).abs() < 0.002 {
+        state.anim_t = target;
+    }
+
+    let left_val = px(-MAP_SIDEBAR_HIDDEN_OFFSET * (1.0 - state.anim_t));
+    let drawer_vis = if state.anim_t > 0.005 {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    };
+    for (mut node, mut vis) in &mut drawer_q {
+        if node.left != left_val {
+            node.left = left_val;
+        }
+        if *vis != drawer_vis {
+            *vis = drawer_vis;
+        }
+    }
+
+    let toggle_icon = if state.pinned_open || state.anim_t >= 0.5 {
+        crate::menu::theme::UiIcon::ChevronLeft
+    } else {
+        crate::menu::theme::UiIcon::ChevronRight
+    };
+    let toggle_col = if state.pinned_open {
+        palette::TEXT_ACCENT
+    } else if toggle_hovered {
+        palette::TEXT_SILVER_BRIGHT
+    } else {
+        palette::STONE_TEXT_MUTED
+    };
+    for mut img in &mut toggle_icon_q {
+        if let Some(ref asv) = asset_server {
+            let h = toggle_icon.load(asv);
+            if img.image != h {
+                img.image = h;
+            }
+        }
+        if img.color != toggle_col {
+            img.color = toggle_col;
+        }
+    }
+
+    let strip_col = if in_strip {
+        palette::TEXT_SILVER_BRIGHT
+    } else {
+        palette::STONE_TEXT_MUTED
+    };
+    for mut img in &mut strip_arrow_q {
+        if img.color != strip_col {
+            img.color = strip_col;
+        }
+    }
+}
+
 pub(super) fn handle_world_map_input(
     time: Res<Time<Real>>,
     mouse_button: Res<ButtonInput<MouseButton>>,
@@ -429,9 +575,11 @@ pub(super) fn handle_world_map_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     window: Option<Single<&Window, With<PrimaryWindow>>>,
     player_query: Query<&Transform, With<Player>>,
-    (loc, terrain_generator): (
+    (loc, terrain_generator, sidebar_state, ui_scale): (
         Option<Res<Localization>>,
         Option<Res<crate::generation::TerrainGenerator>>,
+        Res<WorldMapSidebarState>,
+        Option<Res<UiScale>>,
     ),
     mut waypoints: ResMut<WorldWaypoints>,
     mut map_state: ResMut<WorldMapState>,
@@ -442,22 +590,90 @@ pub(super) fn handle_world_map_input(
         (&Hovered, &ComputedNode, &mut ScrollPosition),
         With<WorldMapWaypointListContainer>,
     >,
+    (controls_bar_q, mut ctrl_btns, mut zoom_text_q): (
+        Query<&Hovered, With<crate::menu::theme::CanvasControlsBar>>,
+        Query<
+            (&Hovered, &crate::menu::theme::CanvasControlBtn, &mut BackgroundColor),
+            (
+                With<Button>,
+                Without<WorldMapAction>,
+                Without<WaypointIconPickerButton>,
+                Without<WorldMapLayerKind>,
+            ),
+        >,
+        Query<&mut Text, With<crate::menu::theme::CanvasZoomText>>,
+    ),
 ) {
     let Some(window) = window else {
         return;
     };
 
+    let min_zoom = terrain_generator.as_deref().map_or(0.20, |g| {
+        let (ww, wh) = g.active_world_dimensions();
+        let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
+        let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
+        fit_x.min(fit_z).clamp(0.05, 0.20)
+    });
+
+    // Unified Canvas Controls Bar: Zoom Out / Zoom In / Reset buttons
+    let clicked = mouse_button.just_pressed(MouseButton::Left);
+    let mut ctrl_hovered = false;
+    for (hovered, btn, mut bg) in &mut ctrl_btns {
+        if hovered.get() {
+            ctrl_hovered = true;
+            bg.0 = palette::BTN_HOVER_BG;
+            if clicked {
+                match btn.0 {
+                    crate::menu::theme::CanvasControlAction::ZoomIn => {
+                        map_state.zoom = (map_state.zoom * 1.15).clamp(min_zoom, 4.0);
+                        ctx_menu.open = false;
+                    }
+                    crate::menu::theme::CanvasControlAction::ZoomOut => {
+                        map_state.zoom = (map_state.zoom / 1.15).clamp(min_zoom, 4.0);
+                        ctx_menu.open = false;
+                    }
+                    crate::menu::theme::CanvasControlAction::ResetView => {
+                        if let Ok(player_transform) = player_query.single() {
+                            let p = player_transform.translation;
+                            map_state.center = Vec2::new(p.x / VOXEL_SIZE, p.z / VOXEL_SIZE);
+                        }
+                        map_state.zoom = 1.0;
+                        ctx_menu.open = false;
+                    }
+                }
+            }
+        } else {
+            bg.0 = Color::NONE;
+        }
+    }
+
     let win_scale = window.scale_factor();
     let cursor_pos = window.cursor_position();
+    let ui_scale_val = ui_scale.map_or(1.0, |s| s.0).max(0.01);
+    let sidebar_blocking = if let Some(raw_c) = cursor_pos {
+        let c = raw_c / ui_scale_val;
+        let in_top = c.y < crate::menu::menu_bar::MENU_BAR_HEIGHT;
+        let blocked_x = if sidebar_state.anim_t > 0.05 {
+            MAP_SIDEBAR_EXPANDED_WIDTH + 10.0
+        } else {
+            MAP_SIDEBAR_COLLAPSED_WIDTH + 10.0
+        };
+        in_top || c.x <= blocked_x
+    } else {
+        false
+    };
+    let bar_hovered = ctrl_hovered || controls_bar_q.iter().any(|h| h.get());
+    let ui_blocking = sidebar_blocking || bar_hovered;
 
-    // Placement Mode: LMB inside viewport drops waypoint at exact cursor coords; RMB cancels
+    // Placement Mode: LMB inside viewport (outside sidebar/controls) drops waypoint; RMB cancels
     if waypoints.placing_mode {
         ctx_menu.open = false;
         if mouse_button.just_pressed(MouseButton::Right) {
             waypoints.placing_mode = false;
             return;
         }
-        if mouse_button.just_pressed(MouseButton::Left)
+        if !ui_blocking
+            && clicked
             && let (Some(cursor), Ok((vp_tf, vp_node))) = (cursor_pos, viewport_query.single())
             && let Some((_, _, wx, wz)) =
                 cursor_to_map_coords(cursor, win_scale, vp_tf, vp_node, &map_state)
@@ -484,8 +700,9 @@ pub(super) fn handle_world_map_input(
         scrolled_wp_list = true;
     }
 
-    // Right-click inside viewport opens context menu at exact UI-scaled cursor coordinate
-    if mouse_button.just_pressed(MouseButton::Right)
+    // Right-click inside viewport (outside sidebar/controls) opens context menu
+    if !ui_blocking
+        && mouse_button.just_pressed(MouseButton::Right)
         && let (Some(cursor), Ok((vp_tf, vp_node))) = (cursor_pos, viewport_query.single())
         && let Some((in_vp, vp_size, wx, wz)) =
             cursor_to_map_coords(cursor, win_scale, vp_tf, vp_node, &map_state)
@@ -534,21 +751,15 @@ pub(super) fn handle_world_map_input(
         }
     }
 
-    // 3. Mouse Zoom (only when not scrolling sidebar waypoint list)
-    let min_zoom = terrain_generator.as_deref().map_or(0.20, |g| {
-        let (ww, wh) = g.active_world_dimensions();
-        let fit_x = (WORLD_MAP_WIDTH as f32) / (ww * 1.06);
-        let fit_z = (WORLD_MAP_HEIGHT as f32) / (wh * 1.06);
-        fit_x.min(fit_z).clamp(0.05, 0.20)
-    });
+    // 3. Mouse Zoom (disabled while hovering sidebar/controls or scrolling waypoint list)
     let scroll_y = scroll.delta.y;
-    if !scrolled_wp_list && scroll_y.abs() > 0.001 {
+    if !scrolled_wp_list && !ui_blocking && scroll_y.abs() > 0.001 {
         let zoom_factor = if scroll_y > 0.0 { 1.15 } else { 1.0 / 1.15 };
         map_state.zoom = (map_state.zoom * zoom_factor).clamp(min_zoom, 4.0);
         ctx_menu.open = false;
     }
 
-    // 4. Mouse Left Click Drag Pan (disabled while context menu or placement mode is active)
+    // 4. Mouse Left Click Drag Pan (disabled while context menu, placement mode, or starting on sidebar/controls)
     if mouse_button.pressed(MouseButton::Left) && !ctx_menu.open && !waypoints.placing_mode {
         if let (Some(curr), Some(prev)) = (cursor_pos, map_state.last_cursor_screen_pos) {
             let (in_vp, vp_scale_y) = if let Ok((vp_transform, computed)) = viewport_query.single()
@@ -569,7 +780,7 @@ pub(super) fn handle_world_map_input(
                 (curr.y >= 80.0, 1.0)
             };
 
-            if in_vp || map_state.is_dragging {
+            if (in_vp && !ui_blocking) || map_state.is_dragging {
                 let screen_delta = curr - prev;
                 let current_zoom = if map_state.zoom.is_finite() && map_state.zoom > 0.02 {
                     map_state.zoom
@@ -594,5 +805,12 @@ pub(super) fn handle_world_map_input(
     } else {
         map_state.is_dragging = false;
         map_state.last_cursor_screen_pos = cursor_pos;
+    }
+
+    let zoom_label = format!("{}%", (map_state.zoom * 100.0).round() as i32);
+    for mut txt in &mut zoom_text_q {
+        if txt.0 != zoom_label {
+            txt.0 = zoom_label.clone();
+        }
     }
 }

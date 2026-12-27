@@ -119,7 +119,6 @@ fn spawn_menu_bar(
                 right: px(0.0),
                 top: px(0.0),
                 height: px(MENU_BAR_HEIGHT),
-                border: UiRect::bottom(px(1.0)),
                 padding: UiRect::horizontal(px(28.0)),
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
@@ -127,19 +126,18 @@ fn spawn_menu_bar(
                 align_items: AlignItems::Center,
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.022, 0.018, 0.028, 1.0)),
-            BorderColor::all(Color::srgba(0.42, 0.44, 0.50, 0.75)),
+            BackgroundColor(Color::srgba(0.09, 0.09, 0.11, 1.0)),
             ZIndex(400), // Render above containers (300), below cursor (1000)
         ))
         .with_children(|bar| {
-            // Tiled Dark Fantasy banner cloth background (flat top/bottom borders)
+            // Tiled carved slate-stone lintel background (4x nearest pixel-art scale)
             bar.spawn((
                 bevy::picking::Pickable::IGNORE,
                 ImageNode {
-                    image: kit.banner_center_tile.clone(),
+                    image: kit.stone_menubar_tile.clone(),
                     image_mode: NodeImageMode::Tiled {
                         tile_x: true,
-                        tile_y: true,
+                        tile_y: false,
                         stretch_value: 1.0,
                     },
                     ..default()
