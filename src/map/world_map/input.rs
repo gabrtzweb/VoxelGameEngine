@@ -612,7 +612,11 @@ pub(super) fn handle_world_map_input(
     (controls_bar_q, mut ctrl_btns, mut zoom_text_q): (
         Query<&Hovered, With<crate::menu::theme::CanvasControlsBar>>,
         Query<
-            (&Hovered, &crate::menu::theme::CanvasControlBtn, &mut BackgroundColor),
+            (
+                &Hovered,
+                &crate::menu::theme::CanvasControlBtn,
+                &mut BackgroundColor,
+            ),
             (
                 With<Button>,
                 Without<WorldMapAction>,

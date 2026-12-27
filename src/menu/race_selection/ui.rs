@@ -1841,13 +1841,12 @@ pub(super) fn rebuild_race_selection_columns(
         let name_ph = loc.as_deref().map_or("Enter name...", |l| {
             l.t("menu.char_creator.name_placeholder")
         });
-        let (display_name, is_placeholder) =
-            crate::menu::text_input::format_text_input_display(
-                &appearance.name,
-                name_input.cursor,
-                name_input.focused,
-                name_ph,
-            );
+        let (display_name, is_placeholder) = crate::menu::text_input::format_text_input_display(
+            &appearance.name,
+            name_input.cursor,
+            name_input.focused,
+            name_ph,
+        );
         let next_color = if is_placeholder {
             palette::TEXT_MUTED
         } else {

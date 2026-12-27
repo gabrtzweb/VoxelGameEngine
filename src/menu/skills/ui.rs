@@ -7,7 +7,9 @@ use bevy::{
 };
 
 use crate::{
-    core::{AppFont, ControlSettings, InputAction, InputPromptAtlas, Localization, text_shadow_default},
+    core::{
+        AppFont, ControlSettings, InputAction, InputPromptAtlas, Localization, text_shadow_default,
+    },
     player::{CharacterSubrace, SelectedSubrace},
 };
 
@@ -306,7 +308,9 @@ pub(super) fn spawn_skills_menu(
                                             UiTransform::from_rotation(Rot2::radians(
                                                 std::f32::consts::FRAC_PI_4,
                                             )),
-                                            BackgroundColor(Color::srgba(0.065, 0.058, 0.082, 0.98)),
+                                            BackgroundColor(Color::srgba(
+                                                0.065, 0.058, 0.082, 0.98,
+                                            )),
                                             BorderColor::all(branch_col.with_alpha(0.55)),
                                             ZIndex(0),
                                         ));
@@ -341,14 +345,16 @@ pub(super) fn spawn_skills_menu(
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                             ZIndex(3),
                                         ))
-                                        .with_children(|pill| {
-                                            pill.spawn((
-                                                Pickable::IGNORE,
-                                                Text::new("0/3"),
-                                                make_font(10.0),
-                                                TextColor(palette::TEXT_MUTED),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |pill| {
+                                                pill.spawn((
+                                                    Pickable::IGNORE,
+                                                    Text::new("0/3"),
+                                                    make_font(10.0),
+                                                    TextColor(palette::TEXT_MUTED),
+                                                ));
+                                            },
+                                        );
                                     });
                             }
                         }
@@ -577,20 +583,22 @@ pub(super) fn spawn_skills_menu(
                                             row_gap: px(2.0),
                                             ..default()
                                         })
-                                        .with_children(|col| {
-                                            col.spawn((
-                                                Text::new(player_name),
-                                                make_font(16.0),
-                                                TextColor(palette::TEXT_SILVER_BRIGHT),
-                                                text_shadow_default(),
-                                            ));
-                                            col.spawn((
-                                                Text::new(subrace_name.to_uppercase()),
-                                                make_font(11.0),
-                                                TextColor(palette::TEXT_ACCENT),
-                                                text_shadow_default(),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |col| {
+                                                col.spawn((
+                                                    Text::new(player_name),
+                                                    make_font(16.0),
+                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                    text_shadow_default(),
+                                                ));
+                                                col.spawn((
+                                                    Text::new(subrace_name.to_uppercase()),
+                                                    make_font(11.0),
+                                                    TextColor(palette::TEXT_ACCENT),
+                                                    text_shadow_default(),
+                                                ));
+                                            },
+                                        );
                                     });
 
                                     row.spawn((
@@ -1039,13 +1047,7 @@ pub(super) fn spawn_skills_menu(
                     },
                 ))
                 .with_children(|foot| {
-                    spawn_ui_icon(
-                        foot,
-                        &asset_server,
-                        UiIcon::Lock,
-                        12.0,
-                        palette::TEXT_MUTED,
-                    );
+                    spawn_ui_icon(foot, &asset_server, UiIcon::Lock, 12.0, palette::TEXT_MUTED);
                     foot.spawn((
                         Pickable::IGNORE,
                         Text::new(cost_display),

@@ -1267,14 +1267,17 @@ pub fn spawn_canvas_controls_bar(
     cfg: CanvasControlsConfig,
 ) {
     let t = |key: &str, fallback: &str| -> String {
-        loc.map_or_else(|| fallback.to_string(), |l| {
-            let s = l.t(key);
-            if s == key {
-                fallback.to_string()
-            } else {
-                s.to_string()
-            }
-        })
+        loc.map_or_else(
+            || fallback.to_string(),
+            |l| {
+                let s = l.t(key);
+                if s == key {
+                    fallback.to_string()
+                } else {
+                    s.to_string()
+                }
+            },
+        )
     };
 
     let pan_lbl = t("map.hint.pan", "Move");
@@ -1317,10 +1320,7 @@ pub fn spawn_canvas_controls_bar(
                         &actions_lbl,
                     ));
                 }
-                items.push((
-                    crate::core::DynamicInputPrompt::MouseScroll,
-                    &zoom_lbl,
-                ));
+                items.push((crate::core::DynamicInputPrompt::MouseScroll, &zoom_lbl));
                 items.push((
                     crate::core::DynamicInputPrompt::Key(KeyCode::Space),
                     &center_lbl,
@@ -1380,90 +1380,109 @@ pub fn spawn_canvas_controls_bar(
             ));
 
             // Right section: interactive Zoom Out / % / Zoom In / Reset controls
-            bar.spawn((
-                Node {
-                    display: Display::Flex,
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    column_gap: px(3.0),
-                    ..default()
-                },
-            ))
-            .with_children(|ctrls| {
-                ctrls
-                    .spawn((
-                        bevy::ui_widgets::Button,
-                        bevy::picking::hover::Hovered::default(),
-                        CanvasControlBtn(CanvasControlAction::ZoomOut),
-                        Node {
-                            width: px(26.0),
-                            height: px(26.0),
+            bar.spawn((Node {
+                display: Display::Flex,
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(3.0),
+                ..default()
+            },))
+                .with_children(|ctrls| {
+                    ctrls
+                        .spawn((
+                            bevy::ui_widgets::Button,
+                            bevy::picking::hover::Hovered::default(),
+                            CanvasControlBtn(CanvasControlAction::ZoomOut),
+                            Node {
+                                width: px(26.0),
+                                height: px(26.0),
+                                display: Display::Flex,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                        ))
+                        .with_children(|b| {
+                            spawn_ui_icon(
+                                b,
+                                asset_server,
+                                UiIcon::Minus,
+                                14.0,
+                                palette::TEXT_PRIMARY,
+                            );
+                        });
+
+                    ctrls
+                        .spawn(Node {
+                            min_width: px(46.0),
                             display: Display::Flex,
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::Center,
                             ..default()
-                        },
-                        BackgroundColor(Color::NONE),
-                    ))
-                    .with_children(|b| {
-                        spawn_ui_icon(b, asset_server, UiIcon::Minus, 14.0, palette::TEXT_PRIMARY);
-                    });
+                        })
+                        .with_children(|z| {
+                            z.spawn((
+                                bevy::picking::Pickable::IGNORE,
+                                CanvasZoomText,
+                                Text::new(format!(
+                                    "{}%",
+                                    (cfg.initial_zoom * 100.0).round() as i32
+                                )),
+                                make_font(12.0),
+                                TextColor(palette::TEXT_PRIMARY),
+                            ));
+                        });
 
-                ctrls
-                    .spawn(Node {
-                        min_width: px(46.0),
-                        display: Display::Flex,
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::Center,
-                        ..default()
-                    })
-                    .with_children(|z| {
-                        z.spawn((
-                            bevy::picking::Pickable::IGNORE,
-                            CanvasZoomText,
-                            Text::new(format!("{}%", (cfg.initial_zoom * 100.0).round() as i32)),
-                            make_font(12.0),
-                            TextColor(palette::TEXT_PRIMARY),
-                        ));
-                    });
+                    ctrls
+                        .spawn((
+                            bevy::ui_widgets::Button,
+                            bevy::picking::hover::Hovered::default(),
+                            CanvasControlBtn(CanvasControlAction::ZoomIn),
+                            Node {
+                                width: px(26.0),
+                                height: px(26.0),
+                                display: Display::Flex,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                        ))
+                        .with_children(|b| {
+                            spawn_ui_icon(
+                                b,
+                                asset_server,
+                                UiIcon::Plus,
+                                14.0,
+                                palette::TEXT_PRIMARY,
+                            );
+                        });
 
-                ctrls
-                    .spawn((
-                        bevy::ui_widgets::Button,
-                        bevy::picking::hover::Hovered::default(),
-                        CanvasControlBtn(CanvasControlAction::ZoomIn),
-                        Node {
-                            width: px(26.0),
-                            height: px(26.0),
-                            display: Display::Flex,
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::Center,
-                            ..default()
-                        },
-                        BackgroundColor(Color::NONE),
-                    ))
-                    .with_children(|b| {
-                        spawn_ui_icon(b, asset_server, UiIcon::Plus, 14.0, palette::TEXT_PRIMARY);
-                    });
-
-                ctrls
-                    .spawn((
-                        bevy::ui_widgets::Button,
-                        bevy::picking::hover::Hovered::default(),
-                        CanvasControlBtn(CanvasControlAction::ResetView),
-                        Node {
-                            width: px(26.0),
-                            height: px(26.0),
-                            display: Display::Flex,
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::Center,
-                            ..default()
-                        },
-                        BackgroundColor(Color::NONE),
-                    ))
-                    .with_children(|b| {
-                        spawn_ui_icon(b, asset_server, UiIcon::Reset, 14.0, palette::TEXT_PRIMARY);
-                    });
-            });
+                    ctrls
+                        .spawn((
+                            bevy::ui_widgets::Button,
+                            bevy::picking::hover::Hovered::default(),
+                            CanvasControlBtn(CanvasControlAction::ResetView),
+                            Node {
+                                width: px(26.0),
+                                height: px(26.0),
+                                display: Display::Flex,
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                        ))
+                        .with_children(|b| {
+                            spawn_ui_icon(
+                                b,
+                                asset_server,
+                                UiIcon::Reset,
+                                14.0,
+                                palette::TEXT_PRIMARY,
+                            );
+                        });
+                });
         });
 }

@@ -952,7 +952,7 @@ fn build_quiver_mesh(with_arrows: bool) -> Mesh {
         let cy = 7.45 * s;
         let u0 = 11.0 / 16.0;
         let v0 = 0.0 / 16.0;
-        let u1 = 16.0 / 16.0;
+        let u1 = 1.0;
         let v1 = 4.0 / 16.0;
         for angle in [std::f32::consts::FRAC_PI_4, -std::f32::consts::FRAC_PI_4] {
             let (sa, ca) = angle.sin_cos();

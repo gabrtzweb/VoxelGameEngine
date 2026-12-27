@@ -173,12 +173,7 @@ pub fn compute_lod_metrics(blocks: &[PrefabBlock], family: &str) -> Option<Prefa
     let mut max_leaf_r_sq = 0i32;
 
     for b in blocks {
-        if b.voxel.is_wood_block() && !b.voxel.is_branch() {
-            *trunk_counts.entry(b.voxel).or_insert(0) += 1;
-            if b.dy > max_trunk_y {
-                max_trunk_y = b.dy;
-            }
-        } else if b.voxel == Voxel::MushroomStem {
+        if (b.voxel.is_wood_block() && !b.voxel.is_branch()) || b.voxel == Voxel::MushroomStem {
             *trunk_counts.entry(b.voxel).or_insert(0) += 1;
             if b.dy > max_trunk_y {
                 max_trunk_y = b.dy;

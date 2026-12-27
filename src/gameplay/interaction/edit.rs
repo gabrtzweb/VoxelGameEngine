@@ -1127,11 +1127,10 @@ pub(super) fn edit_voxels(
         } else if place_voxel_type.default_shape() == BlockShape::Lantern {
             let orient = if target.face_normal == IVec3::NEG_Y {
                 1
-            } else if target.face_normal == IVec3::Y {
-                0
-            } else if world
-                .get_voxel(place_position - IVec3::Y)
-                .is_some_and(Voxel::is_solid_opaque)
+            } else if target.face_normal == IVec3::Y
+                || world
+                    .get_voxel(place_position - IVec3::Y)
+                    .is_some_and(Voxel::is_solid_opaque)
             {
                 0
             } else if world.get_voxel(place_position + IVec3::Y).is_some_and(|v| {

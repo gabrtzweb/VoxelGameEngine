@@ -63,10 +63,8 @@ pub fn terrain_inspector_ui(
                             pos.x, pos.y, pos.z
                         ));
 
-                        let (_, biome, _, sample) = generator.active_sample_column_data(
-                            pos.x.round() as i32,
-                            pos.z.round() as i32,
-                        );
+                        let (_, biome, _, sample) = generator
+                            .active_sample_column_data(pos.x.round() as i32, pos.z.round() as i32);
                         ui.label(format!("Current Biome: {}", biome.name()));
                         ui.label(format!(
                             "Region: C: {:+.3} | E: {:+.3} | R: {:+.3}",

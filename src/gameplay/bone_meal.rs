@@ -919,11 +919,12 @@ fn bonemeal_terrain(
                 };
                 ed.set(ppos, v, shape, 0);
             } else if !is_freshwater && two_deep && roll >= 78 {
-                let (plant, tip) = if matches!(biome, BiomeType::ColdOcean) || roll % 2 == 0 {
-                    (Voxel::AlgaeBullwhipPlant, Voxel::AlgaeBullwhip)
-                } else {
-                    (Voxel::AlgaeKelpPlant, Voxel::AlgaeKelp)
-                };
+                let (plant, tip) =
+                    if matches!(biome, BiomeType::ColdOcean) || roll.is_multiple_of(2) {
+                        (Voxel::AlgaeBullwhipPlant, Voxel::AlgaeBullwhip)
+                    } else {
+                        (Voxel::AlgaeKelpPlant, Voxel::AlgaeKelp)
+                    };
                 ed.set_pair(ppos, plant, tip);
             } else if !is_freshwater && roll < 25 {
                 const ALGAE: [Voxel; 3] = [

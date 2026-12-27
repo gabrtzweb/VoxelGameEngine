@@ -34,13 +34,7 @@ pub(super) fn handle_journal_hub_interactions(
         Query<&Hovered, (With<JournalBackButton>, With<Button>)>,
         Query<(&Hovered, &mut BorderColor), (With<JournalStatsSidebarBtn>, With<Button>)>,
     ),
-    (
-        mut hub_cont_q,
-        mut detail_cont_q,
-        mut subhdr_q,
-        mut detail_title_q,
-        mut subtab_rows_q,
-    ): (
+    (mut hub_cont_q, mut detail_cont_q, mut subhdr_q, mut detail_title_q, mut subtab_rows_q): (
         Query<
             &mut Node,
             (
@@ -116,10 +110,10 @@ pub(super) fn handle_journal_hub_interactions(
             {
                 img.image = tf.clone();
             }
-            if let Ok(mut tc) = card_title_q.get_mut(child) {
-                if tc.0 != target_title {
-                    tc.0 = target_title;
-                }
+            if let Ok(mut tc) = card_title_q.get_mut(child)
+                && tc.0 != target_title
+            {
+                tc.0 = target_title;
             }
         }
 
@@ -233,7 +227,13 @@ pub(super) fn handle_journal_stats_scope_toggle(
     mouse: Res<ButtonInput<MouseButton>>,
     mut scope: ResMut<JournalStatsScope>,
     mut btns_q: Query<
-        (&Hovered, &JournalStatsScopeBtn, &mut BackgroundColor, &mut BorderColor, &Children),
+        (
+            &Hovered,
+            &JournalStatsScopeBtn,
+            &mut BackgroundColor,
+            &mut BorderColor,
+            &Children,
+        ),
         With<Button>,
     >,
     mut text_color_q: Query<&mut TextColor>,

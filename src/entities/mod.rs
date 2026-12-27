@@ -38,7 +38,10 @@ impl Plugin for EntitiesPlugin {
                     combat::update_mob_hit_particles,
                     combat::discover_nearby_mobs_in_journal,
                 )
-                    .chain(),
+                    .chain()
+                    .run_if(|s: Option<Res<crate::world::WorldSession>>| {
+                        s.is_some_and(|s| s.is_active)
+                    }),
             );
         #[cfg(feature = "dev-tools")]
         inspector::register_entities_inspector(app);

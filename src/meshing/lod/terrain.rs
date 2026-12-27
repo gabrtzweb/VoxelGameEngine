@@ -651,7 +651,10 @@ pub fn build_lod_mesh(
             let mut touched = false;
             'check_tree: for dz in -1..=1 {
                 for dx in -1..=1 {
-                    if mods.modified_columns.contains(&(tree.root_x + dx, tree.root_z + dz)) {
+                    if mods
+                        .modified_columns
+                        .contains(&(tree.root_x + dx, tree.root_z + dz))
+                    {
                         touched = true;
                         break 'check_tree;
                     }
@@ -895,7 +898,11 @@ pub fn build_lod_mesh(
                     run = Some((rx, rz, ry0, pos.y, rv));
                     continue;
                 }
-                flush_run(&mut opaque_buffers, &mut transparent_buffers, (rx, rz, ry0, ry1, rv));
+                flush_run(
+                    &mut opaque_buffers,
+                    &mut transparent_buffers,
+                    (rx, rz, ry0, ry1, rv),
+                );
             }
             run = Some((pos.x, pos.z, pos.y, pos.y, voxel));
         }

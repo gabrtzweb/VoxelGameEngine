@@ -247,9 +247,9 @@ pub fn plan_chunk_streaming(
                 DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z, DISPLAY_WORLD_CHUNK_MIN_X,
                 DISPLAY_WORLD_CHUNK_MIN_Z,
             };
-            cx + ext - 1 >= DISPLAY_WORLD_CHUNK_MIN_X
+            cx + ext > DISPLAY_WORLD_CHUNK_MIN_X
                 && cx <= DISPLAY_WORLD_CHUNK_MAX_X
-                && cz + ext - 1 >= DISPLAY_WORLD_CHUNK_MIN_Z
+                && cz + ext > DISPLAY_WORLD_CHUNK_MIN_Z
                 && cz <= DISPLAY_WORLD_CHUNK_MAX_Z
         };
 
@@ -404,9 +404,11 @@ pub fn plan_chunk_streaming(
 
     // LOD columns to load (including columns whose player-edit revision changed)
     scratch.active_lod.clear();
-    scratch
-        .active_lod
-        .extend(lod_tasks.iter().map(|task| (task.coordinate, (task.lod, task.mod_revision))));
+    scratch.active_lod.extend(
+        lod_tasks
+            .iter()
+            .map(|task| (task.coordinate, (task.lod, task.mod_revision))),
+    );
 
     scratch.lod_to_load.clear();
     scratch.lod_to_load.extend(

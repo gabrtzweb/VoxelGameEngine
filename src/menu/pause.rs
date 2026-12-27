@@ -180,13 +180,14 @@ fn sync_pause_sidebar_visibility(
 
     let is_diorama = diorama.as_ref().is_some_and(|d| d.editing);
     let is_display = terrain_gen.as_deref().is_some_and(|g| g.block_lab_mode);
-    let is_adventure =
-        !is_diorama && terrain_gen.as_deref().is_some_and(crate::world::is_adventure_world);
+    let is_adventure = !is_diorama
+        && terrain_gen
+            .as_deref()
+            .is_some_and(crate::world::is_adventure_world);
     let is_time_paused = env_state.as_deref().is_some_and(|e| e.is_time_paused);
 
-    let dirty_rebuild = should_show
-        && existing.is_some()
-        && active_save.as_ref().is_some_and(|s| s.saves_dirty);
+    let dirty_rebuild =
+        should_show && existing.is_some() && active_save.as_ref().is_some_and(|s| s.saves_dirty);
 
     if dirty_rebuild {
         if let Some(entity) = existing {
@@ -967,9 +968,7 @@ fn spawn_pause_sidebar(
                                         host_name,
                                         save.saved_at_display
                                     );
-                                    let is_confirming = saves_ui
-                                        .confirm_overwrite_slot
-                                        .as_deref()
+                                    let is_confirming = saves_ui.confirm_overwrite_slot.as_deref()
                                         == Some(save.slot_id.as_str());
 
                                     list.spawn(Node {
@@ -996,21 +995,23 @@ fn spawn_pause_sidebar(
                                             BackgroundColor(palette::PANEL_INNER_BG),
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                         ))
-                                        .with_children(|card| {
-                                            card.spawn((
-                                                bevy::picking::Pickable::IGNORE,
-                                                Text::new(save.name.clone()),
-                                                make_font(15.0),
-                                                TextColor(palette::TEXT_SILVER_BRIGHT),
-                                                text_shadow_default(),
-                                            ));
-                                            card.spawn((
-                                                bevy::picking::Pickable::IGNORE,
-                                                Text::new(sub_line),
-                                                make_font(11.0),
-                                                TextColor(palette::TEXT_MUTED),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |card| {
+                                                card.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new(save.name.clone()),
+                                                    make_font(15.0),
+                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                    text_shadow_default(),
+                                                ));
+                                                card.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new(sub_line),
+                                                    make_font(11.0),
+                                                    TextColor(palette::TEXT_MUTED),
+                                                ));
+                                            },
+                                        );
 
                                         row.spawn((
                                             Button,
@@ -1041,18 +1042,20 @@ fn spawn_pause_sidebar(
                                                 palette::PANEL_BORDER_SUBTLE
                                             }),
                                         ))
-                                        .with_children(|ow| {
-                                            ow.spawn((
-                                                bevy::picking::Pickable::IGNORE,
-                                                Text::new(if is_confirming {
-                                                    confirm_lbl
-                                                } else {
-                                                    overwrite_lbl
-                                                }),
-                                                make_font(12.5),
-                                                TextColor(palette::TEXT_SILVER_BRIGHT),
-                                            ));
-                                        });
+                                        .with_children(
+                                            |ow| {
+                                                ow.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new(if is_confirming {
+                                                        confirm_lbl
+                                                    } else {
+                                                        overwrite_lbl
+                                                    }),
+                                                    make_font(12.5),
+                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                ));
+                                            },
+                                        );
 
                                         row.spawn((
                                             Button,
@@ -1077,15 +1080,17 @@ fn spawn_pause_sidebar(
                                             BackgroundColor(palette::PANEL_INNER_BG),
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                         ))
-                                        .with_children(|del| {
-                                            crate::menu::theme::spawn_ui_icon(
-                                                del,
-                                                asset_server,
-                                                crate::menu::theme::UiIcon::Trash,
-                                                15.0,
-                                                palette::TEXT_ACCENT,
-                                            );
-                                        });
+                                        .with_children(
+                                            |del| {
+                                                crate::menu::theme::spawn_ui_icon(
+                                                    del,
+                                                    asset_server,
+                                                    crate::menu::theme::UiIcon::Trash,
+                                                    15.0,
+                                                    palette::TEXT_ACCENT,
+                                                );
+                                            },
+                                        );
                                     });
                                 }
                             });
@@ -1226,55 +1231,64 @@ fn spawn_pause_sidebar(
                                             BackgroundColor(palette::PANEL_INNER_BG),
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                         ))
-                                        .with_children(|card| {
-                                            card.spawn((
-                                                bevy::picking::Pickable::IGNORE,
-                                                Node {
-                                                    display: Display::Flex,
-                                                    flex_direction: FlexDirection::Row,
-                                                    align_items: AlignItems::Center,
-                                                    column_gap: px(8.0),
-                                                    ..default()
-                                                },
-                                            ))
-                                            .with_children(|top| {
-                                                top.spawn((
+                                        .with_children(
+                                            |card| {
+                                                card.spawn((
                                                     bevy::picking::Pickable::IGNORE,
-                                                    Text::new(save.name.clone()),
-                                                    make_font(15.0),
-                                                    TextColor(palette::TEXT_SILVER_BRIGHT),
-                                                    text_shadow_default(),
-                                                ));
-                                                if save.is_autosave {
+                                                    Node {
+                                                        display: Display::Flex,
+                                                        flex_direction: FlexDirection::Row,
+                                                        align_items: AlignItems::Center,
+                                                        column_gap: px(8.0),
+                                                        ..default()
+                                                    },
+                                                ))
+                                                .with_children(|top| {
                                                     top.spawn((
                                                         bevy::picking::Pickable::IGNORE,
-                                                        Node {
-                                                            padding: UiRect::axes(px(6.0), px(1.0)),
-                                                            border: UiRect::all(px(1.0)),
-                                                            ..default()
-                                                        },
-                                                        BackgroundColor(Color::srgba(
-                                                            0.48, 0.10, 0.13, 0.85,
-                                                        )),
-                                                        BorderColor::all(palette::CRIMSON_BORDER),
-                                                    ))
-                                                    .with_children(|b| {
-                                                        b.spawn((
+                                                        Text::new(save.name.clone()),
+                                                        make_font(15.0),
+                                                        TextColor(palette::TEXT_SILVER_BRIGHT),
+                                                        text_shadow_default(),
+                                                    ));
+                                                    if save.is_autosave {
+                                                        top.spawn((
                                                             bevy::picking::Pickable::IGNORE,
-                                                            Text::new(auto_lbl),
-                                                            make_font(10.0),
-                                                            TextColor(palette::TEXT_SILVER_BRIGHT),
-                                                        ));
-                                                    });
-                                                }
-                                            });
-                                            card.spawn((
-                                                bevy::picking::Pickable::IGNORE,
-                                                Text::new(sub_line),
-                                                make_font(11.0),
-                                                TextColor(palette::TEXT_MUTED),
-                                            ));
-                                        });
+                                                            Node {
+                                                                padding: UiRect::axes(
+                                                                    px(6.0),
+                                                                    px(1.0),
+                                                                ),
+                                                                border: UiRect::all(px(1.0)),
+                                                                ..default()
+                                                            },
+                                                            BackgroundColor(Color::srgba(
+                                                                0.48, 0.10, 0.13, 0.85,
+                                                            )),
+                                                            BorderColor::all(
+                                                                palette::CRIMSON_BORDER,
+                                                            ),
+                                                        ))
+                                                        .with_children(|b| {
+                                                            b.spawn((
+                                                                bevy::picking::Pickable::IGNORE,
+                                                                Text::new(auto_lbl),
+                                                                make_font(10.0),
+                                                                TextColor(
+                                                                    palette::TEXT_SILVER_BRIGHT,
+                                                                ),
+                                                            ));
+                                                        });
+                                                    }
+                                                });
+                                                card.spawn((
+                                                    bevy::picking::Pickable::IGNORE,
+                                                    Text::new(sub_line),
+                                                    make_font(11.0),
+                                                    TextColor(palette::TEXT_MUTED),
+                                                ));
+                                            },
+                                        );
 
                                         row.spawn((
                                             Button,
@@ -1299,15 +1313,17 @@ fn spawn_pause_sidebar(
                                             BackgroundColor(palette::PANEL_INNER_BG),
                                             BorderColor::all(palette::PANEL_BORDER_SUBTLE),
                                         ))
-                                        .with_children(|del| {
-                                            crate::menu::theme::spawn_ui_icon(
-                                                del,
-                                                asset_server,
-                                                crate::menu::theme::UiIcon::Trash,
-                                                15.0,
-                                                palette::TEXT_ACCENT,
-                                            );
-                                        });
+                                        .with_children(
+                                            |del| {
+                                                crate::menu::theme::spawn_ui_icon(
+                                                    del,
+                                                    asset_server,
+                                                    crate::menu::theme::UiIcon::Trash,
+                                                    15.0,
+                                                    palette::TEXT_ACCENT,
+                                                );
+                                            },
+                                        );
                                     });
                                 }
                             });
@@ -1634,9 +1650,7 @@ fn handle_pause_saves_input_and_actions(
                     false,
                 ) {
                     crate::menu::text_input::TextInputOutcome::Modified
-                    | crate::menu::text_input::TextInputOutcome::CursorMoved => {
-                        text_changed = true
-                    }
+                    | crate::menu::text_input::TextInputOutcome::CursorMoved => text_changed = true,
                     crate::menu::text_input::TextInputOutcome::Submitted => {
                         saves_ui.input_focused = false;
                         focus_changed = true;

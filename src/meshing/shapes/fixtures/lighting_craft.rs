@@ -632,6 +632,7 @@ pub fn mesh_torch(
 }
 /// Renders a 3D Campfire:
 /// - 2 bottom horizontal logs along X (4x4x16 px)
+///
 /// Exact Excalibur `campfire.json` / `campfire_off.json` model:
 /// - 2 bottom logs along Z (`[1,0,0]..[5,4,16]` and `[11,0,0]..[15,4,16]`)
 /// - 2 upper logs along X (`[0,3,11]..[16,7,15]` and `[0,3,1]..[16,7,5]`)
@@ -1763,14 +1764,14 @@ pub fn mesh_bucket(
         [fx + ax, fy + ry.max(0.002), fz + az]
     };
     let h_u0 = 8.0 / 16.0;
-    let h_u1 = 16.0 / 16.0;
+    let h_u1 = 1.0;
     let h_v0 = 1.0 / 16.0;
     let h_v1 = 2.0 / 16.0;
     let h_uv = [[h_u0, h_v1], [h_u1, h_v1], [h_u1, h_v0], [h_u0, h_v0]];
     let s_uv = [
         [9.0 / 16.0, 1.0 / 16.0],
-        [16.0 / 16.0, 1.0 / 16.0],
-        [16.0 / 16.0, 0.0],
+        [1.0, 1.0 / 16.0],
+        [1.0, 0.0],
         [9.0 / 16.0, 0.0],
     ];
 

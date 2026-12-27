@@ -346,7 +346,9 @@ fn setup_minimap(
                 ));
                 row.spawn((
                     MinimapTimeIcon,
-                    ImageNode::new(asset_server.load("textures/interfaces/icons/cycles/time_morning.png")),
+                    ImageNode::new(
+                        asset_server.load("textures/interfaces/icons/cycles/time_morning.png"),
+                    ),
                     Node {
                         width: px(18.0),
                         height: px(18.0),

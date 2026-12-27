@@ -125,10 +125,10 @@ fn load_landmass_field() -> Arc<LandmassField> {
                         if y > 0 {
                             v = v.min(d[i - width] + 1.0);
                             if x > 0 {
-                                v = v.min(d[i - width - 1] + 1.4142135);
+                                v = v.min(d[i - width - 1] + std::f32::consts::SQRT_2);
                             }
                             if x + 1 < width {
-                                v = v.min(d[i - width + 1] + 1.4142135);
+                                v = v.min(d[i - width + 1] + std::f32::consts::SQRT_2);
                             }
                         }
                         d[i] = v;
@@ -144,10 +144,10 @@ fn load_landmass_field() -> Arc<LandmassField> {
                         if y + 1 < height {
                             v = v.min(d[i + width] + 1.0);
                             if x + 1 < width {
-                                v = v.min(d[i + width + 1] + 1.4142135);
+                                v = v.min(d[i + width + 1] + std::f32::consts::SQRT_2);
                             }
                             if x > 0 {
-                                v = v.min(d[i + width - 1] + 1.4142135);
+                                v = v.min(d[i + width - 1] + std::f32::consts::SQRT_2);
                             }
                         }
                         d[i] = v;

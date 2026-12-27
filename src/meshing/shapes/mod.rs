@@ -1464,7 +1464,7 @@ fn is_hanging_ceiling_support(v: Voxel, s: BlockShape, o: u8) -> bool {
         || (s == BlockShape::Column && matches!(o % 7, 0 | 5 | 6))
         || (s == BlockShape::Slab && o % 6 == 1)
         || (s == BlockShape::Stair && o % 8 >= 4)
-        || (v == Voxel::DecoIronChain && o % 3 != 0)
+        || (v == Voxel::DecoIronChain && !o.is_multiple_of(3))
 }
 
 fn hanging_overhead_ext_px(world: &impl VoxelAccess, world_voxel: IVec3) -> f32 {
@@ -1478,9 +1478,7 @@ fn hanging_overhead_ext_px(world: &impl VoxelAccess, world_voxel: IVec3) -> f32 
     let (s, o) = world.get_shape(above);
     if s == BlockShape::Column && matches!(o % 7, 5 | 6) {
         4.0
-    } else if s == BlockShape::Slab && o % 6 == 1 {
-        8.0
-    } else if s == BlockShape::Stair && o % 8 >= 4 {
+    } else if (s == BlockShape::Slab && o % 6 == 1) || (s == BlockShape::Stair && o % 8 >= 4) {
         8.0
     } else {
         0.0
@@ -1511,7 +1509,7 @@ fn hanging_pendulum_depth(world: &impl VoxelAccess, world_voxel: IVec3) -> Optio
     let v0 = world.get_voxel(world_voxel)?;
     let (s0, o0) = world.get_shape(world_voxel);
     let is_vert_chain = |v: Voxel, s: BlockShape, o: u8| {
-        v == Voxel::DecoIronChain && s == BlockShape::Chain && o % 3 == 0
+        v == Voxel::DecoIronChain && s == BlockShape::Chain && o.is_multiple_of(3)
     };
     let is_hang_lantern = |v: Voxel, s: BlockShape, o: u8| {
         v == Voxel::DecoIronLantern && s == BlockShape::Lantern && o % 2 == 1
@@ -1552,9 +1550,7 @@ fn hanging_pendulum_depth(world: &impl VoxelAccess, world_voxel: IVec3) -> Optio
     // Walk down from world_voxel to ensure bottom hangs freely (air or dangling lantern)
     cur = world_voxel;
     for _ in 0..12 {
-        let Some(cv) = world.get_voxel(cur) else {
-            return None;
-        };
+        let cv = world.get_voxel(cur)?;
         let (cs, co) = world.get_shape(cur);
         if is_hang_lantern(cv, cs, co) {
             let down = cur - IVec3::Y;

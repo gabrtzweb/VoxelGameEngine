@@ -2,9 +2,7 @@ use bevy::prelude::*;
 
 use crate::core::Localization;
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum WaypointKind {
     #[default]
     Target,

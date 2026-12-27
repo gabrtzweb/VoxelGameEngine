@@ -237,7 +237,6 @@ impl Plugin for MenuPlugin {
                     manage_cursor_mode,
                     animate_busy_cursor,
                     update_custom_cursor,
-                    theme::update_fantasy_buttons,
                     sync_camera_fov,
                     manage_menu_blur,
                     manage_menu_time_pause,
@@ -246,6 +245,11 @@ impl Plugin for MenuPlugin {
                     manage_fullscreen_unfocus_minimize,
                     sync_core_runtime_bridge,
                 ),
+            )
+            .add_systems(
+                Update,
+                theme::update_fantasy_buttons
+                    .run_if(|state: Res<State<MenuState>>| *state.get() != MenuState::None),
             );
     }
 }

@@ -86,7 +86,11 @@ pub(super) fn handle_skills_canvas_navigation(
     let node_hovered = node_hover_q.iter().any(|h| h.get());
 
     if !ui_blocking && scroll.delta.y.abs() > 0.001 {
-        let factor = if scroll.delta.y > 0.0 { 1.12 } else { 1.0 / 1.12 };
+        let factor = if scroll.delta.y > 0.0 {
+            1.12
+        } else {
+            1.0 / 1.12
+        };
         canvas_state.zoom = (canvas_state.zoom * factor).clamp(CANVAS_MIN_ZOOM, CANVAS_MAX_ZOOM);
     }
 
@@ -166,9 +170,7 @@ pub(super) fn handle_skill_node_selection_and_detail(
 ) {
     let scale = ui_scale.map_or(1.0, |s| s.0).max(0.01);
     let win = windows.single().ok();
-    let cursor = win
-        .and_then(|w| w.cursor_position())
-        .map(|p| p / scale);
+    let cursor = win.and_then(|w| w.cursor_position()).map(|p| p / scale);
 
     let sidebar_blocking = if let Some(c) = cursor {
         let in_top = c.y < crate::menu::menu_bar::MENU_BAR_HEIGHT;

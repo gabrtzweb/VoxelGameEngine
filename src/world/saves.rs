@@ -164,7 +164,7 @@ pub fn list_campaign_saves() -> Vec<CampaignSaveMeta> {
             saves.push(meta);
         }
     }
-    saves.sort_by(|a, b| b.saved_at_unix.cmp(&a.saved_at_unix));
+    saves.sort_by_key(|a| std::cmp::Reverse(a.saved_at_unix));
     saves
 }
 
@@ -276,10 +276,7 @@ fn decode_slot(item: &Option<SavedSlotItem>) -> (Option<Voxel>, u16, Option<u16>
 }
 
 fn snapshot_world_state(w: &World) -> CampaignWorldState {
-    let hb = w
-        .get_resource::<Hotbar>()
-        .cloned()
-        .unwrap_or_default();
+    let hb = w.get_resource::<Hotbar>().cloned().unwrap_or_default();
     let inv = w
         .get_resource::<PlayerInventory>()
         .cloned()
@@ -295,20 +292,32 @@ fn snapshot_world_state(w: &World) -> CampaignWorldState {
 
     CampaignWorldState {
         hotbar: SavedHotbar {
-            slots: hb.slots.iter().map(|s| s.map(|v| v.id().to_string())).collect(),
+            slots: hb
+                .slots
+                .iter()
+                .map(|s| s.map(|v| v.id().to_string()))
+                .collect(),
             counts: hb.counts.to_vec(),
             durabilities: hb.durabilities.to_vec(),
             active_slot: hb.active_slot,
         },
         inventory: SavedInventory {
-            slots: inv.slots.iter().map(|s| s.map(|v| v.id().to_string())).collect(),
+            slots: inv
+                .slots
+                .iter()
+                .map(|s| s.map(|v| v.id().to_string()))
+                .collect(),
             counts: inv.counts.to_vec(),
             durabilities: inv.durabilities.to_vec(),
             unlocked_slots: inv.unlocked_slots,
             offhand: encode_slot(inv.offhand_slot, inv.offhand_count, inv.offhand_durability),
             utility: encode_slot(inv.utility_slot, inv.utility_count, inv.utility_durability),
             ring: encode_slot(inv.ring_slot, inv.ring_count, inv.ring_durability),
-            necklace: encode_slot(inv.necklace_slot, inv.necklace_count, inv.necklace_durability),
+            necklace: encode_slot(
+                inv.necklace_slot,
+                inv.necklace_count,
+                inv.necklace_durability,
+            ),
             gloves: encode_slot(inv.gloves_slot, inv.gloves_count, inv.gloves_durability),
             cloak: encode_slot(inv.cloak_slot, inv.cloak_count, inv.cloak_durability),
             helmet: encode_slot(inv.helmet_slot, 1, inv.helmet_durability),
@@ -414,9 +423,9 @@ fn restore_world_state(w: &mut World, state: &CampaignWorldState) {
 
     if let Some(mut wp) = w.get_resource_mut::<WorldWaypoints>() {
         wp.waypoints = state.waypoints.clone();
-        wp.next_id = state.next_waypoint_id.max(
-            wp.waypoints.iter().map(|m| m.id).max().unwrap_or(0) + 1,
-        );
+        wp.next_id = state
+            .next_waypoint_id
+            .max(wp.waypoints.iter().map(|m| m.id).max().unwrap_or(0) + 1);
         wp.editing_id = None;
         wp.placing_mode = false;
         wp.ui_dirty = true;
@@ -511,7 +520,8 @@ pub fn process_campaign_save_request(w: &mut World) {
     let (char_name, char_id, char_level) = if let (Some(xp), Some(journal)) = (
         w.get_resource::<PlayerExperience>().cloned(),
         w.get_resource::<JournalProgress>().cloned(),
-    ) && let Some(mut roster) = w.get_resource_mut::<CharacterRoster>()
+    ) && let Some(mut roster) =
+        w.get_resource_mut::<CharacterRoster>()
         && let Some(active) = roster.active_mut()
     {
         xp.write_to_saved(&mut active.progression);
@@ -619,8 +629,7 @@ pub fn process_campaign_save_request(w: &mut World) {
                 active.autosave_elapsed_secs = 0.0;
                 active.saves_dirty = true;
             }
-            if let Some(mut toast) =
-                w.get_resource_mut::<crate::player::hud::GameModeToastState>()
+            if let Some(mut toast) = w.get_resource_mut::<crate::player::hud::GameModeToastState>()
             {
                 let msg = if is_autosave {
                     format!("Auto-saved: {save_name}")
@@ -633,8 +642,7 @@ pub fn process_campaign_save_request(w: &mut World) {
         }
         Err(err) => {
             error!("Failed to save campaign world '{slot_id}': {err}");
-            if let Some(mut toast) =
-                w.get_resource_mut::<crate::player::hud::GameModeToastState>()
+            if let Some(mut toast) = w.get_resource_mut::<crate::player::hud::GameModeToastState>()
             {
                 toast.show_message("Failed to save world!");
             }

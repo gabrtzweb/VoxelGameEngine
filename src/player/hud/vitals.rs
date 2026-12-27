@@ -262,8 +262,7 @@ pub(super) fn sync_vitals_with_subrace_and_movement(
                             | Voxel::ElementGreenFire
                             | Voxel::ElementPurpleFire => Some((6.0, 0.65)),
                             Voxel::Campfire
-                                if by >= feet_y + 1
-                                    || by == player_tf.translation.y.floor() as i32 =>
+                                if by > feet_y || by == player_tf.translation.y.floor() as i32 =>
                             {
                                 Some((4.0, 0.75))
                             }

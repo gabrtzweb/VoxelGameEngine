@@ -51,13 +51,8 @@ pub fn start_lod_meshing_tasks(
             .and_then(|m| m.snapshot_lod_region(coordinate, lod.chunk_extent()));
 
         let task = pool.spawn(async move {
-            let meshes = build_lod_mesh(
-                coordinate,
-                lod,
-                &generator,
-                &textures,
-                region_mods.as_ref(),
-            );
+            let meshes =
+                build_lod_mesh(coordinate, lod, &generator, &textures, region_mods.as_ref());
             let mut map_chunks = Vec::new();
             for dx in 0..lod.chunk_extent() {
                 for dz in 0..lod.chunk_extent() {

@@ -307,8 +307,7 @@ pub(super) fn handle_main_menu_action_buttons(
                     {
                         return;
                     }
-                    let is_block_lab =
-                        matches!(action, MainMenuButtonAction::StartBlockLaboratory);
+                    let is_block_lab = matches!(action, MainMenuButtonAction::StartBlockLaboratory);
                     if let Some(ref mut gm) = launch.game_mode {
                         **gm = crate::player::GameMode::Creative;
                     }

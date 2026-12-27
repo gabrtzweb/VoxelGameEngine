@@ -577,32 +577,6 @@ impl MeshBuffers {
             .with_inserted_indices(indices),
         )
     }
-
-    /// Builds a mesh from the buffers while retaining the underlying buffer allocations for reuse.
-    pub fn to_mesh(&self) -> Option<Mesh> {
-        if self.positions.is_empty() {
-            return None;
-        }
-
-        let indices = if self.positions.len() <= 65535 {
-            Indices::U16(self.indices.iter().map(|&i| i as u16).collect())
-        } else {
-            Indices::U32(self.indices.clone())
-        };
-
-        Some(
-            Mesh::new(
-                PrimitiveTopology::TriangleList,
-                RenderAssetUsages::RENDER_WORLD,
-            )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions.clone())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals.clone())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs.clone())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, self.uv_bs.clone())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors.clone())
-            .with_inserted_indices(indices),
-        )
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

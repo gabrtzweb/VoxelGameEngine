@@ -93,8 +93,7 @@ pub(super) struct WorldMapContextMenu {
 }
 
 pub(super) const MAP_SIDEBAR_COLLAPSED_WIDTH: f32 = 56.0;
-pub(super) const MAP_SIDEBAR_EXPANDED_WIDTH: f32 =
-    crate::menu::theme::palette::DRAWER_COL1_WIDTH;
+pub(super) const MAP_SIDEBAR_EXPANDED_WIDTH: f32 = crate::menu::theme::palette::DRAWER_COL1_WIDTH;
 pub(super) const MAP_SIDEBAR_HIDDEN_OFFSET: f32 = MAP_SIDEBAR_EXPANDED_WIDTH + 14.0;
 
 #[derive(Resource, Debug)]

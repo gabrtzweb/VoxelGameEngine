@@ -33,7 +33,7 @@ fn compute_layer_avg_rgba(raw_layers: &[u8], layer_idx: u16, res: u32) -> Option
     let start = layer_idx as usize * byte_len;
     let slice = raw_layers.get(start..start + byte_len)?;
     let (mut sr, mut sg, mut sb, mut n) = (0u64, 0u64, 0u64, 0u64);
-    for px in slice.chunks_exact(4) {
+    for px in slice.as_chunks::<4>().0 {
         if px[3] >= 128 {
             sr += px[0] as u64;
             sg += px[1] as u64;
@@ -449,7 +449,7 @@ pub fn build_voxel_texture_array_with_resolution(
         if tex_name.starts_with("liquid_tar") {
             for variant in &mut variants {
                 for frame in &mut variant.frames {
-                    for px in frame.chunks_exact_mut(4) {
+                    for px in frame.as_chunks_mut::<4>().0 {
                         px[0] = ((px[0] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;
                         px[1] = ((px[1] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;
                         px[2] = ((px[2] as f32) * 0.58).round().clamp(0.0, 255.0) as u8;

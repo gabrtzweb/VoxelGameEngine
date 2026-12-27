@@ -1599,11 +1599,7 @@ pub fn mesh_sugarcane_3d(
     let white = [tint[0], tint[1], tint[2], 1.0];
     // 5 staggered 2x2 stalks matching Rays_Better_Sugarcane `sugar_cane.json`
     let stalks: [([f32; 2], f32, [f32; 4]); 5] = [
-        (
-            [10.0, 13.0],
-            if is_tip { 16.0 } else { 16.0 },
-            [9.0, 0.0, 11.0, 16.0],
-        ),
+        ([10.0, 13.0], 16.0, [9.0, 0.0, 11.0, 16.0]),
         (
             [12.0, 7.0],
             if is_tip { 13.0 } else { 16.0 },

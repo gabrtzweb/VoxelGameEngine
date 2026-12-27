@@ -636,7 +636,7 @@ impl BlockShape {
                 (bbox, None)
             }
             Self::Lantern => {
-                let bbox = if orientation % 2 == 0 {
+                let bbox = if orientation.is_multiple_of(2) {
                     [
                         Vec3::new(4.5 / 16.0, 0.0, 4.5 / 16.0),
                         Vec3::new(11.5 / 16.0, 10.0 / 16.0, 11.5 / 16.0),

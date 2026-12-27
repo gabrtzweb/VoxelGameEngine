@@ -226,18 +226,10 @@ impl<'w, 's> EarPositions<'w, 's> {
 /// selection and automatic tracking of Windows/OS default device changes.
 ///
 /// Use with `DefaultPlugins.build().disable::<bevy::audio::AudioPlugin>()`.
+#[derive(Default)]
 pub struct SwitchableAudioOutputPlugin {
     pub global_volume: GlobalVolume,
     pub default_spatial_scale: SpatialScale,
-}
-
-impl Default for SwitchableAudioOutputPlugin {
-    fn default() -> Self {
-        Self {
-            global_volume: GlobalVolume::default(),
-            default_spatial_scale: SpatialScale::default(),
-        }
-    }
 }
 
 impl Plugin for SwitchableAudioOutputPlugin {

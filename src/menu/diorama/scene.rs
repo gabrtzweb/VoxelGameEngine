@@ -146,12 +146,12 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                     1 => Voxel::SandCommon,
                     _ => Voxel::LoamDirt,
                 }
-            } else if (-3..=4).contains(&x) && (-10..=-4).contains(&z) && (h % 3 == 0) {
+            } else if (-3..=4).contains(&x) && (-10..=-4).contains(&z) && h.is_multiple_of(3) {
                 Voxel::PathDirty
             } else if drop >= 2 {
-                if h % 3 == 0 {
+                if h.is_multiple_of(3) {
                     Voxel::CobbledAndesite
-                } else if h % 5 == 0 {
+                } else if h.is_multiple_of(5) {
                     Voxel::CobbledLimestone
                 } else {
                     Voxel::LoamCoarse
@@ -159,7 +159,7 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
             } else if moss_n > 0.34 {
                 Voxel::Moss
             } else if patch_n > 0.38 {
-                if h % 2 == 0 {
+                if h.is_multiple_of(2) {
                     Voxel::LoamCoarse
                 } else {
                     Voxel::Mulch
@@ -177,7 +177,7 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                 } else if y == sy - 2 && drop < 2 {
                     Voxel::Granite
                 } else if y == sy - 1 {
-                    if drop >= 2 && h % 2 == 0 {
+                    if drop >= 2 && h.is_multiple_of(2) {
                         Voxel::CobbledAndesite
                     } else {
                         Voxel::LoamDirt
@@ -194,10 +194,10 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                     set_b(x, wy, z, Voxel::LiquidWater, BlockShape::Full, 0);
                 }
                 // Sparse underwater seagrass & floating lily pads
-                if sy <= water_y - 2 && (h % 19 == 0) {
+                if sy <= water_y - 2 && h.is_multiple_of(19) {
                     set_b(x, sy + 1, z, Voxel::Seagrass, BlockShape::CrossBillboard, 0);
                 }
-                if (-22..=8).contains(&x) && (12..=22).contains(&z) && (h % 29 == 0) {
+                if (-22..=8).contains(&x) && (12..=22).contains(&z) && h.is_multiple_of(29) {
                     set_b(x, water_y + 1, z, Voxel::LilyPad, BlockShape::FlatPad, 0);
                 }
             } else {
@@ -207,9 +207,9 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                 let is_border =
                     x <= min_x + 2 || x >= max_x - 2 || z <= min_z + 2 || z >= max_z - 2;
                 if !near_camp && !in_cam_line && !is_border && drop <= 1 {
-                    if sy == water_y && (h % 9 == 0) {
+                    if sy == water_y && h.is_multiple_of(9) {
                         set_b(x, sy, z, Voxel::CobbledLimestone, BlockShape::Full, 0);
-                    } else if surf_v == Voxel::Grass && (h % 17 == 0) {
+                    } else if surf_v == Voxel::Grass && h.is_multiple_of(17) {
                         set_b(
                             x,
                             sy + 1,
@@ -218,12 +218,12 @@ pub(super) fn build_default_campfire_diorama() -> MenuDioramaData {
                             BlockShape::CrossBillboard,
                             0,
                         );
-                    } else if surf_v == Voxel::Grass && (h % 31 == 0) {
+                    } else if surf_v == Voxel::Grass && h.is_multiple_of(31) {
                         set_b(x, sy + 1, z, Voxel::VegeFern, BlockShape::CrossBillboard, 0);
-                    } else if (surf_v == Voxel::Moss || moss_n > 0.28) && (h % 14 == 0) {
+                    } else if (surf_v == Voxel::Moss || moss_n > 0.28) && h.is_multiple_of(14) {
                         set_b(x, sy + 1, z, Voxel::MossCarpet, BlockShape::Carpet, 0);
-                    } else if h % 27 == 0 {
-                        let pv = if h % 2 == 0 {
+                    } else if h.is_multiple_of(27) {
+                        let pv = if h.is_multiple_of(2) {
                             Voxel::AndesitePebble
                         } else {
                             Voxel::LimestonePebble

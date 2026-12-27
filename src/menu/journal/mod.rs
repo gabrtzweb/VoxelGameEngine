@@ -131,19 +131,34 @@ impl JournalProgress {
     }
 
     pub fn update_altitude(&mut self, y_int: i32) {
-        self.world_stats.max_altitude = Some(self.world_stats.max_altitude.map_or(y_int, |m| m.max(y_int)));
-        self.world_stats.min_altitude = Some(self.world_stats.min_altitude.map_or(y_int, |m| m.min(y_int)));
-        self.character_stats.max_altitude =
-            Some(self.character_stats.max_altitude.map_or(y_int, |m| m.max(y_int)));
-        self.character_stats.min_altitude =
-            Some(self.character_stats.min_altitude.map_or(y_int, |m| m.min(y_int)));
+        self.world_stats.max_altitude = Some(
+            self.world_stats
+                .max_altitude
+                .map_or(y_int, |m| m.max(y_int)),
+        );
+        self.world_stats.min_altitude = Some(
+            self.world_stats
+                .min_altitude
+                .map_or(y_int, |m| m.min(y_int)),
+        );
+        self.character_stats.max_altitude = Some(
+            self.character_stats
+                .max_altitude
+                .map_or(y_int, |m| m.max(y_int)),
+        );
+        self.character_stats.min_altitude = Some(
+            self.character_stats
+                .min_altitude
+                .map_or(y_int, |m| m.min(y_int)),
+        );
     }
 
     pub fn sync_world_day(&mut self, day_count: u32) {
         self.world_stats.days_survived = day_count as u64;
         if day_count > self.last_world_day {
             let delta = (day_count - self.last_world_day) as u64;
-            self.character_stats.days_survived = self.character_stats.days_survived.saturating_add(delta);
+            self.character_stats.days_survived =
+                self.character_stats.days_survived.saturating_add(delta);
             self.last_world_day = day_count;
             self.dirty_save = true;
         }
@@ -745,9 +760,7 @@ pub(super) fn sync_character_progression_with_roster(
 
     *save_timer += time.delta_secs();
     let should_save = xp.is_changed() || progress.dirty_save || *save_timer >= 5.0;
-    if should_save
-        && let Some(active) = roster.active_mut()
-    {
+    if should_save && let Some(active) = roster.active_mut() {
         xp.write_to_saved(&mut active.progression);
         progress.write_to_saved(&mut active.progression);
         progress.dirty_save = false;

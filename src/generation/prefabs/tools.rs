@@ -321,8 +321,8 @@ fn process_spawn_prefab_plot_request(
         for wz in (min_z - 1)..=(max_z + 1) {
             let on_edge = wx == min_x - 1 || wx == max_x + 1 || wz == min_z - 1 || wz == max_z + 1;
             if on_edge {
-                let is_corner = (wx == min_x - 1 || wx == max_x + 1)
-                    && (wz == min_z - 1 || wz == max_z + 1);
+                let is_corner =
+                    (wx == min_x - 1 || wx == max_x + 1) && (wz == min_z - 1 || wz == max_z + 1);
                 let pos = IVec3::new(wx, 13, wz);
                 w.set_voxel(
                     pos,

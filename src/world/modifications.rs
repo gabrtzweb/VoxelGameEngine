@@ -35,8 +35,10 @@ impl WorldModificationStore {
             .or_default()
             .insert(local_coordinate, voxel);
         self.next_revision = self.next_revision.wrapping_add(1).max(1);
-        self.column_revisions
-            .insert(IVec2::new(chunk_coordinate.x, chunk_coordinate.z), self.next_revision);
+        self.column_revisions.insert(
+            IVec2::new(chunk_coordinate.x, chunk_coordinate.z),
+            self.next_revision,
+        );
 
         if voxel.is_empty() {
             if let Some(shape_map) = self.shapes.get_mut(&chunk_coordinate) {
