@@ -41,6 +41,7 @@ pub fn update_world_particles(
         ),
     >,
     mut batch_query: Query<(&mut Transform, &mut Visibility), With<WorldParticleBatchMesh>>,
+    mut fire_cache: Local<(f32, Vec<(IVec3, Voxel)>)>,
 ) {
     let Some(ref mut pool) = pool else {
         burst_queue.bursts.clear();
@@ -448,7 +449,7 @@ pub fn update_world_particles(
                             grow_rate: -0.025,
                             rotation: 0.0,
                             spin: 0.0,
-                            color: [1.55, 0.92, 0.32],
+                            color: [1.75, 0.85, 0.22],
                             base_alpha: 1.0,
                             phase: e_phase,
                             freq: e_freq,
@@ -933,7 +934,7 @@ pub fn update_world_particles(
                     grow_rate: -0.02,
                     rotation: 0.0,
                     spin: 0.0,
-                    color: [2.0, 1.05, 0.30],
+                    color: [2.0, 0.88, 0.22],
                     base_alpha: 1.0,
                     phase,
                     freq,
@@ -943,6 +944,284 @@ pub fn update_world_particles(
                     alive: true,
                 };
                 pool.spawn(ember);
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 8b. Colored Rising Embers above Elemental Fire Blocks
+    // (Scanned directly from VoxelWorld because fires aren't in VoxelLightRegistry.entries)
+    // -------------------------------------------------------------
+    if !status.is_camera_in_water {
+        fire_cache.0 -= dt;
+        if fire_cache.0 <= 0.0 {
+            fire_cache.0 = 0.45;
+            fire_cache.1.clear();
+            let base = cam_pos.floor().as_ivec3();
+            'fire_scan: for dy in -4..=6 {
+                for dz in -12..=12 {
+                    for dx in -12..=12 {
+                        let p = base + IVec3::new(dx, dy, dz);
+                        if let Some(v) = voxel_world.get_voxel(p)
+                            && matches!(
+                                v,
+                                Voxel::ElementFire
+                                    | Voxel::ElementBlueFire
+                                    | Voxel::ElementGreenFire
+                                    | Voxel::ElementPurpleFire
+                            )
+                        {
+                            fire_cache.1.push((p, v));
+                            if fire_cache.1.len() >= 64 {
+                                break 'fire_scan;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for &(pos, cached_v) in &fire_cache.1 {
+            if voxel_world.get_voxel(pos) != Some(cached_v) {
+                continue;
+            }
+            let ember_color = match cached_v {
+                Voxel::ElementFire => [1.80, 0.88, 0.22],
+                Voxel::ElementBlueFire => [0.32, 1.05, 2.20],
+                Voxel::ElementGreenFire => [0.32, 1.95, 0.50],
+                Voxel::ElementPurpleFire => [1.60, 0.42, 2.20],
+                _ => continue,
+            };
+            let spawn_prob = (6.0 * dt).min(1.0);
+            if pool.next_f32() < spawn_prob {
+                let center = pos.as_vec3() + Vec3::splat(0.5);
+                let ev = SPRITE_EMBER_START + (pool.next_u32() as usize % 3);
+                let ox = (pool.next_f32() - 0.5) * 0.58;
+                let oy = (pool.next_f32() - 0.15) * 0.45;
+                let oz = (pool.next_f32() - 0.5) * 0.58;
+                let e_size = 0.08 + pool.next_f32() * 0.065;
+                let e_age = 1.2 + pool.next_f32() * 1.4;
+                let e_phase = pool.next_f32() * TAU;
+                let e_freq = 2.0 + pool.next_f32() * 2.2;
+                let e_vel = Vec3::new(
+                    (pool.next_f32() - 0.5) * 0.38,
+                    0.75 + pool.next_f32() * 0.85,
+                    (pool.next_f32() - 0.5) * 0.38,
+                );
+                pool.spawn(WorldParticle {
+                    kind: WorldParticleKind::Ember,
+                    position: center + Vec3::new(ox, oy, oz),
+                    velocity: e_vel,
+                    size: e_size,
+                    grow_rate: -0.025,
+                    rotation: 0.0,
+                    spin: 0.0,
+                    color: ember_color,
+                    base_alpha: 1.0,
+                    phase: e_phase,
+                    freq: e_freq,
+                    base_sprite_idx: ev,
+                    age: 0.0,
+                    max_age: e_age,
+                    alive: true,
+                });
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
+    // 9. Waterfall Mist, Spray Droplets & Plunge Bubbles
+    // -------------------------------------------------------------
+    if !status.is_camera_in_water && !is_block_lab {
+        let base_y = cam_pos.y.floor() as i32;
+        const CARDINALS: [IVec3; 4] = [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z];
+        for _ in 0..96 {
+            let wx = (cam_pos.x + (pool.next_f32() - 0.5) * 44.0).floor() as i32;
+            let wz = (cam_pos.z + (pool.next_f32() - 0.5) * 44.0).floor() as i32;
+            let wy = base_y + (pool.next_u32() % 21) as i32 - 8;
+            let check = IVec3::new(wx, wy, wz);
+            if !voxel_world.get_voxel(check).is_some_and(Voxel::is_water)
+                || !voxel_world
+                    .get_voxel(check + IVec3::Y)
+                    .is_some_and(Voxel::is_water)
+            {
+                continue;
+            }
+            let mut air_dir = Vec3::ZERO;
+            let mut air_count = 0u32;
+            for dir in CARDINALS {
+                if voxel_world.get_voxel(check + dir) == Some(Voxel::Air) {
+                    air_dir += dir.as_vec3();
+                    air_count += 1;
+                }
+            }
+            if air_count == 0 {
+                continue;
+            }
+            let air_dir = air_dir.normalize_or(Vec3::X);
+            let lateral = Vec3::new(-air_dir.z, 0.0, air_dir.x);
+
+            // Mid-column falling spray droplet drifting outward
+            if pool.next_f32() < 0.42 {
+                let mid_pos = Vec3::new(
+                    wx as f32 + 0.5,
+                    wy as f32 + pool.next_f32(),
+                    wz as f32 + 0.5,
+                ) + air_dir * 0.52
+                    + lateral * ((pool.next_f32() - 0.5) * 0.65);
+                let sprite = SPRITE_SPLASH_START + (pool.next_u32() as usize % 3);
+                let size = 0.13 + pool.next_f32() * 0.08;
+                let max_age = 0.34 + pool.next_f32() * 0.24;
+                let spin = (pool.next_f32() - 0.5) * 5.0;
+                let vel = air_dir * (0.50 + pool.next_f32() * 0.65)
+                    + lateral * ((pool.next_f32() - 0.5) * 0.42)
+                    + Vec3::Y * (0.28 + pool.next_f32() * 0.55);
+                pool.spawn(WorldParticle {
+                    kind: WorldParticleKind::WaterSplash,
+                    position: mid_pos,
+                    velocity: vel,
+                    size,
+                    grow_rate: 0.0,
+                    rotation: 0.0,
+                    spin,
+                    color: [0.84, 0.96, 1.0],
+                    base_alpha: 0.88,
+                    phase: 0.0,
+                    freq: 0.0,
+                    base_sprite_idx: sprite,
+                    age: 0.0,
+                    max_age,
+                    alive: true,
+                });
+            }
+
+            // Walk down up to 10 blocks to find the waterfall impact base (solid floor or pool surface)
+            let mut impact_y: Option<(i32, bool)> = None;
+            for step in 0..=10 {
+                let cy = wy - step;
+                let cur = IVec3::new(wx, cy, wz);
+                let below = IVec3::new(wx, cy - 1, wz);
+                let Some(below_vox) = voxel_world.get_voxel(below) else {
+                    break;
+                };
+                if below_vox.is_collidable() {
+                    impact_y = Some((cy, false));
+                    break;
+                }
+                if below_vox.is_water() {
+                    let cur_has_air = CARDINALS
+                        .iter()
+                        .any(|&d| voxel_world.get_voxel(cur + d) == Some(Voxel::Air));
+                    let below_water_neighbors = CARDINALS
+                        .iter()
+                        .filter(|&&d| voxel_world.get_voxel(below + d).is_some_and(Voxel::is_water))
+                        .count();
+                    if cur_has_air && below_water_neighbors >= 2 {
+                        impact_y = Some((cy, true));
+                        break;
+                    }
+                }
+            }
+
+            if let Some((base_wy, hit_water_pool)) = impact_y {
+                let impact_pos =
+                    Vec3::new(wx as f32 + 0.5, base_wy as f32 + 0.12, wz as f32 + 0.5)
+                        + air_dir * 0.48
+                        + lateral * ((pool.next_f32() - 0.5) * 0.55);
+
+                // 1. Two Waterfall Mist Wisps (lively yet soft, never opaque smoke clouds)
+                for _ in 0..2 {
+                    let mist_sprite = SPRITE_STEAM_START + (pool.next_u32() as usize % 3);
+                    let mist_size = 0.48 + pool.next_f32() * 0.37;
+                    let mist_alpha = 0.34 + pool.next_f32() * 0.14;
+                    let mist_age = 1.1 + pool.next_f32() * 0.70;
+                    let mist_rot = pool.next_f32() * TAU;
+                    let mist_spin = (pool.next_f32() - 0.5) * 0.60;
+                    let mist_phase = pool.next_f32() * TAU;
+                    let mist_offset = lateral * ((pool.next_f32() - 0.5) * 0.42);
+                    let mist_vel = air_dir * (0.40 + pool.next_f32() * 0.65)
+                        + lateral * ((pool.next_f32() - 0.5) * 0.45)
+                        + Vec3::Y * (0.30 + pool.next_f32() * 0.32);
+                    pool.spawn(WorldParticle {
+                        kind: WorldParticleKind::CampfireSmoke,
+                        position: impact_pos + mist_offset,
+                        velocity: mist_vel,
+                        size: mist_size,
+                        grow_rate: 0.28,
+                        rotation: mist_rot,
+                        spin: mist_spin,
+                        color: [0.88, 0.96, 1.0],
+                        base_alpha: mist_alpha,
+                        phase: mist_phase,
+                        freq: 1.6,
+                        base_sprite_idx: mist_sprite,
+                        age: 0.0,
+                        max_age: mist_age,
+                        alive: true,
+                    });
+                }
+
+                // 2. Crisp Bouncing Spray Droplets (3-5 droplets fanning out from impact)
+                let drop_count = 3 + (pool.next_u32() % 3) as usize;
+                for _ in 0..drop_count {
+                    let drop_sprite = SPRITE_SPLASH_START + (pool.next_u32() as usize % 3);
+                    let drop_size = 0.15 + pool.next_f32() * 0.10;
+                    let drop_age = 0.38 + pool.next_f32() * 0.26;
+                    let drop_spin = (pool.next_f32() - 0.5) * 7.0;
+                    let drop_offset = lateral * ((pool.next_f32() - 0.5) * 0.38);
+                    let drop_vel = air_dir * (0.70 + pool.next_f32() * 1.20)
+                        + lateral * ((pool.next_f32() - 0.5) * 1.25)
+                        + Vec3::Y * (1.60 + pool.next_f32() * 1.60);
+                    pool.spawn(WorldParticle {
+                        kind: WorldParticleKind::WaterSplash,
+                        position: impact_pos + drop_offset + Vec3::Y * 0.06,
+                        velocity: drop_vel,
+                        size: drop_size,
+                        grow_rate: 0.0,
+                        rotation: 0.0,
+                        spin: drop_spin,
+                        color: [0.84, 0.96, 1.0],
+                        base_alpha: 0.92,
+                        phase: 0.0,
+                        freq: 0.0,
+                        base_sprite_idx: drop_sprite,
+                        age: 0.0,
+                        max_age: drop_age,
+                        alive: true,
+                    });
+                }
+
+                // 3. Plunge Pool Bubbles when hitting water (1-2 bubbles)
+                if hit_water_pool && pool.next_f32() < 0.70 {
+                    let bubble_count = 1 + (pool.next_u32() % 2) as usize;
+                    for _ in 0..bubble_count {
+                        let b_sprite = SPRITE_BUBBLE_START + (pool.next_u32() as usize % 3);
+                        let b_size = 0.15 + pool.next_f32() * 0.09;
+                        let b_age = 0.55 + pool.next_f32() * 0.45;
+                        let b_phase = pool.next_f32() * TAU;
+                        let b_freq = 4.0 + pool.next_f32() * 3.0;
+                        let b_vy = 0.70 + pool.next_f32() * 0.45;
+                        let b_offset = lateral * ((pool.next_f32() - 0.5) * 0.45)
+                            + air_dir * ((pool.next_f32() - 0.5) * 0.25);
+                        pool.spawn(WorldParticle {
+                            kind: WorldParticleKind::Bubble,
+                            position: impact_pos + b_offset - Vec3::Y * 0.35,
+                            velocity: Vec3::new(0.0, b_vy, 0.0),
+                            size: b_size,
+                            grow_rate: 0.015,
+                            rotation: 0.0,
+                            spin: 0.0,
+                            color: [0.88, 0.97, 1.0],
+                            base_alpha: 0.90,
+                            phase: b_phase,
+                            freq: b_freq,
+                            base_sprite_idx: b_sprite,
+                            age: 0.0,
+                            max_age: b_age,
+                            alive: true,
+                        });
+                    }
+                }
             }
         }
     }

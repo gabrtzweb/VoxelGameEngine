@@ -100,6 +100,7 @@ pub fn emit_weather_particles(
     camera_query: Query<&Transform, (With<Camera3d>, With<PlayerCamera>)>,
     player_query: Query<&PlayerMotion, With<Player>>,
     env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
+    env_state: Option<Res<crate::environment::EnvironmentState>>,
     mut pool: ResMut<WeatherParticlePool>,
     mut rng: ResMut<WeatherRng>,
     mut column_cache: Local<HashMap<(i32, i32), Option<i32>>>,
@@ -728,6 +729,17 @@ pub fn emit_weather_particles(
     let fog_factor = post_rain_factor.max(biome_fog_factor);
 
     if fog_factor > 0.02 {
+        let day_t = env_state.as_ref().map_or(1.0, |e| {
+            let sun_y = crate::environment::celestial::calculate_sun_direction(e.time_of_day).y;
+            ((sun_y + 0.12) / 0.42).clamp(0.0, 1.0)
+        });
+        let mist_rgb = [
+            0.28 + (0.88 - 0.28) * day_t,
+            0.36 + (0.93 - 0.36) * day_t,
+            0.48 + (0.98 - 0.48) * day_t,
+        ];
+        let mist_alpha_mult = 0.55 + 0.45 * day_t;
+
         // Framerate-independent spawn rate (~5-8 mist banks/sec) so the 512 fog slots
         // never wrap and abruptly overwrite active 12.5s fog banks even at 300+ FPS.
         let spawn_prob = (fog_factor * 9.0 * dt).min(1.0);
@@ -760,15 +772,15 @@ pub fn emit_weather_particles(
                         fog_pos,
                         Vec3::new(current_wind.x * 0.09, 0.035, current_wind.z * 0.09),
                         Vec2::splat(if is_upper_mist {
-                            3.8 + rng.next_f32() * 2.2
+                            4.4 + rng.next_f32() * 2.4
                         } else {
-                            3.0 + rng.next_f32() * 1.8
+                            3.6 + rng.next_f32() * 2.0
                         }),
                         [
-                            0.90,
-                            0.95,
-                            1.0,
-                            (if is_upper_mist { 0.34 } else { 0.42 }) * fog_factor,
+                            mist_rgb[0],
+                            mist_rgb[1],
+                            mist_rgb[2],
+                            (if is_upper_mist { 0.32 } else { 0.40 }) * fog_factor * mist_alpha_mult,
                         ],
                         if is_upper_mist {
                             UV_HORIZONTAL_FOG

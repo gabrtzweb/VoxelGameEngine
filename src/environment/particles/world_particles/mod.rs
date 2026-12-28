@@ -322,5 +322,6 @@ impl WorldParticlePool {
             p.alive = false;
         }
         self.cursor = 0;
+        self.has_last_cam = false;
     }
 }

@@ -1020,7 +1020,7 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 856] = [
     ("organic_slime_green", "Green Slime", "organic_slime_green"),
     ("organic_slime_red", "Red Slime", "organic_slime_red"),
     ("nest_ant_hill", "Ant Hill", "nest_ant_hill"),
-    ("nest_ant_hill_open", "Open Ant Hill", "nest_ant_hill_open"),
+    ("nest_ant_hill_open", "Ant Hill Nest", "nest_ant_hill_open"),
     ("nest_bee_nest", "Bee Nest", "nest_bee_nest_side"),
     ("nest_bird_nest", "Bird Nest", "nest_bird_nest_side"),
     ("nest_hay_nest", "Hay Nest", "nest_hay_nest_side"),

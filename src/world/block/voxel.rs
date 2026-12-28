@@ -1606,6 +1606,25 @@ impl Voxel {
         }
     }
 
+    /// Resolves a placed bucket voxel (`DecoBucket*`) plus its chunk shape orientation bits
+    /// into the exact canonical bucket item (filled with its liquid, or empty).
+    #[inline(always)]
+    pub const fn resolve_placed_bucket_item(self, orientation: u8) -> Option<Self> {
+        let empty_b = match self {
+            Self::DecoBucketCeramic => Self::ToolBucketCeramicEmpty,
+            Self::DecoBucketIron => Self::ToolBucketIronEmpty,
+            Self::DecoBucketWood => Self::ToolBucketWoodEmpty,
+            _ => return None,
+        };
+        if let Some(fluid) = Self::bucket_code_to_fluid(orientation >> 2)
+            && let Some(filled) = empty_b.bucket_filled_with(fluid)
+        {
+            Some(filled)
+        } else {
+            Some(empty_b)
+        }
+    }
+
     #[inline(always)]
     pub const fn is_empty_bucket(self) -> bool {
         matches!(

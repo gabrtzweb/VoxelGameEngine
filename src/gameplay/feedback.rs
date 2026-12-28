@@ -203,6 +203,65 @@ fn create_cube_mesh(
     .with_inserted_indices(Indices::U32(indices))
 }
 
+/// Resolves a guaranteed textured voxel for break debris particles so 2D items and custom 3D
+/// blocks without full-cube atlas entries (e.g. placed buckets, books, pots, candles, explosives)
+/// never spawn magenta/black layer-0 null-block debris particles.
+fn resolve_debris_voxel(
+    voxel: Voxel,
+    registry: &crate::meshing::textures::VoxelTextureRegistry,
+) -> Voxel {
+    if registry.has_mapping(voxel) {
+        return voxel;
+    }
+
+    let id = voxel.id();
+    let candidate = if id.contains("ceramic") || id.contains("pot") {
+        Voxel::ClayReddish
+    } else if id.contains("iron") || id.contains("anvil") || id.contains("lantern") {
+        Voxel::CobbledGranite
+    } else if id.contains("wood")
+        || id.contains("book")
+        || id.contains("campfire")
+        || id.contains("crate")
+        || id.contains("barrel")
+    {
+        Voxel::OakPlanks
+    } else if id.contains("candle") || id.contains("honey") {
+        Voxel::HoneyBlock
+    } else if id.contains("explosive") || id.contains("bomb") {
+        Voxel::Tnt
+    } else {
+        use crate::audio::SoundMaterial;
+        match SoundMaterial::from_voxel(voxel) {
+            SoundMaterial::Wood | SoundMaterial::WoodLight | SoundMaterial::WoodHeavy => {
+                Voxel::OakPlanks
+            }
+            SoundMaterial::Ceramic => Voxel::ClayReddish,
+            SoundMaterial::Grass => Voxel::Grass,
+            SoundMaterial::Dirt | SoundMaterial::Mud => Voxel::LoamDirt,
+            SoundMaterial::Sand => Voxel::SandCommon,
+            SoundMaterial::Snow => Voxel::Snow,
+            SoundMaterial::Ice | SoundMaterial::Glass => Voxel::FrostIce,
+            SoundMaterial::Leaves => Voxel::OakLeaves,
+            SoundMaterial::Fabric => Voxel::Wool,
+            SoundMaterial::Stone
+            | SoundMaterial::DeepRock
+            | SoundMaterial::Basalt
+            | SoundMaterial::Masonry
+            | SoundMaterial::Ore
+            | SoundMaterial::Metal
+            | SoundMaterial::Crystal => Voxel::CobbledGranite,
+            _ => Voxel::LoamDirt,
+        }
+    };
+
+    if registry.has_mapping(candidate) {
+        candidate
+    } else {
+        Voxel::LoamDirt
+    }
+}
+
 fn handle_block_break_feedback(
     event: On<BlockBreakEvent>,
     mut commands: Commands,
@@ -233,10 +292,18 @@ fn handle_block_break_feedback(
         return;
     }
 
+    let debris_voxel = resolve_debris_voxel(event.voxel, &chunk_material.texture_registry);
     let mesh_handle = mesh_cache
         .debris_meshes
-        .entry(event.voxel)
-        .or_insert_with(|| meshes.add(create_cube_mesh(0.040, event.voxel, &chunk_material, false)))
+        .entry(debris_voxel)
+        .or_insert_with(|| {
+            meshes.add(create_cube_mesh(
+                0.040,
+                debris_voxel,
+                &chunk_material,
+                false,
+            ))
+        })
         .clone();
 
     let material_handle = chunk_material.opaque.clone();

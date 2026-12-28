@@ -256,6 +256,14 @@ impl VoxelTextureRegistry {
     }
 
     #[inline(always)]
+    pub fn has_mapping(&self, voxel: Voxel) -> bool {
+        self.mappings
+            .get(voxel as usize)
+            .and_then(|m| *m)
+            .is_some()
+    }
+
+    #[inline(always)]
     pub fn get_face_texture_info(
         &self,
         voxel: Voxel,

@@ -68,6 +68,15 @@ impl ShootingStarPool {
     fn next_f32(&mut self) -> f32 {
         crate::core::FastRng::step_f32(&mut self.rng)
     }
+
+    /// Immediately retires all active shooting stars (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for s in self.stars.iter_mut() {
+            s.alive = false;
+        }
+        self.cursor = 0;
+        self.spawn_cooldown = 0.0;
+    }
 }
 
 pub fn setup_shooting_stars(

@@ -78,6 +78,14 @@ impl WindStreakPool {
     fn next_f32(&mut self) -> f32 {
         crate::core::FastRng::step_f32(&mut self.rng)
     }
+
+    /// Immediately retires all active wind streaks (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for s in self.streaks.iter_mut() {
+            s.alive = false;
+        }
+        self.cursor = 0;
+    }
 }
 
 pub fn setup_wind_streaks(

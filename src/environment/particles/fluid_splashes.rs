@@ -162,6 +162,14 @@ pub struct WaterSplash3DPool {
 }
 
 impl WaterSplash3DPool {
+    /// Immediately retires all active 3D splashes (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for w in self.waves.iter_mut() {
+            w.alive = false;
+        }
+        self.cursor = 0;
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn spawn_wave(
         &mut self,

@@ -114,3 +114,44 @@ pub(crate) fn commit_particle_mesh_buffers(
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, bufs.colors);
     mesh.insert_indices(Indices::U32(bufs.indices));
 }
+
+/// Immediately clears every ambient, weather, foliage, and gameplay particle pool
+/// so particles never leak across world switches or out of the Main Menu diorama.
+pub fn clear_all_particle_pools(w: &mut World) {
+    if let Some(mut pool) = w.get_resource_mut::<crate::environment::weather::WeatherParticlePool>()
+    {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<WorldParticlePool>() {
+        pool.clear();
+    }
+    if let Some(mut q) = w.get_resource_mut::<WorldParticleBurstQueue>() {
+        q.bursts.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<AmbientFishPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<DragonflyPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<FluidBubblePool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<WaterSplash3DPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<ShootingStarPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<WaterGodRay3DPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) = w.get_resource_mut::<WindStreakPool>() {
+        pool.clear();
+    }
+    if let Some(mut pool) =
+        w.get_resource_mut::<crate::environment::foliage::particles::FallingLeafPool>()
+    {
+        pool.clear();
+    }
+}

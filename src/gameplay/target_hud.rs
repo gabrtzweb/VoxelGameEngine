@@ -71,6 +71,15 @@ pub fn format_target_hud_title(
     extra_voxel: Option<Voxel>,
     loc: Option<&crate::core::Localization>,
 ) -> String {
+    if let Some((_, orient)) = shape
+        && let Some(bucket_item) = voxel.resolve_placed_bucket_item(orient)
+    {
+        return loc.map_or_else(
+            || bucket_item.label().to_string(),
+            |l| l.t_block(bucket_item).to_string(),
+        );
+    }
+
     let voxel_name = loc.map_or_else(
         || voxel.label().to_string(),
         |l| l.t_block(voxel).to_string(),
@@ -84,6 +93,39 @@ pub fn format_target_hud_title(
             return l.t_fmt("hud.double_slab", &[&voxel_name, &extra_name]);
         }
         return format!("{} / {} Slab", voxel_name, extra_name);
+    }
+
+    // State-specific Target HUD labels for lit/unlit light sources & open/closed books
+    match voxel {
+        Voxel::DecoBook => {
+            return loc.map_or_else(
+                || "Closed Book".to_string(),
+                |l| l.t("hud.target.book_closed").to_string(),
+            );
+        }
+        Voxel::DecoBookOpen => {
+            return loc.map_or_else(
+                || "Open Book".to_string(),
+                |l| l.t("hud.target.book_open").to_string(),
+            );
+        }
+        Voxel::Campfire
+        | Voxel::CandleLit
+        | Voxel::LampWarm
+        | Voxel::LampCold
+        | Voxel::LampBlue
+        | Voxel::LampGreen
+        | Voxel::LampRed => {
+            return loc
+                .map(|l| l.t_fmt("hud.target.lit_f", &[&voxel_name]))
+                .unwrap_or_else(|| format!("Lit {}", voxel_name));
+        }
+        Voxel::CandleHolderLit => {
+            return loc
+                .map(|l| l.t_fmt("hud.target.lit_m", &[&voxel_name]))
+                .unwrap_or_else(|| format!("Lit {}", voxel_name));
+        }
+        _ => {}
     }
 
     if voxel.is_fluid() || voxel.default_shape() != BlockShape::Full {
@@ -375,11 +417,37 @@ fn update_target_hud(
         }
     }
 
-    // Update icon image (use bottom partner icon for non-crop double-tall top blocks so both halves match)
-    let icon_voxel = if voxel.is_double_tall_top() && !voxel.is_crop_stage() {
-        voxel.double_tall_bottom_partner().unwrap_or(voxel)
+    // Update icon image: use flat canonical item icons for placed buckets and hanging fruits/crops,
+    // and bottom partner icon for non-crop double-tall top blocks so both halves match.
+    let icon_voxel = if let Some((_, orient)) = shape
+        && let Some(bucket_item) = voxel.resolve_placed_bucket_item(orient)
+    {
+        bucket_item
     } else {
-        voxel
+        match voxel {
+            Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 | Voxel::CropCoconutStage3 => {
+                Voxel::DropCoconut
+            }
+            Voxel::CropHangingAppleStage1
+            | Voxel::CropHangingAppleStage2
+            | Voxel::CropHangingAppleStage3 => Voxel::FoodApple,
+            Voxel::CropHangingLemonStage1
+            | Voxel::CropHangingLemonStage2
+            | Voxel::CropHangingLemonStage3 => Voxel::FoodLemon,
+            Voxel::CropHangingOrangeStage1
+            | Voxel::CropHangingOrangeStage2
+            | Voxel::CropHangingOrangeStage3 => Voxel::FoodOrange,
+            Voxel::CropHangingPearStage1
+            | Voxel::CropHangingPearStage2
+            | Voxel::CropHangingPearStage3 => Voxel::FoodPear,
+            Voxel::CropCocoaStage0 | Voxel::CropCocoaStage1 | Voxel::CropCocoaStage2 => {
+                Voxel::CraftCocoaBeans
+            }
+            _ if voxel.is_double_tall_top() && !voxel.is_crop_stage() => {
+                voxel.double_tall_bottom_partner().unwrap_or(voxel)
+            }
+            _ => voxel,
+        }
     };
     for mut icon in &mut icon_query {
         let handle = icons.get(icon_voxel);

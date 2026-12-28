@@ -590,7 +590,7 @@ fn rebuild_screenshots_ui_if_needed(
                                         if is_selected {
                                             cb.spawn((
                                                 bevy::picking::Pickable::IGNORE,
-                                                ImageNode::new(kit.icon_check.clone()),
+                                                ImageNode::new(kit.ui_check.clone()),
                                                 Node {
                                                     width: Val::Px(16.0),
                                                     height: Val::Px(16.0),

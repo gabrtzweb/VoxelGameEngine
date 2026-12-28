@@ -140,7 +140,6 @@ pub struct DarkFantasyUiKit {
     pub tab_underline_line: Handle<Image>,
     pub tab_underline_center: Handle<Image>,
     pub tab_underline_right: Handle<Image>,
-    pub icon_check: Handle<Image>,
     pub panel_9slice: Handle<Image>,
     pub card_9slice: Handle<Image>,
     pub divider_h_left: Handle<Image>,
@@ -160,6 +159,7 @@ pub struct DarkFantasyUiKit {
     pub ui_chevron_left: Handle<Image>,
     pub ui_chevron_right: Handle<Image>,
     pub ui_close: Handle<Image>,
+    pub ui_check: Handle<Image>,
 }
 
 impl DarkFantasyUiKit {
@@ -185,7 +185,6 @@ impl DarkFantasyUiKit {
                 .load("textures/interfaces/containers/tab_underline_center.png"),
             tab_underline_right: asset_server
                 .load("textures/interfaces/containers/tab_underline_right.png"),
-            icon_check: asset_server.load("textures/interfaces/icons/icon_check.png"),
             panel_9slice: asset_server.load("textures/interfaces/containers/panel_9slice.png"),
             card_9slice: asset_server.load("textures/interfaces/containers/card_9slice.png"),
             divider_h_left: asset_server.load("textures/interfaces/containers/divider_h_left.png"),
@@ -213,6 +212,7 @@ impl DarkFantasyUiKit {
             ui_chevron_left: UiIcon::ChevronLeft.load(asset_server),
             ui_chevron_right: UiIcon::ChevronRight.load(asset_server),
             ui_close: UiIcon::Close.load(asset_server),
+            ui_check: UiIcon::Check.load(asset_server),
         }
     }
 }

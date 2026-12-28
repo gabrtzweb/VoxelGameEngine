@@ -908,7 +908,30 @@ impl ChunkMesher {
                             // top face unless directly submerged under the same fluid (or waterlogged marine flora).
                             let same_fluid = neighbor == voxel || (voxel.is_water() && neighbor.is_water());
                             if same_fluid {
-                                continue;
+                                // Preserve the flat water surface where an exposed falling waterfall column
+                                // enters a horizontal lake/river pool, preventing a transparent hole straight down.
+                                let keep_waterfall_pool_cap = if voxel.is_water() {
+                                    const CARDINALS: [IVec3; 4] = [
+                                        IVec3::X,
+                                        IVec3::NEG_X,
+                                        IVec3::Z,
+                                        IVec3::NEG_Z,
+                                    ];
+                                    let above_exposed_to_air = CARDINALS
+                                        .iter()
+                                        .any(|&d| world.get_voxel(neighbor_coordinate + d) == Some(Voxel::Air));
+                                    let self_has_water_neighbor = CARDINALS.iter().any(|&d| {
+                                        world
+                                            .get_voxel(world_voxel + d)
+                                            .is_some_and(Voxel::is_water)
+                                    });
+                                    above_exposed_to_air && self_has_water_neighbor
+                                } else {
+                                    false
+                                };
+                                if !keep_waterfall_pool_cap {
+                                    continue;
+                                }
                             }
                         } else {
                             let neighbor_has_custom = neighbor.has_custom_mesh()

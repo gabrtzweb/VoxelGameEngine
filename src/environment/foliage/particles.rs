@@ -278,6 +278,14 @@ impl FallingLeafPool {
     fn next_f32(&mut self) -> f32 {
         crate::core::FastRng::step_f32(&mut self.rng)
     }
+
+    /// Immediately retires all active falling leaves (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for leaf in self.leaves.iter_mut() {
+            leaf.alive = false;
+        }
+        self.cursor = 0;
+    }
 }
 
 /// Builds a crisp nearest-neighbor atlas from all 21 leaf particle PNGs and spawns

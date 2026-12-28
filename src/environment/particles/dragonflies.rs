@@ -66,6 +66,14 @@ impl DragonflyPool {
     fn next_f32(&mut self) -> f32 {
         crate::core::FastRng::step_f32(&mut self.rng)
     }
+
+    /// Immediately retires all active dragonflies (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for f in self.flies.iter_mut() {
+            f.alive = false;
+        }
+        self.cursor = 0;
+    }
 }
 
 pub fn setup_dragonflies(

@@ -94,23 +94,82 @@ pub fn push_shape_box_with_transition(
         cull[5] = true;
     }
     let eps = 0.0005;
+    let uv_range = |a: f32, b: f32| -> (f32, f32) {
+        if a >= -0.001 && b <= 1.001 {
+            let u0 = a.clamp(0.0, 1.0) + eps;
+            let u1 = (b.clamp(0.0, 1.0) - eps).max(u0);
+            (u0, u1)
+        } else {
+            // Extended connecting column beams tile cleanly via shader fract(uv)
+            (a, b)
+        }
+    };
     let (v_top, v_bot) = if align_side_uv_to_top && local_max.y <= 0.501 {
         (
             eps,
             ((local_max.y - local_min.y).clamp(0.0, 1.0) - eps).max(eps),
         )
-    } else {
+    } else if local_min.y >= -0.001 && local_max.y <= 1.001 {
         (
             ((1.0 - local_max.y).clamp(0.0, 1.0) + eps).min(1.0 - eps),
             ((1.0 - local_min.y).clamp(0.0, 1.0) - eps).max(eps),
         )
+    } else {
+        (1.0 - local_max.y, 1.0 - local_min.y)
     };
-    let side_uvs = [
-        [eps, v_bot],
-        [eps, v_top],
-        [1.0 - eps, v_top],
-        [1.0 - eps, v_bot],
+    // 1:1 proportional horizontal UVs per side face so stairs, corners, vertical slabs & columns never stretch
+    let (uz_px0, uz_px1) = uv_range(local_min.z, local_max.z);
+    let side_uvs_px = [
+        [uz_px0, v_bot],
+        [uz_px0, v_top],
+        [uz_px1, v_top],
+        [uz_px1, v_bot],
     ];
+    let (uz_nx0, uz_nx1) = uv_range(1.0 - local_max.z, 1.0 - local_min.z);
+    let side_uvs_nx = [
+        [uz_nx0, v_bot],
+        [uz_nx0, v_top],
+        [uz_nx1, v_top],
+        [uz_nx1, v_bot],
+    ];
+    let (ux_pz0, ux_pz1) = uv_range(1.0 - local_max.x, 1.0 - local_min.x);
+    let side_uvs_pz = [
+        [ux_pz0, v_bot],
+        [ux_pz0, v_top],
+        [ux_pz1, v_top],
+        [ux_pz1, v_bot],
+    ];
+    let (ux_nz0, ux_nz1) = uv_range(local_min.x, local_max.x);
+    let side_uvs_nz = [
+        [ux_nz0, v_bot],
+        [ux_nz0, v_top],
+        [ux_nz1, v_top],
+        [ux_nz1, v_bot],
+    ];
+
+    // Preserve full 0..1 end-caps on vertical directional columns (e.g. Cherry Log Column rings)
+    let preserve_cap_uv = top_layer != side_layer
+        && (local_max.x - local_min.x) <= 0.55
+        && (local_max.z - local_min.z) <= 0.55
+        && (local_max.y - local_min.y) >= 0.99;
+    let (top_uvs, bot_uvs) = if preserve_cap_uv {
+        let cap = [
+            [eps, eps],
+            [eps, 1.0 - eps],
+            [1.0 - eps, 1.0 - eps],
+            [1.0 - eps, eps],
+        ];
+        (cap, cap)
+    } else {
+        let (tx0, tx1) = uv_range(local_min.x, local_max.x);
+        let (tz0, tz1) = uv_range(local_min.z, local_max.z);
+        let (bz0, bz1) = uv_range(1.0 - local_max.z, 1.0 - local_min.z);
+        (
+            [[tx0, tz0], [tx0, tz1], [tx1, tz1], [tx1, tz0]],
+            [[tx0, bz0], [tx0, bz1], [tx1, bz1], [tx1, bz0]],
+        )
+    };
+
     // +X (East, idx 0)
     if !cull[0] {
         push_quad_face_uvs(
@@ -125,7 +184,7 @@ pub fn push_shape_box_with_transition(
             side_layer,
             frame_count,
             side_tint,
-            side_uvs,
+            side_uvs_px,
         );
     }
     // -X (West, idx 1)
@@ -142,14 +201,14 @@ pub fn push_shape_box_with_transition(
             side_layer,
             frame_count,
             side_tint,
-            side_uvs,
+            side_uvs_nx,
         );
     }
     // +Y (Top, idx 2)
     if !cull[2] {
         if let Some((overlay_layer, mask_index, packed_tint)) = top_transition {
             if mask_index > 0 {
-                push_quad_face_mask(
+                push_quad_face_mask_uvs(
                     buffers,
                     [
                         [min_x, max_y, min_z],
@@ -165,9 +224,10 @@ pub fn push_shape_box_with_transition(
                     mask_index,
                     packed_tint,
                     voxel,
+                    top_uvs,
                 );
             } else {
-                push_quad_face(
+                push_quad_face_uvs(
                     buffers,
                     [
                         [min_x, max_y, min_z],
@@ -179,10 +239,11 @@ pub fn push_shape_box_with_transition(
                     top_layer,
                     frame_count,
                     top_tint,
+                    top_uvs,
                 );
             }
         } else {
-            push_quad_face(
+            push_quad_face_uvs(
                 buffers,
                 [
                     [min_x, max_y, min_z],
@@ -194,12 +255,13 @@ pub fn push_shape_box_with_transition(
                 top_layer,
                 frame_count,
                 top_tint,
+                top_uvs,
             );
         }
     }
     // -Y (Bottom, idx 3)
     if !cull[3] {
-        push_quad_face(
+        push_quad_face_uvs(
             buffers,
             [
                 [min_x, min_y, max_z],
@@ -211,6 +273,7 @@ pub fn push_shape_box_with_transition(
             bottom_layer,
             frame_count,
             bottom_tint,
+            bot_uvs,
         );
     }
     // +Z (South, idx 4)
@@ -227,7 +290,7 @@ pub fn push_shape_box_with_transition(
             side_layer,
             frame_count,
             side_tint,
-            side_uvs,
+            side_uvs_pz,
         );
     }
     // -Z (North, idx 5)
@@ -244,7 +307,7 @@ pub fn push_shape_box_with_transition(
             side_layer,
             frame_count,
             side_tint,
-            side_uvs,
+            side_uvs_nz,
         );
     }
 }
@@ -277,6 +340,35 @@ pub fn push_quad_face_mask(
             [1.0 - eps, 1.0 - eps],
         ]
     };
+    push_quad_face_mask_uvs(
+        buffers,
+        vertices,
+        normal,
+        texture_layer,
+        frame_count,
+        tint_color,
+        overlay_layer,
+        mask_index,
+        packed_tint,
+        voxel,
+        uvs,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn push_quad_face_mask_uvs(
+    buffers: &mut MeshBuffers,
+    vertices: [[f32; 3]; 4],
+    normal: [f32; 3],
+    texture_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+    overlay_layer: u16,
+    mask_index: u8,
+    packed_tint: u32,
+    voxel: Voxel,
+    uvs: [[f32; 2]; 4],
+) {
 
     let (tint, base_tinted) = if packed_tint != 0 {
         (packed_tint, 0u32)

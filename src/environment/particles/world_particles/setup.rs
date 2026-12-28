@@ -35,9 +35,18 @@ pub fn setup_world_particles(
             let (iw, ih) = rgba.dimensions();
             let cw = (iw as usize).min(ATLAS_CELL);
             let ch = (ih as usize).min(ATLAS_CELL);
+            let is_ember = (SPRITE_EMBER_START..SPRITE_EMBER_START + 3).contains(&idx);
             for py in 0..ch {
                 for px in 0..cw {
-                    let src = rgba.get_pixel(px as u32, py as u32).0;
+                    let mut src = rgba.get_pixel(px as u32, py as u32).0;
+                    if is_ember {
+                        // Convert ember sprites to luminance so vertex colors tint them cleanly
+                        // for Campfire, Lava, and all 4 Elemental Fire colors.
+                        let lum = src[0].max(src[1]).max(src[2]);
+                        src[0] = lum;
+                        src[1] = lum;
+                        src[2] = lum;
+                    }
                     let dst_idx = ((oy + py) * ATLAS_W + (ox + px)) * 4;
                     atlas_bytes[dst_idx..dst_idx + 4].copy_from_slice(&src);
                 }
@@ -102,9 +111,18 @@ pub fn setup_world_particles(
             let (iw, ih) = rgba.dimensions();
             let cw = (iw as usize).min(ATLAS_CELL);
             let ch = (ih as usize).min(ATLAS_CELL);
+            let is_ember = (SPRITE_EMBER_START..SPRITE_EMBER_START + 3).contains(&idx);
             for py in 0..ch {
                 for px in 0..cw {
-                    let src = rgba.get_pixel(px as u32, py as u32).0;
+                    let mut src = rgba.get_pixel(px as u32, py as u32).0;
+                    if is_ember {
+                        // Convert ember sprites to luminance so vertex colors tint them cleanly
+                        // for Campfire, Lava, and all 4 Elemental Fire colors.
+                        let lum = src[0].max(src[1]).max(src[2]);
+                        src[0] = lum;
+                        src[1] = lum;
+                        src[2] = lum;
+                    }
                     let dst_idx = ((oy + py) * ATLAS_W + (ox + px)) * 4;
                     atlas_bytes[dst_idx..dst_idx + 4].copy_from_slice(&src);
                 }

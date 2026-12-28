@@ -1593,20 +1593,9 @@ pub(super) fn edit_voxels(
     if break_action {
         let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
         for &(broken_pos, v, broken_orientation) in &broken_details {
-            let break_voxel = if let Some(fluid) =
-                Voxel::bucket_code_to_fluid(broken_orientation >> 2)
-                && let Some(empty_b) = match v {
-                    Voxel::DecoBucketCeramic => Some(Voxel::ToolBucketCeramicEmpty),
-                    Voxel::DecoBucketIron => Some(Voxel::ToolBucketIronEmpty),
-                    Voxel::DecoBucketWood => Some(Voxel::ToolBucketWoodEmpty),
-                    _ => None,
-                }
-                && let Some(filled_b) = empty_b.bucket_filled_with(fluid)
-            {
-                filled_b
-            } else {
-                v.canonical_item_voxel()
-            };
+            let break_voxel = v
+                .resolve_placed_bucket_item(broken_orientation)
+                .unwrap_or_else(|| v.canonical_item_voxel());
             commands.trigger(BlockBreakEvent {
                 position: broken_pos,
                 voxel: break_voxel,

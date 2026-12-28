@@ -65,6 +65,14 @@ impl FluidBubblePool {
     fn next_f32(&mut self) -> f32 {
         crate::core::FastRng::step_f32(&mut self.rng)
     }
+
+    /// Immediately retires all active bubbles (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for b in self.bubbles.iter_mut() {
+            b.alive = false;
+        }
+        self.cursor = 0;
+    }
 }
 
 pub fn setup_fluid_bubbles(

@@ -34,7 +34,7 @@ const FISH_ATLAS_H: u32 = 32; // 4 rows * 8px
 #[derive(Component)]
 pub struct AmbientFishBatchMesh;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct AmbientFish {
     position: Vec3,
     heading: f32,
@@ -45,9 +45,32 @@ struct AmbientFish {
     cell_idx: usize,  // 0..8 (0,1,3,4 = side-view; 2,5,6,7 = top-down)
     phase: f32,
     turn_rate: f32,
+    stuck_time: f32,
+    turn_dir: f32,
     age: f32,
     max_age: f32,
     alive: bool,
+}
+
+impl Default for AmbientFish {
+    fn default() -> Self {
+        Self {
+            position: Vec3::ZERO,
+            heading: 0.0,
+            speed: 0.0,
+            vertical_vel: 0.0,
+            size: 0.0,
+            sheet_idx: 0,
+            cell_idx: 0,
+            phase: 0.0,
+            turn_rate: 0.0,
+            stuck_time: 0.0,
+            turn_dir: 1.0,
+            age: 0.0,
+            max_age: 0.0,
+            alive: false,
+        }
+    }
 }
 
 #[derive(Resource)]
@@ -71,6 +94,13 @@ impl AmbientFishPool {
     /// Returns the first dead slot so living fish are never abruptly overwritten mid-swim.
     fn alloc_slot(&self) -> Option<usize> {
         self.fish.iter().position(|f| !f.alive)
+    }
+
+    /// Immediately retires all active fish (used on world switch / session teardown).
+    pub fn clear(&mut self) {
+        for f in self.fish.iter_mut() {
+            f.alive = false;
+        }
     }
 }
 
@@ -217,10 +247,15 @@ pub fn update_ambient_fish(
                 if !world.get_voxel(iv).is_some_and(Voxel::is_water) {
                     continue;
                 }
-                // Ensure open water room (not trapped in a 1-block puddle)
-                if !world.get_voxel(iv + IVec3::X).is_some_and(Voxel::is_water)
-                    && !world.get_voxel(iv - IVec3::X).is_some_and(Voxel::is_water)
-                {
+                // Ensure open water room (at least 1 horizontal neighbor is water/aquatic cover)
+                let has_neighbor = [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                    .iter()
+                    .any(|&d| {
+                        world
+                            .get_voxel(iv + d)
+                            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
+                    });
+                if !has_neighbor {
                     continue;
                 }
 
@@ -240,17 +275,18 @@ pub fn update_ambient_fish(
                         break;
                     };
                     let ox = (pool.next_f32() - 0.5) * 1.8;
-                    let oy = (pool.next_f32() - 0.5) * 0.8;
+                    let oy = 0.28 + pool.next_f32() * 0.24;
                     let oz = (pool.next_f32() - 0.5) * 1.8;
                     let spawn_pos = Vec3::new(
                         wx as f32 + 0.5 + ox,
-                        wy as f32 + 0.45 + oy,
+                        wy as f32 + oy,
                         wz as f32 + 0.5 + oz,
                     );
                     let spawn_iv = spawn_pos.floor().as_ivec3();
                     if !world.get_voxel(spawn_iv).is_some_and(Voxel::is_water) {
                         continue;
                     }
+                    let turn_dir = if pool.next_f32() < 0.5 { 1.0 } else { -1.0 };
                     pool.fish[slot] = AmbientFish {
                         position: spawn_pos,
                         heading: school_heading + (pool.next_f32() - 0.5) * 0.35,
@@ -261,6 +297,8 @@ pub fn update_ambient_fish(
                         cell_idx,
                         phase: pool.next_f32() * TAU,
                         turn_rate: (pool.next_f32() - 0.5) * 0.38,
+                        stuck_time: 0.0,
+                        turn_dir,
                         age: 0.0,
                         max_age: 22.0 + pool.next_f32() * 16.0,
                         alive: true,
@@ -339,35 +377,70 @@ pub fn update_ambient_fish(
             speed_mult *= 1.25;
         }
 
+        // Immediately retire any fish that is no longer inside water/aquatic cover
+        // (e.g. player placed a block or terrain changed).
+        let cur_iv = f.position.floor().as_ivec3();
+        let cur_in_water = world
+            .get_voxel(cur_iv)
+            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan());
+        if !cur_in_water {
+            f.alive = false;
+            continue;
+        }
+
         f.heading += (f.turn_rate + (f.age * 0.85 + f.phase).sin() * 0.28) * dt;
         let swim_dir = Vec3::new(f.heading.cos(), 0.0, f.heading.sin());
         let bob_y = (f.age * 2.2 + f.phase).sin() * 0.07 + f.vertical_vel + dive_bias;
-        let next_pos = f.position
-            + Vec3::new(
-                swim_dir.x * f.speed * speed_mult,
-                bob_y,
-                swim_dir.z * f.speed * speed_mult,
-            ) * dt;
 
+        // Clamp vertical motion cleanly inside the water column instead of trapping fish on the ceiling
+        let mut next_y = f.position.y + bob_y * dt;
+        let above_in_water = world
+            .get_voxel(cur_iv + IVec3::Y)
+            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan());
+        if !above_in_water {
+            let ceiling_y = cur_iv.y as f32 + 0.62;
+            if next_y > ceiling_y {
+                next_y = ceiling_y;
+                f.vertical_vel = f.vertical_vel.min(-0.08);
+            }
+        }
+        let below_solid = world
+            .get_voxel(cur_iv - IVec3::Y)
+            .is_some_and(Voxel::is_collidable);
+        if below_solid {
+            let floor_y = cur_iv.y as f32 + 0.18;
+            if next_y < floor_y {
+                next_y = floor_y;
+                f.vertical_vel = f.vertical_vel.max(0.06);
+            }
+        }
+
+        let next_pos = Vec3::new(
+            f.position.x + swim_dir.x * f.speed * speed_mult * dt,
+            next_y,
+            f.position.z + swim_dir.z * f.speed * speed_mult * dt,
+        );
         let next_iv = next_pos.floor().as_ivec3();
         let next_vox = world.get_voxel(next_iv);
         let is_aquatic_cover = next_vox.is_some_and(|v| v.is_marine_flora() || v.is_coral_fan());
-        let next_in_water = (next_vox.is_some_and(Voxel::is_water) || is_aquatic_cover)
-            && !(next_pos.y - next_iv.y as f32 > 0.72
-                && !world
-                    .get_voxel(next_iv + IVec3::Y)
-                    .is_some_and(Voxel::is_water));
+        let next_in_water = next_vox.is_some_and(Voxel::is_water) || is_aquatic_cover;
 
         if next_in_water {
             f.position = next_pos;
+            f.stuck_time = 0.0;
             // If diving into aquatic flora near end-of-life, retire smoothly inside the plants
             if time_left < 3.5 && is_aquatic_cover {
                 f.age = f.max_age;
                 continue;
             }
         } else {
-            f.heading += 2.15;
-            f.vertical_vel = -f.vertical_vel.signum() * 0.12;
+            // Smooth framerate-independent horizontal wall avoidance; retire if trapped > 1.8s
+            f.heading += f.turn_dir * (3.2 * dt);
+            f.stuck_time += dt;
+            if f.stuck_time > 1.8 {
+                f.alive = false;
+                continue;
+            }
         }
 
         // Smooth scale-in (first 1.2s) and scale-out (last 2.5s or far edge > 28m)

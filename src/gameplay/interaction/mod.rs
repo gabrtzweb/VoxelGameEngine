@@ -155,10 +155,15 @@ pub(super) fn pick_targeted_voxel(
         return;
     }
 
+    let (_, hit_orient) = world.get_shape(target.block_origin);
     let pick_voxel = voxel
-        .double_tall_bottom_partner()
-        .unwrap_or(voxel)
-        .canonical_item_voxel();
+        .resolve_placed_bucket_item(hit_orient)
+        .unwrap_or_else(|| {
+            voxel
+                .double_tall_bottom_partner()
+                .unwrap_or(voxel)
+                .canonical_item_voxel()
+        });
 
     if *game_mode == GameMode::Survival {
         if let Some(mut hotbar) = hotbar {

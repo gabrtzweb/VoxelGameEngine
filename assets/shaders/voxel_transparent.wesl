@@ -335,6 +335,45 @@ fn calculate_wave_data(pos_xz: vec2<f32>, time: f32) -> WaveData {
     return WaveData(h, grad);
 }
 
+// Organic multi-directional pixel-snapped water ripple normal (eliminates parallel corrugated-plastic stripes
+// while keeping ripples cohesive with the 16x16 voxel art style).
+fn calculate_crisp_water_normal(pos_xz: vec2<f32>, time: f32, cam_dist: f32, normal_sign: f32) -> vec3<f32> {
+    let px_xz = floor(pos_xz * 16.0) / 16.0;
+    let eval_xz = mix(px_xz, pos_xz, smoothstep(26.0, 52.0, cam_dist));
+    var grad = vec2<f32>(0.0, 0.0);
+
+    let d1 = vec2<f32>(0.84, 0.54);
+    grad += (0.011 * 1.05 * cos(dot(d1, eval_xz) * 1.05 + time * 1.25)) * d1;
+
+    let d2 = vec2<f32>(-0.62, 0.78);
+    grad += (0.0088 * 1.45 * cos(dot(d2, eval_xz) * 1.45 + time * 1.50)) * d2;
+
+    let d3 = vec2<f32>(0.29, -0.96);
+    grad += (0.0055 * 2.05 * cos(dot(d3, eval_xz) * 2.05 + time * 1.85)) * d3;
+
+    let d4 = vec2<f32>(-0.92, -0.39);
+    grad += (0.0035 * 2.80 * cos(dot(d4, eval_xz) * 2.80 + time * 2.15)) * d4;
+
+    // 2 rotated animated simplex wavelet octaves (middle-ground slope: lively without looking choppy or plastic)
+    let eps = 0.09;
+    let p1 = ROT_FOAM_1 * eval_xz * 0.85 + vec2<f32>(time * 0.20, -time * 0.14);
+    let n1_c = simplex_noise2(p1);
+    let n1_x = simplex_noise2(p1 + vec2<f32>(eps, 0.0));
+    let n1_y = simplex_noise2(p1 + vec2<f32>(0.0, eps));
+    grad += vec2<f32>(n1_x - n1_c, n1_y - n1_c) * (0.024 / eps);
+
+    let p2 = ROT_FOAM_2 * eval_xz * 1.75 + vec2<f32>(-time * 0.24, time * 0.18);
+    let n2_c = simplex_noise2(p2);
+    let n2_x = simplex_noise2(p2 + vec2<f32>(eps, 0.0));
+    let n2_y = simplex_noise2(p2 + vec2<f32>(0.0, eps));
+    grad += vec2<f32>(n2_x - n2_c, n2_y - n2_c) * (0.011 / eps);
+
+    let dist_atten = mix(1.0, 0.30, smoothstep(12.0, 80.0, cam_dist));
+    grad *= dist_atten;
+
+    return normalize(vec3<f32>(-grad.x, normal_sign, -grad.y));
+}
+
 // Toned-down, viscous fluid wave math for generic liquids (Acid, Lava, Tar, Sludge, etc.)
 fn calculate_fluid_wave_height(pos_xz: vec2<f32>, time: f32) -> f32 {
     var h: f32 = 0.0;
@@ -728,74 +767,164 @@ fn fragment(
             pbr_input.material.perceptual_roughness = mix(0.62, 0.82, foam);
             pbr_input.material.reflectance = vec3<f32>(0.14);
         } else {
-            // --- Original Pixel-Art Water (100% untouched when Painterly is Off or underwater underside) ---
+            // --- Normal-Mode Crisp Translucent Water (100% untouched underwater underside) ---
             let luma = dot(base_pixel_color, vec3<f32>(0.299, 0.587, 0.114));
-            let texture_detail = mix(vec3<f32>(luma), base_pixel_color, 1.35) * 1.15;
-
-            let water_alpha_base = mix(0.62, 0.98, depth_factor);
-            let depth_darkening = mix(1.0, 0.12, pow(depth_factor, 1.25));
-            let depth_chroma = mix(vec3<f32>(1.0, 1.02, 1.05), vec3<f32>(0.35, 0.65, 1.18), depth_factor);
-
-            var water_base = texture_detail * depth_darkening * depth_chroma;
-
-            if (is_front && depth_dist < 4.5 && sun_dir_and_factor.w > 0.05) {
-                let shallow_fade = smoothstep(4.5, 0.45, depth_dist) * smoothstep(0.08, 0.50, depth_dist);
-                let caustic_val = calculate_caustics(vertex_output.world_position.xz, time);
-                let caustic_tint = vec3<f32>(0.68, 0.94, 1.04) * (0.075 * caustic_val * shallow_fade * sun_dir_and_factor.w);
-                water_base += caustic_tint;
-            }
-
-            let fresnel = clamp(1.0 + dot(wave_normal, view_dir), 0.0, 1.0);
-            let fresnel4 = fresnel * fresnel * fresnel * fresnel;
-            var water_alpha = mix(water_alpha_base, 1.0, fresnel4 * 0.65);
-
-            var foam: f32 = 0.0;
-            if (orig_normal.y > 0.99 && is_front) {
-                let foam_threshold = 0.24;
-                let raw_edge = clamp((foam_threshold + y_pos_dif) / foam_threshold, 0.0, 1.0);
-                let foam_noise = organic_foam_noise(vertex_output.world_position.xz, time);
-                let organic_edge = smoothstep(0.28, 0.82, raw_edge * (0.55 + foam_noise * 0.85));
-                foam = organic_edge * 0.72;
-                foam *= clamp((fract(vertex_output.world_position.y) - 0.7) * 10.0, 0.0, 1.0);
-            } else if (!is_horizontal && is_front) {
-                let horiz_coord = vertex_output.world_position.x + vertex_output.world_position.z;
-                let vert_coord = vertex_output.world_position.y + time * 2.4;
-                let stream_noise = organic_foam_noise(vec2<f32>(horiz_coord * 2.2, vert_coord * 1.35), time);
-                let streak = smoothstep(0.56, 0.82, stream_noise) * 0.24;
-                let plunge = select(0.0, smoothstep(-0.35, 0.05, y_pos_dif) * 0.42, y_pos_dif > -0.35 && y_pos_dif < 0.15);
-                foam = clamp(streak + plunge, 0.0, 0.65);
-            }
-            let foam_color = vec3<f32>(0.92, 0.96, 1.02);
-            water_base = mix(water_base, foam_color, foam);
-            water_alpha = mix(water_alpha, 0.92, foam);
+            let texture_detail = mix(vec3<f32>(luma), base_pixel_color, 1.55) * 1.24;
 
             if (is_front) {
+                let cam_dist = length(to_frag);
+                let crisp_normal = select(
+                    wave_normal,
+                    calculate_crisp_water_normal(vertex_output.world_position.xz, time, cam_dist, sign(orig_normal.y)),
+                    is_horizontal
+                );
+                pbr_input.world_normal = crisp_normal;
+                pbr_input.N = crisp_normal;
+
+                // True Beer-Lambert depth absorption + clear 16x16 texture visibility (respects biome_tint)
+                let shallow_t = 1.0 - exp(-depth_dist * 0.34);
+                let shore_contact = smoothstep(0.0, 0.16, depth_dist);
+                let water_alpha_base = select(
+                    mix(0.46, 0.66, smoothstep(0.0, 4.0, depth_dist)),
+                    mix(0.38, 0.94, shallow_t) * mix(0.55, 1.0, shore_contact),
+                    is_horizontal
+                );
+
+                let has_biome_tint = length(biome_tint) > 0.001;
+                let tint_ref = select(vec3<f32>(1.0), biome_tint, has_biome_tint);
+                let tint_norm = tint_ref / max(max(max(tint_ref.r, tint_ref.g), tint_ref.b), 0.15);
+                let biome_hue = mix(vec3<f32>(1.0), tint_norm, 0.38);
+
+                let beer_absorb = exp(-depth_dist * vec3<f32>(0.42, 0.16, 0.085));
+                let mid_col = vec3<f32>(0.08, 0.38, 0.54) * biome_hue;
+                let deep_col = vec3<f32>(0.022, 0.11, 0.22) * biome_hue;
+                let depth_body = mix(mid_col, deep_col, smoothstep(0.25, 0.95, shallow_t));
+                let shallow_tex = texture_detail
+                    * mix(vec3<f32>(0.45, 0.85, 0.90), vec3<f32>(0.90, 0.98, 1.0), beer_absorb)
+                    * select(0.78, 1.0, is_horizontal);
+                var water_base = mix(shallow_tex, depth_body * (0.20 + texture_detail * 1.38), smoothstep(0.18, 0.92, shallow_t));
+
+                // Subtle sunlit wave-crest subsurface scatter (attenuated on vertical waterfall faces so backlighting never washes them white)
+                let sun_strength = sun_dir_and_factor.w;
+                if (sun_strength > 0.05) {
+                    let sun_dir_n = normalize(sun_dir_and_factor.xyz);
+                    let back_s = pow(max(dot(view_dir, sun_dir_n), 0.0), 3.0);
+                    let crest_s = clamp(1.0 - crisp_normal.y, 0.0, 0.35) * 2.5;
+                    let vert_sss_atten = select(0.22, 1.0, is_horizontal);
+                    let sss_glow = vec3<f32>(0.05, 0.34, 0.36) * biome_hue
+                        * (0.14 + back_s * 0.45 + crest_s * 0.35)
+                        * sun_strength
+                        * (1.0 - shallow_t * 0.45)
+                        * vert_sss_atten;
+                    water_base += sss_glow;
+                }
+
+                // Crisper shallow seabed caustics shimmer
+                if (depth_dist < 5.0 && sun_strength > 0.05) {
+                    let shallow_fade = smoothstep(5.0, 0.45, depth_dist) * smoothstep(0.08, 0.50, depth_dist);
+                    let caustic_val = calculate_caustics(vertex_output.world_position.xz, time);
+                    let caustic_tint = vec3<f32>(0.68, 0.95, 1.04) * (0.13 * caustic_val * shallow_fade * sun_strength);
+                    water_base += caustic_tint;
+                }
+
+                // Physical Schlick Fresnel for water (IOR 1.333 -> F0 = 0.02, kills milky plastic film!)
+                let n_dot_v = max(dot(crisp_normal, -view_dir), 0.0);
+                let one_minus = 1.0 - n_dot_v;
+                let fresnel5 = one_minus * one_minus * one_minus * one_minus * one_minus;
+                let phys_fresnel = 0.02 + 0.98 * fresnel5;
+                var water_alpha = select(
+                    water_alpha_base,
+                    mix(water_alpha_base, 0.95, phys_fresnel * 0.62),
+                    is_horizontal
+                );
+
+                // Varied animated 16x16 pixel-art shoreline & waterfall foam harmonized with time of day
+                var foam: f32 = 0.0;
+                if (orig_normal.y > 0.99) {
+                    let top_surface_mask = clamp((fract(vertex_output.world_position.y) - 0.68) * 10.0, 0.0, 1.0);
+                    let shore_d = max(-y_pos_dif, 0.0);
+                    let foam_xz = floor(vertex_output.world_position.xz * 16.0) / 16.0;
+                    // Slow macro variation so some bank stretches have rich foam clusters and others break up cleanly
+                    let macro_n = simplex_noise2(ROT_FOAM_1 * foam_xz * 0.55 + vec2<f32>(time * 0.05, -time * 0.04)) * 0.5 + 0.5;
+                    let foam_noise = organic_foam_noise(foam_xz * 1.15, time * 0.85);
+                    let fine_noise = organic_foam_noise(foam_xz * 2.4 + vec2<f32>(5.3, 1.7), -time * 0.55);
+                    // Animated lapping wave breathing in and out from the bank
+                    let lap_wave = sin(shore_d * 11.5 - time * 1.85 + macro_n * 5.0) * 0.5 + 0.5;
+                    // Layer 1: Irregular broken pixel-art contact clusters (no constant floor, so gaps open naturally!)
+                    let contact_reach = 0.08 + macro_n * 0.24 + lap_wave * 0.08;
+                    let contact_falloff = clamp(1.0 - shore_d / max(contact_reach, 0.05), 0.0, 1.0);
+                    let cluster_signal = contact_falloff * (foam_noise * 0.78 + fine_noise * 0.42);
+                    let contact_core = smoothstep(0.38, 0.50, cluster_signal) * 0.82;
+                    let contact_rim = smoothstep(0.24, 0.36, cluster_signal) * 0.38;
+                    // Layer 2: Delicate detached pixel flecks riding the outer lapping ripple (0.14..0.52m)
+                    let outer_band = smoothstep(0.08, 0.18, shore_d) * (1.0 - smoothstep(0.36, 0.56, shore_d));
+                    let outer_flecks = smoothstep(0.58, 0.70, lap_wave * fine_noise * 1.35 * outer_band) * 0.48;
+                    foam = clamp(max(max(contact_core, contact_rim), outer_flecks) * top_surface_mask, 0.0, 0.85);
+                } else if (!is_horizontal) {
+                    let horiz_coord = floor((vertex_output.world_position.x + vertex_output.world_position.z) * 16.0) / 16.0;
+                    let vert_coord = floor((vertex_output.world_position.y + time * 2.4) * 16.0) / 16.0;
+                    let stream_noise = organic_foam_noise(vec2<f32>(horiz_coord * 2.2, vert_coord * 1.35), time);
+                    let streak = smoothstep(0.58, 0.70, stream_noise) * 0.24;
+                    foam = streak;
+                }
+                let day_foam = mix(vec3<f32>(0.42, 0.50, 0.66), vec3<f32>(0.94, 0.97, 1.0), clamp(sun_strength, 0.0, 1.0));
+                let foam_core_color = mix(day_foam, sky_sunset_color.rgb * 0.78 + vec3<f32>(0.24), clamp(sky_sunset_color.a * 0.55, 0.0, 0.55));
+                let foam_aqua_tint = foam_core_color * vec3<f32>(0.76, 0.94, 0.96);
+                let foam_color = mix(foam_aqua_tint, foam_core_color, smoothstep(0.32, 0.72, foam));
+                water_base = mix(water_base, foam_color, foam);
+                water_alpha = mix(water_alpha, 0.92, foam);
+
                 if (water_rain_glint > 0.001) {
                     water_base = mix(water_base, vec3<f32>(0.84, 0.92, 0.98), water_rain_glint * 0.28);
                     water_alpha = max(water_alpha, water_rain_glint * 0.40);
                 }
-                let refl_dir = reflect(view_dir, wave_normal);
+
+                let refl_dir = reflect(view_dir, crisp_normal);
                 water_sky_refl_col = sample_water_sky_reflection(refl_dir);
+                // Crisp pinpoint diamond sun glints on organic wavelets (replaces wide waxy smear)
+                if (sun_strength > 0.05 && sky_up_color.a < 0.85) {
+                    let r_dot_s = max(dot(normalize(refl_dir), normalize(sun_dir_and_factor.xyz)), 0.0);
+                    let sparkle = pow(r_dot_s, 220.0) * 2.4 * sun_strength * (1.0 - sky_up_color.a * 0.85);
+                    let glint_tint = mix(vec3<f32>(1.0, 0.94, 0.78), sky_sunset_color.rgb, clamp(sky_sunset_color.a * 0.65, 0.0, 0.65));
+                    water_sky_refl_col += glint_tint * sparkle;
+                }
                 let ssr = trace_water_ssr(vertex_output.world_position.xyz, refl_dir, vertex_output.position.xy);
                 if (ssr.a > 0.001) {
-                    water_sky_refl_col = mix(water_sky_refl_col, ssr.rgb, ssr.a * 0.92);
+                    water_sky_refl_col = mix(water_sky_refl_col, ssr.rgb, ssr.a * 0.90);
                 }
-                water_fresnel_refl = clamp(0.10 + fresnel4 * 0.76, 0.0, 0.84) * (1.0 - foam * 0.85);
+                water_fresnel_refl = select(
+                    clamp(phys_fresnel * 0.24, 0.01, 0.16),
+                    clamp(phys_fresnel * 0.80, 0.02, 0.70),
+                    is_horizontal
+                ) * (1.0 - foam * 0.88);
+
+                final_color = water_base;
+                final_alpha = clamp(water_alpha, 0.0, 0.96);
+                pbr_input.material.perceptual_roughness = select(
+                    mix(0.28, 0.56, foam),
+                    mix(0.14, 0.48, foam),
+                    is_horizontal
+                );
+                pbr_input.material.reflectance = select(vec3<f32>(0.22), vec3<f32>(0.35), is_horizontal);
             } else {
+                // Discard vertical waterfall backfaces so 1-block columns never double-stack milky white
+                if (!is_horizontal) {
+                    discard;
+                }
+                // Looking up at water surface from underwater (100% preserved)
+                var water_alpha = 0.42;
+                var water_base = base_pixel_color * 1.35;
                 pbr_input.N = -wave_normal;
                 pbr_input.world_normal = -wave_normal;
-                water_alpha = 0.42;
-                water_base = base_pixel_color * 1.35;
                 if (water_rain_glint > 0.001) {
                     water_base = mix(water_base, vec3<f32>(0.86, 0.94, 1.00), water_rain_glint * 0.42);
                     water_alpha = max(water_alpha, 0.56);
                 }
+                final_color = water_base;
+                final_alpha = clamp(water_alpha, 0.0, 0.98);
+                pbr_input.material.perceptual_roughness = 0.05;
+                pbr_input.material.reflectance = vec3<f32>(0.85);
             }
-
-            final_color = water_base;
-            final_alpha = clamp(water_alpha, 0.0, 0.98);
-            pbr_input.material.perceptual_roughness = mix(0.05, 0.36, foam);
-            pbr_input.material.reflectance = vec3<f32>(0.85);
         }
     } else if (surface_type > 4.5) {
         // --- 5. Viscous Translucent Gel (Slimes) ---

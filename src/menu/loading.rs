@@ -100,7 +100,10 @@ impl Plugin for LoadingScreenPlugin {
             .init_resource::<LoadingPurpose>()
             .init_resource::<LoadingBackgroundCache>()
             .add_systems(Startup, preload_loading_backgrounds)
-            .add_systems(OnEnter(MenuState::Loading), spawn_loading_screen)
+            .add_systems(
+                OnEnter(MenuState::Loading),
+                (spawn_loading_screen, clear_particles_on_loading_enter),
+            )
             .add_systems(OnExit(MenuState::Loading), despawn_loading_screen)
             .add_systems(
                 Update,
@@ -433,6 +436,10 @@ fn spawn_loading_screen(
         });
 }
 
+fn clear_particles_on_loading_enter(mut commands: Commands) {
+    commands.queue(crate::environment::particles::clear_all_particle_pools);
+}
+
 fn despawn_loading_screen(mut commands: Commands, query: Query<Entity, With<LoadingScreenRoot>>) {
     for entity in &query {
         commands.entity(entity).despawn();
@@ -735,14 +742,7 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     if let Some(mut wind) = w.get_resource_mut::<crate::environment::weather::WindState>() {
         *wind = crate::environment::weather::WindState::default();
     }
-    if let Some(mut pool) = w.get_resource_mut::<crate::environment::weather::WeatherParticlePool>()
-    {
-        pool.clear();
-    }
-    if let Some(mut pool) = w.get_resource_mut::<crate::environment::particles::WorldParticlePool>()
-    {
-        pool.clear();
-    }
+    crate::environment::particles::clear_all_particle_pools(w);
     if let Some(mut thunder) =
         w.get_resource_mut::<crate::audio::weather_audio::PendingThunderQueue>()
     {
