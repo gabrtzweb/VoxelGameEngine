@@ -736,7 +736,7 @@ pub struct LocalConfig {
     #[serde(default)]
     pub camera_smoothing: u32,
 
-    /// Third-person camera distance in meters (2.5 ..= 8.0).
+    /// Third-person camera distance in meters (1.5 ..= 8.0).
     #[serde(default = "default_third_person_distance")]
     pub third_person_distance: f32,
 

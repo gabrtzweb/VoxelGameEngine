@@ -5,8 +5,10 @@ pub mod setup;
 
 use animation::*;
 pub(crate) use animation::{
-    build_head_mesh, build_head_mesh_with_helmet, build_left_arm_mesh, build_left_leg_mesh,
-    build_right_arm_mesh, build_right_leg_mesh, build_torso_mesh,
+    build_head_mesh, build_head_mesh_with_helmet, build_left_arm_mesh, build_left_forearm_mesh,
+    build_left_leg_mesh, build_left_shin_mesh, build_left_thigh_mesh, build_left_upper_arm_mesh,
+    build_right_arm_mesh, build_right_forearm_mesh, build_right_leg_mesh, build_right_shin_mesh,
+    build_right_thigh_mesh, build_right_upper_arm_mesh, build_torso_mesh,
 };
 use box_builder::*;
 use setup::sync_held_item_meshes;
@@ -37,13 +39,25 @@ pub struct PlayerTorso;
 pub struct PlayerLeftArm;
 
 #[derive(Component)]
+pub struct PlayerLeftForearm;
+
+#[derive(Component)]
 pub struct PlayerRightArm;
+
+#[derive(Component)]
+pub struct PlayerRightForearm;
 
 #[derive(Component)]
 pub struct PlayerLeftLeg;
 
 #[derive(Component)]
+pub struct PlayerLeftShin;
+
+#[derive(Component)]
 pub struct PlayerRightLeg;
+
+#[derive(Component)]
+pub struct PlayerRightShin;
 
 #[derive(Component)]
 pub struct PlayerThirdPersonHeldItem;
@@ -56,16 +70,69 @@ pub enum PlayerLimb {
     Head,
     Torso,
     LeftArm,
+    LeftForearm,
     RightArm,
+    RightForearm,
     LeftLeg,
+    LeftShin,
     RightLeg,
+    RightShin,
 }
 
-#[derive(Component, Default)]
+#[derive(Component)]
 pub struct PlayerAnimState {
     pub walk_cycle: f32,
     pub swim_cycle: f32,
     pub body_yaw: f32,
+    // Smooth state blends [0..1]
+    pub move_blend: f32,
+    pub sprint_blend: f32,
+    pub air_blend: f32,
+    pub crouch_blend: f32,
+    // Landing spring & airborne tracking
+    pub was_grounded: bool,
+    pub peak_fall_speed: f32,
+    pub land_impact: f32,
+    pub land_vel: f32,
+    // Alive idle & inertial sway
+    pub idle_time: f32,
+    pub strafe_tilt: f32,
+    pub prev_cam_yaw: f32,
+    pub prev_cam_pitch: f32,
+    pub has_prev_cam: bool,
+    pub sway_yaw: f32,
+    pub sway_pitch: f32,
+    pub body_yaw_vel: f32,
+    pub prev_world_pos: Vec3,
+    pub has_prev_world_pos: bool,
+}
+
+impl Default for PlayerAnimState {
+    fn default() -> Self {
+        Self {
+            walk_cycle: 0.0,
+            swim_cycle: 0.0,
+            body_yaw: 0.0,
+            move_blend: 0.0,
+            sprint_blend: 0.0,
+            air_blend: 0.0,
+            crouch_blend: 0.0,
+            was_grounded: true,
+            peak_fall_speed: 0.0,
+            land_impact: 0.0,
+            land_vel: 0.0,
+            idle_time: 0.0,
+            strafe_tilt: 0.0,
+            prev_cam_yaw: 0.0,
+            prev_cam_pitch: 0.0,
+            has_prev_cam: false,
+            sway_yaw: 0.0,
+            sway_pitch: 0.0,
+            body_yaw_vel: 0.0,
+            prev_world_pos: Vec3::ZERO,
+            has_prev_world_pos: false,
+        }
+    }
 }
 
 #[derive(Resource)]
@@ -73,6 +140,11 @@ pub struct PlayerHandAnimState {
     /// Mining / attack swing progress [0.0 .. 1.0], 0.0 = idle
     pub swing_timer: f32,
     pub is_swinging: bool,
+    pub swing_speed: f32,
+    pub is_place_swing: bool,
+    /// 3-hit melee / action combo index [0..=2]
+    pub combo_step: u8,
+    pub combo_reset_timer: f32,
     /// Placement dip/recoil progress [0.0 .. 1.0]
     pub place_recoil: f32,
     /// Equip raise progress [0.0 .. 1.0], 1.0 = fully raised
@@ -90,6 +162,10 @@ impl Default for PlayerHandAnimState {
         Self {
             swing_timer: 0.0,
             is_swinging: false,
+            swing_speed: 4.2,
+            is_place_swing: false,
+            combo_step: 0,
+            combo_reset_timer: 0.0,
             place_recoil: 0.0,
             equip_progress: 1.0,
             last_voxel: None,
@@ -98,6 +174,30 @@ impl Default for PlayerHandAnimState {
             displayed_left_voxel: None,
             mesh_initialized: false,
             left_mesh_initialized: false,
+        }
+    }
+}
+
+impl PlayerHandAnimState {
+    /// Starts a weighty action swing. Non-place swings cycle a 3-step melee combo while chained.
+    pub fn trigger_swing(&mut self, is_place: bool) {
+        self.is_swinging = true;
+        self.swing_timer = 0.0;
+        self.is_place_swing = is_place;
+        if is_place {
+            self.swing_speed = 4.2;
+        } else {
+            if self.combo_reset_timer > 0.0 {
+                self.combo_step = (self.combo_step + 1) % 3;
+            } else {
+                self.combo_step = 0;
+            }
+            self.combo_reset_timer = 1.35;
+            self.swing_speed = match self.combo_step {
+                0 => 2.45,
+                1 => 2.60,
+                _ => 2.10, // heavier overhead finisher
+            };
         }
     }
 }
@@ -254,8 +354,7 @@ pub(super) fn on_block_break_hand_swing(
     _event: On<BlockBreakEvent>,
     mut hand_anim: ResMut<PlayerHandAnimState>,
 ) {
-    hand_anim.is_swinging = true;
-    hand_anim.swing_timer = 0.0;
+    hand_anim.trigger_swing(false);
 }
 
 pub(super) fn on_block_place_hand_recoil(
@@ -264,8 +363,7 @@ pub(super) fn on_block_place_hand_recoil(
 ) {
     hand_anim.place_recoil = 1.0;
     if !hand_anim.is_swinging {
-        hand_anim.is_swinging = true;
-        hand_anim.swing_timer = 0.0;
+        hand_anim.trigger_swing(true);
     }
 }
 
@@ -295,7 +393,6 @@ pub(super) fn trigger_hand_swing_on_click(
         });
 
     if primary_just_pressed || (primary_held && !hand_anim.is_swinging) {
-        hand_anim.is_swinging = true;
-        hand_anim.swing_timer = 0.0;
+        hand_anim.trigger_swing(false);
     }
 }

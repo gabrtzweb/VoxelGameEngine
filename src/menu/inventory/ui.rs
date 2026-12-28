@@ -795,7 +795,7 @@ pub(super) fn build_inventory_ui(
                                     .with_children(|r1| {
                                         spawn_stat_pill(
                                             r1,
-                                            "textures/interfaces/icons/inv_stat_health.png",
+                                            "textures/interfaces/icons/inventory/inv_stat_health.png",
                                             loc.map_or("Health", |l| l.t("inventory.stats.health")),
                                             Color::srgb(0.95, 0.42, 0.52),
                                             "100/100",
@@ -803,7 +803,7 @@ pub(super) fn build_inventory_ui(
                                         );
                                         spawn_stat_pill(
                                             r1,
-                                            "textures/interfaces/icons/inv_stat_stamina.png",
+                                            "textures/interfaces/icons/inventory/inv_stat_stamina.png",
                                             loc.map_or("Stamina", |l| {
                                                 l.t("inventory.stats.stamina")
                                             }),
@@ -826,7 +826,7 @@ pub(super) fn build_inventory_ui(
                                     .with_children(|r2| {
                                         spawn_stat_pill(
                                             r2,
-                                            "textures/interfaces/icons/inv_stat_defense.png",
+                                            "textures/interfaces/icons/inventory/inv_stat_defense.png",
                                             loc.map_or("Defense", |l| {
                                                 l.t("inventory.stats.defense")
                                             }),
@@ -836,7 +836,7 @@ pub(super) fn build_inventory_ui(
                                         );
                                         spawn_stat_pill(
                                             r2,
-                                            "textures/interfaces/icons/inv_stat_speed.png",
+                                            "textures/interfaces/icons/inventory/inv_stat_speed.png",
                                             loc.map_or("Speed", |l| l.t("inventory.stats.speed")),
                                             Color::srgb(0.45, 0.92, 0.62),
                                             "100%",
@@ -1140,28 +1140,28 @@ pub(super) fn build_inventory_ui(
                                     280.0 + RIGHT_SHIFT_X,
                                     136.0,
                                     InventoryAction::Sort,
-                                    "textures/interfaces/icons/btn_sort_az.png",
+                                    "textures/interfaces/icons/inventory/btn_sort_az.png",
                                     true,
                                 ),
                                 (
                                     292.0 + RIGHT_SHIFT_X,
                                     136.0,
                                     InventoryAction::Lock,
-                                    "textures/interfaces/icons/btn_lock.png",
+                                    "textures/interfaces/icons/inventory/btn_lock.png",
                                     true,
                                 ),
                                 (
                                     304.0 + RIGHT_SHIFT_X,
                                     136.0,
                                     InventoryAction::TransferUp,
-                                    "textures/interfaces/icons/btn_transfer_up.png",
+                                    "textures/interfaces/icons/inventory/btn_transfer_up.png",
                                     false,
                                 ),
                                 (
                                     316.0 + RIGHT_SHIFT_X,
                                     136.0,
                                     InventoryAction::TransferDown,
-                                    "textures/interfaces/icons/btn_transfer_down.png",
+                                    "textures/interfaces/icons/inventory/btn_transfer_down.png",
                                     false,
                                 ),
                             ];

@@ -225,8 +225,12 @@ pub struct EquipmentRigEntities {
     pub torso: Entity,
     pub left_arm: Entity,
     pub right_arm: Entity,
+    pub left_forearm: Option<Entity>,
+    pub right_forearm: Option<Entity>,
     pub left_leg: Option<Entity>,
     pub right_leg: Option<Entity>,
+    pub left_shin: Option<Entity>,
+    pub right_shin: Option<Entity>,
 }
 
 #[derive(Resource)]
@@ -238,11 +242,18 @@ pub struct EquipmentRenderAssets {
     pub chest_arm_r_mesh: Handle<Mesh>,
     pub gauntlet_l_mesh: Handle<Mesh>,
     pub gauntlet_r_mesh: Handle<Mesh>,
+    pub gauntlet_lower_mesh: Handle<Mesh>,
     pub leggings_waist_mesh: Handle<Mesh>,
     pub leggings_leg_l_mesh: Handle<Mesh>,
     pub leggings_leg_r_mesh: Handle<Mesh>,
+    pub leggings_thigh_l_mesh: Handle<Mesh>,
+    pub leggings_thigh_r_mesh: Handle<Mesh>,
+    pub leggings_shin_l_mesh: Handle<Mesh>,
+    pub leggings_shin_r_mesh: Handle<Mesh>,
     pub boot_l_mesh: Handle<Mesh>,
     pub boot_r_mesh: Handle<Mesh>,
+    pub boot_shin_l_mesh: Handle<Mesh>,
+    pub boot_shin_r_mesh: Handle<Mesh>,
 
     // Distinct cloak meshes (Woven, Fur, Leaf)
     pub cloak_woven_collar_mesh: Handle<Mesh>,
@@ -502,6 +513,103 @@ fn build_leggings_leg_mesh(is_left: bool) -> Mesh {
     b.add_box_per_face(
         Vec3::new(width, 12.0 * s, depth),
         Vec3::new(cx, -6.0 * s, 0.0),
+        rects,
+        64.0,
+    );
+    b.build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
+}
+
+fn build_gauntlet_lower_mesh() -> Mesh {
+    let s = PIXEL_SCALE;
+    let mut b = UvBoxBuilder::default();
+    // Articulated forearm gauntlet spanning y=+1.1..-6.1 in forearm space (overlaps elbow cleanly)
+    b.add_box_per_face(
+        Vec3::new(4.95 * s, 7.2 * s, 4.95 * s),
+        Vec3::new(0.0, -2.5 * s, 0.0),
+        [
+            [44.0, 52.0, 4.0, 8.0],
+            [52.0, 52.0, 4.0, 8.0],
+            [48.0, 52.0, 4.0, 8.0],
+            [40.0, 52.0, 4.0, 8.0],
+            [44.0, 48.0, 4.0, 4.0],
+            [48.0, 48.0, 4.0, 4.0],
+        ],
+        64.0,
+    );
+    b.build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
+}
+
+fn build_leggings_segment_mesh(is_left: bool, is_shin: bool) -> Mesh {
+    let s = PIXEL_SCALE;
+    let mut b = UvBoxBuilder::default();
+    let (width, cx, depth) = if is_left {
+        (4.42 * s, 0.090 * s, 4.50 * s)
+    } else {
+        (4.37 * s, -0.115 * s, 4.46 * s)
+    };
+    let (h_px, cy_px, uv_y, uv_h) = if is_shin {
+        (7.2, -2.4, 56.8, 7.2) // overlaps knee upward (+1.2..-6.0)
+    } else {
+        (6.4, -3.2, 52.0, 6.4) // upper thigh (0..-6.4)
+    };
+    let rects = if is_left {
+        [
+            [8.0, uv_y, -4.0, uv_h],
+            [16.0, uv_y, -4.0, uv_h],
+            [4.0, uv_y, -4.0, uv_h],
+            [12.0, uv_y, -4.0, uv_h],
+            [8.0, 48.0, -4.0, 4.0],
+            [12.0, 48.0, -4.0, 4.0],
+        ]
+    } else {
+        [
+            [4.0, uv_y, 4.0, uv_h],
+            [12.0, uv_y, 4.0, uv_h],
+            [8.0, uv_y, 4.0, uv_h],
+            [0.0, uv_y, 4.0, uv_h],
+            [4.0, 48.0, 4.0, 4.0],
+            [8.0, 48.0, 4.0, 4.0],
+        ]
+    };
+    b.add_box_per_face(
+        Vec3::new(width, h_px * s, depth),
+        Vec3::new(cx, cy_px * s, 0.0),
+        rects,
+        64.0,
+    );
+    b.build(RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD)
+}
+
+fn build_boot_shin_mesh(is_left: bool) -> Mesh {
+    let s = PIXEL_SCALE;
+    let mut b = UvBoxBuilder::default();
+    let (width, cx, depth) = if is_left {
+        (4.62 * s, 0.150 * s, 4.88 * s)
+    } else {
+        (4.56 * s, -0.180 * s, 4.84 * s)
+    };
+    let rects = if is_left {
+        [
+            [8.0, 25.2, -4.0, 6.8],
+            [16.0, 25.2, -4.0, 6.8],
+            [4.0, 25.2, -4.0, 6.8],
+            [12.0, 25.2, -4.0, 6.8],
+            [8.0, 16.0, -4.0, 4.0],
+            [12.0, 16.0, -4.0, 4.0],
+        ]
+    } else {
+        [
+            [4.0, 25.2, 4.0, 6.8],
+            [12.0, 25.2, 4.0, 6.8],
+            [8.0, 25.2, 4.0, 6.8],
+            [0.0, 25.2, 4.0, 6.8],
+            [4.0, 16.0, 4.0, 4.0],
+            [8.0, 16.0, 4.0, 4.0],
+        ]
+    };
+    b.add_box_per_face(
+        Vec3::new(width, 6.8 * s, depth),
+        Vec3::new(cx, -2.6 * s, 0.0),
         rects,
         64.0,
     );
@@ -1295,11 +1403,18 @@ pub fn init_equipment_render_assets(
         chest_arm_r_mesh: meshes.add(build_chest_arm_mesh(false)),
         gauntlet_l_mesh: meshes.add(build_gauntlet_mesh()),
         gauntlet_r_mesh: meshes.add(build_gauntlet_mesh()),
+        gauntlet_lower_mesh: meshes.add(build_gauntlet_lower_mesh()),
         leggings_waist_mesh: meshes.add(build_leggings_waist_mesh()),
         leggings_leg_l_mesh: meshes.add(build_leggings_leg_mesh(true)),
         leggings_leg_r_mesh: meshes.add(build_leggings_leg_mesh(false)),
+        leggings_thigh_l_mesh: meshes.add(build_leggings_segment_mesh(true, false)),
+        leggings_thigh_r_mesh: meshes.add(build_leggings_segment_mesh(false, false)),
+        leggings_shin_l_mesh: meshes.add(build_leggings_segment_mesh(true, true)),
+        leggings_shin_r_mesh: meshes.add(build_leggings_segment_mesh(false, true)),
         boot_l_mesh: meshes.add(build_boot_mesh(true)),
         boot_r_mesh: meshes.add(build_boot_mesh(false)),
+        boot_shin_l_mesh: meshes.add(build_boot_shin_mesh(true)),
+        boot_shin_r_mesh: meshes.add(build_boot_shin_mesh(false)),
         cloak_woven_collar_mesh: meshes.add(build_cloak_woven_collar_mesh()),
         cloak_woven_drape_mesh: meshes.add(build_cloak_woven_drape_mesh()),
         cloak_fur_collar_mesh: meshes.add(build_cloak_fur_collar_mesh()),
@@ -1415,65 +1530,149 @@ pub fn spawn_rig_equipment_children(
         lref,
         EquipMeshSlot::ChestArmR,
     );
-    spawn_child_mesh(
-        commands,
-        rig.left_arm,
-        assets.gauntlet_l_mesh.clone(),
-        default_armor.clone(),
-        Transform::IDENTITY,
-        lref,
-        EquipMeshSlot::GauntletL,
-    );
-    spawn_child_mesh(
-        commands,
-        rig.right_arm,
-        assets.gauntlet_r_mesh.clone(),
-        default_armor.clone(),
-        Transform::IDENTITY,
-        lref,
-        EquipMeshSlot::GauntletR,
-    );
-
-    // Leggings + Boots on Legs (skipped on bust-only HUD portrait)
-    if let Some(left_leg) = rig.left_leg {
+    if let Some(left_fa) = rig.left_forearm {
         spawn_child_mesh(
             commands,
-            left_leg,
-            assets.leggings_leg_l_mesh.clone(),
+            left_fa,
+            assets.gauntlet_lower_mesh.clone(),
             default_armor.clone(),
             Transform::IDENTITY,
             lref,
-            EquipMeshSlot::LeggingsLegL,
+            EquipMeshSlot::GauntletL,
         );
+    } else {
         spawn_child_mesh(
             commands,
-            left_leg,
-            assets.boot_l_mesh.clone(),
+            rig.left_arm,
+            assets.gauntlet_l_mesh.clone(),
             default_armor.clone(),
             Transform::IDENTITY,
             lref,
-            EquipMeshSlot::BootL,
+            EquipMeshSlot::GauntletL,
         );
     }
-    if let Some(right_leg) = rig.right_leg {
+    if let Some(right_fa) = rig.right_forearm {
         spawn_child_mesh(
             commands,
-            right_leg,
-            assets.leggings_leg_r_mesh.clone(),
+            right_fa,
+            assets.gauntlet_lower_mesh.clone(),
             default_armor.clone(),
             Transform::IDENTITY,
             lref,
-            EquipMeshSlot::LeggingsLegR,
+            EquipMeshSlot::GauntletR,
         );
+    } else {
         spawn_child_mesh(
             commands,
-            right_leg,
-            assets.boot_r_mesh.clone(),
-            default_armor,
+            rig.right_arm,
+            assets.gauntlet_r_mesh.clone(),
+            default_armor.clone(),
             Transform::IDENTITY,
             lref,
-            EquipMeshSlot::BootR,
+            EquipMeshSlot::GauntletR,
         );
+    }
+
+    // Leggings + Boots on Legs (articulated thigh/shin on 2-segment world rig, single-piece on preview)
+    if let Some(left_leg) = rig.left_leg {
+        if let Some(left_shin) = rig.left_shin {
+            spawn_child_mesh(
+                commands,
+                left_leg,
+                assets.leggings_thigh_l_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegL,
+            );
+            spawn_child_mesh(
+                commands,
+                left_shin,
+                assets.leggings_shin_l_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegL,
+            );
+            spawn_child_mesh(
+                commands,
+                left_shin,
+                assets.boot_shin_l_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::BootL,
+            );
+        } else {
+            spawn_child_mesh(
+                commands,
+                left_leg,
+                assets.leggings_leg_l_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegL,
+            );
+            spawn_child_mesh(
+                commands,
+                left_leg,
+                assets.boot_l_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::BootL,
+            );
+        }
+    }
+    if let Some(right_leg) = rig.right_leg {
+        if let Some(right_shin) = rig.right_shin {
+            spawn_child_mesh(
+                commands,
+                right_leg,
+                assets.leggings_thigh_r_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegR,
+            );
+            spawn_child_mesh(
+                commands,
+                right_shin,
+                assets.leggings_shin_r_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegR,
+            );
+            spawn_child_mesh(
+                commands,
+                right_shin,
+                assets.boot_shin_r_mesh.clone(),
+                default_armor,
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::BootR,
+            );
+        } else {
+            spawn_child_mesh(
+                commands,
+                right_leg,
+                assets.leggings_leg_r_mesh.clone(),
+                default_armor.clone(),
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::LeggingsLegR,
+            );
+            spawn_child_mesh(
+                commands,
+                right_leg,
+                assets.boot_r_mesh.clone(),
+                default_armor,
+                Transform::IDENTITY,
+                lref,
+                EquipMeshSlot::BootR,
+            );
+        }
     }
 
     // Cloak collar + animated back drape pivot on Torso (positive X rotation lifts -Y backward toward -Z!)
@@ -1570,17 +1769,22 @@ pub fn spawn_rig_equipment_children(
     let ng = n_gem_ec.id();
     commands.entity(pend_root_id).add_children(&[nb, ng]);
 
-    // Ring as sleek wrist-band + optional delicate bezel + faceted gem on RightArm
+    // Ring as sleek wrist-band + optional delicate bezel + faceted gem on RightForearm (or RightArm on preview)
+    let (ring_parent, ring_y) = if let Some(rf) = rig.right_forearm {
+        (rf, -4.55 * s)
+    } else {
+        (rig.right_arm, -10.55 * s)
+    };
     let mut ring_root_ec = commands.spawn((
         EquipRingRoot,
-        Transform::from_translation(Vec3::new(0.0, -10.55 * s, 0.0)),
+        Transform::from_translation(Vec3::new(0.0, ring_y, 0.0)),
         Visibility::Hidden,
     ));
     if let Some(l) = lref {
         ring_root_ec.insert(l.clone());
     }
     let ring_root_id = ring_root_ec.id();
-    commands.entity(rig.right_arm).add_child(ring_root_id);
+    commands.entity(ring_parent).add_child(ring_root_id);
 
     let mut r_band_ec = commands.spawn((
         EquipRingBandMesh,

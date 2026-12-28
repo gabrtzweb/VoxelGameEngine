@@ -128,7 +128,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | **12** | **[Interactive World Blocks (Doors, Beds, Bedrolls & Campfire Rest)](#phase-12-interactive-world-blocks-doors-beds-bedrolls--campfire-rest-planned)** | **Planned** | Functional doors, beds, bedrolls, campfire rest to skip night & restore vitals, and personal respawn points |
 | **13** | **[Wildlife, Mobs & Enemy Mechanics Overhaul](#phase-13-wildlife-mobs--enemy-mechanics-overhaul-planned)** | **Planned** | Dynamic day/night wildlife routines, predator/prey behavior, campfire deterrence, redesigned enemy mechanics, and entity UI polish |
 | **14** | **[3D Held Items & Equipment Rendering](#phase-14-3d-held-items--equipment-rendering-planned)** | **Planned** | Dedicated 3D first/third-person held models for tools, weapons, swords, shields, bows, and magic implements |
-| **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-planned)** | **Planned** | Upgraded procedural/keyframed animations for walking, sprinting, swimming, mining, combat swings, eating, and idle stances |
+| **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-completed)** | **Completed** | 2-segment telescoping limb rig, articulated armor/gauntlets/boots/rings, weighty per-tool swings, eating/drinking & torch poses, 1P full-body eye offset, upright Creative flight with displacement yaw turning, and `1.5 m` min 3P camera |
 | **16** | **[Combat Polish, Rebalancing & Interactive Loot Drops](#phase-16-combat-polish-rebalancing--interactive-loot-drops-planned)** | **Planned** | Shield blocking, dodge roll with i-frames, floating damage/crit numbers, hit-stop, combat/mob rebalancing, and lootable pots/barrels/crates |
 
 ---
@@ -310,10 +310,34 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 15: Character Animations & Locomotion Overhaul (Planned)
+### Phase 15: Character Animations & Locomotion Overhaul (Completed)
 
-- [ ] **Upgraded Locomotion & Action Animations**:
-  - Refine character rig animations across idle, walk, sprint, jump, fall, crouch, crawl, swim, block, dodge, mining swings, melee combos, and eating/drinking poses.
+- [x] **2-Segment Articulated Limb Rig & Joint Overlap (`src/player/model/mod.rs`, `setup.rs`, `animation.rs`)**:
+  - Split arms and legs into upper/lower segments (`LeftForearm`, `RightForearm`, `LeftShin`, `RightShin`) with telescoping inset knee/elbow joint plugs so limbs bend cleanly without gaps, attaching held items to forearms.
+- [x] **Articulated 3D Equipment & Armor Sync (`src/player/model/equipment.rs`)**:
+  - Split world-player gauntlets, leggings (thigh + knee-overlapping shin), boots (shin), and rings across the 2-segment rig while keeping Inventory/Portrait preview rigs single-piece.
+- [x] **Biomechanical Locomotion, Tool Actions & Camera Polish (`src/player/model/animation.rs`, `src/core/config.rs`, `src/player/movement.rs`)**:
+  - Added smooth blend weights (`move_blend`, `sprint_blend`, `air_blend`, `crouch_blend`), landing impact springs, inertial camera sway, matched walk/sprint stride cadence with knee recovery bend, and removed excessive torso roll.
+  - Added slower, weighty per-tool action animations (`Sword`, `Pickaxe`, `Axe`, `Shovel`, `BareHand`, `Torch`, `Food`, `Generic`) with 3-step combo swings, elbow articulation, raised torch posture, and eating/drinking raised to the mouth.
+  - Fixed Creative flight turning using true displacement velocity (`disp_vel`), prevented Creative flight from triggering swimming poses underwater, and kept Creative flight **upright with relaxed arms** (no horizontal "Superman" pose).
+  - Added first-person full-body eye offset so looking down frames the chest/arms naturally, and lowered minimum third-person camera distance from `2.5 m` to `1.5 m`.
+
+---
+
+### Cross-Phase Maintenance & Visual Polish (Completed alongside Phase 15)
+
+- [x] **Experimental Painterly Mode Toggle (`src/environment/painterly.rs`, `assets/shaders/painterly_post.wesl`, `sky_dome.wesl`, `voxel_transparent.wesl`)**:
+  - Added an optional `Off` / `On` experimental Painterly mode in `Settings → Shaders` (default `Off`, keeping the normal visual pipeline untouched) using a 4-pass depth-aware anisotropic Kuwahara scheduled before bloom (stable Pause/Inventory DoF), paired with painterly sky wash and gouache water.
+- [x] **Normal-Mode Water, Shoreline Foam, Waterfalls & Night Fog (`assets/shaders/voxel_transparent.wesl`, `src/meshing/greedy/mod.rs`, `src/environment/particles/world_particles/simulation.rs`, `src/audio/ambience.rs`)**:
+  - Replaced plastic-looking water with pixel-snapped 16×16 wave normals, Beer-Lambert depth absorption, Schlick Fresnel, stronger 16×16 texture visibility, and animated 2-layer pixel-art shoreline foam.
+  - Removed white blotches/backface artifacts on vertical waterfalls, preserved exposed river/lake top faces beneath falling waterfall columns, added waterfall mist/spray/bubble particles, and added seamless looping `assets/sounds/liquids/waterfall_loop.wav` proximity audio.
+  - Feathered `UV_FOG` / `UV_HORIZONTAL_FOG` radial alpha edges in `assets/textures/environments/weather_atlas.png` and tuned night ground-fog tint/opacity.
+- [x] **Particle Isolation, Elemental Embers & Fish AI Fixes (`src/environment/particles/`, `src/menu/loading.rs`)**:
+  - Fixed spinning/clumped ambient fish spawning and movement, added `.clear()` across all particle pools wired through `clear_all_particle_pools` on world teardown and `MenuState::Loading` to stop cross-world leakage, and added cached direct-`VoxelWorld` ember scanning so all 4 elemental fires emit colored embers.
+- [x] **UV Proportions, Buckets, Target HUD, Debris & Icon Cleanup**:
+  - Fixed 1:1 proportional UVs on stairs, corners, vertical slabs, and columns (`src/meshing/shapes/helpers.rs`), preserving full end-caps on vertical directional log/pillar columns.
+  - Fixed placed bucket Pick Block, break drops, flat 2D Target HUD icons (also for hanging crops), and Target HUD state labels (`Lit`, `Closed`/`Open Book`); added `resolve_debris_voxel` so custom 3D blocks/buckets never spawn null-block debris.
+  - Removed legacy `icon_check.png` in favor of `UiIcon::Check`, updated moved `textures/interfaces/icons/inventory/` paths in `src/menu/inventory/ui.rs`, and renamed `"Open Ant Hill"` display text to `"Ant Hill Nest"` / `"Ninho de Formigueiro"` (ID `nest_ant_hill_open` unchanged).
 
 ---
 

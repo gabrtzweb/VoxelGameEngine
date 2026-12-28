@@ -603,7 +603,7 @@ pub fn creative_movement(
     }
 
     if camera_controller.is_third_person() {
-        let max_dist = local_config.third_person_distance.clamp(2.5, 8.0);
+        let max_dist = local_config.third_person_distance.clamp(1.5, 8.0);
         let pivot = if local_config.third_person_over_shoulder {
             let shoulder_sign = if local_config.left_handed { -1.0 } else { 1.0 };
             eye_position + camera_right * (0.55 * shoulder_sign) - Vec3::Y * 0.12

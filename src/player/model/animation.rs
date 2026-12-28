@@ -13,6 +13,232 @@ use super::super::{
 
 pub(crate) const PIXEL_SCALE: f32 = PLAYER_HEIGHT / 32.0; // 0.05625m per pixel -> 32 pixels = 1.8m
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HeldItemStyle {
+    BareHand,
+    Sword,
+    Pickaxe,
+    Axe,
+    Shovel,
+    Torch,
+    Food,
+    Generic,
+}
+
+impl HeldItemStyle {
+    fn from_voxel(v: Option<Voxel>) -> Self {
+        let Some(v) = v else {
+            return Self::BareHand;
+        };
+        if v.is_torch() {
+            return Self::Torch;
+        }
+        let id = v.id();
+        if id.contains("sword") || id.contains("blade") || id.contains("dagger") {
+            Self::Sword
+        } else if id.contains("pickaxe") {
+            Self::Pickaxe
+        } else if id.contains("axe") {
+            Self::Axe
+        } else if id.contains("shovel") {
+            Self::Shovel
+        } else if id.starts_with("food_") || id.starts_with("drink_") {
+            Self::Food
+        } else {
+            Self::Generic
+        }
+    }
+
+    fn swing_speed(self, combo_step: u8, is_place: bool) -> f32 {
+        if is_place {
+            return 3.2;
+        }
+        match self {
+            Self::Sword => match combo_step {
+                0 => 1.85,
+                1 => 1.95,
+                _ => 1.55,
+            },
+            Self::Pickaxe => 1.65,
+            Self::Axe => 1.55,
+            Self::Shovel => 1.75,
+            Self::BareHand => match combo_step {
+                0 => 1.95,
+                1 => 2.05,
+                _ => 1.70,
+            },
+            Self::Torch | Self::Food | Self::Generic => 2.15,
+        }
+    }
+}
+
+#[inline]
+fn shortest_angle_delta(from: f32, to: f32) -> f32 {
+    let diff = (to - from).rem_euclid(2.0 * PI);
+    if diff > PI { diff - 2.0 * PI } else { diff }
+}
+
+/// Nonlinear, weighty per-tool swing curve with 3 distinct phases:
+/// - `0.00..0.22`: clear anticipation wind-up
+/// - `0.22..0.48`: decisive cubic-out strike snap into contact
+/// - `0.48..1.00`: smooth damped follow-through recovery
+///
+/// Returns `(arm_euler_xyz, item_extra_euler_xyz, torso_twist_y, elbow_extra_x)`.
+/// `hand_sign`: `-1.0` for RightArm (x < 0), `+1.0` for LeftArm (x > 0).
+fn compute_action_pose(
+    t: f32,
+    combo_step: u8,
+    style: HeldItemStyle,
+    is_place: bool,
+    hand_sign: f32,
+) -> (Vec3, Vec3, f32, f32) {
+    if t <= 0.0001 {
+        return (Vec3::ZERO, Vec3::ZERO, 0.0, 0.0);
+    }
+    let t = t.clamp(0.0, 1.0);
+
+    // Weighty asymmetric impulse: deliberate wind-up (-0.34), crisp strike peak (1.0), smooth settle.
+    let wave = if t < 0.22 {
+        let u = t / 0.22;
+        -0.34 * (u * PI * 0.5).sin()
+    } else if t < 0.48 {
+        let u = (t - 0.22) / 0.26;
+        let ease = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
+        -0.34 + 1.34 * ease
+    } else {
+        let u = (t - 0.48) / 0.52;
+        let settle = 1.0 - u;
+        let bounce = (u * PI * 1.2).sin() * 0.05 * settle;
+        settle * settle - bounce
+    };
+    let strike_pulse = if t < 0.22 {
+        -(t / 0.22) * 0.45
+    } else if t < 0.50 {
+        let u = (t - 0.22) / 0.28;
+        -0.45 + 1.45 * (1.0 - (1.0 - u) * (1.0 - u))
+    } else {
+        let u = (t - 0.50) / 0.50;
+        (1.0 - u) * (1.0 - u)
+    };
+
+    if is_place {
+        let dip = (t * PI).sin();
+        return (
+            Vec3::new(-0.56 * dip, hand_sign * 0.12 * dip, -hand_sign * 0.08 * dip),
+            Vec3::new(-0.24 * dip, 0.0, 0.0),
+            -hand_sign * 0.06 * dip,
+            -0.25 * dip,
+        );
+    }
+
+    match style {
+        HeldItemStyle::Sword => match combo_step {
+            // Sweeping diagonal slash
+            0 => (
+                Vec3::new(-1.05 * wave, -hand_sign * 0.62 * wave, -hand_sign * 0.30 * wave),
+                Vec3::new(-0.42 * wave, hand_sign * 0.22 * wave, -hand_sign * 0.24 * wave),
+                -hand_sign * 0.22 * wave,
+                -0.26 * strike_pulse,
+            ),
+            // Backhand cross-sweep
+            1 => (
+                Vec3::new(-0.92 * wave, hand_sign * 0.72 * wave, hand_sign * 0.28 * wave),
+                Vec3::new(-0.34 * wave, -hand_sign * 0.26 * wave, hand_sign * 0.26 * wave),
+                hand_sign * 0.22 * wave,
+                -0.22 * strike_pulse,
+            ),
+            // Heavy overhead cleave
+            _ => (
+                Vec3::new(-1.68 * wave, -hand_sign * 0.10 * wave, -hand_sign * 0.12 * wave),
+                Vec3::new(-0.68 * wave, 0.0, 0.0),
+                -hand_sign * 0.16 * wave,
+                -0.52 * strike_pulse,
+            ),
+        },
+        HeldItemStyle::Pickaxe => {
+            // High overhead mining wind-up -> decisive vertical pick strike
+            let lift = if t < 0.30 {
+                let u = t / 0.30;
+                -1.25 * (u * PI * 0.5).sin()
+            } else if t < 0.55 {
+                let u = (t - 0.30) / 0.25;
+                let ease = u * u * (3.0 - 2.0 * u);
+                -1.25 + 1.85 * ease
+            } else {
+                let u = (t - 0.55) / 0.45;
+                0.60 * (1.0 - u) * (1.0 - u)
+            };
+            (
+                Vec3::new(lift, -hand_sign * 0.08 * strike_pulse, -hand_sign * 0.06 * strike_pulse),
+                Vec3::new(-0.48 * strike_pulse, 0.0, 0.0),
+                -hand_sign * 0.14 * strike_pulse,
+                (-0.72 * (-lift).clamp(0.0, 1.0) + 0.22 * lift.max(0.0)).clamp(-0.95, 0.20),
+            )
+        }
+        HeldItemStyle::Axe => {
+            // Wide horizontal lumberjack chop pulling from outside shoulder
+            (
+                Vec3::new(-0.88 * wave, -hand_sign * 0.85 * wave, -hand_sign * 0.48 * wave),
+                Vec3::new(-0.36 * wave, hand_sign * 0.30 * wave, -hand_sign * 0.22 * wave),
+                -hand_sign * 0.32 * wave,
+                -0.38 * strike_pulse,
+            )
+        }
+        HeldItemStyle::Shovel => {
+            // Low forward digging thrust & upward earth scoop!
+            let scoop = (t * PI).sin();
+            let push = if t < 0.45 {
+                let u = t / 0.45;
+                (u * PI * 0.5).sin()
+            } else {
+                let u = (t - 0.45) / 0.55;
+                1.0 - u * u
+            };
+            (
+                Vec3::new(-0.55 * scoop - 0.28 * push, hand_sign * 0.16 * push, -hand_sign * 0.08 * scoop),
+                Vec3::new(0.42 * push - 0.25 * (1.0 - push) * scoop, 0.0, 0.0),
+                -hand_sign * 0.12 * scoop,
+                -0.58 * scoop,
+            )
+        }
+        HeldItemStyle::Torch => (
+            Vec3::new(-0.45 * wave, -hand_sign * 0.10 * wave, 0.0),
+            Vec3::new(-0.18 * wave, 0.0, 0.0),
+            -hand_sign * 0.06 * wave,
+            -0.18 * strike_pulse,
+        ),
+        HeldItemStyle::BareHand => match combo_step {
+            // Weighty jab
+            0 => (
+                Vec3::new(-1.18 * wave, -hand_sign * 0.22 * wave, -hand_sign * 0.12 * wave),
+                Vec3::ZERO,
+                -hand_sign * 0.22 * wave,
+                -0.48 * (1.0 - t).max(0.0) * strike_pulse,
+            ),
+            // Hook cross
+            1 => (
+                Vec3::new(-1.05 * wave, hand_sign * 0.46 * wave, hand_sign * 0.22 * wave),
+                Vec3::ZERO,
+                hand_sign * 0.24 * wave,
+                -0.62 * strike_pulse,
+            ),
+            // Rising uppercut
+            _ => (
+                Vec3::new(-1.48 * wave, -hand_sign * 0.08 * wave, -hand_sign * 0.14 * wave),
+                Vec3::ZERO,
+                -hand_sign * 0.22 * wave,
+                -0.78 * strike_pulse,
+            ),
+        },
+        HeldItemStyle::Food | HeldItemStyle::Generic => (
+            Vec3::new(-0.92 * wave, -hand_sign * 0.22 * wave, -hand_sign * 0.08 * wave),
+            Vec3::new(-0.28 * wave, hand_sign * 0.10 * wave, 0.0),
+            -hand_sign * 0.10 * wave,
+            -0.30 * strike_pulse,
+        ),
+    }
+}
+
 #[allow(clippy::type_complexity)]
 pub fn update_player_model(
     time: Res<Time>,
@@ -25,6 +251,7 @@ pub fn update_player_model(
         local_config,
         free_cam,
         world_session,
+        consuming,
         mut diorama_stand_blend,
     ): (
         Option<Res<SelectedRace>>,
@@ -33,6 +260,7 @@ pub fn update_player_model(
         Option<Res<crate::core::LocalConfig>>,
         Option<Res<super::super::FreeCamState>>,
         Option<Res<crate::world::WorldSession>>,
+        Option<Res<crate::gameplay::consumables::ConsumingState>>,
         Local<f32>,
     ),
     menu_state: Option<Res<State<MenuState>>>,
@@ -114,28 +342,61 @@ pub fn update_player_model(
         Some(MenuState::MainMenu | MenuState::RaceSelection | MenuState::Loading)
     );
 
-    let delta_seconds = if is_paused { 0.0 } else { time.delta_secs() };
+    let delta_seconds = if is_paused { 0.0 } else { time.delta_secs().min(0.05) };
 
-    // Advance hand swing, placement recoil, and equip raise animations
+    // Advance hand swing, combo decay, placement recoil, and equip raise animations
+    if hand_anim.combo_reset_timer > 0.0 {
+        hand_anim.combo_reset_timer = (hand_anim.combo_reset_timer - delta_seconds).max(0.0);
+        if hand_anim.combo_reset_timer == 0.0 && !hand_anim.is_swinging {
+            hand_anim.combo_step = 0;
+        }
+    }
+    let right_style_pre = HeldItemStyle::from_voxel(hand_anim.displayed_voxel);
+    let left_style_pre = HeldItemStyle::from_voxel(hand_anim.displayed_left_voxel);
+    let left_handed_pre = local_config.as_ref().is_some_and(|s| s.left_handed);
+    let dom_style_pre = if left_handed_pre {
+        left_style_pre
+    } else {
+        right_style_pre
+    };
+    let effective_swing_speed = dom_style_pre.swing_speed(hand_anim.combo_step, hand_anim.is_place_swing);
     if hand_anim.is_swinging {
-        hand_anim.swing_timer += delta_seconds * 4.2;
+        hand_anim.swing_timer += delta_seconds * effective_swing_speed;
         if hand_anim.swing_timer >= 1.0 {
             hand_anim.swing_timer = 0.0;
             hand_anim.is_swinging = false;
+            hand_anim.is_place_swing = false;
         }
     }
     if hand_anim.place_recoil > 0.0 {
         hand_anim.place_recoil = (hand_anim.place_recoil - delta_seconds * 5.5).max(0.0);
     }
     if hand_anim.equip_progress < 1.0 {
-        hand_anim.equip_progress = (hand_anim.equip_progress + delta_seconds * 6.0).min(1.0);
+        hand_anim.equip_progress = (hand_anim.equip_progress + delta_seconds * 5.5).min(1.0);
     }
 
-    let swing_phase = if hand_anim.is_swinging {
-        (hand_anim.swing_timer * PI).sin()
+    let swing_t = if hand_anim.is_swinging {
+        hand_anim.swing_timer
     } else {
         0.0
     };
+    let swing_phase = if hand_anim.is_swinging {
+        (swing_t * PI).sin()
+    } else {
+        0.0
+    };
+
+    // Elastic overshoot curve for equip raise (feels snappy like Actions & Stuff / Punch)
+    let eq_t = hand_anim.equip_progress.clamp(0.0, 1.0);
+    let equip_ease = if eq_t < 1.0 {
+        let c1 = 1.70158;
+        let c3 = c1 + 1.0;
+        let m = eq_t - 1.0;
+        1.0 + c3 * m * m * m + c1 * m * m
+    } else {
+        1.0
+    };
+    let equip_dip_amt = (1.0 - equip_ease).clamp(-0.18, 1.0);
 
     // 1. First-Person vs Third-Person Visibility:
     let is_third_person = camera_controller.is_third_person();
@@ -233,6 +494,10 @@ pub fn update_player_model(
                     transform.rotation = Quat::from_rotation_x(arm_pitch - breathe)
                         * Quat::from_rotation_z(-arm_splay);
                 }
+                PlayerLimb::LeftForearm | PlayerLimb::RightForearm => {
+                    transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                    transform.rotation = Quat::from_rotation_x(-0.35 * (1.0 - s) - 0.14 * s);
+                }
                 PlayerLimb::LeftLeg => {
                     transform.scale = props.leg_scale;
                     transform.translation = Vec3::new(hip_x, hip_y, 0.0);
@@ -244,6 +509,10 @@ pub fn update_player_model(
                     transform.translation = Vec3::new(-hip_x, hip_y, 0.0);
                     transform.rotation =
                         Quat::from_rotation_x(leg_pitch) * Quat::from_rotation_y(-leg_splay);
+                }
+                PlayerLimb::LeftShin | PlayerLimb::RightShin => {
+                    transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                    transform.rotation = Quat::from_rotation_x(1.25 * (1.0 - s));
                 }
             }
         }
@@ -289,13 +558,30 @@ pub fn update_player_model(
                         transform.rotation = Quat::from_rotation_x(hold_offset - breathe);
                     }
                 }
-                PlayerLimb::LeftLeg | PlayerLimb::RightLeg => {}
+                PlayerLimb::LeftForearm
+                | PlayerLimb::RightForearm
+                | PlayerLimb::LeftLeg
+                | PlayerLimb::LeftShin
+                | PlayerLimb::RightLeg
+                | PlayerLimb::RightShin => {}
             }
         }
         return;
     }
 
-    // Update right-arm held item (visible in both 1st and 3rd person)
+    let right_style = HeldItemStyle::from_voxel(hand_anim.displayed_voxel);
+    let left_style = HeldItemStyle::from_voxel(hand_anim.displayed_left_voxel);
+    let dominant_style = if left_handed { left_style } else { right_style };
+    let dominant_hand_sign = if left_handed { 1.0 } else { -1.0 };
+    let (dom_action_euler, dom_item_euler, torso_action_twist, dom_elbow_extra) = compute_action_pose(
+        swing_t,
+        hand_anim.combo_step,
+        dominant_style,
+        hand_anim.is_place_swing,
+        dominant_hand_sign,
+    );
+
+    // Update right-arm held item (visible in both 1st and 3rd person) with style-specific grips
     for (mut tp_tf, mut tp_vis) in &mut tp_item_query {
         let target = if !hide_held_items && !in_pregame_menu && has_right_item {
             Visibility::Inherited
@@ -306,21 +592,44 @@ pub fn update_player_model(
             *tp_vis = target;
         }
         if !hide_held_items && !in_pregame_menu && has_right_item {
+            let extra_rot = if !left_handed {
+                Quat::from_euler(
+                    EulerRot::XYZ,
+                    dom_item_euler.x,
+                    dom_item_euler.y,
+                    dom_item_euler.z,
+                )
+            } else {
+                Quat::IDENTITY
+            };
             let is_extruded_item = hand_anim
                 .displayed_voxel
                 .is_some_and(|v| crate::gameplay::voxel_item_texture_path(v).is_some());
             if is_extruded_item {
-                let is_torch = hand_anim.displayed_voxel.is_some_and(Voxel::is_torch);
-                tp_tf.translation = Vec3::new(0.0, -10.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE);
-                tp_tf.rotation = if is_torch {
-                    Quat::from_euler(EulerRot::YXZ, 1.57, 0.0, 0.22)
-                } else {
-                    Quat::from_euler(EulerRot::YXZ, -1.57, 0.0, -0.22)
+                let (base_pos, base_rot) = match right_style {
+                    HeldItemStyle::Torch => (
+                        Vec3::new(0.0, -4.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, 1.57, 0.0, 0.22),
+                    ),
+                    HeldItemStyle::Sword => (
+                        Vec3::new(0.0, -4.6 * PIXEL_SCALE, 5.5 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.57, -0.18, -0.28),
+                    ),
+                    HeldItemStyle::Food => (
+                        Vec3::new(0.0, -3.8 * PIXEL_SCALE, 4.4 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.25, 0.15, -0.10),
+                    ),
+                    _ => (
+                        Vec3::new(0.0, -4.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.57, 0.0, -0.22),
+                    ),
                 };
+                tp_tf.translation = base_pos;
+                tp_tf.rotation = base_rot * extra_rot;
                 tp_tf.scale = Vec3::splat(1.0);
             } else {
-                tp_tf.translation = Vec3::new(0.0, -10.2 * PIXEL_SCALE, 2.6 * PIXEL_SCALE);
-                tp_tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.25, 0.55, 0.0);
+                tp_tf.translation = Vec3::new(0.0, -4.2 * PIXEL_SCALE, 2.6 * PIXEL_SCALE);
+                tp_tf.rotation = Quat::from_euler(EulerRot::YXZ, 0.25, 0.55, 0.0) * extra_rot;
                 tp_tf.scale = Vec3::splat(0.82);
             }
         }
@@ -337,162 +646,398 @@ pub fn update_player_model(
             *lt_vis = target;
         }
         if !hide_held_items && !in_pregame_menu && has_left_item {
+            let extra_rot = if left_handed {
+                Quat::from_euler(
+                    EulerRot::XYZ,
+                    dom_item_euler.x,
+                    dom_item_euler.y,
+                    dom_item_euler.z,
+                )
+            } else {
+                Quat::IDENTITY
+            };
             let is_extruded_item = hand_anim
                 .displayed_left_voxel
                 .is_some_and(|v| crate::gameplay::voxel_item_texture_path(v).is_some());
             if is_extruded_item {
-                let is_torch = hand_anim.displayed_left_voxel.is_some_and(Voxel::is_torch);
-                lt_tf.translation = Vec3::new(0.0, -10.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE);
-                lt_tf.rotation = if is_torch {
-                    Quat::from_euler(EulerRot::YXZ, 1.57, 0.0, 0.22)
-                } else {
-                    Quat::from_euler(EulerRot::YXZ, -1.57, 0.0, -0.22)
+                let (base_pos, base_rot) = match left_style {
+                    HeldItemStyle::Torch => (
+                        Vec3::new(0.0, -4.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, 1.57, 0.0, 0.22),
+                    ),
+                    HeldItemStyle::Sword => (
+                        Vec3::new(0.0, -4.6 * PIXEL_SCALE, 5.5 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.57, 0.18, 0.28),
+                    ),
+                    HeldItemStyle::Food => (
+                        Vec3::new(0.0, -3.8 * PIXEL_SCALE, 4.4 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.25, -0.15, 0.10),
+                    ),
+                    _ => (
+                        Vec3::new(0.0, -4.4 * PIXEL_SCALE, 5.2 * PIXEL_SCALE),
+                        Quat::from_euler(EulerRot::YXZ, -1.57, 0.0, -0.22),
+                    ),
                 };
+                lt_tf.translation = base_pos;
+                lt_tf.rotation = base_rot * extra_rot;
                 lt_tf.scale = Vec3::splat(1.0);
             } else {
-                lt_tf.translation = Vec3::new(0.0, -10.2 * PIXEL_SCALE, 2.6 * PIXEL_SCALE);
-                lt_tf.rotation = Quat::from_euler(EulerRot::YXZ, -0.25, 0.55, 0.0);
+                lt_tf.translation = Vec3::new(0.0, -4.2 * PIXEL_SCALE, 2.6 * PIXEL_SCALE);
+                lt_tf.rotation = Quat::from_euler(EulerRot::YXZ, -0.25, 0.55, 0.0) * extra_rot;
                 lt_tf.scale = Vec3::splat(0.82);
             }
         }
     }
 
-    // 2. Body Yaw Alignment:
+    // 2. Body Yaw Alignment & Inertial Camera Sway:
     let (_, camera_pitch, _) = camera_transform.rotation.to_euler(EulerRot::YXZ);
     let camera_yaw = camera_controller.yaw;
 
-    let h_vel = Vec2::new(motion.velocity.x, motion.velocity.z);
+    if anim_state.has_prev_cam && delta_seconds > 0.0001 {
+        let dyaw = shortest_angle_delta(anim_state.prev_cam_yaw, camera_yaw);
+        let dpitch = (camera_pitch - anim_state.prev_cam_pitch).clamp(-0.5, 0.5);
+        anim_state.sway_yaw = (anim_state.sway_yaw + dyaw * 0.55).clamp(-0.18, 0.18);
+        anim_state.sway_pitch = (anim_state.sway_pitch + dpitch * 0.45).clamp(-0.14, 0.14);
+    }
+    let sway_decay = (-11.0 * delta_seconds).exp();
+    anim_state.sway_yaw *= sway_decay;
+    anim_state.sway_pitch *= sway_decay;
+    anim_state.prev_cam_yaw = camera_yaw;
+    anim_state.prev_cam_pitch = camera_pitch;
+    anim_state.has_prev_cam = true;
+
+    // Compute true world displacement velocity so Creative flight (which zeroes `motion.velocity`)
+    // turns smoothly into EVERY direction (forward, back, left, right, diagonal)!
+    let disp_vel = if anim_state.has_prev_world_pos && delta_seconds > 0.0001 {
+        (player_transform.translation - anim_state.prev_world_pos) / delta_seconds
+    } else {
+        Vec3::ZERO
+    };
+    anim_state.prev_world_pos = player_transform.translation;
+    anim_state.has_prev_world_pos = true;
+    let eff_vel = if motion.flying {
+        disp_vel
+    } else {
+        motion.velocity
+    };
+
+    let h_vel = Vec2::new(eff_vel.x, eff_vel.z);
     let h_speed = h_vel.length();
 
     let free_orbit_enabled = local_config
         .as_ref()
         .is_some_and(|s| s.third_person_free_orbit);
 
+    let prev_body_yaw = anim_state.body_yaw;
     if !is_third_person {
-        // In first person, body faces directly along camera yaw so looking down shows body centered
         anim_state.body_yaw = camera_yaw;
+    } else if motion.flying {
+        // In Creative flight, always face actual flight direction (or track camera when hovering)!
+        if h_speed > 0.20 {
+            let target_yaw = (-eff_vel.x).atan2(-eff_vel.z);
+            let shortest = shortest_angle_delta(anim_state.body_yaw, target_yaw);
+            anim_state.body_yaw += shortest * (1.0 - (-10.0 * delta_seconds).exp());
+        } else if !free_orbit_enabled {
+            let shortest = shortest_angle_delta(anim_state.body_yaw, camera_yaw);
+            anim_state.body_yaw += shortest * (1.0 - (-8.5 * delta_seconds).exp());
+        }
     } else if h_speed > 0.15 {
-        // In third person, body turns smoothly toward movement heading
-        let target_yaw = (-motion.velocity.x).atan2(-motion.velocity.z);
-        let diff = (target_yaw - anim_state.body_yaw).rem_euclid(2.0 * PI);
-        let shortest = if diff > PI { diff - 2.0 * PI } else { diff };
+        let target_yaw = (-eff_vel.x).atan2(-eff_vel.z);
+        let shortest = shortest_angle_delta(anim_state.body_yaw, target_yaw);
         anim_state.body_yaw += shortest * (1.0 - (-10.0 * delta_seconds).exp());
     } else if !free_orbit_enabled {
-        // When stationary (without Free 360° Orbit), keep body aligned within 65 degrees of camera yaw
-        let diff = (camera_yaw - anim_state.body_yaw).rem_euclid(2.0 * PI);
-        let shortest = if diff > PI { diff - 2.0 * PI } else { diff };
-        if shortest.abs() > 1.15 {
-            let adjust = shortest - 1.15 * shortest.signum();
+        let shortest = shortest_angle_delta(anim_state.body_yaw, camera_yaw);
+        if shortest.abs() > 1.05 {
+            let adjust = shortest - 1.05 * shortest.signum();
             anim_state.body_yaw += adjust * (1.0 - (-8.0 * delta_seconds).exp());
         }
     }
-
-    // Position root at player feet, apply race silhouette scale, and align with world heading
-    root_transform.translation = player_transform.translation;
-    root_transform.rotation = Quat::from_rotation_y(anim_state.body_yaw + PI);
-    root_transform.scale = props.root_scale;
-
-    let water_submersion = env_status.submersion;
-    let in_deep_water = water_submersion > 0.45;
-    let is_swimming = in_deep_water
-        && (!motion.grounded || h_speed > 1.2 || motion.velocity.y.abs() > 0.3 || motion.flying);
-
-    // 3. Stance Offsets & Base Postures:
-    let leg_height = 12.0 * PIXEL_SCALE * props.leg_scale.y;
-    let (torso_trans, torso_base_rot, leg_y, leg_z, base_head_pitch_offset) = if is_swimming {
-        let swim_y = (motion.current_eye_height - 3.0 * PIXEL_SCALE) / props.root_scale.y;
-        (
-            Vec3::new(0.0, swim_y, -12.0 * PIXEL_SCALE),
-            Quat::from_rotation_x(1.50),
-            swim_y,
-            -12.0 * PIXEL_SCALE,
-            -1.35,
-        )
-    } else {
-        match motion.stance {
-            PlayerStance::Standing => (
-                Vec3::new(0.0, leg_height, 0.0),
-                Quat::IDENTITY,
-                leg_height,
-                0.0,
-                0.0,
-            ),
-            PlayerStance::Crouching => (
-                Vec3::new(
-                    0.0,
-                    7.0 * PIXEL_SCALE * props.leg_scale.y,
-                    -2.0 * PIXEL_SCALE,
-                ),
-                Quat::from_rotation_x(0.22),
-                7.0 * PIXEL_SCALE * props.leg_scale.y,
-                -2.0 * PIXEL_SCALE,
-                -0.22,
-            ),
-            PlayerStance::Crawling => {
-                root_transform.translation += Vec3::Y * 0.05;
-                (
-                    Vec3::new(0.0, 3.5 * PIXEL_SCALE, -12.0 * PIXEL_SCALE),
-                    Quat::from_rotation_x(1.52),
-                    3.5 * PIXEL_SCALE,
-                    -12.0 * PIXEL_SCALE,
-                    -1.35,
-                )
-            }
-        }
-    };
-
-    // 4. Locomotion / Procedural Cycles:
-    let breathe = (time.elapsed_secs() * 2.0).sin() * 0.02;
-
-    if is_swimming {
-        anim_state.swim_cycle += delta_seconds * 4.0;
-    } else if motion.stance == PlayerStance::Crawling && h_speed > 0.05 {
-        anim_state.walk_cycle += h_speed * delta_seconds * 2.2;
-    } else if h_speed > 0.05 {
-        anim_state.walk_cycle += h_speed * delta_seconds * 1.7;
+    if delta_seconds > 0.0001 {
+        let yaw_step = shortest_angle_delta(prev_body_yaw, anim_state.body_yaw);
+        let target_yaw_vel = (yaw_step / delta_seconds).clamp(-6.0, 6.0);
+        anim_state.body_yaw_vel +=
+            (target_yaw_vel - anim_state.body_yaw_vel) * (1.0 - (-10.0 * delta_seconds).exp());
     }
 
-    let leg_angle = (anim_state.walk_cycle * 2.0).sin() * 0.65;
-    let arm_angle = -(anim_state.walk_cycle * 2.0).sin() * 0.65;
-    let swim_stroke = (anim_state.swim_cycle).sin() * 0.7;
-    let swim_kick = (anim_state.swim_cycle * 2.0).sin() * 0.45;
-    let crawl_swing = (anim_state.walk_cycle * 1.8).sin() * 0.55;
+    // Smooth locomotion state blends (Fresh Animations / Actions & Stuff feel)
+    let water_submersion = env_status.submersion;
+    let in_deep_water = water_submersion > 0.45;
+    // Never blend swim posture with Creative flight underwater!
+    let is_swimming = in_deep_water
+        && !motion.flying
+        && (!motion.grounded || h_speed > 1.2 || motion.velocity.y.abs() > 0.3);
+    let is_crawling = motion.stance == PlayerStance::Crawling;
+    let is_crouching = motion.stance == PlayerStance::Crouching;
 
-    let crouch_bend = if motion.stance == PlayerStance::Crouching {
-        -0.45
+    let blend_fast = 1.0 - (-12.0 * delta_seconds).exp();
+    let blend_med = 1.0 - (-8.5 * delta_seconds).exp();
+    let move_target = if !is_swimming && !is_crawling && !motion.flying && h_speed > 0.08 {
+        (h_speed / 4.2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let sprint_target = if move_target > 0.2 && !is_crouching && h_speed > 5.4 {
+        ((h_speed - 5.4) / 2.2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let air_target = if !motion.grounded && !is_swimming && !motion.flying {
+        1.0
+    } else {
+        0.0
+    };
+    let crouch_target = if is_crouching && !is_swimming {
+        1.0
+    } else {
+        0.0
+    };
+    anim_state.move_blend += (move_target - anim_state.move_blend) * blend_fast;
+    anim_state.sprint_blend += (sprint_target - anim_state.sprint_blend) * blend_med;
+    anim_state.air_blend += (air_target - anim_state.air_blend) * blend_fast;
+    anim_state.crouch_blend += (crouch_target - anim_state.crouch_blend) * blend_fast;
+
+    // Lateral strafe tilt relative to body heading + banking on rapid turns
+    let body_right = Vec2::new(anim_state.body_yaw.cos(), -anim_state.body_yaw.sin());
+    let lateral_speed = if !is_third_person {
+        h_vel.dot(body_right)
+    } else {
+        0.0
+    };
+    let tilt_target = ((lateral_speed / 6.0) * 0.65 + anim_state.body_yaw_vel * 0.14).clamp(-1.0, 1.0);
+    anim_state.strafe_tilt += (tilt_target - anim_state.strafe_tilt) * blend_med;
+
+    // Critically-damped landing impact spring (squash & dip proportional to fall speed)
+    if !motion.grounded && !is_swimming && !motion.flying {
+        if motion.velocity.y < 0.0 {
+            anim_state.peak_fall_speed = anim_state.peak_fall_speed.max(-motion.velocity.y);
+        }
+    } else if !anim_state.was_grounded && motion.grounded && !is_swimming && !motion.flying {
+        let strength = ((anim_state.peak_fall_speed - 2.2) / 11.0).clamp(0.22, 1.0);
+        anim_state.land_vel += strength * 9.5;
+        anim_state.peak_fall_speed = 0.0;
+    } else {
+        anim_state.peak_fall_speed = 0.0;
+    }
+    anim_state.was_grounded = motion.grounded;
+
+    if delta_seconds > 0.0001 {
+        let stiffness = 190.0;
+        let damping = 19.0;
+        let accel = -stiffness * anim_state.land_impact - damping * anim_state.land_vel;
+        anim_state.land_vel += accel * delta_seconds;
+        anim_state.land_impact = (anim_state.land_impact + anim_state.land_vel * delta_seconds)
+            .clamp(-0.25, 1.25);
+        if anim_state.land_impact.abs() < 0.001 && anim_state.land_vel.abs() < 0.001 {
+            anim_state.land_impact = 0.0;
+            anim_state.land_vel = 0.0;
+        }
+    }
+
+    // Idle curiosity timer (subtle weight-shift and micro-glance when standing still)
+    if h_speed < 0.08 && motion.grounded && !is_swimming && !motion.flying {
+        anim_state.idle_time += delta_seconds;
+    } else {
+        anim_state.idle_time = 0.0;
+    }
+
+    // Position root at player feet; in 1st person, pull body slightly behind eye line so looking down
+    // shows your natural chest front, arms, and legs instead of the flat hollow neck/shoulder top!
+    root_transform.translation = player_transform.translation;
+    if !is_third_person && !is_swimming && !is_crawling {
+        let horiz_fwd = Vec3::new(-camera_yaw.sin(), 0.0, -camera_yaw.cos());
+        let down_t = (-camera_pitch / 1.35).clamp(0.0, 1.0);
+        root_transform.translation -= horiz_fwd * (0.20 + down_t * 0.14);
+    }
+    root_transform.rotation = Quat::from_rotation_y(anim_state.body_yaw + PI);
+    let jump_stretch = if !motion.grounded && !is_swimming && !motion.flying && motion.velocity.y > 1.5
+    {
+        ((motion.velocity.y - 1.5) / 8.0).clamp(0.0, 0.04)
+    } else {
+        0.0
+    };
+    let squash_y = (1.0 - anim_state.land_impact * 0.12 + jump_stretch).clamp(0.84, 1.06);
+    let squash_xz = (1.0 + anim_state.land_impact * 0.06 - jump_stretch * 0.45).clamp(0.96, 1.09);
+    root_transform.scale = Vec3::new(
+        props.root_scale.x * squash_xz,
+        props.root_scale.y * squash_y,
+        props.root_scale.z * squash_xz,
+    );
+
+    // 3. Stance Offsets & Base Postures (smoothly blended standing <-> crouching):
+    let leg_height = 12.0 * PIXEL_SCALE * props.leg_scale.y;
+    let crouch_b = anim_state.crouch_blend;
+    let move_b = anim_state.move_blend;
+    let sprint_b = anim_state.sprint_blend;
+    let air_b = anim_state.air_blend;
+
+    let (mut torso_trans, torso_base_rot, mut leg_y, leg_z, base_head_pitch_offset) =
+        if is_swimming {
+            let swim_y = (motion.current_eye_height - 3.0 * PIXEL_SCALE) / props.root_scale.y;
+            (
+                Vec3::new(0.0, swim_y, -12.0 * PIXEL_SCALE),
+                Quat::from_rotation_x(1.50),
+                swim_y,
+                -12.0 * PIXEL_SCALE,
+                -1.35,
+            )
+        } else if is_crawling {
+            root_transform.translation += Vec3::Y * 0.05;
+            (
+                Vec3::new(0.0, 3.5 * PIXEL_SCALE, -12.0 * PIXEL_SCALE),
+                Quat::from_rotation_x(1.52),
+                3.5 * PIXEL_SCALE,
+                -12.0 * PIXEL_SCALE,
+                -1.35,
+            )
+        } else {
+            let hy = leg_height * (1.0 - crouch_b)
+                + (7.0 * PIXEL_SCALE * props.leg_scale.y) * crouch_b;
+            let hz = -2.0 * PIXEL_SCALE * crouch_b;
+            (
+                Vec3::new(0.0, hy, hz),
+                Quat::from_rotation_x(0.24 * crouch_b),
+                hy,
+                hz,
+                -0.22 * crouch_b,
+            )
+        };
+
+    // 4. Locomotion / Procedural Cycles (Fresh Animations double-bounce + counter-rotation):
+    let t_now = time.elapsed_secs();
+    let breathe = (t_now * 2.1).sin() * 0.024;
+    let breathe_head = ((t_now - 0.35) * 2.1).sin() * 0.018;
+    let idle_shift_fade = ((anim_state.idle_time - 0.8) / 1.4).clamp(0.0, 1.0);
+    let weight_shift = (t_now * 0.72).sin() * 0.045 * idle_shift_fade;
+    let idle_glance_fade = ((anim_state.idle_time - 2.4) / 1.2).clamp(0.0, 1.0);
+    let idle_glance = (t_now * 0.43).sin().powi(3) * 0.24 * idle_glance_fade * if is_third_person { 1.0 } else { 0.0 };
+
+    if is_swimming {
+        anim_state.swim_cycle += delta_seconds * (3.2 + (h_speed * 0.30).min(2.0));
+    } else if is_crawling && h_speed > 0.05 {
+        anim_state.walk_cycle += h_speed * delta_seconds * 2.2;
+    } else if h_speed > 0.05 && motion.grounded {
+        // Biomechanically matched stride cadence (eliminates frantic short "running in place" steps!)
+        let stride_rate = 1.90 * (1.0 - sprint_b) + 1.42 * sprint_b;
+        anim_state.walk_cycle += h_speed * delta_seconds * stride_rate;
+    }
+
+    let stride_phase = anim_state.walk_cycle;
+    let stride_amp = (0.76 + sprint_b * 0.34) * (1.0 - crouch_b * 0.30);
+    let leg_angle = stride_phase.sin() * stride_amp * move_b;
+    // Phase-lagged arm swing (-0.22 rad) for relaxed, athletic follow-through
+    let arm_swing_phase = (stride_phase - 0.22).sin();
+    let arm_amp = (0.68 + sprint_b * 0.36) * (1.0 - crouch_b * 0.32);
+    let arm_angle = -arm_swing_phase * arm_amp * move_b;
+
+    // Smooth double-frequency stride bounce (no sharp abs() cusp) + landing dip
+    let stride_bounce = if !is_swimming && !is_crawling && !motion.flying {
+        ((0.5 - 0.5 * (stride_phase * 2.0).cos()) * (0.015 + 0.030 * sprint_b) * move_b)
+            - anim_state.land_impact * 0.11
+            - weight_shift.abs() * 0.06
+    } else {
+        0.0
+    };
+    torso_trans.y += stride_bounce;
+    leg_y += stride_bounce * 0.65;
+
+    // Athletic subtle counter-rotation & minimal lateral roll (kills the hula-hoop wobble!)
+    let walk_torso_lean = (0.04 + 0.16 * sprint_b) * move_b + anim_state.land_impact * 0.14;
+    let walk_torso_twist = stride_phase.sin() * (0.045 + 0.045 * sprint_b) * move_b;
+    let walk_torso_roll = stride_phase.cos() * 0.012 * move_b;
+
+    let swim_stroke = (anim_state.swim_cycle).sin() * 0.78;
+    let swim_kick = (anim_state.swim_cycle * 2.0).sin() * 0.50;
+    let swim_roll = (anim_state.swim_cycle).sin() * 0.18;
+    let crawl_swing = (anim_state.walk_cycle * 1.4).sin() * 0.58;
+    let crouch_bend = -0.45 * crouch_b;
+
+    // First-person Punch-style figure-8 stride bob & landing dip baked onto dominant arm
+    let fp_bob_x = if !is_third_person {
+        stride_phase.cos() * 0.026 * (1.0 + sprint_b * 0.35) * move_b
+    } else {
+        0.0
+    };
+    let fp_bob_y = if !is_third_person {
+        (0.5 - 0.5 * (stride_phase * 2.0).cos()) * 0.032 * (1.0 + sprint_b * 0.45) * move_b
+            + anim_state.land_impact * 0.085
     } else {
         0.0
     };
 
-    // Flight animation variables
-    let is_flying_fast = motion.flying && h_speed > 5.0;
-    let is_flying_up = motion.flying && motion.velocity.y > 1.0;
-    let is_flying_down = motion.flying && motion.velocity.y < -1.0;
-    let hover = (time.elapsed_secs() * 3.0).sin() * 0.08;
+    // Flight hover oscillation (character stays upright with normal arms)
+    let hover = (t_now * 2.8).sin() * 0.08;
 
     let shoulder_x = 6.0 * PIXEL_SCALE * props.shoulder_spread;
     let hip_x = 2.0 * PIXEL_SCALE * props.hip_spread;
+    let fall_t = ((-motion.velocity.y) / 10.0).clamp(0.0, 1.0);
+    let air_flutter = (t_now * 9.0).sin() * 0.08 * fall_t;
 
-    // 5. Update Each Limb Entity:
+    // Head tracks camera smoothly in 3P (up to ±0.95 rad relative to body yaw)
+    let head_yaw_rel = if is_third_person {
+        shortest_angle_delta(anim_state.body_yaw, camera_yaw).clamp(-0.95, 0.95)
+    } else {
+        0.0
+    };
+
+    // Eating & drinking pose state (raises consuming arm right up to the mouth!)
+    let (consume_left, consume_right, consume_env, consume_is_drink, consume_progress) =
+        if let Some(ref c) = consuming
+            && let Some(cv) = c.active_voxel
+        {
+            let p = c.progress.clamp(0.0, 1.0);
+            let env = (p / 0.18).min(1.0) * ((1.0 - p) / 0.15).clamp(0.0, 1.0);
+            let is_drink = crate::gameplay::consumables::consumable_spec(cv).is_some_and(|s| {
+                s.category == crate::gameplay::consumables::ConsumableCategory::Drink
+            });
+            let use_left = c.using_offhand ^ left_handed;
+            (use_left, !use_left, env, is_drink, p)
+        } else {
+            (false, false, 0.0, false, 0.0)
+        };
+    let eat_chew = if !consume_is_drink {
+        (t_now * 20.0).sin() * 0.14 * consume_env
+    } else {
+        0.0
+    };
+    let drink_sip = if consume_is_drink {
+        -0.32 * consume_progress * consume_env
+    } else {
+        0.0
+    };
+    let head_consume_pitch = if consume_is_drink {
+        -0.28 * consume_env
+    } else {
+        (t_now * 20.0).sin() * 0.05 * consume_env
+    };
+
+    // 5. Update Each Limb Entity (with 2-segment Elbows & Knees):
+    let mut active_torso_rot = Quat::IDENTITY;
     for (limb, mut transform, mut vis) in &mut limbs_query {
         match limb {
             PlayerLimb::Torso => {
                 transform.translation = torso_trans;
                 transform.scale = props.torso_scale;
                 if motion.flying {
-                    if is_flying_fast {
-                        let pitch_tilt = (h_speed / 18.0).clamp(0.2, 0.8) * 1.4;
-                        transform.rotation = Quat::from_rotation_x(pitch_tilt);
-                    } else if is_flying_up {
-                        transform.rotation = Quat::from_rotation_x(-0.25);
-                    } else if is_flying_down {
-                        transform.rotation = Quat::from_rotation_x(0.35);
-                    } else {
-                        transform.rotation = Quat::from_rotation_x(hover * 0.5);
-                    }
+                    let bank = Quat::from_rotation_z(anim_state.strafe_tilt * 0.12);
+                    let gentle_lean = 0.03 * (h_speed / 12.0).min(1.0);
+                    transform.rotation =
+                        Quat::from_rotation_x(hover * 0.4 + breathe * 0.5 + gentle_lean) * bank;
+                } else if is_swimming {
+                    transform.rotation = torso_base_rot * Quat::from_rotation_z(swim_roll);
+                } else if is_crawling {
+                    transform.rotation =
+                        torso_base_rot * Quat::from_rotation_z(crawl_swing * 0.14);
                 } else {
-                    transform.rotation = torso_base_rot * Quat::from_rotation_x(breathe * 0.5);
+                    let rot = torso_base_rot
+                        * Quat::from_euler(
+                            EulerRot::YXZ,
+                            walk_torso_twist + torso_action_twist,
+                            walk_torso_lean + breathe * 0.55,
+                            walk_torso_roll + anim_state.strafe_tilt * 0.12 + weight_shift * 0.5,
+                        );
+                    transform.rotation = rot;
                 }
+                active_torso_rot = transform.rotation;
             }
             PlayerLimb::Head => {
                 if let Some(ref mut vis) = vis {
@@ -505,80 +1050,151 @@ pub fn update_player_model(
                         **vis = target_vis;
                     }
                 }
-                // Counter-scale torso so head retains its intended racial proportions
                 transform.scale = props.head_scale / props.torso_scale;
                 transform.translation = Vec3::new(0.0, 12.0 * PIXEL_SCALE, 0.0);
-                if motion.flying && is_flying_fast {
-                    transform.rotation =
-                        Quat::from_rotation_x(-0.8 + camera_pitch.clamp(-0.4, 0.4));
-                } else {
-                    let look_pitch = (-camera_pitch + base_head_pitch_offset).clamp(-1.45, 1.45);
-                    transform.rotation = Quat::from_rotation_x(look_pitch);
-                }
+                let look_pitch = (-camera_pitch
+                    + base_head_pitch_offset
+                    + breathe_head
+                    + head_consume_pitch)
+                    .clamp(-1.45, 1.45);
+                let stabilize_y = -walk_torso_twist * 0.72 - torso_action_twist * 0.65;
+                let stabilize_x = -walk_torso_lean * 0.45;
+                let stabilize_z = -walk_torso_roll * 0.60 - weight_shift * 0.45;
+                transform.rotation = Quat::from_euler(
+                    EulerRot::YXZ,
+                    head_yaw_rel + stabilize_y + idle_glance,
+                    look_pitch + stabilize_x,
+                    stabilize_z,
+                );
             }
             PlayerLimb::LeftArm => {
                 transform.scale = props.arm_scale / props.torso_scale;
+                let base_tx = shoulder_x / props.torso_scale.x;
+                let sway_x = if left_handed { fp_bob_x } else { 0.0 };
+                let sway_y = if left_handed { -fp_bob_y } else { 0.0 };
                 transform.translation =
-                    Vec3::new(shoulder_x / props.torso_scale.x, 12.0 * PIXEL_SCALE, 0.0);
-                let equip_dip = if left_handed {
-                    (1.0 - hand_anim.equip_progress) * 0.25
-                } else {
-                    0.0
-                };
-                let hold_offset = if has_left_item {
-                    -0.38 + equip_dip
-                } else {
-                    0.0
-                };
-                let action_swing = if left_handed {
-                    -swing_phase * 1.25 - hand_anim.place_recoil * 0.45
-                } else {
-                    0.0
-                };
+                    Vec3::new(base_tx + sway_x, 12.0 * PIXEL_SCALE + sway_y, 0.0);
 
-                if is_swimming {
-                    transform.rotation = Quat::from_rotation_x(swim_stroke - 0.3 + action_swing)
-                        * Quat::from_rotation_z(0.35 + swim_stroke.abs() * 0.3);
-                } else if motion.stance == PlayerStance::Crawling {
-                    if h_speed > 0.05 {
-                        transform.rotation =
-                            Quat::from_rotation_x(1.52 + crawl_swing + action_swing)
-                                * Quat::from_rotation_z(0.2);
-                    } else {
-                        transform.rotation =
-                            Quat::from_rotation_x(1.4 + action_swing) * Quat::from_rotation_z(0.2);
+                let is_dom = left_handed;
+                let equip_dip = if is_dom { equip_dip_amt * 0.36 } else { 0.0 };
+                let hold_offset = if has_left_item {
+                    match left_style {
+                        HeldItemStyle::Torch => -1.05 + equip_dip,
+                        HeldItemStyle::Sword => -0.46 + equip_dip,
+                        _ => -0.38 + equip_dip,
                     }
-                } else if motion.flying {
-                    if is_flying_fast {
-                        transform.rotation = Quat::from_rotation_x(-2.6 + action_swing)
-                            * Quat::from_rotation_z(0.15);
-                    } else if is_flying_up {
-                        transform.rotation = Quat::from_rotation_x(-1.8 + action_swing)
-                            * Quat::from_rotation_z(0.25);
-                    } else if is_flying_down {
-                        transform.rotation = Quat::from_rotation_z(0.65)
-                            * Quat::from_rotation_x(-0.15 + action_swing);
-                    } else {
-                        transform.rotation = Quat::from_rotation_z(0.25 + hover * 0.5)
-                            * Quat::from_rotation_x(-0.1 + hold_offset + action_swing);
-                    }
-                } else if !motion.grounded {
-                    let target = Quat::from_rotation_z(0.35)
-                        * Quat::from_rotation_x(-0.25 + hold_offset * 0.5 + action_swing);
-                    let blend = 1.0 - (-12.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                } else if h_speed > 0.05 {
-                    let swing_mult = if has_left_item { 0.14 } else { 1.0 };
-                    transform.rotation =
-                        Quat::from_rotation_x(-arm_angle * swing_mult + hold_offset + action_swing);
                 } else {
-                    let target = Quat::from_rotation_x(breathe + hold_offset + action_swing);
-                    let blend = 1.0 - (-10.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                }
+                    -0.04
+                };
+                let (act_euler, _, _) = if is_dom {
+                    (dom_action_euler, dom_item_euler, torso_action_twist)
+                } else {
+                    (
+                        Vec3::new(swing_phase * 0.22, 0.0, swing_phase * 0.14),
+                        Vec3::ZERO,
+                        0.0,
+                    )
+                };
+                let sway_rot = if is_dom && !is_third_person {
+                    Quat::from_euler(
+                        EulerRot::YXZ,
+                        -anim_state.sway_yaw,
+                        -anim_state.sway_pitch,
+                        anim_state.strafe_tilt * 0.08,
+                    )
+                } else {
+                    Quat::IDENTITY
+                };
+                let act_q = Quat::from_euler(EulerRot::XYZ, act_euler.x, act_euler.y, act_euler.z);
+
+                let target_rot = if consume_left && consume_env > 0.001 {
+                    Quat::from_euler(
+                        EulerRot::YXZ,
+                        -0.52 * consume_env,
+                        -1.18 * consume_env + eat_chew * 0.25 + drink_sip * 0.5,
+                        0.12 * consume_env,
+                    )
+                } else if is_swimming {
+                    Quat::from_rotation_x(swim_stroke - 0.32)
+                        * Quat::from_rotation_z(0.35 + swim_stroke.abs() * 0.32)
+                        * act_q
+                } else if is_crawling {
+                    let cs = if h_speed > 0.05 { crawl_swing } else { -0.12 };
+                    Quat::from_rotation_x(1.52 + cs) * Quat::from_rotation_z(0.22) * act_q
+                } else if motion.flying {
+                    let x = breathe * 0.6 + hold_offset;
+                    let z = 0.08 + hover.abs() * 0.4;
+                    Quat::from_rotation_x(x) * Quat::from_rotation_z(z) * sway_rot * act_q
+                } else {
+                    let swing_mult = if has_left_item { 0.16 } else { 1.0 };
+                    let ground_x = -arm_angle * swing_mult + breathe * (1.0 - move_b) + hold_offset;
+                    let ground_z = 0.06 + (1.0 - move_b) * weight_shift * 0.25 + sprint_b * 0.08;
+                    let air_x = -0.28 - fall_t * 0.55 + hold_offset * 0.55;
+                    let air_z = 0.38 + fall_t * 0.25 + air_flutter;
+                    let x = ground_x * (1.0 - air_b) + air_x * air_b;
+                    let z = ground_z * (1.0 - air_b) + air_z * air_b;
+                    Quat::from_rotation_x(x) * Quat::from_rotation_z(z) * sway_rot * act_q
+                };
+                let blend = if (hand_anim.is_swinging && is_dom) || consume_left {
+                    1.0
+                } else {
+                    1.0 - (-16.0 * delta_seconds).exp()
+                };
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
+            }
+            PlayerLimb::LeftForearm => {
+                transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                let is_dom = left_handed;
+                let elbow_x = if consume_left && consume_env > 0.001 {
+                    -1.15 * consume_env + eat_chew + drink_sip
+                } else if is_swimming {
+                    -0.38 - swim_stroke.max(0.0) * 0.55
+                } else if is_crawling {
+                    -0.55 - crawl_swing.max(0.0) * 0.35
+                } else if motion.flying {
+                    let hold_bend = if has_left_item {
+                        match left_style {
+                            HeldItemStyle::Torch => -0.48,
+                            HeldItemStyle::Sword => -0.34,
+                            _ => -0.28,
+                        }
+                    } else {
+                        0.0
+                    };
+                    let action_bend = if is_dom && hand_anim.is_swinging {
+                        dom_elbow_extra
+                    } else {
+                        0.0
+                    };
+                    (-0.14 - hover.abs() * 0.35 + hold_bend + action_bend).clamp(-1.55, -0.04)
+                } else {
+                    let hold_bend = if has_left_item {
+                        match left_style {
+                            HeldItemStyle::Torch => -0.48,
+                            HeldItemStyle::Sword => -0.34,
+                            _ => -0.28,
+                        }
+                    } else {
+                        0.0
+                    };
+                    let stride_bend = (-arm_angle).max(0.0) * (0.45 + sprint_b * 0.48) * move_b;
+                    let action_bend = if is_dom && hand_anim.is_swinging {
+                        dom_elbow_extra
+                    } else {
+                        0.0
+                    };
+                    (-0.14 - crouch_b * 0.30 - stride_bend - air_b * 0.25 + hold_bend + action_bend)
+                        .clamp(-1.55, -0.04)
+                };
+                let target_rot = Quat::from_rotation_x(elbow_x);
+                let blend = if (hand_anim.is_swinging && is_dom) || consume_left {
+                    1.0
+                } else {
+                    1.0 - (-16.0 * delta_seconds).exp()
+                };
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
             }
             PlayerLimb::RightArm => {
-                // Keep the player's real right arm visible in both 1st and 3rd person
                 if let Some(ref mut vis) = vis {
                     let target_vis = if in_pregame_menu {
                         Visibility::Hidden
@@ -591,144 +1207,225 @@ pub fn update_player_model(
                 }
 
                 transform.scale = props.arm_scale / props.torso_scale;
+                let base_tx = -shoulder_x / props.torso_scale.x;
+                let sway_x = if !left_handed { fp_bob_x } else { 0.0 };
+                let sway_y = if !left_handed { -fp_bob_y } else { 0.0 };
                 transform.translation =
-                    Vec3::new(-shoulder_x / props.torso_scale.x, 12.0 * PIXEL_SCALE, 0.0);
+                    Vec3::new(base_tx + sway_x, 12.0 * PIXEL_SCALE + sway_y, 0.0);
 
-                // Natural resting posture (dominant arm swings on action; off-hand raises gently when holding item)
-                let equip_dip = if !left_handed {
-                    (1.0 - hand_anim.equip_progress) * 0.25
-                } else {
-                    0.0
-                };
+                let is_dom = !left_handed;
+                let equip_dip = if is_dom { equip_dip_amt * 0.36 } else { 0.0 };
                 let hold_offset = if has_right_item {
-                    -0.38 + equip_dip
+                    match right_style {
+                        HeldItemStyle::Torch => -1.05 + equip_dip,
+                        HeldItemStyle::Sword => -0.46 + equip_dip,
+                        _ => -0.38 + equip_dip,
+                    }
                 } else {
                     -0.08
                 };
-                let action_swing = if !left_handed {
-                    -swing_phase * 1.25 - hand_anim.place_recoil * 0.45
+                let (act_euler, _, _) = if is_dom {
+                    (dom_action_euler, dom_item_euler, torso_action_twist)
                 } else {
-                    0.0
+                    (
+                        Vec3::new(swing_phase * 0.22, 0.0, -swing_phase * 0.14),
+                        Vec3::ZERO,
+                        0.0,
+                    )
                 };
-
-                if is_swimming {
-                    transform.rotation = Quat::from_rotation_x(swim_stroke - 0.3 + action_swing)
-                        * Quat::from_rotation_z(-0.35 - swim_stroke.abs() * 0.3);
-                } else if motion.stance == PlayerStance::Crawling {
-                    if h_speed > 0.05 {
-                        transform.rotation =
-                            Quat::from_rotation_x(1.52 - crawl_swing + action_swing)
-                                * Quat::from_rotation_z(-0.2);
-                    } else {
-                        transform.rotation =
-                            Quat::from_rotation_x(1.4 + action_swing) * Quat::from_rotation_z(-0.2);
-                    }
-                } else if motion.flying {
-                    if is_flying_fast {
-                        transform.rotation = Quat::from_rotation_x(-2.6 + action_swing)
-                            * Quat::from_rotation_z(-0.15);
-                    } else if is_flying_up {
-                        transform.rotation = Quat::from_rotation_x(-1.8 + action_swing)
-                            * Quat::from_rotation_z(-0.25);
-                    } else if is_flying_down {
-                        transform.rotation = Quat::from_rotation_z(-0.65)
-                            * Quat::from_rotation_x(-0.15 + action_swing);
-                    } else {
-                        transform.rotation = Quat::from_rotation_z(-0.25 - hover * 0.5)
-                            * Quat::from_rotation_x(-0.1 + hold_offset + action_swing);
-                    }
-                } else if !motion.grounded {
-                    let target = Quat::from_rotation_z(-0.35)
-                        * Quat::from_rotation_x(-0.25 + hold_offset + action_swing);
-                    let blend = 1.0 - (-12.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                } else if h_speed > 0.05 {
-                    let swing_mult = if has_right_item { 0.14 } else { 0.75 };
-                    transform.rotation =
-                        Quat::from_rotation_x(arm_angle * swing_mult + hold_offset + action_swing);
+                let sway_rot = if is_dom && !is_third_person {
+                    Quat::from_euler(
+                        EulerRot::YXZ,
+                        -anim_state.sway_yaw,
+                        -anim_state.sway_pitch,
+                        anim_state.strafe_tilt * 0.08,
+                    )
                 } else {
-                    let target = Quat::from_rotation_x(-breathe + hold_offset + action_swing);
-                    let blend = 1.0 - (-12.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                }
+                    Quat::IDENTITY
+                };
+                let act_q = Quat::from_euler(EulerRot::XYZ, act_euler.x, act_euler.y, act_euler.z);
+
+                let target_rot = if consume_right && consume_env > 0.001 {
+                    Quat::from_euler(
+                        EulerRot::YXZ,
+                        0.52 * consume_env,
+                        -1.18 * consume_env + eat_chew * 0.25 + drink_sip * 0.5,
+                        -0.12 * consume_env,
+                    )
+                } else if is_swimming {
+                    Quat::from_rotation_x(swim_stroke - 0.32)
+                        * Quat::from_rotation_z(-0.35 - swim_stroke.abs() * 0.32)
+                        * act_q
+                } else if is_crawling {
+                    let cs = if h_speed > 0.05 { -crawl_swing } else { -0.12 };
+                    Quat::from_rotation_x(1.52 + cs) * Quat::from_rotation_z(-0.22) * act_q
+                } else if motion.flying {
+                    let x = -breathe * 0.6 + hold_offset;
+                    let z = -0.08 - hover.abs() * 0.4;
+                    Quat::from_rotation_x(x) * Quat::from_rotation_z(z) * sway_rot * act_q
+                } else {
+                    let swing_mult = if has_right_item { 0.16 } else { 0.85 };
+                    let ground_x = arm_angle * swing_mult - breathe * (1.0 - move_b) + hold_offset;
+                    let ground_z = -0.06 + (1.0 - move_b) * weight_shift * 0.25 - sprint_b * 0.08;
+                    let air_x = -0.28 - fall_t * 0.55 + hold_offset * 0.7;
+                    let air_z = -0.38 - fall_t * 0.25 - air_flutter;
+                    let x = ground_x * (1.0 - air_b) + air_x * air_b;
+                    let z = ground_z * (1.0 - air_b) + air_z * air_b;
+                    Quat::from_rotation_x(x) * Quat::from_rotation_z(z) * sway_rot * act_q
+                };
+                let blend = if (hand_anim.is_swinging && is_dom) || consume_right {
+                    1.0
+                } else {
+                    1.0 - (-16.0 * delta_seconds).exp()
+                };
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
+            }
+            PlayerLimb::RightForearm => {
+                transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                let is_dom = !left_handed;
+                let elbow_x = if consume_right && consume_env > 0.001 {
+                    -1.15 * consume_env + eat_chew + drink_sip
+                } else if is_swimming {
+                    -0.38 - swim_stroke.max(0.0) * 0.55
+                } else if is_crawling {
+                    -0.55 - (-crawl_swing).max(0.0) * 0.35
+                } else if motion.flying {
+                    let hold_bend = if has_right_item {
+                        match right_style {
+                            HeldItemStyle::Torch => -0.48,
+                            HeldItemStyle::Sword => -0.34,
+                            _ => -0.28,
+                        }
+                    } else {
+                        0.0
+                    };
+                    let action_bend = if is_dom && hand_anim.is_swinging {
+                        dom_elbow_extra
+                    } else {
+                        0.0
+                    };
+                    (-0.14 - hover.abs() * 0.35 + hold_bend + action_bend).clamp(-1.55, -0.04)
+                } else {
+                    let hold_bend = if has_right_item {
+                        match right_style {
+                            HeldItemStyle::Torch => -0.48,
+                            HeldItemStyle::Sword => -0.34,
+                            _ => -0.28,
+                        }
+                    } else {
+                        0.0
+                    };
+                    let stride_bend = arm_angle.max(0.0) * (0.45 + sprint_b * 0.48) * move_b;
+                    let action_bend = if is_dom && hand_anim.is_swinging {
+                        dom_elbow_extra
+                    } else {
+                        0.0
+                    };
+                    (-0.14 - crouch_b * 0.30 - stride_bend - air_b * 0.25 + hold_bend + action_bend)
+                        .clamp(-1.55, -0.04)
+                };
+                let target_rot = Quat::from_rotation_x(elbow_x);
+                let blend = if (hand_anim.is_swinging && is_dom) || consume_right {
+                    1.0
+                } else {
+                    1.0 - (-16.0 * delta_seconds).exp()
+                };
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
             }
             PlayerLimb::LeftLeg => {
                 transform.scale = props.leg_scale;
                 transform.translation = Vec3::new(hip_x, leg_y, leg_z);
-                if is_swimming {
-                    transform.rotation = Quat::from_rotation_x(1.50 + swim_kick);
-                } else if motion.stance == PlayerStance::Crawling {
-                    if h_speed > 0.05 {
-                        transform.rotation = Quat::from_rotation_x(1.52 - crawl_swing * 0.25);
-                    } else {
-                        transform.rotation = Quat::from_rotation_x(1.52);
-                    }
+                let target_rot = if is_swimming {
+                    Quat::from_rotation_x(1.50 + swim_kick)
+                } else if is_crawling {
+                    let cs = if h_speed > 0.05 { -crawl_swing * 0.28 } else { 0.0 };
+                    Quat::from_rotation_x(1.52 + cs)
                 } else if motion.flying {
-                    if is_flying_up {
-                        transform.rotation = Quat::from_rotation_x(0.30);
-                    } else if is_flying_down {
-                        transform.rotation =
-                            Quat::from_rotation_x(-0.25) * Quat::from_rotation_z(0.1);
-                    } else if is_flying_fast {
-                        let fly_tilt = (h_speed / 15.0).clamp(0.2, 0.8) * 1.3;
-                        transform.rotation = Quat::from_rotation_x(fly_tilt);
-                    } else {
-                        transform.rotation = Quat::from_rotation_x(0.15 + hover);
-                    }
-                } else if !motion.grounded {
-                    let target = Quat::from_rotation_x(-0.3);
-                    let blend = 1.0 - (-12.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                } else if h_speed > 0.05 {
-                    transform.rotation = Quat::from_rotation_x(leg_angle + crouch_bend);
+                    Quat::from_rotation_x(0.04 + hover * 0.35) * Quat::from_rotation_z(0.03)
                 } else {
-                    let target = Quat::from_rotation_x(crouch_bend);
-                    let blend = 1.0 - (-10.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                }
+                    let ground_x = leg_angle + crouch_bend - anim_state.land_impact * 0.34;
+                    let ground_z = (1.0 - move_b) * (0.025 + weight_shift * 0.35);
+                    let air_x = -0.45 + air_flutter * 0.7;
+                    Quat::from_rotation_x(ground_x * (1.0 - air_b) + air_x * air_b)
+                        * Quat::from_rotation_z(ground_z * (1.0 - air_b))
+                };
+                let blend = 1.0 - (-14.0 * delta_seconds).exp();
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
+            }
+            PlayerLimb::LeftShin => {
+                transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                let knee_x = if is_swimming {
+                    0.18 + swim_kick.max(0.0) * 0.65
+                } else if is_crawling {
+                    0.18 + crawl_swing.max(0.0) * 0.35
+                } else if motion.flying {
+                    0.08 + hover.max(0.0) * 0.25
+                } else {
+                    // Biomechanical knee bend during swing-forward recovery, straightening before heel-strike
+                    let recovery_bend =
+                        (-stride_phase.cos()).max(0.0) * (0.52 + sprint_b * 0.43) * move_b;
+                    let ground_k =
+                        0.04 + crouch_b * 0.72 + recovery_bend + anim_state.land_impact * 0.68;
+                    let air_k = 0.72 - air_flutter.abs() * 0.4;
+                    (ground_k * (1.0 - air_b) + air_k * air_b).clamp(0.02, 1.45)
+                };
+                let blend = 1.0 - (-14.0 * delta_seconds).exp();
+                transform.rotation =
+                    transform.rotation.slerp(Quat::from_rotation_x(knee_x), blend);
             }
             PlayerLimb::RightLeg => {
                 transform.scale = props.leg_scale;
                 transform.translation = Vec3::new(-hip_x, leg_y, leg_z);
-                if is_swimming {
-                    transform.rotation = Quat::from_rotation_x(1.50 - swim_kick);
-                } else if motion.stance == PlayerStance::Crawling {
-                    if h_speed > 0.05 {
-                        transform.rotation = Quat::from_rotation_x(1.52 + crawl_swing * 0.25);
-                    } else {
-                        transform.rotation = Quat::from_rotation_x(1.52);
-                    }
+                let target_rot = if is_swimming {
+                    Quat::from_rotation_x(1.50 - swim_kick)
+                } else if is_crawling {
+                    let cs = if h_speed > 0.05 { crawl_swing * 0.28 } else { 0.0 };
+                    Quat::from_rotation_x(1.52 + cs)
                 } else if motion.flying {
-                    if is_flying_up {
-                        transform.rotation = Quat::from_rotation_x(0.30);
-                    } else if is_flying_down {
-                        transform.rotation =
-                            Quat::from_rotation_x(-0.25) * Quat::from_rotation_z(-0.1);
-                    } else if is_flying_fast {
-                        let fly_tilt = (h_speed / 15.0).clamp(0.2, 0.8) * 1.3;
-                        transform.rotation = Quat::from_rotation_x(fly_tilt);
-                    } else {
-                        transform.rotation = Quat::from_rotation_x(0.25 - hover);
-                    }
-                } else if !motion.grounded {
-                    let target = Quat::from_rotation_x(-0.15);
-                    let blend = 1.0 - (-12.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                } else if h_speed > 0.05 {
-                    transform.rotation = Quat::from_rotation_x(-leg_angle + crouch_bend);
+                    Quat::from_rotation_x(0.08 - hover * 0.35) * Quat::from_rotation_z(-0.03)
                 } else {
-                    let target = Quat::from_rotation_x(crouch_bend);
-                    let blend = 1.0 - (-10.0 * delta_seconds).exp();
-                    transform.rotation = transform.rotation.slerp(target, blend);
-                }
+                    let ground_x = -leg_angle + crouch_bend - anim_state.land_impact * 0.34;
+                    let ground_z = (1.0 - move_b) * (-0.025 + weight_shift * 0.35);
+                    let air_x = 0.22 - air_flutter * 0.7;
+                    Quat::from_rotation_x(ground_x * (1.0 - air_b) + air_x * air_b)
+                        * Quat::from_rotation_z(ground_z * (1.0 - air_b))
+                };
+                let blend = 1.0 - (-14.0 * delta_seconds).exp();
+                transform.rotation = transform.rotation.slerp(target_rot, blend);
+            }
+            PlayerLimb::RightShin => {
+                transform.translation = Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0);
+                let knee_x = if is_swimming {
+                    0.18 + (-swim_kick).max(0.0) * 0.65
+                } else if is_crawling {
+                    0.18 + (-crawl_swing).max(0.0) * 0.35
+                } else if motion.flying {
+                    0.10 + (-hover).max(0.0) * 0.25
+                } else {
+                    // Biomechanical knee bend during swing-forward recovery, straightening before heel-strike
+                    let recovery_bend =
+                        stride_phase.cos().max(0.0) * (0.52 + sprint_b * 0.43) * move_b;
+                    let ground_k =
+                        0.04 + crouch_b * 0.72 + recovery_bend + anim_state.land_impact * 0.68;
+                    let air_k = 0.24 + air_flutter.abs() * 0.4;
+                    (ground_k * (1.0 - air_b) + air_k * air_b).clamp(0.02, 1.45)
+                };
+                let blend = 1.0 - (-14.0 * delta_seconds).exp();
+                transform.rotation =
+                    transform.rotation.slerp(Quat::from_rotation_x(knee_x), blend);
             }
         }
         match limb {
-            PlayerLimb::Torso => pose_snapshot.torso_rot = transform.rotation,
+            PlayerLimb::Torso => pose_snapshot.torso_rot = active_torso_rot,
             PlayerLimb::Head => pose_snapshot.head_rot = transform.rotation,
             PlayerLimb::LeftArm => pose_snapshot.left_arm_rot = transform.rotation,
             PlayerLimb::RightArm => pose_snapshot.right_arm_rot = transform.rotation,
-            PlayerLimb::LeftLeg | PlayerLimb::RightLeg => {}
+            PlayerLimb::LeftForearm
+            | PlayerLimb::RightForearm
+            | PlayerLimb::LeftLeg
+            | PlayerLimb::LeftShin
+            | PlayerLimb::RightLeg
+            | PlayerLimb::RightShin => {}
         }
     }
     pose_snapshot.walk_speed_norm = (h_speed / 8.0).clamp(0.0, 1.0);
@@ -1271,4 +1968,164 @@ pub(crate) fn build_right_leg_mesh() -> Mesh {
         },
     );
     builder.build()
+}
+
+// ---------------------------------------------------------------------------
+// Gap-Free Telescoping 2-Segment Articulated Limb Meshes (Elbow & Knee Pivots)
+// Each lower segment includes an inset 3.92x1.8x3.92 telescoping plug extending
+// upward inside the upper segment so bent elbows/knees NEVER reveal an open gap.
+// ---------------------------------------------------------------------------
+
+fn build_upper_limb_mesh(uvs: BoxUvFaces) -> Mesh {
+    let mut builder = VoxelBoxBuilder::default();
+    builder.add_box_uv(
+        Vec3::new(4.0 * PIXEL_SCALE, 6.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
+        Vec3::new(0.0, -3.0 * PIXEL_SCALE, 0.0),
+        uvs,
+    );
+    builder.build()
+}
+
+fn build_lower_limb_mesh(uvs: BoxUvFaces, plug_uvs: BoxUvFaces) -> Mesh {
+    let mut builder = VoxelBoxBuilder::default();
+    builder.add_box_uv(
+        Vec3::new(4.0 * PIXEL_SCALE, 6.0 * PIXEL_SCALE, 4.0 * PIXEL_SCALE),
+        Vec3::new(0.0, -3.0 * PIXEL_SCALE, 0.0),
+        uvs,
+    );
+    // Slightly inset telescoping joint plug (hidden cleanly when straight, seals V-gap when bent!)
+    builder.add_box_uv(
+        Vec3::new(3.92 * PIXEL_SCALE, 1.8 * PIXEL_SCALE, 3.92 * PIXEL_SCALE),
+        Vec3::new(0.0, 0.9 * PIXEL_SCALE, 0.0),
+        plug_uvs,
+    );
+    builder.build()
+}
+
+pub(crate) fn build_left_upper_arm_mesh() -> Mesh {
+    build_upper_limb_mesh(BoxUvFaces {
+        front: [72, 104, 8, 12],
+        back: [88, 104, 8, 12],
+        right: [64, 104, 8, 12],
+        left: [80, 104, 8, 12],
+        top: [72, 96, 8, 8],
+        bottom: [72, 112, 8, 4],
+    })
+}
+
+pub(crate) fn build_left_forearm_mesh() -> Mesh {
+    build_lower_limb_mesh(
+        BoxUvFaces {
+            front: [72, 116, 8, 12],
+            back: [88, 116, 8, 12],
+            right: [64, 116, 8, 12],
+            left: [80, 116, 8, 12],
+            top: [72, 116, 8, 4],
+            bottom: [80, 96, 8, 8],
+        },
+        BoxUvFaces {
+            front: [72, 112, 8, 4],
+            back: [88, 112, 8, 4],
+            right: [64, 112, 8, 4],
+            left: [80, 112, 8, 4],
+            top: [72, 112, 8, 4],
+            bottom: [72, 112, 8, 4],
+        },
+    )
+}
+
+pub(crate) fn build_right_upper_arm_mesh() -> Mesh {
+    build_upper_limb_mesh(BoxUvFaces {
+        front: [88, 40, 8, 12],
+        back: [104, 40, 8, 12],
+        right: [80, 40, 8, 12],
+        left: [96, 40, 8, 12],
+        top: [88, 32, 8, 8],
+        bottom: [88, 48, 8, 4],
+    })
+}
+
+pub(crate) fn build_right_forearm_mesh() -> Mesh {
+    build_lower_limb_mesh(
+        BoxUvFaces {
+            front: [88, 52, 8, 12],
+            back: [104, 52, 8, 12],
+            right: [80, 52, 8, 12],
+            left: [96, 52, 8, 12],
+            top: [88, 52, 8, 4],
+            bottom: [96, 32, 8, 8],
+        },
+        BoxUvFaces {
+            front: [88, 48, 8, 4],
+            back: [104, 48, 8, 4],
+            right: [80, 48, 8, 4],
+            left: [96, 48, 8, 4],
+            top: [88, 48, 8, 4],
+            bottom: [88, 48, 8, 4],
+        },
+    )
+}
+
+pub(crate) fn build_left_thigh_mesh() -> Mesh {
+    build_upper_limb_mesh(BoxUvFaces {
+        front: [40, 104, 8, 12],
+        back: [56, 104, 8, 12],
+        right: [32, 104, 8, 12],
+        left: [48, 104, 8, 12],
+        top: [40, 96, 8, 8],
+        bottom: [40, 112, 8, 4],
+    })
+}
+
+pub(crate) fn build_left_shin_mesh() -> Mesh {
+    build_lower_limb_mesh(
+        BoxUvFaces {
+            front: [40, 116, 8, 12],
+            back: [56, 116, 8, 12],
+            right: [32, 116, 8, 12],
+            left: [48, 116, 8, 12],
+            top: [40, 116, 8, 4],
+            bottom: [48, 96, 8, 8],
+        },
+        BoxUvFaces {
+            front: [40, 112, 8, 4],
+            back: [56, 112, 8, 4],
+            right: [32, 112, 8, 4],
+            left: [48, 112, 8, 4],
+            top: [40, 112, 8, 4],
+            bottom: [40, 112, 8, 4],
+        },
+    )
+}
+
+pub(crate) fn build_right_thigh_mesh() -> Mesh {
+    build_upper_limb_mesh(BoxUvFaces {
+        front: [8, 40, 8, 12],
+        back: [24, 40, 8, 12],
+        right: [0, 40, 8, 12],
+        left: [16, 40, 8, 12],
+        top: [8, 32, 8, 8],
+        bottom: [8, 48, 8, 4],
+    })
+}
+
+pub(crate) fn build_right_shin_mesh() -> Mesh {
+    build_lower_limb_mesh(
+        BoxUvFaces {
+            front: [8, 52, 8, 12],
+            back: [24, 52, 8, 12],
+            right: [0, 52, 8, 12],
+            left: [16, 52, 8, 12],
+            top: [8, 52, 8, 4],
+            bottom: [16, 32, 8, 8],
+        },
+        BoxUvFaces {
+            front: [8, 48, 8, 4],
+            back: [24, 48, 8, 4],
+            right: [0, 48, 8, 4],
+            left: [16, 48, 8, 4],
+            top: [8, 48, 8, 4],
+            bottom: [8, 48, 8, 4],
+        },
+    )
 }

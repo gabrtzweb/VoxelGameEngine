@@ -476,11 +476,11 @@ pub(super) fn handle_settings_buttons(
                 }
                 SettingsAction::DecThirdPersonDist => {
                     local_config.third_person_distance =
-                        (local_config.third_person_distance - 0.5).clamp(2.5, 8.0);
+                        (local_config.third_person_distance - 0.5).clamp(1.5, 8.0);
                 }
                 SettingsAction::IncThirdPersonDist => {
                     local_config.third_person_distance =
-                        (local_config.third_person_distance + 0.5).clamp(2.5, 8.0);
+                        (local_config.third_person_distance + 0.5).clamp(1.5, 8.0);
                 }
                 SettingsAction::ToggleThirdPersonShoulder => {
                     local_config.third_person_over_shoulder =

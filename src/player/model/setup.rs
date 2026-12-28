@@ -47,10 +47,14 @@ pub fn setup_player_model(
 
     let head_mesh = meshes.add(build_head_mesh(rig_race, app.hair_style, app.beard_style));
     let torso_mesh = meshes.add(build_torso_mesh(rig_race, app.gender));
-    let left_arm_mesh = meshes.add(build_left_arm_mesh());
-    let right_arm_mesh = meshes.add(build_right_arm_mesh());
-    let left_leg_mesh = meshes.add(build_left_leg_mesh());
-    let right_leg_mesh = meshes.add(build_right_leg_mesh());
+    let left_upper_arm_mesh = meshes.add(build_left_upper_arm_mesh());
+    let left_forearm_mesh = meshes.add(build_left_forearm_mesh());
+    let right_upper_arm_mesh = meshes.add(build_right_upper_arm_mesh());
+    let right_forearm_mesh = meshes.add(build_right_forearm_mesh());
+    let left_thigh_mesh = meshes.add(build_left_thigh_mesh());
+    let left_shin_mesh = meshes.add(build_left_shin_mesh());
+    let right_thigh_mesh = meshes.add(build_right_thigh_mesh());
+    let right_shin_mesh = meshes.add(build_right_shin_mesh());
     let dummy_item_mesh = meshes.add(build_left_arm_mesh());
 
     // Pre-warm the vertex-colored StandardMaterial PBR pipeline used by extruded 3D held items
@@ -138,82 +142,132 @@ pub fn setup_player_model(
         ))
         .id();
 
-    // Left Arm (shoulder pivot at top left of torso: local x = +6 * PIXEL_SCALE, y = 12 * PIXEL_SCALE)
+    // Left Arm: upper arm (shoulder pivot) -> forearm (elbow pivot at y = -6 * PIXEL_SCALE) -> held item
     let left_arm = commands
         .spawn((
             PlayerLeftArm,
             PlayerLimb::LeftArm,
             NotShadowCaster,
-            Mesh3d(left_arm_mesh),
+            Mesh3d(left_upper_arm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
         .id();
 
+    let left_forearm = commands
+        .spawn((
+            PlayerLeftForearm,
+            PlayerLimb::LeftForearm,
+            NotShadowCaster,
+            Mesh3d(left_forearm_mesh),
+            MeshMaterial3d(char_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),
+            Visibility::Inherited,
+        ))
+        .id();
+    commands.entity(left_arm).add_child(left_forearm);
+
     let left_held_item = commands
         .spawn((
             PlayerLeftArmHeldItem,
             NotShadowCaster,
             Mesh3d(dummy_item_mesh.clone()),
-            Transform::from_translation(Vec3::new(0.0, -10.5 * PIXEL_SCALE, 2.2 * PIXEL_SCALE))
+            Transform::from_translation(Vec3::new(0.0, -4.5 * PIXEL_SCALE, 2.2 * PIXEL_SCALE))
                 .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.35, 0.75, 0.0))
                 .with_scale(Vec3::splat(0.72)),
             Visibility::Hidden,
         ))
         .id();
-    commands.entity(left_arm).add_child(left_held_item);
+    commands.entity(left_forearm).add_child(left_held_item);
 
-    // Right Arm (shoulder pivot at top right of torso: local x = -6 * PIXEL_SCALE, y = 12 * PIXEL_SCALE)
+    // Right Arm: upper arm (shoulder pivot) -> forearm (elbow pivot at y = -6 * PIXEL_SCALE) -> held item
     let right_arm = commands
         .spawn((
             PlayerRightArm,
             PlayerLimb::RightArm,
             NotShadowCaster,
-            Mesh3d(right_arm_mesh),
+            Mesh3d(right_upper_arm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(-6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
         .id();
 
-    // Held item attached directly to the tip of the player's right arm (used in both 1st and 3rd person)
+    let right_forearm = commands
+        .spawn((
+            PlayerRightForearm,
+            PlayerLimb::RightForearm,
+            NotShadowCaster,
+            Mesh3d(right_forearm_mesh),
+            MeshMaterial3d(char_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),
+            Visibility::Inherited,
+        ))
+        .id();
+    commands.entity(right_arm).add_child(right_forearm);
+
+    // Held item attached directly to the tip of the player's right forearm (used in both 1st and 3rd person)
     let tp_held_item = commands
         .spawn((
             PlayerThirdPersonHeldItem,
             NotShadowCaster,
             Mesh3d(dummy_item_mesh),
-            Transform::from_translation(Vec3::new(0.0, -10.5 * PIXEL_SCALE, 2.2 * PIXEL_SCALE))
+            Transform::from_translation(Vec3::new(0.0, -4.5 * PIXEL_SCALE, 2.2 * PIXEL_SCALE))
                 .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.35, 0.75, 0.0))
                 .with_scale(Vec3::splat(0.72)),
             Visibility::Hidden,
         ))
         .id();
-    commands.entity(right_arm).add_child(tp_held_item);
+    commands.entity(right_forearm).add_child(tp_held_item);
 
-    // Left Leg (hip pivot at y = 12 * PIXEL_SCALE, x = +2 * PIXEL_SCALE)
+    // Left Leg: thigh (hip pivot) -> shin (knee pivot at y = -6 * PIXEL_SCALE)
     let left_leg = commands
         .spawn((
             PlayerLeftLeg,
             PlayerLimb::LeftLeg,
-            Mesh3d(left_leg_mesh),
+            Mesh3d(left_thigh_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
         .id();
 
-    // Right Leg (hip pivot at y = 12 * PIXEL_SCALE, x = -2 * PIXEL_SCALE)
+    let left_shin = commands
+        .spawn((
+            PlayerLeftShin,
+            PlayerLimb::LeftShin,
+            Mesh3d(left_shin_mesh),
+            MeshMaterial3d(char_mat.clone()),
+            Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),
+            Visibility::Inherited,
+        ))
+        .id();
+    commands.entity(left_leg).add_child(left_shin);
+
+    // Right Leg: thigh (hip pivot) -> shin (knee pivot at y = -6 * PIXEL_SCALE)
     let right_leg = commands
         .spawn((
             PlayerRightLeg,
             PlayerLimb::RightLeg,
-            Mesh3d(right_leg_mesh),
-            MeshMaterial3d(char_mat),
+            Mesh3d(right_thigh_mesh),
+            MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(-2.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
             Visibility::Inherited,
         ))
         .id();
+
+    let right_shin = commands
+        .spawn((
+            PlayerRightShin,
+            PlayerLimb::RightShin,
+            Mesh3d(right_shin_mesh),
+            MeshMaterial3d(char_mat),
+            Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),
+            Visibility::Inherited,
+        ))
+        .id();
+    commands.entity(right_leg).add_child(right_shin);
 
     // Build hierarchy:
     // root -> [torso, left_leg, right_leg]
@@ -234,8 +288,12 @@ pub fn setup_player_model(
                 torso,
                 left_arm,
                 right_arm,
+                left_forearm: Some(left_forearm),
+                right_forearm: Some(right_forearm),
                 left_leg: Some(left_leg),
                 right_leg: Some(right_leg),
+                left_shin: Some(left_shin),
+                right_shin: Some(right_shin),
             },
             None,
             true,
