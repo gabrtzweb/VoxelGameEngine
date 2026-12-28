@@ -285,7 +285,12 @@ fn spawn_player_and_camera(
     let player_camera = PlayerCamera::from_transform(&camera_transform);
 
     let mut camera_builder = commands.spawn((
-        Camera3d::default(),
+        Camera3d {
+            depth_texture_usages: (bevy::render::render_resource::TextureUsages::RENDER_ATTACHMENT
+                | bevy::render::render_resource::TextureUsages::TEXTURE_BINDING)
+                .into(),
+            ..default()
+        },
         bevy::camera::Hdr,
         DepthPrepass,
         DistanceFog {
@@ -310,6 +315,7 @@ fn spawn_player_and_camera(
             ..default()
         },
         crate::environment::post_process::PostProcessSettings::default(),
+        crate::environment::painterly::PainterlyPostProcessSettings::default(),
         Projection::Perspective(PerspectiveProjection {
             fov: CAMERA_FOV_DEGREES.to_radians(),
             near: 0.05,

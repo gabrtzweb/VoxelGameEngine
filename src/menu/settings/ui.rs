@@ -1256,6 +1256,24 @@ pub(super) fn spawn_settings_menu(
                                                 &kit,
                                             );
 
+                                            // Painterly Mode (Experimental Kuwahara) Toggle
+                                            spawn_toggle_button(
+                                                col_left,
+                                                SettingsAction::TogglePainterlyMode,
+                                                format!(
+                                                    "{}: {}",
+                                                    loc.t("menu.settings.painterly_mode"),
+                                                    if local_config.painterly_enabled {
+                                                        loc.t("common.enabled")
+                                                    } else {
+                                                        loc.t("common.disabled")
+                                                    }
+                                                ),
+                                                PainterlyModeLabel,
+                                                font_handle.as_ref(),
+                                                &kit,
+                                            );
+
                                             // Pixelated Shadows Toggle
                                             spawn_toggle_button(
                                                 col_left,

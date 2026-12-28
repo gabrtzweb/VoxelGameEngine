@@ -708,6 +708,10 @@ pub struct LocalConfig {
     #[serde(default = "default_coated_textures")]
     pub coated_textures: CoatedTextureMode,
 
+    /// Experimental painterly (anisotropic Kuwahara) post-processing filter.
+    #[serde(default)]
+    pub painterly_enabled: bool,
+
     /// Procedural wind waving on flora, crops, and tree leaves.
     #[serde(default = "default_waving_foliage")]
     pub waving_foliage: bool,
@@ -1177,6 +1181,7 @@ impl Default for LocalConfig {
             grass_density: default_grass_density(),
             grass_particles: default_grass_particles(),
             coated_textures: default_coated_textures(),
+            painterly_enabled: false,
             waving_foliage: default_waving_foliage(),
             leaf_culling: default_leaf_culling(),
             leaves_style: LeavesStyle::default(),

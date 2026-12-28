@@ -2,6 +2,7 @@ pub mod atmosphere;
 pub mod celestial;
 pub mod clouds;
 pub mod foliage;
+pub mod painterly;
 pub mod particles;
 pub mod post_process;
 pub mod screen_visuals;
@@ -38,6 +39,7 @@ impl Plugin for EnvironmentPlugin {
             .add_observer(particles::observe_footstep_vfx)
             .add_plugins(weather::WeatherPlugin)
             .add_plugins(foliage::FoliagePlugin)
+            .add_plugins(painterly::PainterlyPostProcessPlugin)
             .add_plugins(post_process::PostProcessPlugin)
             .add_plugins(screen_visuals::ScreenVisualsPlugin)
             .add_plugins(sky::SkyDomePlugin)

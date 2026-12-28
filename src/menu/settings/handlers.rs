@@ -405,6 +405,9 @@ pub(super) fn handle_settings_buttons(
                 SettingsAction::IncCoatedTextures => {
                     local_config.coated_textures = local_config.coated_textures.next();
                 }
+                SettingsAction::TogglePainterlyMode => {
+                    local_config.painterly_enabled = !local_config.painterly_enabled;
+                }
                 SettingsAction::ToggleWavingFoliage => {
                     local_config.waving_foliage = !local_config.waving_foliage;
                 }
@@ -650,6 +653,7 @@ pub(super) fn update_settings_labels(
                 Option<&BackgroundDimmingLabel>,
                 Option<&ProceduralGrassLabel>,
                 Option<&GrassDensityLabel>,
+                Option<&PainterlyModeLabel>,
             ),
             (
                 Option<&CoatedTexturesLabel>,
@@ -694,6 +698,7 @@ pub(super) fn update_settings_labels(
                 With<TransmissionLabel>,
                 With<MenuBlurLabel>,
                 With<BackgroundDimmingLabel>,
+                With<PainterlyModeLabel>,
             )>,
             Or<(
                 With<ProceduralGrassLabel>,
@@ -750,7 +755,7 @@ pub(super) fn update_settings_labels(
             atmospheric_fog,
             transmission,
         ),
-        (menu_blur, background_dimming, proc_grass, grass_density),
+        (menu_blur, background_dimming, proc_grass, grass_density, painterly_mode),
         (
             coated_textures,
             waving_foliage,
@@ -825,6 +830,16 @@ pub(super) fn update_settings_labels(
                 text.0 = format_grass_density(local_config.grass_density, &loc);
             } else if coated_textures.is_some() {
                 text.0 = format_coated_textures(local_config.coated_textures, &loc);
+            } else if painterly_mode.is_some() {
+                text.0 = format!(
+                    "{}: {}",
+                    loc.t("menu.settings.painterly_mode"),
+                    if local_config.painterly_enabled {
+                        loc.t("common.enabled")
+                    } else {
+                        loc.t("common.disabled")
+                    }
+                );
             } else if waving_foliage.is_some() {
                 text.0 = format!(
                     "{}: {}",

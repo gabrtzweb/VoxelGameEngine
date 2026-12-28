@@ -108,6 +108,7 @@ pub(super) enum SettingsAction {
     IncBackgroundDimming,
     DecCoatedTextures,
     IncCoatedTextures,
+    TogglePainterlyMode,
     ToggleWavingFoliage,
     ToggleLeafCulling,
     ToggleConnectedTextures,
@@ -163,6 +164,9 @@ pub(super) struct RainPuddlesLabel;
 
 #[derive(Component)]
 pub(super) struct CoatedTexturesLabel;
+
+#[derive(Component)]
+pub(super) struct PainterlyModeLabel;
 
 #[derive(Component)]
 pub(super) struct WavingFoliageLabel;
