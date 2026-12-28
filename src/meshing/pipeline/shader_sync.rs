@@ -226,6 +226,17 @@ pub fn sync_voxel_shader_settings(
         sp.sunset_color.blue,
         sp.sunset_strength,
     );
+    let painterly_water_flag = if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
+        1.0
+    } else {
+        0.0
+    };
+    let transparent_border_fog_range = Vec4::new(
+        border_start,
+        border_end,
+        border_start * border_start,
+        painterly_water_flag,
+    );
     let transparent_dirty = transparent_materials
         .get(&chunk_material.transparent)
         .is_some_and(|m| {
@@ -238,7 +249,11 @@ pub fn sync_voxel_shader_settings(
                     .max_element()
                     > 0.004
                 || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
-                || (e.border_fog_range - border_fog_range).abs().max_element() > 0.5
+                || (e.border_fog_range.xyz() - transparent_border_fog_range.xyz())
+                    .abs()
+                    .max_element()
+                    > 0.5
+                || (e.border_fog_range.w - painterly_water_flag).abs() > 0.1
         });
 
     if transparent_dirty
@@ -249,6 +264,6 @@ pub fn sync_voxel_shader_settings(
         tmat.extension.sky_sunset_color = sky_sun_v;
         tmat.extension.sun_dir_and_factor = water_sun_dir_and_factor;
         tmat.extension.border_fog_color = border_fog_color;
-        tmat.extension.border_fog_range = border_fog_range;
+        tmat.extension.border_fog_range = transparent_border_fog_range;
     }
 }

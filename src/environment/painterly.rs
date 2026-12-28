@@ -32,7 +32,7 @@ use crate::{core::config::LocalConfig, player::PlayerCamera};
 
 pub const PAINTERLY_POST_SHADER_PATH: &str = "shaders/painterly_post.wesl";
 
-/// Uniform settings for the 3-pass depth-aware anisotropic Kuwahara painterly filter.
+/// Uniform settings for the 4-pass depth-aware anisotropic Kuwahara painterly filter.
 #[derive(Component, ExtractComponent, Clone, Copy, ShaderType, Reflect, Debug)]
 #[extract_app(RenderApp)]
 pub struct PainterlyPostProcessSettings {
@@ -40,6 +40,12 @@ pub struct PainterlyPostProcessSettings {
     pub params: Vec4,
     /// x = radius_scale, y = edge_crispness, z = sky_depth_cutoff, w = reserved
     pub tuning: Vec4,
+    /// xyz = camera forward unit vector, w = 0.0
+    pub cam_forward: Vec4,
+    /// xyz = camera right vector scaled by tan(fov/2) * aspect_ratio, w = 0.0
+    pub cam_right: Vec4,
+    /// xyz = camera up vector scaled by tan(fov/2), w = 0.0
+    pub cam_up: Vec4,
 }
 
 impl Default for PainterlyPostProcessSettings {
@@ -47,6 +53,9 @@ impl Default for PainterlyPostProcessSettings {
         Self {
             params: Vec4::new(0.0, 1.0, 0.05, 0.0),
             tuning: Vec4::new(1.0, 0.24, 1500.0, 0.0),
+            cam_forward: Vec4::new(0.0, 0.0, -1.0, 0.0),
+            cam_right: Vec4::new(16.0 / 9.0, 0.0, 0.0, 0.0),
+            cam_up: Vec4::new(0.0, 1.0, 0.0, 0.0),
         }
     }
 }
@@ -94,7 +103,13 @@ impl Plugin for PainterlyPostProcessPlugin {
 fn sync_painterly_post_process_settings(
     local_config: Option<Res<LocalConfig>>,
     mut query: Query<
-        (&mut PainterlyPostProcessSettings, &Projection, Option<&DepthOfField>),
+        (
+            &mut PainterlyPostProcessSettings,
+            &Projection,
+            &GlobalTransform,
+            &Camera,
+            Option<&DepthOfField>,
+        ),
         (With<Camera3d>, With<PlayerCamera>),
     >,
 ) {
@@ -102,7 +117,7 @@ fn sync_painterly_post_process_settings(
         .as_ref()
         .is_some_and(|c| c.painterly_enabled);
 
-    for (mut settings, projection, dof) in &mut query {
+    for (mut settings, projection, global_tf, camera, dof) in &mut query {
         let (camera_near, fov_scale) = match projection {
             Projection::Perspective(p) => {
                 // Reference 90 deg vertical FOV -> tan(45 deg) = 1.0.
@@ -113,6 +128,12 @@ fn sync_painterly_post_process_settings(
             }
             _ => (0.05, 1.0),
         };
+        let aspect = camera
+            .logical_viewport_size()
+            .map_or(16.0 / 9.0, |s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 });
+        let forward = global_tf.forward().as_vec3();
+        let right = global_tf.right().as_vec3() * fov_scale * aspect;
+        let up = global_tf.up().as_vec3() * fov_scale;
         let menu_blur_active = if dof.is_some() { 1.0 } else { 0.0 };
 
         settings.params = Vec4::new(
@@ -122,6 +143,9 @@ fn sync_painterly_post_process_settings(
             menu_blur_active,
         );
         settings.tuning = Vec4::new(1.0, 0.24, 1500.0, 0.0);
+        settings.cam_forward = forward.extend(0.0);
+        settings.cam_right = right.extend(0.0);
+        settings.cam_up = up.extend(0.0);
     }
 }
 
@@ -147,14 +171,16 @@ pub struct PainterlyPipelineKey {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum PainterlyPass {
     StructureTensor,
-    TensorBlur,
+    TensorBlurH,
+    TensorBlurV,
     Kuwahara,
 }
 
 #[derive(Component)]
 pub struct ViewPainterlyPipelines {
     tensor_pipeline_id: CachedRenderPipelineId,
-    tensor_blur_pipeline_id: CachedRenderPipelineId,
+    tensor_blur_h_pipeline_id: CachedRenderPipelineId,
+    tensor_blur_v_pipeline_id: CachedRenderPipelineId,
     kuwahara_pipeline_id: CachedRenderPipelineId,
 }
 
@@ -255,10 +281,15 @@ impl SpecializedRenderPipeline for PainterlyPipeline {
                 },
                 "fragment_structure_tensor",
             ),
-            PainterlyPass::TensorBlur => (
-                "painterly_tensor_blur_pipeline",
+            PainterlyPass::TensorBlurH => (
+                "painterly_tensor_blur_h_pipeline",
                 self.tensor_blur_layout.clone(),
-                "fragment_tensor_blur",
+                "fragment_tensor_blur_h",
+            ),
+            PainterlyPass::TensorBlurV => (
+                "painterly_tensor_blur_v_pipeline",
+                self.tensor_blur_layout.clone(),
+                "fragment_tensor_blur_v",
             ),
             PainterlyPass::Kuwahara => (
                 "painterly_kuwahara_pipeline",
@@ -323,11 +354,20 @@ fn prepare_painterly_pipelines(
                 multisample,
             },
         );
-        let tensor_blur_pipeline_id = pipelines.specialize(
+        let tensor_blur_h_pipeline_id = pipelines.specialize(
             &pipeline_cache,
             &painterly_pipeline,
             PainterlyPipelineKey {
-                pass: PainterlyPass::TensorBlur,
+                pass: PainterlyPass::TensorBlurH,
+                target_format: TextureFormat::Rgba16Float,
+                multisample: false,
+            },
+        );
+        let tensor_blur_v_pipeline_id = pipelines.specialize(
+            &pipeline_cache,
+            &painterly_pipeline,
+            PainterlyPipelineKey {
+                pass: PainterlyPass::TensorBlurV,
                 target_format: TextureFormat::Rgba16Float,
                 multisample: false,
             },
@@ -344,7 +384,8 @@ fn prepare_painterly_pipelines(
 
         commands.entity(entity).insert(ViewPainterlyPipelines {
             tensor_pipeline_id,
-            tensor_blur_pipeline_id,
+            tensor_blur_h_pipeline_id,
+            tensor_blur_v_pipeline_id,
             kuwahara_pipeline_id,
         });
     }
@@ -388,12 +429,14 @@ fn painterly_post_process_system(
 
     let (
         Some(tensor_pipeline),
-        Some(tensor_blur_pipeline),
+        Some(tensor_blur_h_pipeline),
+        Some(tensor_blur_v_pipeline),
         Some(kuwahara_pipeline),
         Some(settings_binding),
     ) = (
         pipeline_cache.get_render_pipeline(view_pipelines.tensor_pipeline_id),
-        pipeline_cache.get_render_pipeline(view_pipelines.tensor_blur_pipeline_id),
+        pipeline_cache.get_render_pipeline(view_pipelines.tensor_blur_h_pipeline_id),
+        pipeline_cache.get_render_pipeline(view_pipelines.tensor_blur_v_pipeline_id),
         pipeline_cache.get_render_pipeline(view_pipelines.kuwahara_pipeline_id),
         settings_uniforms.uniforms().binding(),
     ) else {
@@ -409,10 +452,10 @@ fn painterly_post_process_system(
         depth_or_array_layers: 1,
     };
 
-    let tensor_raw = texture_cache.get(
+    let tensor_a = texture_cache.get(
         &render_device,
         TextureDescriptor {
-            label: Some("painterly_tensor_raw"),
+            label: Some("painterly_tensor_a"),
             size: half_size,
             mip_level_count: 1,
             sample_count: 1,
@@ -423,10 +466,10 @@ fn painterly_post_process_system(
         },
     );
 
-    let tensor_smooth = texture_cache.get(
+    let tensor_b = texture_cache.get(
         &render_device,
         TextureDescriptor {
-            label: Some("painterly_tensor_smooth"),
+            label: Some("painterly_tensor_b"),
             size: half_size,
             mip_level_count: 1,
             sample_count: 1,
@@ -451,7 +494,7 @@ fn painterly_post_process_system(
 
     let post_process = view_target.post_process_write();
 
-    // Pass 1: Depth-gated Sobel structure tensor (half resolution)
+    // Pass 1: Domain-tagged depth-gated Sobel structure tensor (half resolution) -> tensor_a
     let tensor_bind_group = ctx.render_device().create_bind_group(
         "painterly_tensor_bind_group",
         &pipeline_cache.get_bind_group_layout(tensor_bgl),
@@ -469,7 +512,7 @@ fn painterly_post_process_system(
             .begin_render_pass(&RenderPassDescriptor {
                 label: Some("painterly_tensor_pass"),
                 color_attachments: &[Some(RenderPassColorAttachment {
-                    view: &tensor_raw.default_view,
+                    view: &tensor_a.default_view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations::default(),
@@ -485,12 +528,12 @@ fn painterly_post_process_system(
         pass.draw(0..3, 0..1);
     }
 
-    // Pass 2: 5x5 Gaussian smoothing of structure tensor (half resolution)
-    let blur_bind_group = ctx.render_device().create_bind_group(
-        "painterly_tensor_blur_bind_group",
+    // Pass 2a: Separable 9-tap Horizontal Gaussian tensor smoothing (half res) -> tensor_b
+    let blur_h_bind_group = ctx.render_device().create_bind_group(
+        "painterly_tensor_blur_h_bind_group",
         &pipeline_cache.get_bind_group_layout(&painterly_pipeline.tensor_blur_layout),
         &BindGroupEntries::sequential((
-            &tensor_raw.default_view,
+            &tensor_a.default_view,
             &painterly_pipeline.linear_sampler,
         )),
     );
@@ -499,9 +542,9 @@ fn painterly_post_process_system(
         let mut pass = ctx
             .command_encoder()
             .begin_render_pass(&RenderPassDescriptor {
-                label: Some("painterly_tensor_blur_pass"),
+                label: Some("painterly_tensor_blur_h_pass"),
                 color_attachments: &[Some(RenderPassColorAttachment {
-                    view: &tensor_smooth.default_view,
+                    view: &tensor_b.default_view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: Operations::default(),
@@ -512,8 +555,40 @@ fn painterly_post_process_system(
                 multiview_mask: None,
             });
 
-        pass.set_pipeline(tensor_blur_pipeline);
-        pass.set_bind_group(0, &blur_bind_group, &[]);
+        pass.set_pipeline(tensor_blur_h_pipeline);
+        pass.set_bind_group(0, &blur_h_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    // Pass 2b: Separable 9-tap Vertical Gaussian tensor smoothing (half res) -> tensor_a
+    let blur_v_bind_group = ctx.render_device().create_bind_group(
+        "painterly_tensor_blur_v_bind_group",
+        &pipeline_cache.get_bind_group_layout(&painterly_pipeline.tensor_blur_layout),
+        &BindGroupEntries::sequential((
+            &tensor_b.default_view,
+            &painterly_pipeline.linear_sampler,
+        )),
+    );
+
+    {
+        let mut pass = ctx
+            .command_encoder()
+            .begin_render_pass(&RenderPassDescriptor {
+                label: Some("painterly_tensor_blur_v_pass"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &tensor_a.default_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations::default(),
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+
+        pass.set_pipeline(tensor_blur_v_pipeline);
+        pass.set_bind_group(0, &blur_v_bind_group, &[]);
         pass.draw(0..3, 0..1);
     }
 
@@ -525,7 +600,7 @@ fn painterly_post_process_system(
             post_process.source,
             &painterly_pipeline.linear_sampler,
             depth_view,
-            &tensor_smooth.default_view,
+            &tensor_a.default_view,
             &painterly_pipeline.linear_sampler,
             settings_binding,
         )),

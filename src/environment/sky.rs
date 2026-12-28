@@ -356,6 +356,12 @@ fn sync_sky_dome(
     *smoothed_aurora = lerp_f32(*smoothed_aurora, target_aurora, aurora_k);
     let aurora_strength = *smoothed_aurora;
 
+    let painterly_flag = if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
+        1.0
+    } else {
+        0.0
+    };
+
     if let Some(mut mat) = materials.get_mut(&material_handle.0) {
         mat.data = SkyDomeUniform {
             up_color: rgba_to_vec4(up_col),
@@ -370,7 +376,12 @@ fn sync_sky_dome(
                 glare_rgb.blue,
                 glare_strength,
             ),
-            rainbow_params: Vec4::new(rainbow_strength, aurora_strength, time.elapsed_secs(), 0.0),
+            rainbow_params: Vec4::new(
+                rainbow_strength,
+                aurora_strength,
+                time.elapsed_secs(),
+                painterly_flag,
+            ),
         };
     }
 }

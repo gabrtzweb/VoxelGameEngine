@@ -400,7 +400,16 @@ pub fn setup_chunk_material(
             sky_sunset_color: Vec4::new(1.38, 0.64, 0.28, 0.0),
             sun_dir_and_factor: Vec4::new(0.0, 1.0, 0.0, 1.0),
             border_fog_color: Vec4::ZERO,
-            border_fog_range: Vec4::new(256.0, 384.0, 0.0, 0.0),
+            border_fog_range: Vec4::new(
+                256.0,
+                384.0,
+                0.0,
+                if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
+                    1.0
+                } else {
+                    0.0
+                },
+            ),
         },
     });
 
