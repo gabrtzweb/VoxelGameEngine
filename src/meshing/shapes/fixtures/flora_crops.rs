@@ -4439,7 +4439,7 @@ fn emit_double_vertical_plane(
         [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
     });
     let uv_f = uv_rect(uv, 16.0);
-    let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+    let uv_b = [uv_f[3], uv_f[2], uv_f[1], uv_f[0]];
     let n_up = [0.0, 1.0, 0.0];
     push_quad_face_uvs(buffers, pts, n_up, layer, frame_count, tint, uv_f);
     push_quad_face_uvs(
@@ -4592,11 +4592,11 @@ pub fn mesh_elephant_ear(
     tint_color: [f32; 4],
 ) {
     let rot = orientation & 3;
-    // Rigid flora lighting on vertical stem wings so the lower/upper seam never splits under wind sway
+    // Rigid flora lighting on vertical stem wings and leaves so joints never split under wind sway
     let mut wing_tint = tint_color;
     wing_tint[3] = 6.0;
     let mut leaf_tint = tint_color;
-    leaf_tint[3] = 5.0;
+    leaf_tint[3] = 6.0;
 
     if !is_top {
         emit_diagonal_cross(
@@ -5076,7 +5076,7 @@ pub fn mesh_giant_clam(
 
     // Upper valve hinged along the back edge (z = 13.5, y = 2.5)
     let hinge = [8.0, 2.5, 13.5];
-    let pitch_deg = if is_open { -48.0 } else { 0.0 };
+    let pitch_deg = if is_open { 48.0 } else { 0.0 };
     let lid_p = |p: [f32; 3]| {
         let pitched = if pitch_deg != 0.0 {
             rot_around_axis_deg(p, hinge, 0, pitch_deg)
@@ -5161,4 +5161,688 @@ pub fn mesh_giant_clam(
             xform_n,
         );
     }
+}
+
+/// Emits a double-sided arbitrary quad with explicit per-vertex UVs in 0..16 texel space,
+/// transformed around an optional axis/origin and rotated by `block_rot` quarter-turns around Y.
+#[allow(clippy::too_many_arguments)]
+fn emit_transformed_double_quad(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    raw_pts: [[f32; 3]; 4],
+    raw_uvs: [[f32; 2]; 4],
+    origin: [f32; 3],
+    axis: u8,
+    angle_deg: f32,
+    block_rot: u8,
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+) {
+    let pts = raw_pts.map(|p| {
+        let r = if angle_deg != 0.0 {
+            rot_around_axis_deg(p, origin, axis, angle_deg)
+        } else {
+            p
+        };
+        let t = rot_y_px(r, block_rot);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    });
+    let uvs = raw_uvs.map(|uv| [uv[0] / 16.0, uv[1] / 16.0]);
+    let uvs_rev = [uvs[3], uvs[2], uvs[1], uvs[0]];
+    let n_up = [0.0, 1.0, 0.0];
+    push_quad_face_uvs(buffers, pts, n_up, layer, frame_count, tint, uvs);
+    push_quad_face_uvs(
+        buffers,
+        [pts[3], pts[2], pts[1], pts[0]],
+        n_up,
+        layer,
+        frame_count,
+        tint,
+        uvs_rev,
+    );
+}
+
+/// 3D Aloe rosette: 4 lower splayed blades + 4 steeper inner blades.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_aloe(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let tint = [1.0, 1.0, 1.0, 6.0];
+    let origin = [8.0, 0.0, 8.0];
+    for pitch in [-40.0_f32, -70.0_f32] {
+        for yaw in [0.0_f32, 90.0_f32, 180.0_f32, 270.0_f32] {
+            emit_angled_horizontal_leaf(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [0.0, 0.0, 8.0],
+                [16.0, 0.0, 24.0],
+                origin,
+                pitch,
+                yaw,
+                rot,
+                [0.0, 16.0, 16.0, 0.0],
+                layer,
+                frame_count,
+                tint,
+            );
+        }
+    }
+}
+
+/// 4-plane star cross flower (2 full-span diagonals + 2 cardinal planes).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_star(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    layer: u16,
+    frame_count: f32,
+) {
+    let tint = [1.0, 1.0, 1.0, 5.0];
+    let uv = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+    let origin = [8.0, 8.0, 8.0];
+    // 2 full-width diagonal planes
+    for angle in [45.0_f32, -45.0_f32] {
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-3.3137, 0.0, 8.0],
+                [19.3137, 0.0, 8.0],
+                [19.3137, 16.0, 8.0],
+                [-3.3137, 16.0, 8.0],
+            ],
+            uv,
+            origin,
+            1,
+            angle,
+            0,
+            layer,
+            frame_count,
+            tint,
+        );
+    }
+    // 2 cardinal planes
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [0.0, 0.0, 8.0],
+            [16.0, 0.0, 8.0],
+            [16.0, 16.0, 8.0],
+            [0.0, 16.0, 8.0],
+        ],
+        uv,
+        origin,
+        1,
+        0.0,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [8.0, 0.0, 0.0],
+            [8.0, 0.0, 16.0],
+            [8.0, 16.0, 16.0],
+            [8.0, 16.0, 0.0],
+        ],
+        uv,
+        origin,
+        1,
+        0.0,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+}
+
+/// 4 outward-tilted vertical stem planes forming an airy cluster.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_splayed(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    layer: u16,
+    frame_count: f32,
+) {
+    let tint = [1.0, 1.0, 1.0, 5.0];
+    let uv = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+    // West (-X tilt)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [4.0, -0.5, 0.0],
+            [4.0, -0.5, 16.0],
+            [4.0, 15.5, 16.0],
+            [4.0, 15.5, 0.0],
+        ],
+        uv,
+        [4.0, 6.0, 8.0],
+        2,
+        22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // East (+X tilt)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [12.0, -0.5, 0.0],
+            [12.0, -0.5, 16.0],
+            [12.0, 15.5, 16.0],
+            [12.0, 15.5, 0.0],
+        ],
+        uv,
+        [12.0, 6.0, 8.0],
+        2,
+        -22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // North (-Z tilt)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [0.0, -0.5, 4.0],
+            [16.0, -0.5, 4.0],
+            [16.0, 15.5, 4.0],
+            [0.0, 15.5, 4.0],
+        ],
+        uv,
+        [8.0, 6.0, 4.0],
+        0,
+        -22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // South (+Z tilt)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [0.0, -0.5, 12.0],
+            [16.0, -0.5, 12.0],
+            [16.0, 15.5, 12.0],
+            [0.0, 15.5, 12.0],
+        ],
+        uv,
+        [8.0, 6.0, 12.0],
+        0,
+        22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+}
+
+/// Cupped 4-petal rosette blossom with central diagonal cross.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_rosette(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    layer: u16,
+    frame_count: f32,
+) {
+    let tint = [1.0, 1.0, 1.0, 6.0];
+    // West petal (-X edge lifted, v=1 at center x=9, v=0 at outer tip x=-7)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [-7.0, 2.5, 16.0],
+            [9.0, 2.5, 16.0],
+            [9.0, 2.5, 0.0],
+            [-7.0, 2.5, 0.0],
+        ],
+        [[0.0, 0.0], [0.0, 16.0], [16.0, 16.0], [16.0, 0.0]],
+        [2.0, 3.0, 8.0],
+        2,
+        -22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // East petal (+X edge lifted, v=1 at center x=7, v=0 at outer tip x=23)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [7.0, 3.0, 16.0],
+            [23.0, 3.0, 16.0],
+            [23.0, 3.0, 0.0],
+            [7.0, 3.0, 0.0],
+        ],
+        [[0.0, 16.0], [0.0, 0.0], [16.0, 0.0], [16.0, 16.0]],
+        [15.0, 4.0, 8.0],
+        2,
+        22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // North petal (-Z edge lifted, v=1 at center z=9, v=0 at outer tip z=-7)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [0.0, 2.5, 9.0],
+            [16.0, 2.5, 9.0],
+            [16.0, 2.5, -7.0],
+            [0.0, 2.5, -7.0],
+        ],
+        [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]],
+        [8.0, 3.0, 2.0],
+        0,
+        22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // South petal (+Z edge lifted, v=1 at center z=7, v=0 at outer tip z=23)
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [0.0, 2.5, 23.0],
+            [16.0, 2.5, 23.0],
+            [16.0, 2.5, 7.0],
+            [0.0, 2.5, 7.0],
+        ],
+        [[16.0, 0.0], [0.0, 0.0], [0.0, 16.0], [16.0, 16.0]],
+        [8.0, 3.0, 14.0],
+        0,
+        -22.5,
+        0,
+        layer,
+        frame_count,
+        tint,
+    );
+    // Central diagonal cross
+    let uv = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+    for angle in [45.0_f32, -45.0_f32] {
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [8.0, 0.0, 0.0],
+                [8.0, 0.0, 16.0],
+                [8.0, 16.0, 16.0],
+                [8.0, 16.0, 0.0],
+            ],
+            uv,
+            [8.0, 7.0, 8.0],
+            1,
+            angle,
+            0,
+            layer,
+            frame_count,
+            tint,
+        );
+    }
+}
+
+/// Tall diagonal cross flower surrounded by 4 tilted basal leaf or petal cards.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_basal(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    side_layer: u16,
+    top_layer: u16,
+    is_poppy: bool,
+    frame_count: f32,
+) {
+    let cross_tint = [1.0, 1.0, 1.0, 5.0];
+    let basal_tint = [1.0, 1.0, 1.0, 6.0];
+    let uv_cross = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+    let origin = [8.0, 8.0, 8.0];
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [8.0, 0.0, -1.2],
+            [8.0, 0.0, 16.8],
+            [8.0, 18.0, 16.8],
+            [8.0, 18.0, -1.2],
+        ],
+        uv_cross,
+        origin,
+        1,
+        45.0,
+        0,
+        side_layer,
+        frame_count,
+        cross_tint,
+    );
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [-1.0, 0.0, 8.0],
+            [17.0, 0.0, 8.0],
+            [17.0, 18.0, 8.0],
+            [-1.0, 18.0, 8.0],
+        ],
+        uv_cross,
+        origin,
+        1,
+        45.0,
+        0,
+        side_layer,
+        frame_count,
+        cross_tint,
+    );
+
+    if is_poppy {
+        // Poppy fallen/low cupped petal ring
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-3.0, 3.25, 17.0],
+                [7.0, 3.25, 17.0],
+                [7.0, 3.25, -1.0],
+                [-3.0, 3.25, -1.0],
+            ],
+            [[0.0, 12.0], [0.0, 4.0], [16.0, 4.0], [16.0, 12.0]],
+            [-2.0, 3.25, 8.0],
+            2,
+            22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [9.0, 3.25, 17.0],
+                [19.0, 3.25, 17.0],
+                [19.0, 3.25, -1.0],
+                [9.0, 3.25, -1.0],
+            ],
+            [[16.0, 4.0], [16.0, 12.0], [0.0, 12.0], [0.0, 4.0]],
+            [18.0, 3.25, 8.0],
+            2,
+            -22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-1.0, 2.25, 19.0],
+                [17.0, 2.25, 19.0],
+                [17.0, 2.25, 9.0],
+                [-1.0, 2.25, 9.0],
+            ],
+            [[16.0, 4.0], [0.0, 4.0], [0.0, 12.0], [16.0, 12.0]],
+            [8.0, 2.25, 17.0],
+            0,
+            22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-1.0, 2.25, 7.0],
+                [17.0, 2.25, 7.0],
+                [17.0, 2.25, -3.0],
+                [-1.0, 2.25, -3.0],
+            ],
+            [[0.0, 12.0], [16.0, 12.0], [16.0, 4.0], [0.0, 4.0]],
+            [8.0, 2.25, -1.0],
+            0,
+            -22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+    } else {
+        // Dandelion basal leaf rosette
+        let b_origin = [8.0, 0.25, 8.0];
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-1.0, 0.25, 10.0],
+                [17.0, 0.25, 10.0],
+                [17.0, 0.25, 0.0],
+                [-1.0, 0.25, 0.0],
+            ],
+            [[0.0, 4.0], [16.0, 4.0], [16.0, 12.0], [0.0, 12.0]],
+            b_origin,
+            0,
+            22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [7.0, 0.25, 17.0],
+                [17.0, 0.25, 17.0],
+                [17.0, 0.25, -1.0],
+                [7.0, 0.25, -1.0],
+            ],
+            [[4.0, 16.0], [12.0, 16.0], [12.0, 0.0], [4.0, 0.0]],
+            b_origin,
+            2,
+            22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-1.0, 0.25, 16.0],
+                [17.0, 0.25, 16.0],
+                [17.0, 0.25, 6.0],
+                [-1.0, 0.25, 6.0],
+            ],
+            [[0.0, 12.0], [16.0, 12.0], [16.0, 4.0], [0.0, 4.0]],
+            b_origin,
+            0,
+            -22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [-1.0, 0.25, 17.0],
+                [9.0, 0.25, 17.0],
+                [9.0, 0.25, -1.0],
+                [-1.0, 0.25, -1.0],
+            ],
+            [[4.0, 16.0], [12.0, 16.0], [12.0, 0.0], [4.0, 0.0]],
+            b_origin,
+            2,
+            -22.5,
+            0,
+            top_layer,
+            frame_count,
+            basal_tint,
+        );
+    }
+}
+
+/// Wall-mounted epiphyte orchid with 2 angled leaf planes and 2 cascading bloom sprays.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_epiphyte(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    spray_a_layer: u16,
+    spray_b_layer: u16,
+    base_layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let tint = [1.0, 1.0, 1.0, 6.0];
+    let uv = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+    // Basal crossed leaf planes anchored against Z=0 wall face
+    for angle in [45.0_f32, -45.0_f32] {
+        emit_transformed_double_quad(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [
+                [8.0, 0.0, 0.0],
+                [8.0, 0.0, 16.0],
+                [8.0, 16.0, 16.0],
+                [8.0, 16.0, 0.0],
+            ],
+            uv,
+            [8.0, 8.0, 0.0],
+            2,
+            angle,
+            rot,
+            base_layer,
+            frame_count,
+            tint,
+        );
+    }
+    // Spray B
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [3.0, -2.0, 9.5],
+            [19.0, -2.0, 9.5],
+            [19.0, 14.0, 9.5],
+            [3.0, 14.0, 9.5],
+        ],
+        uv,
+        [4.0, 12.0, 9.5],
+        1,
+        30.0,
+        rot,
+        spray_b_layer,
+        frame_count,
+        tint,
+    );
+    // Spray A
+    emit_transformed_double_quad(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [
+            [-2.0, -2.0, 7.0],
+            [14.0, -2.0, 7.0],
+            [14.0, 14.0, 7.0],
+            [-2.0, 14.0, 7.0],
+        ],
+        uv,
+        [8.0, 14.0, 7.0],
+        1,
+        -30.0,
+        rot,
+        spray_a_layer,
+        frame_count,
+        tint,
+    );
 }

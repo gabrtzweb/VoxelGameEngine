@@ -25,6 +25,46 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::AquaBarnacles => Some("assets/textures/items/item_barnacles.png"),
         Voxel::AquaSeaUrchin => Some("assets/textures/items/item_sea_urchin.png"),
         Voxel::AquaSeaPickle => Some("assets/textures/items/item_sea_pickle.png"),
+        Voxel::AquaConferva => Some("assets/textures/items/item_conferva.png"),
+        Voxel::AquaSeaWhipBody | Voxel::AquaSeaWhipTip => {
+            Some("assets/textures/items/item_sea_whip.png")
+        }
+        Voxel::VegeAloe => Some("assets/textures/items/item_aloe.png"),
+        Voxel::FlowerMothOrchid => Some("assets/textures/items/item_moth_orchid.png"),
+        Voxel::FlowerPoppy => Some("assets/textures/blocks/flower_poppy.png"),
+        Voxel::FlowerBegoniaBody | Voxel::FlowerBegoniaTip => {
+            Some("assets/textures/blocks/flower_begonia_tip.png")
+        }
+        Voxel::FlowerFireweedBody | Voxel::FlowerFireweedTip => {
+            Some("assets/textures/blocks/flower_fireweed_tip.png")
+        }
+        Voxel::FlowerGardeniaBody | Voxel::FlowerGardeniaTip => {
+            Some("assets/textures/blocks/flower_gardenia_tip.png")
+        }
+        Voxel::FlowerGoldenrodBody | Voxel::FlowerGoldenrodTip => {
+            Some("assets/textures/blocks/flower_goldenrod_tip.png")
+        }
+        Voxel::FlowerHeliconiaBody | Voxel::FlowerHeliconiaTip => {
+            Some("assets/textures/blocks/flower_heliconia_tip.png")
+        }
+        Voxel::FlowerHydrangeaBody | Voxel::FlowerHydrangeaTip => {
+            Some("assets/textures/blocks/flower_hydrangea_tip.png")
+        }
+        Voxel::FlowerLilacBody | Voxel::FlowerLilacTip => {
+            Some("assets/textures/blocks/flower_lilac_tip.png")
+        }
+        Voxel::FlowerMartagonLilyBody | Voxel::FlowerMartagonLilyTip => {
+            Some("assets/textures/blocks/flower_martagon_lily_tip.png")
+        }
+        Voxel::FlowerPeonyBody | Voxel::FlowerPeonyTip => {
+            Some("assets/textures/blocks/flower_peony_tip.png")
+        }
+        Voxel::FlowerRoseBushBody | Voxel::FlowerRoseBushTip => {
+            Some("assets/textures/blocks/flower_rose_bush_tip.png")
+        }
+        Voxel::FlowerSnapdragonBody | Voxel::FlowerSnapdragonTip => {
+            Some("assets/textures/blocks/flower_snapdragon_tip.png")
+        }
         Voxel::DropPearl => Some("assets/textures/items/drop_pearl.png"),
         Voxel::NestAntSpire => Some("assets/textures/items/item_ant_spire.png"),
         Voxel::NestTermiteSpire => Some("assets/textures/items/item_termite_spire.png"),
@@ -154,10 +194,12 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropSlimeBallGreen => Some("assets/textures/items/drop_slime_ball_green.png"),
         Voxel::DropSlimeBallRed => Some("assets/textures/items/drop_slime_ball_red.png"),
         Voxel::DropSnowPile => Some("assets/textures/items/drop_snow_pile.png"),
-        Voxel::DropSoilArcticMossClump => {
-            Some("assets/textures/items/drop_soil_arctic_moss_clump.png")
-        }
-        Voxel::DropSoilMossClump => Some("assets/textures/items/drop_soil_moss_clump.png"),
+        Voxel::DropArcticMossClump => Some("assets/textures/items/drop_arctic_moss_clump.png"),
+        Voxel::DropMossClump => Some("assets/textures/items/drop_moss_clump.png"),
+        Voxel::DropSandCommonPile => Some("assets/textures/items/drop_sand_common_pile.png"),
+        Voxel::DropSandDunePile => Some("assets/textures/items/drop_sand_dune_pile.png"),
+        Voxel::DropSandRedPile => Some("assets/textures/items/drop_sand_red_pile.png"),
+        Voxel::DropSandWhitePile => Some("assets/textures/items/drop_sand_white_pile.png"),
         Voxel::DropStick => Some("assets/textures/items/drop_stick.png"),
         Voxel::DropSugarCane => Some("assets/textures/items/drop_sugar_cane.png"),
         Voxel::DropTundraGrassClump => Some("assets/textures/items/drop_tundra_grass_clump.png"),

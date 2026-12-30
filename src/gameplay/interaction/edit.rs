@@ -1877,12 +1877,35 @@ pub(super) fn edit_voxels(
                 place_voxel_type,
             );
             if !placed.is_empty() {
-                let orient: u8 = if place_voxel_type == Voxel::VegeElephantEarBottom {
+                let orient: u8 = if place_voxel_type == Voxel::VegeElephantEarBottom
+                    || place_voxel_type == Voxel::VegeAloe
+                {
                     let h = (place_position.x.wrapping_mul(73_856_093)
                         ^ place_position.y.wrapping_mul(19_349_663)
                         ^ place_position.z.wrapping_mul(83_492_791))
                     .unsigned_abs();
                     (h & 3) as u8
+                } else if place_voxel_type == Voxel::FlowerMothOrchid {
+                    if target.face_normal.z > 0 {
+                        0 // Mounted on North (-Z) wall, blooming toward +Z
+                    } else if target.face_normal.x < 0 {
+                        1 // Mounted on East (+X) wall, blooming toward -X
+                    } else if target.face_normal.z < 0 {
+                        2 // Mounted on South (+Z) wall, blooming toward -Z
+                    } else if target.face_normal.x > 0 {
+                        3 // Mounted on West (-X) wall, blooming toward +X
+                    } else if let Ok(cam_tf) = camera_query.single() {
+                        let fwd = cam_tf.forward();
+                        if fwd.z.abs() >= fwd.x.abs() {
+                            if fwd.z < 0.0 { 0 } else { 2 }
+                        } else if fwd.x > 0.0 {
+                            3
+                        } else {
+                            1
+                        }
+                    } else {
+                        0
+                    }
                 } else if place_voxel_type == Voxel::AquaGiantClam {
                     let facing: u8 = if let Ok(cam_tf) = camera_query.single() {
                         let fwd = cam_tf.forward();

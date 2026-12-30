@@ -177,8 +177,17 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
             vec![(Voxel::DropAquaAlgaeSargassum, 1)]
         }
 
-        // Moss Block -> Moss Clumps (MossCarpet still drops itself)
-        Voxel::Moss => vec![(Voxel::DropSoilMossClump, (next_rand() % 3) + 2)],
+        // Moss Blocks -> Moss Clumps (MossCarpet still drops itself)
+        Voxel::Moss => vec![(Voxel::DropMossClump, (next_rand() % 3) + 2)],
+        Voxel::ArcticMoss => vec![(Voxel::DropArcticMossClump, (next_rand() % 3) + 2)],
+
+        // Sand Blocks -> Sand Piles
+        Voxel::SandCommon | Voxel::SeagrassSand => {
+            vec![(Voxel::DropSandCommonPile, (next_rand() % 3) + 2)]
+        }
+        Voxel::SandDune => vec![(Voxel::DropSandDunePile, (next_rand() % 3) + 2)],
+        Voxel::SandRed => vec![(Voxel::DropSandRedPile, (next_rand() % 3) + 2)],
+        Voxel::SandWhite => vec![(Voxel::DropSandWhitePile, (next_rand() % 3) + 2)],
 
         // Grass Blocks -> Grass Clumps
         Voxel::Grass => vec![(Voxel::DropGrassClump, 1)],

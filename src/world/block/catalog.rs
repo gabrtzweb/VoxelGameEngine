@@ -21,6 +21,12 @@ impl Voxel {
         if id == "drop_poop" {
             return Some(Self::DropPoop);
         }
+        if id == "drop_soil_arctic_moss_clump" {
+            return Some(Self::DropArcticMossClump);
+        }
+        if id == "drop_soil_moss_clump" {
+            return Some(Self::DropMossClump);
+        }
         VOXEL_DATA
             .iter()
             .position(|&(i, _, _)| i == id)
@@ -236,6 +242,9 @@ impl Voxel {
             Self::VegeClover => Some("vege_clover_flower"),
             Self::VegeCottongrass => Some("vege_cottongrass_overlay"),
             Self::AquaGiantClam => Some("aqua_giant_clam_mantle"),
+            Self::FlowerDandelion => Some("flower_dandelion_base"),
+            Self::FlowerPoppy => Some("flower_poppy_petals"),
+            Self::FlowerMothOrchid => Some("flower_moth_orchid_b"),
             _ => None,
         }
     }
@@ -268,6 +277,7 @@ impl Voxel {
             Self::CharredLog => Some("tree_charred_log"),
             Self::MushroomStem => Some("mushroom_stem_top"),
             Self::WildCactus => Some("wild_cactus_bot"),
+            Self::FlowerMothOrchid => Some("flower_moth_orchid_flat"),
             Self::MelonBlock => Some("crops_watermelon_bot"),
             Self::PumpkinBlock => Some("crops_pumpkin_bot"),
             Self::BoneBlock => Some("organic_bone_top"),
@@ -661,6 +671,43 @@ impl Voxel {
             Self::VegeElephantEarBottom | Self::VegeElephantEarTop => BlockShape::ElephantEar,
             Self::VegeClover => BlockShape::Clover,
             Self::AquaGiantClam => BlockShape::GiantClam,
+            Self::AquaSeaWhipBody
+            | Self::AquaSeaWhipTip
+            | Self::FlowerBlueOrchid
+            | Self::FlowerBluebell
+            | Self::FlowerCornflower
+            | Self::FlowerHeather
+            | Self::FlowerLilyOfTheValley
+            | Self::FlowerLupine
+            | Self::FlowerOxeyeDaisy
+            | Self::FlowerBegoniaBody
+            | Self::FlowerBegoniaTip
+            | Self::FlowerFireweedBody
+            | Self::FlowerFireweedTip
+            | Self::FlowerGardeniaBody
+            | Self::FlowerGardeniaTip
+            | Self::FlowerGoldenrodBody
+            | Self::FlowerGoldenrodTip
+            | Self::FlowerHeliconiaBody
+            | Self::FlowerHeliconiaTip
+            | Self::FlowerHydrangeaBody
+            | Self::FlowerHydrangeaTip
+            | Self::FlowerLilacBody
+            | Self::FlowerLilacTip
+            | Self::FlowerMartagonLilyBody
+            | Self::FlowerMartagonLilyTip
+            | Self::FlowerPeonyBody
+            | Self::FlowerPeonyTip
+            | Self::FlowerRoseBushBody
+            | Self::FlowerRoseBushTip
+            | Self::FlowerSnapdragonBody
+            | Self::FlowerSnapdragonTip => BlockShape::CrossBillboard,
+            Self::VegeAloe => BlockShape::Aloe,
+            Self::FlowerAllium => BlockShape::FlowerStar,
+            Self::FlowerAzureBluet => BlockShape::FlowerSplayed,
+            Self::FlowerCactusFlower => BlockShape::FlowerRosette,
+            Self::FlowerDandelion | Self::FlowerPoppy => BlockShape::FlowerBasal,
+            Self::FlowerMothOrchid => BlockShape::FlowerEpiphyte,
             _ => BlockShape::Full,
         }
     }
@@ -689,6 +736,42 @@ impl Voxel {
                     | Self::VegeElephantEarTop
                     | Self::VegeClover
                     | Self::AquaGiantClam
+                    | Self::VegeAloe
+                    | Self::FlowerAllium
+                    | Self::FlowerAzureBluet
+                    | Self::FlowerBlueOrchid
+                    | Self::FlowerBluebell
+                    | Self::FlowerCactusFlower
+                    | Self::FlowerCornflower
+                    | Self::FlowerDandelion
+                    | Self::FlowerHeather
+                    | Self::FlowerLilyOfTheValley
+                    | Self::FlowerLupine
+                    | Self::FlowerMothOrchid
+                    | Self::FlowerOxeyeDaisy
+                    | Self::FlowerPoppy
+                    | Self::FlowerBegoniaBody
+                    | Self::FlowerBegoniaTip
+                    | Self::FlowerFireweedBody
+                    | Self::FlowerFireweedTip
+                    | Self::FlowerGardeniaBody
+                    | Self::FlowerGardeniaTip
+                    | Self::FlowerGoldenrodBody
+                    | Self::FlowerGoldenrodTip
+                    | Self::FlowerHeliconiaBody
+                    | Self::FlowerHeliconiaTip
+                    | Self::FlowerHydrangeaBody
+                    | Self::FlowerHydrangeaTip
+                    | Self::FlowerLilacBody
+                    | Self::FlowerLilacTip
+                    | Self::FlowerMartagonLilyBody
+                    | Self::FlowerMartagonLilyTip
+                    | Self::FlowerPeonyBody
+                    | Self::FlowerPeonyTip
+                    | Self::FlowerRoseBushBody
+                    | Self::FlowerRoseBushTip
+                    | Self::FlowerSnapdragonBody
+                    | Self::FlowerSnapdragonTip
             )
             || self == Self::WildCactus
             || matches!(

@@ -651,6 +651,57 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
+        if shape == BlockShape::Aloe {
+            fixtures::mesh_aloe(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+            );
+            continue;
+        }
+        if shape == BlockShape::FlowerStar {
+            fixtures::mesh_flower_star(buffers, fx, fy, fz, side_layer, frame_count_f32);
+            continue;
+        }
+        if shape == BlockShape::FlowerSplayed {
+            fixtures::mesh_flower_splayed(buffers, fx, fy, fz, side_layer, frame_count_f32);
+            continue;
+        }
+        if shape == BlockShape::FlowerRosette {
+            fixtures::mesh_flower_rosette(buffers, fx, fy, fz, side_layer, frame_count_f32);
+            continue;
+        }
+        if shape == BlockShape::FlowerBasal {
+            fixtures::mesh_flower_basal(
+                buffers,
+                fx,
+                fy,
+                fz,
+                side_layer,
+                top_layer,
+                voxel == Voxel::FlowerPoppy,
+                frame_count_f32,
+            );
+            continue;
+        }
+        if shape == BlockShape::FlowerEpiphyte {
+            fixtures::mesh_flower_epiphyte(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                top_layer,
+                bottom_layer,
+                frame_count_f32,
+            );
+            continue;
+        }
         if shape == BlockShape::GiantClam {
             fixtures::mesh_giant_clam(
                 buffers,
@@ -1448,6 +1499,12 @@ pub fn mesh_shaped_voxels(
             | BlockShape::ElephantEar
             | BlockShape::Clover
             | BlockShape::GiantClam
+            | BlockShape::Aloe
+            | BlockShape::FlowerStar
+            | BlockShape::FlowerSplayed
+            | BlockShape::FlowerRosette
+            | BlockShape::FlowerBasal
+            | BlockShape::FlowerEpiphyte
             | BlockShape::FanWorm
             | BlockShape::Spire
             | BlockShape::PalmSkirt => unreachable!(),

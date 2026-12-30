@@ -601,8 +601,8 @@ pub enum Voxel {
     DropSlimeBallGreen = 580,
     DropSlimeBallRed = 581,
     DropSnowPile = 582,
-    DropSoilArcticMossClump = 583,
-    DropSoilMossClump = 584,
+    DropArcticMossClump = 583,
+    DropMossClump = 584,
     DropStick = 585,
     DropSugarCane = 586,
     DropTundraGrassClump = 587,
@@ -922,6 +922,48 @@ pub enum Voxel {
     VegeBeachGrass = 901,
     VegeCottongrass = 902,
     AquaGiantClam = 903,
+    DropSandCommonPile = 904,
+    DropSandDunePile = 905,
+    DropSandRedPile = 906,
+    DropSandWhitePile = 907,
+    AquaSeaWhipBody = 908,
+    AquaSeaWhipTip = 909,
+    VegeAloe = 910,
+    FlowerAllium = 911,
+    FlowerAzureBluet = 912,
+    FlowerBlueOrchid = 913,
+    FlowerBluebell = 914,
+    FlowerCactusFlower = 915,
+    FlowerCornflower = 916,
+    FlowerDandelion = 917,
+    FlowerHeather = 918,
+    FlowerLilyOfTheValley = 919,
+    FlowerLupine = 920,
+    FlowerMothOrchid = 921,
+    FlowerOxeyeDaisy = 922,
+    FlowerPoppy = 923,
+    FlowerBegoniaBody = 924,
+    FlowerBegoniaTip = 925,
+    FlowerFireweedBody = 926,
+    FlowerFireweedTip = 927,
+    FlowerGardeniaBody = 928,
+    FlowerGardeniaTip = 929,
+    FlowerGoldenrodBody = 930,
+    FlowerGoldenrodTip = 931,
+    FlowerHeliconiaBody = 932,
+    FlowerHeliconiaTip = 933,
+    FlowerHydrangeaBody = 934,
+    FlowerHydrangeaTip = 935,
+    FlowerLilacBody = 936,
+    FlowerLilacTip = 937,
+    FlowerMartagonLilyBody = 938,
+    FlowerMartagonLilyTip = 939,
+    FlowerPeonyBody = 940,
+    FlowerPeonyTip = 941,
+    FlowerRoseBushBody = 942,
+    FlowerRoseBushTip = 943,
+    FlowerSnapdragonBody = 944,
+    FlowerSnapdragonTip = 945,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1138,6 +1180,8 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::SeagrassBody,
     Voxel::SeagrassTip,
     Voxel::Seaweed,
+    Voxel::AquaSeaWhipBody,
+    Voxel::AquaSeaWhipTip,
 ];
 
 const GROUP_TREES_WOOD: &[Voxel] = &[
@@ -1256,6 +1300,7 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeArcticMossHangingBody,
     Voxel::VegeArcticMossHangingTip,
     Voxel::VegeArcticMossgrass,
+    Voxel::VegeAloe,
     Voxel::VegeBracken,
     Voxel::VegeBush,
     Voxel::VegeCactusBarrel,
@@ -1552,6 +1597,44 @@ const GROUP_ELEMENTS: &[Voxel] = &[
 
 const GROUP_PREFAB_TOOLS: &[Voxel] = &[Voxel::PrefabAnchor, Voxel::PrefabVoid, Voxel::PrefabSocket];
 
+const GROUP_FLOWERS: &[Voxel] = &[
+    Voxel::FlowerAllium,
+    Voxel::FlowerAzureBluet,
+    Voxel::FlowerBlueOrchid,
+    Voxel::FlowerBluebell,
+    Voxel::FlowerCactusFlower,
+    Voxel::FlowerCornflower,
+    Voxel::FlowerDandelion,
+    Voxel::FlowerHeather,
+    Voxel::FlowerLilyOfTheValley,
+    Voxel::FlowerLupine,
+    Voxel::FlowerMothOrchid,
+    Voxel::FlowerOxeyeDaisy,
+    Voxel::FlowerPoppy,
+    Voxel::FlowerBegoniaBody,
+    Voxel::FlowerBegoniaTip,
+    Voxel::FlowerFireweedBody,
+    Voxel::FlowerFireweedTip,
+    Voxel::FlowerGardeniaBody,
+    Voxel::FlowerGardeniaTip,
+    Voxel::FlowerGoldenrodBody,
+    Voxel::FlowerGoldenrodTip,
+    Voxel::FlowerHeliconiaBody,
+    Voxel::FlowerHeliconiaTip,
+    Voxel::FlowerHydrangeaBody,
+    Voxel::FlowerHydrangeaTip,
+    Voxel::FlowerLilacBody,
+    Voxel::FlowerLilacTip,
+    Voxel::FlowerMartagonLilyBody,
+    Voxel::FlowerMartagonLilyTip,
+    Voxel::FlowerPeonyBody,
+    Voxel::FlowerPeonyTip,
+    Voxel::FlowerRoseBushBody,
+    Voxel::FlowerRoseBushTip,
+    Voxel::FlowerSnapdragonBody,
+    Voxel::FlowerSnapdragonTip,
+];
+
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Liquids & Frost", GROUP_LIQUIDS_FROST),
     ("Soils & Turfs", GROUP_SOILS_TURFS),
@@ -1561,6 +1644,7 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Aquatic & Corals", GROUP_AQUATIC_CORALS),
     ("Trees & Wood", GROUP_TREES_WOOD),
     ("Mushrooms", GROUP_MUSHROOMS),
+    ("Flowers", GROUP_FLOWERS),
     ("Vegetation", GROUP_VEGETATION),
     ("Wild Flora", GROUP_WILD_FLORA),
     ("Crops", GROUP_CROPS),
@@ -1572,8 +1656,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=894).
-    pub const ALL: [Voxel; 901] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=945).
+    pub const ALL: [Voxel; 943] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1585,8 +1669,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 903 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 903.
+        if val <= 945 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 945.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1703,6 +1787,18 @@ impl Voxel {
             Self::VegeSedgeGrassTip => Self::VegeSedgeGrassBody,
             Self::PoopPile => Self::DropPoop,
             Self::VegeElephantEarTop => Self::VegeElephantEarBottom,
+            Self::AquaSeaWhipTip => Self::AquaSeaWhipBody,
+            Self::FlowerBegoniaTip => Self::FlowerBegoniaBody,
+            Self::FlowerFireweedTip => Self::FlowerFireweedBody,
+            Self::FlowerGardeniaTip => Self::FlowerGardeniaBody,
+            Self::FlowerGoldenrodTip => Self::FlowerGoldenrodBody,
+            Self::FlowerHeliconiaTip => Self::FlowerHeliconiaBody,
+            Self::FlowerHydrangeaTip => Self::FlowerHydrangeaBody,
+            Self::FlowerLilacTip => Self::FlowerLilacBody,
+            Self::FlowerMartagonLilyTip => Self::FlowerMartagonLilyBody,
+            Self::FlowerPeonyTip => Self::FlowerPeonyBody,
+            Self::FlowerRoseBushTip => Self::FlowerRoseBushBody,
+            Self::FlowerSnapdragonTip => Self::FlowerSnapdragonBody,
             _ => self,
         }
     }
@@ -2001,6 +2097,7 @@ impl Voxel {
         matches!(
             self,
             Self::SeagrassBody
+                | Self::AquaSeaWhipBody
                 | Self::VegeCattailBody
                 | Self::VegeJungleFernBody
                 | Self::VegeMossSetaeBody
@@ -2011,6 +2108,17 @@ impl Voxel {
                 | Self::WildRiceBody
                 | Self::CropRiceSupporting
                 | Self::CropBuddingTomatoesStage3
+                | Self::FlowerBegoniaBody
+                | Self::FlowerFireweedBody
+                | Self::FlowerGardeniaBody
+                | Self::FlowerGoldenrodBody
+                | Self::FlowerHeliconiaBody
+                | Self::FlowerHydrangeaBody
+                | Self::FlowerLilacBody
+                | Self::FlowerMartagonLilyBody
+                | Self::FlowerPeonyBody
+                | Self::FlowerRoseBushBody
+                | Self::FlowerSnapdragonBody
         )
     }
 
@@ -2019,6 +2127,7 @@ impl Voxel {
         matches!(
             self,
             Self::SeagrassTip
+                | Self::AquaSeaWhipTip
                 | Self::VegeCattailTip
                 | Self::VegeJungleFernTip
                 | Self::VegeMossSetaeTip
@@ -2035,6 +2144,17 @@ impl Voxel {
                 | Self::CropTomatoesStage1
                 | Self::CropTomatoesStage2
                 | Self::CropTomatoesStage3
+                | Self::FlowerBegoniaTip
+                | Self::FlowerFireweedTip
+                | Self::FlowerGardeniaTip
+                | Self::FlowerGoldenrodTip
+                | Self::FlowerHeliconiaTip
+                | Self::FlowerHydrangeaTip
+                | Self::FlowerLilacTip
+                | Self::FlowerMartagonLilyTip
+                | Self::FlowerPeonyTip
+                | Self::FlowerRoseBushTip
+                | Self::FlowerSnapdragonTip
         )
     }
 
@@ -2042,6 +2162,7 @@ impl Voxel {
     pub const fn double_tall_top_partner(self) -> Option<Voxel> {
         match self {
             Self::SeagrassBody => Some(Self::SeagrassTip),
+            Self::AquaSeaWhipBody => Some(Self::AquaSeaWhipTip),
             Self::VegeCattailBody => Some(Self::VegeCattailTip),
             Self::VegeJungleFernBody => Some(Self::VegeJungleFernTip),
             Self::VegeMossSetaeBody => Some(Self::VegeMossSetaeTip),
@@ -2050,6 +2171,17 @@ impl Voxel {
             Self::VegeElephantEarBottom => Some(Self::VegeElephantEarTop),
             Self::VegeSilvergrassBody => Some(Self::VegeSilvergrassTip),
             Self::WildRiceBody => Some(Self::WildRiceTip),
+            Self::FlowerBegoniaBody => Some(Self::FlowerBegoniaTip),
+            Self::FlowerFireweedBody => Some(Self::FlowerFireweedTip),
+            Self::FlowerGardeniaBody => Some(Self::FlowerGardeniaTip),
+            Self::FlowerGoldenrodBody => Some(Self::FlowerGoldenrodTip),
+            Self::FlowerHeliconiaBody => Some(Self::FlowerHeliconiaTip),
+            Self::FlowerHydrangeaBody => Some(Self::FlowerHydrangeaTip),
+            Self::FlowerLilacBody => Some(Self::FlowerLilacTip),
+            Self::FlowerMartagonLilyBody => Some(Self::FlowerMartagonLilyTip),
+            Self::FlowerPeonyBody => Some(Self::FlowerPeonyTip),
+            Self::FlowerRoseBushBody => Some(Self::FlowerRoseBushTip),
+            Self::FlowerSnapdragonBody => Some(Self::FlowerSnapdragonTip),
             _ => None,
         }
     }
@@ -2058,6 +2190,7 @@ impl Voxel {
     pub const fn double_tall_bottom_partner(self) -> Option<Voxel> {
         match self {
             Self::SeagrassTip => Some(Self::SeagrassBody),
+            Self::AquaSeaWhipTip => Some(Self::AquaSeaWhipBody),
             Self::VegeCattailTip => Some(Self::VegeCattailBody),
             Self::VegeJungleFernTip => Some(Self::VegeJungleFernBody),
             Self::VegeMossSetaeTip => Some(Self::VegeMossSetaeBody),
@@ -2066,6 +2199,17 @@ impl Voxel {
             Self::VegeElephantEarTop => Some(Self::VegeElephantEarBottom),
             Self::VegeSilvergrassTip => Some(Self::VegeSilvergrassBody),
             Self::WildRiceTip => Some(Self::WildRiceBody),
+            Self::FlowerBegoniaTip => Some(Self::FlowerBegoniaBody),
+            Self::FlowerFireweedTip => Some(Self::FlowerFireweedBody),
+            Self::FlowerGardeniaTip => Some(Self::FlowerGardeniaBody),
+            Self::FlowerGoldenrodTip => Some(Self::FlowerGoldenrodBody),
+            Self::FlowerHeliconiaTip => Some(Self::FlowerHeliconiaBody),
+            Self::FlowerHydrangeaTip => Some(Self::FlowerHydrangeaBody),
+            Self::FlowerLilacTip => Some(Self::FlowerLilacBody),
+            Self::FlowerMartagonLilyTip => Some(Self::FlowerMartagonLilyBody),
+            Self::FlowerPeonyTip => Some(Self::FlowerPeonyBody),
+            Self::FlowerRoseBushTip => Some(Self::FlowerRoseBushBody),
+            Self::FlowerSnapdragonTip => Some(Self::FlowerSnapdragonBody),
             Self::CropTomatoesStage0
             | Self::CropTomatoesStage1
             | Self::CropTomatoesStage2
@@ -2079,8 +2223,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 901] {
-    let mut arr = [Voxel::Air; 901];
+const fn generate_all_voxels() -> [Voxel; 943] {
+    let mut arr = [Voxel::Air; 943];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -2091,5 +2235,5 @@ const fn generate_all_voxels() -> [Voxel; 901] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 903);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 945);
 };

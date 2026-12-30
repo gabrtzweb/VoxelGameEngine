@@ -56,6 +56,12 @@ pub enum BlockShape {
     ElephantEar = 47,
     Clover = 48,
     GiantClam = 49,
+    Aloe = 50,
+    FlowerStar = 51,
+    FlowerSplayed = 52,
+    FlowerRosette = 53,
+    FlowerBasal = 54,
+    FlowerEpiphyte = 55,
 }
 
 #[repr(u8)]
@@ -90,8 +96,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 50 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 50] {
+    /// All 56 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 56] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -143,6 +149,12 @@ impl BlockShape {
             BlockShape::ElephantEar,
             BlockShape::Clover,
             BlockShape::GiantClam,
+            BlockShape::Aloe,
+            BlockShape::FlowerStar,
+            BlockShape::FlowerSplayed,
+            BlockShape::FlowerRosette,
+            BlockShape::FlowerBasal,
+            BlockShape::FlowerEpiphyte,
         ]
     }
 
@@ -208,6 +220,12 @@ impl BlockShape {
             Self::ElephantEar => "Elephant Ear",
             Self::Clover => "Clover",
             Self::GiantClam => "Giant Clam",
+            Self::Aloe => "Aloe",
+            Self::FlowerStar => "Star Flower",
+            Self::FlowerSplayed => "Splayed Flower",
+            Self::FlowerRosette => "Rosette Flower",
+            Self::FlowerBasal => "Basal Flower",
+            Self::FlowerEpiphyte => "Epiphyte Flower",
         }
     }
 
@@ -263,6 +281,12 @@ impl BlockShape {
             Self::ElephantEar => "ELEPHANT_EAR",
             Self::Clover => "CLOVER",
             Self::GiantClam => "GIANT_CLAM",
+            Self::Aloe => "ALOE",
+            Self::FlowerStar => "FLOWER_STAR",
+            Self::FlowerSplayed => "FLOWER_SPLAYED",
+            Self::FlowerRosette => "FLOWER_ROSETTE",
+            Self::FlowerBasal => "FLOWER_BASAL",
+            Self::FlowerEpiphyte => "FLOWER_EPIPHYTE",
         }
     }
 
@@ -284,7 +308,11 @@ impl BlockShape {
             | Self::Mushroom
             | Self::RecessedBox
             | Self::Spire
-            | Self::JungleBrake => 1,
+            | Self::JungleBrake
+            | Self::FlowerStar
+            | Self::FlowerSplayed
+            | Self::FlowerRosette
+            | Self::FlowerBasal => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
@@ -307,7 +335,9 @@ impl BlockShape {
             | Self::FanWorm
             | Self::PalmSkirt
             | Self::Poop
-            | Self::ElephantEar => 4,
+            | Self::ElephantEar
+            | Self::Aloe
+            | Self::FlowerEpiphyte => 4,
             Self::Clover => 32,
             Self::GiantClam => 16,
             Self::CobwebArch | Self::Lantern => 2,
@@ -397,7 +427,9 @@ impl BlockShape {
             | Self::FanWorm
             | Self::PalmSkirt
             | Self::Poop
-            | Self::ElephantEar => match orientation % 4 {
+            | Self::ElephantEar
+            | Self::Aloe
+            | Self::FlowerEpiphyte => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
@@ -442,7 +474,11 @@ impl BlockShape {
             | Self::Mushroom
             | Self::RecessedBox
             | Self::Spire
-            | Self::JungleBrake => "Floor",
+            | Self::JungleBrake
+            | Self::FlowerStar
+            | Self::FlowerSplayed
+            | Self::FlowerRosette
+            | Self::FlowerBasal => "Floor",
         }
     }
 
@@ -751,6 +787,24 @@ impl BlockShape {
                 ],
                 None,
             ),
+            Self::Aloe => ([Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, 0.85, 0.9)], None),
+            Self::FlowerStar => (
+                [Vec3::new(0.18, 0.0, 0.18), Vec3::new(0.82, 0.85, 0.82)],
+                None,
+            ),
+            Self::FlowerSplayed => (
+                [Vec3::new(0.15, 0.0, 0.15), Vec3::new(0.85, 0.72, 0.85)],
+                None,
+            ),
+            Self::FlowerRosette => (
+                [Vec3::new(0.18, 0.0, 0.18), Vec3::new(0.82, 0.45, 0.82)],
+                None,
+            ),
+            Self::FlowerBasal => (
+                [Vec3::new(0.15, 0.0, 0.15), Vec3::new(0.85, 0.85, 0.85)],
+                None,
+            ),
+            Self::FlowerEpiphyte => ([Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, 0.9, 0.9)], None),
             Self::Clover => (
                 [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 3.0 / 16.0, 1.0)],
                 None,

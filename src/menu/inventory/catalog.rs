@@ -106,6 +106,7 @@ impl CreativeCategory {
                     || is_path
                     || id.starts_with("drop_clay_")
                     || id.starts_with("drop_mud_")
+                    || id.starts_with("drop_sand_")
             }
             Self::Ores => {
                 is_ore
@@ -116,6 +117,7 @@ impl CreativeCategory {
             }
             Self::Vegetation => {
                 tex.starts_with("mushroom_")
+                    || tex.starts_with("flower_")
                     || is_moss
                     || is_marine_flora
                     || tex.starts_with("vege_")
@@ -124,6 +126,8 @@ impl CreativeCategory {
                     || id.starts_with("drop_aqua_")
                     || id.starts_with("drop_seed_")
                     || id.starts_with("food_")
+                    || id == "drop_moss_clump"
+                    || id == "drop_arctic_moss_clump"
             }
             Self::Organics => {
                 tex.starts_with("organic_")

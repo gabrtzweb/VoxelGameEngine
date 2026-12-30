@@ -15,7 +15,7 @@ PALETTE 3
 tree_pine_log
 tree_pine_branch
 tree_pine_leaves
-BLOCKS 90
+BLOCKS 95
 0 0 0 0 0 0
 0 1 0 0 0 0
 0 2 0 0 0 0
@@ -104,5 +104,10 @@ BLOCKS 90
 0 10 0 0 0 0
 1 10 0 2 0 0
 0 10 1 2 0 0
+0 11 -1 2 0 0
+-1 11 0 2 0 0
+0 11 0 2 0 0
+1 11 0 2 0 0
+0 11 1 2 0 0
 0 12 0 2 0 0
 0 13 0 2 0 0

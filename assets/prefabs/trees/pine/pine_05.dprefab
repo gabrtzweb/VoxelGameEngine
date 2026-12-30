@@ -16,7 +16,7 @@ tree_pine_bark
 tree_pine_log
 tree_pine_leaves
 tree_pine_branch
-BLOCKS 265
+BLOCKS 269
 0 0 -2 0 1 0
 0 0 -1 0 0 0
 -2 0 0 0 1 0
@@ -279,6 +279,10 @@ BLOCKS 265
 0 16 0 1 0 0
 1 16 0 2 0 0
 0 16 1 2 0 0
+0 17 -1 2 0 0
+-1 17 0 2 0 0
 0 17 0 2 0 0
+1 17 0 2 0 0
+0 17 1 2 0 0
 0 18 0 2 0 0
 0 19 0 2 0 0

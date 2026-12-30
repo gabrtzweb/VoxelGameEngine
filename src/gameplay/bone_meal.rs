@@ -585,7 +585,12 @@ fn is_submerged_spread_flora(voxel: Voxel) -> bool {
         || algae_pair(voxel).is_some()
         || matches!(
             voxel,
-            Voxel::Seagrass | Voxel::SeagrassBody | Voxel::SeagrassTip | Voxel::Seaweed
+            Voxel::Seagrass
+                | Voxel::SeagrassBody
+                | Voxel::SeagrassTip
+                | Voxel::Seaweed
+                | Voxel::AquaSeaWhipBody
+                | Voxel::AquaSeaWhipTip
         )
 }
 
@@ -744,6 +749,19 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
 
     // Underwater flora, corals & coral fans
     if is_submerged_spread_flora(hit_vox) {
+        if matches!(hit_vox, Voxel::AquaSeaWhipBody | Voxel::AquaSeaWhipTip) {
+            let cap = next_range_i32(rng, 1, 2) as usize * 2;
+            for &off in offsets {
+                let p = hit_pos + off;
+                if ed.is_water(p) && ed.is_water(p + IVec3::Y) && ed.is_solid(p - IVec3::Y) {
+                    ed.set_pair(p, Voxel::AquaSeaWhipBody, Voxel::AquaSeaWhipTip);
+                    if ed.edited.len() >= cap {
+                        break;
+                    }
+                }
+            }
+            return;
+        }
         let single_vox = algae_pair(hit_vox)
             .map(|(tip, _)| tip)
             .or_else(|| {

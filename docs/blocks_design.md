@@ -3,8 +3,8 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 904 Registry Entries (3 Internal System Markers + 901 Active Gameplay Entries in `Voxel::ALL`)**  
-> Backed by **985** block textures in `assets/textures/blocks/`, **373** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **158** particle sprites in `assets/textures/particles/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
+> **Project Grand Total: 946 Registry Entries (3 Internal System Markers + 943 Active Gameplay Entries in `Voxel::ALL`)**  
+> Backed by **1,044** block textures in `assets/textures/blocks/`, **381** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **158** particle sprites in `assets/textures/particles/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
 
 - **Unified Display Localization:** All 534 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
@@ -21,19 +21,20 @@ This master document catalogs **all blocks and items currently implemented in th
 | **03** | **Soils, Sands, Clays, Gravel & Snow** (`soils`) | **39** | 4.3% |
 | **04** | **Geology, Rocks, Cobble, Pebbles, Rubble & Spikes** (`rocks`) | **48** | 5.3% |
 | **05** | **Ores & Crystals** (`ores_crystals`) | **27** | 3.0% |
-| **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **69** | 7.6% |
-| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **95** | 10.5% |
+| **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **71** | 7.5% |
+| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **95** | 10.0% |
 | **08** | **Mushrooms & Fungi** (`mushrooms`) | **11** | 1.2% |
-| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **47** | 5.2% |
-| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 11.3% |
-| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **30** | 3.3% |
-| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **68** | 7.5% |
-| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 3.8% |
-| **14** | **Crafting Materials & Drops** (`materials`) | **108** | 12.0% |
-| **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 6.3% |
-| **16** | **Foods & Drinks** (`consumables`) | **69** | 7.6% |
-| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 9.1% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=903`)** | **904** | **100%** |
+| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **48** | 5.1% |
+| **09b** | **Flowers & Ornamental Blooms** (`flowers`) | **35** | 3.7% |
+| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 10.8% |
+| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **30** | 3.2% |
+| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **68** | 7.2% |
+| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 3.6% |
+| **14** | **Crafting Materials & Drops** (`materials`) | **112** | 11.8% |
+| **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 6.0% |
+| **16** | **Foods & Drinks** (`consumables`) | **69** | 7.3% |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 8.7% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=945`)** | **946** | **100%** |
 
 ---
 
@@ -211,7 +212,7 @@ Standalone ore blocks (chemical, gem, and metal) plus crystal solid blocks, clus
 
 ---
 
-## 06. Oceans, Coral Reefs & Marine Flora (`oceans`) — 69 Entries
+## 06. Oceans, Coral Reefs & Marine Flora (`oceans`) — 71 Entries
 
 Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal vents/cobble, algae, seagrass, floating aquatic pads with 1px 3D extruded edges, and water lilies.
 
@@ -285,6 +286,8 @@ Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal ve
 | `875` | `AquaFanWormOrange` | `aqua_fan_worm_orange` | Orange Fan Worm | `aqua_fan_worm_orange` |
 | `896` | `AquaDwarfLilyPad` | `aqua_dwarf_lily_pad` | Dwarf Lily Pad | `aqua_dwarf_lily_pad` |
 | `903` | `AquaGiantClam` | `aqua_giant_clam` | Giant Clam | `aqua_giant_clam` |
+| `908` | `AquaSeaWhipBody` | `aqua_sea_whip_body` | Sea Whip | `aqua_sea_whip_body` |
+| `909` | `AquaSeaWhipTip` | `aqua_sea_whip_tip` | Sea Whip | `aqua_sea_whip_tip` |
 | `854` | `AquaSeaShells` | `aqua_sea_shells` | Seashells | `aqua_sea_shells` |
 
 ---
@@ -413,7 +416,7 @@ Species-specific 3D mushrooms (Amanita, Field, Indigo, Porcini), cap blocks, dir
 
 ---
 
-## 09. Wild Flora, Vines, Grasses & Groundcover (`vegetation`) — 47 Entries
+## 09. Wild Flora, Vines, Grasses & Groundcover (`vegetation`) — 48 Entries
 
 Hanging mosses/vines/roots, tall multi-part grasses, ferns, bushes, desert cacti, leaf litter, rootlets, and 3D wall vines.
 
@@ -464,6 +467,51 @@ Hanging mosses/vines/roots, tall multi-part grasses, ferns, bushes, desert cacti
 | `900` | `VegeClover` | `vege_clover` | Clover | `vege_clover` |
 | `901` | `VegeBeachGrass` | `vege_beach_grass` | Beachgrass | `vege_beach_grass` |
 | `902` | `VegeCottongrass` | `vege_cottongrass` | Cottongrass | `vege_cottongrass` |
+| `910` | `VegeAloe` | `vege_aloe` | Aloe | `vege_aloe` |
+
+---
+
+## 09b. Flowers & Ornamental Blooms (`flowers`) — 35 Entries
+
+Single-block flowers (including custom 3D star, splayed, rosette, basal, and wall-mounted epiphyte silhouettes plus stochastic color variants) and 11 double-tall flower pairs.
+
+| ID | Variant | Block/Item ID | Display Name | Primary Texture |
+| :-: | :--- | :--- | :--- | :--- |
+| `911` | `FlowerAllium` | `flower_allium` | Allium | `flower_allium` |
+| `912` | `FlowerAzureBluet` | `flower_azure_bluet` | Azure Bluet | `flower_azure_bluet` |
+| `913` | `FlowerBlueOrchid` | `flower_blue_orchid` | Blue Orchid | `flower_blue_orchid` |
+| `914` | `FlowerBluebell` | `flower_bluebell` | Bluebell | `flower_bluebell` |
+| `915` | `FlowerCactusFlower` | `flower_cactus_flower` | Cactus Flower | `flower_cactus_flower` |
+| `916` | `FlowerCornflower` | `flower_cornflower` | Cornflower | `flower_cornflower` |
+| `917` | `FlowerDandelion` | `flower_dandelion` | Dandelion | `flower_dandelion` |
+| `918` | `FlowerHeather` | `flower_heather` | Heather | `flower_heather` |
+| `919` | `FlowerLilyOfTheValley` | `flower_lily_of_the_valley` | Lily of the Valley | `flower_lily_of_the_valley` |
+| `920` | `FlowerLupine` | `flower_lupine` | Lupine | `flower_lupine` |
+| `921` | `FlowerMothOrchid` | `flower_moth_orchid` | Moth Orchid | `flower_moth_orchid` |
+| `922` | `FlowerOxeyeDaisy` | `flower_oxeye_daisy` | Oxeye Daisy | `flower_oxeye_daisy` |
+| `923` | `FlowerPoppy` | `flower_poppy` | Poppy | `flower_poppy_base` |
+| `924` | `FlowerBegoniaBody` | `flower_begonia_body` | Begonia | `flower_begonia_body` |
+| `925` | `FlowerBegoniaTip` | `flower_begonia_tip` | Begonia | `flower_begonia_tip` |
+| `926` | `FlowerFireweedBody` | `flower_fireweed_body` | Fireweed | `flower_fireweed_body` |
+| `927` | `FlowerFireweedTip` | `flower_fireweed_tip` | Fireweed | `flower_fireweed_tip` |
+| `928` | `FlowerGardeniaBody` | `flower_gardenia_body` | Gardenia | `flower_gardenia_body` |
+| `929` | `FlowerGardeniaTip` | `flower_gardenia_tip` | Gardenia | `flower_gardenia_tip` |
+| `930` | `FlowerGoldenrodBody` | `flower_goldenrod_body` | Goldenrod | `flower_goldenrod_body` |
+| `931` | `FlowerGoldenrodTip` | `flower_goldenrod_tip` | Goldenrod | `flower_goldenrod_tip` |
+| `932` | `FlowerHeliconiaBody` | `flower_heliconia_body` | Heliconia | `flower_heliconia_body` |
+| `933` | `FlowerHeliconiaTip` | `flower_heliconia_tip` | Heliconia | `flower_heliconia_tip` |
+| `934` | `FlowerHydrangeaBody` | `flower_hydrangea_body` | Hydrangea | `flower_hydrangea_body` |
+| `935` | `FlowerHydrangeaTip` | `flower_hydrangea_tip` | Hydrangea | `flower_hydrangea_tip` |
+| `936` | `FlowerLilacBody` | `flower_lilac_body` | Lilac | `flower_lilac_body` |
+| `937` | `FlowerLilacTip` | `flower_lilac_tip` | Lilac | `flower_lilac_tip` |
+| `938` | `FlowerMartagonLilyBody` | `flower_martagon_lily_body` | Martagon Lily | `flower_martagon_lily_body` |
+| `939` | `FlowerMartagonLilyTip` | `flower_martagon_lily_tip` | Martagon Lily | `flower_martagon_lily_tip` |
+| `940` | `FlowerPeonyBody` | `flower_peony_body` | Peony | `flower_peony_body` |
+| `941` | `FlowerPeonyTip` | `flower_peony_tip` | Peony | `flower_peony_tip` |
+| `942` | `FlowerRoseBushBody` | `flower_rose_bush_body` | Rose Bush | `flower_rose_bush_body` |
+| `943` | `FlowerRoseBushTip` | `flower_rose_bush_tip` | Rose Bush | `flower_rose_bush_tip` |
+| `944` | `FlowerSnapdragonBody` | `flower_snapdragon_body` | Snapdragon | `flower_snapdragon_body` |
+| `945` | `FlowerSnapdragonTip` | `flower_snapdragon_tip` | Snapdragon | `flower_snapdragon_tip` |
 
 ---
 
@@ -785,7 +833,7 @@ Recessed barrels, bookshelves, empty & produce crates, hay/rice/straw bales, TNT
 
 ---
 
-## 14. Crafting Materials & Drops (`materials`) — 108 Entries
+## 14. Crafting Materials & Drops (`materials`) — 112 Entries
 
 Processed crafting intermediates, ingots, bricks, powders, seeds, gems, raw ore drops, organic drops, and plant fibers.
 
@@ -864,8 +912,12 @@ Processed crafting intermediates, ingots, bricks, powders, seeds, gems, raw ore 
 | `580` | `DropSlimeBallGreen` | `drop_slime_ball_green` | Drop Slime Ball Green | `drop_slime_ball_green` |
 | `581` | `DropSlimeBallRed` | `drop_slime_ball_red` | Drop Slime Ball Red | `drop_slime_ball_red` |
 | `582` | `DropSnowPile` | `drop_snow_pile` | Drop Snow Pile | `drop_snow_pile` |
-| `583` | `DropSoilArcticMossClump` | `drop_soil_arctic_moss_clump` | Drop Soil Arctic Moss Clump | `drop_soil_arctic_moss_clump` |
-| `584` | `DropSoilMossClump` | `drop_soil_moss_clump` | Drop Soil Moss Clump | `drop_soil_moss_clump` |
+| `583` | `DropArcticMossClump` | `drop_arctic_moss_clump` | Arctic Moss Clump | `drop_arctic_moss_clump` |
+| `584` | `DropMossClump` | `drop_moss_clump` | Moss Clump | `drop_moss_clump` |
+| `904` | `DropSandCommonPile` | `drop_sand_common_pile` | Common Sand Pile | `drop_sand_common_pile` |
+| `905` | `DropSandDunePile` | `drop_sand_dune_pile` | Dune Sand Pile | `drop_sand_dune_pile` |
+| `906` | `DropSandRedPile` | `drop_sand_red_pile` | Red Sand Pile | `drop_sand_red_pile` |
+| `907` | `DropSandWhitePile` | `drop_sand_white_pile` | White Sand Pile | `drop_sand_white_pile` |
 | `585` | `DropStick` | `drop_stick` | Drop Stick | `drop_stick` |
 | `586` | `DropSugarCane` | `drop_sugar_cane` | Drop Sugar Cane | `drop_sugar_cane` |
 | `587` | `DropTundraGrassClump` | `drop_tundra_grass_clump` | Drop Tundra Grass Clump | `drop_tundra_grass_clump` |

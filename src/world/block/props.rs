@@ -599,7 +599,14 @@ impl Voxel {
         (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
             || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::CraftFabricYellow as u16)
-            || matches!(self, Self::DropPearl)
+            || matches!(
+                self,
+                Self::DropPearl
+                    | Self::DropSandCommonPile
+                    | Self::DropSandDunePile
+                    | Self::DropSandRedPile
+                    | Self::DropSandWhitePile
+            )
     }
 
     #[inline(always)]
@@ -1078,8 +1085,44 @@ impl Voxel {
                     | Self::VegeClover
                     | Self::VegeBeachGrass
                     | Self::VegeCottongrass
+                    | Self::VegeAloe
                     | Self::WillowStrandsTip
                     | Self::WillowStrandsBody
+                    | Self::FlowerAllium
+                    | Self::FlowerAzureBluet
+                    | Self::FlowerBlueOrchid
+                    | Self::FlowerBluebell
+                    | Self::FlowerCactusFlower
+                    | Self::FlowerCornflower
+                    | Self::FlowerDandelion
+                    | Self::FlowerHeather
+                    | Self::FlowerLilyOfTheValley
+                    | Self::FlowerLupine
+                    | Self::FlowerMothOrchid
+                    | Self::FlowerOxeyeDaisy
+                    | Self::FlowerPoppy
+                    | Self::FlowerBegoniaBody
+                    | Self::FlowerBegoniaTip
+                    | Self::FlowerFireweedBody
+                    | Self::FlowerFireweedTip
+                    | Self::FlowerGardeniaBody
+                    | Self::FlowerGardeniaTip
+                    | Self::FlowerGoldenrodBody
+                    | Self::FlowerGoldenrodTip
+                    | Self::FlowerHeliconiaBody
+                    | Self::FlowerHeliconiaTip
+                    | Self::FlowerHydrangeaBody
+                    | Self::FlowerHydrangeaTip
+                    | Self::FlowerLilacBody
+                    | Self::FlowerLilacTip
+                    | Self::FlowerMartagonLilyBody
+                    | Self::FlowerMartagonLilyTip
+                    | Self::FlowerPeonyBody
+                    | Self::FlowerPeonyTip
+                    | Self::FlowerRoseBushBody
+                    | Self::FlowerRoseBushTip
+                    | Self::FlowerSnapdragonBody
+                    | Self::FlowerSnapdragonTip
             ))
             && !self.is_flat_pad_const()
             && !self.is_wall_decal_const()
@@ -1193,6 +1236,8 @@ impl Voxel {
                 | Self::SeagrassBody
                 | Self::SeagrassTip
                 | Self::Seaweed
+                | Self::AquaSeaWhipBody
+                | Self::AquaSeaWhipTip
         )
     }
 
@@ -1451,7 +1496,9 @@ impl Voxel {
             )
             || self == Self::WildBambooSapling
             || self == Self::CobwebFloor
-            || (self.is_flora_billboard() && !self.is_hanging_flora() && self != Self::VegeRootlet)
+            || (self.is_flora_billboard()
+                && !self.is_hanging_flora()
+                && !matches!(self, Self::VegeRootlet | Self::FlowerMothOrchid))
     }
 
     #[inline(always)]
@@ -1509,9 +1556,19 @@ impl Voxel {
     pub fn can_be_placed_on_ground(self, ground: Voxel) -> bool {
         if matches!(
             self,
-            Self::WildCactus | Self::VegeCactusBarrel | Self::VegeCactusPrickly
+            Self::WildCactus
+                | Self::VegeCactusBarrel
+                | Self::VegeCactusPrickly
+                | Self::FlowerCactusFlower
         ) {
-            return ground.is_sandy_soil() || ground == Self::WildCactus;
+            return ground.is_sandy_soil()
+                || ground == Self::WildCactus
+                || (self == Self::FlowerCactusFlower
+                    && (matches!(ground, Self::VegeCactusBarrel | Self::VegeCactusPrickly)
+                        || ground.is_fertile_soil()));
+        }
+        if self == Self::FlowerMothOrchid {
+            return true;
         }
         let is_ground_flora = self.is_flora_billboard() && !self.is_hanging_flora();
         if is_ground_flora {

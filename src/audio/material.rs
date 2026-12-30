@@ -215,7 +215,10 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         return SoundMaterial::Leaves;
     }
 
-    // Vegetation, crops, wild plants
+    // Vegetation, flowers, crops, wild plants
+    if id.starts_with("flower_") {
+        return SoundMaterial::Leaves;
+    }
     if id.starts_with("vege_cactus") || id == "wild_cactus" {
         return SoundMaterial::Fabric;
     }

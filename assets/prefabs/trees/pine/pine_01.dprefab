@@ -14,7 +14,7 @@ MARKERS 0
 PALETTE 2
 tree_pine_log
 tree_pine_leaves
-BLOCKS 51
+BLOCKS 56
 0 0 0 0 0 0
 0 1 0 0 0 0
 0 2 0 0 0 0
@@ -64,5 +64,10 @@ BLOCKS 51
 0 8 0 0 0 0
 1 8 0 1 0 0
 0 8 1 1 0 0
+0 9 -1 1 0 0
+-1 9 0 1 0 0
+0 9 0 1 0 0
+1 9 0 1 0 0
+0 9 1 1 0 0
 0 10 0 1 0 0
 0 11 0 1 0 0
