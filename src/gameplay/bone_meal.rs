@@ -14,12 +14,13 @@ const MAX_SUGAR_CANE_HEIGHT: i32 = 5;
 const MAX_HANGING_DEPTH: i32 = 12;
 const MAX_ALGAE_HEIGHT: i32 = 12;
 
-const CORAL_PAIRS: [(Voxel, Voxel); 8] = [
+const CORAL_PAIRS: [(Voxel, Voxel); 9] = [
     (Voxel::CoralSun, Voxel::CoralSunFan),
     (Voxel::CoralBubble, Voxel::CoralBubbleFan),
     (Voxel::CoralFire, Voxel::CoralFireFan),
     (Voxel::CoralBrain, Voxel::CoralBrainFan),
     (Voxel::CoralHorn, Voxel::CoralHornFan),
+    (Voxel::CoralIvory, Voxel::CoralIvoryFan),
     (Voxel::CoralStaghorn, Voxel::CoralStaghornFan),
     (Voxel::CoralTube, Voxel::CoralTubeFan),
     (Voxel::CoralThorn, Voxel::CoralThornFan),
@@ -91,8 +92,9 @@ impl<'a> BoneMealEditor<'a> {
     }
 
     fn set_pair(&mut self, pos: IVec3, bottom: Voxel, top: Voxel) {
-        self.set(pos, bottom, BlockShape::CrossBillboard, 0);
-        self.set(pos + IVec3::Y, top, BlockShape::CrossBillboard, 0);
+        let shape = bottom.default_shape();
+        self.set(pos, bottom, shape, 0);
+        self.set(pos + IVec3::Y, top, shape, 0);
     }
 
     fn column_span(&self, pos: IVec3, pred: impl Fn(Voxel) -> bool) -> (IVec3, IVec3) {
@@ -195,6 +197,23 @@ pub fn apply_bone_meal_detailed(
             BoneMealEffectCategory::BigGrowth,
             default_center + Vec3::Y * 0.6,
         );
+    }
+
+    // 3b. Shelf Mushrooms & Shelf Corals (stage 0 -> stage 1)
+    if hit_vox.is_shelf_const() {
+        let (s, orient) = ed.world.get_shape(hit_voxel);
+        if s == BlockShape::Shelf && (orient & 0x04) == 0 {
+            let next_o = orient | 0x04;
+            ed.world.set_shape(hit_voxel, BlockShape::Shelf, next_o);
+            ed.mods.record_shape(hit_voxel, BlockShape::Shelf, next_o);
+            ed.edited.push(hit_voxel);
+            let cat = if hit_vox.is_shelf_coral_const() {
+                BoneMealEffectCategory::Aquatic
+            } else {
+                BoneMealEffectCategory::Flora
+            };
+            return ed.finish(cat, default_center);
+        }
     }
 
     // 4. Vertical column flora (bamboo, cactus, sugar cane)
@@ -469,6 +488,12 @@ fn hanging_pair(voxel: Voxel) -> Option<(Voxel, Voxel)> {
         Voxel::VegeHangingVinesTip | Voxel::VegeHangingVinesBody => {
             Some((Voxel::VegeHangingVinesTip, Voxel::VegeHangingVinesBody))
         }
+        Voxel::WillowStrandsTip | Voxel::WillowStrandsBody => {
+            Some((Voxel::WillowStrandsTip, Voxel::WillowStrandsBody))
+        }
+        Voxel::PalmSkirtTip | Voxel::PalmSkirtBody => {
+            Some((Voxel::PalmSkirtTip, Voxel::PalmSkirtBody))
+        }
         _ => None,
     }
 }
@@ -549,6 +574,7 @@ fn is_floating_surface_pad(voxel: Voxel) -> bool {
             | Voxel::WaterLiliesWhite
             | Voxel::WaterLiliesYellow
             | Voxel::AquaConferva
+            | Voxel::AquaDwarfLilyPad
     )
 }
 
@@ -674,13 +700,40 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
     let (buf, len) = shuffled_offsets(rng, include_dy, false);
     let offsets = &buf[..len];
 
+    if hit_vox == Voxel::VegeClover {
+        let (_, cur_o) = ed.world.get_shape(hit_pos);
+        let seg = ((cur_o >> 2) & 3).min(2) + 1;
+        let grown = (cur_o & 3) | (seg << 2) | 0x10;
+        ed.set(hit_pos, Voxel::VegeClover, BlockShape::Clover, grown);
+        let cap = next_range_i32(rng, 2, 4) as usize + 1;
+        for &off in offsets {
+            let p = hit_pos + off;
+            if ed.vox(p) == Some(Voxel::Air) && ed.is_solid(p - IVec3::Y) {
+                let mut o = (next_u32(rng) & 3) as u8;
+                if next_u32(rng).is_multiple_of(4) {
+                    o |= 0x10;
+                }
+                ed.set(p, Voxel::VegeClover, BlockShape::Clover, o);
+                if ed.edited.len() >= cap {
+                    break;
+                }
+            }
+        }
+        return;
+    }
+
     // Floating surface pads
     if is_floating_surface_pad(hit_vox) {
         let cap = next_range_i32(rng, 2, 4) as usize;
         for &off in offsets {
             let p = hit_pos + off;
             if ed.vox(p) == Some(Voxel::Air) && ed.is_water(p - IVec3::Y) {
-                ed.set(p, hit_vox, BlockShape::FlatPad, 0);
+                let orient = if matches!(hit_vox, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
+                    (next_u32(rng) & 3) as u8
+                } else {
+                    0
+                };
+                ed.set(p, hit_vox, BlockShape::FlatPad, orient);
                 if ed.edited.len() >= cap {
                     break;
                 }
@@ -735,6 +788,11 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
                     .is_some_and(|g| bot_v.can_be_placed_on_ground(g))
             {
                 ed.set_pair(p, bot_v, top_v);
+                if bot_v == Voxel::VegeElephantEarBottom {
+                    let orient = (next_u32(rng) & 3) as u8;
+                    ed.set(p, bot_v, BlockShape::ElephantEar, orient);
+                    ed.set(p + IVec3::Y, top_v, BlockShape::ElephantEar, orient);
+                }
                 if ed.edited.len() >= cap {
                     break;
                 }
@@ -758,7 +816,7 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
         )
     } else {
         (
-            BlockShape::CrossBillboard,
+            hit_vox.default_shape(),
             next_range_i32(rng, 2, 5) as usize,
             Some(0),
         )

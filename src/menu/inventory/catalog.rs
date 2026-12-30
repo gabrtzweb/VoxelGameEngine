@@ -137,7 +137,8 @@ impl CreativeCategory {
                     || id == "drop_egg"
                     || id == "drop_worm"
                     || id == "drop_fish_bones"
-                    || id == "drop_poop"
+                    || id == "item_poop"
+                    || id == "drop_pearl"
             }
             Self::Decorations => {
                 id == "item_book"
@@ -399,6 +400,9 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::AlgaeDelesseriaPlant
                 || v == Voxel::AlgaeSargassumPlant
                 || v == Voxel::WildSugarCaneBody
+                || v == Voxel::PalmSkirtBody
+                || v == Voxel::WillowStrandsBody
+                || v == Voxel::PoopPile
                 || v == Voxel::EquipQuiverEmpty
                 || matches!(
                     v,

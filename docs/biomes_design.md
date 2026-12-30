@@ -75,7 +75,7 @@ The world is organized into **26 surface biomes** (`BiomeType` in `src/generatio
 | Biome | Highlights |
 | :--- | :--- |
 | **Volcanic Wastes** | Basalt / obsidian peaks and craters, charred dead trees, grey water. |
-| **Geothermal Basin** | Yellowstone-style hydrothermal field: **rolling hills and knolls with varied elevation**, hot `LiquidSpringWater` pools (and rare `LiquidAcid` ones) **sunken flush into the terrain**, concentric `WhiteGeyserite` / `Geyserite` / `RedGeyserite` sinter rings, vent cores, `CalicheDirt` crust and scattered `Grass` patches (~60% of cells host a pool). |
+| **Geothermal Basin** | Hydrothermal field: **rolling hills and knolls with varied elevation**, hot `LiquidSpringWater` pools (and rare `LiquidAcid` ones) **sunken flush into the terrain**, concentric `WhiteGeyserite` / `Geyserite` / `RedGeyserite` sinter rings, vent cores, `CalicheDirt` crust and scattered `Grass` patches (~60% of cells host a pool). |
 
 ---
 

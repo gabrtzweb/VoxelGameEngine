@@ -34,7 +34,7 @@ impl ActiveConsumableBuffs {
             existing.total_secs = duration_secs;
             return;
         }
-        // Cap at MAX_ACTIVE_FOOD_BUFFS (Enshrouded-style 3 slots): replace shortest remaining slot
+        // Cap at MAX_ACTIVE_FOOD_BUFFS (3 slots): replace shortest remaining slot
         if self.slots.len() >= MAX_ACTIVE_FOOD_BUFFS
             && let Some((min_idx, _)) = self
                 .slots
@@ -427,7 +427,7 @@ fn update_consumable_eating(
         }
 
         let sb = player_xp.as_deref().map(|x| x.bonuses).unwrap_or_default();
-        // Apply nutrition, healing, thermal shift, and timed Enshrouded-style buff
+        // Apply nutrition, healing, thermal shift, and timed buff
         if let Some(ref mut v) = vitals {
             v.hunger = (v.hunger + spec.hunger * sb.food_restore_mult).clamp(0.0, 100.0);
             v.thirst = (v.thirst + spec.thirst * sb.food_restore_mult).clamp(0.0, 100.0);

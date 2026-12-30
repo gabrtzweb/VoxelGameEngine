@@ -633,7 +633,7 @@ pub fn mesh_torch(
 /// Renders a 3D Campfire:
 /// - 2 bottom horizontal logs along X (4x4x16 px)
 ///
-/// Exact Excalibur `campfire.json` / `campfire_off.json` model:
+/// 3D campfire model (lit and unlit):
 /// - 2 bottom logs along Z (`[1,0,0]..[5,4,16]` and `[11,0,0]..[15,4,16]`)
 /// - 2 upper logs along X (`[0,3,11]..[16,7,15]` and `[0,3,1]..[16,7,5]`)
 /// - Flush central glowing coal bed (`[5,0,0]..[11,1,16]`) when lit — zero overlap/flickering
@@ -820,7 +820,7 @@ pub fn mesh_campfire(
         Some(cf(if is_lit { lit_down } else { log_side })),
     );
 
-    // 5. Flush central glowing coal bed (lit only, matching Excalibur campfire.json — zero overlap!)
+    // 5. Flush central glowing coal bed (lit only — zero overlap!)
     if is_lit {
         emit_face_box(
             buffers,
@@ -987,7 +987,7 @@ fn emit_pixel_box(
     );
 }
 
-/// Minecraft-exact terracotta flower pot: 6x6x6 hollow rim with inner soil bed (`y = 4/16`).
+/// Terracotta flower pot: 6x6x6 hollow rim with inner soil bed (`y = 4/16`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_flower_pot(
     buffers: &mut MeshBuffers,
@@ -1399,7 +1399,7 @@ pub fn mesh_globe(
     }
 }
 
-/// Minecraft-style standing wax candle (`2x6x2` body + crossed wick + optional emissive flame).
+/// Standing wax candle (`2x6x2` body + crossed wick + optional emissive flame).
 /// Unlit candles sample the left U column (`0..2`) of `deco_candle.png`;
 /// lit candles sample the right U column (`14..16`) plus an emissive flame.
 #[allow(clippy::too_many_arguments)]
@@ -1408,6 +1408,7 @@ pub fn mesh_candle(
     fx: f32,
     fy: f32,
     fz: f32,
+    orientation: u8,
     is_lit: bool,
     candle_layer: u16,
     flame_info: Option<FaceTextureInfo>,
@@ -1415,94 +1416,128 @@ pub fn mesh_candle(
     let tint = [1.0, 1.0, 1.0, 0.0];
     let u0 = if is_lit { 14.0 } else { 0.0 };
     let u1 = u0 + 2.0;
-    // Wax cylinder [7..9, 0..6, 7..9]
-    emit_pixel_box(
-        buffers,
-        fx,
-        fy,
-        fz,
-        [7.0, 0.0, 7.0],
-        [9.0, 6.0, 9.0],
-        candle_layer,
-        1.0,
-        tint,
-        [u0, 6.0, u1, 8.0],
-        [u0, 14.0, u1, 16.0],
-        [u0, 8.0, u1, 14.0],
-    );
+    let rot = orientation & 3;
+    let count = (((orientation >> 2) & 3) + 1) as usize;
 
-    // Crossed wick [7.5..8.5, 6..7, 7.5..8.5]
-    let wx0 = fx + 7.5 / 16.0;
-    let wx1 = fx + 8.5 / 16.0;
-    let wy0 = fy + 6.0 / 16.0;
-    let wy1 = fy + 7.0 / 16.0;
-    let wz0 = fz + 7.5 / 16.0;
-    let wz1 = fz + 8.5 / 16.0;
-    let wu0 = u0 / 16.0;
-    let wu1 = (u0 + 1.0) / 16.0;
-    let wick_uv = [
-        [wu0, 6.0 / 16.0],
-        [wu0, 5.0 / 16.0],
-        [wu1, 5.0 / 16.0],
-        [wu1, 6.0 / 16.0],
-    ];
-    for (a, b) in [
-        (
-            [
-                [wx0, wy0, wz0],
-                [wx0, wy1, wz0],
-                [wx1, wy1, wz1],
-                [wx1, wy0, wz1],
-            ],
-            [0.707, 0.0, -0.707],
-        ),
-        (
-            [
-                [wx1, wy0, wz1],
-                [wx1, wy1, wz1],
-                [wx0, wy1, wz0],
-                [wx0, wy0, wz0],
-            ],
-            [-0.707, 0.0, 0.707],
-        ),
-        (
-            [
-                [wx0, wy0, wz1],
-                [wx0, wy1, wz1],
-                [wx1, wy1, wz0],
-                [wx1, wy0, wz0],
-            ],
-            [0.707, 0.0, 0.707],
-        ),
-        (
-            [
-                [wx1, wy0, wz0],
-                [wx1, wy1, wz0],
-                [wx0, wy1, wz1],
-                [wx0, wy0, wz1],
-            ],
-            [-0.707, 0.0, -0.707],
-        ),
-    ] {
-        push_quad_face_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
-    }
+    // Cluster coordinates: (x0, z0, height)
+    let specs: &[(f32, f32, f32)] = match count {
+        1 => &[(7.0, 7.0, 6.0)],
+        2 => &[(5.0, 7.0, 5.0), (9.0, 6.0, 6.0)],
+        3 => &[(7.0, 9.0, 3.0), (5.0, 7.0, 5.0), (8.0, 6.0, 6.0)],
+        _ => &[
+            (6.0, 8.0, 3.0),
+            (9.0, 8.0, 5.0),
+            (5.0, 5.0, 5.0),
+            (8.0, 5.0, 6.0),
+        ],
+    };
 
-    // Warm glowing animated flame cross-quad using deco_torch_fire_flame.png when lit
-    if is_lit && let Some(flame) = flame_info {
-        push_flame_cross_quads(
+    let rot_xz = |x: f32, z: f32| -> (f32, f32) {
+        match rot {
+            0 => (x, z),
+            1 => (16.0 - z, x),
+            2 => (16.0 - x, 16.0 - z),
+            _ => (z, 16.0 - x),
+        }
+    };
+
+    for &(bx0, bz0, h) in specs {
+        let (ax, az) = rot_xz(bx0, bz0);
+        let (bx, bz) = rot_xz(bx0 + 2.0, bz0 + 2.0);
+        let rx0 = ax.min(bx);
+        let rx1 = ax.max(bx);
+        let rz0 = az.min(bz);
+        let rz1 = az.max(bz);
+
+        emit_pixel_box(
             buffers,
-            fx + 0.5,
-            fy + 6.5 / 16.0,
-            fz + 0.5,
-            1.4 / 16.0,
-            4.8 / 16.0,
-            flame,
-            [1.0, 1.0, 1.0, 0.0],
+            fx,
+            fy,
+            fz,
+            [rx0, 0.0, rz0],
+            [rx1, h, rz1],
+            candle_layer,
+            1.0,
+            tint,
+            [u0, 6.0, u1, 8.0],
+            [u0, 14.0, u1, 16.0],
+            [u0, 8.0, u1, 8.0 + h],
         );
+
+        let cx = (rx0 + rx1) * 0.5;
+        let cz = (rz0 + rz1) * 0.5;
+        // Crossed wick [cx-0.5..cx+0.5, h..h+1, cz-0.5..cz+0.5]
+        let wx0 = fx + (cx - 0.5) / 16.0;
+        let wx1 = fx + (cx + 0.5) / 16.0;
+        let wy0 = fy + h / 16.0;
+        let wy1 = fy + (h + 1.0) / 16.0;
+        let wz0 = fz + (cz - 0.5) / 16.0;
+        let wz1 = fz + (cz + 0.5) / 16.0;
+        let wu0 = u0 / 16.0;
+        let wu1 = (u0 + 1.0) / 16.0;
+        let wick_uv = [
+            [wu0, 6.0 / 16.0],
+            [wu0, 5.0 / 16.0],
+            [wu1, 5.0 / 16.0],
+            [wu1, 6.0 / 16.0],
+        ];
+        for (a, b) in [
+            (
+                [
+                    [wx0, wy0, wz0],
+                    [wx0, wy1, wz0],
+                    [wx1, wy1, wz1],
+                    [wx1, wy0, wz1],
+                ],
+                [0.707, 0.0, -0.707],
+            ),
+            (
+                [
+                    [wx1, wy0, wz1],
+                    [wx1, wy1, wz1],
+                    [wx0, wy1, wz0],
+                    [wx0, wy0, wz0],
+                ],
+                [-0.707, 0.0, 0.707],
+            ),
+            (
+                [
+                    [wx0, wy0, wz1],
+                    [wx0, wy1, wz1],
+                    [wx1, wy1, wz0],
+                    [wx1, wy0, wz0],
+                ],
+                [0.707, 0.0, 0.707],
+            ),
+            (
+                [
+                    [wx1, wy0, wz0],
+                    [wx1, wy1, wz0],
+                    [wx0, wy1, wz1],
+                    [wx0, wy0, wz1],
+                ],
+                [-0.707, 0.0, -0.707],
+            ),
+        ] {
+            push_quad_face_uvs(buffers, a, b, candle_layer, 1.0, tint, wick_uv);
+        }
+
+        if is_lit && let Some(flame) = flame_info {
+            push_flame_cross_quads(
+                buffers,
+                fx + cx / 16.0,
+                fy + (h + 0.5) / 16.0,
+                fz + cz / 16.0,
+                1.4 / 16.0,
+                4.8 / 16.0,
+                flame,
+                [1.0, 1.0, 1.0, 0.0],
+            );
+        }
     }
 }
 
-/// Meshes a 3D Excalibur-style Ceramic Pot (`decorated_pot` geometry):
+/// Meshes a 3D Ceramic Pot:
 /// tapered 14×16 body (`deco_ceramic_pot_side`) topped by a 6×1 neck and 8×3 rim (`deco_ceramic_pot_base`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_ceramic_pot(
@@ -1632,7 +1667,7 @@ pub fn mesh_ceramic_pot(
     );
 }
 
-/// Meshes a 3D Excalibur Additions open Bucket with walls, recessed floor, and angled handle.
+/// Meshes a 3D open Bucket with walls, recessed floor, and angled handle.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_bucket(
     buffers: &mut MeshBuffers,
@@ -1961,6 +1996,7 @@ pub fn mesh_candle_holder(
         fx,
         fy + 2.0 / 16.0,
         fz,
+        0,
         is_lit,
         candle_layer,
         flame_info,
@@ -2923,7 +2959,7 @@ pub fn mesh_book(
     );
 }
 
-/// Meshes an open 3D Excalibur Book (`open_book.json`, 9 boxes: two page halves, covers, spine).
+/// Meshes an open 3D Book (9 boxes: two page halves, covers, spine).
 /// UVs map directly in the model's 0..16 UV space of `deco_book_open.png`.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_book_open(
@@ -3212,7 +3248,7 @@ pub fn mesh_cobweb_arch(
     );
 }
 
-/// Meshes a Minecraft/Excalibur crossed 3D Iron Chain (`template_chain.json`), oriented along Y (`0`), X (`1`), or Z (`2`),
+/// Meshes a crossed 3D Iron Chain, oriented along Y (`0`), X (`1`), or Z (`2`),
 /// with optional overhead extension under horizontal columns/slabs/stairs, neighbor L/T connections, and pendulum wind sway.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_iron_chain(
@@ -3369,7 +3405,7 @@ pub fn mesh_iron_chain(
     }
 }
 
-/// Meshes an Excalibur 3D Iron Lantern (`template_lantern.json` standing `0`, `template_hanging_lantern.json` hanging `1`),
+/// Meshes a 3D Iron Lantern (standing `0`, hanging `1`),
 /// with optional overhead chain extension under horizontal columns/slabs/stairs and pendulum wind sway.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_iron_lantern(
@@ -3695,7 +3731,7 @@ pub fn mesh_iron_lantern(
     }
 }
 
-/// Meshes an Excalibur 3D Gravestone (reusing `dried_ghast_hydration_0.json` geometry).
+/// Meshes a 3D carved Gravestone.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_gravestone(
     buffers: &mut MeshBuffers,

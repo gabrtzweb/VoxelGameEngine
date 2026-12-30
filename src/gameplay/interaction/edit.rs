@@ -205,6 +205,7 @@ pub(super) fn edit_voxels(
             || matches!(v, Voxel::ToolCopperHoe | Voxel::ToolIronHoe)
             || v == Voxel::ItemBook
             || v == Voxel::ToolThrowableExplosives
+            || v == Voxel::DropPoop
             || v.is_bucket()
             || crate::gameplay::crops::seed_to_crop(v).is_some()
     };
@@ -284,6 +285,45 @@ pub(super) fn edit_voxels(
         commands.trigger(BlockPlaceEvent {
             position: target.hit_voxel,
             voxel: next_voxel,
+        });
+        (vec![target.hit_voxel], Vec::new(), true)
+    } else if place_action
+        && place_just_pressed
+        && !(control_settings.as_ref().is_some_and(|c| {
+            c.is_action_pressed(crate::core::InputAction::Crouch, &keyboard, &mouse)
+        }) || keyboard.pressed(KeyCode::ControlLeft)
+            || keyboard.pressed(KeyCode::ControlRight)
+            || keyboard.pressed(KeyCode::ShiftLeft)
+            || keyboard.pressed(KeyCode::ShiftRight))
+        && world.get_voxel(target.hit_voxel) == Some(Voxel::AquaGiantClam)
+    {
+        let (_, cur_orient) = world.get_shape(target.hit_voxel);
+        let facing = cur_orient & 0x03;
+        let is_open = (cur_orient & 0x04) != 0;
+        let has_pearl = (cur_orient & 0x08) != 0;
+        let next_orient = if *game_mode == GameMode::Creative {
+            match (is_open, has_pearl) {
+                (true, true) => facing | 0x04,
+                (true, false) => facing,
+                _ => facing | 0x0C,
+            }
+        } else if is_open && has_pearl {
+            commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
+                position: target.hit_voxel.as_vec3() + Vec3::new(0.5, 0.45, 0.5),
+                velocity: Vec3::new(0.0, 2.2, 0.0),
+                voxel: Voxel::DropPearl,
+                pickup_delay: 0.25,
+                durability: None,
+            });
+            facing
+        } else {
+            cur_orient ^ 0x04
+        };
+        world.set_shape(target.hit_voxel, BlockShape::GiantClam, next_orient);
+        modifications.record_shape(target.hit_voxel, BlockShape::GiantClam, next_orient);
+        commands.trigger(BlockPlaceEvent {
+            position: target.hit_voxel,
+            voxel: Voxel::AquaGiantClam,
         });
         (vec![target.hit_voxel], Vec::new(), true)
     } else if place_action
@@ -378,7 +418,7 @@ pub(super) fn edit_voxels(
     } else if place_action
         && matches!(
             active_place_voxel,
-            Some(Voxel::ItemBook | Voxel::ToolThrowableExplosives)
+            Some(Voxel::ItemBook | Voxel::ToolThrowableExplosives | Voxel::DropPoop)
         )
     {
         if !place_just_pressed {
@@ -397,6 +437,8 @@ pub(super) fn edit_voxels(
         }
         let (placed_vox, placed_shape) = if item_vox == Voxel::ItemBook {
             (Voxel::DecoBook, BlockShape::Book)
+        } else if item_vox == Voxel::DropPoop {
+            (Voxel::PoopPile, BlockShape::Poop)
         } else {
             (Voxel::DecoExplosive, BlockShape::Explosive)
         };
@@ -747,19 +789,42 @@ pub(super) fn edit_voxels(
 
         let is_stacking_leaf_litter = place_voxel_type == Voxel::VegeLeafLitter
             && existing_voxel == Some(Voxel::VegeLeafLitter);
+        let is_stacking_dwarf_lily = place_voxel_type == Voxel::AquaDwarfLilyPad
+            && existing_voxel == Some(Voxel::AquaDwarfLilyPad);
+        let is_stacking_conferva =
+            place_voxel_type == Voxel::AquaConferva && existing_voxel == Some(Voxel::AquaConferva);
+        let is_stacking_clover =
+            place_voxel_type == Voxel::VegeClover && existing_voxel == Some(Voxel::VegeClover);
+        let is_stacking_shells = place_voxel_type == Voxel::AquaSeaShells
+            && existing_voxel == Some(Voxel::AquaSeaShells);
         let is_stacking_pebble =
             place_voxel_type.is_pebble() && existing_voxel == Some(place_voxel_type);
+        let is_stacking_sea_pickle = place_voxel_type == Voxel::AquaSeaPickle
+            && existing_voxel == Some(Voxel::AquaSeaPickle);
+        let is_stacking_candle = place_voxel_type == Voxel::Candle
+            && matches!(existing_voxel, Some(Voxel::Candle | Voxel::CandleLit));
+        let is_stacking_barnacles = place_voxel_type == Voxel::AquaBarnacles
+            && existing_voxel == Some(Voxel::AquaBarnacles);
+        let is_stacking_sea_urchin = place_voxel_type == Voxel::AquaSeaUrchin
+            && existing_voxel == Some(Voxel::AquaSeaUrchin);
+        let is_upgrading_shelf = place_voxel_type.is_shelf_const()
+            && existing_voxel == Some(place_voxel_type)
+            && (hit_orientation & 0x04) == 0;
 
-        if matches!(
-            place_voxel_type,
-            Voxel::LilyPad
-                | Voxel::Duckweed
-                | Voxel::VictoriaAmazonica
-                | Voxel::WaterLiliesPink
-                | Voxel::WaterLiliesWhite
-                | Voxel::WaterLiliesYellow
-                | Voxel::AquaConferva
-        ) {
+        if !is_stacking_dwarf_lily
+            && !is_stacking_conferva
+            && matches!(
+                place_voxel_type,
+                Voxel::LilyPad
+                    | Voxel::Duckweed
+                    | Voxel::VictoriaAmazonica
+                    | Voxel::WaterLiliesPink
+                    | Voxel::WaterLiliesWhite
+                    | Voxel::WaterLiliesYellow
+                    | Voxel::AquaConferva
+                    | Voxel::AquaDwarfLilyPad
+            )
+        {
             // Floating aquatic pads can ONLY be placed on water surface (+Y face of a water voxel)
             let is_on_water =
                 target.face_normal == IVec3::Y && existing_voxel.is_some_and(Voxel::is_water);
@@ -769,7 +834,16 @@ pub(super) fn edit_voxels(
         }
 
         if !is_stacking_leaf_litter
+            && !is_stacking_dwarf_lily
+            && !is_stacking_conferva
+            && !is_stacking_clover
+            && !is_stacking_shells
             && !is_stacking_pebble
+            && !is_stacking_sea_pickle
+            && !is_stacking_candle
+            && !is_stacking_barnacles
+            && !is_stacking_sea_urchin
+            && !is_upgrading_shelf
             && !place_voxel_type.is_hanging_flora()
             && place_voxel_type != Voxel::VegeRootlet
             && !place_voxel_type.is_inventory_only_item()
@@ -782,15 +856,67 @@ pub(super) fn edit_voxels(
             }
         }
 
-        let edited = if is_stacking_leaf_litter || is_stacking_pebble {
+        let edited = if is_stacking_leaf_litter
+            || is_stacking_dwarf_lily
+            || is_stacking_conferva
+            || is_stacking_clover
+            || is_stacking_shells
+            || is_stacking_pebble
+            || is_stacking_sea_pickle
+            || is_stacking_candle
+        {
             let facing = hit_orientation & 0x03;
             let seg_idx = (hit_orientation >> 2) & 0x03;
             if seg_idx < 3 {
-                let new_orient = facing | ((seg_idx + 1) << 2);
+                let mut new_orient = facing | ((seg_idx + 1) << 2);
+                if is_stacking_clover {
+                    let existing_flower = hit_orientation & 0x10;
+                    let hash = (target.hit_voxel.x.wrapping_mul(73856093)
+                        ^ target.hit_voxel.z.wrapping_mul(19349663)
+                        ^ ((seg_idx as i32 + 1) * 83492791))
+                        .unsigned_abs();
+                    let bloom = if seg_idx + 1 == 3 && hash.is_multiple_of(5) {
+                        0x10
+                    } else {
+                        0
+                    };
+                    new_orient |= existing_flower | bloom;
+                }
                 let stack_shape = if is_stacking_pebble {
                     BlockShape::Pebble
+                } else if is_stacking_sea_pickle {
+                    BlockShape::SeaPickle
+                } else if is_stacking_candle {
+                    BlockShape::Candle
+                } else if is_stacking_clover {
+                    BlockShape::Clover
                 } else {
                     BlockShape::FlatPad
+                };
+                world.set_shape(target.hit_voxel, stack_shape, new_orient);
+                modifications.record_shape(target.hit_voxel, stack_shape, new_orient);
+                if let Some(ev_v) = existing_voxel
+                    && matches!(ev_v, Voxel::CandleLit | Voxel::AquaSeaPickle)
+                {
+                    commands.trigger(BlockPlaceEvent {
+                        position: target.hit_voxel,
+                        voxel: ev_v,
+                    });
+                }
+                vec![target.hit_voxel]
+            } else {
+                Vec::new()
+            }
+        } else if is_stacking_barnacles || is_stacking_sea_urchin {
+            let face_bits = hit_orientation & 0x07;
+            let turn_bits = hit_orientation & 0x60;
+            let count_idx = (hit_orientation >> 3) & 0x03;
+            if count_idx < 3 {
+                let new_orient = face_bits | ((count_idx + 1) << 3) | turn_bits;
+                let stack_shape = if is_stacking_barnacles {
+                    BlockShape::Barnacles
+                } else {
+                    BlockShape::SeaUrchin
                 };
                 world.set_shape(target.hit_voxel, stack_shape, new_orient);
                 modifications.record_shape(target.hit_voxel, stack_shape, new_orient);
@@ -798,21 +924,36 @@ pub(super) fn edit_voxels(
             } else {
                 Vec::new()
             }
-        } else if place_voxel_type == Voxel::VegeLeafLitter {
+        } else if is_upgrading_shelf {
+            let new_orient = hit_orientation | 0x04;
+            world.set_shape(target.hit_voxel, BlockShape::Shelf, new_orient);
+            modifications.record_shape(target.hit_voxel, BlockShape::Shelf, new_orient);
+            vec![target.hit_voxel]
+        } else if place_voxel_type == Voxel::VegeLeafLitter
+            || place_voxel_type == Voxel::AquaSeaShells
+            || place_voxel_type == Voxel::AquaDwarfLilyPad
+            || place_voxel_type == Voxel::AquaConferva
+            || place_voxel_type == Voxel::VegeClover
+        {
             let ground_voxel = world
                 .get_voxel(place_position - IVec3::Y)
                 .unwrap_or(Voxel::Air);
-            if !ground_voxel.is_solid_opaque() {
+            let supported = match place_voxel_type {
+                Voxel::AquaDwarfLilyPad | Voxel::AquaConferva => ground_voxel.is_water(),
+                Voxel::VegeLeafLitter => ground_voxel.is_solid_opaque() || ground_voxel.is_water(),
+                _ => ground_voxel.is_solid_opaque(),
+            };
+            if !supported {
                 return;
             }
             let placed = place_block(
                 &mut world,
                 &mut modifications,
                 place_position,
-                Voxel::VegeLeafLitter,
+                place_voxel_type,
             );
             if !placed.is_empty() {
-                let facing: u8 = if let Ok(cam_tf) = camera_query.single() {
+                let mut facing: u8 = if let Ok(cam_tf) = camera_query.single() {
                     let fwd = cam_tf.forward();
                     if fwd.z.abs() >= fwd.x.abs() {
                         if fwd.z < 0.0 { 0 } else { 2 }
@@ -824,8 +965,169 @@ pub(super) fn edit_voxels(
                 } else {
                     0
                 };
-                world.set_shape(place_position, BlockShape::FlatPad, facing);
-                modifications.record_shape(place_position, BlockShape::FlatPad, facing);
+                if place_voxel_type == Voxel::VegeClover {
+                    let hash = (place_position.x.wrapping_mul(73856093)
+                        ^ place_position.z.wrapping_mul(19349663))
+                    .unsigned_abs();
+                    if hash.is_multiple_of(5) {
+                        facing |= 0x10;
+                    }
+                    world.set_shape(place_position, BlockShape::Clover, facing);
+                    modifications.record_shape(place_position, BlockShape::Clover, facing);
+                } else {
+                    world.set_shape(place_position, BlockShape::FlatPad, facing);
+                    modifications.record_shape(place_position, BlockShape::FlatPad, facing);
+                }
+            }
+            placed
+        } else if place_voxel_type.is_shelf_const() {
+            if target.face_normal.y != 0 || !existing_voxel.is_some_and(Voxel::is_solid_opaque) {
+                return;
+            }
+            let facing = match target.face_normal {
+                IVec3::Z => 0u8,     // Attached to North wall (-Z)
+                IVec3::NEG_X => 1u8, // Attached to East wall (+X)
+                IVec3::NEG_Z => 2u8, // Attached to South wall (+Z)
+                IVec3::X => 3u8,     // Attached to West wall (-X)
+                _ => return,
+            };
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::Shelf, facing);
+                modifications.record_shape(place_position, BlockShape::Shelf, facing);
+            }
+            placed
+        } else if matches!(
+            place_voxel_type,
+            Voxel::AquaBarnacles | Voxel::AquaSeaUrchin
+        ) {
+            if !existing_voxel.is_some_and(Voxel::is_solid_opaque) {
+                return;
+            }
+            let face_bits = match target.face_normal {
+                IVec3::Y => 0u8,
+                IVec3::NEG_Y => 1u8,
+                IVec3::Z => 2u8,
+                IVec3::NEG_Z => 3u8,
+                IVec3::X => 4u8,
+                IVec3::NEG_X => 5u8,
+                _ => return,
+            };
+            let spin = ((place_position.x.wrapping_mul(31) ^ place_position.z.wrapping_mul(17)) & 3)
+                .unsigned_abs() as u8;
+            let orient = face_bits | (spin << 5);
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                let s = place_voxel_type.default_shape();
+                world.set_shape(place_position, s, orient);
+                modifications.record_shape(place_position, s, orient);
+            }
+            placed
+        } else if matches!(place_voxel_type, Voxel::AquaSeaPickle | Voxel::Candle)
+            || place_voxel_type.is_fan_worm_const()
+        {
+            let ground_voxel = world
+                .get_voxel(place_position - IVec3::Y)
+                .unwrap_or(Voxel::Air);
+            if !ground_voxel.is_solid_opaque() {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                let rot: u8 = if let Ok(cam_tf) = camera_query.single() {
+                    let fwd = cam_tf.forward();
+                    if fwd.z.abs() >= fwd.x.abs() {
+                        if fwd.z < 0.0 { 0 } else { 2 }
+                    } else if fwd.x > 0.0 {
+                        1
+                    } else {
+                        3
+                    }
+                } else {
+                    0
+                };
+                let s = place_voxel_type.default_shape();
+                world.set_shape(place_position, s, rot);
+                modifications.record_shape(place_position, s, rot);
+            }
+            placed
+        } else if place_voxel_type.is_spire_const() {
+            let ground_voxel = world
+                .get_voxel(place_position - IVec3::Y)
+                .unwrap_or(Voxel::Air);
+            if !ground_voxel.is_solid_opaque() && ground_voxel != place_voxel_type {
+                return;
+            }
+            // Spires have a max height of 2 (bottom body + top tip).
+            if ground_voxel == place_voxel_type
+                && world.get_voxel(place_position - IVec3::Y * 2) == Some(place_voxel_type)
+            {
+                return;
+            }
+            let mut placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                place_voxel_type,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::Spire, 0);
+                modifications.record_shape(place_position, BlockShape::Spire, 0);
+                if ground_voxel == place_voxel_type {
+                    placed.push(place_position - IVec3::Y);
+                }
+            }
+            placed
+        } else if place_voxel_type.is_palm_skirt_const() {
+            let above_pos = place_position + IVec3::Y;
+            let above_v = world.get_voxel(above_pos);
+            let facing_opt = if target.face_normal.y == 0
+                && existing_voxel.is_some_and(Voxel::is_solid_opaque)
+            {
+                Some(match target.face_normal {
+                    IVec3::Z => 0u8,
+                    IVec3::NEG_X => 1u8,
+                    IVec3::NEG_Z => 2u8,
+                    IVec3::X => 3u8,
+                    _ => return,
+                })
+            } else if above_v.is_some_and(Voxel::is_palm_skirt_const) {
+                Some(world.get_shape(above_pos).1 & 3)
+            } else {
+                None
+            };
+            let Some(facing) = facing_opt else {
+                return;
+            };
+            let mut placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::PalmSkirtTip,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::PalmSkirt, facing);
+                modifications.record_shape(place_position, BlockShape::PalmSkirt, facing);
+                if above_v == Some(Voxel::PalmSkirtTip) {
+                    world.set_voxel(above_pos, Voxel::PalmSkirtBody);
+                    modifications.record(above_pos, Voxel::PalmSkirtBody);
+                    placed.push(above_pos);
+                }
             }
             placed
         } else if let Some(crop_voxel) = crate::gameplay::crops::seed_to_crop(place_voxel_type) {
@@ -991,14 +1293,21 @@ pub(super) fn edit_voxels(
             Voxel::VegeHangingVinesTip | Voxel::VegeHangingVinesBody => {
                 Some((Voxel::VegeHangingVinesTip, Voxel::VegeHangingVinesBody))
             }
+            Voxel::WillowStrandsTip | Voxel::WillowStrandsBody => {
+                Some((Voxel::WillowStrandsTip, Voxel::WillowStrandsBody))
+            }
             _ => None,
         } {
             if target.face_normal == IVec3::Y {
                 return; // cannot place hanging flora on floor
             }
             let above_v = world.get_voxel(place_position + IVec3::Y);
-            let has_support =
-                above_v.is_some_and(|v| v.is_solid_opaque() || v == tip_v || v == body_v);
+            let has_support = above_v.is_some_and(|v| {
+                v.is_solid_opaque()
+                    || v == tip_v
+                    || v == body_v
+                    || (tip_v == Voxel::WillowStrandsTip && v.is_leaves())
+            });
             if !has_support {
                 return;
             }
@@ -1340,7 +1649,6 @@ pub(super) fn edit_voxels(
         } else if place_voxel_type.is_pebble()
             || place_voxel_type.is_rubble()
             || place_voxel_type.is_stick_pile()
-            || place_voxel_type == Voxel::AquaSeaShells
         {
             if target.face_normal != IVec3::Y {
                 return;
@@ -1569,12 +1877,35 @@ pub(super) fn edit_voxels(
                 place_voxel_type,
             );
             if !placed.is_empty() {
+                let orient: u8 = if place_voxel_type == Voxel::VegeElephantEarBottom {
+                    let h = (place_position.x.wrapping_mul(73_856_093)
+                        ^ place_position.y.wrapping_mul(19_349_663)
+                        ^ place_position.z.wrapping_mul(83_492_791))
+                    .unsigned_abs();
+                    (h & 3) as u8
+                } else if place_voxel_type == Voxel::AquaGiantClam {
+                    let facing: u8 = if let Ok(cam_tf) = camera_query.single() {
+                        let fwd = cam_tf.forward();
+                        if fwd.z.abs() >= fwd.x.abs() {
+                            if fwd.z < 0.0 { 2 } else { 0 }
+                        } else if fwd.x > 0.0 {
+                            3
+                        } else {
+                            1
+                        }
+                    } else {
+                        0
+                    };
+                    facing | 0x0C
+                } else {
+                    0
+                };
                 for &p in &placed {
                     if let Some(v) = world.get_voxel(p) {
                         let def_shape = v.default_shape();
                         if def_shape != BlockShape::Full {
-                            world.set_shape(p, def_shape, 0);
-                            modifications.record_shape(p, def_shape, 0);
+                            world.set_shape(p, def_shape, orient);
+                            modifications.record_shape(p, def_shape, orient);
                         }
                     }
                 }
@@ -1632,15 +1963,34 @@ pub(super) fn edit_voxels(
                     });
                 }
             }
-            // Stacked Leaf Litter or Pebbles (1..=4 segments) drop 1 item per segment when broken in Survival
-            if (v == Voxel::VegeLeafLitter || v.is_pebble()) && *game_mode == GameMode::Survival {
-                let extra_drops = (broken_orientation >> 2) & 0x03;
+            // Stacked Leaf Litter, Seashells, Pebbles, Sea Pickles, Candles, Barnacles, Sea Urchins & Shelves drop 1 item per unit in Survival
+            if *game_mode == GameMode::Survival {
+                let extra_drops: u8 = if matches!(
+                    v,
+                    Voxel::VegeLeafLitter
+                        | Voxel::AquaDwarfLilyPad
+                        | Voxel::AquaConferva
+                        | Voxel::VegeClover
+                        | Voxel::AquaSeaShells
+                        | Voxel::AquaSeaPickle
+                        | Voxel::Candle
+                        | Voxel::CandleLit
+                ) || v.is_pebble()
+                {
+                    (broken_orientation >> 2) & 0x03
+                } else if matches!(v, Voxel::AquaBarnacles | Voxel::AquaSeaUrchin) {
+                    (broken_orientation >> 3) & 0x03
+                } else if v.is_shelf_const() && (broken_orientation & 0x04) != 0 {
+                    1
+                } else {
+                    0
+                };
                 for i in 0..extra_drops {
                     let angle = (i as f32 + 0.5) * 2.1;
                     commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
                         position: broken_pos.as_vec3() + Vec3::new(0.5, 0.35, 0.5),
                         velocity: Vec3::new(angle.cos() * 0.9, 2.4, angle.sin() * 0.9),
-                        voxel: v,
+                        voxel: break_voxel,
                         pickup_delay: 0.38,
                         durability: None,
                     });

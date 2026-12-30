@@ -202,7 +202,7 @@ impl PlayerHandAnimState {
     }
 }
 
-/// Snapshot of the player's animated 3D pose shared with the live Doom-style HUD portrait.
+/// Snapshot of the player's animated 3D pose shared with the live 3D HUD portrait.
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct PlayerPoseSnapshot {
     pub torso_rot: Quat,

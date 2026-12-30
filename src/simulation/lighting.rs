@@ -12,6 +12,7 @@ const MAX_TORCHES_PER_CHUNK: usize = 16;
 pub struct LightState {
     pub entity: Entity,
     pub voxel: Voxel,
+    pub orientation: u8,
 }
 
 #[derive(Resource, Default)]
@@ -224,6 +225,24 @@ fn sync_block_light(
         .get_voxel(block_coord)
         .filter(|v| v.is_point_light_fixture())
     {
+        let (_, orientation) = world.get_shape(block_coord);
+        // Sea Pickles only glow when submerged underwater!
+        if voxel == Voxel::AquaSeaPickle {
+            let underwater = crate::meshing::shapes::submerged_fluid_for(world, block_coord, voxel)
+                .is_some_and(Voxel::is_water);
+            if !underwater {
+                if let Some(existing) = registry.entries.remove(&block_coord) {
+                    if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
+                        entity_cmds.despawn();
+                    }
+                    let (chunk_coord, _) = VoxelWorld::world_voxel_to_chunk(block_coord);
+                    if let Some(blocks) = registry.chunk_to_blocks.get_mut(&chunk_coord) {
+                        blocks.retain(|&c| c != block_coord);
+                    }
+                }
+                return;
+            }
+        }
         if voxel == Voxel::GeothermalVent
             && world.get_voxel(block_coord + IVec3::Y) == Some(Voxel::GeothermalVent)
         {
@@ -239,7 +258,7 @@ fn sync_block_light(
             return;
         }
         if let Some(&existing) = registry.entries.get(&block_coord) {
-            if existing.voxel == voxel {
+            if existing.voxel == voxel && existing.orientation == orientation {
                 return;
             }
             if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
@@ -254,14 +273,26 @@ fn sync_block_light(
         };
         let pos = block_coord.as_vec3() * VOXEL_SIZE
             + Vec3::new(VOXEL_SIZE * 0.5, y_offset, VOXEL_SIZE * 0.5);
-        let emission = (voxel.emission_level().max(1) as f32) / 15.0;
+        let base_emission = (voxel.emission_level().max(1) as f32) / 15.0;
+        let emission = if matches!(voxel, Voxel::CandleLit | Voxel::AquaSeaPickle) {
+            let count = ((orientation >> 2) & 3) + 1;
+            let scale = match count {
+                1 => 0.45,
+                2 => 0.65,
+                3 => 0.85,
+                _ => 1.0,
+            };
+            base_emission * scale
+        } else {
+            base_emission
+        };
 
         let entity = commands
             .spawn((
                 PointLight {
                     color: voxel.light_color(),
                     intensity: LIGHT_INTENSITY * emission,
-                    range: LIGHT_RANGE * emission.max(0.6),
+                    range: LIGHT_RANGE * emission.max(0.55),
                     radius: 0.0,
                     shadow_maps_enabled: false,
                     ..default()
@@ -276,9 +307,14 @@ fn sync_block_light(
             blocks.push(block_coord);
         }
 
-        registry
-            .entries
-            .insert(block_coord, LightState { entity, voxel });
+        registry.entries.insert(
+            block_coord,
+            LightState {
+                entity,
+                voxel,
+                orientation,
+            },
+        );
     } else if let Some(existing) = registry.entries.remove(&block_coord) {
         if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
             entity_cmds.despawn();

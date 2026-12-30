@@ -550,7 +550,7 @@ pub fn mesh_bamboo(
         );
     }
 
-    // Excalibur-style bamboo leaf planes centered on the offset stalk (rigid, no wind sway)
+    // Bamboo leaf planes centered on the offset stalk (rigid, no wind sway)
     if let Some(leaf_tex) = leaf_layer {
         let leaf_tint = [1.0, 1.0, 1.0, 6.0];
         let lx = fx + offset_x;
@@ -590,7 +590,7 @@ pub fn mesh_bamboo(
             ],
         );
         if is_large_leaves {
-            // Extra orthogonal N/S and E/W planes matching Excalibur bamboo_large_leaves.json
+            // Extra orthogonal N/S and E/W large bamboo leaf planes
             emit_double(
                 buffers,
                 [
@@ -1018,7 +1018,7 @@ fn transform_mc_normal(n: [f32; 3], rot: Option<(f32, u8, [f32; 3])>) -> [f32; 3
     }
 }
 
-/// Emits a double-sided zero-thickness plane in Minecraft 0..16 pixel coordinates.
+/// Emits a double-sided zero-thickness plane in 0..16 texel coordinates.
 fn push_crop_plane(
     buffers: &mut MeshBuffers,
     fx: f32,
@@ -1096,7 +1096,7 @@ fn push_crop_plane(
     );
 }
 
-/// Emits a rigid 3D box (fruit, bulb, mound, cabbage head) in Minecraft 0..16 pixel coordinates.
+/// Emits a rigid 3D box (fruit, bulb, mound, cabbage head) in 0..16 texel coordinates.
 fn push_crop_box(
     buffers: &mut MeshBuffers,
     fx: f32,
@@ -1221,7 +1221,7 @@ fn push_crop_box(
     );
 }
 
-/// Emits Minecraft/Excalibur `#`-grid crop planes at x=4, x=12, z=4, z=12.
+/// Emits `#`-grid crop planes at x=4, x=12, z=4, z=12.
 #[allow(clippy::too_many_arguments)]
 fn push_crop_hash_grid(
     buffers: &mut MeshBuffers,
@@ -1291,7 +1291,7 @@ fn push_crop_hash_grid(
     );
 }
 
-/// Emits the two tilted base leaves shared by Excalibur/Farmer's Delight stems and tomato vines.
+/// Emits the two tilted base leaves shared by stems and tomato vines.
 fn push_stem_bottom_leaves(
     buffers: &mut MeshBuffers,
     fx: f32,
@@ -1580,7 +1580,7 @@ pub fn mesh_tree_branch(
     }
 }
 
-/// Meshes 3D sugarcane inspired by `Rays_Better_Sugarcane_v1.6.5`:
+/// Meshes 3D sugarcane with jointed stalks and upper leaf clusters:
 /// 5 staggered `2x2` px vertical cane stalks + crossed upper leaf blades (`wild_sugar_cane_leaves*`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_sugarcane_3d(
@@ -1597,7 +1597,7 @@ pub fn mesh_sugarcane_3d(
     tint: [f32; 4],
 ) {
     let white = [tint[0], tint[1], tint[2], 1.0];
-    // 5 staggered 2x2 stalks matching Rays_Better_Sugarcane `sugar_cane.json`
+    // 5 staggered 2x2 stalks for full sugarcane volume
     let stalks: [([f32; 2], f32, [f32; 4]); 5] = [
         ([10.0, 13.0], 16.0, [9.0, 0.0, 11.0, 16.0]),
         (
@@ -1647,7 +1647,7 @@ pub fn mesh_sugarcane_3d(
         let leaf_tint = [tint[0], tint[1], tint[2], 6.0];
         let uv_full = [0.0, 0.0, 16.0, 16.0];
 
-        // Crossed 3D leaf clusters matching Rays_Better_Sugarcane (`±22.5°` / `±45°`)
+        // Crossed 3D leaf clusters (`±22.5°` / `±45°`)
         let clusters: &[([f32; 2], f32, f32)] = if is_tip {
             &[
                 ([11.0, 14.0], 8.0, 0.0),
@@ -1695,7 +1695,7 @@ pub fn mesh_sugarcane_3d(
     }
 }
 
-/// Meshes Bountiful Fares-style 3D hanging tree fruits (apple, lemon, orange) beneath leaves.
+/// Meshes 3D hanging tree fruits (apple, lemon, orange) beneath leaves.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_hanging_tree_fruit(
     buffers: &mut MeshBuffers,
@@ -2261,7 +2261,7 @@ pub fn mesh_hanging_tree_fruit(
     }
 }
 
-/// Emits Excalibur / Farmer's Delight 3D crop and wild crop geometry.
+/// Emits 3D crop and wild crop geometry.
 /// Returns `true` if `voxel` was handled as a 3D crop.
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_3d_crop(
@@ -3309,5 +3309,1856 @@ pub fn mesh_3d_crop(
         }
 
         _ => false,
+    }
+}
+
+const PX: f32 = 1.0 / 16.0;
+
+#[inline]
+fn rot_y_px(p: [f32; 3], rot: u8) -> [f32; 3] {
+    match rot & 3 {
+        0 => p,
+        1 => [16.0 - p[2], p[1], p[0]],
+        2 => [16.0 - p[0], p[1], 16.0 - p[2]],
+        _ => [p[2], p[1], 16.0 - p[0]],
+    }
+}
+
+#[inline]
+fn rot_y_vec(n: [f32; 3], rot: u8) -> [f32; 3] {
+    match rot & 3 {
+        0 => n,
+        1 => [-n[2], n[1], n[0]],
+        2 => [-n[0], n[1], -n[2]],
+        _ => [n[2], n[1], -n[0]],
+    }
+}
+
+/// Pure SO(3) mapping from local floor space (support at y=0, outward normal +Y)
+/// to any of the 6 attachment faces:
+/// 0=Floor(+Y), 1=Ceiling(-Y), 2=North(-Z wall, +Z out), 3=South(+Z wall, -Z out),
+/// 4=West(-X wall, +X out), 5=East(+X wall, -X out).
+#[inline]
+fn map_floor_to_face_px(p: [f32; 3], face: u8) -> [f32; 3] {
+    let dx = p[0] - 8.0;
+    let dy = p[1] - 8.0;
+    let dz = p[2] - 8.0;
+    let (rx, ry, rz) = match face & 7 {
+        0 => (dx, dy, dz),
+        1 => (dx, -dy, -dz),
+        2 => (dx, -dz, dy),
+        3 => (dx, dz, -dy),
+        4 => (dy, dx, -dz),
+        _ => (-dy, dx, dz),
+    };
+    [rx + 8.0, ry + 8.0, rz + 8.0]
+}
+
+#[inline]
+fn map_floor_to_face_vec(n: [f32; 3], face: u8) -> [f32; 3] {
+    match face & 7 {
+        0 => n,
+        1 => [n[0], -n[1], -n[2]],
+        2 => [n[0], -n[2], n[1]],
+        3 => [n[0], n[2], -n[1]],
+        4 => [n[1], n[0], -n[2]],
+        _ => [-n[1], n[0], n[2]],
+    }
+}
+
+#[inline]
+fn rot_around_axis_deg(p: [f32; 3], origin: [f32; 3], axis: u8, deg: f32) -> [f32; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    let dx = p[0] - origin[0];
+    let dy = p[1] - origin[1];
+    let dz = p[2] - origin[2];
+    let (rx, ry, rz) = match axis {
+        0 => (dx, dy * c - dz * s, dy * s + dz * c),  // X
+        1 => (dx * c + dz * s, dy, -dx * s + dz * c), // Y
+        _ => (dx * c - dy * s, dx * s + dy * c, dz),  // Z
+    };
+    [origin[0] + rx, origin[1] + ry, origin[2] + rz]
+}
+
+#[inline]
+fn rot_vec_around_axis_deg(n: [f32; 3], axis: u8, deg: f32) -> [f32; 3] {
+    let (s, c) = deg.to_radians().sin_cos();
+    match axis {
+        0 => [n[0], n[1] * c - n[2] * s, n[1] * s + n[2] * c],
+        1 => [n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c],
+        _ => [n[0] * c - n[1] * s, n[0] * s + n[1] * c, n[2]],
+    }
+}
+
+#[inline]
+fn uv_rect(uv: [f32; 4], scale: f32) -> [[f32; 2]; 4] {
+    // [u0, v0, u1, v1] -> quad UVs matching bottom-left, bottom-right, top-right, top-left
+    let u0 = uv[0] / scale;
+    let v0 = uv[1] / scale;
+    let u1 = uv[2] / scale;
+    let v1 = uv[3] / scale;
+    [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_uv_box_transformed(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    from: [f32; 3],
+    to: [f32; 3],
+    tex_scale: f32,
+    uv_up: [f32; 4],
+    uv_down: [f32; 4],
+    uv_north: [f32; 4],
+    uv_south: [f32; 4],
+    uv_west: [f32; 4],
+    uv_east: [f32; 4],
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+    xform_p: impl Fn([f32; 3]) -> [f32; 3],
+    xform_n: impl Fn([f32; 3]) -> [f32; 3],
+) {
+    let [x0, y0, z0] = from;
+    let [x1, y1, z1] = to;
+    let world = |p: [f32; 3]| -> [f32; 3] {
+        let t = xform_p(p);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    };
+    let faces: [([[f32; 3]; 4], [f32; 3], [f32; 4]); 6] = [
+        // Up (+Y)
+        (
+            [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]],
+            [0.0, 1.0, 0.0],
+            uv_up,
+        ),
+        // Down (-Y)
+        (
+            [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]],
+            [0.0, -1.0, 0.0],
+            uv_down,
+        ),
+        // North (-Z)
+        (
+            [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
+            [0.0, 0.0, -1.0],
+            uv_north,
+        ),
+        // South (+Z)
+        (
+            [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
+            [0.0, 0.0, 1.0],
+            uv_south,
+        ),
+        // West (-X)
+        (
+            [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
+            [-1.0, 0.0, 0.0],
+            uv_west,
+        ),
+        // East (+X)
+        (
+            [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
+            [1.0, 0.0, 0.0],
+            uv_east,
+        ),
+    ];
+    for (pts, n, uv) in faces {
+        push_quad_face_uvs(
+            buffers,
+            pts.map(world),
+            xform_n(n),
+            layer,
+            frame_count,
+            tint,
+            uv_rect(uv, tex_scale),
+        );
+    }
+}
+
+/// Flat 6-face barnacles (1..4 quadrants per block).
+/// `orientation`: bits 0..2 = face (0..5), bits 3..4 = count-1 (0..3), bits 5..6 = turn (0..3).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_barnacles(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+) {
+    let face = orientation & 7;
+    let count = (((orientation >> 3) & 3) + 1) as usize;
+    let turn = (orientation >> 5) & 3;
+    let tint = [1.0, 1.0, 1.0, 2.4]; // alpha cutout, no wind sway, no biome tint
+    // Quadrants in clockwise order: NW, NE, SE, SW
+    const QUADS: [(f32, f32); 4] = [(0.0, 0.0), (8.0, 0.0), (8.0, 8.0), (0.0, 8.0)];
+    let y = 0.25;
+    let n_up = map_floor_to_face_vec([0.0, 1.0, 0.0], face);
+    let n_dn = map_floor_to_face_vec([0.0, -1.0, 0.0], face);
+    let world = |p: [f32; 3]| -> [f32; 3] {
+        let t = map_floor_to_face_px(p, face);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    };
+
+    for (s, &(u0, v0)) in QUADS.iter().take(count).enumerate() {
+        let q_idx = (s + turn as usize) & 3;
+        let (qx, qz) = QUADS[q_idx];
+        let p00 = world([qx, y, qz + 8.0]);
+        let p10 = world([qx + 8.0, y, qz + 8.0]);
+        let p11 = world([qx + 8.0, y, qz]);
+        let p01 = world([qx, y, qz]);
+        let base_uv = [
+            [u0 / 16.0, (v0 + 8.0) / 16.0],
+            [(u0 + 8.0) / 16.0, (v0 + 8.0) / 16.0],
+            [(u0 + 8.0) / 16.0, v0 / 16.0],
+            [u0 / 16.0, v0 / 16.0],
+        ];
+        let uv_top = [
+            base_uv[(turn as usize) & 3],
+            base_uv[(turn as usize + 1) & 3],
+            base_uv[(turn as usize + 2) & 3],
+            base_uv[(turn as usize + 3) & 3],
+        ];
+        let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
+        push_quad_face_uvs(
+            buffers,
+            [p00, p10, p11, p01],
+            n_up,
+            texture_layer,
+            frame_count,
+            tint,
+            uv_top,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [p01, p11, p10, p00],
+            n_dn,
+            texture_layer,
+            frame_count,
+            tint,
+            uv_bot,
+        );
+    }
+}
+
+/// 3D spiky Sea Urchin cluster (1..4 urchins on any of 6 faces).
+/// `orientation`: bits 0..2 = face (0..5), bits 3..4 = count-1 (0..3), bits 5..6 = spin (0..3).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_sea_urchin(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+) {
+    let face = orientation & 7;
+    let count = (((orientation >> 3) & 3) + 1) as usize;
+    let spin = (orientation >> 5) & 3;
+    let tint = [1.0, 1.0, 1.0, 1.0];
+
+    // Body anchor corners (bx, bz) per cluster count
+    let bodies: &[(f32, f32)] = match count {
+        1 => &[(6.5, 6.5)],
+        2 => &[(2.5, 4.0), (9.5, 8.5)],
+        3 => &[(1.5, 2.5), (10.0, 5.0), (4.5, 10.5)],
+        _ => &[(1.5, 1.0), (9.5, 3.5), (11.0, 10.0), (4.0, 8.5)],
+    };
+
+    // Exact 16 needle spine planes relative to template_long_1 body corner (6.5, 2.8, 6.5)
+    // (from, to, rot_origin, axis (0=X,1=Y,2=Z), angle_deg, uv_front)
+    type SpineSpec = ([f32; 3], [f32; 3], [f32; 3], u8, f32, [f32; 4], bool);
+    const SPINES: [SpineSpec; 16] = [
+        // Upper angled ring
+        (
+            [6.5, 5.8, 6.5],
+            [9.5, 9.8, 6.5],
+            [8.0, 5.8, 6.5],
+            0,
+            -45.0,
+            [0.0, 4.0, 3.0, 8.0],
+            false,
+        ),
+        (
+            [6.5, 5.8, 9.5],
+            [9.5, 9.8, 9.5],
+            [8.0, 5.8, 9.5],
+            0,
+            45.0,
+            [4.0, 4.0, 7.0, 8.0],
+            false,
+        ),
+        (
+            [6.5, 5.8, 6.5],
+            [6.5, 9.8, 9.5],
+            [6.5, 5.8, 8.0],
+            2,
+            45.0,
+            [4.0, 4.0, 7.0, 8.0],
+            true,
+        ),
+        (
+            [9.5, 5.8, 6.5],
+            [9.5, 9.8, 9.5],
+            [9.5, 5.8, 8.0],
+            2,
+            -45.0,
+            [0.0, 4.0, 3.0, 8.0],
+            true,
+        ),
+        // Lower angled ring
+        (
+            [6.5, -1.2, 6.5],
+            [9.5, 2.8, 6.5],
+            [8.0, 2.8, 6.5],
+            0,
+            45.0,
+            [8.0, 4.0, 11.0, 8.0],
+            false,
+        ),
+        (
+            [6.5, -1.2, 9.5],
+            [9.5, 2.8, 9.5],
+            [8.0, 2.8, 9.5],
+            0,
+            -45.0,
+            [12.0, 4.0, 15.0, 8.0],
+            false,
+        ),
+        (
+            [6.5, -1.2, 6.5],
+            [6.5, 2.8, 9.5],
+            [6.5, 2.8, 8.0],
+            2,
+            -45.0,
+            [12.0, 4.0, 15.0, 8.0],
+            true,
+        ),
+        (
+            [9.5, -1.2, 6.5],
+            [9.5, 2.8, 9.5],
+            [9.5, 2.8, 8.0],
+            2,
+            45.0,
+            [8.0, 4.0, 11.0, 8.0],
+            true,
+        ),
+        // Equatorial diagonal ring
+        (
+            [9.5, 2.8, 6.5],
+            [13.5, 5.8, 6.5],
+            [9.5, 2.8, 6.5],
+            1,
+            45.0,
+            [0.0, 8.0, 4.0, 11.0],
+            false,
+        ),
+        (
+            [9.5, 2.8, 9.5],
+            [13.5, 5.8, 9.5],
+            [9.5, 2.8, 9.5],
+            1,
+            -45.0,
+            [4.0, 8.0, 8.0, 11.0],
+            false,
+        ),
+        (
+            [2.5, 2.8, 6.5],
+            [6.5, 5.8, 6.5],
+            [6.5, 2.8, 6.5],
+            1,
+            -45.0,
+            [8.0, 8.0, 4.0, 11.0],
+            false,
+        ),
+        (
+            [2.5, 2.8, 9.5],
+            [6.5, 5.8, 9.5],
+            [6.5, 2.8, 9.5],
+            1,
+            45.0,
+            [4.0, 8.0, 0.0, 11.0],
+            false,
+        ),
+        // Crown & base vertical crosses
+        (
+            [6.5, 5.8, 8.0],
+            [9.5, 9.8, 8.0],
+            [8.0, 5.8, 8.0],
+            0,
+            0.0,
+            [8.0, 8.0, 11.0, 12.0],
+            false,
+        ),
+        (
+            [8.0, 5.8, 6.5],
+            [8.0, 9.8, 9.5],
+            [8.0, 5.8, 8.0],
+            0,
+            0.0,
+            [8.0, 8.0, 11.0, 12.0],
+            true,
+        ),
+        (
+            [6.5, -1.2, 8.0],
+            [9.5, 2.8, 8.0],
+            [8.0, 2.8, 8.0],
+            0,
+            0.0,
+            [12.0, 8.0, 15.0, 12.0],
+            false,
+        ),
+        (
+            [8.0, -1.2, 6.5],
+            [8.0, 2.8, 9.5],
+            [8.0, 2.8, 8.0],
+            0,
+            0.0,
+            [12.0, 8.0, 15.0, 12.0],
+            true,
+        ),
+    ];
+
+    let xform_p = |p: [f32; 3]| map_floor_to_face_px(rot_y_px(p, spin), face);
+    let xform_n = |n: [f32; 3]| map_floor_to_face_vec(rot_y_vec(n, spin), face);
+    let world = |p: [f32; 3]| -> [f32; 3] {
+        let t = xform_p(p);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    };
+    let n_up = xform_n([0.0, 1.0, 0.0]);
+
+    for &(bx, bz) in bodies {
+        let ox = bx - 6.5;
+        let oz = bz - 6.5;
+        push_uv_box_transformed(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [bx, 2.8, bz],
+            [bx + 3.0, 5.8, bz + 3.0],
+            16.0,
+            [0.0, 0.0, 3.0, 3.0],
+            [4.0, 0.0, 7.0, 3.0],
+            [8.0, 0.0, 11.0, 3.0],
+            [12.0, 0.0, 15.0, 3.0],
+            [12.0, 0.0, 15.0, 3.0],
+            [8.0, 0.0, 11.0, 3.0],
+            texture_layer,
+            frame_count,
+            tint,
+            xform_p,
+            xform_n,
+        );
+        for &(f, t, orig, axis, deg, uv, is_yz) in &SPINES {
+            let pts_raw = if !is_yz {
+                [
+                    [f[0], f[1], f[2]],
+                    [t[0], f[1], f[2]],
+                    [t[0], t[1], f[2]],
+                    [f[0], t[1], f[2]],
+                ]
+            } else {
+                [
+                    [f[0], f[1], f[2]],
+                    [f[0], f[1], t[2]],
+                    [f[0], t[1], t[2]],
+                    [f[0], t[1], f[2]],
+                ]
+            };
+            let pts = pts_raw.map(|p| {
+                let r = if deg != 0.0 {
+                    rot_around_axis_deg(p, orig, axis, deg)
+                } else {
+                    p
+                };
+                world([r[0] + ox, r[1], r[2] + oz])
+            });
+            let uv_f = uv_rect(uv, 16.0);
+            let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+            push_quad_face_uvs(buffers, pts, n_up, texture_layer, frame_count, tint, uv_f);
+            push_quad_face_uvs(
+                buffers,
+                [pts[3], pts[2], pts[1], pts[0]],
+                n_up,
+                texture_layer,
+                frame_count,
+                tint,
+                uv_b,
+            );
+        }
+    }
+}
+
+/// 3D Sea Pickle cluster (1..4 pickles, bioluminescent tips when underwater).
+/// `orientation`: bits 0..1 = 90° Y rotation (0..3), bits 2..3 = count-1 (0..3).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_sea_pickle(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    is_underwater: bool,
+    texture_layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let count = (((orientation >> 2) & 3) + 1) as usize;
+    let tint = [1.0, 1.0, 1.0, 1.0];
+
+    // Cluster slot coordinates: (x0, z0, height)
+    let specs: &[(f32, f32, f32)] = match count {
+        1 => &[(6.0, 6.0, 6.0)],
+        2 => &[(3.0, 3.0, 6.0), (8.0, 8.0, 4.0)],
+        3 => &[(6.0, 9.0, 6.0), (2.0, 2.0, 4.0), (8.0, 4.0, 6.0)],
+        _ => &[
+            (2.0, 2.0, 6.0),
+            (9.0, 10.0, 4.0),
+            (9.0, 2.0, 6.0),
+            (2.0, 8.0, 7.0),
+        ],
+    };
+
+    let xform_p = |p: [f32; 3]| rot_y_px(p, rot);
+    let xform_n = |n: [f32; 3]| rot_y_vec(n, rot);
+    let world = |p: [f32; 3]| -> [f32; 3] {
+        let t = xform_p(p);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    };
+
+    for &(x0, z0, h) in specs {
+        let x1 = x0 + 4.0;
+        let z1 = z0 + 4.0;
+        push_uv_box_transformed(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [x0, 0.0, z0],
+            [x1, h, z1],
+            16.0,
+            [4.0, 1.0, 8.0, 5.0],
+            [8.0, 1.0, 12.0, 5.0],
+            [4.0, 5.0, 8.0, 5.0 + h],
+            [0.0, 5.0, 4.0, 5.0 + h],
+            [8.0, 5.0, 12.0, 5.0 + h],
+            [12.0, 5.0, 16.0, 5.0 + h],
+            texture_layer,
+            frame_count,
+            tint,
+            xform_p,
+            xform_n,
+        );
+        // Inner rim cap at h - 0.05
+        let cap_y = h - 0.05;
+        let cap_pts = [
+            [x0, cap_y, z1],
+            [x1, cap_y, z1],
+            [x1, cap_y, z0],
+            [x0, cap_y, z0],
+        ]
+        .map(world);
+        push_quad_face_uvs(
+            buffers,
+            cap_pts,
+            [0.0, 1.0, 0.0],
+            texture_layer,
+            frame_count,
+            tint,
+            uv_rect([8.0, 1.0, 12.0, 5.0], 16.0),
+        );
+
+        // Glowing crossed tip stem underwater (emissive negative frame_count)
+        if is_underwater {
+            let cx = x0 + 2.0;
+            let cz = z0 + 2.0;
+            let y0 = h - 0.8;
+            let y1 = h + 2.7;
+            let emissive_fc = -1.0;
+            let glow_tint = [1.0, 1.0, 1.0, 0.0];
+            for (p_a, p_b, uv) in [
+                ([cx - 0.7, y0, cz], [cx + 0.7, y1, cz], [1.0, 0.0, 3.0, 5.0]),
+                (
+                    [cx, y0, cz - 0.7],
+                    [cx, y1, cz + 0.7],
+                    [13.0, 0.0, 15.0, 5.0],
+                ),
+            ] {
+                let raw = if p_a[2] == p_b[2] {
+                    [
+                        [p_a[0], p_a[1], p_a[2]],
+                        [p_b[0], p_a[1], p_a[2]],
+                        [p_b[0], p_b[1], p_a[2]],
+                        [p_a[0], p_b[1], p_a[2]],
+                    ]
+                } else {
+                    [
+                        [p_a[0], p_a[1], p_a[2]],
+                        [p_a[0], p_a[1], p_b[2]],
+                        [p_a[0], p_b[1], p_b[2]],
+                        [p_a[0], p_b[1], p_a[2]],
+                    ]
+                };
+                let pts = raw.map(|p| world(rot_around_axis_deg(p, [cx, h, cz], 1, 45.0)));
+                let uv_f = uv_rect(uv, 16.0);
+                let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+                push_quad_face_uvs(
+                    buffers,
+                    pts,
+                    [0.0, 1.0, 0.0],
+                    texture_layer,
+                    emissive_fc,
+                    glow_tint,
+                    uv_f,
+                );
+                push_quad_face_uvs(
+                    buffers,
+                    [pts[3], pts[2], pts[1], pts[0]],
+                    [0.0, 1.0, 0.0],
+                    texture_layer,
+                    emissive_fc,
+                    glow_tint,
+                    uv_b,
+                );
+            }
+        }
+    }
+}
+
+/// Wall-mounted 3D shelf cluster for Coral Shelves and Shelf Mushrooms.
+/// `orientation`: bits 0..1 = wall facing (0=North/-Z, 1=East/+X, 2=South/+Z, 3=West/-X),
+/// bit 2 = stage (0=small, 1=large).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_shelf(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    is_mushroom: bool,
+    stage0_layer: u16,
+    stage1_layer: u16,
+    frame_count: f32,
+) {
+    let facing = orientation & 3;
+    let stage = (orientation >> 2) & 1;
+    // Reference models are anchored against the South wall (z=16):
+    // facing 0 (North, z=0) -> rot 2; facing 1 (East, x=16) -> rot 3;
+    // facing 2 (South, z=16) -> rot 0; facing 3 (West, x=0) -> rot 1.
+    let rot = match facing {
+        0 => 2,
+        1 => 3,
+        2 => 0,
+        _ => 1,
+    };
+    let layer = if stage == 0 {
+        stage0_layer
+    } else {
+        stage1_layer
+    };
+    let tint = [1.0, 1.0, 1.0, 1.0];
+    let xform_p = |p: [f32; 3]| rot_y_px(p, rot);
+    let xform_n = |n: [f32; 3]| rot_y_vec(n, rot);
+
+    type ShelfBox = (
+        [f32; 3],
+        [f32; 3],
+        [f32; 4], // up
+        [f32; 4], // down
+        [f32; 4], // north
+        [f32; 4], // south
+        [f32; 4], // west
+        [f32; 4], // east
+    );
+
+    if is_mushroom {
+        let boxes: &[ShelfBox] = if stage == 0 {
+            &[
+                // Main cap 10x2x7
+                (
+                    [3.0, 9.0, 9.0],
+                    [13.0, 11.0, 16.0],
+                    [0.0, 0.0, 10.0, 7.0],
+                    [0.0, 7.0, 10.0, 14.0],
+                    [10.0, 4.0, 20.0, 6.0],
+                    [10.0, 6.0, 20.0, 8.0],
+                    [10.0, 2.0, 17.0, 4.0],
+                    [10.0, 0.0, 17.0, 2.0],
+                ),
+                // Secondary lower shelf 6x2x4
+                (
+                    [1.0, 6.0, 12.0],
+                    [7.0, 8.0, 16.0],
+                    [0.0, 18.0, 6.0, 22.0],
+                    [0.0, 18.0, 6.0, 22.0],
+                    [10.0, 10.0, 16.0, 12.0],
+                    [10.0, 10.0, 16.0, 12.0],
+                    [10.0, 8.0, 14.0, 10.0],
+                    [10.0, 8.0, 14.0, 10.0],
+                ),
+            ]
+        } else {
+            &[
+                // Main large cap 14x3x10
+                (
+                    [1.0, 9.0, 6.0],
+                    [15.0, 12.0, 16.0],
+                    [0.0, 0.0, 14.0, 10.0],
+                    [0.0, 10.0, 14.0, 20.0],
+                    [14.0, 6.0, 28.0, 9.0],
+                    [14.0, 9.0, 28.0, 12.0],
+                    [14.0, 3.0, 24.0, 6.0],
+                    [14.0, 0.0, 24.0, 3.0],
+                ),
+                // Secondary lower shelf 8x2x4
+                (
+                    [0.0, 5.0, 12.0],
+                    [8.0, 7.0, 16.0],
+                    [0.0, 28.0, 8.0, 32.0],
+                    [0.0, 28.0, 8.0, 32.0],
+                    [0.0, 26.0, 8.0, 28.0],
+                    [8.0, 26.0, 16.0, 28.0],
+                    [8.0, 24.0, 16.0, 26.0],
+                    [8.0, 24.0, 16.0, 26.0],
+                ),
+                // Upper accent shelf 6x2x4
+                (
+                    [9.0, 12.0, 12.0],
+                    [15.0, 14.0, 16.0],
+                    [8.0, 20.0, 14.0, 24.0],
+                    [8.0, 20.0, 14.0, 24.0],
+                    [8.0, 24.0, 14.0, 26.0],
+                    [8.0, 24.0, 14.0, 26.0],
+                    [8.0, 24.0, 12.0, 26.0],
+                    [8.0, 24.0, 12.0, 26.0],
+                ),
+            ]
+        };
+        for &(from, to, up, dn, n, s, w, e) in boxes {
+            push_uv_box_transformed(
+                buffers,
+                fx,
+                fy,
+                fz,
+                from,
+                to,
+                32.0,
+                up,
+                dn,
+                n,
+                s,
+                w,
+                e,
+                layer,
+                frame_count,
+                tint,
+                xform_p,
+                xform_n,
+            );
+        }
+    } else {
+        // Shelf coral box dimensions and UVs (on 0..16 scale)
+        let boxes: &[ShelfBox] = if stage == 0 {
+            &[
+                (
+                    [1.0, 10.0, 10.0],
+                    [9.0, 11.0, 16.0],
+                    [11.0, 6.5, 7.0, 3.5],
+                    [15.0, 3.5, 11.0, 6.5],
+                    [0.0, 4.0, 4.0, 4.5],
+                    [0.0, 4.5, 4.0, 5.0],
+                    [4.0, 4.5, 7.0, 5.0],
+                    [4.0, 4.0, 7.0, 4.5],
+                ),
+                (
+                    [6.0, 9.0, 9.0],
+                    [14.0, 10.0, 16.0],
+                    [11.0, 3.5, 7.0, 0.0],
+                    [15.0, 0.0, 11.0, 3.5],
+                    [0.0, 5.0, 4.0, 5.5],
+                    [0.0, 5.5, 4.0, 6.0],
+                    [7.5, 6.5, 11.0, 7.0],
+                    [4.0, 6.5, 7.5, 7.0],
+                ),
+                (
+                    [2.0, 8.0, 8.0],
+                    [9.0, 9.0, 16.0],
+                    [3.5, 4.0, 0.0, 0.0],
+                    [7.0, 0.0, 3.5, 4.0],
+                    [11.0, 6.5, 14.5, 7.0],
+                    [0.0, 7.0, 3.5, 7.5],
+                    [0.0, 6.5, 4.0, 7.0],
+                    [0.0, 6.0, 4.0, 6.5],
+                ),
+            ]
+        } else {
+            &[
+                (
+                    [0.0, 11.0, 8.0],
+                    [9.0, 12.0, 16.0],
+                    [9.5, 13.5, 5.0, 9.5],
+                    [14.0, 9.5, 9.5, 13.5],
+                    [0.0, 12.0, 4.5, 12.5],
+                    [0.0, 12.5, 4.5, 13.0],
+                    [12.0, 5.5, 16.0, 6.0],
+                    [12.0, 5.0, 16.0, 5.5],
+                ),
+                (
+                    [6.0, 10.0, 7.0],
+                    [16.0, 11.0, 16.0],
+                    [12.0, 9.5, 7.0, 5.0],
+                    [5.0, 5.5, 0.0, 10.0],
+                    [0.0, 10.0, 5.0, 10.5],
+                    [0.0, 10.5, 5.0, 11.0],
+                    [11.0, 13.5, 15.5, 14.0],
+                    [0.0, 13.0, 4.5, 13.5],
+                ),
+                (
+                    [1.0, 9.0, 6.0],
+                    [8.0, 10.0, 16.0],
+                    [10.5, 5.0, 7.0, 0.0],
+                    [14.0, 0.0, 10.5, 5.0],
+                    [12.0, 6.0, 15.5, 6.5],
+                    [12.0, 6.5, 15.5, 7.0],
+                    [0.0, 11.5, 5.0, 12.0],
+                    [0.0, 11.0, 5.0, 11.5],
+                ),
+                (
+                    [7.0, 8.0, 5.0],
+                    [14.0, 9.0, 16.0],
+                    [3.5, 5.5, 0.0, 0.0],
+                    [7.0, 0.0, 3.5, 5.5],
+                    [12.0, 7.0, 15.5, 7.5],
+                    [12.0, 7.5, 15.5, 8.0],
+                    [5.5, 13.5, 11.0, 14.0],
+                    [0.0, 13.5, 5.5, 14.0],
+                ),
+            ]
+        };
+        for &(from, to, up, dn, n, s, w, e) in boxes {
+            push_uv_box_transformed(
+                buffers,
+                fx,
+                fy,
+                fz,
+                from,
+                to,
+                16.0,
+                up,
+                dn,
+                n,
+                s,
+                w,
+                e,
+                layer,
+                frame_count,
+                tint,
+                xform_p,
+                xform_n,
+            );
+        }
+    }
+}
+
+/// 3D Fan Worm: 6x10 calcareous tube + 5 radial feathery plume petals leaning 40°.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_fan_worm(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    tube_layer: u16,
+    plume_layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let tube_tint = [1.0, 1.0, 1.0, 1.0];
+    let plume_tint = [1.0, 1.0, 1.0, 4.0]; // marine flora gentle sway
+    let xform_p = |p: [f32; 3]| rot_y_px(p, rot);
+    let xform_n = |n: [f32; 3]| rot_y_vec(n, rot);
+
+    // Tube [5, 0, 5] -> [11, 10, 11]
+    push_uv_box_transformed(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [5.0, 0.0, 5.0],
+        [11.0, 10.0, 11.0],
+        16.0,
+        [0.0, 10.0, 6.0, 16.0],
+        [0.0, 10.0, 6.0, 16.0],
+        [0.0, 0.0, 6.0, 10.0],
+        [0.0, 0.0, 6.0, 10.0],
+        [0.0, 0.0, 6.0, 10.0],
+        [0.0, 0.0, 6.0, 10.0],
+        tube_layer,
+        frame_count,
+        tube_tint,
+        xform_p,
+        xform_n,
+    );
+
+    // 5 radial feathery plumes (Frame 0 open crown cropped 1:1 into 16x16 tile: 8x8 front/back)
+    let uv_f = uv_rect([0.0, 0.0, 8.0, 8.0], 16.0);
+    let uv_b = uv_rect([8.0, 0.0, 16.0, 8.0], 16.0);
+    let center = [8.0, 10.0, 8.0];
+    for j in 0..5 {
+        let yaw_deg = 10.0 + (j as f32) * 72.0 + (rot as f32) * 90.0;
+        // Start with a petal 8 wide x 8 tall rooted at (0, 0, 1.5), leaning outward 40° from vertical
+        let local_pts = [
+            [-4.0, 0.0, 1.5],
+            [4.0, 0.0, 1.5],
+            [4.0, 8.0, 1.5],
+            [-4.0, 8.0, 1.5],
+        ];
+        let pts = local_pts.map(|p| {
+            let tilted = rot_around_axis_deg(p, [0.0, 0.0, 1.5], 0, 40.0);
+            let spun = rot_around_axis_deg(tilted, [0.0, 0.0, 0.0], 1, yaw_deg);
+            [
+                fx + (center[0] + spun[0]) * PX,
+                fy + (center[1] + spun[1]) * PX,
+                fz + (center[2] + spun[2]) * PX,
+            ]
+        });
+        push_quad_face_uvs(
+            buffers,
+            pts,
+            [0.0, 1.0, 0.0],
+            plume_layer,
+            frame_count,
+            plume_tint,
+            uv_f,
+        );
+        push_quad_face_uvs(
+            buffers,
+            [pts[3], pts[2], pts[1], pts[0]],
+            [0.0, 1.0, 0.0],
+            plume_layer,
+            frame_count,
+            plume_tint,
+            uv_b,
+        );
+    }
+}
+
+/// Wall-attached angled Palm Skirt (body or tip).
+/// `orientation`: 0=North(-Z wall), 1=East(+X wall), 2=South(+Z wall), 3=West(-X wall).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_palm_skirt(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    is_tip: bool,
+    skirt_layer: u16,
+    flat_layer: u16,
+    frame_count: f32,
+) {
+    let facing = orientation & 3;
+    // Default geometry sits on North wall (z = 0.1..0.4), facing +Z:
+    // facing 0 (North) -> rot 0; facing 1 (East) -> rot 1; facing 2 (South) -> rot 2; facing 3 (West) -> rot 3.
+    let tint = [1.0, 1.0, 1.0, 6.0]; // untinted rigid cross lighting, no wind sway
+    let world = |p: [f32; 3]| -> [f32; 3] {
+        let t = rot_y_px(p, facing);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    };
+    let n_front = rot_y_vec([0.0, 0.0, 1.0], facing);
+    let n_back = rot_y_vec([0.0, 0.0, -1.0], facing);
+
+    let emit_double_plane = |buffers: &mut MeshBuffers,
+                             from: [f32; 3],
+                             to: [f32; 3],
+                             origin: [f32; 3],
+                             angle_x: f32,
+                             uv: [f32; 4],
+                             layer: u16| {
+        let z = from[2];
+        let raw = [
+            [from[0], from[1], z],
+            [to[0], from[1], z],
+            [to[0], to[1], z],
+            [from[0], to[1], z],
+        ];
+        let pts = raw.map(|p| {
+            let r = if angle_x != 0.0 {
+                rot_around_axis_deg(p, origin, 0, angle_x)
+            } else {
+                p
+            };
+            world(r)
+        });
+        let uv_f = uv_rect(uv, 16.0);
+        let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+        let nf = if angle_x != 0.0 {
+            rot_y_vec(rot_vec_around_axis_deg([0.0, 0.0, 1.0], 0, angle_x), facing)
+        } else {
+            n_front
+        };
+        let nb = [-nf[0], -nf[1], -nf[2]];
+        push_quad_face_uvs(buffers, pts, nf, layer, frame_count, tint, uv_f);
+        push_quad_face_uvs(
+            buffers,
+            [pts[3], pts[2], pts[1], pts[0]],
+            nb,
+            layer,
+            frame_count,
+            tint,
+            uv_b,
+        );
+        let _ = n_back;
+    };
+
+    // Flat backing plane glued against the trunk wall at z = 0.1
+    emit_double_plane(
+        buffers,
+        [0.0, 0.0, 0.1],
+        [16.0, 16.0, 0.1],
+        [8.0, 8.0, 0.1],
+        0.0,
+        [0.0, 0.0, 16.0, 16.0],
+        flat_layer,
+    );
+
+    if is_tip {
+        emit_double_plane(
+            buffers,
+            [3.0, 0.0, 0.4],
+            [13.0, 8.0, 0.4],
+            [8.0, 8.0, 0.4],
+            -22.5,
+            [3.0, 0.0, 13.0, 8.0],
+            skirt_layer,
+        );
+        emit_double_plane(
+            buffers,
+            [1.0, 2.0, 0.4],
+            [15.0, 16.0, 0.4],
+            [8.0, 16.0, 0.4],
+            -22.5,
+            [1.0, 0.0, 15.0, 14.0],
+            skirt_layer,
+        );
+    } else {
+        emit_double_plane(
+            buffers,
+            [0.0, -6.0, 0.4],
+            [16.0, 8.0, 0.4],
+            [8.0, 8.0, 0.4],
+            -22.5,
+            [0.0, 2.0, 16.0, 16.0],
+            skirt_layer,
+        );
+        emit_double_plane(
+            buffers,
+            [0.0, 0.0, 0.4],
+            [16.0, 16.0, 0.4],
+            [8.0, 16.0, 0.4],
+            -22.5,
+            [0.0, 0.0, 16.0, 16.0],
+            skirt_layer,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_angled_horizontal_leaf(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    from: [f32; 3],
+    to: [f32; 3],
+    origin: [f32; 3],
+    rx_deg: f32,
+    ry_deg: f32,
+    block_rot: u8,
+    uv: [f32; 4],
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+) {
+    let [x0, y, z0] = from;
+    let [x1, _, z1] = to;
+    let raw = [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]];
+    let pts = raw.map(|p| {
+        let a = if rx_deg != 0.0 {
+            rot_around_axis_deg(p, origin, 0, rx_deg)
+        } else {
+            p
+        };
+        let b = if ry_deg != 0.0 {
+            rot_around_axis_deg(a, origin, 1, ry_deg)
+        } else {
+            a
+        };
+        let c = rot_y_px(b, block_rot);
+        [fx + c[0] * PX, fy + c[1] * PX, fz + c[2] * PX]
+    });
+    let uv_top = uv_rect(uv, 16.0);
+    let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
+    let n_up = [0.0, 1.0, 0.0];
+    push_quad_face_uvs(buffers, pts, n_up, layer, frame_count, tint, uv_top);
+    push_quad_face_uvs(
+        buffers,
+        [pts[3], pts[2], pts[1], pts[0]],
+        n_up,
+        layer,
+        frame_count,
+        tint,
+        uv_bot,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_double_vertical_plane(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    p0: [f32; 3],
+    p1: [f32; 3],
+    p2: [f32; 3],
+    p3: [f32; 3],
+    block_rot: u8,
+    uv: [f32; 4],
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+) {
+    let pts = [p0, p1, p2, p3].map(|p| {
+        let t = rot_y_px(p, block_rot);
+        [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+    });
+    let uv_f = uv_rect(uv, 16.0);
+    let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+    let n_up = [0.0, 1.0, 0.0];
+    push_quad_face_uvs(buffers, pts, n_up, layer, frame_count, tint, uv_f);
+    push_quad_face_uvs(
+        buffers,
+        [pts[3], pts[2], pts[1], pts[0]],
+        n_up,
+        layer,
+        frame_count,
+        tint,
+        uv_b,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_diagonal_cross(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    block_rot: u8,
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+) {
+    let origin = [8.0, 8.0, 8.0];
+    let rot45 = |p: [f32; 3]| rot_around_axis_deg(p, origin, 1, 45.0);
+    let a = [
+        [0.8, 0.0, 8.0],
+        [15.2, 0.0, 8.0],
+        [15.2, 16.0, 8.0],
+        [0.8, 16.0, 8.0],
+    ]
+    .map(rot45);
+    emit_double_vertical_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        a[0],
+        a[1],
+        a[2],
+        a[3],
+        block_rot,
+        [0.0, 0.0, 16.0, 16.0],
+        layer,
+        frame_count,
+        tint,
+    );
+    let b = [
+        [8.0, 0.0, 0.8],
+        [8.0, 0.0, 15.2],
+        [8.0, 16.0, 15.2],
+        [8.0, 16.0, 0.8],
+    ]
+    .map(rot45);
+    emit_double_vertical_plane(
+        buffers,
+        fx,
+        fy,
+        fz,
+        b[0],
+        b[1],
+        b[2],
+        b[3],
+        block_rot,
+        [0.0, 0.0, 16.0, 16.0],
+        layer,
+        frame_count,
+        tint,
+    );
+}
+
+/// 3D Jungle Brake: rescaled diagonal cross + 4 arching fronds.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_jungle_brake(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    cross_layer: u16,
+    frond_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    let mut tint = tint_color;
+    tint[3] = 5.0; // flora wind sway + player push + lush top-lit foliage shading
+    emit_diagonal_cross(buffers, fx, fy, fz, 0, cross_layer, frame_count, tint);
+
+    const FRONDS: [([f32; 3], [f32; 3], [f32; 3], f32, f32); 4] = [
+        (
+            [0.45, 13.0, 2.05],
+            [7.45, 13.0, 14.05],
+            [3.95, 13.0, 12.05],
+            -24.0,
+            155.0,
+        ),
+        (
+            [0.45, 13.0, -6.05],
+            [7.45, 13.0, 5.95],
+            [3.95, 13.0, 3.95],
+            -30.0,
+            35.0,
+        ),
+        (
+            [8.55, 10.0, -6.05],
+            [15.55, 10.0, 5.95],
+            [12.05, 10.0, 3.95],
+            -22.0,
+            -60.0,
+        ),
+        (
+            [8.55, 10.0, 2.05],
+            [15.55, 10.0, 14.05],
+            [12.05, 10.0, 12.05],
+            -34.0,
+            -125.0,
+        ),
+    ];
+    for &(from, to, origin, rx, ry) in &FRONDS {
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            from,
+            to,
+            origin,
+            rx,
+            ry,
+            0,
+            [0.0, 0.0, 7.0, 12.0],
+            frond_layer,
+            frame_count,
+            tint,
+        );
+    }
+}
+
+/// 2-block tall 3D Elephant Ear.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_elephant_ear(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    is_top: bool,
+    layers: crate::meshing::textures::ElephantEarLayers,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    let rot = orientation & 3;
+    // Rigid flora lighting on vertical stem wings so the lower/upper seam never splits under wind sway
+    let mut wing_tint = tint_color;
+    wing_tint[3] = 6.0;
+    let mut leaf_tint = tint_color;
+    leaf_tint[3] = 5.0;
+
+    if !is_top {
+        emit_diagonal_cross(
+            buffers,
+            fx,
+            fy,
+            fz,
+            rot,
+            layers.bottom_cross,
+            frame_count,
+            wing_tint,
+        );
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [-7.5, 0.0, 8.0],
+            [8.5, 0.0, 8.0],
+            [8.5, 16.0, 8.0],
+            [-7.5, 16.0, 8.0],
+            rot,
+            [0.0, 0.0, 16.0, 16.0],
+            layers.west_bottom,
+            frame_count,
+            wing_tint,
+        );
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [7.5, 0.0, 8.0],
+            [23.5, 0.0, 8.0],
+            [23.5, 16.0, 8.0],
+            [7.5, 16.0, 8.0],
+            rot,
+            [0.0, 0.0, 16.0, 16.0],
+            layers.east_bottom,
+            frame_count,
+            wing_tint,
+        );
+    } else {
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [-7.5, 0.0, 8.0],
+            [8.5, 0.0, 8.0],
+            [8.5, 16.0, 8.0],
+            [-7.5, 16.0, 8.0],
+            rot,
+            [0.0, 0.0, 16.0, 16.0],
+            layers.west_top,
+            frame_count,
+            wing_tint,
+        );
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [7.5, 0.0, 8.0],
+            [23.5, 0.0, 8.0],
+            [23.5, 16.0, 8.0],
+            [7.5, 16.0, 8.0],
+            rot,
+            [0.0, 0.0, 16.0, 16.0],
+            layers.east_top,
+            frame_count,
+            wing_tint,
+        );
+        let leaves: [([f32; 3], [f32; 3], [f32; 3], f32, f32, [f32; 4], u16); 4] = [
+            (
+                [-9.5, 1.0, -2.0],
+                [5.5, 1.0, 14.0],
+                [-2.0, 1.0, 8.0],
+                -52.0,
+                145.0,
+                [0.0, 0.0, 15.0, 16.0],
+                layers.leaf_big,
+            ),
+            (
+                [-1.5, 11.0, -2.0],
+                [13.5, 11.0, 14.0],
+                [6.0, 11.0, 8.0],
+                -40.0,
+                -180.0,
+                [0.0, 0.0, 15.0, 16.0],
+                layers.leaf_torn,
+            ),
+            (
+                [7.5, 0.0, 1.0],
+                [16.5, 0.0, 12.0],
+                [12.0, 0.0, 8.0],
+                -24.0,
+                -176.0,
+                [0.0, 0.0, 9.0, 11.0],
+                layers.leaf_small,
+            ),
+            (
+                [13.5, 3.0, -2.0],
+                [26.5, 3.0, 13.0],
+                [20.0, 3.0, 8.0],
+                -50.0,
+                -146.0,
+                [0.0, 0.0, 13.0, 15.0],
+                layers.leaf_mid,
+            ),
+        ];
+        for (from, to, origin, rx, ry, uv, layer) in leaves {
+            emit_angled_horizontal_leaf(
+                buffers,
+                fx,
+                fy,
+                fz,
+                from,
+                to,
+                origin,
+                rx,
+                ry,
+                rot,
+                uv,
+                layer,
+                frame_count,
+                leaf_tint,
+            );
+        }
+    }
+}
+
+/// 3D Clover cluster with optional blossom.
+/// `orientation`: bits 0..1 = facing (0..3), bits 2..3 = count-1 (0..3), bit 4 = flowering.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_clover(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    leaf_layer: u16,
+    stem_layer: u16,
+    flower_layer: u16,
+    frame_count: f32,
+    tint_color: [f32; 4],
+) {
+    let facing = orientation & 3;
+    let count = (((orientation >> 2) & 3) + 1) as usize;
+    let flowering = (orientation & 0x10) != 0;
+
+    let mut tint = tint_color;
+    tint[3] = 6.0;
+    let flower_tint = [1.0, 1.0, 1.0, 6.0];
+
+    let emit_stem_cross = |buffers: &mut MeshBuffers,
+                           cx: f32,
+                           cz: f32,
+                           h: f32,
+                           w_half: f32,
+                           uv: [f32; 4],
+                           layer: u16,
+                           col: [f32; 4],
+                           y0: f32| {
+        let origin = [cx, y0, cz];
+        let rot45 = |p: [f32; 3]| rot_around_axis_deg(p, origin, 1, 45.0);
+        let a = [
+            [cx - w_half, y0, cz],
+            [cx + w_half, y0, cz],
+            [cx + w_half, y0 + h, cz],
+            [cx - w_half, y0 + h, cz],
+        ]
+        .map(rot45);
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            a[0],
+            a[1],
+            a[2],
+            a[3],
+            facing,
+            uv,
+            layer,
+            frame_count,
+            col,
+        );
+        let b = [
+            [cx, y0, cz - w_half],
+            [cx, y0, cz + w_half],
+            [cx, y0 + h, cz + w_half],
+            [cx, y0 + h, cz - w_half],
+        ]
+        .map(rot45);
+        emit_double_vertical_plane(
+            buffers,
+            fx,
+            fy,
+            fz,
+            b[0],
+            b[1],
+            b[2],
+            b[3],
+            facing,
+            uv,
+            layer,
+            frame_count,
+            col,
+        );
+    };
+
+    // Quadrant 1 (NW)
+    if count >= 1 {
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [0.0, 1.99, 0.0],
+            [8.0, 1.99, 8.0],
+            [4.0, 1.99, 4.0],
+            0.0,
+            0.0,
+            facing,
+            [0.0, 0.0, 8.0, 8.0],
+            leaf_layer,
+            frame_count,
+            tint,
+        );
+        emit_stem_cross(
+            buffers,
+            4.5,
+            5.5,
+            1.99,
+            0.5,
+            [0.0, 0.0, 1.0, 2.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+    }
+    // Quadrant 2 (SW)
+    if count >= 2 {
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [0.0, 1.0, 8.0],
+            [8.0, 1.0, 16.0],
+            [4.0, 1.0, 12.0],
+            0.0,
+            0.0,
+            facing,
+            [0.0, 8.0, 8.0, 16.0],
+            leaf_layer,
+            frame_count,
+            tint,
+        );
+        emit_stem_cross(
+            buffers,
+            3.5,
+            9.5,
+            1.0,
+            0.5,
+            [0.0, 0.0, 1.0, 1.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+        emit_stem_cross(
+            buffers,
+            4.5,
+            14.5,
+            1.0,
+            0.5,
+            [0.0, 0.0, 1.0, 1.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+    }
+    // Quadrant 3 (SE)
+    if count >= 3 {
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [8.0, 2.0, 8.0],
+            [16.0, 2.0, 16.0],
+            [12.0, 2.0, 12.0],
+            0.0,
+            0.0,
+            facing,
+            [8.0, 8.0, 16.0, 16.0],
+            leaf_layer,
+            frame_count,
+            tint,
+        );
+        emit_stem_cross(
+            buffers,
+            11.5,
+            11.5,
+            2.0,
+            0.5,
+            [0.0, 0.0, 1.0, 2.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+    }
+    // Quadrant 4 (NE + elevated central cap)
+    if count >= 4 {
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [8.0, 2.0, 0.0],
+            [16.0, 2.0, 8.0],
+            [12.0, 2.0, 4.0],
+            0.0,
+            0.0,
+            facing,
+            [8.0, 0.0, 16.0, 8.0],
+            leaf_layer,
+            frame_count,
+            tint,
+        );
+        emit_stem_cross(
+            buffers,
+            10.5,
+            2.5,
+            2.0,
+            0.5,
+            [0.0, 0.0, 1.0, 2.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+        emit_stem_cross(
+            buffers,
+            13.5,
+            5.5,
+            2.0,
+            0.5,
+            [0.0, 0.0, 1.0, 2.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+        emit_angled_horizontal_leaf(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [5.0, 3.0, 6.0],
+            [11.0, 3.0, 10.0],
+            [8.0, 3.0, 8.0],
+            0.0,
+            0.0,
+            facing,
+            [2.0, 0.0, 8.0, 4.0],
+            stem_layer,
+            frame_count,
+            tint,
+        );
+        emit_stem_cross(
+            buffers,
+            7.5,
+            8.5,
+            3.0,
+            0.5,
+            [0.0, 0.0, 1.0, 3.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+    }
+    // Optional white clover blossom
+    if flowering {
+        emit_stem_cross(
+            buffers,
+            9.5,
+            7.5,
+            7.0,
+            0.5,
+            [15.0, 0.0, 16.0, 7.0],
+            stem_layer,
+            tint,
+            0.0,
+        );
+        emit_stem_cross(
+            buffers,
+            9.5,
+            7.5,
+            4.0,
+            2.5,
+            [0.0, 0.0, 5.0, 4.0],
+            flower_layer,
+            flower_tint,
+            7.0,
+        );
+    }
+}
+/// 3D articulated Giant Clam with hinged upper valve and optional inner pearl.
+/// `orientation`: bits 0..1 = Y rotation (0..3), bit 2 = open (1) / closed (0), bit 3 = has pearl (1).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_giant_clam(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    shell_layer: u16,
+    mantle_layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let is_open = (orientation & 0x04) != 0;
+    let has_pearl = (orientation & 0x08) != 0;
+    let tint = [1.0, 1.0, 1.0, 1.0];
+
+    let xform_p = |p: [f32; 3]| rot_y_px(p, rot);
+    let xform_n = |n: [f32; 3]| rot_y_vec(n, rot);
+
+    let uv_shell_plate = [1.0, 0.0, 15.0, 12.0];
+    let uv_shell_fb = [1.0, 12.0, 15.0, 14.0];
+    let uv_shell_lr = [2.0, 14.0, 14.0, 16.0];
+    let uv_mantle = [1.0, 2.0, 15.0, 14.0];
+
+    // Lower valve (up face is cobalt mantle, bottom/sides are ridged shell)
+    push_uv_box_transformed(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [1.0, 0.0, 2.0],
+        [15.0, 2.5, 14.0],
+        16.0,
+        [0.0, 0.0, 0.0, 0.0],
+        uv_shell_plate,
+        uv_shell_fb,
+        uv_shell_fb,
+        uv_shell_lr,
+        uv_shell_lr,
+        shell_layer,
+        frame_count,
+        tint,
+        xform_p,
+        xform_n,
+    );
+    // Lower valve inner mantle top surface
+    {
+        let pts = [
+            [1.0, 2.5, 14.0],
+            [15.0, 2.5, 14.0],
+            [15.0, 2.5, 2.0],
+            [1.0, 2.5, 2.0],
+        ]
+        .map(|p| {
+            let t = xform_p(p);
+            [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+        });
+        push_quad_face_uvs(
+            buffers,
+            pts,
+            xform_n([0.0, 1.0, 0.0]),
+            mantle_layer,
+            frame_count,
+            tint,
+            uv_rect(uv_mantle, 16.0),
+        );
+    }
+
+    // Upper valve hinged along the back edge (z = 13.5, y = 2.5)
+    let hinge = [8.0, 2.5, 13.5];
+    let pitch_deg = if is_open { -48.0 } else { 0.0 };
+    let lid_p = |p: [f32; 3]| {
+        let pitched = if pitch_deg != 0.0 {
+            rot_around_axis_deg(p, hinge, 0, pitch_deg)
+        } else {
+            p
+        };
+        rot_y_px(pitched, rot)
+    };
+    let lid_n = |n: [f32; 3]| {
+        let pitched = if pitch_deg != 0.0 {
+            rot_vec_around_axis_deg(n, 0, pitch_deg)
+        } else {
+            n
+        };
+        rot_y_vec(pitched, rot)
+    };
+
+    push_uv_box_transformed(
+        buffers,
+        fx,
+        fy,
+        fz,
+        [1.0, 2.5, 2.0],
+        [15.0, 5.0, 14.0],
+        16.0,
+        uv_shell_plate,
+        [0.0, 0.0, 0.0, 0.0],
+        uv_shell_fb,
+        uv_shell_fb,
+        uv_shell_lr,
+        uv_shell_lr,
+        shell_layer,
+        frame_count,
+        tint,
+        lid_p,
+        lid_n,
+    );
+    // Upper valve inner mantle underside
+    {
+        let pts = [
+            [1.0, 2.5, 2.0],
+            [15.0, 2.5, 2.0],
+            [15.0, 2.5, 14.0],
+            [1.0, 2.5, 14.0],
+        ]
+        .map(|p| {
+            let t = lid_p(p);
+            [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+        });
+        push_quad_face_uvs(
+            buffers,
+            pts,
+            lid_n([0.0, -1.0, 0.0]),
+            mantle_layer,
+            frame_count,
+            tint,
+            uv_rect(uv_mantle, 16.0),
+        );
+    }
+
+    // Iridescent 3D pearl nested on the lower mantle when open and ready to harvest
+    if is_open && has_pearl {
+        let uv_pearl = [0.0, 0.0, 2.0, 2.0];
+        push_uv_box_transformed(
+            buffers,
+            fx,
+            fy,
+            fz,
+            [6.5, 2.5, 6.5],
+            [9.5, 5.5, 9.5],
+            16.0,
+            uv_pearl,
+            uv_pearl,
+            uv_pearl,
+            uv_pearl,
+            uv_pearl,
+            uv_pearl,
+            mantle_layer,
+            frame_count,
+            tint,
+            xform_p,
+            xform_n,
+        );
     }
 }

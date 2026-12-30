@@ -746,7 +746,7 @@ pub(super) fn sync_hud_portrait_3d(
         portrait.frames_remaining = portrait.frames_remaining.max(1);
     }
 
-    // Live Doom-style portrait pose animation & reactive environment lighting
+    // Live 3D portrait pose animation & reactive environment lighting
     let fx_mult = local_config
         .as_ref()
         .map_or(1.0, |c| c.screen_effects.multiplier());
@@ -771,7 +771,7 @@ pub(super) fn sync_hud_portrait_3d(
         let pose = pose_snapshot.map_or_else(super::super::PlayerPoseSnapshot::default, |p| *p);
         let t = time.elapsed_secs();
 
-        // Doom-style idle head glances when relatively calm
+        // Idle head glances when relatively calm
         if pose.walk_speed_norm < 0.15 && pose.swing_phase <= 0.01 && damage_imp <= 0.05 {
             portrait.glance_timer -= dt;
             if portrait.glance_timer <= 0.0 {

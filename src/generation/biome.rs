@@ -813,6 +813,7 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32) -> [
         Voxel::MahoganyLeaves => return [0.16, 0.90, 0.24, 1.0],
         Voxel::AcaciaLeaves => return [0.64, 0.76, 0.28, 1.0],
         Voxel::YewLeaves => return [0.16, 0.38, 0.22, 1.0],
+        Voxel::AquaDwarfLilyPad => return [0.49, 0.62, 0.32, 1.0],
         _ => {}
     }
 

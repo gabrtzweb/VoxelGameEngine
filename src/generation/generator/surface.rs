@@ -178,7 +178,7 @@ impl TerrainGenerator {
             self.seed.wrapping_add(SEED_OFFSET_SURFACE_DITHER),
         );
 
-        // 1. Geothermal Basin Yellowstone terraced pools & concentric mineral sinters
+        // 1. Geothermal Basin terraced pools & concentric mineral sinters
         if column.biome == BiomeType::GeothermalBasin && !column.is_river {
             let sp = sample_geothermal_spring(world_x, world_z, self.seed);
             let nd = sp.norm_dist + dither_noise * 0.08;

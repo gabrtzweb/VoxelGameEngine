@@ -455,7 +455,7 @@ pub(super) fn stamp_mid_trunk_boughs(
     }
 }
 
-/// Stamps a massive Minecraft-style 2x2 solid trunk anchored into the subsoil with flared buttress roots.
+/// Stamps a massive 2x2 solid trunk anchored into the subsoil with flared buttress roots.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn stamp_giant_2x2_trunk(
     w: &mut ChunkWriter,

@@ -874,6 +874,54 @@ pub enum Voxel {
     CraftFabricYellow = 853,
     AquaSeaShells = 854,
     FlowerPotLarge = 855,
+    CoralIvory = 856,
+    CoralIvoryColony = 857,
+    CoralIvoryFan = 858,
+    CoralIvoryShelf = 859,
+    CoralBrainShelf = 860,
+    CoralBubbleShelf = 861,
+    CoralFireShelf = 862,
+    CoralHornShelf = 863,
+    CoralStaghornShelf = 864,
+    CoralSunShelf = 865,
+    CoralThornShelf = 866,
+    CoralTubeShelf = 867,
+    MushroomShelf = 868,
+    AquaBarnacles = 869,
+    AquaBarnacleMass = 870,
+    AquaSeaUrchin = 871,
+    AquaSeaPickle = 872,
+    AquaFanWormBlue = 873,
+    AquaFanWormMagenta = 874,
+    AquaFanWormOrange = 875,
+    NestSpider = 876,
+    NestTermiteMound = 877,
+    NestTermiteMoundOpen = 878,
+    NestAntSpire = 879,
+    NestTermiteSpire = 880,
+    DriftwoodLog = 881,
+    DriftwoodWood = 882,
+    DriftwoodBranch = 883,
+    PalmSkirtTip = 884,
+    PalmSkirtBody = 885,
+    WillowStrandsTip = 886,
+    WillowStrandsBody = 887,
+    VegeSedgeGrassBody = 888,
+    VegeSedgeGrassTip = 889,
+    DecoThatch = 890,
+    DecoWicker = 891,
+    OrganicPearlBlock = 892,
+    SoilDriedMud = 893,
+    DropPearl = 894,
+    PoopPile = 895,
+    AquaDwarfLilyPad = 896,
+    VegeJungleBrake = 897,
+    VegeElephantEarBottom = 898,
+    VegeElephantEarTop = 899,
+    VegeClover = 900,
+    VegeBeachGrass = 901,
+    VegeCottongrass = 902,
+    AquaGiantClam = 903,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -918,6 +966,7 @@ const GROUP_SOILS_TURFS: &[Voxel] = &[
     Voxel::LoamTilled,
     Voxel::Mud,
     Voxel::PackedMud,
+    Voxel::SoilDriedMud,
     Voxel::Mulch,
     Voxel::Mycelium,
     Voxel::PeatCoarse,
@@ -1031,27 +1080,39 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::CoralBrain,
     Voxel::CoralBrainColony,
     Voxel::CoralBrainFan,
+    Voxel::CoralBrainShelf,
     Voxel::CoralBubble,
     Voxel::CoralBubbleColony,
     Voxel::CoralBubbleFan,
+    Voxel::CoralBubbleShelf,
     Voxel::CoralFire,
     Voxel::CoralFireColony,
     Voxel::CoralFireFan,
+    Voxel::CoralFireShelf,
     Voxel::CoralHorn,
     Voxel::CoralHornColony,
     Voxel::CoralHornFan,
+    Voxel::CoralHornShelf,
+    Voxel::CoralIvory,
+    Voxel::CoralIvoryColony,
+    Voxel::CoralIvoryFan,
+    Voxel::CoralIvoryShelf,
     Voxel::CoralStaghorn,
     Voxel::CoralStaghornColony,
     Voxel::CoralStaghornFan,
+    Voxel::CoralStaghornShelf,
     Voxel::CoralSun,
     Voxel::CoralSunColony,
     Voxel::CoralSunFan,
+    Voxel::CoralSunShelf,
     Voxel::CoralThorn,
     Voxel::CoralThornColony,
     Voxel::CoralThornFan,
+    Voxel::CoralThornShelf,
     Voxel::CoralTube,
     Voxel::CoralTubeColony,
     Voxel::CoralTubeFan,
+    Voxel::CoralTubeShelf,
     Voxel::Coralstone,
     Voxel::Reefstone,
     Voxel::GeothermalCobbled,
@@ -1063,7 +1124,16 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::WaterLiliesWhite,
     Voxel::WaterLiliesYellow,
     Voxel::AquaConferva,
+    Voxel::AquaDwarfLilyPad,
+    Voxel::AquaGiantClam,
     Voxel::AquaSeaShells,
+    Voxel::AquaBarnacles,
+    Voxel::AquaBarnacleMass,
+    Voxel::AquaSeaUrchin,
+    Voxel::AquaSeaPickle,
+    Voxel::AquaFanWormBlue,
+    Voxel::AquaFanWormMagenta,
+    Voxel::AquaFanWormOrange,
     Voxel::Seagrass,
     Voxel::SeagrassBody,
     Voxel::SeagrassTip,
@@ -1130,6 +1200,8 @@ const GROUP_TREES_WOOD: &[Voxel] = &[
     Voxel::PalmLeavesDead,
     Voxel::PalmPlanks,
     Voxel::PalmSapling,
+    Voxel::PalmSkirtTip,
+    Voxel::PalmSkirtBody,
     Voxel::PineLog,
     Voxel::PineWood,
     Voxel::PineBranch,
@@ -1144,6 +1216,8 @@ const GROUP_TREES_WOOD: &[Voxel] = &[
     Voxel::WillowLeavesDead,
     Voxel::WillowPlanks,
     Voxel::WillowSapling,
+    Voxel::WillowStrandsTip,
+    Voxel::WillowStrandsBody,
     Voxel::YewLog,
     Voxel::YewWood,
     Voxel::YewBranch,
@@ -1158,6 +1232,9 @@ const GROUP_TREES_WOOD: &[Voxel] = &[
     Voxel::CharredWood,
     Voxel::CharredBranch,
     Voxel::CharredPlanks,
+    Voxel::DriftwoodLog,
+    Voxel::DriftwoodWood,
+    Voxel::DriftwoodBranch,
     Voxel::StickPile,
 ];
 
@@ -1172,6 +1249,7 @@ const GROUP_MUSHROOMS: &[Voxel] = &[
     Voxel::MushroomPorciniCap,
     Voxel::MushroomStem,
     Voxel::MushroomInside,
+    Voxel::MushroomShelf,
 ];
 
 const GROUP_VEGETATION: &[Voxel] = &[
@@ -1187,6 +1265,11 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeCattailTip,
     Voxel::VegeDeadBush,
     Voxel::VegeDrygrass,
+    Voxel::VegeBeachGrass,
+    Voxel::VegeClover,
+    Voxel::VegeCottongrass,
+    Voxel::VegeElephantEarBottom,
+    Voxel::VegeElephantEarTop,
     Voxel::VegeFern,
     Voxel::VegeHangingCaveVinesBody,
     Voxel::VegeHangingCaveVinesTip,
@@ -1194,6 +1277,7 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeHangingRootsTip,
     Voxel::VegeHangingVinesBody,
     Voxel::VegeHangingVinesTip,
+    Voxel::VegeJungleBrake,
     Voxel::VegeJungleFernBody,
     Voxel::VegeJungleFernTip,
     Voxel::VegeLeafLitter,
@@ -1208,6 +1292,8 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeSandyShrub,
     Voxel::VegeSeaOatsBody,
     Voxel::VegeSeaOatsTip,
+    Voxel::VegeSedgeGrassBody,
+    Voxel::VegeSedgeGrassTip,
     Voxel::VegeSilvergrassBody,
     Voxel::VegeSilvergrassTip,
     Voxel::VegeTundraBush,
@@ -1335,6 +1421,7 @@ const GROUP_ORGANIC_NESTS: &[Voxel] = &[
     Voxel::CobwebFloor,
     Voxel::CobwebHanging,
     Voxel::PoopBlock,
+    Voxel::PoopPile,
     Voxel::FossilAmber,
     Voxel::FossilBitumen,
     Voxel::FossilBones,
@@ -1344,6 +1431,12 @@ const GROUP_ORGANIC_NESTS: &[Voxel] = &[
     Voxel::SlimeRed,
     Voxel::AntHill,
     Voxel::AntHillOpen,
+    Voxel::NestAntSpire,
+    Voxel::NestTermiteMound,
+    Voxel::NestTermiteMoundOpen,
+    Voxel::NestTermiteSpire,
+    Voxel::NestSpider,
+    Voxel::OrganicPearlBlock,
     Voxel::BeeNest,
     Voxel::BirdNest,
     Voxel::HayNest,
@@ -1377,6 +1470,8 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::PlasterFrameBraceR,
     Voxel::PlasterFrameCross,
     Voxel::Shingles,
+    Voxel::DecoThatch,
+    Voxel::DecoWicker,
     Voxel::Wool,
     Voxel::PathDirty,
     Voxel::PathSandy,
@@ -1477,10 +1572,10 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=855).
-    pub const ALL: [Voxel; 853] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=894).
+    pub const ALL: [Voxel; 901] = generate_all_voxels();
 
-    pub const WORLD_BLOCK_COUNT: usize = 536;
+    pub const WORLD_BLOCK_COUNT: usize = 574;
 
     /// Ordered block categories for the Block Laboratory and Creative Inventory.
     pub const fn catalog_groups() -> &'static [(&'static str, &'static [Voxel])] {
@@ -1490,8 +1585,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 855 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 855.
+        if val <= 903 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 903.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1528,6 +1623,7 @@ impl Voxel {
                 | Self::YewBranch
                 | Self::CharredBranch
                 | Self::RootswoodBranch
+                | Self::DriftwoodBranch
         )
     }
 
@@ -1602,6 +1698,11 @@ impl Voxel {
             Self::DecoBucketIron => Self::ToolBucketIronEmpty,
             Self::DecoBucketWood => Self::ToolBucketWoodEmpty,
             Self::DecoExplosive => Self::ToolThrowableExplosives,
+            Self::PalmSkirtBody => Self::PalmSkirtTip,
+            Self::WillowStrandsBody => Self::WillowStrandsTip,
+            Self::VegeSedgeGrassTip => Self::VegeSedgeGrassBody,
+            Self::PoopPile => Self::DropPoop,
+            Self::VegeElephantEarTop => Self::VegeElephantEarBottom,
             _ => self,
         }
     }
@@ -1852,6 +1953,50 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub const fn is_shelf_coral_const(self) -> bool {
+        matches!(
+            self,
+            Self::CoralIvoryShelf
+                | Self::CoralBrainShelf
+                | Self::CoralBubbleShelf
+                | Self::CoralFireShelf
+                | Self::CoralHornShelf
+                | Self::CoralStaghornShelf
+                | Self::CoralSunShelf
+                | Self::CoralThornShelf
+                | Self::CoralTubeShelf
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_shelf_const(self) -> bool {
+        self.is_shelf_coral_const() || matches!(self, Self::MushroomShelf)
+    }
+
+    #[inline(always)]
+    pub const fn is_fan_worm_const(self) -> bool {
+        matches!(
+            self,
+            Self::AquaFanWormBlue | Self::AquaFanWormMagenta | Self::AquaFanWormOrange
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_spire_const(self) -> bool {
+        matches!(self, Self::NestAntSpire | Self::NestTermiteSpire)
+    }
+
+    #[inline(always)]
+    pub const fn is_palm_skirt_const(self) -> bool {
+        matches!(self, Self::PalmSkirtTip | Self::PalmSkirtBody)
+    }
+
+    #[inline(always)]
+    pub const fn is_willow_strands_const(self) -> bool {
+        matches!(self, Self::WillowStrandsTip | Self::WillowStrandsBody)
+    }
+
+    #[inline(always)]
     pub const fn is_double_tall_bottom(self) -> bool {
         matches!(
             self,
@@ -1860,6 +2005,8 @@ impl Voxel {
                 | Self::VegeJungleFernBody
                 | Self::VegeMossSetaeBody
                 | Self::VegeSeaOatsBody
+                | Self::VegeSedgeGrassBody
+                | Self::VegeElephantEarBottom
                 | Self::VegeSilvergrassBody
                 | Self::WildRiceBody
                 | Self::CropRiceSupporting
@@ -1876,6 +2023,8 @@ impl Voxel {
                 | Self::VegeJungleFernTip
                 | Self::VegeMossSetaeTip
                 | Self::VegeSeaOatsTip
+                | Self::VegeSedgeGrassTip
+                | Self::VegeElephantEarTop
                 | Self::VegeSilvergrassTip
                 | Self::WildRiceTip
                 | Self::CropRicePaniclesStage0
@@ -1897,6 +2046,8 @@ impl Voxel {
             Self::VegeJungleFernBody => Some(Self::VegeJungleFernTip),
             Self::VegeMossSetaeBody => Some(Self::VegeMossSetaeTip),
             Self::VegeSeaOatsBody => Some(Self::VegeSeaOatsTip),
+            Self::VegeSedgeGrassBody => Some(Self::VegeSedgeGrassTip),
+            Self::VegeElephantEarBottom => Some(Self::VegeElephantEarTop),
             Self::VegeSilvergrassBody => Some(Self::VegeSilvergrassTip),
             Self::WildRiceBody => Some(Self::WildRiceTip),
             _ => None,
@@ -1911,6 +2062,8 @@ impl Voxel {
             Self::VegeJungleFernTip => Some(Self::VegeJungleFernBody),
             Self::VegeMossSetaeTip => Some(Self::VegeMossSetaeBody),
             Self::VegeSeaOatsTip => Some(Self::VegeSeaOatsBody),
+            Self::VegeSedgeGrassTip => Some(Self::VegeSedgeGrassBody),
+            Self::VegeElephantEarTop => Some(Self::VegeElephantEarBottom),
             Self::VegeSilvergrassTip => Some(Self::VegeSilvergrassBody),
             Self::WildRiceTip => Some(Self::WildRiceBody),
             Self::CropTomatoesStage0
@@ -1926,8 +2079,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 853] {
-    let mut arr = [Voxel::Air; 853];
+const fn generate_all_voxels() -> [Voxel; 901] {
+    let mut arr = [Voxel::Air; 901];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -1938,5 +2091,5 @@ const fn generate_all_voxels() -> [Voxel; 853] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 855);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 903);
 };

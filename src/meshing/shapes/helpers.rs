@@ -369,7 +369,6 @@ pub fn push_quad_face_mask_uvs(
     voxel: Voxel,
     uvs: [[f32; 2]; 4],
 ) {
-
     let (tint, base_tinted) = if packed_tint != 0 {
         (packed_tint, 0u32)
     } else if voxel.is_grass_soil() {
@@ -483,13 +482,28 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
         | BlockShape::Pebble
         | BlockShape::PebbleCluster
         | BlockShape::StickPile
-        | BlockShape::Stair => true,
+        | BlockShape::Stair
+        | BlockShape::Barnacles
+        | BlockShape::SeaUrchin
+        | BlockShape::SeaPickle
+        | BlockShape::FanWorm
+        | BlockShape::GiantClam => true,
+        BlockShape::Shelf => voxel.is_shelf_coral_const(),
         BlockShape::Slab => world.get_extra_slab(pos).is_none(),
         _ => {
             voxel.is_rubble()
                 || voxel.is_pebble()
                 || voxel.is_stick_pile()
-                || voxel == Voxel::AquaSeaShells
+                || voxel.is_shelf_coral_const()
+                || voxel.is_fan_worm_const()
+                || matches!(
+                    voxel,
+                    Voxel::AquaSeaShells
+                        | Voxel::AquaBarnacles
+                        | Voxel::AquaSeaUrchin
+                        | Voxel::AquaSeaPickle
+                        | Voxel::AquaGiantClam
+                )
         }
     };
     if !is_waterloggable {
@@ -501,6 +515,26 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
             return Some(above);
         }
         if above.is_marine_flora() || above.is_coral_plant() || above.is_coral_fan() {
+            return Some(Voxel::LiquidWater);
+        }
+        if (above.is_shelf_coral_const()
+            || above.is_fan_worm_const()
+            || matches!(
+                above,
+                Voxel::AquaSeaShells
+                    | Voxel::AquaBarnacles
+                    | Voxel::AquaSeaUrchin
+                    | Voxel::AquaSeaPickle
+                    | Voxel::AquaGiantClam
+            ))
+            && [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                .into_iter()
+                .any(|off| {
+                    world
+                        .get_voxel(pos + IVec3::Y + off)
+                        .is_some_and(Voxel::is_water)
+                })
+        {
             return Some(Voxel::LiquidWater);
         }
     }
@@ -587,7 +621,7 @@ pub fn mesh_waterlogged_envelope(
             && (n_shape == BlockShape::Full || world.get_extra_slab(n_pos).is_some())
     };
 
-    let is_at_surface = !is_submerged_boundary(IVec3::Y);
+    let is_at_surface = !is_submerged_boundary(IVec3::Y) && !is_solid_opaque(IVec3::Y);
     let surface_offset = if is_at_surface { 0.10 } else { 0.0 };
     let is_top_slab = self_shape == BlockShape::Slab && self_orient == 1;
 

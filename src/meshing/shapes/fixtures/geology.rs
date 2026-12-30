@@ -248,183 +248,75 @@ pub fn mesh_flat_pad(
     tint_color: [f32; 4],
     textures: &VoxelTextureRegistry,
 ) {
-    if voxel == Voxel::AquaSeaShells {
-        // 4-variant 8x8 quadrant sheet (16x16 atlas): pick quadrant, 90° Y rotation,
-        // and subtle floor jitter deterministically from world coordinates.
-        let mut h = (world_voxel.x as u32).wrapping_mul(0x9E37_79B1);
-        h ^= (world_voxel.y as u32).wrapping_mul(0x85EB_CA6B);
-        h ^= (world_voxel.z as u32).wrapping_mul(0xC2B2_AE35);
-        h ^= h >> 15;
-        let q_idx = (h & 3) as usize;
-        let qx = (q_idx & 1) as f32;
-        let qy = ((q_idx >> 1) & 1) as f32;
-        let u_min = qx * 0.5;
-        let v_min = qy * 0.5;
-        let u_max = u_min + 0.5;
-        let v_max = v_min + 0.5;
+    if voxel == Voxel::AquaSeaShells || voxel == Voxel::AquaConferva {
+        // Flat 1..4 quadrant sheet (no 3D side extrusion):
+        // bits 0..1 = horizontal facing (0..=3), bits 2..3 = segments - 1 (1..=4 quadrants).
+        let is_conferva = voxel == Voxel::AquaConferva;
+        let sheet_tint = if is_conferva && on_water {
+            [1.0, 1.0, 1.0, 8.0]
+        } else {
+            [1.0, 1.0, 1.0, 2.4]
+        };
+        let facing = (orientation & 0x03) as usize;
+        let segments = (((orientation >> 2) & 0x03) + 1) as usize;
+        // Quadrants in clockwise order: NW, NE, SE, SW
+        const QUADS: [(f32, f32); 4] = [(0.0, 0.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5)];
+        let base_y = if is_conferva && on_water {
+            fy - 0.10 + 0.014
+        } else {
+            fy + 0.25 / 16.0
+        };
 
-        let rot = ((h >> 2).wrapping_add(orientation as u32) & 3) as usize;
-        let ox = (((h >> 4) & 3) as f32 - 1.5) * (1.5 / 16.0);
-        let oz = (((h >> 6) & 3) as f32 - 1.5) * (1.5 / 16.0);
-        let base_x = fx + 0.25 + ox;
-        let base_z = fz + 0.25 + oz;
-        let y_bot = fy + 0.004;
-        let y_top = y_bot + 1.0 / 16.0;
-        let shell_tint = [1.0, 1.0, 1.0, 0.0];
-
-        let rot_xz = |lx: f32, lz: f32| -> (f32, f32) {
-            let (rx, rz) = match rot {
-                0 => (lx, lz),
-                1 => (0.5 - lz, lx),
-                2 => (0.5 - lx, 0.5 - lz),
-                _ => (lz, 0.5 - lx),
+        for (s, &(u0, v0)) in QUADS.iter().take(segments).enumerate() {
+            let y = if is_conferva {
+                base_y + s as f32 * 0.003
+            } else {
+                base_y
             };
-            (base_x + rx, base_z + rz)
-        };
-        let rot_normal = |nx: f32, nz: f32| -> [f32; 3] {
-            match rot {
-                0 => [nx, 0.0, nz],
-                1 => [-nz, 0.0, nx],
-                2 => [-nx, 0.0, -nz],
-                _ => [nz, 0.0, -nx],
-            }
-        };
-
-        let (tx0, tz0) = rot_xz(0.0, 0.5);
-        let (tx1, tz1) = rot_xz(0.5, 0.5);
-        let (tx2, tz2) = rot_xz(0.5, 0.0);
-        let (tx3, tz3) = rot_xz(0.0, 0.0);
-
-        // Top face (+Y)
-        push_quad_face_uvs(
-            buffers,
-            [
-                [tx0, y_top, tz0],
-                [tx1, y_top, tz1],
-                [tx2, y_top, tz2],
-                [tx3, y_top, tz3],
-            ],
-            [0.0, 1.0, 0.0],
-            texture_layer,
-            frame_count,
-            shell_tint,
-            [
-                [u_min, v_max],
-                [u_max, v_max],
-                [u_max, v_min],
-                [u_min, v_min],
-            ],
-        );
-        // Bottom face (-Y)
-        push_quad_face_uvs(
-            buffers,
-            [
-                [tx3, y_bot, tz3],
-                [tx2, y_bot, tz2],
-                [tx1, y_bot, tz1],
-                [tx0, y_bot, tz0],
-            ],
-            [0.0, -1.0, 0.0],
-            texture_layer,
-            frame_count,
-            shell_tint,
-            [
-                [u_min, v_min],
-                [u_max, v_min],
-                [u_max, v_max],
-                [u_min, v_max],
-            ],
-        );
-
-        // Extruded 1px alpha-silhouette side walls for the selected quadrant
-        if let Some(side_quads) = textures.pad_side_edges.get(&texture_layer) {
-            for q in side_quads {
-                if q.u0 < u_min || q.u0 >= u_max || q.v0 < v_min || q.v0 >= v_max {
-                    continue;
-                }
-                let lx0 = q.x0 - u_min;
-                let lx1 = q.x1 - u_min;
-                let lz0 = q.z0 - v_min;
-                let lz1 = q.z1 - v_min;
-                let (verts, normal, uvs) = match q.normal_dir {
-                    0 => {
-                        let (ax, az) = rot_xz(lx1, lz0);
-                        let (bx, bz) = rot_xz(lx0, lz0);
-                        (
-                            [
-                                [ax, y_bot, az],
-                                [bx, y_bot, bz],
-                                [bx, y_top, bz],
-                                [ax, y_top, az],
-                            ],
-                            rot_normal(0.0, -1.0),
-                            [[q.u1, q.v1], [q.u0, q.v1], [q.u0, q.v0], [q.u1, q.v0]],
-                        )
-                    }
-                    1 => {
-                        let (ax, az) = rot_xz(lx0, lz0);
-                        let (bx, bz) = rot_xz(lx1, lz0);
-                        (
-                            [
-                                [ax, y_bot, az],
-                                [bx, y_bot, bz],
-                                [bx, y_top, bz],
-                                [ax, y_top, az],
-                            ],
-                            rot_normal(0.0, 1.0),
-                            [[q.u0, q.v1], [q.u1, q.v1], [q.u1, q.v0], [q.u0, q.v0]],
-                        )
-                    }
-                    2 => {
-                        let (ax, az) = rot_xz(lx0, lz0);
-                        let (bx, bz) = rot_xz(lx0, lz1);
-                        (
-                            [
-                                [ax, y_bot, az],
-                                [bx, y_bot, bz],
-                                [bx, y_top, bz],
-                                [ax, y_top, az],
-                            ],
-                            rot_normal(-1.0, 0.0),
-                            [[q.u0, q.v0], [q.u0, q.v1], [q.u1, q.v1], [q.u1, q.v0]],
-                        )
-                    }
-                    _ => {
-                        let (ax, az) = rot_xz(lx0, lz1);
-                        let (bx, bz) = rot_xz(lx0, lz0);
-                        (
-                            [
-                                [ax, y_bot, az],
-                                [bx, y_bot, bz],
-                                [bx, y_top, bz],
-                                [ax, y_top, az],
-                            ],
-                            rot_normal(1.0, 0.0),
-                            [[q.u0, q.v1], [q.u0, q.v0], [q.u1, q.v0], [q.u1, q.v1]],
-                        )
-                    }
-                };
-                push_quad_face_uvs(
-                    buffers,
-                    verts,
-                    normal,
-                    texture_layer,
-                    frame_count,
-                    shell_tint,
-                    uvs,
-                );
-            }
+            let q_idx = (s + facing) & 3;
+            let (qx, qz) = QUADS[q_idx];
+            let u1 = u0 + 0.5;
+            let v1 = v0 + 0.5;
+            let x0 = fx + qx;
+            let x1 = x0 + 0.5;
+            let z0 = fz + qz;
+            let z1 = z0 + 0.5;
+            let base_uv = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
+            let uv_top = [
+                base_uv[facing & 3],
+                base_uv[(facing + 1) & 3],
+                base_uv[(facing + 2) & 3],
+                base_uv[(facing + 3) & 3],
+            ];
+            let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
+            push_quad_face_uvs(
+                buffers,
+                [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]],
+                [0.0, 1.0, 0.0],
+                texture_layer,
+                frame_count,
+                sheet_tint,
+                uv_top,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
+                [0.0, -1.0, 0.0],
+                texture_layer,
+                frame_count,
+                sheet_tint,
+                uv_bot,
+            );
         }
         return;
     }
 
-    if voxel == Voxel::VegeLeafLitter {
-        // Segmented Leaf Litter with slight 3D leaf-bed thickness:
+    if voxel == Voxel::VegeLeafLitter || voxel == Voxel::AquaDwarfLilyPad {
+        // Segmented Leaf Litter / Dwarf Lily Pad with slight 3D thickness:
         // bits 0..1 = horizontal facing (0..=3), bits 2..3 = segments - 1 (1..=4 quadrants).
-        // Tag color.a = 2.4 so voxel_opaque.wesl keeps alpha-cutout discard, skips wind sway,
-        // and applies full biome tint to BOTH horizontal and vertical side rim faces.
+        // When floating on water, align to animated water surface height (anim_type = 8.0).
         let mut litter_tint = tint_color;
-        litter_tint[3] = 2.4;
+        litter_tint[3] = if on_water { 8.0 } else { 2.4 };
         let facing = (orientation & 0x03) as usize;
         let segments = (((orientation >> 2) & 0x03) + 1) as usize;
         // Quadrants in clockwise order: NW, NE, SE, SW
@@ -441,8 +333,12 @@ pub fn mesh_flat_pad(
             let x1 = x0 + 0.5;
             let z0 = fz + qz;
             let z1 = z0 + 0.5;
-            let y_bot = fy + 0.002;
-            let y_top = fy + 0.056 + s as f32 * 0.007;
+            let (y_bot, y_top) = if on_water {
+                let base_y = fy - 0.10 + 0.012;
+                (base_y, base_y + 0.030 + s as f32 * 0.005)
+            } else {
+                (fy + 0.002, fy + 0.056 + s as f32 * 0.007)
+            };
 
             let base_uv = [[u0, v1], [u1, v1], [u1, v0], [u0, v0]];
             let uv_top = [
@@ -571,7 +467,6 @@ pub fn mesh_flat_pad(
             | Voxel::WaterLiliesPink
             | Voxel::WaterLiliesWhite
             | Voxel::WaterLiliesYellow
-            | Voxel::AquaConferva
     );
     let y = if on_water {
         // Seated strictly above the animated water surface (water = fy - 0.10 + surface_wave_offset;
@@ -774,7 +669,7 @@ pub fn mesh_flat_pad(
         y
     };
 
-    // Submerged hanging roots & Excalibur 3D Lotus flower using native 16x16 sliced quadrants
+    // Submerged hanging roots & 3D Lotus flower using native 16x16 sliced quadrants
     if voxel == Voxel::LilyPad {
         let underwater_flag = if frame_count.abs() >= 2048.0 {
             4096.0
@@ -843,7 +738,7 @@ pub fn mesh_flat_pad(
             );
         }
 
-        // Excalibur Lotus Flower (open blossom or closed bud depending on world coordinate hash)
+        // 3D Lotus Flower (open blossom or closed bud depending on world coordinate hash)
         let hash = (world_voxel.x.wrapping_mul(31) ^ world_voxel.z.wrapping_mul(17)) & 3;
         let lotus_layer = if hash == 0 {
             textures.lily_pad_lotus[1]
@@ -1053,7 +948,7 @@ pub fn mesh_flat_pad(
     }
 }
 
-/// Meshes FreshVines_v1.1 3D vines (`vine_1.json` for walls, `vine_u.json` for ceilings,
+/// Meshes 3D wall and ceiling vines (
 /// flat decal fallback for floor `orientation == 0`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_fresh_vines(
@@ -1725,7 +1620,7 @@ pub fn speleothem_local_boxes(
     out
 }
 
-/// Meshes an Excalibur-style 3D pointed dripstone / rock spike using the mother rock's full
+/// Meshes a 3D pointed dripstone / rock spike using the mother rock's full
 /// 16x16 texture directly (`pointed_dripstone_up_*.json`, mirrored vertically when `Down`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_speleothem(
@@ -2108,5 +2003,69 @@ pub fn mesh_stick_pile(
                 tint_color,
             );
         }
+    }
+}
+
+/// Exclusive sculpted 3D organic Poop pile (5 proportional coiled boxes, 4-way Y rotation).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_poop_pile(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    orientation: u8,
+    texture_layer: u16,
+    frame_count: f32,
+) {
+    let rot = orientation & 3;
+    let tint = [1.0, 1.0, 1.0, 1.0];
+    let xform_p = |p: [f32; 3]| match rot & 3 {
+        0 => p,
+        1 => [16.0 - p[2], p[1], p[0]],
+        2 => [16.0 - p[0], p[1], 16.0 - p[2]],
+        _ => [p[2], p[1], 16.0 - p[0]],
+    };
+    let xform_n = |n: [f32; 3]| match rot & 3 {
+        0 => n,
+        1 => [-n[2], n[1], n[0]],
+        2 => [-n[0], n[1], -n[2]],
+        _ => [n[2], n[1], -n[0]],
+    };
+
+    const BOXES: [([f32; 3], [f32; 3], f32, f32); 5] = [
+        ([3.5, 0.0, 3.5], [12.5, 2.5, 12.5], 2.0, 2.0),
+        ([4.5, 2.5, 4.0], [11.5, 5.0, 11.0], 5.0, 4.0),
+        ([6.0, 5.0, 5.5], [10.0, 7.0, 9.5], 8.0, 7.0),
+        ([7.0, 7.0, 6.5], [9.0, 8.2, 8.5], 11.0, 10.0),
+        ([11.0, 0.0, 9.5], [14.0, 1.8, 12.5], 1.0, 11.0),
+    ];
+
+    for &(from, to, ox, oy) in &BOXES {
+        let w = to[0] - from[0];
+        let h = to[1] - from[1];
+        let d = to[2] - from[2];
+        let u_top = [ox, oy, ox + w, oy + d];
+        let u_side_x = [ox, oy, ox + w, oy + h];
+        let u_side_z = [ox, oy, ox + d, oy + h];
+        super::flora_crops::push_uv_box_transformed(
+            buffers,
+            fx,
+            fy,
+            fz,
+            from,
+            to,
+            16.0,
+            u_top,
+            u_top,
+            u_side_x,
+            u_side_x,
+            u_side_z,
+            u_side_z,
+            texture_layer,
+            frame_count,
+            tint,
+            xform_p,
+            xform_n,
+        );
     }
 }

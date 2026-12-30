@@ -61,7 +61,7 @@ pub fn mesh_shaped_voxels(
         } else {
             voxel.natural_rotation_mode() as u8
         };
-        let base_frame_count = if voxel.is_light() {
+        let base_frame_count = if voxel.is_light() && voxel != Voxel::AquaSeaPickle {
             -(frame_count.max(1) as f32)
         } else if frame_count == 1 && rot_mode > 0 {
             1.0 + (rot_mode as f32) * 0.25
@@ -419,11 +419,280 @@ pub fn mesh_shaped_voxels(
                     fx,
                     fy,
                     fz,
+                    orientation,
                     voxel == Voxel::CandleLit,
                     side_layer,
                     textures.torch_flame,
                 );
             }
+            continue;
+        }
+        if shape == BlockShape::Shelf {
+            fixtures::mesh_shelf(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                voxel == Voxel::MushroomShelf,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+            );
+            if voxel.is_shelf_coral_const()
+                && let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel)
+            {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::Barnacles {
+            fixtures::mesh_barnacles(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+            );
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::SeaUrchin {
+            fixtures::mesh_sea_urchin(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+            );
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::SeaPickle {
+            let fluid_opt = submerged_fluid_for(world, world_voxel, voxel);
+            let is_underwater = fluid_opt.is_some_and(Voxel::is_water);
+            fixtures::mesh_sea_pickle(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                is_underwater,
+                side_layer,
+                frame_count_f32,
+            );
+            if let Some(fluid_voxel) = fluid_opt {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::FanWorm {
+            fixtures::mesh_fan_worm(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+            );
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::Spire {
+            let same_above = world.get_voxel(world_voxel + IVec3::Y) == Some(voxel);
+            let spire_layer = if same_above { bottom_layer } else { side_layer };
+            mesh_cross_billboard_oriented(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0,
+                spire_layer,
+                frame_count_f32,
+                [1.0, 1.0, 1.0, 6.0],
+            );
+            continue;
+        }
+        if shape == BlockShape::Poop {
+            fixtures::mesh_poop_pile(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                frame_count_f32,
+            );
+            continue;
+        }
+        if shape == BlockShape::JungleBrake {
+            fixtures::mesh_jungle_brake(
+                buffers,
+                fx,
+                fy,
+                fz,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::ElephantEar {
+            if let Some(ee) = textures.elephant_ear {
+                fixtures::mesh_elephant_ear(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    orientation,
+                    voxel == Voxel::VegeElephantEarTop,
+                    ee,
+                    frame_count_f32,
+                    side_tint,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::Clover {
+            fixtures::mesh_clover(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                bottom_layer,
+                top_layer,
+                frame_count_f32,
+                side_tint,
+            );
+            continue;
+        }
+        if shape == BlockShape::GiantClam {
+            fixtures::mesh_giant_clam(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+            );
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::PalmSkirt {
+            fixtures::mesh_palm_skirt(
+                buffers,
+                fx,
+                fy,
+                fz,
+                orientation,
+                voxel == Voxel::PalmSkirtTip,
+                side_layer,
+                top_layer,
+                frame_count_f32,
+            );
             continue;
         }
         if voxel.is_mushroom() || shape == BlockShape::Mushroom {
@@ -737,7 +1006,7 @@ pub fn mesh_shaped_voxels(
             let cull_top = is_neighbor_bamboo(IVec3::Y) || is_neighbor_solid(IVec3::Y);
             let cull_bottom = is_neighbor_bamboo(IVec3::NEG_Y) || is_neighbor_solid(IVec3::NEG_Y);
 
-            // Deterministic XZ stalk offset shared across the entire vertical column (Minecraft-style)
+            // Deterministic XZ stalk offset shared across the entire vertical column
             let (offset_x, offset_z) =
                 BlockShape::bamboo_column_offset(world_voxel.x, world_voxel.z);
 
@@ -882,6 +1151,7 @@ pub fn mesh_shaped_voxels(
                 "tree_yew_branch" => Some(Voxel::YewLog),
                 "tree_roots_branch" => Some(Voxel::RootswoodLog),
                 "tree_charred_branch" => Some(Voxel::CharredLog),
+                "tree_driftwood_branch" => Some(Voxel::DriftwoodLog),
                 _ => None,
             };
             let bark_layer = log_voxel
@@ -966,6 +1236,19 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
+            if voxel == Voxel::VegeSedgeGrassBody || voxel == Voxel::VegeCottongrass {
+                // Untinted overlay rendered right over the tinted base
+                mesh_cross_billboard_oriented(
+                    buffers,
+                    fx,
+                    fy + 0.002,
+                    fz,
+                    cross_orient,
+                    top_layer,
+                    frame_count_f32,
+                    [1.0, 1.0, 1.0, 5.0],
+                );
+            }
             if voxel.id().ends_with("_sapling")
                 && world
                     .get_voxel(world_voxel - IVec3::Y)
@@ -1018,6 +1301,8 @@ pub fn mesh_shaped_voxels(
                     | Voxel::WaterLiliesWhite
                     | Voxel::WaterLiliesYellow
                     | Voxel::AquaConferva
+                    | Voxel::AquaDwarfLilyPad
+                    | Voxel::VegeLeafLitter
             ) && world
                 .get_voxel(world_voxel - IVec3::Y)
                 .is_some_and(Voxel::is_water);
@@ -1153,7 +1438,19 @@ pub fn mesh_shaped_voxels(
             | BlockShape::Chain
             | BlockShape::Lantern
             | BlockShape::Gravestone
-            | BlockShape::Nest => unreachable!(),
+            | BlockShape::Nest
+            | BlockShape::Shelf
+            | BlockShape::Barnacles
+            | BlockShape::SeaUrchin
+            | BlockShape::SeaPickle
+            | BlockShape::Poop
+            | BlockShape::JungleBrake
+            | BlockShape::ElephantEar
+            | BlockShape::Clover
+            | BlockShape::GiantClam
+            | BlockShape::FanWorm
+            | BlockShape::Spire
+            | BlockShape::PalmSkirt => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(
                     world,
@@ -1268,7 +1565,7 @@ pub fn mesh_shaped_voxels(
     }
 }
 
-/// Meshes tree leaves using Rainbow's Foliage-style volumetric cards:
+/// Meshes tree leaves using volumetric intersecting leaf cards:
 /// 3 intersecting oversized double-sided planes per leaf voxel, deterministically tilted
 /// around their orthogonal axes by ±8°..±38°, with outward spherical canopy normals and deep canopy AO.
 pub fn mesh_bushy_leaves(

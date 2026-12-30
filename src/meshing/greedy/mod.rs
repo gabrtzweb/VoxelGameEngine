@@ -932,6 +932,13 @@ impl ChunkMesher {
                                 if !keep_waterfall_pool_cap {
                                     continue;
                                 }
+                            } else if neighbor.is_solid_opaque()
+                                && neighbor_shape == BlockShape::Full
+                                && compute_fluid_corner_offsets(world, world_voxel)
+                                    .iter()
+                                    .all(|&c| c <= 0.001)
+                            {
+                                continue;
                             }
                         } else {
                             let neighbor_has_custom = neighbor.has_custom_mesh()

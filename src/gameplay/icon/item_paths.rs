@@ -22,6 +22,18 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::FlowerPot => Some("assets/textures/items/item_flower_pot.png"),
         Voxel::FlowerPotLarge => Some("assets/textures/items/item_flower_pot_large.png"),
         Voxel::AquaSeaShells => Some("assets/textures/items/item_sea_shells.png"),
+        Voxel::AquaBarnacles => Some("assets/textures/items/item_barnacles.png"),
+        Voxel::AquaSeaUrchin => Some("assets/textures/items/item_sea_urchin.png"),
+        Voxel::AquaSeaPickle => Some("assets/textures/items/item_sea_pickle.png"),
+        Voxel::DropPearl => Some("assets/textures/items/drop_pearl.png"),
+        Voxel::NestAntSpire => Some("assets/textures/items/item_ant_spire.png"),
+        Voxel::NestTermiteSpire => Some("assets/textures/items/item_termite_spire.png"),
+        Voxel::PoopPile => Some("assets/textures/items/item_poop.png"),
+        Voxel::VegeJungleBrake => Some("assets/textures/items/item_jungle_brake.png"),
+        Voxel::VegeElephantEarBottom | Voxel::VegeElephantEarTop => {
+            Some("assets/textures/items/item_elephant_ear.png")
+        }
+        Voxel::VegeClover => Some("assets/textures/items/item_clover.png"),
         Voxel::GabbroPebble => Some("assets/textures/items/item_pebble_gabbro.png"),
         Voxel::GabbroRubble => Some("assets/textures/items/item_rubble_gabbro.png"),
         Voxel::GabbroSpike => Some("assets/textures/items/item_spike_gabbro.png"),
@@ -120,7 +132,7 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropLeather => Some("assets/textures/items/drop_leather.png"),
         Voxel::DropMudClump => Some("assets/textures/items/drop_mud_clump.png"),
         Voxel::DropPlantFiber => Some("assets/textures/items/drop_plant_fiber.png"),
-        Voxel::DropPoop => Some("assets/textures/items/drop_poop.png"),
+        Voxel::DropPoop => Some("assets/textures/items/item_poop.png"),
         Voxel::DropRabbitFoot => Some("assets/textures/items/drop_rabbit_foot.png"),
         Voxel::DropRawCoal => Some("assets/textures/items/drop_chem_raw_coal.png"),
         Voxel::DropRawCopper => Some("assets/textures/items/drop_raw_copper.png"),

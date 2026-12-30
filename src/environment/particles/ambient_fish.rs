@@ -248,13 +248,14 @@ pub fn update_ambient_fish(
                     continue;
                 }
                 // Ensure open water room (at least 1 horizontal neighbor is water/aquatic cover)
-                let has_neighbor = [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
-                    .iter()
-                    .any(|&d| {
-                        world
-                            .get_voxel(iv + d)
-                            .is_some_and(|v| v.is_water() || v.is_marine_flora() || v.is_coral_fan())
-                    });
+                let has_neighbor =
+                    [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
+                        .iter()
+                        .any(|&d| {
+                            world.get_voxel(iv + d).is_some_and(|v| {
+                                v.is_water() || v.is_marine_flora() || v.is_coral_fan()
+                            })
+                        });
                 if !has_neighbor {
                     continue;
                 }
@@ -277,11 +278,8 @@ pub fn update_ambient_fish(
                     let ox = (pool.next_f32() - 0.5) * 1.8;
                     let oy = 0.28 + pool.next_f32() * 0.24;
                     let oz = (pool.next_f32() - 0.5) * 1.8;
-                    let spawn_pos = Vec3::new(
-                        wx as f32 + 0.5 + ox,
-                        wy as f32 + oy,
-                        wz as f32 + 0.5 + oz,
-                    );
+                    let spawn_pos =
+                        Vec3::new(wx as f32 + 0.5 + ox, wy as f32 + oy, wz as f32 + 0.5 + oz);
                     let spawn_iv = spawn_pos.floor().as_ivec3();
                     if !world.get_voxel(spawn_iv).is_some_and(Voxel::is_water) {
                         continue;

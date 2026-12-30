@@ -22,9 +22,7 @@ use bevy::{
         },
         renderer::{RenderContext, RenderDevice, ViewQuery},
         texture::TextureCache,
-        view::{
-            ExtractedView, Msaa, ViewDepthStencilTexture, ViewTarget, prepare_view_targets,
-        },
+        view::{ExtractedView, Msaa, ViewDepthStencilTexture, ViewTarget, prepare_view_targets},
     },
 };
 
@@ -113,9 +111,7 @@ fn sync_painterly_post_process_settings(
         (With<Camera3d>, With<PlayerCamera>),
     >,
 ) {
-    let enabled = local_config
-        .as_ref()
-        .is_some_and(|c| c.painterly_enabled);
+    let enabled = local_config.as_ref().is_some_and(|c| c.painterly_enabled);
 
     for (mut settings, projection, global_tf, camera, dof) in &mut query {
         let (camera_near, fov_scale) = match projection {
@@ -128,9 +124,9 @@ fn sync_painterly_post_process_settings(
             }
             _ => (0.05, 1.0),
         };
-        let aspect = camera
-            .logical_viewport_size()
-            .map_or(16.0 / 9.0, |s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 });
+        let aspect = camera.logical_viewport_size().map_or(16.0 / 9.0, |s| {
+            if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 }
+        });
         let forward = global_tf.forward().as_vec3();
         let right = global_tf.right().as_vec3() * fov_scale * aspect;
         let up = global_tf.up().as_vec3() * fov_scale;
@@ -439,7 +435,8 @@ fn painterly_post_process_system(
         pipeline_cache.get_render_pipeline(view_pipelines.tensor_blur_v_pipeline_id),
         pipeline_cache.get_render_pipeline(view_pipelines.kuwahara_pipeline_id),
         settings_uniforms.uniforms().binding(),
-    ) else {
+    )
+    else {
         return;
     };
 
@@ -532,10 +529,7 @@ fn painterly_post_process_system(
     let blur_h_bind_group = ctx.render_device().create_bind_group(
         "painterly_tensor_blur_h_bind_group",
         &pipeline_cache.get_bind_group_layout(&painterly_pipeline.tensor_blur_layout),
-        &BindGroupEntries::sequential((
-            &tensor_a.default_view,
-            &painterly_pipeline.linear_sampler,
-        )),
+        &BindGroupEntries::sequential((&tensor_a.default_view, &painterly_pipeline.linear_sampler)),
     );
 
     {
@@ -564,10 +558,7 @@ fn painterly_post_process_system(
     let blur_v_bind_group = ctx.render_device().create_bind_group(
         "painterly_tensor_blur_v_bind_group",
         &pipeline_cache.get_bind_group_layout(&painterly_pipeline.tensor_blur_layout),
-        &BindGroupEntries::sequential((
-            &tensor_b.default_view,
-            &painterly_pipeline.linear_sampler,
-        )),
+        &BindGroupEntries::sequential((&tensor_b.default_view, &painterly_pipeline.linear_sampler)),
     );
 
     {

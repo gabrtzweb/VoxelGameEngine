@@ -780,7 +780,9 @@ pub fn emit_weather_particles(
                             mist_rgb[0],
                             mist_rgb[1],
                             mist_rgb[2],
-                            (if is_upper_mist { 0.32 } else { 0.40 }) * fog_factor * mist_alpha_mult,
+                            (if is_upper_mist { 0.32 } else { 0.40 })
+                                * fog_factor
+                                * mist_alpha_mult,
                         ],
                         if is_upper_mist {
                             UV_HORIZONTAL_FOG

@@ -44,6 +44,18 @@ pub enum BlockShape {
     Lantern = 35,
     Gravestone = 36,
     FlowerPotLarge = 37,
+    Shelf = 38,
+    Barnacles = 39,
+    SeaUrchin = 40,
+    SeaPickle = 41,
+    FanWorm = 42,
+    Spire = 43,
+    PalmSkirt = 44,
+    Poop = 45,
+    JungleBrake = 46,
+    ElephantEar = 47,
+    Clover = 48,
+    GiantClam = 49,
 }
 
 #[repr(u8)]
@@ -78,8 +90,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 38 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 38] {
+    /// All 50 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 50] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -119,6 +131,18 @@ impl BlockShape {
             BlockShape::Lantern,
             BlockShape::Gravestone,
             BlockShape::FlowerPotLarge,
+            BlockShape::Shelf,
+            BlockShape::Barnacles,
+            BlockShape::SeaUrchin,
+            BlockShape::SeaPickle,
+            BlockShape::FanWorm,
+            BlockShape::Spire,
+            BlockShape::PalmSkirt,
+            BlockShape::Poop,
+            BlockShape::JungleBrake,
+            BlockShape::ElephantEar,
+            BlockShape::Clover,
+            BlockShape::GiantClam,
         ]
     }
 
@@ -172,6 +196,18 @@ impl BlockShape {
             Self::Chain => "Chain",
             Self::Lantern => "Lantern",
             Self::Gravestone => "Gravestone",
+            Self::Shelf => "Shelf",
+            Self::Barnacles => "Barnacles",
+            Self::SeaUrchin => "Sea Urchin",
+            Self::SeaPickle => "Sea Pickle",
+            Self::FanWorm => "Fan Worm",
+            Self::Spire => "Spire",
+            Self::PalmSkirt => "Palm Skirt",
+            Self::Poop => "Poop",
+            Self::JungleBrake => "Jungle Brake",
+            Self::ElephantEar => "Elephant Ear",
+            Self::Clover => "Clover",
+            Self::GiantClam => "Giant Clam",
         }
     }
 
@@ -215,6 +251,18 @@ impl BlockShape {
             Self::Chain => "CHAIN",
             Self::Lantern => "LANTERN",
             Self::Gravestone => "GRAVE",
+            Self::Shelf => "SHELF",
+            Self::Barnacles => "BARNACLES",
+            Self::SeaUrchin => "SEA_URCHIN",
+            Self::SeaPickle => "SEA_PICKLE",
+            Self::FanWorm => "FAN_WORM",
+            Self::Spire => "SPIRE",
+            Self::PalmSkirt => "PALM_SKIRT",
+            Self::Poop => "POOP",
+            Self::JungleBrake => "JUNGLE_BRAKE",
+            Self::ElephantEar => "ELEPHANT_EAR",
+            Self::Clover => "CLOVER",
+            Self::GiantClam => "GIANT_CLAM",
         }
     }
 
@@ -233,13 +281,17 @@ impl BlockShape {
             | Self::Nest
             | Self::FlowerPot
             | Self::FlowerPotLarge
-            | Self::Candle
             | Self::Mushroom
-            | Self::RecessedBox => 1,
+            | Self::RecessedBox
+            | Self::Spire
+            | Self::JungleBrake => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
             Self::Torch | Self::CoralFan => 5,
+            Self::Shelf => 8,
+            Self::Barnacles | Self::SeaUrchin => 96,
+            Self::SeaPickle | Self::Candle => 16,
             Self::Pebble
             | Self::PebbleCluster
             | Self::Rubble
@@ -251,7 +303,13 @@ impl BlockShape {
             | Self::Book
             | Self::BookOpen
             | Self::Explosive
-            | Self::Gravestone => 4,
+            | Self::Gravestone
+            | Self::FanWorm
+            | Self::PalmSkirt
+            | Self::Poop
+            | Self::ElephantEar => 4,
+            Self::Clover => 32,
+            Self::GiantClam => 16,
             Self::CobwebArch | Self::Lantern => 2,
         }
     }
@@ -334,20 +392,57 @@ impl BlockShape {
             | Self::BookOpen
             | Self::Explosive
             | Self::CobwebArch
-            | Self::Gravestone => match orientation % 4 {
+            | Self::Gravestone
+            | Self::Shelf
+            | Self::FanWorm
+            | Self::PalmSkirt
+            | Self::Poop
+            | Self::ElephantEar => match orientation % 4 {
                 0 => "North (0°)",
                 1 => "East (90°)",
                 2 => "South (180°)",
                 3 => "West (270°)",
                 _ => "Unknown",
             },
+            Self::Barnacles | Self::SeaUrchin => match orientation & 7 {
+                0 => "Floor (Standing)",
+                1 => "Ceiling (Hanging)",
+                2 => "North Wall (-Z)",
+                3 => "South Wall (+Z)",
+                4 => "West Wall (-X)",
+                _ => "East Wall (+X)",
+            },
+            Self::SeaPickle | Self::Candle => match ((orientation >> 2) & 3) + 1 {
+                1 => "1x",
+                2 => "2x",
+                3 => "3x",
+                _ => "4x",
+            },
+            Self::Clover => match ((orientation >> 2) & 3) + 1 {
+                1 => "1x",
+                2 => "2x",
+                3 => "3x",
+                _ => "4x",
+            },
+            Self::GiantClam => {
+                if (orientation & 0x04) != 0 {
+                    if (orientation & 0x08) != 0 {
+                        "Open (Pearl)"
+                    } else {
+                        "Open"
+                    }
+                } else {
+                    "Closed"
+                }
+            }
             Self::Carpet
             | Self::Nest
             | Self::FlowerPot
             | Self::FlowerPotLarge
-            | Self::Candle
             | Self::Mushroom
-            | Self::RecessedBox => "Floor",
+            | Self::RecessedBox
+            | Self::Spire
+            | Self::JungleBrake => "Floor",
         }
     }
 
@@ -362,7 +457,7 @@ impl BlockShape {
         }
     }
 
-    /// Deterministic XZ offset shared by the entire vertical bamboo column (Minecraft-style).
+    /// Deterministic XZ offset shared by the entire vertical bamboo column.
     pub fn bamboo_column_offset(x: i32, z: i32) -> (f32, f32) {
         let mut bh = (x as u32).wrapping_mul(0x9E37_79B1);
         bh ^= (z as u32).wrapping_mul(0x85EB_CA6B);
@@ -548,13 +643,133 @@ impl BlockShape {
                 ],
                 None,
             ),
-            Self::Candle => (
+            Self::Candle => {
+                let count = ((orientation >> 2) & 3) + 1;
+                let bbox = if count == 1 {
+                    [
+                        Vec3::new(7.0 / 16.0, 0.0, 7.0 / 16.0),
+                        Vec3::new(9.0 / 16.0, 7.0 / 16.0, 9.0 / 16.0),
+                    ]
+                } else {
+                    [
+                        Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
+                        Vec3::new(11.0 / 16.0, 7.0 / 16.0, 11.0 / 16.0),
+                    ]
+                };
+                (bbox, None)
+            }
+            Self::Shelf => {
+                let stage = (orientation >> 2) & 1;
+                let (min, max) = if stage == 0 {
+                    (
+                        Vec3::new(1.0 / 16.0, 6.0 / 16.0, 0.0),
+                        Vec3::new(15.0 / 16.0, 11.0 / 16.0, 8.0 / 16.0),
+                    )
+                } else {
+                    (
+                        Vec3::new(0.0, 5.0 / 16.0, 0.0),
+                        Vec3::new(1.0, 14.0 / 16.0, 11.0 / 16.0),
+                    )
+                };
+                (rotate_aabb_y(min, max, orientation & 3), None)
+            }
+            Self::Barnacles => {
+                let t = 1.0 / 16.0;
+                let bbox = match orientation & 7 {
+                    0 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, t, 1.0)],
+                    1 => [Vec3::new(0.0, 1.0 - t, 0.0), Vec3::new(1.0, 1.0, 1.0)],
+                    2 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, t)],
+                    3 => [Vec3::new(0.0, 0.0, 1.0 - t), Vec3::new(1.0, 1.0, 1.0)],
+                    4 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(t, 1.0, 1.0)],
+                    _ => [Vec3::new(1.0 - t, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)],
+                };
+                (bbox, None)
+            }
+            Self::SeaUrchin => {
+                let t = 6.0 / 16.0;
+                let bbox = match orientation & 7 {
+                    0 => [Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, t, 0.9)],
+                    1 => [Vec3::new(0.1, 1.0 - t, 0.1), Vec3::new(0.9, 1.0, 0.9)],
+                    2 => [Vec3::new(0.1, 0.1, 0.0), Vec3::new(0.9, 0.9, t)],
+                    3 => [Vec3::new(0.1, 0.1, 1.0 - t), Vec3::new(0.9, 0.9, 1.0)],
+                    4 => [Vec3::new(0.0, 0.1, 0.1), Vec3::new(t, 0.9, 0.9)],
+                    _ => [Vec3::new(1.0 - t, 0.1, 0.1), Vec3::new(1.0, 0.9, 0.9)],
+                };
+                (bbox, None)
+            }
+            Self::SeaPickle => {
+                let count = ((orientation >> 2) & 3) + 1;
+                let bbox = if count == 1 {
+                    [
+                        Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
+                        Vec3::new(10.0 / 16.0, 6.0 / 16.0, 10.0 / 16.0),
+                    ]
+                } else {
+                    [
+                        Vec3::new(2.0 / 16.0, 0.0, 2.0 / 16.0),
+                        Vec3::new(14.0 / 16.0, 7.0 / 16.0, 14.0 / 16.0),
+                    ]
+                };
+                (bbox, None)
+            }
+            Self::FanWorm => (
                 [
-                    Vec3::new(6.0 / 16.0, 0.0, 6.0 / 16.0),
-                    Vec3::new(10.0 / 16.0, 7.0 / 16.0, 10.0 / 16.0),
+                    Vec3::new(4.0 / 16.0, 0.0, 4.0 / 16.0),
+                    Vec3::new(12.0 / 16.0, 14.0 / 16.0, 12.0 / 16.0),
                 ],
                 None,
             ),
+            Self::Spire => (
+                [
+                    Vec3::new(4.0 / 16.0, 0.0, 4.0 / 16.0),
+                    Vec3::new(12.0 / 16.0, 1.0, 12.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::PalmSkirt => {
+                let t = 3.0 / 16.0;
+                let bbox = match orientation % 4 {
+                    0 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, t)],
+                    1 => [Vec3::new(1.0 - t, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)],
+                    2 => [Vec3::new(0.0, 0.0, 1.0 - t), Vec3::new(1.0, 1.0, 1.0)],
+                    _ => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(t, 1.0, 1.0)],
+                };
+                (bbox, None)
+            }
+            Self::Poop => (
+                rotate_aabb_y(
+                    Vec3::new(3.5 / 16.0, 0.0, 3.5 / 16.0),
+                    Vec3::new(13.5 / 16.0, 8.2 / 16.0, 12.5 / 16.0),
+                    orientation,
+                ),
+                None,
+            ),
+            Self::JungleBrake | Self::ElephantEar => (
+                [
+                    Vec3::new(2.0 / 16.0, 0.0, 2.0 / 16.0),
+                    Vec3::new(14.0 / 16.0, 1.0, 14.0 / 16.0),
+                ],
+                None,
+            ),
+            Self::Clover => (
+                [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 3.0 / 16.0, 1.0)],
+                None,
+            ),
+            Self::GiantClam => {
+                let top_y = if (orientation & 0x04) != 0 {
+                    9.0 / 16.0
+                } else {
+                    5.0 / 16.0
+                };
+                (
+                    rotate_aabb_y(
+                        Vec3::new(1.0 / 16.0, 0.0, 2.0 / 16.0),
+                        Vec3::new(15.0 / 16.0, top_y, 14.0 / 16.0),
+                        orientation,
+                    ),
+                    None,
+                )
+            }
             Self::Mushroom => (
                 [
                     Vec3::new(2.0 / 16.0, 0.0, 2.0 / 16.0),

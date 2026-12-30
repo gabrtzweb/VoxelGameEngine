@@ -132,7 +132,11 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
             || id.starts_with("tree_cherry_")
             || id.starts_with("tree_palm_")
             || id.starts_with("tree_willow_")
+            || id.starts_with("tree_driftwood_")
         {
+            if id.starts_with("tree_palm_skirt_") || id.starts_with("tree_willow_strands_") {
+                return SoundMaterial::Leaves;
+            }
             return SoundMaterial::WoodLight;
         }
         if id.starts_with("tree_mahogany_")
@@ -163,7 +167,11 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         if id.starts_with("deco_lamp") || id == "deco_globe" {
             return SoundMaterial::Glass;
         }
-        if id == "deco_wool" || id.starts_with("deco_fabric") {
+        if id == "deco_wool"
+            || id.starts_with("deco_fabric")
+            || id == "deco_thatch"
+            || id == "deco_wicker"
+        {
             return SoundMaterial::Fabric;
         }
         if id.starts_with("deco_torch")
@@ -190,13 +198,18 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
 
     // Aquatic blocks
     if id.starts_with("aqua_") {
-        if id == "aqua_coralstone" || id == "aqua_reefstone" {
+        if id == "aqua_coralstone" || id == "aqua_reefstone" || id == "aqua_barnacle_mass" {
             return SoundMaterial::Basalt;
         }
         if id.starts_with("aqua_geothermal_") {
             return SoundMaterial::DeepRock;
         }
-        if id.starts_with("aqua_coral_") {
+        if id.starts_with("aqua_coral_")
+            || matches!(
+                id,
+                "aqua_barnacles" | "aqua_sea_urchin" | "aqua_sea_shells" | "aqua_giant_clam"
+            )
+        {
             return SoundMaterial::Brittle;
         }
         return SoundMaterial::Leaves;
@@ -218,7 +231,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         return SoundMaterial::Fabric;
     }
     if id.starts_with("nest_") {
-        if id.starts_with("nest_ant_hill") {
+        if id.starts_with("nest_ant_") || id.starts_with("nest_termite_") {
             return SoundMaterial::Mud;
         }
         return SoundMaterial::Fabric;
@@ -226,6 +239,9 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
 
     // Organic & fossils
     if id.starts_with("organic_") {
+        if id == "organic_pearl" {
+            return SoundMaterial::Crystal;
+        }
         if matches!(id, "organic_bone" | "organic_fossil_bones") {
             return SoundMaterial::Brittle;
         }

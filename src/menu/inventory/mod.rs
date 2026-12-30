@@ -911,7 +911,7 @@ pub(super) fn sync_inventory_character_panel(
             pa.yaw += drag_dx * 0.012;
         }
 
-        // Minecraft-style mouse-tracking head look (smoothly tracks cursor)
+        // Mouse-tracking head look (smoothly tracks cursor)
         let (target_head_yaw, target_head_pitch) =
             if let (Some(cursor), Some(center)) = (cursor_pos, box_center_px) {
                 let head_screen = Vec2::new(center.x, center.y - 42.0 * scale);

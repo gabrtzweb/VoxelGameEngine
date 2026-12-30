@@ -6,6 +6,16 @@ pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
         if neighbor.is_marine_flora()
             || neighbor.is_coral_plant()
             || neighbor.is_coral_fan()
+            || neighbor.is_shelf_coral_const()
+            || neighbor.is_fan_worm_const()
+            || matches!(
+                neighbor,
+                Voxel::AquaSeaShells
+                    | Voxel::AquaBarnacles
+                    | Voxel::AquaSeaUrchin
+                    | Voxel::AquaSeaPickle
+                    | Voxel::AquaGiantClam
+            )
             || neighbor.is_rubble()
             || neighbor.is_pebble()
         {

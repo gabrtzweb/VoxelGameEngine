@@ -12,7 +12,7 @@ use crate::world::Voxel;
 
 pub(super) const MAX_WORLD_PARTICLES: usize = 1280;
 pub(super) const ATLAS_W: usize = 128;
-pub(super) const ATLAS_H: usize = 128;
+pub(super) const ATLAS_H: usize = 256;
 pub(super) const ATLAS_CELL: usize = 16;
 
 pub(super) const SPRITE_BUBBLE_START: usize = 0;
@@ -30,7 +30,8 @@ pub(super) const SPRITE_EMBER_START: usize = 45;
 pub(super) const SPRITE_UW_DUST_START: usize = 48;
 pub(super) const SPRITE_BUTTERFLY_START: usize = 51; // 3 variants x 3 flap frames = 9 cells (51..60)
 pub(super) const SPRITE_BONEMEAL_START: usize = 60; // 4 Bone Meal sparkle/leaf cells (60..64)
-pub(super) const TOTAL_WORLD_SPRITES: usize = 64;
+pub(super) const SPRITE_COTTON_START: usize = 64; // 3 Cottongrass drifting wisp cells (64..67)
+pub(super) const TOTAL_WORLD_SPRITES: usize = 67;
 
 pub(super) const WORLD_PARTICLE_FILES: [&str; 51] = [
     // 0..3: Bubble (colored, 8x8)
@@ -110,6 +111,12 @@ pub(super) const BONEMEAL_PARTICLE_FILES: [&str; 4] = [
     "assets/textures/particles/bonemeal_sparkle1.png",
     "assets/textures/particles/bonemeal_sparkle2.png",
     "assets/textures/particles/bonemeal_sparkle3.png",
+];
+
+pub(super) const COTTON_PARTICLE_FILES: [&str; 3] = [
+    "assets/textures/particles/ambience_cotton.png",
+    "assets/textures/particles/ambience_cotton1.png",
+    "assets/textures/particles/ambience_cotton2.png",
 ];
 
 /// Palette style for Bone Meal fertilization particle bursts.
@@ -245,6 +252,7 @@ pub(super) enum WorldParticleKind {
     Ember,
     UnderwaterDust,
     BoneMeal,
+    Cotton,
 }
 
 #[derive(Clone, Copy)]

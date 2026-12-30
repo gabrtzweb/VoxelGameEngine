@@ -196,7 +196,7 @@ fn fragment_tensor_blur_v(in: FullscreenVertexOutput) -> @location(0) vec4<f32> 
 // Pass 3: Full-Scene Depth-Aware Anisotropic Generalized Kuwahara Filter
 // - World branch: texel-aware radius scales smoothly up close AND on Zoom (C),
 //   with water naturally included and zero sky-to-tree bleeding.
-// - Sky branch: paints voxel clouds/horizon/sun/moon into lush Ghibli gouache
+// - Sky branch: paints voxel clouds/horizon/sun/moon into lush painted gouache
 //   without bleeding trees into sky or erasing crisp twinkling night stars.
 // ==============================================================================
 
@@ -477,7 +477,7 @@ fn fragment_painterly(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let ink_col = painted_hdr * vec3<f32>(0.34, 0.36, 0.44) + vec3<f32>(0.008, 0.010, 0.018);
     painted_hdr = mix(painted_hdr, ink_col, ink_mask * 0.48);
 
-    // Enhancement #3: Painterly Ghibli / Old Masters Color Grading
+    // Enhancement #3: Painterly Gouache Color Grading
     // (a) Split-toning (cool indigo/teal shadows, warm golden highlights, aerial coolness)
     let p_luma = luma_rec709(painted_hdr);
     let shadow_t = 1.0 - smoothstep(0.02, 0.32, p_luma);

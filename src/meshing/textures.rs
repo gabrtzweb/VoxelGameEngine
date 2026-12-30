@@ -97,6 +97,19 @@ pub struct PadSideQuad {
     pub v1: f32,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ElephantEarLayers {
+    pub bottom_cross: u16,
+    pub west_bottom: u16,
+    pub east_bottom: u16,
+    pub west_top: u16,
+    pub east_top: u16,
+    pub leaf_big: u16,
+    pub leaf_torn: u16,
+    pub leaf_small: u16,
+    pub leaf_mid: u16,
+}
+
 #[derive(Resource, Clone, Debug)]
 
 pub struct VoxelTextureRegistry {
@@ -121,6 +134,7 @@ pub struct VoxelTextureRegistry {
     pub bamboo_large_leaves: Option<FaceTextureInfo>,
     pub sugarcane_leaves: Option<FaceTextureInfo>,
     pub vine_flaps: Option<FaceTextureInfo>,
+    pub elephant_ear: Option<ElephantEarLayers>,
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -158,6 +172,7 @@ impl Default for VoxelTextureRegistry {
             bamboo_large_leaves: None,
             sugarcane_leaves: None,
             vine_flaps: None,
+            elephant_ear: None,
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -257,10 +272,7 @@ impl VoxelTextureRegistry {
 
     #[inline(always)]
     pub fn has_mapping(&self, voxel: Voxel) -> bool {
-        self.mappings
-            .get(voxel as usize)
-            .and_then(|m| *m)
-            .is_some()
+        self.mappings.get(voxel as usize).and_then(|m| *m).is_some()
     }
 
     #[inline(always)]
@@ -730,7 +742,7 @@ pub fn build_voxel_texture_array_with_resolution(
             map_colors[voxel as usize] = avg;
         }
 
-        // Load dedicated 32x32 Rainbow's Foliage-style bushy leaf texture when available,
+        // Load dedicated 32x32 dedicated 32x32 bushy leaf texture when available,
         // falling back to procedural starburst masking of the native 16x16 texture.
         if voxel.is_leaves_const() {
             let bushy_path = format!("assets/textures/blocks/{base_name}_bushy.png");
@@ -947,6 +959,32 @@ pub fn build_voxel_texture_array_with_resolution(
         ));
     }
 
+    if Path::new("assets/textures/blocks/vege_elephant_ear_bottom.png").exists() {
+        let mut load_ee = |name: &str| {
+            get_or_load_face(
+                name,
+                None,
+                None,
+                name,
+                [145, 145, 145, 255],
+                &mut raw_layers,
+                &mut current_layer,
+            )
+            .start_layer
+        };
+        registry.elephant_ear = Some(ElephantEarLayers {
+            bottom_cross: load_ee("vege_elephant_ear_bottom"),
+            west_bottom: load_ee("vege_elephant_ear_west_bottom"),
+            east_bottom: load_ee("vege_elephant_ear_east_bottom"),
+            west_top: load_ee("vege_elephant_ear_west_top"),
+            east_top: load_ee("vege_elephant_ear_east_top"),
+            leaf_big: load_ee("vege_elephant_ear_leaf_big"),
+            leaf_torn: load_ee("vege_elephant_ear_leaf_torn"),
+            leaf_small: load_ee("vege_elephant_ear_leaf_small"),
+            leaf_mid: load_ee("vege_elephant_ear_leaf"),
+        });
+    }
+
     // Build greedy-merged extruded side pixel quads for the 7 floating aquatic surface pads
     // so they render as true 1-pixel-thick 3D meshes matching their exact alpha silhouette.
     let mut pad_edges_map: std::collections::HashMap<u16, Vec<PadSideQuad>> =
@@ -961,15 +999,13 @@ pub fn build_voxel_texture_array_with_resolution(
         let off = layer_idx * layer_stride + (py as usize * res + px as usize) * 4 + 3;
         raw_layers.get(off).is_some_and(|&a| a > 128)
     };
-    const AQUATIC_PADS: [Voxel; 8] = [
+    const AQUATIC_PADS: [Voxel; 6] = [
         Voxel::LilyPad,
         Voxel::Duckweed,
         Voxel::VictoriaAmazonica,
         Voxel::WaterLiliesPink,
         Voxel::WaterLiliesWhite,
         Voxel::WaterLiliesYellow,
-        Voxel::AquaConferva,
-        Voxel::AquaSeaShells,
     ];
     for pad_voxel in AQUATIC_PADS {
         if let Some(Some(mapping)) = registry.mappings.get(pad_voxel as usize) {
@@ -1103,7 +1139,7 @@ fn apply_bushy_leaf_mask(frame: &[u8], res: u32) -> Vec<u8> {
             let v = ((y as f32) + 0.5) / r_f * 2.0 - 1.0;
             let dist = (u * u + v * v).sqrt();
             let angle = v.atan2(u);
-            // Organic starburst edge (inspired by Rainbow's Foliage bushy silhouette):
+            // Organic starburst edge (bushy canopy silhouette):
             // keeps core intact while clipping harsh 90-degree square corners into feathery tufts.
             let lobe = 0.11 * (angle * 5.0).sin() + 0.08 * (angle * 7.0 + 1.1).cos();
             let pixel_hash =
@@ -1252,6 +1288,10 @@ fn load_all_variants_for(
         }
 
         if !found_variant {
+            // Allow `base.png`, `base2.png`, `base3.png` numbering that skips `1`.
+            if i == 1 {
+                continue;
+            }
             break;
         }
     }
@@ -1317,7 +1357,7 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
         return None;
     }
 
-    // Double-width Minecraft/Excalibur flow strips (e.g. 32x256, 32x512, 32x1024) contain a 2x2 tile
+    // Double-width animated flow strips (e.g. 32x256, 32x512, 32x1024) contain a 2x2 tile
     // of target_res x target_res per frame. Crop the top-left tile directly instead of downscaling so
     // pixel art stays 1:1 and downward scrolling motion is preserved, striding evenly across the cycle
     // when capped at 8 GPU array layers.
@@ -1345,6 +1385,23 @@ fn try_load_image(path: &str, target_res: u32) -> Option<LoadedTexture> {
         }
 
         return Some(LoadedTexture { frames });
+    }
+
+    // Crop Frame 0 open crown (top-left 16x16) from 32x32 Fan Worm plume sheets
+    // so 1-pixel feathery filaments stay razor-sharp without downscaling loss.
+    if path.contains("_fan_worm_") && path.contains("_plumes") && width == 32 && height == 32 {
+        let mut sub = image::imageops::crop_imm(&rgba, 0, 0, 16, 16).to_image();
+        if target_res != 16 {
+            sub = image::imageops::resize(
+                &sub,
+                target_res,
+                target_res,
+                image::imageops::FilterType::Nearest,
+            );
+        }
+        return Some(LoadedTexture {
+            frames: vec![sub.into_raw()],
+        });
     }
 
     if width != target_res {

@@ -183,6 +183,9 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_wall_decal_const()
         && !v.is_stick_pile()
         && !v.is_coral_fan_const()
+        && !v.is_fan_worm_const()
+        && !v.is_palm_skirt_const()
+        && !v.is_willow_strands_const()
         && !matches!(
             v,
             Voxel::DecoBook
@@ -193,6 +196,12 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::CobwebHanging
                 | Voxel::CobwebHangingBody
                 | Voxel::PrefabVoid
+                | Voxel::AquaBarnacles
+                | Voxel::AquaSeaUrchin
+                | Voxel::AquaSeaPickle
+                | Voxel::VegeSedgeGrassBody
+                | Voxel::VegeSedgeGrassTip
+                | Voxel::PoopPile
         )
         && !is_occupied
         && !v.is_inventory_only_item())
@@ -230,10 +239,23 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_mushroom_const()
         && !v.is_bamboo_const()
         && !v.is_coral_fan_const()
+        && !v.is_shelf_const()
+        && !v.is_fan_worm_const()
+        && !v.is_spire_const()
+        && !v.is_palm_skirt_const()
+        && !v.is_willow_strands_const()
         && !v.is_inventory_only_item()
         && !matches!(
             v,
             Voxel::WildCactus
+                | Voxel::AquaBarnacles
+                | Voxel::AquaSeaUrchin
+                | Voxel::AquaSeaPickle
+                | Voxel::VegeSedgeGrassBody
+                | Voxel::VegeSedgeGrassTip
+                | Voxel::AquaGiantClam
+                | Voxel::PoopPile
+                | Voxel::DriftwoodBranch
                 | Voxel::FlowerPot
                 | Voxel::FlowerPotLarge
                 | Voxel::CeramicPot
@@ -408,6 +430,7 @@ impl Voxel {
                 | Self::CandleLit
                 | Self::CandleHolderLit
                 | Self::DecoIronLantern
+                | Self::AquaSeaPickle
         )
     }
 
@@ -434,7 +457,7 @@ impl Voxel {
             | Self::TorchGreen
             | Self::TorchRed
             | Self::TorchWarm => 14,
-            Self::CandleLit | Self::CandleHolderLit => 12,
+            Self::CandleLit | Self::CandleHolderLit | Self::AquaSeaPickle => 12,
             Self::GeothermalVent => 12,
             _ => 0,
         }
@@ -492,6 +515,7 @@ impl Voxel {
                 | Self::WaterLiliesWhite
                 | Self::WaterLiliesYellow
                 | Self::AquaConferva
+                | Self::AquaDwarfLilyPad
                 | Self::AquaSeaShells
                 | Self::VegeLeafLitter
         )
@@ -575,6 +599,7 @@ impl Voxel {
         (id >= Self::CraftArrow as u16 && id <= Self::ToolWoodenSword as u16)
             || (id >= Self::FoodApple as u16 && id <= Self::FoodDrinkPearJuice as u16)
             || (id >= Self::CraftAlchemyPaper as u16 && id <= Self::CraftFabricYellow as u16)
+            || matches!(self, Self::DropPearl)
     }
 
     #[inline(always)]
@@ -1041,7 +1066,21 @@ impl Voxel {
     pub const fn is_flora_billboard(self) -> bool {
         let id = self as u16;
         ((id >= Self::VegeArcticMossHangingBody as u16 && id <= Self::VegeWildgrass as u16)
-            || matches!(self, Self::VegeHangingVinesTip | Self::VegeHangingVinesBody))
+            || matches!(
+                self,
+                Self::VegeHangingVinesTip
+                    | Self::VegeHangingVinesBody
+                    | Self::VegeSedgeGrassBody
+                    | Self::VegeSedgeGrassTip
+                    | Self::VegeJungleBrake
+                    | Self::VegeElephantEarBottom
+                    | Self::VegeElephantEarTop
+                    | Self::VegeClover
+                    | Self::VegeBeachGrass
+                    | Self::VegeCottongrass
+                    | Self::WillowStrandsTip
+                    | Self::WillowStrandsBody
+            ))
             && !self.is_flat_pad_const()
             && !self.is_wall_decal_const()
     }
@@ -1087,6 +1126,11 @@ impl Voxel {
                     | Self::YewBranch
                     | Self::CharredBranch
                     | Self::RootswoodBranch
+                    | Self::DriftwoodBranch
+                    | Self::WillowStrandsTip
+                    | Self::WillowStrandsBody
+                    | Self::VegeSedgeGrassBody
+                    | Self::VegeSedgeGrassTip
                     | Self::AcaciaSapling
                     | Self::BirchSapling
                     | Self::CherrySapling
@@ -1109,6 +1153,7 @@ impl Voxel {
                 | Self::CoralBubble
                 | Self::CoralFire
                 | Self::CoralHorn
+                | Self::CoralIvory
                 | Self::CoralStaghorn
                 | Self::CoralSun
                 | Self::CoralThorn
@@ -1124,6 +1169,7 @@ impl Voxel {
                 | Self::CoralBubbleFan
                 | Self::CoralFireFan
                 | Self::CoralHornFan
+                | Self::CoralIvoryFan
                 | Self::CoralStaghornFan
                 | Self::CoralSunFan
                 | Self::CoralThornFan
@@ -1193,6 +1239,7 @@ impl Voxel {
                 | Self::CandleLit
                 | Self::CandleHolderLit
                 | Self::DecoIronLantern
+                | Self::AquaSeaPickle
         )
     }
 }
@@ -1288,9 +1335,18 @@ impl Voxel {
             || self.is_mushroom_const()
             || self.is_coral_fan_const()
             || self.is_flat_pad_const()
+            || self.is_shelf_const()
+            || self.is_fan_worm_const()
+            || self.is_spire_const()
+            || self.is_palm_skirt_const()
             || matches!(
                 self,
                 Self::FlowerPot
+                    | Self::AquaBarnacles
+                    | Self::AquaSeaUrchin
+                    | Self::AquaSeaPickle
+                    | Self::AquaGiantClam
+                    | Self::PoopPile
                     | Self::FlowerPotLarge
                     | Self::CeramicPot
                     | Self::DecoBook
@@ -1363,6 +1419,10 @@ impl Voxel {
                 | Self::VegeVines
                 | Self::VegeHangingVinesBody
                 | Self::VegeHangingVinesTip
+                | Self::WillowStrandsBody
+                | Self::WillowStrandsTip
+                | Self::PalmSkirtBody
+                | Self::PalmSkirtTip
                 | Self::CobwebHanging
                 | Self::CobwebHangingBody
                 | Self::CobwebArch
@@ -1379,6 +1439,16 @@ impl Voxel {
             || self.is_crop_billboard()
             || self.is_leaf_litter()
             || self.is_carpet()
+            || self.is_fan_worm_const()
+            || self.is_spire_const()
+            || matches!(
+                self,
+                Self::AquaSeaShells
+                    | Self::AquaSeaPickle
+                    | Self::AquaGiantClam
+                    | Self::PoopPile
+                    | Self::VegeClover
+            )
             || self == Self::WildBambooSapling
             || self == Self::CobwebFloor
             || (self.is_flora_billboard() && !self.is_hanging_flora() && self != Self::VegeRootlet)
@@ -1410,6 +1480,7 @@ impl Voxel {
                     | Self::LoamTilled
                     | Self::Mud
                     | Self::PackedMud
+                    | Self::SoilDriedMud
                     | Self::Mulch
                     | Self::PeatDirt
                     | Self::PeatCoarse

@@ -192,6 +192,7 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         // Snow, Poop, BeeNest & BoneBlock -> Drops
         Voxel::Snow => vec![(Voxel::DropSnowPile, (next_rand() % 3) + 2)],
         Voxel::PoopBlock => vec![(Voxel::DropPoop, (next_rand() % 3) + 2)],
+        Voxel::PoopPile => vec![(Voxel::DropPoop, 1)],
         Voxel::BeeNest => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 1)],
         Voxel::BoneBlock => vec![(Voxel::DropBone, (next_rand() % 3) + 2)],
 

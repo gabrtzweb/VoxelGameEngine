@@ -408,11 +408,12 @@ fn update_waterfall_audio(
                                 && world
                                     .get_voxel(p + IVec3::Y)
                                     .is_some_and(crate::world::Voxel::is_water)
-                                && CARDINALS
-                                    .iter()
-                                    .any(|&d| world.get_voxel(p + d) == Some(crate::world::Voxel::Air))
+                                && CARDINALS.iter().any(|&d| {
+                                    world.get_voxel(p + d) == Some(crate::world::Voxel::Air)
+                                })
                             {
-                                let d2 = (p.as_vec3() + Vec3::splat(0.5) - cam_pos).length_squared();
+                                let d2 =
+                                    (p.as_vec3() + Vec3::splat(0.5) - cam_pos).length_squared();
                                 if d2 < min_dist_sq {
                                     min_dist_sq = d2;
                                 }

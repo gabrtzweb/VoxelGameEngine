@@ -86,7 +86,7 @@ pub(super) fn build_inventory_ui(
                     match current_tab {
                         InventoryTab::Player => {
                             // ============================================================
-                            // 1. HYTALE-INSPIRED PLAYER INVENTORY & POCKET CRAFTING
+                            // 1. PLAYER INVENTORY & POCKET CRAFTING
                             //    Center (148..332): Top = Pocket Crafting | Bottom = 9x4 Bag + Hotbar
                             //    Left   (24..142):  Live 3D Character Render, 4+4 Silhouette Slots,
                             //                       2 Bottom Slots (Off-Hand + Utility), Upgraded Stats
@@ -845,7 +845,7 @@ pub(super) fn build_inventory_ui(
                                     });
                             });
 
-                            // ---- TOP-RIGHT PANEL: POCKET CRAFTING (Hytale-style, 208..392, 28..124) ----
+                            // ---- TOP-RIGHT PANEL: POCKET CRAFTING (208..392, 28..124) ----
                             card.spawn((
                                 InventoryMenuEntity,
                                 Node {
@@ -1009,7 +1009,7 @@ pub(super) fn build_inventory_ui(
                                     TextColor(palette::TEXT_MUTED),
                                 ));
 
-                                // Craft / X10 / ALL Placeholder Buttons (Hytale layout)
+                                // Craft / X10 / ALL Placeholder Buttons (compact layout)
                                 let craft_lbl = loc
                                     .map_or("CRAFT", |l| l.t("inventory.pocket.craft"))
                                     .to_uppercase();

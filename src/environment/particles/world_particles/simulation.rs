@@ -42,6 +42,7 @@ pub fn update_world_particles(
     >,
     mut batch_query: Query<(&mut Transform, &mut Visibility), With<WorldParticleBatchMesh>>,
     mut fire_cache: Local<(f32, Vec<(IVec3, Voxel)>)>,
+    mut cotton_cache: Local<(f32, Vec<IVec3>)>,
 ) {
     let Some(ref mut pool) = pool else {
         burst_queue.bursts.clear();
@@ -1030,6 +1031,70 @@ pub fn update_world_particles(
     }
 
     // -------------------------------------------------------------
+    // 8c. Drifting Cotton Wisps from nearby Cottongrass Blocks
+    // -------------------------------------------------------------
+    if !status.is_camera_in_water {
+        cotton_cache.0 -= dt;
+        if cotton_cache.0 <= 0.0 {
+            cotton_cache.0 = 0.65;
+            cotton_cache.1.clear();
+            let base = cam_pos.floor().as_ivec3();
+            'cotton_scan: for dy in -4..=6 {
+                for dz in -14..=14 {
+                    for dx in -14..=14 {
+                        let p = base + IVec3::new(dx, dy, dz);
+                        if voxel_world.get_voxel(p) == Some(Voxel::VegeCottongrass) {
+                            cotton_cache.1.push(p);
+                            if cotton_cache.1.len() >= 64 {
+                                break 'cotton_scan;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let spawn_prob = (0.75 * dt).min(1.0);
+        for &pos in &cotton_cache.1 {
+            if voxel_world.get_voxel(pos) != Some(Voxel::VegeCottongrass) {
+                continue;
+            }
+            if pool.next_f32() < spawn_prob {
+                let variant = SPRITE_COTTON_START + (pool.next_u32() as usize % 3);
+                let ox = 0.18 + pool.next_f32() * 0.64;
+                let oy = 0.70 + pool.next_f32() * 0.25;
+                let oz = 0.18 + pool.next_f32() * 0.64;
+                let vx = wind_vec.x * 0.20 + (pool.next_f32() - 0.5) * 0.16;
+                let vz = wind_vec.z * 0.20 + (pool.next_f32() - 0.5) * 0.16;
+                let vy = 0.12 + pool.next_f32() * 0.12;
+                let size = 0.08 + pool.next_f32() * 0.05;
+                let max_age = 5.5 + pool.next_f32() * 4.0;
+                let rot = pool.next_f32() * TAU;
+                let spin = (pool.next_f32() - 0.5) * 1.0;
+                let phase = pool.next_f32() * TAU;
+                let freq = 1.4 + pool.next_f32() * 1.1;
+                pool.spawn(WorldParticle {
+                    kind: WorldParticleKind::Cotton,
+                    position: Vec3::new(pos.x as f32 + ox, pos.y as f32 + oy, pos.z as f32 + oz),
+                    velocity: Vec3::new(vx, vy, vz),
+                    size,
+                    grow_rate: 0.0,
+                    rotation: rot,
+                    spin,
+                    color: [0.98, 0.97, 0.94],
+                    base_alpha: 0.92,
+                    phase,
+                    freq,
+                    base_sprite_idx: variant,
+                    age: 0.0,
+                    max_age,
+                    alive: true,
+                });
+            }
+        }
+    }
+
+    // -------------------------------------------------------------
     // 9. Waterfall Mist, Spray Droplets & Plunge Bubbles
     // -------------------------------------------------------------
     if !status.is_camera_in_water && !is_block_lab {
@@ -1114,7 +1179,11 @@ pub fn update_world_particles(
                         .any(|&d| voxel_world.get_voxel(cur + d) == Some(Voxel::Air));
                     let below_water_neighbors = CARDINALS
                         .iter()
-                        .filter(|&&d| voxel_world.get_voxel(below + d).is_some_and(Voxel::is_water))
+                        .filter(|&&d| {
+                            voxel_world
+                                .get_voxel(below + d)
+                                .is_some_and(Voxel::is_water)
+                        })
                         .count();
                     if cur_has_air && below_water_neighbors >= 2 {
                         impact_y = Some((cy, true));
@@ -1124,10 +1193,9 @@ pub fn update_world_particles(
             }
 
             if let Some((base_wy, hit_water_pool)) = impact_y {
-                let impact_pos =
-                    Vec3::new(wx as f32 + 0.5, base_wy as f32 + 0.12, wz as f32 + 0.5)
-                        + air_dir * 0.48
-                        + lateral * ((pool.next_f32() - 0.5) * 0.55);
+                let impact_pos = Vec3::new(wx as f32 + 0.5, base_wy as f32 + 0.12, wz as f32 + 0.5)
+                    + air_dir * 0.48
+                    + lateral * ((pool.next_f32() - 0.5) * 0.55);
 
                 // 1. Two Waterfall Mist Wisps (lively yet soft, never opaque smoke clouds)
                 for _ in 0..2 {
@@ -1403,6 +1471,29 @@ pub fn update_world_particles(
                 p.size = (p.size + p.grow_rate * dt).max(0.04);
                 p.rotation += p.spin * dt;
             }
+            WorldParticleKind::Cotton => {
+                // Drifting cotton seed: gentle breeze carry, buoyant lift
+                // transitioning to soft descent, and sinusoidal sway.
+                p.velocity.y = p.velocity.y * (1.0 - 0.55 * dt).max(0.0) - 0.08 * 0.55 * dt;
+                let sway_x = (p.age * p.freq + p.phase).sin() * 0.16;
+                let sway_y = (p.age * p.freq * 0.75 + p.phase).cos() * 0.09;
+                let sway_z = (p.age * p.freq * 0.88 + p.phase + 1.3).cos() * 0.16;
+                let next_pos = p.position
+                    + Vec3::new(
+                        p.velocity.x + wind_vec.x * 0.10 + sway_x,
+                        p.velocity.y + sway_y,
+                        p.velocity.z + wind_vec.z * 0.10 + sway_z,
+                    ) * dt;
+                if voxel_world
+                    .get_voxel(next_pos.floor().as_ivec3())
+                    .is_some_and(|v| v.is_collidable() || v.is_water())
+                {
+                    p.alive = false;
+                    continue;
+                }
+                p.position = next_pos;
+                p.rotation += p.spin * dt;
+            }
         }
 
         let progress = (p.age / p.max_age).clamp(0.0, 1.0);
@@ -1556,6 +1647,17 @@ pub fn update_world_particles(
                 let lit = (0.55 + 0.55 * day_light) * twinkle;
                 let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.06, 0.28);
                 ([p.color[0] * lit, p.color[1] * lit, p.color[2] * lit], a)
+            }
+            WorldParticleKind::Cotton => {
+                let a = p.base_alpha * smooth_in_out_alpha(p.age, p.max_age, 0.6, 1.2);
+                (
+                    [
+                        p.color[0] * (0.45 + 0.55 * day_light),
+                        p.color[1] * (0.45 + 0.55 * day_light),
+                        p.color[2] * (0.45 + 0.55 * day_light),
+                    ],
+                    a,
+                )
             }
         };
 

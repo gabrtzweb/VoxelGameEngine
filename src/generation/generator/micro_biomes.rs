@@ -1,5 +1,5 @@
 use super::*;
-/// Deterministic sample of a Yellowstone-style terraced hydrothermal spring / geyser basin.
+/// Deterministic sample of a terraced hydrothermal spring / geyser basin.
 #[derive(Clone, Copy, Debug)]
 pub struct GeothermalSpringSample {
     pub norm_dist: f32,

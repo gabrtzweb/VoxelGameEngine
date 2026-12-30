@@ -3,7 +3,7 @@ use bevy::prelude::*;
 
 use crate::{core::Localization, world::Voxel};
 
-/// Returns the complete nutritional, thermal, and Enshrouded-style buff profile for any edible/drinkable voxel.
+/// Returns the complete nutritional, thermal, and timed buff profile for any edible/drinkable voxel.
 pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
     use ConsumableBuff::{
         ColdResist, HeatResist, ManaRegen, MaxHealth, MaxMana, MaxStamina, MiningSpeed, MoveSpeed,

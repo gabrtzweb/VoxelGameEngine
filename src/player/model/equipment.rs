@@ -967,7 +967,7 @@ fn build_cloak_leaf_drape_mesh() -> Mesh {
 }
 
 // ---------------------------------------------------------------------------
-// Excalibur Supplementaries 3D Quiver (exact 16x16 equip_quiver_model.png UVs)
+// 3D Quiver (exact 16x16 equip_quiver_model.png UVs)
 // ---------------------------------------------------------------------------
 
 fn build_quiver_mesh(with_arrows: bool) -> Mesh {
@@ -1035,7 +1035,7 @@ fn build_quiver_mesh(with_arrows: bool) -> Mesh {
         }
     };
 
-    // Main leather quiver body mapped to exact Supplementaries 16x16 UVs
+    // Main leather quiver body mapped to 16x16 leather quiver UVs
     push_box(
         &mut positions,
         &mut normals,
@@ -1709,7 +1709,7 @@ pub fn spawn_rig_equipment_children(
         EquipCloakDrapeMesh,
     );
 
-    // Supplementaries Quiver on back of Torso — angled & lowered outward so fletchings clear the head/hair
+    // 3D Quiver on back of Torso — angled & lowered outward so fletchings clear the head/hair
     spawn_child_mesh(
         commands,
         rig.torso,
@@ -2134,7 +2134,7 @@ pub fn sync_equipped_3d_visuals(
         }
     }
 
-    // Supplementaries Quiver (auto-offset behind chestplate and/or pinned cloak)
+    // 3D Quiver (auto-offset behind chestplate and/or pinned cloak)
     let quiver_kind = match inv.utility_slot {
         Some(Voxel::EquipQuiver) => Some(true),
         Some(Voxel::EquipQuiverEmpty) => Some(false),

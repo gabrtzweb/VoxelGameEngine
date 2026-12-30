@@ -15,6 +15,12 @@ impl Voxel {
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
+        if id == "organic_poop" {
+            return Some(Self::PoopBlock);
+        }
+        if id == "drop_poop" {
+            return Some(Self::DropPoop);
+        }
         VOXEL_DATA
             .iter()
             .position(|&(i, _, _)| i == id)
@@ -113,6 +119,25 @@ impl Voxel {
             Self::RiceBale => Some("util_rice_bale_side"),
             Self::StrawBale => Some("util_straw_bale_side"),
             Self::Tnt => Some("util_tnt_side"),
+            Self::DriftwoodLog => Some("tree_driftwood_bark"),
+            Self::DecoThatch => Some("deco_thatch_side"),
+            Self::NestSpider => Some("nest_spider_nest_side"),
+            Self::CoralIvoryShelf => Some("aqua_coral_ivory_shelf_stage0"),
+            Self::CoralBrainShelf => Some("aqua_coral_brain_shelf_stage0"),
+            Self::CoralBubbleShelf => Some("aqua_coral_bubble_shelf_stage0"),
+            Self::CoralFireShelf => Some("aqua_coral_fire_shelf_stage0"),
+            Self::CoralHornShelf => Some("aqua_coral_horn_shelf_stage0"),
+            Self::CoralStaghornShelf => Some("aqua_coral_staghorn_shelf_stage0"),
+            Self::CoralSunShelf => Some("aqua_coral_sun_shelf_stage0"),
+            Self::CoralThornShelf => Some("aqua_coral_thorn_shelf_stage0"),
+            Self::CoralTubeShelf => Some("aqua_coral_tube_shelf_stage0"),
+            Self::MushroomShelf => Some("mushroom_shelf_stage0"),
+            Self::AquaFanWormBlue => Some("aqua_fan_worm_blue"),
+            Self::AquaFanWormMagenta => Some("aqua_fan_worm_magenta"),
+            Self::AquaFanWormOrange => Some("aqua_fan_worm_orange"),
+            Self::PalmSkirtTip => Some("tree_palm_skirt_tip"),
+            Self::PalmSkirtBody => Some("tree_palm_skirt_body"),
+            Self::VegeSedgeGrassBody => Some("vege_sedge_grass_body"),
             _ => None,
         }
     }
@@ -188,6 +213,29 @@ impl Voxel {
             Self::RiceBale => Some("util_rice_bale_top"),
             Self::StrawBale => Some("util_straw_bale_top"),
             Self::Tnt => Some("util_tnt_top"),
+            Self::DriftwoodLog => Some("tree_driftwood_log"),
+            Self::DecoThatch => Some("deco_thatch_top"),
+            Self::NestSpider => Some("nest_spider_nest_top"),
+            Self::CoralIvoryShelf => Some("aqua_coral_ivory_shelf_stage1"),
+            Self::CoralBrainShelf => Some("aqua_coral_brain_shelf_stage1"),
+            Self::CoralBubbleShelf => Some("aqua_coral_bubble_shelf_stage1"),
+            Self::CoralFireShelf => Some("aqua_coral_fire_shelf_stage1"),
+            Self::CoralHornShelf => Some("aqua_coral_horn_shelf_stage1"),
+            Self::CoralStaghornShelf => Some("aqua_coral_staghorn_shelf_stage1"),
+            Self::CoralSunShelf => Some("aqua_coral_sun_shelf_stage1"),
+            Self::CoralThornShelf => Some("aqua_coral_thorn_shelf_stage1"),
+            Self::CoralTubeShelf => Some("aqua_coral_tube_shelf_stage1"),
+            Self::MushroomShelf => Some("mushroom_shelf_stage1"),
+            Self::AquaFanWormBlue => Some("aqua_fan_worm_blue_plumes"),
+            Self::AquaFanWormMagenta => Some("aqua_fan_worm_magenta_plumes"),
+            Self::AquaFanWormOrange => Some("aqua_fan_worm_orange_plumes"),
+            Self::PalmSkirtTip => Some("tree_palm_skirt_flat"),
+            Self::PalmSkirtBody => Some("tree_palm_skirt_flat"),
+            Self::VegeSedgeGrassBody => Some("vege_sedge_grass_body_overlay"),
+            Self::VegeJungleBrake => Some("vege_jungle_brake_frond"),
+            Self::VegeClover => Some("vege_clover_flower"),
+            Self::VegeCottongrass => Some("vege_cottongrass_overlay"),
+            Self::AquaGiantClam => Some("aqua_giant_clam_mantle"),
             _ => None,
         }
     }
@@ -264,6 +312,12 @@ impl Voxel {
             Self::RiceBale => Some("util_rice_bale_bot"),
             Self::StrawBale => Some("util_straw_bale_bot"),
             Self::Tnt => Some("util_tnt_bot"),
+            Self::DriftwoodLog => Some("tree_driftwood_log"),
+            Self::DecoThatch => Some("deco_thatch_top"),
+            Self::NestSpider => Some("nest_spider_nest_bot"),
+            Self::NestAntSpire => Some("nest_ant_spire_body"),
+            Self::NestTermiteSpire => Some("nest_termite_spire_body"),
+            Self::VegeClover => Some("vege_clover_stem"),
             _ => None,
         }
     }
@@ -574,6 +628,39 @@ impl Voxel {
             Self::ElementBlueFire => BlockShape::CrossBillboard,
             Self::ElementGreenFire => BlockShape::CrossBillboard,
             Self::ElementPurpleFire => BlockShape::CrossBillboard,
+            Self::CoralIvory => BlockShape::CrossBillboard,
+            Self::CoralIvoryFan => BlockShape::CoralFan,
+            Self::CoralIvoryShelf
+            | Self::CoralBrainShelf
+            | Self::CoralBubbleShelf
+            | Self::CoralFireShelf
+            | Self::CoralHornShelf
+            | Self::CoralStaghornShelf
+            | Self::CoralSunShelf
+            | Self::CoralThornShelf
+            | Self::CoralTubeShelf
+            | Self::MushroomShelf => BlockShape::Shelf,
+            Self::AquaBarnacles => BlockShape::Barnacles,
+            Self::AquaSeaUrchin => BlockShape::SeaUrchin,
+            Self::AquaSeaPickle => BlockShape::SeaPickle,
+            Self::AquaFanWormBlue | Self::AquaFanWormMagenta | Self::AquaFanWormOrange => {
+                BlockShape::FanWorm
+            }
+            Self::NestAntSpire | Self::NestTermiteSpire => BlockShape::Spire,
+            Self::DriftwoodBranch => BlockShape::CrossBillboard,
+            Self::PalmSkirtTip | Self::PalmSkirtBody => BlockShape::PalmSkirt,
+            Self::WillowStrandsTip
+            | Self::WillowStrandsBody
+            | Self::VegeSedgeGrassBody
+            | Self::VegeSedgeGrassTip
+            | Self::VegeBeachGrass
+            | Self::VegeCottongrass => BlockShape::CrossBillboard,
+            Self::PoopPile => BlockShape::Poop,
+            Self::AquaDwarfLilyPad => BlockShape::FlatPad,
+            Self::VegeJungleBrake => BlockShape::JungleBrake,
+            Self::VegeElephantEarBottom | Self::VegeElephantEarTop => BlockShape::ElephantEar,
+            Self::VegeClover => BlockShape::Clover,
+            Self::AquaGiantClam => BlockShape::GiantClam,
             _ => BlockShape::Full,
         }
     }
@@ -586,6 +673,23 @@ impl Voxel {
             || self.is_flat_pad_const()
             || self.is_wall_decal_const()
             || self.is_carpet()
+            || self.is_shelf_const()
+            || self.is_fan_worm_const()
+            || self.is_spire_const()
+            || self.is_palm_skirt_const()
+            || self.is_willow_strands_const()
+            || matches!(
+                self,
+                Self::AquaBarnacles
+                    | Self::AquaSeaUrchin
+                    | Self::AquaSeaPickle
+                    | Self::PoopPile
+                    | Self::VegeJungleBrake
+                    | Self::VegeElephantEarBottom
+                    | Self::VegeElephantEarTop
+                    | Self::VegeClover
+                    | Self::AquaGiantClam
+            )
             || self == Self::WildCactus
             || matches!(
                 self,
@@ -656,6 +760,15 @@ impl Voxel {
                 | Self::VegeVines
                 | Self::VegeHangingVinesTip
                 | Self::VegeHangingVinesBody
+                | Self::WillowStrandsTip
+                | Self::WillowStrandsBody
+                | Self::VegeSedgeGrassBody
+                | Self::VegeSedgeGrassTip
+                | Self::VegeJungleBrake
+                | Self::VegeElephantEarBottom
+                | Self::VegeElephantEarTop
+                | Self::VegeClover
+                | Self::VegeCottongrass
         )
     }
 
@@ -664,6 +777,7 @@ impl Voxel {
             || matches!(
                 self,
                 Self::VegeLeafLitter
+                    | Self::AquaDwarfLilyPad
                     | Self::OakLeaves
                     | Self::BirchLeaves
                     | Self::AcaciaLeaves
@@ -709,6 +823,9 @@ impl Voxel {
                 | Self::CharredWood
                 | Self::RootswoodLog
                 | Self::RootswoodWood
+                | Self::DriftwoodLog
+                | Self::DriftwoodWood
+                | Self::DecoThatch
                 | Self::BoneBlock
                 | Self::FleshBlock
                 | Self::GeothermalVent
@@ -724,7 +841,11 @@ impl Voxel {
         const TREES_START: u16 = Voxel::AcaciaLog as u16;
         const TREES_END: u16 = Voxel::CharredPlanks as u16;
         let id = self as u16;
-        matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const()
+        (matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const())
+            || matches!(
+                self,
+                Self::DriftwoodLog | Self::DriftwoodWood | Self::DriftwoodBranch
+            )
     }
 
     #[inline]
@@ -764,6 +885,7 @@ impl Voxel {
                 | Self::LoamTilled
                 | Self::Mud
                 | Self::PackedMud
+                | Self::SoilDriedMud
                 | Self::Mulch
                 | Self::Mycelium
                 | Self::PeatCoarse
@@ -860,6 +982,7 @@ impl Voxel {
         if (id >= Self::CalicheCoarse as u16 && id <= Self::Terracotta as u16)
             || (id >= Self::Andesite as u16 && id <= Self::Obsidian as u16)
             || (id >= Self::OreCoal as u16 && id <= Self::OreZinc as u16)
+            || self == Self::SoilDriedMud
         {
             return NaturalRotationMode::Isotropic;
         }
@@ -891,6 +1014,7 @@ impl Voxel {
             Self::YewLeaves => [0.22, 0.48, 0.28, 1.0],
             Self::Grass | Self::DropGrassClump => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
+            Self::AquaDwarfLilyPad => [0.49, 0.62, 0.32, 1.0],
             s if s.is_tinted_flora() => [0.55, 0.94, 0.42, 1.0],
             _ => [1.0, 1.0, 1.0, 1.0],
         }
@@ -988,6 +1112,7 @@ impl Voxel {
                 Color::srgb(1.0, 0.45, 0.15)
             }
             Self::GeothermalVent => Color::srgb(1.0, 0.55, 0.20),
+            Self::AquaSeaPickle => Color::srgb(0.45, 0.95, 0.78),
             _ => Color::WHITE,
         }
     }

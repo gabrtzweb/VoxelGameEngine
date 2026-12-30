@@ -84,7 +84,7 @@ fn update_current_target(
         return;
     }
 
-    // Minecraft-style fluid raycast: always pass through all fluids (water, milk, lava, etc.)
+    // Fluid raycast: always pass through all fluids (water, milk, lava, etc.)
     // unless the player is specifically holding a Lily Pad above water to place on the surface.
     let hits_fluid = hotbar
         .as_ref()
@@ -99,6 +99,8 @@ fn update_current_target(
                     | Voxel::WaterLiliesWhite
                     | Voxel::WaterLiliesYellow
                     | Voxel::AquaConferva
+                    | Voxel::AquaDwarfLilyPad
+                    | Voxel::VegeLeafLitter
             ) || v.is_empty_bucket()
         });
     let camera_in_fluid = world.get_voxel(camera_voxel).is_some_and(Voxel::is_fluid);

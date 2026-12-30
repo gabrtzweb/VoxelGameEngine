@@ -1001,7 +1001,7 @@ fn uv_rect(r: [f32; 4]) -> [[f32; 2]; 4] {
     [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]
 }
 
-/// Emits a 3D multi-variant mushroom cluster matching the Excalibur mushroom models.
+/// Emits a 3D multi-variant mushroom cluster with multi-cap silhouettes.
 pub fn mesh_mushroom(
     buffers: &mut MeshBuffers,
     world_voxel: IVec3,

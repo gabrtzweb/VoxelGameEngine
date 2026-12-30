@@ -424,7 +424,7 @@ pub(super) fn spawn_three_columns(
                                 TextColor(palette::TEXT_MUTED),
                             ));
 
-                            // Compact 3-button horizontal row for Human / Elf / Dwarf (BG3-style!)
+                            // Compact 3-button horizontal row for Human / Elf / Dwarf
                             left_panel
                                 .spawn(Node {
                                     width: percent(100.0),
