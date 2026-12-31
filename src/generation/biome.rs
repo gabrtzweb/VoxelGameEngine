@@ -609,6 +609,12 @@ impl BiomeType {
             Voxel::MahoganyLeaves => [0.16, 0.90, 0.24, 1.0],
             Voxel::AcaciaLeaves => [0.64, 0.76, 0.28, 1.0],
             Voxel::YewLeaves => [0.16, 0.38, 0.22, 1.0],
+            Voxel::AquaAlgae => match self {
+                Self::Glacier | Self::AlpinePeaks | Self::Tundra => [0.77, 0.69, 0.38, 1.0],
+                Self::ColdOcean | Self::Taiga => [0.66, 0.71, 0.35, 1.0],
+                Self::CoralReefs | Self::WarmOcean | Self::Rainforest => [0.40, 0.68, 0.27, 1.0],
+                _ => [0.49, 0.70, 0.31, 1.0],
+            },
             _ => match self {
                 Self::AutumnForest => [0.80, 0.54, 0.18, 1.0],
                 Self::MistyWoods => [0.18, 0.40, 0.24, 1.0],
@@ -855,6 +861,12 @@ pub fn sample_blended_biome_color(voxel: Voxel, world_x: f32, world_z: f32) -> [
         let r = (0.58 + foliage[0] * 0.24).clamp(0.45, 0.86);
         let g = (0.40 + foliage[1] * 0.20).clamp(0.32, 0.68);
         let b = (0.20 + foliage[2] * 0.14).clamp(0.16, 0.42);
+        [r, g, b, 1.0]
+    } else if voxel == Voxel::AquaAlgae {
+        // Subtle green-olive algae tint modulated by biome water/temperature tone
+        let r = (0.42 + foliage[0] * 0.28 + water[0] * 0.08).clamp(0.35, 0.78);
+        let g = (0.58 + foliage[1] * 0.22).clamp(0.55, 0.78);
+        let b = (0.24 + water[2] * 0.12).clamp(0.24, 0.44);
         [r, g, b, 1.0]
     } else if voxel.is_grass_soil() || voxel.is_tinted_flora() {
         grass

@@ -477,7 +477,8 @@ fn fragment(
     // dirt and stone underneath untouched. Tree leaves (color.a ~ 2.0 or 3.0) keep full biome tint on all 6 faces.
     let is_full_grass_side = (vertex_output.color.a > 1.2) && (vertex_output.color.a < 1.5);
     var final_tint = tint_color.rgb;
-    if (!is_mask_face && !is_horizontal && !is_item_entity && is_foliage_tinted && !is_leaves_block && !is_full_grass_side) {
+    let is_wall_decal = (vertex_output.color.a > 2.2) && (vertex_output.color.a < 2.6);
+    if (!is_mask_face && !is_horizontal && !is_item_entity && !is_cross_mesh && !is_wall_decal && is_foliage_tinted && !is_leaves_block && !is_full_grass_side) {
         let is_grass_fringe = (uv.y < 0.55) && (tex_color.g > tex_color.r * 1.02) && (tex_color.g > tex_color.b * 1.15);
         if (is_grass_fringe) {
             let fringe_lum = dot(tex_color.rgb, vec3<f32>(0.299, 0.587, 0.114));
@@ -564,7 +565,6 @@ fn fragment(
         );
     }
 
-    let is_wall_decal = (vertex_output.color.a > 2.2) && (vertex_output.color.a < 2.6);
     if (is_wall_decal && !is_horizontal) {
         let decal_n = normalize(mix(norm, vec3<f32>(0.0, 1.0, 0.0), 0.65));
         pbr_input.world_normal = decal_n;
@@ -576,19 +576,8 @@ fn fragment(
         // Nudge shadow sampling along sun direction so cross-mesh foliage never self-shadows
         // and hanging ceiling plants do not sample upward into their solid ceiling support block.
         pbr_input.world_position += vec4<f32>(normalize(sun_dir_and_factor.xyz) * 0.45, 0.0);
-
-        if ((vertex_output.color.a > 5.5 && vertex_output.color.a < 6.5)
-            || (vertex_output.color.a > 8.85 && vertex_output.color.a < 12.5)) {
-            // Rigid fixtures / speleothems / crystals: use a horizontal viewer-facing normal
-            // so both crossed planes share uniform shading AND match the vertical side faces
-            // of the supporting cave ceiling/floor blocks (Calcite, Karst, etc.).
-            let horiz_v = normalize(vec3<f32>(pbr_input.V.x, 0.12, pbr_input.V.z));
-            pbr_input.world_normal = horiz_v;
-            pbr_input.N = horiz_v;
-        } else {
-            pbr_input.world_normal = vec3<f32>(0.0, 1.0, 0.0);
-            pbr_input.N = vec3<f32>(0.0, 1.0, 0.0);
-        }
+        pbr_input.world_normal = vec3<f32>(0.0, 1.0, 0.0);
+        pbr_input.N = vec3<f32>(0.0, 1.0, 0.0);
     }
 
     // Rain Puddles & Wet Ground Reflections (active during and after rain, dry land only):

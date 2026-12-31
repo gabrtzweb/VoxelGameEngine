@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 989] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 996] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2716,4 +2716,15 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 989] = [
         "Yellow Fabric Carpet",
         "deco_fabric_yellow",
     ),
+    ("aqua_algae", "Algae", "aqua_algae"),
+    ("vege_moss_clump", "Moss Clump", "vege_moss_clump"),
+    ("vege_lichen", "Lichen", "vege_lichen"),
+    ("vege_ivy", "Ivy", "vege_ivy"),
+    ("aqua_pondweed", "Pondweed", "aqua_pondweed"),
+    (
+        "aqua_pondweed_plant",
+        "Pondweed Plant",
+        "aqua_pondweed_plant",
+    ),
+    ("aqua_pondweed_mat", "Pondweed Mat", "aqua_pondweed_mat"),
 ];

@@ -824,8 +824,16 @@ pub(super) fn edit_voxels(
         }
         (bm.edited, Vec::new(), true)
     } else if place_action {
-        let Some(place_voxel_type) = active_place_voxel else {
+        let Some(raw_place_voxel_type) = active_place_voxel else {
             return;
+        };
+        let place_voxel_type = match raw_place_voxel_type {
+            Voxel::DropAquaAlgaeKelp => Voxel::AlgaeKelp,
+            Voxel::DropAquaAlgaeBullwhip => Voxel::AlgaeBullwhip,
+            Voxel::DropAquaAlgaeDelesseria => Voxel::AlgaeDelesseria,
+            Voxel::DropAquaAlgaeSargassum => Voxel::AlgaeSargassum,
+            Voxel::DropMossClump => Voxel::VegeMossClump,
+            other => other,
         };
 
         let Some(place_position) = target.place_voxel else {
@@ -859,6 +867,11 @@ pub(super) fn edit_voxels(
         let is_upgrading_shelf = place_voxel_type.is_shelf_const()
             && existing_voxel == Some(place_voxel_type)
             && (hit_orientation & 0x04) == 0;
+        let is_tufting_sheet = matches!(place_voxel_type, Voxel::AquaAlgae | Voxel::VegeMossClump)
+            && existing_voxel == Some(place_voxel_type)
+            && hit_shape == BlockShape::ConnectedSheet
+            && (hit_orientation & 0x20) != 0
+            && (hit_orientation & 0x40) == 0;
 
         if !is_stacking_dwarf_lily
             && !is_stacking_conferva
@@ -893,6 +906,7 @@ pub(super) fn edit_voxels(
             && !is_stacking_barnacles
             && !is_stacking_sea_urchin
             && !is_upgrading_shelf
+            && !is_tufting_sheet
             && !place_voxel_type.is_hanging_flora()
             && place_voxel_type != Voxel::VegeRootlet
             && !place_voxel_type.is_inventory_only_item()
@@ -978,6 +992,123 @@ pub(super) fn edit_voxels(
             world.set_shape(target.hit_voxel, BlockShape::Shelf, new_orient);
             modifications.record_shape(target.hit_voxel, BlockShape::Shelf, new_orient);
             vec![target.hit_voxel]
+        } else if is_tufting_sheet {
+            let new_orient = hit_orientation | 0x40;
+            world.set_shape(target.hit_voxel, BlockShape::ConnectedSheet, new_orient);
+            modifications.record_shape(target.hit_voxel, BlockShape::ConnectedSheet, new_orient);
+            vec![target.hit_voxel]
+        } else if place_voxel_type.is_connected_sheet_const()
+            && place_voxel_type != Voxel::AquaPondweedMat
+        {
+            let face_bit: u8 = if target.face_normal == IVec3::Z {
+                0x01 // attached to North (-Z) face
+            } else if target.face_normal == IVec3::NEG_X {
+                0x02 // attached to East (+X) face
+            } else if target.face_normal == IVec3::NEG_Z {
+                0x04 // attached to South (+Z) face
+            } else if target.face_normal == IVec3::X {
+                0x08 // attached to West (-X) face
+            } else if target.face_normal == IVec3::NEG_Y {
+                0x10 // attached to Up (+Y / ceiling) face
+            } else {
+                0x20 // attached to Down (-Y / floor) face
+            };
+            // Ivy cannot attach to ceilings
+            if place_voxel_type == Voxel::VegeIvy && face_bit == 0x10 {
+                return;
+            }
+            let support_pos = place_position - target.face_normal;
+            if !world
+                .get_voxel(support_pos)
+                .is_some_and(Voxel::is_solid_opaque)
+            {
+                return;
+            }
+            let ivy_auto_flower = place_voxel_type == Voxel::VegeIvy
+                && ((place_position.x.wrapping_mul(73_856_093)
+                    ^ place_position.y.wrapping_mul(19_349_663)
+                    ^ place_position.z.wrapping_mul(83_492_791))
+                .unsigned_abs()
+                    % 3
+                    == 0);
+            let cur_at_place = world.get_voxel(place_position);
+            if cur_at_place == Some(place_voxel_type) {
+                let (cs, co) = world.get_shape(place_position);
+                if cs == BlockShape::ConnectedSheet && (co & face_bit) != 0 {
+                    if matches!(place_voxel_type, Voxel::AquaAlgae | Voxel::VegeMossClump)
+                        && face_bit == 0x20
+                        && (co & 0x40) == 0
+                    {
+                        let next_o = co | 0x40;
+                        world.set_shape(place_position, BlockShape::ConnectedSheet, next_o);
+                        modifications.record_shape(
+                            place_position,
+                            BlockShape::ConnectedSheet,
+                            next_o,
+                        );
+                        vec![place_position]
+                    } else {
+                        return;
+                    }
+                } else {
+                    let next_o = (co & 0x7F) | face_bit | if ivy_auto_flower { 0x40 } else { 0 };
+                    world.set_shape(place_position, BlockShape::ConnectedSheet, next_o);
+                    modifications.record_shape(place_position, BlockShape::ConnectedSheet, next_o);
+                    vec![place_position]
+                }
+            } else {
+                let can_replace = if place_voxel_type == Voxel::AquaAlgae {
+                    cur_at_place.is_none_or(|v| v.is_empty() || v.is_water())
+                } else {
+                    cur_at_place.is_none_or(Voxel::is_empty)
+                };
+                if !can_replace {
+                    return;
+                }
+                let placed = place_block(
+                    &mut world,
+                    &mut modifications,
+                    place_position,
+                    place_voxel_type,
+                );
+                if !placed.is_empty() {
+                    let init_o = face_bit | if ivy_auto_flower { 0x40 } else { 0 };
+                    world.set_shape(place_position, BlockShape::ConnectedSheet, init_o);
+                    modifications.record_shape(place_position, BlockShape::ConnectedSheet, init_o);
+                }
+                placed
+            }
+        } else if place_voxel_type == Voxel::AquaPondweed
+            && target.face_normal == IVec3::Y
+            && existing_voxel.is_some_and(Voxel::is_water)
+            && !keyboard.pressed(KeyCode::ControlLeft)
+            && !keyboard.pressed(KeyCode::ControlRight)
+            && !keyboard.pressed(KeyCode::ShiftLeft)
+            && !keyboard.pressed(KeyCode::ShiftRight)
+            && !camera_query.single().ok().is_some_and(|tf| {
+                let cp = IVec3::new(
+                    tf.translation.x.floor() as i32,
+                    tf.translation.y.floor() as i32,
+                    tf.translation.z.floor() as i32,
+                );
+                world.get_voxel(cp).is_some_and(Voxel::is_water)
+            })
+        {
+            // Place floating Pondweed Mat on water surface
+            if !world.get_voxel(place_position).is_none_or(Voxel::is_empty) {
+                return;
+            }
+            let placed = place_block(
+                &mut world,
+                &mut modifications,
+                place_position,
+                Voxel::AquaPondweedMat,
+            );
+            if !placed.is_empty() {
+                world.set_shape(place_position, BlockShape::ConnectedSheet, 0x20);
+                modifications.record_shape(place_position, BlockShape::ConnectedSheet, 0x20);
+            }
+            placed
         } else if place_voxel_type == Voxel::VegeLeafLitter
             || place_voxel_type == Voxel::AquaSeaShells
             || place_voxel_type == Voxel::AquaDwarfLilyPad
@@ -1385,12 +1516,16 @@ pub(super) fn edit_voxels(
             Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant => {
                 Some((Voxel::AlgaeSargassum, Voxel::AlgaeSargassumPlant))
             }
+            Voxel::AquaPondweed | Voxel::AquaPondweedPlant => {
+                Some((Voxel::AquaPondweed, Voxel::AquaPondweedPlant))
+            }
             _ => None,
         } {
+            let in_water = world.get_voxel(place_position).is_some_and(Voxel::is_water);
             let below_v = world.get_voxel(place_position - IVec3::Y);
             let has_support =
                 below_v.is_some_and(|v| v.is_solid_opaque() || v == tip_voxel || v == plant_voxel);
-            if !has_support {
+            if !in_water || !has_support {
                 return;
             }
             let mut placed = place_block(&mut world, &mut modifications, place_position, tip_voxel);
@@ -1404,6 +1539,18 @@ pub(super) fn edit_voxels(
                     world.set_voxel(below_pos, plant_voxel);
                     modifications.record(below_pos, plant_voxel);
                     placed.push(below_pos);
+                }
+                if tip_voxel == Voxel::AquaPondweed
+                    && world.get_voxel(place_position + IVec3::Y) == Some(Voxel::Air)
+                {
+                    let mat_pos = place_position + IVec3::Y;
+                    world.set_voxel(place_position, Voxel::AquaPondweedPlant);
+                    modifications.record(place_position, Voxel::AquaPondweedPlant);
+                    world.set_voxel(mat_pos, Voxel::AquaPondweedMat);
+                    modifications.record(mat_pos, Voxel::AquaPondweedMat);
+                    world.set_shape(mat_pos, BlockShape::ConnectedSheet, 0x20);
+                    modifications.record_shape(mat_pos, BlockShape::ConnectedSheet, 0x20);
+                    placed.push(mat_pos);
                 }
             }
             placed

@@ -119,6 +119,51 @@ pub struct BanyanRootLayers {
     pub tip_merge: FaceTextureInfo,
 }
 
+/// Texture infos for the 10 quadrant connection states of a 2x2 connected sheet:
+/// 0=full, 1=inner, 2=_w, 3=_e, 4=_u, 5=_d, 6=_wu, 7=_eu, 8=_wd, 9=_ed.
+#[derive(Clone, Copy, Debug)]
+pub struct ConnectedSheetQuads {
+    pub parts: [FaceTextureInfo; 10],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ConnectedSheetLayers {
+    pub algae: Option<ConnectedSheetQuads>,
+    pub algae_tuft: Option<FaceTextureInfo>,
+    pub moss_clump: Option<ConnectedSheetQuads>,
+    pub moss_clump_tuft: Option<FaceTextureInfo>,
+    pub lichen: Option<ConnectedSheetQuads>,
+    pub lichen_sprouted: Option<FaceTextureInfo>,
+    pub pondweed_mat: Option<ConnectedSheetQuads>,
+    pub pondweed_mat_fronds: Option<FaceTextureInfo>,
+    pub pondweed_mat_underside: Option<FaceTextureInfo>,
+    pub pondweed_mat_bottom: Option<FaceTextureInfo>,
+    pub pondweed_plant: Option<FaceTextureInfo>,
+    pub ivy_base: Option<FaceTextureInfo>,
+    pub ivy_front: Option<FaceTextureInfo>,
+    pub ivy_top: Option<FaceTextureInfo>,
+    pub ivy_top_front: Option<FaceTextureInfo>,
+    pub ivy_flowers: Option<FaceTextureInfo>,
+    pub ivy_flowers_top: Option<FaceTextureInfo>,
+    pub ivy_bush: Option<FaceTextureInfo>,
+}
+
+impl ConnectedSheetLayers {
+    #[inline]
+    pub fn pick_variant(info: FaceTextureInfo, world_pos: IVec3, face_idx: u8) -> (u16, f32) {
+        let vc = info.variant_count.max(1) as u32;
+        let fc = info.frame_count.max(1);
+        let h = (world_pos.x as u32)
+            .wrapping_mul(73_856_093)
+            .wrapping_add((world_pos.y as u32).wrapping_mul(19_349_663))
+            .wrapping_add((world_pos.z as u32).wrapping_mul(83_492_791))
+            .wrapping_add((face_idx as u32).wrapping_mul(0x9E37_79B9));
+        let h = h ^ (h >> 15);
+        let vi = (h % vc) as u16;
+        (info.start_layer + vi * fc, fc as f32)
+    }
+}
+
 #[derive(Resource, Clone, Debug)]
 
 pub struct VoxelTextureRegistry {
@@ -145,6 +190,7 @@ pub struct VoxelTextureRegistry {
     pub vine_flaps: Option<FaceTextureInfo>,
     pub elephant_ear: Option<ElephantEarLayers>,
     pub banyan_root: Option<BanyanRootLayers>,
+    pub connected_sheets: Option<ConnectedSheetLayers>,
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -184,6 +230,7 @@ impl Default for VoxelTextureRegistry {
             vine_flaps: None,
             elephant_ear: None,
             banyan_root: None,
+            connected_sheets: None,
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -1043,6 +1090,111 @@ pub fn build_voxel_texture_array_with_resolution(
             frustum: load_br("tree_banyan_root_frustum"),
             tip: load_br("tree_banyan_root_tip"),
             tip_merge: load_br("tree_banyan_root_tip_merge"),
+        });
+    }
+
+    {
+        let mut load_cs = |name: &str, fb: [u8; 4]| -> FaceTextureInfo {
+            get_or_load_face(
+                name,
+                None,
+                None,
+                name,
+                fb,
+                &mut raw_layers,
+                &mut current_layer,
+            )
+        };
+        let mut load_quads = |base: &str, fb: [u8; 4]| -> ConnectedSheetQuads {
+            const SUFFIXES: [&str; 10] = [
+                "", "_inner", "_w", "_e", "_u", "_d", "_wu", "_eu", "_wd", "_ed",
+            ];
+            let mut parts = [FaceTextureInfo {
+                start_layer: 0,
+                variant_count: 1,
+                frame_count: 1,
+            }; 10];
+            for (i, suf) in SUFFIXES.iter().enumerate() {
+                let name = format!("{base}{suf}");
+                parts[i] = load_cs(&name, fb);
+            }
+            ConnectedSheetQuads { parts }
+        };
+        let algae = Path::new("assets/textures/blocks/aqua_algae.png")
+            .exists()
+            .then(|| load_quads("aqua_algae", [140, 140, 140, 255]));
+        let moss_clump = Path::new("assets/textures/blocks/vege_moss_clump.png")
+            .exists()
+            .then(|| load_quads("vege_moss_clump", [77, 92, 47, 255]));
+        let lichen = Path::new("assets/textures/blocks/vege_lichen.png")
+            .exists()
+            .then(|| load_quads("vege_lichen", [168, 180, 164, 255]));
+        let pondweed_mat = Path::new("assets/textures/blocks/aqua_pondweed_mat.png")
+            .exists()
+            .then(|| load_quads("aqua_pondweed_mat", [88, 121, 52, 255]));
+        drop(load_quads);
+        let algae_tuft = Path::new("assets/textures/blocks/aqua_algae_tuft.png")
+            .exists()
+            .then(|| load_cs("aqua_algae_tuft", [140, 140, 140, 255]));
+        let moss_clump_tuft = Path::new("assets/textures/blocks/vege_moss_clump_tuft.png")
+            .exists()
+            .then(|| load_cs("vege_moss_clump_tuft", [77, 92, 47, 255]));
+        let lichen_sprouted = Path::new("assets/textures/blocks/vege_lichen_sprouted.png")
+            .exists()
+            .then(|| load_cs("vege_lichen_sprouted", [168, 180, 164, 255]));
+        let pondweed_mat_fronds = Path::new("assets/textures/blocks/aqua_pondweed_mat_fronds.png")
+            .exists()
+            .then(|| load_cs("aqua_pondweed_mat_fronds", [103, 125, 55, 255]));
+        let pondweed_mat_underside =
+            Path::new("assets/textures/blocks/aqua_pondweed_mat_underside.png")
+                .exists()
+                .then(|| load_cs("aqua_pondweed_mat_underside", [81, 98, 45, 255]));
+        let pondweed_mat_bottom = Path::new("assets/textures/blocks/aqua_pondweed_mat_bottom.png")
+            .exists()
+            .then(|| load_cs("aqua_pondweed_mat_bottom", [131, 140, 78, 255]));
+        let pondweed_plant = Path::new("assets/textures/blocks/aqua_pondweed_plant.png")
+            .exists()
+            .then(|| load_cs("aqua_pondweed_plant", [88, 121, 52, 255]));
+        let ivy_base = Path::new("assets/textures/blocks/vege_ivy.png")
+            .exists()
+            .then(|| load_cs("vege_ivy", [52, 84, 57, 255]));
+        let ivy_front = Path::new("assets/textures/blocks/vege_ivy_front.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_front", [84, 117, 60, 255]));
+        let ivy_top = Path::new("assets/textures/blocks/vege_ivy_top.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_top", [55, 86, 57, 255]));
+        let ivy_top_front = Path::new("assets/textures/blocks/vege_ivy_top_front.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_top_front", [84, 117, 60, 255]));
+        let ivy_flowers = Path::new("assets/textures/blocks/vege_ivy_flowers.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_flowers", [171, 178, 87, 255]));
+        let ivy_flowers_top = Path::new("assets/textures/blocks/vege_ivy_flowers_top.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_flowers_top", [171, 178, 87, 255]));
+        let ivy_bush = Path::new("assets/textures/blocks/vege_ivy_bush.png")
+            .exists()
+            .then(|| load_cs("vege_ivy_bush", [69, 101, 59, 255]));
+        registry.connected_sheets = Some(ConnectedSheetLayers {
+            algae,
+            algae_tuft,
+            moss_clump,
+            moss_clump_tuft,
+            lichen,
+            lichen_sprouted,
+            pondweed_mat,
+            pondweed_mat_fronds,
+            pondweed_mat_underside,
+            pondweed_mat_bottom,
+            pondweed_plant,
+            ivy_base,
+            ivy_front,
+            ivy_top,
+            ivy_top_front,
+            ivy_flowers,
+            ivy_flowers_top,
+            ivy_bush,
         });
     }
 

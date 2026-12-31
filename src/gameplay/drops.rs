@@ -167,18 +167,21 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::JellyBlock => vec![(Voxel::DropJelly, (next_rand() % 3) + 2)],
         Voxel::HoneyBlock => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 2)],
 
-        // Marine AlgaeKelp -> Algae drops
-        Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant => vec![(Voxel::DropAquaAlgaeKelp, 1)],
-        Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant => vec![(Voxel::DropAquaAlgaeBullwhip, 1)],
+        // Marine Algae & Pondweed -> placeable items
+        Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant => vec![(Voxel::AlgaeKelp, 1)],
+        Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant => vec![(Voxel::AlgaeBullwhip, 1)],
         Voxel::AlgaeDelesseria | Voxel::AlgaeDelesseriaPlant => {
-            vec![(Voxel::DropAquaAlgaeDelesseria, 1)]
+            vec![(Voxel::AlgaeDelesseria, 1)]
         }
         Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant => {
-            vec![(Voxel::DropAquaAlgaeSargassum, 1)]
+            vec![(Voxel::AlgaeSargassum, 1)]
+        }
+        Voxel::AquaPondweed | Voxel::AquaPondweedPlant | Voxel::AquaPondweedMat => {
+            vec![(Voxel::AquaPondweed, 1)]
         }
 
         // Moss Blocks -> Moss Clumps (MossCarpet still drops itself)
-        Voxel::Moss => vec![(Voxel::DropMossClump, (next_rand() % 3) + 2)],
+        Voxel::Moss => vec![(Voxel::VegeMossClump, (next_rand() % 3) + 2)],
         Voxel::ArcticMoss => vec![(Voxel::DropArcticMossClump, (next_rand() % 3) + 2)],
 
         // Sand Blocks -> Sand Piles

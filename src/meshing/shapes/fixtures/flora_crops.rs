@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use super::super::push_quad_face_uvs;
 use super::geology::push_pebble_element;
 use crate::meshing::greedy::MeshBuffers;
+use crate::world::{BlockShape, Voxel, VoxelAccess};
 
 pub fn mesh_cactus(
     buffers: &mut MeshBuffers,
@@ -979,7 +980,6 @@ pub fn mesh_coral_fan(
 }
 
 use crate::meshing::{greedy::FaceDirection, textures::VoxelTextureRegistry};
-use crate::world::Voxel;
 
 #[inline]
 fn rot_vec3(v: [f32; 3], axis: u8, angle_rad: f32) -> [f32; 3] {
@@ -3780,7 +3780,7 @@ pub fn mesh_sea_urchin(
                 world([r[0] + ox, r[1], r[2] + oz])
             });
             let uv_f = uv_rect(uv, 16.0);
-            let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+            let uv_b = [uv_f[3], uv_f[2], uv_f[1], uv_f[0]];
             push_quad_face_uvs(buffers, pts, n_up, texture_layer, frame_count, tint, uv_f);
             push_quad_face_uvs(
                 buffers,
@@ -3907,7 +3907,7 @@ pub fn mesh_sea_pickle(
                 };
                 let pts = raw.map(|p| world(rot_around_axis_deg(p, [cx, h, cz], 1, 45.0)));
                 let uv_f = uv_rect(uv, 16.0);
-                let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+                let uv_b = [uv_f[3], uv_f[2], uv_f[1], uv_f[0]];
                 push_quad_face_uvs(
                     buffers,
                     pts,
@@ -4297,7 +4297,7 @@ pub fn mesh_palm_skirt(
             world(r)
         });
         let uv_f = uv_rect(uv, 16.0);
-        let uv_b = [uv_f[1], uv_f[0], uv_f[3], uv_f[2]];
+        let uv_b = [uv_f[3], uv_f[2], uv_f[1], uv_f[0]];
         let nf = if angle_x != 0.0 {
             rot_y_vec(rot_vec_around_axis_deg([0.0, 0.0, 1.0], 0, angle_x), facing)
         } else {
@@ -5845,4 +5845,744 @@ pub fn mesh_flower_epiphyte(
         frame_count,
         tint,
     );
+}
+
+#[inline]
+fn sheet_dir_to_bit(dir: IVec3) -> u8 {
+    if dir == IVec3::NEG_Z {
+        0x01
+    } else if dir == IVec3::X {
+        0x02
+    } else if dir == IVec3::Z {
+        0x04
+    } else if dir == IVec3::NEG_X {
+        0x08
+    } else if dir == IVec3::Y {
+        0x10
+    } else if dir == IVec3::NEG_Y {
+        0x20
+    } else {
+        0
+    }
+}
+
+#[inline]
+fn sheet_effective_mask(voxel: Voxel, shape: BlockShape, orientation: u8) -> u8 {
+    if shape == BlockShape::ConnectedSheet {
+        let m = orientation & 0x3F;
+        if m == 0 { 0x20 } else { m }
+    } else if voxel == Voxel::AquaPondweedMat {
+        0x20
+    } else {
+        0
+    }
+}
+
+#[inline]
+fn push_double_sided_uv_quad(
+    buffers: &mut MeshBuffers,
+    verts: [[f32; 3]; 4],
+    normal: [f32; 3],
+    uvs: [[f32; 2]; 4],
+    layer: u16,
+    frame_count: f32,
+    tint: [f32; 4],
+) {
+    push_quad_face_uvs(buffers, verts, normal, layer, frame_count, tint, uvs);
+    let rev_verts = [verts[3], verts[2], verts[1], verts[0]];
+    let rev_uvs = [uvs[3], uvs[2], uvs[1], uvs[0]];
+    let rev_n = [-normal[0], -normal[1], -normal[2]];
+    push_quad_face_uvs(buffers, rev_verts, rev_n, layer, frame_count, tint, rev_uvs);
+}
+
+/// Renders multi-face 2x2 connected sheets (`AquaAlgae`, `VegeMossClump`, `VegeLichen`,
+/// `AquaPondweedMat`) and 3D layered `VegeIvy`.
+///
+/// Orientation bits:
+/// - `0..6`: attached face mask (`0x01=N(-Z)`, `0x02=E(+X)`, `0x04=S(+Z)`, `0x08=W(-X)`, `0x10=Up(+Y)`, `0x20=Down(-Y)`).
+/// - `0x40`: special active state (Algae tuft, Lichen sprouted fruiting cups, Ivy flowering).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_connected_sheet(
+    world: &impl VoxelAccess,
+    world_pos: IVec3,
+    buffers: &mut MeshBuffers,
+    voxel: Voxel,
+    shape: BlockShape,
+    orientation: u8,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    sheets: &crate::meshing::textures::ConnectedSheetLayers,
+    tint: [f32; 4],
+) {
+    use crate::meshing::textures::ConnectedSheetLayers;
+
+    let mask = sheet_effective_mask(voxel, shape, orientation);
+    let active_state = (orientation & 0x40) != 0;
+    let base_tint = if voxel == Voxel::AquaAlgae {
+        [tint[0], tint[1], tint[2], 2.4]
+    } else {
+        [1.0, 1.0, 1.0, 2.4]
+    };
+
+    // (bit, face_idx, solid_dir, right_dir, up_dir, origin, normal)
+    const FACES: [(u8, u8, IVec3, IVec3, IVec3, [f32; 3], [f32; 3]); 6] = [
+        (
+            0x01,
+            0,
+            IVec3::NEG_Z,
+            IVec3::X,
+            IVec3::Y,
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            0x02,
+            1,
+            IVec3::X,
+            IVec3::Z,
+            IVec3::Y,
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+        ),
+        (
+            0x04,
+            2,
+            IVec3::Z,
+            IVec3::NEG_X,
+            IVec3::Y,
+            [1.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            0x08,
+            3,
+            IVec3::NEG_X,
+            IVec3::NEG_Z,
+            IVec3::Y,
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            0x10,
+            4,
+            IVec3::Y,
+            IVec3::X,
+            IVec3::Z,
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+        ),
+        (
+            0x20,
+            5,
+            IVec3::NEG_Y,
+            IVec3::X,
+            IVec3::NEG_Z,
+            [0.0, 0.0, 1.0],
+            [0.0, 1.0, 0.0],
+        ),
+    ];
+
+    let emit_face_quad = |buffers: &mut MeshBuffers,
+                          origin: [f32; 3],
+                          normal: [f32; 3],
+                          right: IVec3,
+                          up: IVec3,
+                          inset: f32,
+                          u0: f32,
+                          u1: f32,
+                          v_bot: f32,
+                          v_top: f32,
+                          uvs: [[f32; 2]; 4],
+                          layer: u16,
+                          fc: f32,
+                          color: [f32; 4]| {
+        let rf = [right.x as f32, right.y as f32, right.z as f32];
+        let uf = [up.x as f32, up.y as f32, up.z as f32];
+        let pt = |u: f32, v: f32| -> [f32; 3] {
+            [
+                fx + origin[0] + normal[0] * inset + rf[0] * u + uf[0] * v,
+                fy + origin[1] + normal[1] * inset + rf[1] * u + uf[1] * v,
+                fz + origin[2] + normal[2] * inset + rf[2] * u + uf[2] * v,
+            ]
+        };
+        push_double_sided_uv_quad(
+            buffers,
+            [pt(u0, v_bot), pt(u1, v_bot), pt(u1, v_top), pt(u0, v_top)],
+            normal,
+            uvs,
+            layer,
+            fc,
+            color,
+        );
+    };
+
+    // --- Case B: 3D Multi-Layer Ivy ---
+    if voxel == Voxel::VegeIvy {
+        let Some(base_info) = sheets.ivy_base else {
+            return;
+        };
+        for &(bit, face_idx, solid_dir, right, up, origin, normal) in &FACES {
+            if (mask & bit) == 0 || bit == 0x10 {
+                continue;
+            }
+            let face_pos = world_pos;
+            if bit == 0x20 {
+                // Ground ivy sheet + 3D bush blades
+                let (l_base, fc_base) = ConnectedSheetLayers::pick_variant(base_info, face_pos, 5);
+                emit_face_quad(
+                    buffers,
+                    origin,
+                    normal,
+                    right,
+                    up,
+                    0.8 / 16.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    1.0,
+                    [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+                    l_base,
+                    fc_base,
+                    base_tint,
+                );
+                if let Some(bush_info) = sheets.ivy_bush {
+                    let (l_bush, fc_bush) =
+                        ConnectedSheetLayers::pick_variant(bush_info, face_pos, 5);
+                    let uv_px = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+                    for angle in [45.0_f32, -45.0_f32] {
+                        emit_transformed_double_quad(
+                            buffers,
+                            fx,
+                            fy,
+                            fz,
+                            [
+                                [0.8, 8.0, 0.0],
+                                [15.2, 8.0, 0.0],
+                                [15.2, 8.0, 16.0],
+                                [0.8, 8.0, 16.0],
+                            ],
+                            uv_px,
+                            [8.0, 8.0, 8.0],
+                            2,
+                            angle,
+                            0,
+                            l_bush,
+                            fc_bush,
+                            base_tint,
+                        );
+                    }
+                    emit_transformed_double_quad(
+                        buffers,
+                        fx,
+                        fy,
+                        fz,
+                        [
+                            [8.0, 0.5, 0.0],
+                            [22.0, 0.5, 0.0],
+                            [22.0, 0.5, 16.0],
+                            [8.0, 0.5, 16.0],
+                        ],
+                        uv_px,
+                        [8.0, 0.5, 8.0],
+                        2,
+                        22.5,
+                        0,
+                        l_bush,
+                        fc_bush,
+                        base_tint,
+                    );
+                    emit_transformed_double_quad(
+                        buffers,
+                        fx,
+                        fy,
+                        fz,
+                        [
+                            [-6.0, 0.5, 0.0],
+                            [8.0, 0.5, 0.0],
+                            [8.0, 0.5, 16.0],
+                            [-6.0, 0.5, 16.0],
+                        ],
+                        uv_px,
+                        [8.0, 0.5, 8.0],
+                        2,
+                        -22.5,
+                        0,
+                        l_bush,
+                        fc_bush,
+                        base_tint,
+                    );
+                }
+                continue;
+            }
+
+            // Detect tip: true if no ivy directly above on this same wall face
+            let above_pos = world_pos + IVec3::Y;
+            let has_above_same = world.get_voxel(above_pos) == Some(Voxel::VegeIvy) && {
+                let (ns, no) = world.get_shape(above_pos);
+                (sheet_effective_mask(Voxel::VegeIvy, ns, no) & bit) != 0
+            };
+            let above_wrap = above_pos + solid_dir;
+            let has_above_wrap = world.get_voxel(above_wrap) == Some(Voxel::VegeIvy) && {
+                let (ns, no) = world.get_shape(above_wrap);
+                (sheet_effective_mask(Voxel::VegeIvy, ns, no) & 0x20) != 0
+            };
+            let is_tip = !has_above_same && !has_above_wrap;
+
+            let back_info = if is_tip {
+                sheets.ivy_top.unwrap_or(base_info)
+            } else {
+                base_info
+            };
+            let (l_back, fc_back) =
+                ConnectedSheetLayers::pick_variant(back_info, face_pos, face_idx);
+            let full_uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+            emit_face_quad(
+                buffers,
+                origin,
+                normal,
+                right,
+                up,
+                0.8 / 16.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                full_uv,
+                l_back,
+                fc_back,
+                base_tint,
+            );
+
+            let front_opt = if is_tip {
+                sheets.ivy_top_front.or(sheets.ivy_front)
+            } else {
+                sheets.ivy_front
+            };
+            if let Some(front_info) = front_opt {
+                let (l_front, fc_front) =
+                    ConnectedSheetLayers::pick_variant(front_info, face_pos, face_idx);
+                emit_face_quad(
+                    buffers,
+                    origin,
+                    normal,
+                    right,
+                    up,
+                    1.8 / 16.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    1.0,
+                    full_uv,
+                    l_front,
+                    fc_front,
+                    base_tint,
+                );
+            }
+
+            if active_state {
+                let flw_opt = if is_tip {
+                    sheets.ivy_flowers_top.or(sheets.ivy_flowers)
+                } else {
+                    sheets.ivy_flowers
+                };
+                if let Some(flw_info) = flw_opt {
+                    let (l_flw, fc_flw) =
+                        ConnectedSheetLayers::pick_variant(flw_info, face_pos, face_idx);
+                    emit_face_quad(
+                        buffers,
+                        origin,
+                        normal,
+                        right,
+                        up,
+                        2.1 / 16.0,
+                        0.0,
+                        1.0,
+                        0.0,
+                        1.0,
+                        full_uv,
+                        l_flw,
+                        fc_flw,
+                        base_tint,
+                    );
+                }
+            }
+        }
+        return;
+    }
+
+    // --- Case A: 2x2 Quadrant Connected Sheets (Algae, MossClump, Lichen, PondweedMat) ---
+    let quads_opt = match voxel {
+        Voxel::AquaAlgae => sheets.algae,
+        Voxel::VegeMossClump => sheets.moss_clump,
+        Voxel::VegeLichen => sheets.lichen,
+        Voxel::AquaPondweedMat => sheets.pondweed_mat,
+        _ => None,
+    };
+    let Some(quads) = quads_opt else {
+        return;
+    };
+
+    let has_face_at = |pos: IVec3, fbit: u8| -> bool {
+        world.get_voxel(pos) == Some(voxel) && {
+            let (ns, no) = world.get_shape(pos);
+            (sheet_effective_mask(voxel, ns, no) & fbit) != 0
+        }
+    };
+
+    let inset = if voxel == Voxel::AquaPondweedMat {
+        0.04
+    } else {
+        0.22 / 16.0
+    };
+
+    for &(bit, face_idx, solid_dir, right, up, origin, normal) in &FACES {
+        if (mask & bit) == 0 {
+            continue;
+        }
+        if voxel == Voxel::AquaPondweedMat && bit != 0x20 {
+            continue;
+        }
+
+        let dir_connected = |d: IVec3| -> bool {
+            let inner_bit = sheet_dir_to_bit(d);
+            if voxel != Voxel::AquaPondweedMat && (mask & inner_bit) != 0 {
+                return true;
+            }
+            if has_face_at(world_pos + d, bit) {
+                return true;
+            }
+            if voxel != Voxel::AquaPondweedMat {
+                let wrap_bit = sheet_dir_to_bit(-d);
+                if wrap_bit != 0 && has_face_at(world_pos + d + solid_dir, wrap_bit) {
+                    return true;
+                }
+            }
+            false
+        };
+
+        // 4 quadrants: (qx in [0=L, 1=R], qy in [0=Top, 1=Bottom])
+        for qy in 0u8..2 {
+            for qx in 0u8..2 {
+                let h_dir = if qx == 0 { -right } else { right };
+                let v_dir = if qy == 0 { up } else { -up };
+                let side_conn = dir_connected(h_dir);
+                let end_conn = dir_connected(v_dir);
+                let part_idx = if !side_conn && !end_conn {
+                    0 // full border
+                } else if side_conn && !end_conn {
+                    if qx == 0 { 2 } else { 3 } // _w / _e
+                } else if !side_conn && end_conn {
+                    if qy == 0 { 4 } else { 5 } // _u / _d
+                } else if has_face_at(world_pos + h_dir + v_dir, bit) {
+                    1 // _inner
+                } else {
+                    match (qx, qy) {
+                        (0, 0) => 6, // _wu
+                        (1, 0) => 7, // _eu
+                        (0, 1) => 8, // _wd
+                        _ => 9,      // _ed
+                    }
+                };
+                let (layer, fc) =
+                    ConnectedSheetLayers::pick_variant(quads.parts[part_idx], world_pos, face_idx);
+                let u0 = qx as f32 * 0.5;
+                let u1 = u0 + 0.5;
+                let v_bot = (1 - qy) as f32 * 0.5;
+                let v_top = v_bot + 0.5;
+                let tv0 = qy as f32 * 0.5;
+                let tv1 = tv0 + 0.5;
+                let uvs = [[u0, tv1], [u1, tv1], [u1, tv0], [u0, tv0]];
+                emit_face_quad(
+                    buffers, origin, normal, right, up, inset, u0, u1, v_bot, v_top, uvs, layer,
+                    fc, base_tint,
+                );
+            }
+        }
+
+        // Special 3D overlay: Lichen sprouted fruiting cups on active faces
+        if voxel == Voxel::VegeLichen
+            && active_state
+            && let Some(sp_info) = sheets.lichen_sprouted
+        {
+            let (l_sp, fc_sp) = ConnectedSheetLayers::pick_variant(sp_info, world_pos, face_idx);
+            let rf = [right.x as f32, right.y as f32, right.z as f32];
+            let uf = [up.x as f32, up.y as f32, up.z as f32];
+            for &(cu, cv) in &[(0.28f32, 0.24f32), (0.72f32, 0.76f32)] {
+                let s = 0.11f32;
+                let h = 0.14f32;
+                let pt = |du: f32, dv: f32, dn: f32| -> [f32; 3] {
+                    [
+                        fx + origin[0]
+                            + rf[0] * (cu + du)
+                            + uf[0] * (cv + dv)
+                            + normal[0] * (inset + dn),
+                        fy + origin[1]
+                            + rf[1] * (cu + du)
+                            + uf[1] * (cv + dv)
+                            + normal[1] * (inset + dn),
+                        fz + origin[2]
+                            + rf[2] * (cu + du)
+                            + uf[2] * (cv + dv)
+                            + normal[2] * (inset + dn),
+                    ]
+                };
+                let uv_cup = [
+                    [11.0 / 16.0, 3.0 / 16.0],
+                    [14.0 / 16.0, 3.0 / 16.0],
+                    [14.0 / 16.0, 0.0],
+                    [11.0 / 16.0, 0.0],
+                ];
+                push_double_sided_uv_quad(
+                    buffers,
+                    [
+                        pt(-s, 0.0, 0.0),
+                        pt(s, 0.0, 0.0),
+                        pt(s, h, h * 0.55),
+                        pt(-s, h, h * 0.55),
+                    ],
+                    normal,
+                    uv_cup,
+                    l_sp,
+                    fc_sp,
+                    base_tint,
+                );
+                push_double_sided_uv_quad(
+                    buffers,
+                    [
+                        pt(-s, 0.0, 0.0),
+                        pt(s, 0.0, 0.0),
+                        pt(s, -h, h * 0.55),
+                        pt(-s, -h, h * 0.55),
+                    ],
+                    normal,
+                    uv_cup,
+                    l_sp,
+                    fc_sp,
+                    base_tint,
+                );
+            }
+        }
+    }
+
+    // Special 3D overlay: Algae tuft on floor
+    if voxel == Voxel::AquaAlgae
+        && active_state
+        && (mask & 0x20) != 0
+        && let Some(tuft_info) = sheets.algae_tuft
+    {
+        let (l_tuft, fc_tuft) = ConnectedSheetLayers::pick_variant(tuft_info, world_pos, 5);
+        mesh_cross_billboard_oriented(buffers, fx, fy, fz, 0, l_tuft, fc_tuft, base_tint);
+    }
+
+    // Special 3D overlay: Moss Clump tuft on floor
+    if voxel == Voxel::VegeMossClump
+        && active_state
+        && (mask & 0x20) != 0
+        && let Some(tuft_info) = sheets.moss_clump_tuft
+    {
+        let (l_tuft, fc_tuft) = ConnectedSheetLayers::pick_variant(tuft_info, world_pos, 5);
+        mesh_cross_billboard_oriented(buffers, fx, fy, fz, 0, l_tuft, fc_tuft, base_tint);
+    }
+
+    // Special 3D underwater fronds & rooted stem transition for AquaPondweedMat
+    if voxel == Voxel::AquaPondweedMat {
+        let uv_px = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
+        if let Some(fronds_info) = sheets.pondweed_mat_fronds {
+            let (l_fr, fc_fr) = ConnectedSheetLayers::pick_variant(fronds_info, world_pos, 5);
+            // 4 splayed submerged fronds dipping into water below
+            for &(axis, angle, quad) in &[
+                (
+                    2u8,
+                    -22.5f32,
+                    [
+                        [8.0, 0.0, 0.0],
+                        [20.0, 0.0, 0.0],
+                        [20.0, 0.0, 16.0],
+                        [8.0, 0.0, 16.0],
+                    ],
+                ),
+                (
+                    2u8,
+                    22.5f32,
+                    [
+                        [-4.0, 0.0, 0.0],
+                        [8.0, 0.0, 0.0],
+                        [8.0, 0.0, 16.0],
+                        [-4.0, 0.0, 16.0],
+                    ],
+                ),
+                (
+                    0u8,
+                    22.5f32,
+                    [
+                        [0.0, 0.0, 8.0],
+                        [16.0, 0.0, 8.0],
+                        [16.0, 0.0, 20.0],
+                        [0.0, 0.0, 20.0],
+                    ],
+                ),
+                (
+                    0u8,
+                    -22.5f32,
+                    [
+                        [0.0, 0.0, -4.0],
+                        [16.0, 0.0, -4.0],
+                        [16.0, 0.0, 8.0],
+                        [0.0, 0.0, 8.0],
+                    ],
+                ),
+            ] {
+                emit_transformed_double_quad(
+                    buffers,
+                    fx,
+                    fy,
+                    fz,
+                    quad,
+                    uv_px,
+                    [8.0, 0.0, 8.0],
+                    axis,
+                    angle,
+                    0,
+                    l_fr,
+                    fc_fr,
+                    base_tint,
+                );
+            }
+            // Crossed dipping hanging strands below the water surface
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [1.0, -9.0, 8.0],
+                    [15.0, -9.0, 8.0],
+                    [15.0, 0.5, 8.0],
+                    [1.0, 0.5, 8.0],
+                ],
+                uv_px,
+                [8.0, 0.0, 8.0],
+                1,
+                22.5,
+                0,
+                l_fr,
+                fc_fr,
+                base_tint,
+            );
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [8.0, -9.0, 1.0],
+                    [8.0, -9.0, 15.0],
+                    [8.0, 0.5, 15.0],
+                    [8.0, 0.5, 1.0],
+                ],
+                uv_px,
+                [8.0, 0.0, 8.0],
+                1,
+                22.5,
+                0,
+                l_fr,
+                fc_fr,
+                base_tint,
+            );
+        }
+
+        // Rooted connection when AquaPondweedPlant / AquaPondweed grows right underneath
+        let rooted = matches!(
+            world.get_voxel(world_pos - IVec3::Y),
+            Some(Voxel::AquaPondweedPlant | Voxel::AquaPondweed)
+        );
+        if rooted && let Some(stem_info) = sheets.pondweed_plant {
+            let (l_st, fc_st) = ConnectedSheetLayers::pick_variant(stem_info, world_pos, 5);
+            let stem_uv = [[16.0, 16.0], [0.0, 16.0], [0.0, 6.1], [16.0, 6.1]];
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [1.0, -9.9, 8.0],
+                    [15.0, -9.9, 8.0],
+                    [15.0, 0.5, 8.0],
+                    [1.0, 0.5, 8.0],
+                ],
+                stem_uv,
+                [8.0, 0.0, 8.0],
+                1,
+                -45.0,
+                0,
+                l_st,
+                fc_st,
+                base_tint,
+            );
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [8.0, -9.9, 1.0],
+                    [8.0, -9.9, 15.0],
+                    [8.0, 0.5, 15.0],
+                    [8.0, 0.5, 1.0],
+                ],
+                stem_uv,
+                [8.0, 0.0, 8.0],
+                1,
+                -45.0,
+                0,
+                l_st,
+                fc_st,
+                base_tint,
+            );
+        }
+        if let Some(under_info) = sheets.pondweed_mat_underside {
+            let (l_un, fc_un) = ConnectedSheetLayers::pick_variant(under_info, world_pos, 5);
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [0.0, -15.5, 8.0],
+                    [16.0, -15.5, 8.0],
+                    [16.0, 0.5, 8.0],
+                    [0.0, 0.5, 8.0],
+                ],
+                uv_px,
+                [8.0, 0.0, 8.0],
+                1,
+                45.0,
+                0,
+                l_un,
+                fc_un,
+                base_tint,
+            );
+            emit_transformed_double_quad(
+                buffers,
+                fx,
+                fy,
+                fz,
+                [
+                    [8.0, -15.5, 0.0],
+                    [8.0, -15.5, 16.0],
+                    [8.0, 0.5, 16.0],
+                    [8.0, 0.5, 0.0],
+                ],
+                uv_px,
+                [8.0, 0.0, 8.0],
+                1,
+                45.0,
+                0,
+                l_un,
+                fc_un,
+                base_tint,
+            );
+        }
+    }
 }

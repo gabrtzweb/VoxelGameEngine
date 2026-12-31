@@ -2,7 +2,27 @@ use crate::world::Voxel;
 
 pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
     match voxel {
-        Voxel::AlgaeKelp => Some("assets/textures/blocks/aqua_algae_kelp_plant.png"),
+        Voxel::AlgaeBullwhip | Voxel::AlgaeBullwhipPlant | Voxel::DropAquaAlgaeBullwhip => {
+            Some("assets/textures/items/item_aqua_algae_bullwhip.png")
+        }
+        Voxel::AlgaeDelesseria | Voxel::AlgaeDelesseriaPlant | Voxel::DropAquaAlgaeDelesseria => {
+            Some("assets/textures/items/item_aqua_algae_delesseria.png")
+        }
+        Voxel::AlgaeKelp | Voxel::AlgaeKelpPlant | Voxel::DropAquaAlgaeKelp => {
+            Some("assets/textures/items/item_aqua_algae_kelp.png")
+        }
+        Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant | Voxel::DropAquaAlgaeSargassum => {
+            Some("assets/textures/items/item_aqua_algae_sargassum.png")
+        }
+        Voxel::AquaAlgae => Some("assets/textures/items/item_algae.png"),
+        Voxel::AquaPondweed | Voxel::AquaPondweedPlant | Voxel::AquaPondweedMat => {
+            Some("assets/textures/items/item_pondweed.png")
+        }
+        Voxel::VegeIvy => Some("assets/textures/items/item_ivy.png"),
+        Voxel::VegeLichen => Some("assets/textures/items/item_lichen.png"),
+        Voxel::VegeMossClump | Voxel::DropMossClump => {
+            Some("assets/textures/items/item_moss_clump.png")
+        }
         Voxel::AndesitePebble => Some("assets/textures/items/item_pebble_andesite.png"),
         Voxel::AndesiteRubble => Some("assets/textures/items/item_rubble_andesite.png"),
         Voxel::AndesiteSpike => Some("assets/textures/items/item_spike_andesite.png"),
@@ -138,14 +158,6 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::CraftSulfurPowder => Some("assets/textures/items/craft_sulfur_powder.png"),
         Voxel::CraftUraniumRod => Some("assets/textures/items/craft_uranium_rod.png"),
         Voxel::CraftWheatFlour => Some("assets/textures/items/craft_wheat_flour.png"),
-        Voxel::DropAquaAlgaeBullwhip => Some("assets/textures/items/drop_aqua_algae_bullwhip.png"),
-        Voxel::DropAquaAlgaeDelesseria => {
-            Some("assets/textures/items/drop_aqua_algae_delesseria.png")
-        }
-        Voxel::DropAquaAlgaeKelp => Some("assets/textures/items/drop_aqua_algae_kelp.png"),
-        Voxel::DropAquaAlgaeSargassum => {
-            Some("assets/textures/items/drop_aqua_algae_sargassum.png")
-        }
         Voxel::DropBone => Some("assets/textures/items/drop_bone.png"),
         Voxel::DropClayBallBluish => Some("assets/textures/items/drop_clay_ball_bluish.png"),
         Voxel::DropClayBallReddish => Some("assets/textures/items/drop_clay_ball_reddish.png"),
@@ -197,7 +209,6 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropSlimeBallRed => Some("assets/textures/items/drop_slime_ball_red.png"),
         Voxel::DropSnowPile => Some("assets/textures/items/drop_snow_pile.png"),
         Voxel::DropArcticMossClump => Some("assets/textures/items/drop_arctic_moss_clump.png"),
-        Voxel::DropMossClump => Some("assets/textures/items/drop_moss_clump.png"),
         Voxel::DropSandCommonPile => Some("assets/textures/items/drop_sand_common_pile.png"),
         Voxel::DropSandDunePile => Some("assets/textures/items/drop_sand_dune_pile.png"),
         Voxel::DropSandRedPile => Some("assets/textures/items/drop_sand_red_pile.png"),

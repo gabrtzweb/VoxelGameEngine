@@ -116,12 +116,42 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(1000), None);
 
-    assert_eq!(Voxel::ALL.len(), 986);
+    assert_eq!(Voxel::ALL.len(), 993);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::FabricCarpetYellow));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::AquaPondweedMat));
+
+    assert_eq!(Voxel::from_u16(989), Some(Voxel::AquaAlgae));
+    assert_eq!(Voxel::from_u16(990), Some(Voxel::VegeMossClump));
+    assert_eq!(Voxel::from_u16(991), Some(Voxel::VegeLichen));
+    assert_eq!(Voxel::from_u16(992), Some(Voxel::VegeIvy));
+    assert_eq!(Voxel::from_u16(993), Some(Voxel::AquaPondweed));
+    assert_eq!(Voxel::from_u16(994), Some(Voxel::AquaPondweedPlant));
+    assert_eq!(Voxel::from_u16(995), Some(Voxel::AquaPondweedMat));
+
+    let creative_all = voxel_game_engine::menu::inventory::filtered_creative_blocks(
+        voxel_game_engine::menu::inventory::CreativeCategory::All,
+        "",
+        None,
+    );
+    for placeable in [
+        Voxel::AquaAlgae,
+        Voxel::VegeMossClump,
+        Voxel::VegeLichen,
+        Voxel::VegeIvy,
+        Voxel::AquaPondweed,
+    ] {
+        assert!(
+            Voxel::ALL.contains(&placeable),
+            "{placeable:?} must be present in Voxel::ALL"
+        );
+        assert!(
+            creative_all.contains(&placeable),
+            "{placeable:?} must be visible in Creative Inventory"
+        );
+    }
 
     assert!(Voxel::VegeWildgrass.is_cross_billboard());
     assert!(!Voxel::VegeWildgrass.is_inventory_only_item());
@@ -154,7 +184,7 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 57);
+    assert_eq!(BlockShape::all().len(), 58);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);

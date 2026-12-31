@@ -403,6 +403,13 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::AlgaeBullwhipPlant
                 || v == Voxel::AlgaeDelesseriaPlant
                 || v == Voxel::AlgaeSargassumPlant
+                || v == Voxel::AquaPondweedPlant
+                || v == Voxel::AquaPondweedMat
+                || v == Voxel::DropAquaAlgaeBullwhip
+                || v == Voxel::DropAquaAlgaeDelesseria
+                || v == Voxel::DropAquaAlgaeKelp
+                || v == Voxel::DropAquaAlgaeSargassum
+                || v == Voxel::DropMossClump
                 || v == Voxel::WildSugarCaneBody
                 || v == Voxel::PalmSkirtBody
                 || v == Voxel::WillowStrandsBody

@@ -100,6 +100,7 @@ fn update_current_target(
                     | Voxel::WaterLiliesYellow
                     | Voxel::AquaConferva
                     | Voxel::AquaDwarfLilyPad
+                    | Voxel::AquaPondweed
                     | Voxel::VegeLeafLitter
             ) || v.is_empty_bucket()
         });

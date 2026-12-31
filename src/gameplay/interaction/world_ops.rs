@@ -292,6 +292,9 @@ pub(super) fn remove_block_detailed(
                 | Voxel::AlgaeDelesseriaPlant
                 | Voxel::AlgaeSargassum
                 | Voxel::AlgaeSargassumPlant
+                | Voxel::AquaPondweed
+                | Voxel::AquaPondweedPlant
+                | Voxel::AquaPondweedMat
                 | Voxel::WildSugarCaneTip
                 | Voxel::WildSugarCaneBody
                 | Voxel::WildCactus
@@ -314,6 +317,7 @@ pub(super) fn remove_block_detailed(
             Voxel::AlgaeBullwhipPlant => Some(Voxel::AlgaeBullwhip),
             Voxel::AlgaeDelesseriaPlant => Some(Voxel::AlgaeDelesseria),
             Voxel::AlgaeSargassumPlant => Some(Voxel::AlgaeSargassum),
+            Voxel::AquaPondweedPlant => Some(Voxel::AquaPondweed),
             Voxel::WildSugarCaneBody => Some(Voxel::WildSugarCaneTip),
             _ => None,
         };
@@ -601,7 +605,43 @@ pub(super) fn remove_block_detailed(
         }
     }
 
-    // 3. Cascade-remove any dangling tree branches whose support face was broken
+    // 3. Detach ConnectedSheet faces that were attached to `block_pos`
+    const SHEET_NEIGHBORS: [(IVec3, u8); 6] = [
+        (IVec3::Z, 0x01),     // south neighbor (+Z) attached to its North (-Z) face
+        (IVec3::NEG_X, 0x02), // west neighbor (-X) attached to its East (+X) face
+        (IVec3::NEG_Z, 0x04), // north neighbor (-Z) attached to its South (+Z) face
+        (IVec3::X, 0x08),     // east neighbor (+X) attached to its West (-X) face
+        (IVec3::NEG_Y, 0x10), // below neighbor (-Y) attached to its Up (+Y/ceiling) face
+        (IVec3::Y, 0x20),     // above neighbor (+Y) attached to its Down (-Y/floor) face
+    ];
+    for &(offset, attached_bit) in &SHEET_NEIGHBORS {
+        let np = block_pos + offset;
+        if let Some(v) = world.get_voxel(np)
+            && v.is_connected_sheet_const()
+            && v != Voxel::AquaPondweedMat
+        {
+            let (s, o) = world.get_shape(np);
+            if s == BlockShape::ConnectedSheet && (o & attached_bit) != 0 {
+                let remaining = o & !attached_bit;
+                if (remaining & 0x3F) == 0 {
+                    push_removed(world, modifications, np, &mut broken, edited_out);
+                } else {
+                    let next_o = if matches!(v, Voxel::AquaAlgae | Voxel::VegeMossClump)
+                        && (remaining & 0x20) == 0
+                    {
+                        remaining & !0x40
+                    } else {
+                        remaining
+                    };
+                    world.set_shape(np, BlockShape::ConnectedSheet, next_o);
+                    modifications.record_shape(np, BlockShape::ConnectedSheet, next_o);
+                    edited_out.push(np);
+                }
+            }
+        }
+    }
+
+    // 4. Cascade-remove any dangling tree branches whose support face was broken
     let mut branch_queue = vec![block_pos];
     let branch_dirs: [(IVec3, u8); 6] = [
         (IVec3::Z, 0),

@@ -704,6 +704,12 @@ impl Voxel {
             | Self::BanyanSapling => BlockShape::CrossBillboard,
             Self::CypressKnee => BlockShape::Spire,
             Self::BanyanRoot => BlockShape::BanyanRoot,
+            Self::AquaAlgae
+            | Self::VegeMossClump
+            | Self::VegeLichen
+            | Self::VegeIvy
+            | Self::AquaPondweedMat => BlockShape::ConnectedSheet,
+            Self::AquaPondweed | Self::AquaPondweedPlant => BlockShape::CrossBillboard,
             Self::FurCarpet
             | Self::WoolCarpet
             | Self::FabricCarpet
@@ -830,6 +836,11 @@ impl Voxel {
                     | Self::FlowerSnapdragonBody
                     | Self::FlowerSnapdragonTip
                     | Self::BanyanRoot
+                    | Self::AquaAlgae
+                    | Self::VegeMossClump
+                    | Self::VegeLichen
+                    | Self::VegeIvy
+                    | Self::AquaPondweedMat
             )
             || self == Self::WildCactus
             || matches!(
@@ -929,6 +940,7 @@ impl Voxel {
                     | Self::PineLeaves
                     | Self::YewLeaves
                     | Self::BanyanLeaves
+                    | Self::AquaAlgae
                     | Self::WaterOccupied
                     | Self::LiquidWater
                     | Self::Grass
@@ -1181,6 +1193,7 @@ impl Voxel {
             Self::Grass | Self::DropGrassClump => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
             Self::AquaDwarfLilyPad => [0.49, 0.62, 0.32, 1.0],
+            Self::AquaAlgae => [0.49, 0.70, 0.31, 1.0],
             s if s.is_tinted_flora() => [0.55, 0.94, 0.42, 1.0],
             _ => [1.0, 1.0, 1.0, 1.0],
         }

@@ -490,6 +490,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
         | BlockShape::GiantClam
         | BlockShape::Spire => true,
         BlockShape::Shelf => voxel.is_shelf_coral_const(),
+        BlockShape::ConnectedSheet => voxel == Voxel::AquaAlgae,
         BlockShape::Slab => world.get_extra_slab(pos).is_none(),
         _ => {
             voxel.is_rubble()
@@ -504,6 +505,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
                         | Voxel::AquaSeaUrchin
                         | Voxel::AquaSeaPickle
                         | Voxel::AquaGiantClam
+                        | Voxel::AquaAlgae
                         | Voxel::CypressKnee
                 )
         }

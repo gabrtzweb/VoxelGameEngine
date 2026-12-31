@@ -635,6 +635,43 @@ pub fn mesh_shaped_voxels(
             }
             continue;
         }
+        if shape == BlockShape::ConnectedSheet {
+            if let Some(ref sheets) = textures.connected_sheets {
+                fixtures::mesh_connected_sheet(
+                    world,
+                    world_voxel,
+                    buffers,
+                    voxel,
+                    shape,
+                    orientation,
+                    fx,
+                    fy,
+                    fz,
+                    sheets,
+                    tint,
+                );
+            }
+            if voxel == Voxel::AquaAlgae
+                && let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel)
+            {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
         if shape == BlockShape::BanyanRoot {
             let above_same = world.get_voxel(world_voxel + IVec3::Y) == Some(voxel);
             let below_same = world.get_voxel(world_voxel - IVec3::Y) == Some(voxel);
@@ -1579,6 +1616,7 @@ pub fn mesh_shaped_voxels(
             | BlockShape::FanWorm
             | BlockShape::Spire
             | BlockShape::BanyanRoot
+            | BlockShape::ConnectedSheet
             | BlockShape::PalmSkirt => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(

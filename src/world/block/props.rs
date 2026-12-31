@@ -181,6 +181,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_flat_pad_const()
         && !v.is_carpet()
         && !v.is_wall_decal_const()
+        && !v.is_connected_sheet_const()
         && !v.is_stick_pile()
         && !v.is_coral_fan_const()
         && !v.is_fan_worm_const()
@@ -236,6 +237,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_carpet()
         && !v.is_flat_pad_const()
         && !v.is_wall_decal_const()
+        && !v.is_connected_sheet_const()
         && !v.is_mushroom_const()
         && !v.is_bamboo_const()
         && !v.is_coral_fan_const()
@@ -528,6 +530,18 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_wall_decal_const(self) -> bool {
         matches!(self, Self::VegeVines | Self::VegeMossVines)
+    }
+
+    #[inline(always)]
+    pub const fn is_connected_sheet_const(self) -> bool {
+        matches!(
+            self,
+            Self::AquaAlgae
+                | Self::VegeMossClump
+                | Self::VegeLichen
+                | Self::VegeIvy
+                | Self::AquaPondweedMat
+        )
     }
 
     #[inline(always)]
@@ -1003,6 +1017,7 @@ impl Voxel {
             || self == Self::StickPile
             || self.is_mushroom_const()
             || self.is_pebble_const()
+            || self.is_connected_sheet_const()
         {
             return 0.15;
         }
@@ -1130,6 +1145,7 @@ impl Voxel {
             ))
             && !self.is_flat_pad_const()
             && !self.is_wall_decal_const()
+            && !self.is_connected_sheet_const()
     }
 
     #[inline(always)]
@@ -1247,6 +1263,8 @@ impl Voxel {
                 | Self::Seaweed
                 | Self::AquaSeaWhipBody
                 | Self::AquaSeaWhipTip
+                | Self::AquaPondweed
+                | Self::AquaPondweedPlant
         )
     }
 
@@ -1389,6 +1407,7 @@ impl Voxel {
             || self.is_mushroom_const()
             || self.is_coral_fan_const()
             || self.is_flat_pad_const()
+            || self.is_connected_sheet_const()
             || self.is_shelf_const()
             || self.is_fan_worm_const()
             || self.is_spire_const()

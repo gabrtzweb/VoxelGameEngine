@@ -63,6 +63,7 @@ pub enum BlockShape {
     FlowerBasal = 54,
     FlowerEpiphyte = 55,
     BanyanRoot = 56,
+    ConnectedSheet = 57,
 }
 
 #[repr(u8)]
@@ -98,7 +99,7 @@ impl PillarAxis {
 
 impl BlockShape {
     /// All 57 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 57] {
+    pub const fn all() -> [BlockShape; 58] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -157,6 +158,7 @@ impl BlockShape {
             BlockShape::FlowerBasal,
             BlockShape::FlowerEpiphyte,
             BlockShape::BanyanRoot,
+            BlockShape::ConnectedSheet,
         ]
     }
 
@@ -229,6 +231,7 @@ impl BlockShape {
             Self::FlowerBasal => "Basal Flower",
             Self::FlowerEpiphyte => "Epiphyte Flower",
             Self::BanyanRoot => "Banyan Root",
+            Self::ConnectedSheet => "Connected Sheet",
         }
     }
 
@@ -291,6 +294,7 @@ impl BlockShape {
             Self::FlowerBasal => "FLOWER_BASAL",
             Self::FlowerEpiphyte => "FLOWER_EPIPHYTE",
             Self::BanyanRoot => "BANYAN_ROOT",
+            Self::ConnectedSheet => "SHEET",
         }
     }
 
@@ -323,6 +327,7 @@ impl BlockShape {
             Self::Shelf => 8,
             Self::Barnacles | Self::SeaUrchin => 96,
             Self::SeaPickle | Self::Candle => 16,
+            Self::ConnectedSheet => 128,
             Self::Pebble
             | Self::PebbleCluster
             | Self::Rubble
@@ -490,6 +495,13 @@ impl BlockShape {
             | Self::FlowerRosette
             | Self::FlowerBasal => "Floor",
             Self::BanyanRoot => "Hanging",
+            Self::ConnectedSheet => {
+                if (orientation & 0x40) != 0 {
+                    "Multi-Face (Active)"
+                } else {
+                    "Multi-Face"
+                }
+            }
         }
     }
 
@@ -978,6 +990,53 @@ impl BlockShape {
                     3 => [Vec3::new(0.0, 0.0, 1.0 - t), Vec3::new(1.0, 1.0, 1.0)],
                     4 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(t, 1.0, 1.0)],
                     _ => [Vec3::new(1.0 - t, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)],
+                };
+                (bbox, None)
+            }
+            Self::ConnectedSheet => {
+                let mask = orientation & 0x3F;
+                let t = 1.5 / 16.0;
+                // Bit order: 0x01=N(-Z), 0x02=E(+X), 0x04=S(+Z), 0x08=W(-X), 0x10=Up(+Y), 0x20=Down(-Y)
+                let bbox = if mask == 0 || mask == 0x20 {
+                    [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, t, 1.0)]
+                } else if mask == 0x10 {
+                    [Vec3::new(0.0, 1.0 - t, 0.0), Vec3::new(1.0, 1.0, 1.0)]
+                } else if mask == 0x01 {
+                    [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, t)]
+                } else if mask == 0x04 {
+                    [Vec3::new(0.0, 0.0, 1.0 - t), Vec3::new(1.0, 1.0, 1.0)]
+                } else if mask == 0x08 {
+                    [Vec3::new(0.0, 0.0, 0.0), Vec3::new(t, 1.0, 1.0)]
+                } else if mask == 0x02 {
+                    [Vec3::new(1.0 - t, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)]
+                } else {
+                    let mut mn = Vec3::ONE;
+                    let mut mx = Vec3::ZERO;
+                    if (mask & 0x01) != 0 {
+                        mn = mn.min(Vec3::ZERO);
+                        mx = mx.max(Vec3::new(1.0, 1.0, t));
+                    }
+                    if (mask & 0x02) != 0 {
+                        mn = mn.min(Vec3::new(1.0 - t, 0.0, 0.0));
+                        mx = mx.max(Vec3::ONE);
+                    }
+                    if (mask & 0x04) != 0 {
+                        mn = mn.min(Vec3::new(0.0, 0.0, 1.0 - t));
+                        mx = mx.max(Vec3::ONE);
+                    }
+                    if (mask & 0x08) != 0 {
+                        mn = mn.min(Vec3::ZERO);
+                        mx = mx.max(Vec3::new(t, 1.0, 1.0));
+                    }
+                    if (mask & 0x10) != 0 {
+                        mn = mn.min(Vec3::new(0.0, 1.0 - t, 0.0));
+                        mx = mx.max(Vec3::ONE);
+                    }
+                    if (mask & 0x20) != 0 {
+                        mn = mn.min(Vec3::ZERO);
+                        mx = mx.max(Vec3::new(1.0, t, 1.0));
+                    }
+                    [mn, mx]
                 };
                 (bbox, None)
             }

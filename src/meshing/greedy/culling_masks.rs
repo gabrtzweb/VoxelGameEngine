@@ -15,6 +15,7 @@ pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
                     | Voxel::AquaSeaUrchin
                     | Voxel::AquaSeaPickle
                     | Voxel::AquaGiantClam
+                    | Voxel::AquaAlgae
                     | Voxel::CypressKnee
             )
             || neighbor.is_rubble()

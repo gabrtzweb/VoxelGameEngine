@@ -216,6 +216,79 @@ pub fn apply_bone_meal_detailed(
         }
     }
 
+    // 3c. ConnectedSheet blocks (Algae tuft, Lichen sprouted, Ivy flowering, Moss Clump spread)
+    if hit_vox.is_connected_sheet_const() {
+        let (s, orient) = ed.world.get_shape(hit_voxel);
+        if s == BlockShape::ConnectedSheet && hit_vox != Voxel::AquaPondweedMat {
+            let can_activate = match hit_vox {
+                Voxel::AquaAlgae | Voxel::VegeMossClump => {
+                    (orient & 0x20) != 0 && (orient & 0x40) == 0
+                }
+                Voxel::VegeLichen | Voxel::VegeIvy => (orient & 0x40) == 0,
+                _ => false,
+            };
+            if can_activate {
+                let next_o = orient | 0x40;
+                ed.world
+                    .set_shape(hit_voxel, BlockShape::ConnectedSheet, next_o);
+                ed.mods
+                    .record_shape(hit_voxel, BlockShape::ConnectedSheet, next_o);
+                ed.edited.push(hit_voxel);
+                let cat = if hit_vox == Voxel::AquaAlgae {
+                    BoneMealEffectCategory::Aquatic
+                } else {
+                    BoneMealEffectCategory::Flora
+                };
+                return ed.finish(cat, default_center);
+            }
+            // Spread onto adjacent solid faces
+            let (buf, len) = shuffled_offsets(&mut rng, true, true);
+            let mut spread = 0usize;
+            for &off in &buf[..len] {
+                if spread >= 3 {
+                    break;
+                }
+                let p = hit_voxel + off;
+                let cur = ed.vox(p);
+                let valid_space = if hit_vox == Voxel::AquaAlgae {
+                    matches!(cur, Some(Voxel::Air)) || cur.is_some_and(Voxel::is_water)
+                } else {
+                    cur == Some(Voxel::Air)
+                };
+                if !valid_space {
+                    continue;
+                }
+                let mut fmask = 0u8;
+                const DIRS: [(IVec3, u8); 6] = [
+                    (IVec3::NEG_Z, 0x01),
+                    (IVec3::X, 0x02),
+                    (IVec3::Z, 0x04),
+                    (IVec3::NEG_X, 0x08),
+                    (IVec3::Y, 0x10),
+                    (IVec3::NEG_Y, 0x20),
+                ];
+                for &(dir, bit) in &DIRS {
+                    if hit_vox == Voxel::VegeIvy && bit == 0x10 {
+                        continue;
+                    }
+                    if ed.is_solid(p + dir) {
+                        fmask |= bit;
+                    }
+                }
+                if fmask != 0 {
+                    ed.set(p, hit_vox, BlockShape::ConnectedSheet, fmask);
+                    spread += 1;
+                }
+            }
+            let cat = if hit_vox == Voxel::AquaAlgae {
+                BoneMealEffectCategory::Aquatic
+            } else {
+                BoneMealEffectCategory::Flora
+            };
+            return ed.finish(cat, default_center);
+        }
+    }
+
     // 4. Vertical column flora (bamboo, cactus, sugar cane)
     if matches!(
         hit_vox,
@@ -543,6 +616,9 @@ fn algae_pair(voxel: Voxel) -> Option<(Voxel, Voxel)> {
         Voxel::AlgaeSargassum | Voxel::AlgaeSargassumPlant => {
             Some((Voxel::AlgaeSargassum, Voxel::AlgaeSargassumPlant))
         }
+        Voxel::AquaPondweed | Voxel::AquaPondweedPlant => {
+            Some((Voxel::AquaPondweed, Voxel::AquaPondweedPlant))
+        }
         _ => None,
     }
 }
@@ -558,8 +634,18 @@ fn grow_aquatic_upward(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
         return;
     };
     let (base, top) = ed.column_span(hit_pos, |v| v == tip_v || v == plant_v);
-    if top.y - base.y + 1 < MAX_ALGAE_HEIGHT && ed.is_water(top + IVec3::Y) {
-        ed.set_pair(top, plant_v, tip_v);
+    if top.y - base.y + 1 < MAX_ALGAE_HEIGHT {
+        if ed.is_water(top + IVec3::Y) {
+            ed.set_pair(top, plant_v, tip_v);
+        } else if tip_v == Voxel::AquaPondweed && ed.vox(top + IVec3::Y) == Some(Voxel::Air) {
+            ed.set(top, Voxel::AquaPondweedPlant, BlockShape::CrossBillboard, 0);
+            ed.set(
+                top + IVec3::Y,
+                Voxel::AquaPondweedMat,
+                BlockShape::ConnectedSheet,
+                0x20,
+            );
+        }
     }
 }
 
@@ -575,6 +661,7 @@ fn is_floating_surface_pad(voxel: Voxel) -> bool {
             | Voxel::WaterLiliesYellow
             | Voxel::AquaConferva
             | Voxel::AquaDwarfLilyPad
+            | Voxel::AquaPondweedMat
     )
 }
 
@@ -733,12 +820,14 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
         for &off in offsets {
             let p = hit_pos + off;
             if ed.vox(p) == Some(Voxel::Air) && ed.is_water(p - IVec3::Y) {
-                let orient = if matches!(hit_vox, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
-                    (next_u32(rng) & 3) as u8
+                let (shape, orient) = if hit_vox == Voxel::AquaPondweedMat {
+                    (BlockShape::ConnectedSheet, 0x20)
+                } else if matches!(hit_vox, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
+                    (BlockShape::FlatPad, (next_u32(rng) & 3) as u8)
                 } else {
-                    0
+                    (BlockShape::FlatPad, 0)
                 };
-                ed.set(p, hit_vox, BlockShape::FlatPad, orient);
+                ed.set(p, hit_vox, shape, orient);
                 if ed.edited.len() >= cap {
                     break;
                 }
@@ -972,20 +1061,23 @@ fn bonemeal_terrain(
                 && ed.vox(ppos + IVec3::Y) == Some(Voxel::Air)
                 && roll < 22
             {
-                const PADS: [Voxel; 5] = [
+                const PADS: [Voxel; 6] = [
                     Voxel::LilyPad,
                     Voxel::Duckweed,
                     Voxel::WaterLiliesPink,
                     Voxel::AquaDwarfLilyPad,
                     Voxel::AquaConferva,
+                    Voxel::AquaPondweedMat,
                 ];
                 let pad = PADS[(next_u32(rng) as usize) % PADS.len()];
-                let orient = if matches!(pad, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
-                    (next_u32(rng) & 3) as u8
+                let (shape, orient) = if pad == Voxel::AquaPondweedMat {
+                    (BlockShape::ConnectedSheet, 0x20)
+                } else if matches!(pad, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
+                    (BlockShape::FlatPad, (next_u32(rng) & 3) as u8)
                 } else {
-                    0
+                    (BlockShape::FlatPad, 0)
                 };
-                ed.set(ppos + IVec3::Y, pad, BlockShape::FlatPad, orient);
+                ed.set(ppos + IVec3::Y, pad, shape, orient);
             } else if (matches!(biome, BiomeType::CoralReefs | BiomeType::WarmOcean)
                 || g_vox == Voxel::Coralstone)
                 && roll < 42
