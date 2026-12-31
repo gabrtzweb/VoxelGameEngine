@@ -487,7 +487,8 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
         | BlockShape::SeaUrchin
         | BlockShape::SeaPickle
         | BlockShape::FanWorm
-        | BlockShape::GiantClam => true,
+        | BlockShape::GiantClam
+        | BlockShape::Spire => true,
         BlockShape::Shelf => voxel.is_shelf_coral_const(),
         BlockShape::Slab => world.get_extra_slab(pos).is_none(),
         _ => {
@@ -503,6 +504,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
                         | Voxel::AquaSeaUrchin
                         | Voxel::AquaSeaPickle
                         | Voxel::AquaGiantClam
+                        | Voxel::CypressKnee
                 )
         }
     };
@@ -526,6 +528,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
                     | Voxel::AquaSeaUrchin
                     | Voxel::AquaSeaPickle
                     | Voxel::AquaGiantClam
+                    | Voxel::CypressKnee
             ))
             && [IVec3::X, IVec3::NEG_X, IVec3::Z, IVec3::NEG_Z]
                 .into_iter()

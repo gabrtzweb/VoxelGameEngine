@@ -13,6 +13,7 @@ fn is_waterlogged_aquatic_fixture(v: Voxel) -> bool {
                 | Voxel::AquaSeaUrchin
                 | Voxel::AquaSeaPickle
                 | Voxel::AquaGiantClam
+                | Voxel::CypressKnee
         )
 }
 
@@ -47,6 +48,7 @@ fn is_same_fluid_at(world: &impl VoxelAccess, a: Voxel, b_pos: IVec3, b: Voxel) 
                 | BlockShape::SeaPickle
                 | BlockShape::FanWorm
                 | BlockShape::GiantClam
+                | BlockShape::Spire
         );
     if !is_waterloggable {
         return false;

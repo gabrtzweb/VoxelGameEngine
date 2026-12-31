@@ -972,28 +972,34 @@ fn bonemeal_terrain(
                 && ed.vox(ppos + IVec3::Y) == Some(Voxel::Air)
                 && roll < 22
             {
-                const PADS: [Voxel; 4] = [
+                const PADS: [Voxel; 5] = [
                     Voxel::LilyPad,
                     Voxel::Duckweed,
                     Voxel::WaterLiliesPink,
+                    Voxel::AquaDwarfLilyPad,
                     Voxel::AquaConferva,
                 ];
-                ed.set(
-                    ppos + IVec3::Y,
-                    PADS[(next_u32(rng) as usize) % 4],
-                    BlockShape::FlatPad,
-                    0,
-                );
+                let pad = PADS[(next_u32(rng) as usize) % PADS.len()];
+                let orient = if matches!(pad, Voxel::AquaDwarfLilyPad | Voxel::AquaConferva) {
+                    (next_u32(rng) & 3) as u8
+                } else {
+                    0
+                };
+                ed.set(ppos + IVec3::Y, pad, BlockShape::FlatPad, orient);
             } else if (matches!(biome, BiomeType::CoralReefs | BiomeType::WarmOcean)
                 || g_vox == Voxel::Coralstone)
                 && roll < 42
             {
-                let (v, shape) = if roll < 24 {
-                    (reef_fan, BlockShape::CoralFan)
+                if two_deep && (24..34).contains(&roll) {
+                    ed.set_pair(ppos, Voxel::AquaSeaWhipBody, Voxel::AquaSeaWhipTip);
                 } else {
-                    (reef_coral, BlockShape::CrossBillboard)
-                };
-                ed.set(ppos, v, shape, 0);
+                    let (v, shape) = if roll < 24 {
+                        (reef_fan, BlockShape::CoralFan)
+                    } else {
+                        (reef_coral, BlockShape::CrossBillboard)
+                    };
+                    ed.set(ppos, v, shape, 0);
+                }
             } else if !is_freshwater && two_deep && roll >= 78 {
                 let (plant, tip) =
                     if matches!(biome, BiomeType::ColdOcean) || roll.is_multiple_of(2) {
@@ -1028,14 +1034,29 @@ fn bonemeal_terrain(
             if !bot_v.can_be_placed_on_ground(g_vox) {
                 continue;
             }
-            let shape = if bot_v.is_mushroom() {
-                BlockShape::Mushroom
+            let shape = bot_v.default_shape();
+            let orient = if bot_v == Voxel::VegeElephantEarBottom {
+                (next_u32(rng) & 3) as u8
+            } else if bot_v == Voxel::VegeClover {
+                let mut o = (next_u32(rng) & 3) as u8;
+                if next_u32(rng).is_multiple_of(3) {
+                    o |= 0x10;
+                }
+                if next_u32(rng).is_multiple_of(4) {
+                    o |= 1 << 2;
+                }
+                o
             } else {
-                BlockShape::CrossBillboard
+                0
             };
-            ed.set(ppos, bot_v, shape, 0);
+            ed.set(ppos, bot_v, shape, orient);
             if let Some(top_v) = top_opt {
-                ed.set(ppos + IVec3::Y, top_v, BlockShape::CrossBillboard, 0);
+                let top_orient = if bot_v == Voxel::VegeElephantEarBottom {
+                    orient
+                } else {
+                    0
+                };
+                ed.set(ppos + IVec3::Y, top_v, top_v.default_shape(), top_orient);
             }
             spawned += 1;
         }
@@ -1077,9 +1098,10 @@ fn pick_dry_flora(
                 pick_weighted(
                     r,
                     &[
-                        (40, Voxel::VegeTundraWildgrass),
-                        (27, Voxel::VegeArcticMossgrass),
+                        (34, Voxel::VegeTundraWildgrass),
+                        (23, Voxel::VegeArcticMossgrass),
                         (14, Voxel::VegeTundraBush),
+                        (10, Voxel::VegeCottongrass),
                         (10, Voxel::VegeBracken),
                         (5, Voxel::MushroomAmanita),
                         (4, Voxel::MushroomPorcini),
@@ -1119,7 +1141,14 @@ fn pick_dry_flora(
                 (Voxel::VegeSeaOatsBody, Some(Voxel::VegeSeaOatsTip))
             } else {
                 (
-                    pick_weighted(r, &[(55, Voxel::VegeDrygrass), (45, Voxel::VegeSandyShrub)]),
+                    pick_weighted(
+                        r,
+                        &[
+                            (35, Voxel::VegeBeachGrass),
+                            (35, Voxel::VegeDrygrass),
+                            (30, Voxel::VegeSandyShrub),
+                        ],
+                    ),
                     None,
                 )
             });
@@ -1128,11 +1157,13 @@ fn pick_dry_flora(
             pick_weighted(
                 r,
                 &[
-                    (45, Voxel::VegeDrygrass),
-                    (23, Voxel::VegeDeadBush),
-                    (16, Voxel::VegeSandyShrub),
-                    (8, Voxel::VegeCactusBarrel),
-                    (8, Voxel::VegeCactusPrickly),
+                    (38, Voxel::VegeDrygrass),
+                    (19, Voxel::VegeDeadBush),
+                    (14, Voxel::VegeSandyShrub),
+                    (7, Voxel::VegeCactusBarrel),
+                    (7, Voxel::VegeCactusPrickly),
+                    (8, Voxel::FlowerCactusFlower),
+                    (7, Voxel::VegeAloe),
                 ],
             ),
             None,
@@ -1144,78 +1175,155 @@ fn pick_dry_flora(
     }
 
     let (tall_pair, tall_at, table): (Option<(Voxel, Voxel)>, u32, &[(u32, Voxel)]) = match biome {
+        BiomeType::FlowerMeadow => {
+            if two_high && r >= 74 {
+                let pair = match (next_u32(rng)) % 6 {
+                    0 => (Voxel::FlowerLilacBody, Voxel::FlowerLilacTip),
+                    1 => (Voxel::FlowerPeonyBody, Voxel::FlowerPeonyTip),
+                    2 => (Voxel::FlowerRoseBushBody, Voxel::FlowerRoseBushTip),
+                    3 => (Voxel::FlowerFireweedBody, Voxel::FlowerFireweedTip),
+                    4 => (Voxel::FlowerHydrangeaBody, Voxel::FlowerHydrangeaTip),
+                    _ => (Voxel::FlowerMartagonLilyBody, Voxel::FlowerMartagonLilyTip),
+                };
+                return Some((pair.0, Some(pair.1)));
+            }
+            return Some((
+                pick_weighted(
+                    r,
+                    &[
+                        (12, Voxel::VegeWildgrass),
+                        (8, Voxel::VegeClover),
+                        (10, Voxel::FlowerDandelion),
+                        (10, Voxel::FlowerPoppy),
+                        (9, Voxel::FlowerCornflower),
+                        (8, Voxel::FlowerOxeyeDaisy),
+                        (8, Voxel::FlowerLupine),
+                        (8, Voxel::FlowerHeather),
+                        (7, Voxel::FlowerAllium),
+                        (6, Voxel::FlowerAzureBluet),
+                        (7, Voxel::FlowerBluebell),
+                        (7, Voxel::FlowerLilyOfTheValley),
+                    ],
+                ),
+                None,
+            ));
+        }
         BiomeType::Rainforest => (
-            Some((Voxel::VegeJungleFernBody, Voxel::VegeJungleFernTip)),
-            82,
+            Some(if r >= 94 {
+                (Voxel::FlowerHeliconiaBody, Voxel::FlowerHeliconiaTip)
+            } else if r >= 89 {
+                (Voxel::FlowerBegoniaBody, Voxel::FlowerBegoniaTip)
+            } else if r >= 84 {
+                (Voxel::VegeElephantEarBottom, Voxel::VegeElephantEarTop)
+            } else {
+                (Voxel::VegeJungleFernBody, Voxel::VegeJungleFernTip)
+            }),
+            80,
             &[
-                (34, Voxel::VegeFern),
-                (24, Voxel::VegeWildgrass),
-                (16, Voxel::VegeMossgrass),
-                (18, Voxel::VegeBush),
+                (24, Voxel::VegeFern),
+                (16, Voxel::VegeJungleBrake),
+                (18, Voxel::VegeWildgrass),
+                (12, Voxel::VegeMossgrass),
+                (12, Voxel::VegeBush),
+                (8, Voxel::FlowerBlueOrchid),
                 (4, Voxel::MushroomAmanita),
-                (4, Voxel::MushroomField),
+                (6, Voxel::MushroomField),
             ],
         ),
         BiomeType::MistyWoods => (
             None,
             100,
             &[
-                (35, Voxel::VegeFern),
-                (25, Voxel::VegeBracken),
-                (23, Voxel::VegeMossgrass),
-                (10, Voxel::MushroomPorcini),
-                (7, Voxel::MushroomIndigo),
+                (26, Voxel::VegeFern),
+                (20, Voxel::VegeBracken),
+                (16, Voxel::VegeMossgrass),
+                (8, Voxel::VegeClover),
+                (8, Voxel::FlowerBluebell),
+                (7, Voxel::FlowerLilyOfTheValley),
+                (9, Voxel::MushroomPorcini),
+                (6, Voxel::MushroomIndigo),
             ],
         ),
         BiomeType::WillowMarsh | BiomeType::MangroveSwamp | BiomeType::Mudflats => (
-            Some((Voxel::VegeCattailBody, Voxel::VegeCattailTip)),
-            78,
+            Some(if r >= 88 {
+                (Voxel::VegeSedgeGrassBody, Voxel::VegeSedgeGrassTip)
+            } else {
+                (Voxel::VegeCattailBody, Voxel::VegeCattailTip)
+            }),
+            76,
             &[
-                (45, Voxel::VegeMossgrass),
-                (27, Voxel::VegeFern),
-                (16, Voxel::VegeCattailBush),
-                (12, Voxel::MushroomPorcini),
+                (30, Voxel::VegeMossgrass),
+                (20, Voxel::VegeFern),
+                (14, Voxel::VegeCottongrass),
+                (12, Voxel::VegeCattailBush),
+                (8, Voxel::FlowerBlueOrchid),
+                (7, Voxel::FlowerBluebell),
+                (9, Voxel::MushroomPorcini),
             ],
         ),
         BiomeType::Savanna | BiomeType::VolcanicWastes => (
             None,
             100,
             &[
-                (56, Voxel::VegeDrygrass),
-                (27, Voxel::VegeWildgrass),
-                (17, Voxel::VegeSandyShrub),
+                (48, Voxel::VegeDrygrass),
+                (22, Voxel::VegeWildgrass),
+                (14, Voxel::VegeSandyShrub),
+                (8, Voxel::VegeAloe),
+                (8, Voxel::FlowerPoppy),
             ],
         ),
         BiomeType::BambooGrove => (
-            None,
-            100,
+            Some(if r >= 92 {
+                (Voxel::FlowerGardeniaBody, Voxel::FlowerGardeniaTip)
+            } else {
+                (Voxel::FlowerSnapdragonBody, Voxel::FlowerSnapdragonTip)
+            }),
+            86,
             &[
-                (46, Voxel::VegeFern),
-                (31, Voxel::VegeWildgrass),
-                (17, Voxel::VegeBush),
+                (42, Voxel::VegeFern),
+                (28, Voxel::VegeWildgrass),
+                (16, Voxel::VegeBush),
+                (8, Voxel::FlowerBluebell),
                 (6, Voxel::MushroomPorcini),
             ],
         ),
         BiomeType::VerdantWoods | BiomeType::AutumnForest | BiomeType::SakuraGrove => (
-            Some((Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip)),
+            Some(if r >= 93 {
+                (Voxel::FlowerGoldenrodBody, Voxel::FlowerGoldenrodTip)
+            } else {
+                (Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip)
+            }),
             86,
             &[
-                (44, Voxel::VegeWildgrass),
-                (24, Voxel::VegeFern),
-                (12, Voxel::VegeBush),
-                (12, Voxel::VegeBracken),
+                (28, Voxel::VegeWildgrass),
+                (18, Voxel::VegeFern),
+                (10, Voxel::VegeClover),
+                (10, Voxel::VegeBush),
+                (10, Voxel::VegeBracken),
+                (6, Voxel::FlowerDandelion),
+                (5, Voxel::FlowerCornflower),
+                (5, Voxel::FlowerHeather),
                 (4, Voxel::MushroomPorcini),
                 (4, Voxel::MushroomAmanita),
             ],
         ),
         _ => (
-            Some((Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip)),
+            Some(if r >= 94 {
+                (Voxel::FlowerRoseBushBody, Voxel::FlowerRoseBushTip)
+            } else {
+                (Voxel::VegeSilvergrassBody, Voxel::VegeSilvergrassTip)
+            }),
             84,
             &[
-                (50, Voxel::VegeWildgrass),
-                (22, Voxel::VegeFern),
-                (14, Voxel::VegeBush),
-                (9, Voxel::VegeBracken),
+                (30, Voxel::VegeWildgrass),
+                (18, Voxel::VegeFern),
+                (10, Voxel::VegeClover),
+                (10, Voxel::VegeBush),
+                (8, Voxel::VegeBracken),
+                (5, Voxel::FlowerDandelion),
+                (5, Voxel::FlowerPoppy),
+                (5, Voxel::FlowerOxeyeDaisy),
+                (4, Voxel::FlowerAzureBluet),
                 (3, Voxel::MushroomField),
                 (2, Voxel::MushroomPorcini),
             ],

@@ -987,6 +987,61 @@ fn emit_pixel_box(
     );
 }
 
+/// Emits two crossed double-sided diagonal planes centered inside a flower pot
+/// (scaled cleanly in 0..16 texel coordinates with rigid foliage lighting).
+#[allow(clippy::too_many_arguments)]
+fn emit_potted_cross(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    y_min_px: f32,
+    y_max_px: f32,
+    half_span_px: f32,
+    layer: u16,
+    frame_count: f32,
+) {
+    const PX: f32 = 1.0 / 16.0;
+    const INV_SQRT2: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    let d = half_span_px * INV_SQRT2;
+    let cx = fx + 8.0 * PX;
+    let cz = fz + 8.0 * PX;
+    let y0 = fy + y_min_px * PX;
+    let y1 = fy + y_max_px * PX;
+    let dx = d * PX;
+    let n_up = [0.0, 1.0, 0.0];
+    let tint = [1.0, 1.0, 1.0, 6.0];
+    let uv = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+    let uv_rev = [[1.0, 1.0], [0.0, 1.0], [0.0, 0.0], [1.0, 0.0]];
+
+    let planes = [
+        [
+            [cx - dx, y0, cz - dx],
+            [cx + dx, y0, cz + dx],
+            [cx + dx, y1, cz + dx],
+            [cx - dx, y1, cz - dx],
+        ],
+        [
+            [cx - dx, y0, cz + dx],
+            [cx + dx, y0, cz - dx],
+            [cx + dx, y1, cz - dx],
+            [cx - dx, y1, cz + dx],
+        ],
+    ];
+    for pts in planes {
+        push_quad_face_uvs(buffers, pts, n_up, layer, frame_count, tint, uv);
+        push_quad_face_uvs(
+            buffers,
+            [pts[1], pts[0], pts[3], pts[2]],
+            n_up,
+            layer,
+            frame_count,
+            tint,
+            uv_rev,
+        );
+    }
+}
+
 /// Terracotta flower pot: 6x6x6 hollow rim with inner soil bed (`y = 4/16`).
 #[allow(clippy::too_many_arguments)]
 pub fn mesh_flower_pot(
@@ -996,6 +1051,7 @@ pub fn mesh_flower_pot(
     fz: f32,
     pot_layer: u16,
     dirt_layer: u16,
+    potted_layer: Option<(u16, f32)>,
 ) {
     let tint = [1.0, 1.0, 1.0, 0.0];
     // 4 outer 1px terracotta walls forming the hollow 6x6x6 pot [5..11, 0..6, 5..11]
@@ -1089,6 +1145,9 @@ pub fn mesh_flower_pot(
         [4.0, 4.0, 12.0, 12.0],
         [4.0, 4.0, 12.0, 12.0],
     );
+    if let Some((layer, fc)) = potted_layer {
+        emit_potted_cross(buffers, fx, fy, fz, 4.0, 16.0, 5.4, layer, fc);
+    }
 }
 
 /// Wide stepped square terracotta planter (same 6/16 height as regular FlowerPot,
@@ -1101,6 +1160,7 @@ pub fn mesh_flower_pot_large(
     fz: f32,
     pot_layer: u16,
     dirt_layer: u16,
+    potted_layers: Option<((u16, f32), (u16, f32))>,
 ) {
     let tint = [1.0, 1.0, 1.0, 0.0];
 
@@ -1258,6 +1318,10 @@ pub fn mesh_flower_pot_large(
         [3.0, 3.0, 13.0, 13.0],
         [3.0, 11.5, 13.0, 15.0],
     );
+    if let Some(((body_layer, body_fc), (tip_layer, tip_fc))) = potted_layers {
+        emit_potted_cross(buffers, fx, fy, fz, 4.5, 15.5, 5.5, body_layer, body_fc);
+        emit_potted_cross(buffers, fx, fy, fz, 15.5, 26.5, 5.5, tip_layer, tip_fc);
+    }
 }
 
 /// Rotating brass-stand world globe (`deco_globe_stand` stays fixed while the inner globe spins).

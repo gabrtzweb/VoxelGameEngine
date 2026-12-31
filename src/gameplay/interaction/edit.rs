@@ -327,6 +327,55 @@ pub(super) fn edit_voxels(
         });
         (vec![target.hit_voxel], Vec::new(), true)
     } else if place_action
+        && place_just_pressed
+        && let Some(pot_voxel) = world
+            .get_voxel(target.hit_voxel)
+            .filter(|v| matches!(v, Voxel::FlowerPot | Voxel::FlowerPotLarge))
+        && {
+            let (_, cur_orient) = world.get_shape(target.hit_voxel);
+            let sneaking =
+                keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
+            let can_plant = cur_orient == 0
+                && active_place_voxel
+                    .and_then(|held| pot_voxel.potted_code_for_plant(held))
+                    .is_some();
+            let can_remove = cur_orient > 0
+                && pot_voxel.resolve_potted_plant(cur_orient).is_some()
+                && (selected.0.is_none() || !sneaking);
+            can_plant || can_remove
+        }
+    {
+        let (pot_shape, cur_orient) = world.get_shape(target.hit_voxel);
+        if cur_orient == 0 {
+            let held = active_place_voxel.unwrap();
+            let code = pot_voxel.potted_code_for_plant(held).unwrap();
+            world.set_shape(target.hit_voxel, pot_shape, code);
+            modifications.record_shape(target.hit_voxel, pot_shape, code);
+            commands.trigger(BlockPlaceEvent {
+                position: target.hit_voxel,
+                voxel: held,
+            });
+            (vec![target.hit_voxel], Vec::new(), false)
+        } else {
+            let plant = pot_voxel.resolve_potted_plant(cur_orient).unwrap();
+            world.set_shape(target.hit_voxel, pot_shape, 0);
+            modifications.record_shape(target.hit_voxel, pot_shape, 0);
+            if *game_mode == GameMode::Survival {
+                commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
+                    position: target.hit_voxel.as_vec3() + Vec3::new(0.5, 0.45, 0.5),
+                    velocity: Vec3::new(0.0, 2.2, 0.0),
+                    voxel: plant,
+                    pickup_delay: 0.25,
+                    durability: None,
+                });
+            }
+            commands.trigger(BlockPlaceEvent {
+                position: target.hit_voxel,
+                voxel: plant,
+            });
+            (vec![target.hit_voxel], Vec::new(), true)
+        }
+    } else if place_action
         && selected.0.is_none()
         && place_just_pressed
         && let Some(hit_voxel) = world.get_voxel(target.hit_voxel)
@@ -2015,6 +2064,15 @@ pub(super) fn edit_voxels(
                         velocity: Vec3::new(angle.cos() * 0.9, 2.4, angle.sin() * 0.9),
                         voxel: break_voxel,
                         pickup_delay: 0.38,
+                        durability: None,
+                    });
+                }
+                if let Some(plant) = v.resolve_potted_plant(broken_orientation) {
+                    commands.trigger(crate::gameplay::item_drops::SpawnItemDropEvent {
+                        position: broken_pos.as_vec3() + Vec3::new(0.5, 0.45, 0.5),
+                        velocity: Vec3::new(0.0, 2.5, 0.0),
+                        voxel: plant,
+                        pickup_delay: 0.35,
                         durability: None,
                     });
                 }

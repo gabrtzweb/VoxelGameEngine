@@ -16,7 +16,8 @@ tree_oak_bark
 tree_oak_log
 tree_oak_branch
 tree_oak_leaves
-BLOCKS 42
+BLOCKS 43
+0 0 -1 0 2 2
 -1 0 0 0 1 0
 0 0 0 1 0 0
 1 0 0 0 1 0

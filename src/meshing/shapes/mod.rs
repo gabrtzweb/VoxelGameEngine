@@ -370,13 +370,34 @@ pub fn mesh_shaped_voxels(
         if shape == BlockShape::FlowerPot {
             let (dirt_layer, _) =
                 textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
-            fixtures::mesh_flower_pot(buffers, fx, fy, fz, side_layer, dirt_layer);
+            let potted_layer = voxel.resolve_potted_plant(orientation).map(|plant| {
+                let (l, fc) =
+                    textures.get_face_texture_info(plant, world_voxel, FaceDirection::PositiveX);
+                (l, fc as f32)
+            });
+            fixtures::mesh_flower_pot(buffers, fx, fy, fz, side_layer, dirt_layer, potted_layer);
             continue;
         }
         if shape == BlockShape::FlowerPotLarge {
             let (dirt_layer, _) =
                 textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveY);
-            fixtures::mesh_flower_pot_large(buffers, fx, fy, fz, side_layer, dirt_layer);
+            let potted_layers = voxel.resolve_potted_plant(orientation).map(|body| {
+                let tip = body.double_tall_top_partner().unwrap_or(body);
+                let (bl, bfc) =
+                    textures.get_face_texture_info(body, world_voxel, FaceDirection::PositiveX);
+                let (tl, tfc) =
+                    textures.get_face_texture_info(tip, world_voxel, FaceDirection::PositiveX);
+                ((bl, bfc as f32), (tl, tfc as f32))
+            });
+            fixtures::mesh_flower_pot_large(
+                buffers,
+                fx,
+                fy,
+                fz,
+                side_layer,
+                dirt_layer,
+                potted_layers,
+            );
             continue;
         }
         if shape == BlockShape::Globe {
@@ -591,6 +612,54 @@ pub fn mesh_shaped_voxels(
                 0,
                 spire_layer,
                 frame_count_f32,
+                [1.0, 1.0, 1.0, 6.0],
+            );
+            if voxel == Voxel::CypressKnee
+                && let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel)
+            {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
+        if shape == BlockShape::BanyanRoot {
+            let above_same = world.get_voxel(world_voxel + IVec3::Y) == Some(voxel);
+            let below_same = world.get_voxel(world_voxel - IVec3::Y) == Some(voxel);
+            let below2_same = world.get_voxel(world_voxel - IVec3::Y * 2) == Some(voxel);
+            let grounded = world
+                .get_voxel(world_voxel - IVec3::Y)
+                .is_some_and(Voxel::is_solid_opaque);
+            let segment = if !below_same {
+                if grounded { 4 } else { 3 }
+            } else if !above_same {
+                0
+            } else if !below2_same {
+                2
+            } else {
+                1
+            };
+            let (root_layer, root_fc) = textures.get_banyan_root_layer(segment, world_voxel);
+            mesh_cross_billboard_oriented(
+                buffers,
+                fx,
+                fy,
+                fz,
+                0,
+                root_layer,
+                root_fc as f32,
                 [1.0, 1.0, 1.0, 6.0],
             );
             continue;
@@ -1203,6 +1272,8 @@ pub fn mesh_shaped_voxels(
                 "tree_roots_branch" => Some(Voxel::RootswoodLog),
                 "tree_charred_branch" => Some(Voxel::CharredLog),
                 "tree_driftwood_branch" => Some(Voxel::DriftwoodLog),
+                "tree_cypress_branch" => Some(Voxel::CypressLog),
+                "tree_banyan_branch" => Some(Voxel::BanyanLog),
                 _ => None,
             };
             let bark_layer = log_voxel
@@ -1507,6 +1578,7 @@ pub fn mesh_shaped_voxels(
             | BlockShape::FlowerEpiphyte
             | BlockShape::FanWorm
             | BlockShape::Spire
+            | BlockShape::BanyanRoot
             | BlockShape::PalmSkirt => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(

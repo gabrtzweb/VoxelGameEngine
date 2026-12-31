@@ -470,6 +470,8 @@ pub fn is_sapling(voxel: Voxel) -> bool {
             | Voxel::PineSapling
             | Voxel::WillowSapling
             | Voxel::YewSapling
+            | Voxel::CypressSapling
+            | Voxel::BanyanSapling
             | Voxel::WildBambooSapling
     )
 }
@@ -488,6 +490,8 @@ pub fn sapling_to_prefab_family(voxel: Voxel) -> Option<&'static str> {
         Voxel::PineSapling => Some("pine"),
         Voxel::WillowSapling => Some("willow"),
         Voxel::YewSapling => Some("yew"),
+        Voxel::CypressSapling => Some("cypress"),
+        Voxel::BanyanSapling => Some("banyan"),
         _ => None,
     }
 }

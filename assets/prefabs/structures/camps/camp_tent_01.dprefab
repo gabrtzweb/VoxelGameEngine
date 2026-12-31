@@ -11,7 +11,7 @@ FOUNDATION stone_skirt
 LOD 5.00 0.00 0.00 tree_pine_planks none false
 SOCKETS 0
 MARKERS 0
-PALETTE 12
+PALETTE 13
 deco_path_dirty
 soil_grass
 vege_wildgrass
@@ -20,11 +20,12 @@ tree_pine_planks
 deco_fabric_red
 tree_pine_log
 deco_iron_lantern
+organic_fur_carpet
 util_barrel
 deco_campfire_lit
 util_crate_empty
 deco_wool
-BLOCKS 259
+BLOCKS 263
 -4 0 -5 0 0 0
 -3 0 -5 1 0 0
 -1 0 -5 1 0 0
@@ -180,19 +181,23 @@ BLOCKS 259
 6 1 -2 2 8 0
 -6 1 -1 3 8 0
 -3 1 -1 4 1 2
+0 1 -1 8 20 0
+1 1 -1 8 20 0
 3 1 -1 4 1 2
-5 1 -1 8 29 0
--5 1 0 9 19 0
+5 1 -1 9 29 0
+-5 1 0 10 19 0
 -3 1 0 4 3 0
--1 1 0 10 29 0
-0 1 0 11 1 0
-1 1 0 11 1 0
+-1 1 0 11 29 0
+0 1 0 12 1 0
+1 1 0 12 1 0
 3 1 0 4 3 0
 6 1 0 2 8 0
 -6 1 1 2 8 0
 -5 1 1 2 8 0
 -4 1 1 2 8 0
 -3 1 1 4 1 3
+0 1 1 8 20 0
+1 1 1 8 20 0
 3 1 1 4 1 3
 6 1 1 2 8 0
 -4 1 2 4 1 5
@@ -219,7 +224,7 @@ BLOCKS 259
 4 1 4 2 8 0
 5 1 4 2 8 0
 -4 1 5 2 8 0
--2 1 5 8 29 0
+-2 1 5 9 29 0
 0 2 -3 4 3 0
 -3 2 -2 6 0 0
 -2 2 -2 5 0 0

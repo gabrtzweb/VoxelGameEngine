@@ -62,6 +62,7 @@ pub enum BlockShape {
     FlowerRosette = 53,
     FlowerBasal = 54,
     FlowerEpiphyte = 55,
+    BanyanRoot = 56,
 }
 
 #[repr(u8)]
@@ -96,8 +97,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 56 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 56] {
+    /// All 57 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 57] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -155,6 +156,7 @@ impl BlockShape {
             BlockShape::FlowerRosette,
             BlockShape::FlowerBasal,
             BlockShape::FlowerEpiphyte,
+            BlockShape::BanyanRoot,
         ]
     }
 
@@ -226,6 +228,7 @@ impl BlockShape {
             Self::FlowerRosette => "Rosette Flower",
             Self::FlowerBasal => "Basal Flower",
             Self::FlowerEpiphyte => "Epiphyte Flower",
+            Self::BanyanRoot => "Banyan Root",
         }
     }
 
@@ -287,6 +290,7 @@ impl BlockShape {
             Self::FlowerRosette => "FLOWER_ROSETTE",
             Self::FlowerBasal => "FLOWER_BASAL",
             Self::FlowerEpiphyte => "FLOWER_EPIPHYTE",
+            Self::BanyanRoot => "BANYAN_ROOT",
         }
     }
 
@@ -303,8 +307,6 @@ impl BlockShape {
             | Self::Campfire
             | Self::Carpet
             | Self::Nest
-            | Self::FlowerPot
-            | Self::FlowerPotLarge
             | Self::Mushroom
             | Self::RecessedBox
             | Self::Spire
@@ -312,7 +314,8 @@ impl BlockShape {
             | Self::FlowerStar
             | Self::FlowerSplayed
             | Self::FlowerRosette
-            | Self::FlowerBasal => 1,
+            | Self::FlowerBasal
+            | Self::BanyanRoot => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
             Self::Stair => 8,
             Self::Column => 7,
@@ -340,6 +343,8 @@ impl BlockShape {
             | Self::FlowerEpiphyte => 4,
             Self::Clover => 32,
             Self::GiantClam => 16,
+            Self::FlowerPot => 14,
+            Self::FlowerPotLarge => 12,
             Self::CobwebArch | Self::Lantern => 2,
         }
     }
@@ -467,10 +472,15 @@ impl BlockShape {
                     "Closed"
                 }
             }
+            Self::FlowerPot | Self::FlowerPotLarge => {
+                if orientation == 0 {
+                    "Empty"
+                } else {
+                    "Potted"
+                }
+            }
             Self::Carpet
             | Self::Nest
-            | Self::FlowerPot
-            | Self::FlowerPotLarge
             | Self::Mushroom
             | Self::RecessedBox
             | Self::Spire
@@ -479,6 +489,7 @@ impl BlockShape {
             | Self::FlowerSplayed
             | Self::FlowerRosette
             | Self::FlowerBasal => "Floor",
+            Self::BanyanRoot => "Hanging",
         }
     }
 
@@ -658,20 +669,34 @@ impl BlockShape {
                 None,
             ),
             Self::Nest => ([Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.25, 1.0)], None),
-            Self::FlowerPot => (
-                [
-                    Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
-                    Vec3::new(11.0 / 16.0, 6.0 / 16.0, 11.0 / 16.0),
-                ],
-                None,
-            ),
-            Self::FlowerPotLarge => (
-                [
-                    Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
-                    Vec3::new(15.0 / 16.0, 6.0 / 16.0, 15.0 / 16.0),
-                ],
-                None,
-            ),
+            Self::FlowerPot => {
+                let bbox = if orientation > 0 {
+                    [
+                        Vec3::new(4.5 / 16.0, 0.0, 4.5 / 16.0),
+                        Vec3::new(11.5 / 16.0, 13.5 / 16.0, 11.5 / 16.0),
+                    ]
+                } else {
+                    [
+                        Vec3::new(5.0 / 16.0, 0.0, 5.0 / 16.0),
+                        Vec3::new(11.0 / 16.0, 6.0 / 16.0, 11.0 / 16.0),
+                    ]
+                };
+                (bbox, None)
+            }
+            Self::FlowerPotLarge => {
+                let bbox = if orientation > 0 {
+                    [
+                        Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
+                        Vec3::new(15.0 / 16.0, 1.0, 15.0 / 16.0),
+                    ]
+                } else {
+                    [
+                        Vec3::new(1.0 / 16.0, 0.0, 1.0 / 16.0),
+                        Vec3::new(15.0 / 16.0, 6.0 / 16.0, 15.0 / 16.0),
+                    ]
+                };
+                (bbox, None)
+            }
             Self::Globe => (
                 [
                     Vec3::new(3.0 / 16.0, 0.0, 3.0 / 16.0),
@@ -805,6 +830,10 @@ impl BlockShape {
                 None,
             ),
             Self::FlowerEpiphyte => ([Vec3::new(0.1, 0.0, 0.1), Vec3::new(0.9, 0.9, 0.9)], None),
+            Self::BanyanRoot => (
+                [Vec3::new(0.18, 0.0, 0.18), Vec3::new(0.82, 1.0, 0.82)],
+                None,
+            ),
             Self::Clover => (
                 [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 3.0 / 16.0, 1.0)],
                 None,

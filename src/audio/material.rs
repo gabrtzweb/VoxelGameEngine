@@ -125,7 +125,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
 
     // Trees & wood variants
     if id.starts_with("tree_") {
-        if id.contains("_leaves") || id.ends_with("_sapling") {
+        if id.contains("_leaves") || id.ends_with("_sapling") || id == "tree_banyan_root" {
             return SoundMaterial::Leaves;
         }
         if id.starts_with("tree_birch_")
@@ -146,6 +146,8 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
             || id.starts_with("tree_rootswood_")
             || id.starts_with("tree_roots_")
             || id.starts_with("tree_charred_")
+            || id.starts_with("tree_cypress_")
+            || id.starts_with("tree_banyan_")
         {
             return SoundMaterial::WoodHeavy;
         }
@@ -167,7 +169,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         if id.starts_with("deco_lamp") || id == "deco_globe" {
             return SoundMaterial::Glass;
         }
-        if id == "deco_wool"
+        if id.starts_with("deco_wool")
             || id.starts_with("deco_fabric")
             || id == "deco_thatch"
             || id == "deco_wicker"
@@ -254,7 +256,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         if id == "organic_fossil_matrix" {
             return SoundMaterial::Stone;
         }
-        if id.starts_with("organic_cobweb") || id == "organic_fur" {
+        if id.starts_with("organic_cobweb") || id.starts_with("organic_fur") {
             return SoundMaterial::Fabric;
         }
         return SoundMaterial::Mud;

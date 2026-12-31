@@ -146,10 +146,10 @@ pub fn update_wind_blade_particles(
 
 const MAX_FALLING_LEAVES: usize = 768;
 const LEAF_ATLAS_W: usize = 64;
-const LEAF_ATLAS_H: usize = 48;
+const LEAF_ATLAS_H: usize = 56;
 const LEAF_CELL: usize = 8;
 
-const LEAF_PARTICLE_FILES: [&str; 48] = [
+const LEAF_PARTICLE_FILES: [&str; 54] = [
     // 0..3: Cherry (pre-colored pink, no tint)
     "assets/textures/particles/leaf_cherry.png",
     "assets/textures/particles/leaf_cherry1.png",
@@ -213,6 +213,14 @@ const LEAF_PARTICLE_FILES: [&str; 48] = [
     "assets/textures/particles/leaf_yew.png",
     "assets/textures/particles/leaf_yew1.png",
     "assets/textures/particles/leaf_yew2.png",
+    // 48..51: Cypress (pre-colored swamp green, no tint)
+    "assets/textures/particles/leaf_cypress.png",
+    "assets/textures/particles/leaf_cypress1.png",
+    "assets/textures/particles/leaf_cypress2.png",
+    // 51..54: Banyan (grayscale -> biome tinted)
+    "assets/textures/particles/leaf_banyan.png",
+    "assets/textures/particles/leaf_banyan1.png",
+    "assets/textures/particles/leaf_banyan2.png",
 ];
 
 #[derive(Component)]
@@ -263,7 +271,7 @@ impl Default for FallingLeaf {
 pub struct FallingLeafPool {
     leaves: Vec<FallingLeaf>,
     cursor: usize,
-    uv_rects: [[f32; 4]; 48],
+    uv_rects: [[f32; 4]; 54],
     mesh_handle: Handle<Mesh>,
     rng: u64,
 }
@@ -297,7 +305,7 @@ pub fn setup_falling_leaf_particles(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let mut atlas_bytes = vec![0u8; LEAF_ATLAS_W * LEAF_ATLAS_H * 4];
-    let mut uv_rects = [[0.0f32; 4]; 48];
+    let mut uv_rects = [[0.0f32; 4]; 54];
 
     for (idx, path) in LEAF_PARTICLE_FILES.iter().enumerate() {
         let col = idx % (LEAF_ATLAS_W / LEAF_CELL);
@@ -406,6 +414,8 @@ fn leaf_particle_spec(voxel: Voxel) -> (usize, usize, bool) {
         Voxel::PalmLeaves => (36, 3, false),
         Voxel::WillowLeaves => (42, 3, true),
         Voxel::YewLeaves => (45, 3, true),
+        Voxel::CypressLeaves => (48, 3, false),
+        Voxel::BanyanLeaves => (51, 3, true),
         _ => (3, 6, true),
     }
 }

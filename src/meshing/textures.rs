@@ -110,6 +110,15 @@ pub struct ElephantEarLayers {
     pub leaf_mid: u16,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct BanyanRootLayers {
+    pub base: FaceTextureInfo,
+    pub middle: FaceTextureInfo,
+    pub frustum: FaceTextureInfo,
+    pub tip: FaceTextureInfo,
+    pub tip_merge: FaceTextureInfo,
+}
+
 #[derive(Resource, Clone, Debug)]
 
 pub struct VoxelTextureRegistry {
@@ -135,6 +144,7 @@ pub struct VoxelTextureRegistry {
     pub sugarcane_leaves: Option<FaceTextureInfo>,
     pub vine_flaps: Option<FaceTextureInfo>,
     pub elephant_ear: Option<ElephantEarLayers>,
+    pub banyan_root: Option<BanyanRootLayers>,
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -173,6 +183,7 @@ impl Default for VoxelTextureRegistry {
             sugarcane_leaves: None,
             vine_flaps: None,
             elephant_ear: None,
+            banyan_root: None,
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -380,6 +391,35 @@ impl VoxelTextureRegistry {
         let start = face.start_layer + variant * face.frame_count;
 
         (start, face.frame_count)
+    }
+
+    /// Selects the exact contextual `BanyanRoot` segment layer (`0=base`, `1=middle`, `2=frustum`,
+    /// `3=tip`, `4=tip_merge`) with deterministic spatial hash variant sampling.
+    pub fn get_banyan_root_layer(&self, segment: u8, world_voxel: IVec3) -> (u16, u16) {
+        let Some(ref br) = self.banyan_root else {
+            return (0, 1);
+        };
+        let face = match segment {
+            0 => br.base,
+            2 => br.frustum,
+            3 => br.tip,
+            4 => br.tip_merge,
+            _ => br.middle,
+        };
+        if face.variant_count <= 1 {
+            return (face.start_layer, face.frame_count);
+        }
+        let mut h = (world_voxel.x as u32).wrapping_mul(0x85EB_CA6B);
+        h ^= (world_voxel.y as u32).wrapping_mul(0xC2B2_AE35);
+        h ^= (world_voxel.z as u32).wrapping_mul(0x27D4_EB2D);
+        h ^= h >> 16;
+        h = h.wrapping_mul(0x1656_67B1);
+        h ^= h >> 13;
+        let variant = (h as usize % face.variant_count as usize) as u16;
+        (
+            face.start_layer + variant * face.frame_count,
+            face.frame_count,
+        )
     }
 }
 
@@ -982,6 +1022,27 @@ pub fn build_voxel_texture_array_with_resolution(
             leaf_torn: load_ee("vege_elephant_ear_leaf_torn"),
             leaf_small: load_ee("vege_elephant_ear_leaf_small"),
             leaf_mid: load_ee("vege_elephant_ear_leaf"),
+        });
+    }
+
+    if Path::new("assets/textures/blocks/tree_banyan_root_middle.png").exists() {
+        let mut load_br = |name: &str| {
+            get_or_load_face(
+                name,
+                None,
+                None,
+                name,
+                [95, 75, 41, 255],
+                &mut raw_layers,
+                &mut current_layer,
+            )
+        };
+        registry.banyan_root = Some(BanyanRootLayers {
+            base: load_br("tree_banyan_root_base"),
+            middle: load_br("tree_banyan_root_middle"),
+            frustum: load_br("tree_banyan_root_frustum"),
+            tip: load_br("tree_banyan_root_tip"),
+            tip_merge: load_br("tree_banyan_root_tip_merge"),
         });
     }
 

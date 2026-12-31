@@ -357,7 +357,7 @@ impl TerrainGenerator {
 pub const DISPLAY_WORLD_CHUNK_MIN_X: i32 = -5;
 pub const DISPLAY_WORLD_CHUNK_MAX_X: i32 = 25;
 pub const DISPLAY_WORLD_CHUNK_MIN_Z: i32 = -5;
-pub const DISPLAY_WORLD_CHUNK_MAX_Z: i32 = 14;
+pub const DISPLAY_WORLD_CHUNK_MAX_Z: i32 = 18;
 pub const DISPLAY_WORLD_CHUNK_MAX_Y: i32 = 4;
 pub const DISPLAY_WORLD_MAX_Y: i32 = 79;
 pub const DISPLAY_WORLD_LAYOUT_PATH: &str = "assets/worlds/display_world.dworld";

@@ -3,8 +3,8 @@
 This master document catalogs **all blocks and items currently implemented in the Voxel Engine**, synchronized directly with `src/world/block/voxel.rs` and `src/world/block/data.rs`.
 
 > [!IMPORTANT]
-> **Project Grand Total: 946 Registry Entries (3 Internal System Markers + 943 Active Gameplay Entries in `Voxel::ALL`)**  
-> Backed by **1,044** block textures in `assets/textures/blocks/`, **381** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **158** particle sprites in `assets/textures/particles/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
+> **Project Grand Total: 989 Registry Entries (3 Internal System Markers + 986 Active Gameplay Entries in `Voxel::ALL`)**  
+> Backed by **1,106** block textures in `assets/textures/blocks/`, **383** item icons in `assets/textures/items/`, **128** connected-texture masks in `assets/textures/masks/`, **158** particle sprites in `assets/textures/particles/`, **4** 3D armor atlases in `assets/textures/entity/armor/`, and **11** 3D cloak textures in `assets/textures/entity/cloaks/`.
 
 - **Unified Display Localization:** All 534 non-item block IDs (including `water_occupied`) are localized in both `assets/lang/en_us.json` and `assets/lang/pt_br.json` under clean unified names — multi-part, multi-stage, and toggleable variants share the same display name without technical suffixes (`Tip`, `Body`, `Stage`, `Plant`, `Attached`, `Supporting`, `(Off)`).
 - **Selective Stochastic Variations:** Suffix variants (`1`, `2`, `3`) are dynamically sampled per-block by `src/meshing/textures.rs` whenever present.
@@ -22,19 +22,19 @@ This master document catalogs **all blocks and items currently implemented in th
 | **04** | **Geology, Rocks, Cobble, Pebbles, Rubble & Spikes** (`rocks`) | **48** | 5.3% |
 | **05** | **Ores & Crystals** (`ores_crystals`) | **27** | 3.0% |
 | **06** | **Oceans, Coral Reefs & Marine Flora** (`oceans`) | **71** | 7.5% |
-| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **95** | 10.0% |
-| **08** | **Mushrooms & Fungi** (`mushrooms`) | **11** | 1.2% |
-| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **48** | 5.1% |
-| **09b** | **Flowers & Ornamental Blooms** (`flowers`) | **35** | 3.7% |
-| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 10.8% |
-| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **30** | 3.2% |
-| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **68** | 7.2% |
-| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 3.6% |
-| **14** | **Crafting Materials & Drops** (`materials`) | **112** | 11.8% |
-| **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 6.0% |
-| **16** | **Foods & Drinks** (`consumables`) | **69** | 7.3% |
-| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 8.7% |
-| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=945`)** | **946** | **100%** |
+| **07** | **Trees, Logs, Branches, Leaves & Timber** (`trees`) | **127** | 12.8% |
+| **08** | **Mushrooms & Fungi** (`mushrooms`) | **11** | 1.1% |
+| **09** | **Wild Flora, Vines, Grasses & Groundcover** (`vegetation`) | **48** | 4.9% |
+| **09b** | **Flowers & Ornamental Blooms** (`flowers`) | **35** | 3.5% |
+| **10** | **Agriculture: Wild & Cultivated Crops** (`crops`) | **102** | 10.3% |
+| **11** | **Organics, Fossils, Slimes & Nests** (`organics`) | **31** | 3.1% |
+| **12** | **Bricks, Building Materials, Lighting & Decorations** (`decorations`) | **78** | 7.9% |
+| **13** | **Utilities, Crates, Elements, Prototypes & Prefab Tools** (`utilities`) | **34** | 3.4% |
+| **14** | **Crafting Materials & Drops** (`materials`) | **112** | 11.3% |
+| **15** | **Equipment, Armor, Cloaks, Rings & Necklaces** (`equipment`) | **57** | 5.8% |
+| **16** | **Foods & Drinks** (`consumables`) | **69** | 7.0% |
+| **17** | **Tools, Buckets, Books & Weapons** (`tools`) | **82** | 8.3% |
+| **TOTAL** | **All `VOXEL_DATA` Entries (`0..=988`)** | **989** | **100%** |
 
 ---
 
@@ -292,7 +292,7 @@ Corals (plant, colony block, and flat fan), coralstone, reefstone, geothermal ve
 
 ---
 
-## 07. Trees, Logs, Branches, Leaves & Timber (`trees`) — 95 Entries
+## 07. Trees, Logs, Branches, Leaves & Timber (`trees`) — 127 Entries
 
 Logs, bark/wood blocks, seamless L/T/cross connectable branches, bushy 3D leaves & dead leaves, planks, saplings, mangrove roots, and stick piles.
 
@@ -393,6 +393,38 @@ Logs, bark/wood blocks, seamless L/T/cross connectable branches, bushy 3D leaves
 | `885` | `PalmSkirtBody` | `tree_palm_skirt_body` | Palm Skirt | `tree_palm_skirt_body` |
 | `886` | `WillowStrandsTip` | `tree_willow_strands_tip` | Willow Strands | `tree_willow_strands_tip` |
 | `887` | `WillowStrandsBody` | `tree_willow_strands_body` | Willow Strands | `tree_willow_strands_body` |
+| `946` | `AcaciaStripped` | `tree_acacia_stripped` | Stripped Acacia Log | `tree_acacia_stripped` |
+| `947` | `BirchStripped` | `tree_birch_stripped` | Stripped Birch Log | `tree_birch_stripped` |
+| `948` | `CherryStripped` | `tree_cherry_stripped` | Stripped Cherry Log | `tree_cherry_stripped` |
+| `949` | `MahoganyStripped` | `tree_mahogany_stripped` | Stripped Mahogany Log | `tree_mahogany_stripped` |
+| `950` | `MangroveStripped` | `tree_mangrove_stripped` | Stripped Mangrove Log | `tree_mangrove_stripped` |
+| `951` | `MapleStripped` | `tree_maple_stripped` | Stripped Maple Log | `tree_maple_stripped` |
+| `952` | `OakStripped` | `tree_oak_stripped` | Stripped Oak Log | `tree_oak_stripped` |
+| `953` | `PalmStripped` | `tree_palm_stripped` | Stripped Palm Log | `tree_palm_stripped` |
+| `954` | `PineStripped` | `tree_pine_stripped` | Stripped Pine Log | `tree_pine_stripped` |
+| `955` | `WillowStripped` | `tree_willow_stripped` | Stripped Willow Log | `tree_willow_stripped` |
+| `956` | `YewStripped` | `tree_yew_stripped` | Stripped Yew Log | `tree_yew_stripped` |
+| `957` | `RootswoodStripped` | `tree_rootswood_stripped` | Stripped Rootswood Log | `tree_rootswood_stripped` |
+| `958` | `CharredStripped` | `tree_charred_stripped` | Stripped Charred Log | `tree_charred_stripped` |
+| `959` | `DriftwoodStripped` | `tree_driftwood_stripped` | Stripped Driftwood Log | `tree_driftwood_stripped` |
+| `960` | `CypressStripped` | `tree_cypress_stripped` | Stripped Cypress Log | `tree_cypress_stripped` |
+| `961` | `BanyanStripped` | `tree_banyan_stripped` | Stripped Banyan Log | `tree_banyan_stripped` |
+| `962` | `CypressLog` | `tree_cypress_log` | Cypress Log | `tree_cypress_log` |
+| `963` | `CypressWood` | `tree_cypress_bark` | Cypress Wood | `tree_cypress_bark` |
+| `964` | `CypressBranch` | `tree_cypress_branch` | Cypress Branch | `tree_cypress_branch` |
+| `965` | `CypressLeaves` | `tree_cypress_leaves` | Cypress Leaves | `tree_cypress_leaves` |
+| `966` | `CypressLeavesDead` | `tree_cypress_leaves_dead` | Dead Cypress Leaves | `tree_cypress_leaves_dead` |
+| `967` | `CypressPlanks` | `tree_cypress_planks` | Cypress Planks | `tree_cypress_planks` |
+| `968` | `CypressSapling` | `tree_cypress_sapling` | Cypress Sapling | `tree_cypress_sapling` |
+| `969` | `CypressKnee` | `tree_cypress_knee` | Cypress Knee | `tree_cypress_knee_tip` |
+| `970` | `BanyanLog` | `tree_banyan_log` | Banyan Log | `tree_banyan_log` |
+| `971` | `BanyanWood` | `tree_banyan_bark` | Banyan Wood | `tree_banyan_bark` |
+| `972` | `BanyanBranch` | `tree_banyan_branch` | Banyan Branch | `tree_banyan_branch` |
+| `973` | `BanyanLeaves` | `tree_banyan_leaves` | Banyan Leaves | `tree_banyan_leaves` |
+| `974` | `BanyanLeavesDead` | `tree_banyan_leaves_dead` | Dead Banyan Leaves | `tree_banyan_leaves_dead` |
+| `975` | `BanyanPlanks` | `tree_banyan_planks` | Banyan Planks | `tree_banyan_planks` |
+| `976` | `BanyanSapling` | `tree_banyan_sapling` | Banyan Sapling | `tree_banyan_sapling` |
+| `977` | `BanyanRoot` | `tree_banyan_root` | Banyan Root | `tree_banyan_root_middle` |
 
 ---
 
@@ -626,7 +658,7 @@ Wild crop patches, bamboo, sugarcane (3D upper-only leaves with collision), cult
 
 ---
 
-## 11. Organics, Fossils, Slimes & Nests (`organics`) — 30 Entries
+## 11. Organics, Fossils, Slimes & Nests (`organics`) — 31 Entries
 
 Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), fossils, slimes, ant hills, and 3D recessed nests.
 
@@ -696,6 +728,7 @@ Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), 
 | `408` | `PoopBlock` | `organic_poop_mass` | Poop Mass | `organic_poop_mass` |
 | `895` | `PoopPile` | `organic_poop_pile` | Poop | `organic_poop_mass` |
 | `892` | `OrganicPearlBlock` | `organic_pearl` | Pearl Block | `organic_pearl` |
+| `978` | `FurCarpet` | `organic_fur_carpet` | Fur Carpet | `organic_fur_top` |
 | `409` | `FossilAmber` | `organic_fossil_amber` | Amber Fossil | `organic_fossil_amber` |
 | `410` | `FossilBitumen` | `organic_fossil_bitumen` | Bitumen Fossil | `organic_fossil_bitumen` |
 | `411` | `FossilBones` | `organic_fossil_bones` | Bone Fossil | `organic_fossil_bones` |
@@ -716,7 +749,7 @@ Bone/flesh/fur/honey/jelly/poop blocks, cobwebs (full, arched, floor, hanging), 
 
 ---
 
-## 12. Bricks, Building Materials, Lighting & Decorations (`decorations`) — 68 Entries
+## 12. Bricks, Building Materials, Lighting & Decorations (`decorations`) — 78 Entries
 
 Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, paths, 3D books, 3D buckets, explosives, campfires, candles & holders, pots, globes, lamps, and torches.
 
@@ -743,6 +776,15 @@ Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, 
 | `439` | `FabricPurple` | `deco_fabric_purple` | Purple Fabric | `deco_fabric_purple` |
 | `440` | `FabricRed` | `deco_fabric_red` | Red Fabric | `deco_fabric_red` |
 | `441` | `FabricYellow` | `deco_fabric_yellow` | Yellow Fabric | `deco_fabric_yellow` |
+| `980` | `FabricCarpet` | `deco_fabric_carpet` | Fabric Carpet | `deco_fabric` |
+| `981` | `FabricCarpetBlack` | `deco_fabric_black_carpet` | Black Fabric Carpet | `deco_fabric_black` |
+| `982` | `FabricCarpetBlue` | `deco_fabric_blue_carpet` | Blue Fabric Carpet | `deco_fabric_blue` |
+| `983` | `FabricCarpetGreen` | `deco_fabric_green_carpet` | Green Fabric Carpet | `deco_fabric_green` |
+| `984` | `FabricCarpetOrange` | `deco_fabric_orange_carpet` | Orange Fabric Carpet | `deco_fabric_orange` |
+| `985` | `FabricCarpetPink` | `deco_fabric_pink_carpet` | Pink Fabric Carpet | `deco_fabric_pink` |
+| `986` | `FabricCarpetPurple` | `deco_fabric_purple_carpet` | Purple Fabric Carpet | `deco_fabric_purple` |
+| `987` | `FabricCarpetRed` | `deco_fabric_red_carpet` | Red Fabric Carpet | `deco_fabric_red` |
+| `988` | `FabricCarpetYellow` | `deco_fabric_yellow_carpet` | Yellow Fabric Carpet | `deco_fabric_yellow` |
 | `442` | `Plaster` | `deco_plaster` | Plaster | `deco_plaster` |
 | `443` | `PlasterFrame` | `deco_plaster_frame` | Plaster Frame | `deco_plaster_frame` |
 | `444` | `PlasterFrameBraceL` | `deco_plaster_frame_brace_l` | Plaster Brace Left | `deco_plaster_frame_brace_l` |
@@ -750,6 +792,7 @@ Stone/clay/mud bricks, ceramics, dyed fabrics, plaster framing, shingles, wool, 
 | `446` | `PlasterFrameCross` | `deco_plaster_frame_cross` | Plaster Cross | `deco_plaster_frame_cross` |
 | `447` | `Shingles` | `deco_shingles` | Shingles | `deco_shingles` |
 | `448` | `Wool` | `deco_wool` | Wool | `deco_wool` |
+| `979` | `WoolCarpet` | `deco_wool_carpet` | Wool Carpet | `deco_wool` |
 | `449` | `PathDirty` | `deco_path_dirty` | Dirt Path | `deco_path_dirty` |
 | `450` | `PathSandy` | `deco_path_sandy` | Sand Path | `deco_path_sandy` |
 | `451` | `PathSnowy` | `deco_path_snowy` | Snow Path | `deco_path_snowy` |

@@ -223,6 +223,10 @@ pub(super) fn push_lod_wall(
         let mut c = surface_voxel.tint_color_at(world_pos);
         c[3] = 1.35;
         c
+    } else if surface_voxel.is_tinted() {
+        let mut c = surface_voxel.tint_color_at(world_pos);
+        c[3] = 1.0;
+        c
     } else {
         [1.0, 1.0, 1.0, 1.0]
     };

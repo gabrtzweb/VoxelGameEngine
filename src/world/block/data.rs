@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 946] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 989] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2556,5 +2556,164 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 946] = [
         "flower_snapdragon_tip",
         "Snapdragon",
         "flower_snapdragon_tip",
+    ),
+    (
+        "tree_acacia_stripped",
+        "Stripped Acacia Log",
+        "tree_acacia_stripped",
+    ),
+    (
+        "tree_birch_stripped",
+        "Stripped Birch Log",
+        "tree_birch_stripped",
+    ),
+    (
+        "tree_cherry_stripped",
+        "Stripped Cherry Log",
+        "tree_cherry_stripped",
+    ),
+    (
+        "tree_mahogany_stripped",
+        "Stripped Mahogany Log",
+        "tree_mahogany_stripped",
+    ),
+    (
+        "tree_mangrove_stripped",
+        "Stripped Mangrove Log",
+        "tree_mangrove_stripped",
+    ),
+    (
+        "tree_maple_stripped",
+        "Stripped Maple Log",
+        "tree_maple_stripped",
+    ),
+    ("tree_oak_stripped", "Stripped Oak Log", "tree_oak_stripped"),
+    (
+        "tree_palm_stripped",
+        "Stripped Palm Log",
+        "tree_palm_stripped",
+    ),
+    (
+        "tree_pine_stripped",
+        "Stripped Pine Log",
+        "tree_pine_stripped",
+    ),
+    (
+        "tree_willow_stripped",
+        "Stripped Willow Log",
+        "tree_willow_stripped",
+    ),
+    ("tree_yew_stripped", "Stripped Yew Log", "tree_yew_stripped"),
+    (
+        "tree_rootswood_stripped",
+        "Stripped Rootswood Log",
+        "tree_rootswood_stripped",
+    ),
+    (
+        "tree_charred_stripped",
+        "Stripped Charred Log",
+        "tree_charred_stripped",
+    ),
+    (
+        "tree_driftwood_stripped",
+        "Stripped Driftwood Log",
+        "tree_driftwood_stripped",
+    ),
+    (
+        "tree_cypress_stripped",
+        "Stripped Cypress Log",
+        "tree_cypress_stripped",
+    ),
+    (
+        "tree_banyan_stripped",
+        "Stripped Banyan Log",
+        "tree_banyan_stripped",
+    ),
+    ("tree_cypress_log", "Cypress Log", "tree_cypress_log"),
+    ("tree_cypress_bark", "Cypress Wood", "tree_cypress_bark"),
+    (
+        "tree_cypress_branch",
+        "Cypress Branch",
+        "tree_cypress_branch",
+    ),
+    (
+        "tree_cypress_leaves",
+        "Cypress Leaves",
+        "tree_cypress_leaves",
+    ),
+    (
+        "tree_cypress_leaves_dead",
+        "Dead Cypress Leaves",
+        "tree_cypress_leaves_dead",
+    ),
+    (
+        "tree_cypress_planks",
+        "Cypress Planks",
+        "tree_cypress_planks",
+    ),
+    (
+        "tree_cypress_sapling",
+        "Cypress Sapling",
+        "tree_cypress_sapling",
+    ),
+    ("tree_cypress_knee", "Cypress Knee", "tree_cypress_knee_tip"),
+    ("tree_banyan_log", "Banyan Log", "tree_banyan_log"),
+    ("tree_banyan_bark", "Banyan Wood", "tree_banyan_bark"),
+    ("tree_banyan_branch", "Banyan Branch", "tree_banyan_branch"),
+    ("tree_banyan_leaves", "Banyan Leaves", "tree_banyan_leaves"),
+    (
+        "tree_banyan_leaves_dead",
+        "Dead Banyan Leaves",
+        "tree_banyan_leaves_dead",
+    ),
+    ("tree_banyan_planks", "Banyan Planks", "tree_banyan_planks"),
+    (
+        "tree_banyan_sapling",
+        "Banyan Sapling",
+        "tree_banyan_sapling",
+    ),
+    ("tree_banyan_root", "Banyan Root", "tree_banyan_root_middle"),
+    ("organic_fur_carpet", "Fur Carpet", "organic_fur_top"),
+    ("deco_wool_carpet", "Wool Carpet", "deco_wool"),
+    ("deco_fabric_carpet", "Fabric Carpet", "deco_fabric"),
+    (
+        "deco_fabric_black_carpet",
+        "Black Fabric Carpet",
+        "deco_fabric_black",
+    ),
+    (
+        "deco_fabric_blue_carpet",
+        "Blue Fabric Carpet",
+        "deco_fabric_blue",
+    ),
+    (
+        "deco_fabric_green_carpet",
+        "Green Fabric Carpet",
+        "deco_fabric_green",
+    ),
+    (
+        "deco_fabric_orange_carpet",
+        "Orange Fabric Carpet",
+        "deco_fabric_orange",
+    ),
+    (
+        "deco_fabric_pink_carpet",
+        "Pink Fabric Carpet",
+        "deco_fabric_pink",
+    ),
+    (
+        "deco_fabric_purple_carpet",
+        "Purple Fabric Carpet",
+        "deco_fabric_purple",
+    ),
+    (
+        "deco_fabric_red_carpet",
+        "Red Fabric Carpet",
+        "deco_fabric_red",
+    ),
+    (
+        "deco_fabric_yellow_carpet",
+        "Yellow Fabric Carpet",
+        "deco_fabric_yellow",
     ),
 ];

@@ -491,6 +491,10 @@ impl Voxel {
                 | Self::WillowLeavesDead
                 | Self::YewLeaves
                 | Self::YewLeavesDead
+                | Self::CypressLeaves
+                | Self::CypressLeavesDead
+                | Self::BanyanLeaves
+                | Self::BanyanLeavesDead
         )
     }
 
@@ -1170,6 +1174,9 @@ impl Voxel {
                     | Self::CharredBranch
                     | Self::RootswoodBranch
                     | Self::DriftwoodBranch
+                    | Self::CypressBranch
+                    | Self::BanyanBranch
+                    | Self::BanyanRoot
                     | Self::WillowStrandsTip
                     | Self::WillowStrandsBody
                     | Self::VegeSedgeGrassBody
@@ -1185,6 +1192,8 @@ impl Voxel {
                     | Self::PineSapling
                     | Self::WillowSapling
                     | Self::YewSapling
+                    | Self::CypressSapling
+                    | Self::BanyanSapling
             )
     }
 

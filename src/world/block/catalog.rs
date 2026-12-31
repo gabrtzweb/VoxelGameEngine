@@ -126,6 +126,20 @@ impl Voxel {
             Self::StrawBale => Some("util_straw_bale_side"),
             Self::Tnt => Some("util_tnt_side"),
             Self::DriftwoodLog => Some("tree_driftwood_bark"),
+            Self::CypressLog => Some("tree_cypress_bark"),
+            Self::BanyanLog => Some("tree_banyan_bark"),
+            Self::CypressKnee => Some("tree_cypress_knee_tip"),
+            Self::FurCarpet => Some("organic_fur_carpet_side"),
+            Self::WoolCarpet => Some("deco_wool_carpet_side"),
+            Self::FabricCarpet => Some("deco_fabric_carpet_side"),
+            Self::FabricCarpetBlack => Some("deco_fabric_black_carpet_side"),
+            Self::FabricCarpetBlue => Some("deco_fabric_blue_carpet_side"),
+            Self::FabricCarpetGreen => Some("deco_fabric_green_carpet_side"),
+            Self::FabricCarpetOrange => Some("deco_fabric_orange_carpet_side"),
+            Self::FabricCarpetPink => Some("deco_fabric_pink_carpet_side"),
+            Self::FabricCarpetPurple => Some("deco_fabric_purple_carpet_side"),
+            Self::FabricCarpetRed => Some("deco_fabric_red_carpet_side"),
+            Self::FabricCarpetYellow => Some("deco_fabric_yellow_carpet_side"),
             Self::DecoThatch => Some("deco_thatch_side"),
             Self::NestSpider => Some("nest_spider_nest_side"),
             Self::CoralIvoryShelf => Some("aqua_coral_ivory_shelf_stage0"),
@@ -220,6 +234,19 @@ impl Voxel {
             Self::StrawBale => Some("util_straw_bale_top"),
             Self::Tnt => Some("util_tnt_top"),
             Self::DriftwoodLog => Some("tree_driftwood_log"),
+            Self::CypressLog => Some("tree_cypress_log"),
+            Self::BanyanLog => Some("tree_banyan_log"),
+            Self::FurCarpet => Some("organic_fur_top"),
+            Self::WoolCarpet => Some("deco_wool"),
+            Self::FabricCarpet => Some("deco_fabric"),
+            Self::FabricCarpetBlack => Some("deco_fabric_black"),
+            Self::FabricCarpetBlue => Some("deco_fabric_blue"),
+            Self::FabricCarpetGreen => Some("deco_fabric_green"),
+            Self::FabricCarpetOrange => Some("deco_fabric_orange"),
+            Self::FabricCarpetPink => Some("deco_fabric_pink"),
+            Self::FabricCarpetPurple => Some("deco_fabric_purple"),
+            Self::FabricCarpetRed => Some("deco_fabric_red"),
+            Self::FabricCarpetYellow => Some("deco_fabric_yellow"),
             Self::DecoThatch => Some("deco_thatch_top"),
             Self::NestSpider => Some("nest_spider_nest_top"),
             Self::CoralIvoryShelf => Some("aqua_coral_ivory_shelf_stage1"),
@@ -276,6 +303,20 @@ impl Voxel {
             Self::RootswoodLog => Some("tree_rootswood_log"),
             Self::CharredLog => Some("tree_charred_log"),
             Self::MushroomStem => Some("mushroom_stem_top"),
+            Self::CypressLog => Some("tree_cypress_log"),
+            Self::BanyanLog => Some("tree_banyan_log"),
+            Self::CypressKnee => Some("tree_cypress_knee_body"),
+            Self::FurCarpet => Some("organic_fur_bot"),
+            Self::WoolCarpet => Some("deco_wool"),
+            Self::FabricCarpet => Some("deco_fabric"),
+            Self::FabricCarpetBlack => Some("deco_fabric_black"),
+            Self::FabricCarpetBlue => Some("deco_fabric_blue"),
+            Self::FabricCarpetGreen => Some("deco_fabric_green"),
+            Self::FabricCarpetOrange => Some("deco_fabric_orange"),
+            Self::FabricCarpetPink => Some("deco_fabric_pink"),
+            Self::FabricCarpetPurple => Some("deco_fabric_purple"),
+            Self::FabricCarpetRed => Some("deco_fabric_red"),
+            Self::FabricCarpetYellow => Some("deco_fabric_yellow"),
             Self::WildCactus => Some("wild_cactus_bot"),
             Self::FlowerMothOrchid => Some("flower_moth_orchid_flat"),
             Self::MelonBlock => Some("crops_watermelon_bot"),
@@ -322,7 +363,6 @@ impl Voxel {
             Self::RiceBale => Some("util_rice_bale_bot"),
             Self::StrawBale => Some("util_straw_bale_bot"),
             Self::Tnt => Some("util_tnt_bot"),
-            Self::DriftwoodLog => Some("tree_driftwood_log"),
             Self::DecoThatch => Some("deco_thatch_top"),
             Self::NestSpider => Some("nest_spider_nest_bot"),
             Self::NestAntSpire => Some("nest_ant_spire_body"),
@@ -658,6 +698,23 @@ impl Voxel {
             }
             Self::NestAntSpire | Self::NestTermiteSpire => BlockShape::Spire,
             Self::DriftwoodBranch => BlockShape::CrossBillboard,
+            Self::CypressBranch
+            | Self::BanyanBranch
+            | Self::CypressSapling
+            | Self::BanyanSapling => BlockShape::CrossBillboard,
+            Self::CypressKnee => BlockShape::Spire,
+            Self::BanyanRoot => BlockShape::BanyanRoot,
+            Self::FurCarpet
+            | Self::WoolCarpet
+            | Self::FabricCarpet
+            | Self::FabricCarpetBlack
+            | Self::FabricCarpetBlue
+            | Self::FabricCarpetGreen
+            | Self::FabricCarpetOrange
+            | Self::FabricCarpetPink
+            | Self::FabricCarpetPurple
+            | Self::FabricCarpetRed
+            | Self::FabricCarpetYellow => BlockShape::Carpet,
             Self::PalmSkirtTip | Self::PalmSkirtBody => BlockShape::PalmSkirt,
             Self::WillowStrandsTip
             | Self::WillowStrandsBody
@@ -772,6 +829,7 @@ impl Voxel {
                     | Self::FlowerRoseBushTip
                     | Self::FlowerSnapdragonBody
                     | Self::FlowerSnapdragonTip
+                    | Self::BanyanRoot
             )
             || self == Self::WildCactus
             || matches!(
@@ -870,6 +928,7 @@ impl Voxel {
                     | Self::WillowLeaves
                     | Self::PineLeaves
                     | Self::YewLeaves
+                    | Self::BanyanLeaves
                     | Self::WaterOccupied
                     | Self::LiquidWater
                     | Self::Grass
@@ -908,6 +967,26 @@ impl Voxel {
                 | Self::RootswoodWood
                 | Self::DriftwoodLog
                 | Self::DriftwoodWood
+                | Self::AcaciaStripped
+                | Self::BirchStripped
+                | Self::CherryStripped
+                | Self::MahoganyStripped
+                | Self::MangroveStripped
+                | Self::MapleStripped
+                | Self::OakStripped
+                | Self::PalmStripped
+                | Self::PineStripped
+                | Self::WillowStripped
+                | Self::YewStripped
+                | Self::RootswoodStripped
+                | Self::CharredStripped
+                | Self::DriftwoodStripped
+                | Self::CypressStripped
+                | Self::BanyanStripped
+                | Self::CypressLog
+                | Self::CypressWood
+                | Self::BanyanLog
+                | Self::BanyanWood
                 | Self::DecoThatch
                 | Self::BoneBlock
                 | Self::FleshBlock
@@ -923,8 +1002,11 @@ impl Voxel {
     pub const fn is_wood_block(self) -> bool {
         const TREES_START: u16 = Voxel::AcaciaLog as u16;
         const TREES_END: u16 = Voxel::CharredPlanks as u16;
+        const NEW_WOOD_START: u16 = Voxel::AcaciaStripped as u16;
+        const NEW_WOOD_END: u16 = Voxel::BanyanPlanks as u16;
         let id = self as u16;
-        (matches!(id, TREES_START..=TREES_END) && !self.is_leaves_const())
+        (matches!(id, TREES_START..=TREES_END | NEW_WOOD_START..=NEW_WOOD_END)
+            && !self.is_leaves_const())
             || matches!(
                 self,
                 Self::DriftwoodLog | Self::DriftwoodWood | Self::DriftwoodBranch
@@ -1095,6 +1177,7 @@ impl Voxel {
             Self::MangroveLeaves => [0.40, 0.95, 0.42, 1.0],
             Self::WillowLeaves => [0.52, 0.88, 0.48, 1.0],
             Self::YewLeaves => [0.22, 0.48, 0.28, 1.0],
+            Self::BanyanLeaves => [0.32, 0.86, 0.26, 1.0],
             Self::Grass | Self::DropGrassClump => [0.55, 0.94, 0.42, 1.0],
             Self::VegeLeafLitter => [0.74, 0.56, 0.30, 1.0],
             Self::AquaDwarfLilyPad => [0.49, 0.62, 0.32, 1.0],

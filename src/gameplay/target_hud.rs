@@ -80,6 +80,18 @@ pub fn format_target_hud_title(
         );
     }
 
+    if let Some((_, orient)) = shape
+        && let Some(plant) = voxel.resolve_potted_plant(orient)
+    {
+        let plant_name = loc.map_or_else(
+            || plant.label().to_string(),
+            |l| l.t_block(plant).to_string(),
+        );
+        return loc
+            .map(|l| l.t_fmt("hud.target.potted", &[&plant_name]))
+            .unwrap_or_else(|| format!("Potted {plant_name}"));
+    }
+
     let voxel_name = loc.map_or_else(
         || voxel.label().to_string(),
         |l| l.t_block(voxel).to_string(),
@@ -423,6 +435,10 @@ fn update_target_hud(
         && let Some(bucket_item) = voxel.resolve_placed_bucket_item(orient)
     {
         bucket_item
+    } else if let Some((_, orient)) = shape
+        && let Some(plant) = voxel.resolve_potted_plant(orient)
+    {
+        plant
     } else {
         match voxel {
             Voxel::CropCoconutStage1 | Voxel::CropCoconutStage2 | Voxel::CropCoconutStage3 => {

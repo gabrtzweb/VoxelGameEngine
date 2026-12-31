@@ -420,6 +420,62 @@ pub(super) fn remove_block_detailed(
         }
     }
 
+    // Banyan roots cascading downwards (aerial segment losing ceiling support and ungrounded)
+    let mut banyan_down_pos = block_pos - IVec3::Y;
+    while world.get_voxel(banyan_down_pos) == Some(Voxel::BanyanRoot) {
+        let has_floor_support = {
+            let mut check = banyan_down_pos - IVec3::Y;
+            let mut supported = false;
+            while let Some(nv) = world.get_voxel(check) {
+                if nv == Voxel::BanyanRoot {
+                    check -= IVec3::Y;
+                } else {
+                    supported = nv.is_solid_opaque();
+                    break;
+                }
+            }
+            supported
+        };
+        if !has_floor_support
+            && push_removed(
+                world,
+                modifications,
+                banyan_down_pos,
+                &mut broken,
+                edited_out,
+            )
+        {
+            banyan_down_pos -= IVec3::Y;
+        } else {
+            break;
+        }
+    }
+
+    // Banyan roots cascading upwards (standing segment losing floor support and unattached above)
+    let mut banyan_up_pos = block_pos + IVec3::Y;
+    while world.get_voxel(banyan_up_pos) == Some(Voxel::BanyanRoot) {
+        let has_ceil_support = {
+            let mut check = banyan_up_pos + IVec3::Y;
+            let mut supported = false;
+            while let Some(nv) = world.get_voxel(check) {
+                if nv == Voxel::BanyanRoot {
+                    check += IVec3::Y;
+                } else {
+                    supported = nv.is_solid_opaque() || nv.is_leaves();
+                    break;
+                }
+            }
+            supported
+        };
+        if !has_ceil_support
+            && push_removed(world, modifications, banyan_up_pos, &mut broken, edited_out)
+        {
+            banyan_up_pos += IVec3::Y;
+        } else {
+            break;
+        }
+    }
+
     let vine_above_pos = block_pos + IVec3::Y;
     if let Some(v) = world.get_voxel(vine_above_pos) {
         let converted_tip = match v {
@@ -485,6 +541,7 @@ pub(super) fn remove_block_detailed(
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 2)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 1)
             || (s == BlockShape::Shelf && (o & 3) == 0)
+            || (s == BlockShape::FlowerEpiphyte && (o & 3) == 0)
             || (s == BlockShape::PalmSkirt && (o & 3) == 0)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 2)
             || (s == BlockShape::WallDecal && o == 2)
@@ -501,6 +558,7 @@ pub(super) fn remove_block_detailed(
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 3)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 2)
             || (s == BlockShape::Shelf && (o & 3) == 2)
+            || (s == BlockShape::FlowerEpiphyte && (o & 3) == 2)
             || (s == BlockShape::PalmSkirt && (o & 3) == 2)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 3)
             || (s == BlockShape::WallDecal && o == 3)
@@ -517,6 +575,7 @@ pub(super) fn remove_block_detailed(
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 4)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 3)
             || (s == BlockShape::Shelf && (o & 3) == 3)
+            || (s == BlockShape::FlowerEpiphyte && (o & 3) == 3)
             || (s == BlockShape::PalmSkirt && (o & 3) == 3)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 4)
             || (s == BlockShape::WallDecal && o == 4)
@@ -533,6 +592,7 @@ pub(super) fn remove_block_detailed(
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 5)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 4)
             || (s == BlockShape::Shelf && (o & 3) == 1)
+            || (s == BlockShape::FlowerEpiphyte && (o & 3) == 1)
             || (s == BlockShape::PalmSkirt && (o & 3) == 1)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 5)
             || (s == BlockShape::WallDecal && o == 5)
@@ -597,5 +657,115 @@ pub fn place_block(
         vec![block_pos]
     } else {
         Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_world() -> (VoxelWorld, WorldModificationStore) {
+        let mut world = VoxelWorld::default();
+        world.insert_chunk(IVec3::ZERO, crate::world::Chunk::filled(Voxel::Air));
+        (world, WorldModificationStore::default())
+    }
+
+    #[test]
+    fn banyan_root_cascades_down_when_ungrounded() {
+        let (mut world, mut mods) = test_world();
+        world.set_voxel(IVec3::new(4, 10, 4), Voxel::BanyanLeaves);
+        for y in 6..=9 {
+            world.set_voxel(IVec3::new(4, y, 4), Voxel::BanyanRoot);
+        }
+        let mut edited = Vec::new();
+        let broken = remove_block_detailed(
+            &mut world,
+            &mut mods,
+            IVec3::new(4, 10, 4),
+            &mut edited,
+            false,
+        );
+        assert_eq!(broken.len(), 5);
+        for y in 6..=10 {
+            assert_eq!(world.get_voxel(IVec3::new(4, y, 4)), Some(Voxel::Air));
+        }
+    }
+
+    #[test]
+    fn banyan_root_cascades_up_when_unceilinged() {
+        let (mut world, mut mods) = test_world();
+        world.set_voxel(IVec3::new(4, 1, 4), Voxel::Grass);
+        for y in 2..=5 {
+            world.set_voxel(IVec3::new(4, y, 4), Voxel::BanyanRoot);
+        }
+        let mut edited = Vec::new();
+        let broken = remove_block_detailed(
+            &mut world,
+            &mut mods,
+            IVec3::new(4, 1, 4),
+            &mut edited,
+            false,
+        );
+        assert_eq!(broken.len(), 5);
+        for y in 1..=5 {
+            assert_eq!(world.get_voxel(IVec3::new(4, y, 4)), Some(Voxel::Air));
+        }
+    }
+
+    #[test]
+    fn banyan_root_dual_anchored_splits_cleanly() {
+        let (mut world, mut mods) = test_world();
+        world.set_voxel(IVec3::new(4, 1, 4), Voxel::Grass);
+        world.set_voxel(IVec3::new(4, 8, 4), Voxel::BanyanLeaves);
+        for y in 2..=7 {
+            world.set_voxel(IVec3::new(4, y, 4), Voxel::BanyanRoot);
+        }
+        let mut edited = Vec::new();
+        let broken = remove_block_detailed(
+            &mut world,
+            &mut mods,
+            IVec3::new(4, 5, 4),
+            &mut edited,
+            false,
+        );
+        // Only the middle block breaks; top half stays anchored to leaves, bottom half to grass
+        assert_eq!(broken.len(), 1);
+        for y in 2..=4 {
+            assert_eq!(
+                world.get_voxel(IVec3::new(4, y, 4)),
+                Some(Voxel::BanyanRoot)
+            );
+        }
+        for y in 6..=7 {
+            assert_eq!(
+                world.get_voxel(IVec3::new(4, y, 4)),
+                Some(Voxel::BanyanRoot)
+            );
+        }
+        // Breaking the canopy now cascades the hanging upper half (6..=7)
+        let broken2 = remove_block_detailed(
+            &mut world,
+            &mut mods,
+            IVec3::new(4, 8, 4),
+            &mut edited,
+            false,
+        );
+        assert_eq!(broken2.len(), 3);
+        assert_eq!(world.get_voxel(IVec3::new(4, 6, 4)), Some(Voxel::Air));
+        assert_eq!(world.get_voxel(IVec3::new(4, 7, 4)), Some(Voxel::Air));
+        // Bottom half stays standing on Grass until Grass is broken
+        assert_eq!(
+            world.get_voxel(IVec3::new(4, 2, 4)),
+            Some(Voxel::BanyanRoot)
+        );
+        let broken3 = remove_block_detailed(
+            &mut world,
+            &mut mods,
+            IVec3::new(4, 1, 4),
+            &mut edited,
+            false,
+        );
+        assert_eq!(broken3.len(), 4);
+        assert_eq!(world.get_voxel(IVec3::new(4, 4, 4)), Some(Voxel::Air));
     }
 }

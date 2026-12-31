@@ -293,7 +293,7 @@ pub(super) fn sub_family_rank(v: Voxel) -> u8 {
         if id.ends_with("_log") || id == "bamboo_stalk" {
             return 0;
         }
-        if id.ends_with("_wood") || id.ends_with("_bark") {
+        if id.ends_with("_wood") || id.ends_with("_bark") || id.ends_with("_stripped") {
             return 1;
         }
         if id.ends_with("_planks") {

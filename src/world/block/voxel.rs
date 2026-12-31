@@ -964,6 +964,49 @@ pub enum Voxel {
     FlowerRoseBushTip = 943,
     FlowerSnapdragonBody = 944,
     FlowerSnapdragonTip = 945,
+    AcaciaStripped = 946,
+    BirchStripped = 947,
+    CherryStripped = 948,
+    MahoganyStripped = 949,
+    MangroveStripped = 950,
+    MapleStripped = 951,
+    OakStripped = 952,
+    PalmStripped = 953,
+    PineStripped = 954,
+    WillowStripped = 955,
+    YewStripped = 956,
+    RootswoodStripped = 957,
+    CharredStripped = 958,
+    DriftwoodStripped = 959,
+    CypressStripped = 960,
+    BanyanStripped = 961,
+    CypressLog = 962,
+    CypressWood = 963,
+    CypressBranch = 964,
+    CypressLeaves = 965,
+    CypressLeavesDead = 966,
+    CypressPlanks = 967,
+    CypressSapling = 968,
+    CypressKnee = 969,
+    BanyanLog = 970,
+    BanyanWood = 971,
+    BanyanBranch = 972,
+    BanyanLeaves = 973,
+    BanyanLeavesDead = 974,
+    BanyanPlanks = 975,
+    BanyanSapling = 976,
+    BanyanRoot = 977,
+    FurCarpet = 978,
+    WoolCarpet = 979,
+    FabricCarpet = 980,
+    FabricCarpetBlack = 981,
+    FabricCarpetBlue = 982,
+    FabricCarpetGreen = 983,
+    FabricCarpetOrange = 984,
+    FabricCarpetPink = 985,
+    FabricCarpetPurple = 986,
+    FabricCarpetRed = 987,
+    FabricCarpetYellow = 988,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1279,6 +1322,38 @@ const GROUP_TREES_WOOD: &[Voxel] = &[
     Voxel::DriftwoodLog,
     Voxel::DriftwoodWood,
     Voxel::DriftwoodBranch,
+    Voxel::DriftwoodStripped,
+    Voxel::AcaciaStripped,
+    Voxel::BirchStripped,
+    Voxel::CherryStripped,
+    Voxel::MahoganyStripped,
+    Voxel::MangroveStripped,
+    Voxel::MapleStripped,
+    Voxel::OakStripped,
+    Voxel::PalmStripped,
+    Voxel::PineStripped,
+    Voxel::WillowStripped,
+    Voxel::YewStripped,
+    Voxel::RootswoodStripped,
+    Voxel::CharredStripped,
+    Voxel::CypressLog,
+    Voxel::CypressWood,
+    Voxel::CypressStripped,
+    Voxel::CypressBranch,
+    Voxel::CypressLeaves,
+    Voxel::CypressLeavesDead,
+    Voxel::CypressPlanks,
+    Voxel::CypressSapling,
+    Voxel::CypressKnee,
+    Voxel::BanyanLog,
+    Voxel::BanyanWood,
+    Voxel::BanyanStripped,
+    Voxel::BanyanBranch,
+    Voxel::BanyanLeaves,
+    Voxel::BanyanLeavesDead,
+    Voxel::BanyanPlanks,
+    Voxel::BanyanSapling,
+    Voxel::BanyanRoot,
     Voxel::StickPile,
 ];
 
@@ -1482,6 +1557,7 @@ const GROUP_ORGANIC_NESTS: &[Voxel] = &[
     Voxel::NestTermiteSpire,
     Voxel::NestSpider,
     Voxel::OrganicPearlBlock,
+    Voxel::FurCarpet,
     Voxel::BeeNest,
     Voxel::BirdNest,
     Voxel::HayNest,
@@ -1509,6 +1585,15 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::FabricPurple,
     Voxel::FabricRed,
     Voxel::FabricYellow,
+    Voxel::FabricCarpet,
+    Voxel::FabricCarpetBlack,
+    Voxel::FabricCarpetBlue,
+    Voxel::FabricCarpetGreen,
+    Voxel::FabricCarpetOrange,
+    Voxel::FabricCarpetPink,
+    Voxel::FabricCarpetPurple,
+    Voxel::FabricCarpetRed,
+    Voxel::FabricCarpetYellow,
     Voxel::Plaster,
     Voxel::PlasterFrame,
     Voxel::PlasterFrameBraceL,
@@ -1518,6 +1603,7 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::DecoThatch,
     Voxel::DecoWicker,
     Voxel::Wool,
+    Voxel::WoolCarpet,
     Voxel::PathDirty,
     Voxel::PathSandy,
     Voxel::PathSnowy,
@@ -1656,8 +1742,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=945).
-    pub const ALL: [Voxel; 943] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=988).
+    pub const ALL: [Voxel; 986] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1669,8 +1755,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 945 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 945.
+        if val <= 988 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 988.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1679,7 +1765,22 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_carpet(self) -> bool {
-        matches!(self, Self::MossCarpet | Self::ArcticMossCarpet)
+        matches!(
+            self,
+            Self::MossCarpet
+                | Self::ArcticMossCarpet
+                | Self::FurCarpet
+                | Self::WoolCarpet
+                | Self::FabricCarpet
+                | Self::FabricCarpetBlack
+                | Self::FabricCarpetBlue
+                | Self::FabricCarpetGreen
+                | Self::FabricCarpetOrange
+                | Self::FabricCarpetPink
+                | Self::FabricCarpetPurple
+                | Self::FabricCarpetRed
+                | Self::FabricCarpetYellow
+        )
     }
 
     #[inline(always)]
@@ -1708,6 +1809,8 @@ impl Voxel {
                 | Self::CharredBranch
                 | Self::RootswoodBranch
                 | Self::DriftwoodBranch
+                | Self::CypressBranch
+                | Self::BanyanBranch
         )
     }
 
@@ -1800,6 +1903,107 @@ impl Voxel {
             Self::FlowerRoseBushTip => Self::FlowerRoseBushBody,
             Self::FlowerSnapdragonTip => Self::FlowerSnapdragonBody,
             _ => self,
+        }
+    }
+
+    /// Resolves a potted small flower (`1..=13`) from `FlowerPot` orientation bits.
+    #[inline(always)]
+    pub const fn potted_small_flower_from_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::FlowerAllium),
+            2 => Some(Self::FlowerAzureBluet),
+            3 => Some(Self::FlowerBlueOrchid),
+            4 => Some(Self::FlowerBluebell),
+            5 => Some(Self::FlowerCactusFlower),
+            6 => Some(Self::FlowerCornflower),
+            7 => Some(Self::FlowerDandelion),
+            8 => Some(Self::FlowerHeather),
+            9 => Some(Self::FlowerLilyOfTheValley),
+            10 => Some(Self::FlowerLupine),
+            11 => Some(Self::FlowerMothOrchid),
+            12 => Some(Self::FlowerOxeyeDaisy),
+            13 => Some(Self::FlowerPoppy),
+            _ => None,
+        }
+    }
+
+    /// Encodes a single-block flower into its `FlowerPot` orientation code (`1..=13`).
+    #[inline(always)]
+    pub const fn potted_small_flower_code(self) -> Option<u8> {
+        match self {
+            Self::FlowerAllium => Some(1),
+            Self::FlowerAzureBluet => Some(2),
+            Self::FlowerBlueOrchid => Some(3),
+            Self::FlowerBluebell => Some(4),
+            Self::FlowerCactusFlower => Some(5),
+            Self::FlowerCornflower => Some(6),
+            Self::FlowerDandelion => Some(7),
+            Self::FlowerHeather => Some(8),
+            Self::FlowerLilyOfTheValley => Some(9),
+            Self::FlowerLupine => Some(10),
+            Self::FlowerMothOrchid => Some(11),
+            Self::FlowerOxeyeDaisy => Some(12),
+            Self::FlowerPoppy => Some(13),
+            _ => None,
+        }
+    }
+
+    /// Resolves a potted double-tall flower body (`1..=11`) from `FlowerPotLarge` orientation bits.
+    #[inline(always)]
+    pub const fn potted_large_flower_from_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::FlowerBegoniaBody),
+            2 => Some(Self::FlowerFireweedBody),
+            3 => Some(Self::FlowerGardeniaBody),
+            4 => Some(Self::FlowerGoldenrodBody),
+            5 => Some(Self::FlowerHeliconiaBody),
+            6 => Some(Self::FlowerHydrangeaBody),
+            7 => Some(Self::FlowerLilacBody),
+            8 => Some(Self::FlowerMartagonLilyBody),
+            9 => Some(Self::FlowerPeonyBody),
+            10 => Some(Self::FlowerRoseBushBody),
+            11 => Some(Self::FlowerSnapdragonBody),
+            _ => None,
+        }
+    }
+
+    /// Encodes a double-tall flower into its `FlowerPotLarge` orientation code (`1..=11`).
+    #[inline(always)]
+    pub const fn potted_large_flower_code(self) -> Option<u8> {
+        match self {
+            Self::FlowerBegoniaBody => Some(1),
+            Self::FlowerFireweedBody => Some(2),
+            Self::FlowerGardeniaBody => Some(3),
+            Self::FlowerGoldenrodBody => Some(4),
+            Self::FlowerHeliconiaBody => Some(5),
+            Self::FlowerHydrangeaBody => Some(6),
+            Self::FlowerLilacBody => Some(7),
+            Self::FlowerMartagonLilyBody => Some(8),
+            Self::FlowerPeonyBody => Some(9),
+            Self::FlowerRoseBushBody => Some(10),
+            Self::FlowerSnapdragonBody => Some(11),
+            _ => None,
+        }
+    }
+
+    /// Resolves the flower planted inside a `FlowerPot` or `FlowerPotLarge` from its orientation code.
+    #[inline(always)]
+    pub const fn resolve_potted_plant(self, orientation: u8) -> Option<Self> {
+        match self {
+            Self::FlowerPot => Self::potted_small_flower_from_code(orientation),
+            Self::FlowerPotLarge => Self::potted_large_flower_from_code(orientation),
+            _ => None,
+        }
+    }
+
+    /// Returns the orientation code for planting `plant` inside `self` (`FlowerPot` or `FlowerPotLarge`).
+    #[inline(always)]
+    pub const fn potted_code_for_plant(self, plant: Self) -> Option<u8> {
+        let canonical = plant.canonical_item_voxel();
+        match self {
+            Self::FlowerPot => canonical.potted_small_flower_code(),
+            Self::FlowerPotLarge => canonical.potted_large_flower_code(),
+            _ => None,
         }
     }
 
@@ -2079,7 +2283,10 @@ impl Voxel {
 
     #[inline(always)]
     pub const fn is_spire_const(self) -> bool {
-        matches!(self, Self::NestAntSpire | Self::NestTermiteSpire)
+        matches!(
+            self,
+            Self::NestAntSpire | Self::NestTermiteSpire | Self::CypressKnee
+        )
     }
 
     #[inline(always)]
@@ -2223,8 +2430,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 943] {
-    let mut arr = [Voxel::Air; 943];
+const fn generate_all_voxels() -> [Voxel; 986] {
+    let mut arr = [Voxel::Air; 986];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -2235,5 +2442,5 @@ const fn generate_all_voxels() -> [Voxel; 943] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 945);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 988);
 };

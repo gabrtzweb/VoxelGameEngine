@@ -68,6 +68,8 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropPearl => Some("assets/textures/items/drop_pearl.png"),
         Voxel::NestAntSpire => Some("assets/textures/items/item_ant_spire.png"),
         Voxel::NestTermiteSpire => Some("assets/textures/items/item_termite_spire.png"),
+        Voxel::CypressKnee => Some("assets/textures/items/item_cypress_knee.png"),
+        Voxel::BanyanRoot => Some("assets/textures/items/item_banyan_root.png"),
         Voxel::PoopPile => Some("assets/textures/items/item_poop.png"),
         Voxel::VegeJungleBrake => Some("assets/textures/items/item_jungle_brake.png"),
         Voxel::VegeElephantEarBottom | Voxel::VegeElephantEarTop => {

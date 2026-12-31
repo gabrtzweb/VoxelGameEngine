@@ -19,6 +19,80 @@ use crate::{
     },
 };
 
+pub fn display_world_overlaps_column(block_lab_mode: bool, cx: i32, cz: i32, ext: i32) -> bool {
+    if !block_lab_mode {
+        return true;
+    }
+    use crate::generation::generator::chunk_fill::{
+        DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z, DISPLAY_WORLD_CHUNK_MIN_X,
+        DISPLAY_WORLD_CHUNK_MIN_Z,
+    };
+    cx + ext > DISPLAY_WORLD_CHUNK_MIN_X
+        && cx <= DISPLAY_WORLD_CHUNK_MAX_X
+        && cz + ext > DISPLAY_WORLD_CHUNK_MIN_Z
+        && cz <= DISPLAY_WORLD_CHUNK_MAX_Z
+}
+
+pub fn is_subcolumn_covered_by_other_lod(
+    sub: IVec2,
+    current_lod: ChunkLod,
+    desired_lod: &HashMap<IVec2, ChunkLod>,
+    lod_registry: &LodMeshRegistry,
+) -> bool {
+    let candidates = [
+        (sub, ChunkLod::Lod1),
+        (IVec2::new(sub.x & !1, sub.y & !1), ChunkLod::Lod2),
+        (IVec2::new(sub.x & !3, sub.y & !3), ChunkLod::Lod3),
+    ];
+    for (key, tier) in candidates {
+        if tier != current_lod
+            && desired_lod.get(&key) == Some(&tier)
+            && lod_registry.get_lod(&key) == Some(tier)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn is_lod_entry_covered(
+    coord: IVec2,
+    current_lod: ChunkLod,
+    block_lab_mode: bool,
+    desired_lod: &HashMap<IVec2, ChunkLod>,
+    state: Option<&ChunkStreamingState>,
+    world: &VoxelWorld,
+    mesh_registry: &ChunkMeshRegistry,
+    lod_registry: &LodMeshRegistry,
+    queues: Option<&ChunkStreamingQueues>,
+    active_meshing_cols: Option<&HashSet<IVec2>>,
+) -> bool {
+    let ext = current_lod.chunk_extent();
+    for oz in 0..ext {
+        for ox in 0..ext {
+            let sub = coord + IVec2::new(ox, oz);
+            if !display_world_overlaps_column(block_lab_mode, sub.x, sub.y, 1) {
+                continue;
+            }
+            let covered_by_real = crate::meshing::async_mesher::is_column_fully_meshed(
+                sub,
+                state,
+                world,
+                mesh_registry,
+                queues,
+                active_meshing_cols,
+            );
+            let covered_by_other =
+                is_subcolumn_covered_by_other_lod(sub, current_lod, desired_lod, lod_registry);
+            if !covered_by_real && !covered_by_other {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn plan_chunk_streaming(
     player: Single<&Transform, With<Player>>,
@@ -239,25 +313,13 @@ pub fn plan_chunk_streaming(
         let min_macro_z = (center_2d.y - total_r) & !3;
         let max_macro_z = (center_2d.y + total_r) & !3;
 
-        let display_overlaps = |cx: i32, cz: i32, ext: i32| -> bool {
-            if !terrain_generator.block_lab_mode {
-                return true;
-            }
-            use crate::generation::generator::chunk_fill::{
-                DISPLAY_WORLD_CHUNK_MAX_X, DISPLAY_WORLD_CHUNK_MAX_Z, DISPLAY_WORLD_CHUNK_MIN_X,
-                DISPLAY_WORLD_CHUNK_MIN_Z,
-            };
-            cx + ext > DISPLAY_WORLD_CHUNK_MIN_X
-                && cx <= DISPLAY_WORLD_CHUNK_MAX_X
-                && cz + ext > DISPLAY_WORLD_CHUNK_MIN_Z
-                && cz <= DISPLAY_WORLD_CHUNK_MAX_Z
-        };
+        let block_lab_mode = terrain_generator.block_lab_mode;
 
         let mut mz = min_macro_z;
         while mz <= max_macro_z {
             let mut mx = min_macro_x;
             while mx <= max_macro_x {
-                if !display_overlaps(mx, mz, 4) {
+                if !display_world_overlaps_column(block_lab_mode, mx, mz, 4) {
                     mx += 4;
                     continue;
                 }
@@ -293,7 +355,7 @@ pub fn plan_chunk_streaming(
                     for sx_off in [0, 2] {
                         let sx = mx + sx_off;
                         let sz = mz + sz_off;
-                        if !display_overlaps(sx, sz, 2) {
+                        if !display_world_overlaps_column(block_lab_mode, sx, sz, 2) {
                             continue;
                         }
                         let mut sub_in_total = false;
@@ -322,7 +384,12 @@ pub fn plan_chunk_streaming(
                             for oz in 0..2 {
                                 for ox in 0..2 {
                                     let col = IVec2::new(sx + ox, sz + oz);
-                                    if !display_overlaps(col.x, col.y, 1) {
+                                    if !display_world_overlaps_column(
+                                        block_lab_mode,
+                                        col.x,
+                                        col.y,
+                                        1,
+                                    ) {
                                         continue;
                                     }
                                     let delta = col - center_2d;
@@ -367,32 +434,34 @@ pub fn plan_chunk_streaming(
 
         let ext = current_lod.chunk_extent();
         let mut any_in_radius = false;
-        let mut all_covered = true;
         for oz in 0..ext {
             for ox in 0..ext {
                 let sub = *coord + IVec2::new(ox, oz);
                 let delta = sub - center_2d;
                 if (delta.x * delta.x + delta.y * delta.y) as f32 <= total_r_sq {
                     any_in_radius = true;
+                    break;
                 }
-                let covered_by_real = crate::meshing::async_mesher::is_column_fully_meshed(
-                    sub,
-                    Some(&state),
-                    &world,
-                    &mesh_registry,
-                    Some(&queues),
-                    Some(active_meshing_cols),
-                );
-                let covered_by_new_lod = desired_lod.get(&sub).is_some_and(|&d_lod| {
-                    d_lod != current_lod && lod_registry.get_lod(&sub) == Some(d_lod)
-                });
-                if !covered_by_real && !covered_by_new_lod {
-                    all_covered = false;
-                }
+            }
+            if any_in_radius {
+                break;
             }
         }
 
-        if !any_in_radius || all_covered {
+        if !any_in_radius
+            || is_lod_entry_covered(
+                *coord,
+                current_lod,
+                terrain_generator.block_lab_mode,
+                &desired_lod,
+                Some(&state),
+                &world,
+                &mesh_registry,
+                &lod_registry,
+                Some(&queues),
+                Some(active_meshing_cols),
+            )
+        {
             scratch.lod_to_unload.push(*coord);
         }
     }

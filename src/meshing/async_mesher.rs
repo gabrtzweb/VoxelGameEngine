@@ -190,10 +190,14 @@ pub fn collect_meshing_tasks(
     streaming_settings: Option<Res<ChunkStreamingSettings>>,
     streaming_state: Option<Res<ChunkStreamingState>>,
     streaming_queues: Option<Res<ChunkStreamingQueues>>,
+    terrain_generator: Option<Res<crate::generation::TerrainGenerator>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     time: Option<Res<Time>>,
     mut scratch: Local<(Vec<IVec3>, Vec<IVec2>, HashSet<IVec2>)>,
 ) {
+    let block_lab_mode = terrain_generator
+        .as_deref()
+        .is_some_and(|g| g.block_lab_mode);
     if material.grass.is_none()
         && let Some(ref grass_h) = grass_handle
     {
@@ -269,11 +273,22 @@ pub fn collect_meshing_tasks(
         );
 
         let column = IVec2::new(completed.coordinate.x, completed.coordinate.z);
-        if (has_mesh || !completed.is_subterranean)
-            && lod_registry.contains(&column)
-            && !candidate_lod_columns.contains(&column)
-        {
-            candidate_lod_columns.push(column);
+        if has_mesh || !completed.is_subterranean {
+            if lod_registry.contains(&column) && !candidate_lod_columns.contains(&column) {
+                candidate_lod_columns.push(column);
+            }
+            let p2 = IVec2::new(column.x & !1, column.y & !1);
+            if lod_registry.get_lod(&p2) == Some(crate::meshing::ChunkLod::Lod2)
+                && !candidate_lod_columns.contains(&p2)
+            {
+                candidate_lod_columns.push(p2);
+            }
+            let p3 = IVec2::new(column.x & !3, column.y & !3);
+            if lod_registry.get_lod(&p3) == Some(crate::meshing::ChunkLod::Lod3)
+                && !candidate_lod_columns.contains(&p3)
+            {
+                candidate_lod_columns.push(p3);
+            }
         }
     }
 
@@ -286,16 +301,72 @@ pub fn collect_meshing_tasks(
                 active_meshing_cols.insert(IVec2::new(task.coordinate.x, task.coordinate.z));
             }
         }
-        for &column in candidate_lod_columns.iter() {
-            if is_column_fully_meshed(
-                column,
-                streaming_state.as_deref(),
-                &world,
-                &registry,
-                streaming_queues.as_deref(),
-                Some(active_meshing_cols),
-            ) {
-                remove_lod_render(&mut commands, column, &mut lod_registry, &mut meshes);
+        for &lod_coord in candidate_lod_columns.iter() {
+            let Some(cur_lod) = lod_registry.get_lod(&lod_coord) else {
+                continue;
+            };
+            let should_remove = match cur_lod {
+                crate::meshing::ChunkLod::Lod1 => is_column_fully_meshed(
+                    lod_coord,
+                    streaming_state.as_deref(),
+                    &world,
+                    &registry,
+                    streaming_queues.as_deref(),
+                    Some(active_meshing_cols),
+                ),
+                crate::meshing::ChunkLod::Lod2 | crate::meshing::ChunkLod::Lod3 => {
+                    let ext = cur_lod.chunk_extent();
+                    let mut all_real = true;
+                    let mut any_in_bounds = false;
+                    for oz in 0..ext {
+                        for ox in 0..ext {
+                            let sub = lod_coord + IVec2::new(ox, oz);
+                            if !crate::world::streaming::planner::display_world_overlaps_column(
+                                block_lab_mode,
+                                sub.x,
+                                sub.y,
+                                1,
+                            ) {
+                                continue;
+                            }
+                            any_in_bounds = true;
+                            if !is_column_fully_meshed(
+                                sub,
+                                streaming_state.as_deref(),
+                                &world,
+                                &registry,
+                                streaming_queues.as_deref(),
+                                Some(active_meshing_cols),
+                            ) {
+                                all_real = false;
+                                break;
+                            }
+                        }
+                        if !all_real {
+                            break;
+                        }
+                    }
+                    (any_in_bounds && all_real)
+                        || streaming_state.as_deref().is_some_and(|st| {
+                            st.desired_lod_columns.get(&lod_coord) != Some(&cur_lod)
+                                && crate::world::streaming::planner::is_lod_entry_covered(
+                                    lod_coord,
+                                    cur_lod,
+                                    block_lab_mode,
+                                    &st.desired_lod_columns,
+                                    Some(st),
+                                    &world,
+                                    &registry,
+                                    &lod_registry,
+                                    streaming_queues.as_deref(),
+                                    Some(active_meshing_cols),
+                                )
+                        })
+                }
+                crate::meshing::ChunkLod::Lod0 => false,
+            };
+            if should_remove {
+                remove_lod_render(&mut commands, lod_coord, &mut lod_registry, &mut meshes);
             }
         }
     }

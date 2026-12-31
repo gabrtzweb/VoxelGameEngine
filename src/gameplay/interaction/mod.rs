@@ -158,6 +158,7 @@ pub(super) fn pick_targeted_voxel(
     let (_, hit_orient) = world.get_shape(target.block_origin);
     let pick_voxel = voxel
         .resolve_placed_bucket_item(hit_orient)
+        .or_else(|| voxel.resolve_potted_plant(hit_orient))
         .unwrap_or_else(|| {
             voxel
                 .double_tall_bottom_partner()
