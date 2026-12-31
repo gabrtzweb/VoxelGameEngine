@@ -368,6 +368,11 @@ impl Voxel {
             Self::NestAntSpire => Some("nest_ant_spire_body"),
             Self::NestTermiteSpire => Some("nest_termite_spire_body"),
             Self::VegeClover => Some("vege_clover_stem"),
+            Self::FlowerPinkPetals
+            | Self::FlowerWildflowers
+            | Self::FlowerForgetMeNot
+            | Self::FlowerWallRose
+            | Self::FlowerWallWisteria => Some("flower_petal_stem"),
             _ => None,
         }
     }
@@ -449,7 +454,7 @@ impl Voxel {
             Self::CoralTube => BlockShape::CrossBillboard,
             Self::CoralTubeFan => BlockShape::CoralFan,
             Self::Duckweed => BlockShape::FlatPad,
-            Self::AquaSeaShells => BlockShape::FlatPad,
+            Self::AquaSeaShells | Self::AquaDeadAlgae => BlockShape::FlatPad,
             Self::LilyPad => BlockShape::FlatPad,
             Self::VictoriaAmazonica => BlockShape::FlatPad,
             Self::WaterLiliesPink => BlockShape::FlatPad,
@@ -511,9 +516,10 @@ impl Voxel {
             Self::VegeLeafLitter => BlockShape::FlatPad,
             Self::VegeMossHangingBody => BlockShape::CrossBillboard,
             Self::VegeMossHangingTip => BlockShape::CrossBillboard,
-            Self::VegeMossSetaeBody => BlockShape::CrossBillboard,
-            Self::VegeMossSetaeTip => BlockShape::CrossBillboard,
-            Self::VegeMossVines => BlockShape::WallDecal,
+            Self::VegeMossSetaeBody | Self::VegeArcticMossSetaeBody => BlockShape::CrossBillboard,
+            Self::VegeMossSetaeTip | Self::VegeArcticMossSetaeTip => BlockShape::CrossBillboard,
+            Self::VegeMossVines | Self::VegeArcticMossVines => BlockShape::WallDecal,
+            Self::VegeDesertBloom => BlockShape::CrossBillboard,
             Self::VegeMossgrass => BlockShape::CrossBillboard,
             Self::VegeMyceliumSprouts => BlockShape::CrossBillboard,
             Self::VegeRootlet => BlockShape::CrossBillboard,
@@ -706,10 +712,16 @@ impl Voxel {
             Self::BanyanRoot => BlockShape::BanyanRoot,
             Self::AquaAlgae
             | Self::VegeMossClump
+            | Self::VegeArcticMossClump
             | Self::VegeLichen
             | Self::VegeIvy
             | Self::AquaPondweedMat => BlockShape::ConnectedSheet,
             Self::AquaPondweed | Self::AquaPondweedPlant => BlockShape::CrossBillboard,
+            Self::FlowerPinkPetals
+            | Self::FlowerWildflowers
+            | Self::FlowerForgetMeNot
+            | Self::FlowerWallRose
+            | Self::FlowerWallWisteria => BlockShape::FlowerBed,
             Self::FurCarpet
             | Self::WoolCarpet
             | Self::FabricCarpet
@@ -838,9 +850,15 @@ impl Voxel {
                     | Self::BanyanRoot
                     | Self::AquaAlgae
                     | Self::VegeMossClump
+                    | Self::VegeArcticMossClump
                     | Self::VegeLichen
                     | Self::VegeIvy
                     | Self::AquaPondweedMat
+                    | Self::FlowerPinkPetals
+                    | Self::FlowerWildflowers
+                    | Self::FlowerForgetMeNot
+                    | Self::FlowerWallRose
+                    | Self::FlowerWallWisteria
             )
             || self == Self::WildCactus
             || matches!(

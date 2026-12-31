@@ -266,8 +266,12 @@ pub(super) fn spawn_main_menu(
         "A flat showcase gallery displaying every block, liquid, crop, and 3D model side-by-side for visual testing.",
         |l| l.t("menu.main.mode.display.desc"),
     );
-    let settings_str = "Settings & Options";
-    let controls_str = "Controls & Keybinds";
+    let settings_str = loc
+        .as_ref()
+        .map_or("Settings & Options", |l| l.t("menu.pause.settings"));
+    let controls_str = loc
+        .as_ref()
+        .map_or("Controls & Keybinds", |l| l.t("menu.pause.controls"));
     let quit_str = loc
         .as_ref()
         .map_or("Quit to Desktop", |l| l.t("menu.main.quit"));
@@ -1396,10 +1400,20 @@ pub(super) fn spawn_main_menu(
                                                             .with_children(|info| {
                                                                 info.spawn((
                                                                     Pickable::IGNORE,
-                                                                    Text::new(format!(
-                                                                        "Empty Slot {}",
-                                                                        idx + 1
-                                                                    )),
+                                                                    Text::new(
+                                                                        loc.as_ref()
+                                                                            .map_or(
+                                                                                "Empty Slot {n}",
+                                                                                |l| {
+                                                                                    l.t("menu.main.empty_slot")
+                                                                                },
+                                                                            )
+                                                                            .replace(
+                                                                                "{n}",
+                                                                                &(idx + 1)
+                                                                                    .to_string(),
+                                                                            ),
+                                                                    ),
                                                                     make_font(14.5),
                                                                     TextColor(palette::TEXT_MUTED),
                                                                 ));
@@ -1654,7 +1668,9 @@ pub(super) fn spawn_main_menu(
                         spawn_nine_slice_panel(card, &kit);
                         card.spawn((
                             Pickable::IGNORE,
-                            Text::new("Quit to Desktop?"),
+                            Text::new(loc.as_ref().map_or("Quit to Desktop?", |l| {
+                                l.t("menu.main.quit_confirm_title")
+                            })),
                             make_font(22.0),
                             TextColor(palette::TEXT_SILVER_BRIGHT),
                             text_shadow_default(),
@@ -1663,7 +1679,10 @@ pub(super) fn spawn_main_menu(
                         spawn_divider_h(card, &kit, percent(100.0), UiRect::ZERO, Color::WHITE);
                         card.spawn((
                             Pickable::IGNORE,
-                            Text::new("Are you sure you want to close Voxel Engine?"),
+                            Text::new(loc.as_ref().map_or(
+                                "Are you sure you want to close Voxel Engine?",
+                                |l| l.t("menu.main.quit_confirm_body"),
+                            )),
                             make_font(14.0),
                             TextColor(palette::TEXT_MUTED),
                             ZIndex(2),
@@ -1703,7 +1722,9 @@ pub(super) fn spawn_main_menu(
                                 b.spawn((
                                     Pickable::IGNORE,
                                     MainMenuButtonLabel,
-                                    Text::new("Cancel"),
+                                    Text::new(loc.as_ref().map_or("Cancel", |l| {
+                                        l.t("menu.main.quit_cancel")
+                                    })),
                                     make_font(15.0),
                                     TextColor(palette::TEXT_PRIMARY),
                                     text_shadow_default(),
@@ -1732,7 +1753,9 @@ pub(super) fn spawn_main_menu(
                                 b.spawn((
                                     Pickable::IGNORE,
                                     MainMenuButtonLabel,
-                                    Text::new("Quit"),
+                                    Text::new(loc.as_ref().map_or("Quit", |l| {
+                                        l.t("menu.main.quit_confirm")
+                                    })),
                                     make_font(15.0),
                                     TextColor(palette::TEXT_PRIMARY),
                                     text_shadow_default(),

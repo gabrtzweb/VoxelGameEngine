@@ -45,6 +45,7 @@ fn resolve_removed_voxel_replacement(
         || matches!(
             prev_voxel,
             Voxel::AquaSeaShells
+                | Voxel::AquaDeadAlgae
                 | Voxel::AquaBarnacles
                 | Voxel::AquaSeaUrchin
                 | Voxel::AquaSeaPickle
@@ -548,6 +549,7 @@ pub(super) fn remove_block_detailed(
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 0)
             || (s == BlockShape::PalmSkirt && (o & 3) == 0)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 2)
+            || (v.is_wall_flower_bed_const() && s == BlockShape::FlowerBed && (o & 7) == 2)
             || (s == BlockShape::WallDecal && o == 2)
         {
             push_removed(world, modifications, south_pos, &mut broken, edited_out);
@@ -565,6 +567,7 @@ pub(super) fn remove_block_detailed(
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 2)
             || (s == BlockShape::PalmSkirt && (o & 3) == 2)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 3)
+            || (v.is_wall_flower_bed_const() && s == BlockShape::FlowerBed && (o & 7) == 3)
             || (s == BlockShape::WallDecal && o == 3)
         {
             push_removed(world, modifications, north_pos, &mut broken, edited_out);
@@ -582,6 +585,7 @@ pub(super) fn remove_block_detailed(
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 3)
             || (s == BlockShape::PalmSkirt && (o & 3) == 3)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 4)
+            || (v.is_wall_flower_bed_const() && s == BlockShape::FlowerBed && (o & 7) == 4)
             || (s == BlockShape::WallDecal && o == 4)
         {
             push_removed(world, modifications, east_pos, &mut broken, edited_out);
@@ -599,6 +603,7 @@ pub(super) fn remove_block_detailed(
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 1)
             || (s == BlockShape::PalmSkirt && (o & 3) == 1)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 5)
+            || (v.is_wall_flower_bed_const() && s == BlockShape::FlowerBed && (o & 7) == 5)
             || (s == BlockShape::WallDecal && o == 5)
         {
             push_removed(world, modifications, west_pos, &mut broken, edited_out);
@@ -626,8 +631,10 @@ pub(super) fn remove_block_detailed(
                 if (remaining & 0x3F) == 0 {
                     push_removed(world, modifications, np, &mut broken, edited_out);
                 } else {
-                    let next_o = if matches!(v, Voxel::AquaAlgae | Voxel::VegeMossClump)
-                        && (remaining & 0x20) == 0
+                    let next_o = if matches!(
+                        v,
+                        Voxel::AquaAlgae | Voxel::VegeMossClump | Voxel::VegeArcticMossClump
+                    ) && (remaining & 0x20) == 0
                     {
                         remaining & !0x40
                     } else {

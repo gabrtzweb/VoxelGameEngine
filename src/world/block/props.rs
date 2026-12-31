@@ -205,7 +205,8 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
                 | Voxel::PoopPile
         )
         && !is_occupied
-        && !v.is_inventory_only_item())
+        && !v.is_inventory_only_item()
+        && !v.is_flower_bed_const())
         || v.is_crystal_cluster_const()
         || v.is_rubble_const()
         || v.is_cocoa_pod()
@@ -246,6 +247,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_spire_const()
         && !v.is_palm_skirt_const()
         && !v.is_willow_strands_const()
+        && !v.is_flower_bed_const()
         && !v.is_inventory_only_item()
         && !matches!(
             v,
@@ -523,13 +525,17 @@ impl Voxel {
                 | Self::AquaConferva
                 | Self::AquaDwarfLilyPad
                 | Self::AquaSeaShells
+                | Self::AquaDeadAlgae
                 | Self::VegeLeafLitter
         )
     }
 
     #[inline(always)]
     pub const fn is_wall_decal_const(self) -> bool {
-        matches!(self, Self::VegeVines | Self::VegeMossVines)
+        matches!(
+            self,
+            Self::VegeVines | Self::VegeMossVines | Self::VegeArcticMossVines
+        )
     }
 
     #[inline(always)]
@@ -538,10 +544,29 @@ impl Voxel {
             self,
             Self::AquaAlgae
                 | Self::VegeMossClump
+                | Self::VegeArcticMossClump
                 | Self::VegeLichen
                 | Self::VegeIvy
                 | Self::AquaPondweedMat
         )
+    }
+
+    #[inline(always)]
+    pub const fn is_floor_flower_bed_const(self) -> bool {
+        matches!(
+            self,
+            Self::FlowerPinkPetals | Self::FlowerWildflowers | Self::FlowerForgetMeNot
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_wall_flower_bed_const(self) -> bool {
+        matches!(self, Self::FlowerWallRose | Self::FlowerWallWisteria)
+    }
+
+    #[inline(always)]
+    pub const fn is_flower_bed_const(self) -> bool {
+        self.is_floor_flower_bed_const() || self.is_wall_flower_bed_const()
     }
 
     #[inline(always)]
@@ -1105,6 +1130,9 @@ impl Voxel {
                     | Self::VegeBeachGrass
                     | Self::VegeCottongrass
                     | Self::VegeAloe
+                    | Self::VegeArcticMossSetaeBody
+                    | Self::VegeArcticMossSetaeTip
+                    | Self::VegeDesertBloom
                     | Self::WillowStrandsTip
                     | Self::WillowStrandsBody
                     | Self::FlowerAllium
@@ -1408,6 +1436,7 @@ impl Voxel {
             || self.is_coral_fan_const()
             || self.is_flat_pad_const()
             || self.is_connected_sheet_const()
+            || self.is_flower_bed_const()
             || self.is_shelf_const()
             || self.is_fan_worm_const()
             || self.is_spire_const()
@@ -1489,6 +1518,7 @@ impl Voxel {
                 | Self::VegeMossHangingBody
                 | Self::VegeMossHangingTip
                 | Self::VegeMossVines
+                | Self::VegeArcticMossVines
                 | Self::VegeVines
                 | Self::VegeHangingVinesBody
                 | Self::VegeHangingVinesTip
@@ -1514,9 +1544,11 @@ impl Voxel {
             || self.is_carpet()
             || self.is_fan_worm_const()
             || self.is_spire_const()
+            || self.is_floor_flower_bed_const()
             || matches!(
                 self,
                 Self::AquaSeaShells
+                    | Self::AquaDeadAlgae
                     | Self::AquaSeaPickle
                     | Self::AquaGiantClam
                     | Self::PoopPile

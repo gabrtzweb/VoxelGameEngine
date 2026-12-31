@@ -221,7 +221,7 @@ pub fn apply_bone_meal_detailed(
         let (s, orient) = ed.world.get_shape(hit_voxel);
         if s == BlockShape::ConnectedSheet && hit_vox != Voxel::AquaPondweedMat {
             let can_activate = match hit_vox {
-                Voxel::AquaAlgae | Voxel::VegeMossClump => {
+                Voxel::AquaAlgae | Voxel::VegeMossClump | Voxel::VegeArcticMossClump => {
                     (orient & 0x20) != 0 && (orient & 0x40) == 0
                 }
                 Voxel::VegeLichen | Voxel::VegeIvy => (orient & 0x40) == 0,
@@ -306,7 +306,11 @@ pub fn apply_bone_meal_detailed(
     }
 
     // 5. Downward hanging flora & wall vines
-    if hanging_pair(hit_vox).is_some() || matches!(hit_vox, Voxel::VegeVines | Voxel::VegeMossVines)
+    if hanging_pair(hit_vox).is_some()
+        || matches!(
+            hit_vox,
+            Voxel::VegeVines | Voxel::VegeMossVines | Voxel::VegeArcticMossVines
+        )
     {
         grow_hanging_downward(&mut ed, hit_voxel, hit_vox, &mut rng);
         let center = ed
@@ -594,7 +598,10 @@ fn grow_hanging_downward(
         return;
     }
 
-    if matches!(hit_vox, Voxel::VegeVines | Voxel::VegeMossVines) {
+    if matches!(
+        hit_vox,
+        Voxel::VegeVines | Voxel::VegeMossVines | Voxel::VegeArcticMossVines
+    ) {
         let (_, orient) = ed.world.get_shape(hit_pos);
         let (bottom, top) = ed.column_span(hit_pos, |v| v == hit_vox);
         let next = bottom - IVec3::Y;
@@ -689,6 +696,7 @@ fn is_spreadable_flora(voxel: Voxel) -> bool {
         || voxel.is_double_tall_top()
         || voxel == Voxel::VegeLeafLitter
         || voxel == Voxel::VegeRootlet
+        || voxel.is_flower_bed_const()
         || (voxel.is_flora_billboard() && !voxel.is_hanging_flora())
 }
 
@@ -810,6 +818,40 @@ fn spread_flora_around(ed: &mut BoneMealEditor<'_>, hit_pos: IVec3, hit_vox: Vox
                     break;
                 }
             }
+        }
+        return;
+    }
+
+    if hit_vox.is_floor_flower_bed_const() {
+        let (_, cur_o) = ed.world.get_shape(hit_pos);
+        let seg = (cur_o >> 2) & 3;
+        if seg < 3 {
+            let grown = (cur_o & 3) | ((seg + 1) << 2);
+            ed.set(hit_pos, hit_vox, BlockShape::FlowerBed, grown);
+        } else {
+            let cap = next_range_i32(rng, 2, 4) as usize;
+            for &off in offsets {
+                let p = hit_pos + off;
+                if ed.vox(p) == Some(Voxel::Air)
+                    && ed.vox(p - IVec3::Y).is_some_and(Voxel::is_fertile_soil)
+                {
+                    let o = (next_u32(rng) & 3) as u8;
+                    ed.set(p, hit_vox, BlockShape::FlowerBed, o);
+                    if ed.edited.len() >= cap {
+                        break;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    if hit_vox.is_wall_flower_bed_const() {
+        let (_, cur_o) = ed.world.get_shape(hit_pos);
+        let count_idx = (cur_o >> 3) & 3;
+        if count_idx < 3 {
+            let grown = 0x80 | (cur_o & 0x07) | ((count_idx + 1) << 3) | (cur_o & 0x60);
+            ed.set(hit_pos, hit_vox, BlockShape::FlowerBed, grown);
         }
         return;
     }
@@ -1206,13 +1248,27 @@ fn pick_dry_flora(
 
     if matches!(ground, Voxel::Moss | Voxel::ArcticMoss) {
         if two_high && r >= 82 {
-            return Some((Voxel::VegeMossSetaeBody, Some(Voxel::VegeMossSetaeTip)));
+            return if ground == Voxel::ArcticMoss {
+                Some((
+                    Voxel::VegeArcticMossSetaeBody,
+                    Some(Voxel::VegeArcticMossSetaeTip),
+                ))
+            } else {
+                Some((Voxel::VegeMossSetaeBody, Some(Voxel::VegeMossSetaeTip)))
+            };
         }
         return Some((
             pick_weighted(
                 r,
                 &[
-                    (46, Voxel::VegeMossgrass),
+                    (
+                        46,
+                        if ground == Voxel::ArcticMoss {
+                            Voxel::VegeArcticMossgrass
+                        } else {
+                            Voxel::VegeMossgrass
+                        },
+                    ),
                     (24, Voxel::VegeFern),
                     (8, Voxel::MushroomPorcini),
                     (7, Voxel::MushroomAmanita),
@@ -1249,13 +1305,14 @@ fn pick_dry_flora(
             pick_weighted(
                 r,
                 &[
-                    (38, Voxel::VegeDrygrass),
+                    (31, Voxel::VegeDrygrass),
                     (19, Voxel::VegeDeadBush),
                     (14, Voxel::VegeSandyShrub),
                     (7, Voxel::VegeCactusBarrel),
                     (7, Voxel::VegeCactusPrickly),
                     (8, Voxel::FlowerCactusFlower),
                     (7, Voxel::VegeAloe),
+                    (7, Voxel::VegeDesertBloom),
                 ],
             ),
             None,

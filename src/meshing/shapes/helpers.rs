@@ -501,6 +501,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
                 || matches!(
                     voxel,
                     Voxel::AquaSeaShells
+                        | Voxel::AquaDeadAlgae
                         | Voxel::AquaBarnacles
                         | Voxel::AquaSeaUrchin
                         | Voxel::AquaSeaPickle
@@ -526,6 +527,7 @@ pub fn submerged_fluid_for(world: &impl VoxelAccess, pos: IVec3, voxel: Voxel) -
             || matches!(
                 above,
                 Voxel::AquaSeaShells
+                    | Voxel::AquaDeadAlgae
                     | Voxel::AquaBarnacles
                     | Voxel::AquaSeaUrchin
                     | Voxel::AquaSeaPickle

@@ -307,7 +307,7 @@ pub(super) fn spawn_settings_menu(
                                         btn.spawn((
                                             bevy::picking::Pickable::IGNORE,
                                             crate::menu::theme::FantasyButtonText,
-                                            Text::new("Edit Menu Diorama"),
+                                            Text::new(loc.t("menu.settings.edit_diorama")),
                                             diorama_font,
                                             TextColor(palette::TEXT_MUTED),
                                             text_shadow_default(),

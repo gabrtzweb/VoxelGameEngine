@@ -309,7 +309,16 @@ fn spawn_player_and_camera(
         Tonemapping::TonyMcMapface,
         bevy::render::view::ColorGrading {
             global: bevy::render::view::ColorGradingGlobal {
-                post_saturation: 1.14,
+                post_saturation: 1.20,
+                ..default()
+            },
+            midtones: bevy::render::view::ColorGradingSection {
+                saturation: 1.04,
+                contrast: 1.02,
+                ..default()
+            },
+            highlights: bevy::render::view::ColorGradingSection {
+                saturation: 1.06,
                 ..default()
             },
             ..default()

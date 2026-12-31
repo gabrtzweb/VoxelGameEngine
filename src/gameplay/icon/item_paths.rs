@@ -23,6 +23,12 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::VegeMossClump | Voxel::DropMossClump => {
             Some("assets/textures/items/item_moss_clump.png")
         }
+        Voxel::VegeArcticMossClump | Voxel::DropArcticMossClump => {
+            Some("assets/textures/items/item_arctic_moss_clump.png")
+        }
+        Voxel::VegeMossVines => Some("assets/textures/items/item_moss_vines.png"),
+        Voxel::VegeArcticMossVines => Some("assets/textures/items/item_arctic_moss_vines.png"),
+        Voxel::AquaDeadAlgae => Some("assets/textures/items/item_dead_algae.png"),
         Voxel::AndesitePebble => Some("assets/textures/items/item_pebble_andesite.png"),
         Voxel::AndesiteRubble => Some("assets/textures/items/item_rubble_andesite.png"),
         Voxel::AndesiteSpike => Some("assets/textures/items/item_spike_andesite.png"),
@@ -51,6 +57,11 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         }
         Voxel::VegeAloe => Some("assets/textures/items/item_aloe.png"),
         Voxel::FlowerMothOrchid => Some("assets/textures/items/item_moth_orchid.png"),
+        Voxel::FlowerPinkPetals => Some("assets/textures/items/item_pink_petals.png"),
+        Voxel::FlowerWildflowers => Some("assets/textures/items/item_wildflowers.png"),
+        Voxel::FlowerForgetMeNot => Some("assets/textures/items/item_forget_me_not.png"),
+        Voxel::FlowerWallRose => Some("assets/textures/items/item_wall_rose.png"),
+        Voxel::FlowerWallWisteria => Some("assets/textures/items/item_wall_wisteria.png"),
         Voxel::FlowerPoppy => Some("assets/textures/blocks/flower_poppy.png"),
         Voxel::FlowerBegoniaBody | Voxel::FlowerBegoniaTip => {
             Some("assets/textures/blocks/flower_begonia_tip.png")
@@ -208,7 +219,6 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::DropSlimeBallGreen => Some("assets/textures/items/drop_slime_ball_green.png"),
         Voxel::DropSlimeBallRed => Some("assets/textures/items/drop_slime_ball_red.png"),
         Voxel::DropSnowPile => Some("assets/textures/items/drop_snow_pile.png"),
-        Voxel::DropArcticMossClump => Some("assets/textures/items/drop_arctic_moss_clump.png"),
         Voxel::DropSandCommonPile => Some("assets/textures/items/drop_sand_common_pile.png"),
         Voxel::DropSandDunePile => Some("assets/textures/items/drop_sand_dune_pile.png"),
         Voxel::DropSandRedPile => Some("assets/textures/items/drop_sand_red_pile.png"),

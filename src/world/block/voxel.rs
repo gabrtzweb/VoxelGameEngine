@@ -1014,6 +1014,17 @@ pub enum Voxel {
     AquaPondweed = 993,
     AquaPondweedPlant = 994,
     AquaPondweedMat = 995,
+    VegeArcticMossClump = 996,
+    VegeArcticMossVines = 997,
+    VegeArcticMossSetaeBody = 998,
+    VegeArcticMossSetaeTip = 999,
+    VegeDesertBloom = 1000,
+    AquaDeadAlgae = 1001,
+    FlowerPinkPetals = 1002,
+    FlowerWildflowers = 1003,
+    FlowerForgetMeNot = 1004,
+    FlowerWallRose = 1005,
+    FlowerWallWisteria = 1006,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1236,6 +1247,7 @@ const GROUP_AQUATIC_CORALS: &[Voxel] = &[
     Voxel::AquaPondweed,
     Voxel::AquaPondweedPlant,
     Voxel::AquaPondweedMat,
+    Voxel::AquaDeadAlgae,
 ];
 
 const GROUP_TREES_WOOD: &[Voxel] = &[
@@ -1400,8 +1412,10 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeClover,
     Voxel::VegeCottongrass,
     Voxel::VegeMossClump,
+    Voxel::VegeArcticMossClump,
     Voxel::VegeLichen,
     Voxel::VegeIvy,
+    Voxel::VegeDesertBloom,
     Voxel::VegeElephantEarBottom,
     Voxel::VegeElephantEarTop,
     Voxel::VegeFern,
@@ -1420,6 +1434,9 @@ const GROUP_VEGETATION: &[Voxel] = &[
     Voxel::VegeMossSetaeBody,
     Voxel::VegeMossSetaeTip,
     Voxel::VegeMossVines,
+    Voxel::VegeArcticMossSetaeBody,
+    Voxel::VegeArcticMossSetaeTip,
+    Voxel::VegeArcticMossVines,
     Voxel::VegeMossgrass,
     Voxel::VegeMyceliumSprouts,
     Voxel::VegeRootlet,
@@ -1733,6 +1750,11 @@ const GROUP_FLOWERS: &[Voxel] = &[
     Voxel::FlowerRoseBushTip,
     Voxel::FlowerSnapdragonBody,
     Voxel::FlowerSnapdragonTip,
+    Voxel::FlowerPinkPetals,
+    Voxel::FlowerWildflowers,
+    Voxel::FlowerForgetMeNot,
+    Voxel::FlowerWallRose,
+    Voxel::FlowerWallWisteria,
 ];
 
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
@@ -1756,8 +1778,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=995).
-    pub const ALL: [Voxel; 993] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1006).
+    pub const ALL: [Voxel; 1004] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1769,8 +1791,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 995 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 995.
+        if val <= 1006 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1006.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -2322,6 +2344,7 @@ impl Voxel {
                 | Self::VegeCattailBody
                 | Self::VegeJungleFernBody
                 | Self::VegeMossSetaeBody
+                | Self::VegeArcticMossSetaeBody
                 | Self::VegeSeaOatsBody
                 | Self::VegeSedgeGrassBody
                 | Self::VegeElephantEarBottom
@@ -2352,6 +2375,7 @@ impl Voxel {
                 | Self::VegeCattailTip
                 | Self::VegeJungleFernTip
                 | Self::VegeMossSetaeTip
+                | Self::VegeArcticMossSetaeTip
                 | Self::VegeSeaOatsTip
                 | Self::VegeSedgeGrassTip
                 | Self::VegeElephantEarTop
@@ -2387,6 +2411,7 @@ impl Voxel {
             Self::VegeCattailBody => Some(Self::VegeCattailTip),
             Self::VegeJungleFernBody => Some(Self::VegeJungleFernTip),
             Self::VegeMossSetaeBody => Some(Self::VegeMossSetaeTip),
+            Self::VegeArcticMossSetaeBody => Some(Self::VegeArcticMossSetaeTip),
             Self::VegeSeaOatsBody => Some(Self::VegeSeaOatsTip),
             Self::VegeSedgeGrassBody => Some(Self::VegeSedgeGrassTip),
             Self::VegeElephantEarBottom => Some(Self::VegeElephantEarTop),
@@ -2415,6 +2440,7 @@ impl Voxel {
             Self::VegeCattailTip => Some(Self::VegeCattailBody),
             Self::VegeJungleFernTip => Some(Self::VegeJungleFernBody),
             Self::VegeMossSetaeTip => Some(Self::VegeMossSetaeBody),
+            Self::VegeArcticMossSetaeTip => Some(Self::VegeArcticMossSetaeBody),
             Self::VegeSeaOatsTip => Some(Self::VegeSeaOatsBody),
             Self::VegeSedgeGrassTip => Some(Self::VegeSedgeGrassBody),
             Self::VegeElephantEarTop => Some(Self::VegeElephantEarBottom),
@@ -2444,8 +2470,8 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 993] {
-    let mut arr = [Voxel::Air; 993];
+const fn generate_all_voxels() -> [Voxel; 1004] {
+    let mut arr = [Voxel::Air; 1004];
     let mut i = 0;
     while i < arr.len() {
         let id = (i + 3) as u16;
@@ -2456,6 +2482,6 @@ const fn generate_all_voxels() -> [Voxel; 993] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 995);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1006);
     assert!(Voxel::ALL.len() + 3 == crate::world::block::data::VOXEL_DATA.len());
 };

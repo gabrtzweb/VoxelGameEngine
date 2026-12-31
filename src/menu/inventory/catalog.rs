@@ -410,6 +410,7 @@ pub fn filtered_creative_blocks(
                 || v == Voxel::DropAquaAlgaeKelp
                 || v == Voxel::DropAquaAlgaeSargassum
                 || v == Voxel::DropMossClump
+                || v == Voxel::DropArcticMossClump
                 || v == Voxel::WildSugarCaneBody
                 || v == Voxel::PalmSkirtBody
                 || v == Voxel::WillowStrandsBody

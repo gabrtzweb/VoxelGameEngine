@@ -8,7 +8,7 @@ use crate::{
 
 pub const DAY_SUN_ILLUMINANCE: f32 = 16_500.0;
 pub const DAY_AMBIENT_BRIGHTNESS: f32 = 1_420.0;
-pub const DAY_EXPOSURE_EV100: f32 = 11.76;
+pub const DAY_EXPOSURE_EV100: f32 = 11.68;
 
 pub const NIGHT_MOON_ILLUMINANCE: f32 = 1_100.0;
 pub const NIGHT_AMBIENT_BRIGHTNESS: f32 = 160.0;

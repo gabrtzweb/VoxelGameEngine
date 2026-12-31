@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 996] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1007] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2727,4 +2727,39 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 996] = [
         "aqua_pondweed_plant",
     ),
     ("aqua_pondweed_mat", "Pondweed Mat", "aqua_pondweed_mat"),
+    (
+        "vege_arctic_moss_clump",
+        "Arctic Moss Clump",
+        "vege_arctic_moss_clump",
+    ),
+    (
+        "vege_arctic_moss_vines",
+        "Arctic Moss Vines",
+        "vege_arctic_moss_vines",
+    ),
+    (
+        "vege_arctic_moss_setae_body",
+        "Arctic Moss Setae",
+        "vege_arctic_moss_setae_body",
+    ),
+    (
+        "vege_arctic_moss_setae_tip",
+        "Arctic Moss Setae",
+        "vege_arctic_moss_setae_tip",
+    ),
+    ("vege_desert_bloom", "Desert Bloom", "vege_desert_bloom"),
+    ("aqua_dead_algae", "Dead Algae", "aqua_dead_algae"),
+    ("flower_pink_petals", "Pink Petals", "flower_pink_petals"),
+    ("flower_wildflowers", "Wildflowers", "flower_wildflowers"),
+    (
+        "flower_forget_me_not",
+        "Forget-Me-Not",
+        "flower_forget_me_not",
+    ),
+    ("flower_wall_rose", "Wall Rose", "flower_wall_rose"),
+    (
+        "flower_wall_wisteria",
+        "Wall Wisteria",
+        "flower_wall_wisteria",
+    ),
 ];

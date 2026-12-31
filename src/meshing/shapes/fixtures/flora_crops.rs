@@ -6028,85 +6028,65 @@ pub fn mesh_connected_sheet(
             }
             let face_pos = world_pos;
             if bit == 0x20 {
-                // Ground ivy sheet + 3D bush blades
-                let (l_base, fc_base) = ConnectedSheetLayers::pick_variant(base_info, face_pos, 5);
-                emit_face_quad(
-                    buffers,
-                    origin,
-                    normal,
-                    right,
-                    up,
-                    0.8 / 16.0,
-                    0.0,
-                    1.0,
-                    0.0,
-                    1.0,
-                    [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
-                    l_base,
-                    fc_base,
-                    base_tint,
-                );
-                if let Some(bush_info) = sheets.ivy_bush {
-                    let (l_bush, fc_bush) =
-                        ConnectedSheetLayers::pick_variant(bush_info, face_pos, 5);
-                    let uv_px = [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]];
-                    for angle in [45.0_f32, -45.0_f32] {
-                        emit_transformed_double_quad(
-                            buffers,
-                            fx,
-                            fy,
-                            fz,
-                            [
-                                [0.8, 8.0, 0.0],
-                                [15.2, 8.0, 0.0],
-                                [15.2, 8.0, 16.0],
-                                [0.8, 8.0, 16.0],
-                            ],
-                            uv_px,
-                            [8.0, 8.0, 8.0],
-                            2,
-                            angle,
-                            0,
-                            l_bush,
-                            fc_bush,
-                            base_tint,
-                        );
-                    }
+                // Ground ivy: 4 low radiating 22.5-degree bush fans anchored at center
+                let bush_info = sheets.ivy_bush.unwrap_or(base_info);
+                let (l_bush, fc_bush) = ConnectedSheetLayers::pick_variant(bush_info, face_pos, 5);
+                for &(axis, angle, quad, uv_px) in &[
+                    (
+                        2u8,
+                        22.5_f32,
+                        [
+                            [8.0, 0.25, 0.0],
+                            [24.0, 0.25, 0.0],
+                            [24.0, 0.25, 16.0],
+                            [8.0, 0.25, 16.0],
+                        ],
+                        [[0.0, 16.0], [0.0, 0.0], [16.0, 0.0], [16.0, 16.0]],
+                    ),
+                    (
+                        2u8,
+                        -22.5_f32,
+                        [
+                            [-8.0, 0.25, 0.0],
+                            [8.0, 0.25, 0.0],
+                            [8.0, 0.25, 16.0],
+                            [-8.0, 0.25, 16.0],
+                        ],
+                        [[0.0, 0.0], [0.0, 16.0], [16.0, 16.0], [16.0, 0.0]],
+                    ),
+                    (
+                        0u8,
+                        -22.5_f32,
+                        [
+                            [0.0, 0.25, 8.0],
+                            [16.0, 0.25, 8.0],
+                            [16.0, 0.25, 24.0],
+                            [0.0, 0.25, 24.0],
+                        ],
+                        [[0.0, 16.0], [16.0, 16.0], [16.0, 0.0], [0.0, 0.0]],
+                    ),
+                    (
+                        0u8,
+                        22.5_f32,
+                        [
+                            [0.0, 0.25, -8.0],
+                            [16.0, 0.25, -8.0],
+                            [16.0, 0.25, 8.0],
+                            [0.0, 0.25, 8.0],
+                        ],
+                        [[0.0, 0.0], [16.0, 0.0], [16.0, 16.0], [0.0, 16.0]],
+                    ),
+                ] {
                     emit_transformed_double_quad(
                         buffers,
                         fx,
                         fy,
                         fz,
-                        [
-                            [8.0, 0.5, 0.0],
-                            [22.0, 0.5, 0.0],
-                            [22.0, 0.5, 16.0],
-                            [8.0, 0.5, 16.0],
-                        ],
+                        quad,
                         uv_px,
-                        [8.0, 0.5, 8.0],
-                        2,
-                        22.5,
-                        0,
-                        l_bush,
-                        fc_bush,
-                        base_tint,
-                    );
-                    emit_transformed_double_quad(
-                        buffers,
-                        fx,
-                        fy,
-                        fz,
-                        [
-                            [-6.0, 0.5, 0.0],
-                            [8.0, 0.5, 0.0],
-                            [8.0, 0.5, 16.0],
-                            [-6.0, 0.5, 16.0],
-                        ],
-                        uv_px,
-                        [8.0, 0.5, 8.0],
-                        2,
-                        -22.5,
+                        [8.0, 0.25, 8.0],
+                        axis,
+                        angle,
                         0,
                         l_bush,
                         fc_bush,
@@ -6215,6 +6195,7 @@ pub fn mesh_connected_sheet(
     let quads_opt = match voxel {
         Voxel::AquaAlgae => sheets.algae,
         Voxel::VegeMossClump => sheets.moss_clump,
+        Voxel::VegeArcticMossClump => sheets.arctic_moss_clump,
         Voxel::VegeLichen => sheets.lichen,
         Voxel::AquaPondweedMat => sheets.pondweed_mat,
         _ => None,
@@ -6261,42 +6242,227 @@ pub fn mesh_connected_sheet(
             false
         };
 
-        // 4 quadrants: (qx in [0=L, 1=R], qy in [0=Top, 1=Bottom])
-        for qy in 0u8..2 {
-            for qx in 0u8..2 {
-                let h_dir = if qx == 0 { -right } else { right };
-                let v_dir = if qy == 0 { up } else { -up };
-                let side_conn = dir_connected(h_dir);
-                let end_conn = dir_connected(v_dir);
-                let part_idx = if !side_conn && !end_conn {
-                    0 // full border
-                } else if side_conn && !end_conn {
-                    if qx == 0 { 2 } else { 3 } // _w / _e
-                } else if !side_conn && end_conn {
-                    if qy == 0 { 4 } else { 5 } // _u / _d
-                } else if has_face_at(world_pos + h_dir + v_dir, bit) {
-                    1 // _inner
-                } else {
-                    match (qx, qy) {
-                        (0, 0) => 6, // _wu
-                        (1, 0) => 7, // _eu
-                        (0, 1) => 8, // _wd
-                        _ => 9,      // _ed
+        let proj_axis = |mn: Vec3, mx: Vec3, axis: IVec3| -> (f32, f32) {
+            if axis.x > 0 {
+                (mn.x, mx.x)
+            } else if axis.x < 0 {
+                (1.0 - mx.x, 1.0 - mn.x)
+            } else if axis.y > 0 {
+                (mn.y, mx.y)
+            } else if axis.y < 0 {
+                (1.0 - mx.y, 1.0 - mn.y)
+            } else if axis.z > 0 {
+                (mn.z, mx.z)
+            } else {
+                (1.0 - mx.z, 1.0 - mn.z)
+            }
+        };
+
+        let (sup_shape, sup_orient) = world.get_shape(world_pos + solid_dir);
+        let conforms = voxel != Voxel::AquaPondweedMat
+            && matches!(
+                sup_shape,
+                BlockShape::Slab | BlockShape::Stair | BlockShape::Column
+            );
+
+        if !conforms {
+            // Fast path: full opaque support block (or pondweed mat)
+            for qy in 0u8..2 {
+                for qx in 0u8..2 {
+                    let h_dir = if qx == 0 { -right } else { right };
+                    let v_dir = if qy == 0 { up } else { -up };
+                    let side_conn = dir_connected(h_dir);
+                    let end_conn = dir_connected(v_dir);
+                    let part_idx = if side_conn && end_conn {
+                        if has_face_at(world_pos + h_dir + v_dir, bit) {
+                            0 // full dense interior (both orthogonal + diagonal connected)
+                        } else {
+                            1 // _inner (both orthogonal connected, diagonal missing -> concave corner)
+                        }
+                    } else if side_conn && !end_conn {
+                        if qy == 0 { 4 } else { 5 } // _u (top edge open) / _d (bottom edge open)
+                    } else if !side_conn && end_conn {
+                        if qx == 0 { 2 } else { 3 } // _w (west edge open) / _e (east edge open)
+                    } else {
+                        match (qx, qy) {
+                            (0, 0) => 6, // _wu (isolated top-left rounded corner)
+                            (1, 0) => 7, // _eu (isolated top-right rounded corner)
+                            (0, 1) => 8, // _wd (isolated bottom-left rounded corner)
+                            _ => 9,      // _ed (isolated bottom-right rounded corner)
+                        }
+                    };
+                    let (layer, fc) = ConnectedSheetLayers::pick_variant(
+                        quads.parts[part_idx],
+                        world_pos,
+                        face_idx,
+                    );
+                    let u0 = qx as f32 * 0.5;
+                    let u1 = u0 + 0.5;
+                    let v_bot = (1 - qy) as f32 * 0.5;
+                    let v_top = v_bot + 0.5;
+                    let tv0 = qy as f32 * 0.5;
+                    let tv1 = tv0 + 0.5;
+                    let uvs = [[u0, tv1], [u1, tv1], [u1, tv0], [u0, tv0]];
+                    emit_face_quad(
+                        buffers, origin, normal, right, up, inset, u0, u1, v_bot, v_top, uvs,
+                        layer, fc, base_tint,
+                    );
+                }
+            }
+        } else {
+            // Conforming path: clip & inset quadrants against Slab / Stair / Column local_boxes
+            let (b1, b2_opt) = sup_shape.local_boxes(sup_orient);
+            let mut boxes = [(0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32); 2];
+            let mut box_count = 0usize;
+            for b in [Some(b1), b2_opt].into_iter().flatten() {
+                let (bu0, bu1) = proj_axis(b[0], b[1], right);
+                let (bv0, bv1) = proj_axis(b[0], b[1], up);
+                let (d_min, _) = proj_axis(b[0], b[1], solid_dir);
+                boxes[box_count] = (bu0, bu1, bv0, bv1, d_min);
+                box_count += 1;
+            }
+
+            let mut q_depth: [[Option<f32>; 2]; 2] = [[None; 2]; 2];
+            for qy in 0u8..2 {
+                for qx in 0u8..2 {
+                    let u0 = qx as f32 * 0.5;
+                    let u1 = u0 + 0.5;
+                    let v_bot = (1 - qy) as f32 * 0.5;
+                    let v_top = v_bot + 0.5;
+
+                    let mut best: Option<(f32, f32, f32, f32, f32)> = None;
+                    for &(bu0, bu1, bv0, bv1, d_min) in &boxes[..box_count] {
+                        let cu0 = u0.max(bu0);
+                        let cu1 = u1.min(bu1);
+                        let cv0 = v_bot.max(bv0);
+                        let cv1 = v_top.min(bv1);
+                        if cu1 - cu0 > 0.001
+                            && cv1 - cv0 > 0.001
+                            && best.is_none_or(|b| d_min < b.4)
+                        {
+                            best = Some((cu0, cu1, cv0, cv1, d_min));
+                        }
                     }
+                    let Some((cu0, cu1, cv0, cv1, d_min)) = best else {
+                        continue;
+                    };
+                    q_depth[qy as usize][qx as usize] = Some(d_min);
+
+                    let h_dir = if qx == 0 { -right } else { right };
+                    let v_dir = if qy == 0 { up } else { -up };
+                    let side_conn = dir_connected(h_dir);
+                    let end_conn = dir_connected(v_dir);
+                    let part_idx = if side_conn && end_conn {
+                        if has_face_at(world_pos + h_dir + v_dir, bit) {
+                            0
+                        } else {
+                            1
+                        }
+                    } else if side_conn && !end_conn {
+                        if qy == 0 { 4 } else { 5 }
+                    } else if !side_conn && end_conn {
+                        if qx == 0 { 2 } else { 3 }
+                    } else {
+                        match (qx, qy) {
+                            (0, 0) => 6,
+                            (1, 0) => 7,
+                            (0, 1) => 8,
+                            _ => 9,
+                        }
+                    };
+                    let (layer, fc) = ConnectedSheetLayers::pick_variant(
+                        quads.parts[part_idx],
+                        world_pos,
+                        face_idx,
+                    );
+                    let tu0 = cu0;
+                    let tu1 = cu1;
+                    let tv0 = 1.0 - cv1;
+                    let tv1 = 1.0 - cv0;
+                    let uvs = [[tu0, tv1], [tu1, tv1], [tu1, tv0], [tu0, tv0]];
+                    let eff_inset = inset - d_min;
+                    emit_face_quad(
+                        buffers, origin, normal, right, up, eff_inset, cu0, cu1, cv0, cv1, uvs,
+                        layer, fc, base_tint,
+                    );
+                }
+            }
+
+            // Stair vertical step riser bridging across internal quadrant depth jumps
+            if sup_shape == BlockShape::Stair {
+                let (l_riser, fc_riser) =
+                    ConnectedSheetLayers::pick_variant(quads.parts[0], world_pos, face_idx);
+                let rf = [right.x as f32, right.y as f32, right.z as f32];
+                let uf = [up.x as f32, up.y as f32, up.z as f32];
+                let pt_at = |u: f32, v: f32, off_n: f32| -> [f32; 3] {
+                    [
+                        fx + origin[0] + rf[0] * u + uf[0] * v + normal[0] * off_n,
+                        fy + origin[1] + rf[1] * u + uf[1] * v + normal[1] * off_n,
+                        fz + origin[2] + rf[2] * u + uf[2] * v + normal[2] * off_n,
+                    ]
                 };
-                let (layer, fc) =
-                    ConnectedSheetLayers::pick_variant(quads.parts[part_idx], world_pos, face_idx);
-                let u0 = qx as f32 * 0.5;
-                let u1 = u0 + 0.5;
-                let v_bot = (1 - qy) as f32 * 0.5;
-                let v_top = v_bot + 0.5;
-                let tv0 = qy as f32 * 0.5;
-                let tv1 = tv0 + 0.5;
-                let uvs = [[u0, tv1], [u1, tv1], [u1, tv0], [u0, tv0]];
-                emit_face_quad(
-                    buffers, origin, normal, right, up, inset, u0, u1, v_bot, v_top, uvs, layer,
-                    fc, base_tint,
-                );
+                // Horizontal seams (u = 0.5, along v)
+                for (qy, row) in q_depth.iter().enumerate() {
+                    if let (Some(d0), Some(d1)) = (row[0], row[1])
+                        && (d0 - d1).abs() > 0.25
+                    {
+                        let v_bot = (1 - qy) as f32 * 0.5;
+                        let v_top = v_bot + 0.5;
+                        let n_hi = inset - d0.min(d1);
+                        let n_lo = inset - d0.max(d1);
+                        let rn = if d0 < d1 {
+                            rf
+                        } else {
+                            [-rf[0], -rf[1], -rf[2]]
+                        };
+                        let ruv = [[0.0, 0.5], [0.5, 0.5], [0.5, 0.0], [0.0, 0.0]];
+                        push_double_sided_uv_quad(
+                            buffers,
+                            [
+                                pt_at(0.5, v_bot, n_lo),
+                                pt_at(0.5, v_top, n_lo),
+                                pt_at(0.5, v_top, n_hi),
+                                pt_at(0.5, v_bot, n_hi),
+                            ],
+                            rn,
+                            ruv,
+                            l_riser,
+                            fc_riser,
+                            base_tint,
+                        );
+                    }
+                }
+                // Vertical seams (v = 0.5, along u)
+                for qx in 0usize..2 {
+                    if let (Some(d0), Some(d1)) = (q_depth[0][qx], q_depth[1][qx])
+                        && (d0 - d1).abs() > 0.25
+                    {
+                        let u0 = qx as f32 * 0.5;
+                        let u1 = u0 + 0.5;
+                        let n_hi = inset - d0.min(d1);
+                        let n_lo = inset - d0.max(d1);
+                        let rn = if d0 < d1 {
+                            [-uf[0], -uf[1], -uf[2]]
+                        } else {
+                            uf
+                        };
+                        let ruv = [[0.0, 0.5], [0.5, 0.5], [0.5, 0.0], [0.0, 0.0]];
+                        push_double_sided_uv_quad(
+                            buffers,
+                            [
+                                pt_at(u0, 0.5, n_lo),
+                                pt_at(u1, 0.5, n_lo),
+                                pt_at(u1, 0.5, n_hi),
+                                pt_at(u0, 0.5, n_hi),
+                            ],
+                            rn,
+                            ruv,
+                            l_riser,
+                            fc_riser,
+                            base_tint,
+                        );
+                    }
+                }
             }
         }
 
@@ -6365,6 +6531,15 @@ pub fn mesh_connected_sheet(
         }
     }
 
+    let floor_tuft_y = {
+        let (fs, fo) = world.get_shape(world_pos - IVec3::Y);
+        if fs == BlockShape::Slab && fo % 6 == 0 {
+            fy - 0.5
+        } else {
+            fy
+        }
+    };
+
     // Special 3D overlay: Algae tuft on floor
     if voxel == Voxel::AquaAlgae
         && active_state
@@ -6372,7 +6547,7 @@ pub fn mesh_connected_sheet(
         && let Some(tuft_info) = sheets.algae_tuft
     {
         let (l_tuft, fc_tuft) = ConnectedSheetLayers::pick_variant(tuft_info, world_pos, 5);
-        mesh_cross_billboard_oriented(buffers, fx, fy, fz, 0, l_tuft, fc_tuft, base_tint);
+        mesh_cross_billboard_oriented(buffers, fx, floor_tuft_y, fz, 0, l_tuft, fc_tuft, base_tint);
     }
 
     // Special 3D overlay: Moss Clump tuft on floor
@@ -6382,7 +6557,17 @@ pub fn mesh_connected_sheet(
         && let Some(tuft_info) = sheets.moss_clump_tuft
     {
         let (l_tuft, fc_tuft) = ConnectedSheetLayers::pick_variant(tuft_info, world_pos, 5);
-        mesh_cross_billboard_oriented(buffers, fx, fy, fz, 0, l_tuft, fc_tuft, base_tint);
+        mesh_cross_billboard_oriented(buffers, fx, floor_tuft_y, fz, 0, l_tuft, fc_tuft, base_tint);
+    }
+
+    // Special 3D overlay: Arctic Moss Clump tuft on floor
+    if voxel == Voxel::VegeArcticMossClump
+        && active_state
+        && (mask & 0x20) != 0
+        && let Some(tuft_info) = sheets.arctic_moss_clump_tuft
+    {
+        let (l_tuft, fc_tuft) = ConnectedSheetLayers::pick_variant(tuft_info, world_pos, 5);
+        mesh_cross_billboard_oriented(buffers, fx, floor_tuft_y, fz, 0, l_tuft, fc_tuft, base_tint);
     }
 
     // Special 3D underwater fronds & rooted stem transition for AquaPondweedMat
@@ -6583,6 +6768,187 @@ pub fn mesh_connected_sheet(
                 fc_un,
                 base_tint,
             );
+        }
+    }
+}
+
+/// 1..4 quadrant stackable flower bed (floor or vertical wall) with shared short anchor stems.
+///
+/// Orientation:
+/// - Floor (`!is_wall`): bits `0..1` = facing (`0..3`), bits `2..3` = count - 1 (`0..3`).
+/// - Wall (`is_wall`): bits `0..2` = wall face (`2..=5`), bits `3..4` = count - 1 (`0..3`), bits `5..6` = turn (`0..3`).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_flower_bed(
+    buffers: &mut MeshBuffers,
+    fx: f32,
+    fy: f32,
+    fz: f32,
+    is_wall: bool,
+    orientation: u8,
+    petal_layer: u16,
+    stem_layer: u16,
+    frame_count: f32,
+) {
+    let tint = [1.0, 1.0, 1.0, 2.4];
+    const QUADS: [(f32, f32); 4] = [(0.0, 0.0), (8.0, 0.0), (8.0, 8.0), (0.0, 8.0)];
+    let stem_uv = uv_rect([0.0, 4.0, 1.0, 7.0], 16.0);
+    let stem_uv_b = [stem_uv[3], stem_uv[2], stem_uv[1], stem_uv[0]];
+
+    if !is_wall {
+        let facing = (orientation & 0x03) as usize;
+        let count = (((orientation >> 2) & 0x03) + 1) as usize;
+        let y_px = 3.0_f32;
+        let y = fy + y_px * PX;
+        let n_up = [0.0, 1.0, 0.0];
+        let n_dn = [0.0, -1.0, 0.0];
+
+        for (s, &(u0, v0)) in QUADS.iter().take(count).enumerate() {
+            let q_idx = (s + facing) & 3;
+            let (qx, qz) = QUADS[q_idx];
+            let x0 = fx + qx * PX;
+            let x1 = x0 + 8.0 * PX;
+            let z0 = fz + qz * PX;
+            let z1 = z0 + 8.0 * PX;
+            let base_uv = [
+                [u0 / 16.0, (v0 + 8.0) / 16.0],
+                [(u0 + 8.0) / 16.0, (v0 + 8.0) / 16.0],
+                [(u0 + 8.0) / 16.0, v0 / 16.0],
+                [u0 / 16.0, v0 / 16.0],
+            ];
+            let uv_top = [
+                base_uv[facing & 3],
+                base_uv[(facing + 1) & 3],
+                base_uv[(facing + 2) & 3],
+                base_uv[(facing + 3) & 3],
+            ];
+            let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
+            push_quad_face_uvs(
+                buffers,
+                [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]],
+                n_up,
+                petal_layer,
+                frame_count,
+                tint,
+                uv_top,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]],
+                n_dn,
+                petal_layer,
+                frame_count,
+                tint,
+                uv_bot,
+            );
+
+            // Short crossed green anchor stems underneath quadrant center
+            let cx = fx + (qx + 4.0) * PX;
+            let cz = fz + (qz + 4.0) * PX;
+            let hw = 0.6 * PX;
+            let p_a = [
+                [cx - hw, fy, cz],
+                [cx + hw, fy, cz],
+                [cx + hw, y, cz],
+                [cx - hw, y, cz],
+            ];
+            let p_b = [
+                [cx, fy, cz - hw],
+                [cx, fy, cz + hw],
+                [cx, y, cz + hw],
+                [cx, y, cz - hw],
+            ];
+            for pts in [p_a, p_b] {
+                push_quad_face_uvs(buffers, pts, n_up, stem_layer, frame_count, tint, stem_uv);
+                push_quad_face_uvs(
+                    buffers,
+                    [pts[3], pts[2], pts[1], pts[0]],
+                    n_up,
+                    stem_layer,
+                    frame_count,
+                    tint,
+                    stem_uv_b,
+                );
+            }
+        }
+    } else {
+        let face = orientation & 7;
+        let count = (((orientation >> 3) & 3) + 1) as usize;
+        let turn = ((orientation >> 5) & 3) as usize;
+        let h_px = 1.6_f32;
+        let n_up = map_floor_to_face_vec([0.0, 1.0, 0.0], face);
+        let n_dn = map_floor_to_face_vec([0.0, -1.0, 0.0], face);
+        let world = |p: [f32; 3]| -> [f32; 3] {
+            let t = map_floor_to_face_px(p, face);
+            [fx + t[0] * PX, fy + t[1] * PX, fz + t[2] * PX]
+        };
+
+        for (s, &(u0, v0)) in QUADS.iter().take(count).enumerate() {
+            let q_idx = (s + turn) & 3;
+            let (qx, qz) = QUADS[q_idx];
+            let p00 = world([qx, h_px, qz + 8.0]);
+            let p10 = world([qx + 8.0, h_px, qz + 8.0]);
+            let p11 = world([qx + 8.0, h_px, qz]);
+            let p01 = world([qx, h_px, qz]);
+            let base_uv = [
+                [u0 / 16.0, (v0 + 8.0) / 16.0],
+                [(u0 + 8.0) / 16.0, (v0 + 8.0) / 16.0],
+                [(u0 + 8.0) / 16.0, v0 / 16.0],
+                [u0 / 16.0, v0 / 16.0],
+            ];
+            let uv_top = [
+                base_uv[turn & 3],
+                base_uv[(turn + 1) & 3],
+                base_uv[(turn + 2) & 3],
+                base_uv[(turn + 3) & 3],
+            ];
+            let uv_bot = [uv_top[3], uv_top[2], uv_top[1], uv_top[0]];
+            push_quad_face_uvs(
+                buffers,
+                [p00, p10, p11, p01],
+                n_up,
+                petal_layer,
+                frame_count,
+                tint,
+                uv_top,
+            );
+            push_quad_face_uvs(
+                buffers,
+                [p01, p11, p10, p00],
+                n_dn,
+                petal_layer,
+                frame_count,
+                tint,
+                uv_bot,
+            );
+
+            // Short crossed anchor stems connecting petal cluster to the wall
+            let cx = qx + 4.0;
+            let cz = qz + 4.0;
+            let hw = 0.6_f32;
+            let p_a = [
+                world([cx - hw, 0.0, cz]),
+                world([cx + hw, 0.0, cz]),
+                world([cx + hw, h_px, cz]),
+                world([cx - hw, h_px, cz]),
+            ];
+            let p_b = [
+                world([cx, 0.0, cz - hw]),
+                world([cx, 0.0, cz + hw]),
+                world([cx, h_px, cz + hw]),
+                world([cx, h_px, cz - hw]),
+            ];
+            for pts in [p_a, p_b] {
+                push_quad_face_uvs(buffers, pts, n_up, stem_layer, frame_count, tint, stem_uv);
+                push_quad_face_uvs(
+                    buffers,
+                    [pts[3], pts[2], pts[1], pts[0]],
+                    n_up,
+                    stem_layer,
+                    frame_count,
+                    tint,
+                    stem_uv_b,
+                );
+            }
         }
     }
 }

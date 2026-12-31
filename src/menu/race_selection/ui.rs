@@ -947,7 +947,9 @@ pub(super) fn spawn_three_columns(
                                     }
                                 });
                                 sub.spawn((
-                                    Text::new("VOICE"),
+                                    Text::new(
+                                        loc.map_or("VOICE", |l| l.t("menu.char_creator.voice")),
+                                    ),
                                     make_text_font(font_handle, 12.0),
                                     TextColor(palette::TEXT_ACCENT),
                                     Node {

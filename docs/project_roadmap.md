@@ -338,6 +338,10 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Fixed 1:1 proportional UVs on stairs, corners, vertical slabs, and columns (`src/meshing/shapes/helpers.rs`), preserving full end-caps on vertical directional log/pillar columns.
   - Fixed placed bucket Pick Block, break drops, flat 2D Target HUD icons (also for hanging crops), and Target HUD state labels (`Lit`, `Closed`/`Open Book`); added `resolve_debris_voxel` so custom 3D blocks/buckets never spawn null-block debris.
   - Removed legacy `icon_check.png` in favor of `UiIcon::Check`, updated moved `textures/interfaces/icons/inventory/` paths in `src/menu/inventory/ui.rs`, and renamed `"Open Ant Hill"` display text to `"Ant Hill Nest"` / `"Ninho de Formigueiro"` (ID `nest_ant_hill_open` unchanged).
+- [x] **Connected Sheets, `FlowerBed`, Display World Paddock, Rendering & Localization Polish**:
+  - Added `BlockShape::ConnectedSheet` (`AquaAlgae`, `VegeMossClump`, `VegeArcticMossClump`, `VegeLichen`, 3D layered `VegeIvy` with random flowering, rooted `AquaPondweedMat`) with 2×2 auto-connections, floor tufts, Bone Meal activation, and geometric conformance on `Slab`/`Stair`/`Column` (including stair step risers).
+  - Added `VegeArcticMossVines`, double-tall `VegeArcticMossSetae`, `VegeDesertBloom`, waterloggable 1..4 `AquaDeadAlgae`, and `BlockShape::FlowerBed` (`5` stackable 1..4 flowers: 3 floor + 2 wall sharing `flower_petal_stem.png`), bringing the registry to **1,007 entries** (`1,004` in `Voxel::ALL`, `59` `BlockShape` variants, `1,662 / 2,048` texture layers).
+  - Fixed camera-relative dark shading cutoff on cross-meshes/crystals, wall-mounted `AquaAlgae` tinting, `SeaUrchin`/`SeaPickle`/`PalmSkirt` backface UV orientation, and neutral/vibrant `ColorGrading`; relocated the Display World mob paddock to a spacious `63×49` grass arena (`x=-72..-10, z=72..120`); and localized all remaining hardcoded English strings across Loading, Main Menu, Quit Modal, Character Creator, and Settings.
 
 ---
 

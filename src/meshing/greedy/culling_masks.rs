@@ -11,6 +11,7 @@ pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
             || matches!(
                 neighbor,
                 Voxel::AquaSeaShells
+                    | Voxel::AquaDeadAlgae
                     | Voxel::AquaBarnacles
                     | Voxel::AquaSeaUrchin
                     | Voxel::AquaSeaPickle

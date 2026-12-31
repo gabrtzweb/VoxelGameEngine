@@ -248,7 +248,10 @@ pub fn mesh_flat_pad(
     tint_color: [f32; 4],
     textures: &VoxelTextureRegistry,
 ) {
-    if voxel == Voxel::AquaSeaShells || voxel == Voxel::AquaConferva {
+    if matches!(
+        voxel,
+        Voxel::AquaSeaShells | Voxel::AquaDeadAlgae | Voxel::AquaConferva
+    ) {
         // Flat 1..4 quadrant sheet (no 3D side extrusion):
         // bits 0..1 = horizontal facing (0..=3), bits 2..3 = segments - 1 (1..=4 quadrants).
         let is_conferva = voxel == Voxel::AquaConferva;

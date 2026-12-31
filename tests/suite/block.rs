@@ -114,14 +114,14 @@ fn test_voxel_discriminants_continuity() {
         assert_eq!(maybe_voxel.unwrap() as u16, id);
     }
     assert_eq!(Voxel::from_u16(max_id + 1), None);
-    assert_eq!(Voxel::from_u16(1000), None);
+    assert_eq!(Voxel::from_u16(1024), None);
 
-    assert_eq!(Voxel::ALL.len(), 993);
+    assert_eq!(Voxel::ALL.len(), 1004);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         assert_eq!(voxel as u16, (idx + 3) as u16);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::AquaPondweedMat));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::FlowerWallWisteria));
 
     assert_eq!(Voxel::from_u16(989), Some(Voxel::AquaAlgae));
     assert_eq!(Voxel::from_u16(990), Some(Voxel::VegeMossClump));
@@ -130,6 +130,17 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(993), Some(Voxel::AquaPondweed));
     assert_eq!(Voxel::from_u16(994), Some(Voxel::AquaPondweedPlant));
     assert_eq!(Voxel::from_u16(995), Some(Voxel::AquaPondweedMat));
+    assert_eq!(Voxel::from_u16(996), Some(Voxel::VegeArcticMossClump));
+    assert_eq!(Voxel::from_u16(997), Some(Voxel::VegeArcticMossVines));
+    assert_eq!(Voxel::from_u16(998), Some(Voxel::VegeArcticMossSetaeBody));
+    assert_eq!(Voxel::from_u16(999), Some(Voxel::VegeArcticMossSetaeTip));
+    assert_eq!(Voxel::from_u16(1000), Some(Voxel::VegeDesertBloom));
+    assert_eq!(Voxel::from_u16(1001), Some(Voxel::AquaDeadAlgae));
+    assert_eq!(Voxel::from_u16(1002), Some(Voxel::FlowerPinkPetals));
+    assert_eq!(Voxel::from_u16(1003), Some(Voxel::FlowerWildflowers));
+    assert_eq!(Voxel::from_u16(1004), Some(Voxel::FlowerForgetMeNot));
+    assert_eq!(Voxel::from_u16(1005), Some(Voxel::FlowerWallRose));
+    assert_eq!(Voxel::from_u16(1006), Some(Voxel::FlowerWallWisteria));
 
     let creative_all = voxel_game_engine::menu::inventory::filtered_creative_blocks(
         voxel_game_engine::menu::inventory::CreativeCategory::All,
@@ -139,6 +150,16 @@ fn test_voxel_discriminants_continuity() {
     for placeable in [
         Voxel::AquaAlgae,
         Voxel::VegeMossClump,
+        Voxel::VegeArcticMossClump,
+        Voxel::VegeArcticMossVines,
+        Voxel::VegeArcticMossSetaeBody,
+        Voxel::VegeDesertBloom,
+        Voxel::AquaDeadAlgae,
+        Voxel::FlowerPinkPetals,
+        Voxel::FlowerWildflowers,
+        Voxel::FlowerForgetMeNot,
+        Voxel::FlowerWallRose,
+        Voxel::FlowerWallWisteria,
         Voxel::VegeLichen,
         Voxel::VegeIvy,
         Voxel::AquaPondweed,
@@ -152,6 +173,8 @@ fn test_voxel_discriminants_continuity() {
             "{placeable:?} must be visible in Creative Inventory"
         );
     }
+    assert!(!creative_all.contains(&Voxel::DropArcticMossClump));
+    assert!(!creative_all.contains(&Voxel::VegeArcticMossSetaeTip));
 
     assert!(Voxel::VegeWildgrass.is_cross_billboard());
     assert!(!Voxel::VegeWildgrass.is_inventory_only_item());
@@ -184,7 +207,7 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 58);
+    assert_eq!(BlockShape::all().len(), 59);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);

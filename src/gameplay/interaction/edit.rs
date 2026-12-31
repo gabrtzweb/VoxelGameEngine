@@ -833,6 +833,7 @@ pub(super) fn edit_voxels(
             Voxel::DropAquaAlgaeDelesseria => Voxel::AlgaeDelesseria,
             Voxel::DropAquaAlgaeSargassum => Voxel::AlgaeSargassum,
             Voxel::DropMossClump => Voxel::VegeMossClump,
+            Voxel::DropArcticMossClump => Voxel::VegeArcticMossClump,
             other => other,
         };
 
@@ -852,8 +853,14 @@ pub(super) fn edit_voxels(
             place_voxel_type == Voxel::AquaConferva && existing_voxel == Some(Voxel::AquaConferva);
         let is_stacking_clover =
             place_voxel_type == Voxel::VegeClover && existing_voxel == Some(Voxel::VegeClover);
+        let is_stacking_floor_flower_bed = place_voxel_type.is_floor_flower_bed_const()
+            && existing_voxel == Some(place_voxel_type);
+        let is_stacking_wall_flower_bed =
+            place_voxel_type.is_wall_flower_bed_const() && existing_voxel == Some(place_voxel_type);
         let is_stacking_shells = place_voxel_type == Voxel::AquaSeaShells
             && existing_voxel == Some(Voxel::AquaSeaShells);
+        let is_stacking_dead_algae = place_voxel_type == Voxel::AquaDeadAlgae
+            && existing_voxel == Some(Voxel::AquaDeadAlgae);
         let is_stacking_pebble =
             place_voxel_type.is_pebble() && existing_voxel == Some(place_voxel_type);
         let is_stacking_sea_pickle = place_voxel_type == Voxel::AquaSeaPickle
@@ -867,8 +874,10 @@ pub(super) fn edit_voxels(
         let is_upgrading_shelf = place_voxel_type.is_shelf_const()
             && existing_voxel == Some(place_voxel_type)
             && (hit_orientation & 0x04) == 0;
-        let is_tufting_sheet = matches!(place_voxel_type, Voxel::AquaAlgae | Voxel::VegeMossClump)
-            && existing_voxel == Some(place_voxel_type)
+        let is_tufting_sheet = matches!(
+            place_voxel_type,
+            Voxel::AquaAlgae | Voxel::VegeMossClump | Voxel::VegeArcticMossClump
+        ) && existing_voxel == Some(place_voxel_type)
             && hit_shape == BlockShape::ConnectedSheet
             && (hit_orientation & 0x20) != 0
             && (hit_orientation & 0x40) == 0;
@@ -899,7 +908,10 @@ pub(super) fn edit_voxels(
             && !is_stacking_dwarf_lily
             && !is_stacking_conferva
             && !is_stacking_clover
+            && !is_stacking_floor_flower_bed
+            && !is_stacking_wall_flower_bed
             && !is_stacking_shells
+            && !is_stacking_dead_algae
             && !is_stacking_pebble
             && !is_stacking_sea_pickle
             && !is_stacking_candle
@@ -923,7 +935,9 @@ pub(super) fn edit_voxels(
             || is_stacking_dwarf_lily
             || is_stacking_conferva
             || is_stacking_clover
+            || is_stacking_floor_flower_bed
             || is_stacking_shells
+            || is_stacking_dead_algae
             || is_stacking_pebble
             || is_stacking_sea_pickle
             || is_stacking_candle
@@ -953,6 +967,8 @@ pub(super) fn edit_voxels(
                     BlockShape::Candle
                 } else if is_stacking_clover {
                     BlockShape::Clover
+                } else if is_stacking_floor_flower_bed {
+                    BlockShape::FlowerBed
                 } else {
                     BlockShape::FlatPad
                 };
@@ -970,16 +986,19 @@ pub(super) fn edit_voxels(
             } else {
                 Vec::new()
             }
-        } else if is_stacking_barnacles || is_stacking_sea_urchin {
+        } else if is_stacking_barnacles || is_stacking_sea_urchin || is_stacking_wall_flower_bed {
             let face_bits = hit_orientation & 0x07;
             let turn_bits = hit_orientation & 0x60;
             let count_idx = (hit_orientation >> 3) & 0x03;
             if count_idx < 3 {
-                let new_orient = face_bits | ((count_idx + 1) << 3) | turn_bits;
+                let flag = if is_stacking_wall_flower_bed { 0x80 } else { 0 };
+                let new_orient = flag | face_bits | ((count_idx + 1) << 3) | turn_bits;
                 let stack_shape = if is_stacking_barnacles {
                     BlockShape::Barnacles
-                } else {
+                } else if is_stacking_sea_urchin {
                     BlockShape::SeaUrchin
+                } else {
+                    BlockShape::FlowerBed
                 };
                 world.set_shape(target.hit_voxel, stack_shape, new_orient);
                 modifications.record_shape(target.hit_voxel, stack_shape, new_orient);
@@ -1035,8 +1054,10 @@ pub(super) fn edit_voxels(
             if cur_at_place == Some(place_voxel_type) {
                 let (cs, co) = world.get_shape(place_position);
                 if cs == BlockShape::ConnectedSheet && (co & face_bit) != 0 {
-                    if matches!(place_voxel_type, Voxel::AquaAlgae | Voxel::VegeMossClump)
-                        && face_bit == 0x20
+                    if matches!(
+                        place_voxel_type,
+                        Voxel::AquaAlgae | Voxel::VegeMossClump | Voxel::VegeArcticMossClump
+                    ) && face_bit == 0x20
                         && (co & 0x40) == 0
                     {
                         let next_o = co | 0x40;
@@ -1111,9 +1132,11 @@ pub(super) fn edit_voxels(
             placed
         } else if place_voxel_type == Voxel::VegeLeafLitter
             || place_voxel_type == Voxel::AquaSeaShells
+            || place_voxel_type == Voxel::AquaDeadAlgae
             || place_voxel_type == Voxel::AquaDwarfLilyPad
             || place_voxel_type == Voxel::AquaConferva
             || place_voxel_type == Voxel::VegeClover
+            || place_voxel_type.is_floor_flower_bed_const()
         {
             let ground_voxel = world
                 .get_voxel(place_position - IVec3::Y)
@@ -1121,6 +1144,7 @@ pub(super) fn edit_voxels(
             let supported = match place_voxel_type {
                 Voxel::AquaDwarfLilyPad | Voxel::AquaConferva => ground_voxel.is_water(),
                 Voxel::VegeLeafLitter => ground_voxel.is_solid_opaque() || ground_voxel.is_water(),
+                v if v.is_floor_flower_bed_const() => ground_voxel.is_fertile_soil(),
                 _ => ground_voxel.is_solid_opaque(),
             };
             if !supported {
@@ -1154,6 +1178,9 @@ pub(super) fn edit_voxels(
                     }
                     world.set_shape(place_position, BlockShape::Clover, facing);
                     modifications.record_shape(place_position, BlockShape::Clover, facing);
+                } else if place_voxel_type.is_floor_flower_bed_const() {
+                    world.set_shape(place_position, BlockShape::FlowerBed, facing);
+                    modifications.record_shape(place_position, BlockShape::FlowerBed, facing);
                 } else {
                     world.set_shape(place_position, BlockShape::FlatPad, facing);
                     modifications.record_shape(place_position, BlockShape::FlatPad, facing);
@@ -1185,8 +1212,11 @@ pub(super) fn edit_voxels(
         } else if matches!(
             place_voxel_type,
             Voxel::AquaBarnacles | Voxel::AquaSeaUrchin
-        ) {
-            if !existing_voxel.is_some_and(Voxel::is_solid_opaque) {
+        ) || place_voxel_type.is_wall_flower_bed_const()
+        {
+            if (place_voxel_type.is_wall_flower_bed_const() && target.face_normal.y != 0)
+                || !existing_voxel.is_some_and(Voxel::is_solid_opaque)
+            {
                 return;
             }
             let face_bits = match target.face_normal {
@@ -1200,7 +1230,11 @@ pub(super) fn edit_voxels(
             };
             let spin = ((place_position.x.wrapping_mul(31) ^ place_position.z.wrapping_mul(17)) & 3)
                 .unsigned_abs() as u8;
-            let orient = face_bits | (spin << 5);
+            let orient = if place_voxel_type.is_wall_flower_bed_const() {
+                0x80 | face_bits | (spin << 5)
+            } else {
+                face_bits | (spin << 5)
+            };
             let placed = place_block(
                 &mut world,
                 &mut modifications,
@@ -2191,13 +2225,17 @@ pub(super) fn edit_voxels(
                         | Voxel::AquaConferva
                         | Voxel::VegeClover
                         | Voxel::AquaSeaShells
+                        | Voxel::AquaDeadAlgae
                         | Voxel::AquaSeaPickle
                         | Voxel::Candle
                         | Voxel::CandleLit
                 ) || v.is_pebble()
+                    || v.is_floor_flower_bed_const()
                 {
                     (broken_orientation >> 2) & 0x03
-                } else if matches!(v, Voxel::AquaBarnacles | Voxel::AquaSeaUrchin) {
+                } else if matches!(v, Voxel::AquaBarnacles | Voxel::AquaSeaUrchin)
+                    || v.is_wall_flower_bed_const()
+                {
                     (broken_orientation >> 3) & 0x03
                 } else if v.is_shelf_const() && (broken_orientation & 0x04) != 0 {
                     1

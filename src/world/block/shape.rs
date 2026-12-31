@@ -64,6 +64,7 @@ pub enum BlockShape {
     FlowerEpiphyte = 55,
     BanyanRoot = 56,
     ConnectedSheet = 57,
+    FlowerBed = 58,
 }
 
 #[repr(u8)]
@@ -99,7 +100,7 @@ impl PillarAxis {
 
 impl BlockShape {
     /// All 57 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 58] {
+    pub const fn all() -> [BlockShape; 59] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -159,6 +160,7 @@ impl BlockShape {
             BlockShape::FlowerEpiphyte,
             BlockShape::BanyanRoot,
             BlockShape::ConnectedSheet,
+            BlockShape::FlowerBed,
         ]
     }
 
@@ -213,6 +215,7 @@ impl BlockShape {
             Self::Lantern => "Lantern",
             Self::Gravestone => "Gravestone",
             Self::Shelf => "Shelf",
+            Self::FlowerBed => "Flower Bed",
             Self::Barnacles => "Barnacles",
             Self::SeaUrchin => "Sea Urchin",
             Self::SeaPickle => "Sea Pickle",
@@ -295,6 +298,7 @@ impl BlockShape {
             Self::FlowerEpiphyte => "FLOWER_EPIPHYTE",
             Self::BanyanRoot => "BANYAN_ROOT",
             Self::ConnectedSheet => "SHEET",
+            Self::FlowerBed => "FLOWER_BED",
         }
     }
 
@@ -328,6 +332,7 @@ impl BlockShape {
             Self::Barnacles | Self::SeaUrchin => 96,
             Self::SeaPickle | Self::Candle => 16,
             Self::ConnectedSheet => 128,
+            Self::FlowerBed => 128,
             Self::Pebble
             | Self::PebbleCluster
             | Self::Rubble
@@ -500,6 +505,13 @@ impl BlockShape {
                     "Multi-Face (Active)"
                 } else {
                     "Multi-Face"
+                }
+            }
+            Self::FlowerBed => {
+                if (orientation & 0x80) != 0 {
+                    "Wall"
+                } else {
+                    "Floor"
                 }
             }
         }
@@ -1037,6 +1049,20 @@ impl BlockShape {
                         mx = mx.max(Vec3::new(1.0, t, 1.0));
                     }
                     [mn, mx]
+                };
+                (bbox, None)
+            }
+            Self::FlowerBed => {
+                let bbox = if (orientation & 0x80) != 0 {
+                    let t = 2.0 / 16.0;
+                    match orientation & 7 {
+                        2 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 1.0, t)],
+                        3 => [Vec3::new(0.0, 0.0, 1.0 - t), Vec3::new(1.0, 1.0, 1.0)],
+                        4 => [Vec3::new(0.0, 0.0, 0.0), Vec3::new(t, 1.0, 1.0)],
+                        _ => [Vec3::new(1.0 - t, 0.0, 0.0), Vec3::new(1.0, 1.0, 1.0)],
+                    }
+                } else {
+                    [Vec3::ZERO, Vec3::new(1.0, 3.5 / 16.0, 1.0)]
                 };
                 (bbox, None)
             }

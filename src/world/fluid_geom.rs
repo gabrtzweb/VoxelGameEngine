@@ -9,6 +9,7 @@ fn is_waterlogged_aquatic_fixture(v: Voxel) -> bool {
         || matches!(
             v,
             Voxel::AquaSeaShells
+                | Voxel::AquaDeadAlgae
                 | Voxel::AquaBarnacles
                 | Voxel::AquaSeaUrchin
                 | Voxel::AquaSeaPickle

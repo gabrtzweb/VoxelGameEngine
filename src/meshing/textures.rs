@@ -132,6 +132,8 @@ pub struct ConnectedSheetLayers {
     pub algae_tuft: Option<FaceTextureInfo>,
     pub moss_clump: Option<ConnectedSheetQuads>,
     pub moss_clump_tuft: Option<FaceTextureInfo>,
+    pub arctic_moss_clump: Option<ConnectedSheetQuads>,
+    pub arctic_moss_clump_tuft: Option<FaceTextureInfo>,
     pub lichen: Option<ConnectedSheetQuads>,
     pub lichen_sprouted: Option<FaceTextureInfo>,
     pub pondweed_mat: Option<ConnectedSheetQuads>,
@@ -1126,6 +1128,9 @@ pub fn build_voxel_texture_array_with_resolution(
         let moss_clump = Path::new("assets/textures/blocks/vege_moss_clump.png")
             .exists()
             .then(|| load_quads("vege_moss_clump", [77, 92, 47, 255]));
+        let arctic_moss_clump = Path::new("assets/textures/blocks/vege_arctic_moss_clump.png")
+            .exists()
+            .then(|| load_quads("vege_arctic_moss_clump", [181, 133, 42, 255]));
         let lichen = Path::new("assets/textures/blocks/vege_lichen.png")
             .exists()
             .then(|| load_quads("vege_lichen", [168, 180, 164, 255]));
@@ -1139,6 +1144,10 @@ pub fn build_voxel_texture_array_with_resolution(
         let moss_clump_tuft = Path::new("assets/textures/blocks/vege_moss_clump_tuft.png")
             .exists()
             .then(|| load_cs("vege_moss_clump_tuft", [77, 92, 47, 255]));
+        let arctic_moss_clump_tuft =
+            Path::new("assets/textures/blocks/vege_arctic_moss_clump_tuft.png")
+                .exists()
+                .then(|| load_cs("vege_arctic_moss_clump_tuft", [181, 133, 42, 255]));
         let lichen_sprouted = Path::new("assets/textures/blocks/vege_lichen_sprouted.png")
             .exists()
             .then(|| load_cs("vege_lichen_sprouted", [168, 180, 164, 255]));
@@ -1181,6 +1190,8 @@ pub fn build_voxel_texture_array_with_resolution(
             algae_tuft,
             moss_clump,
             moss_clump_tuft,
+            arctic_moss_clump,
+            arctic_moss_clump_tuft,
             lichen,
             lichen_sprouted,
             pondweed_mat,

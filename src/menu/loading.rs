@@ -200,13 +200,18 @@ fn spawn_loading_screen(
         .as_ref()
         .map_or("Alpha 0.4.0", |l| l.t("menu.main.version"));
     let loading_header_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
-        "RETURNING TO MAIN MENU..."
+        loc.as_ref().map_or("RETURNING TO MAIN MENU...", |l| {
+            l.t("menu.loading.returning")
+        })
     } else {
         loc.as_ref()
             .map_or("LOADING WORLD...", |l| l.t("menu.loading.title"))
     };
     let initial_status_str = if *purpose == LoadingPurpose::ReturningToMainMenu {
-        "Unloading world & preparing camp..."
+        loc.as_ref()
+            .map_or("Unloading world & preparing camp...", |l| {
+                l.t("menu.loading.unloading")
+            })
     } else {
         loc.as_ref()
             .map_or("Generating terrain...", |l| l.t("menu.loading.generating"))

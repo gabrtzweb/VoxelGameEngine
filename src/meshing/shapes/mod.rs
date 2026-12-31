@@ -757,6 +757,20 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
+        if shape == BlockShape::FlowerBed {
+            fixtures::mesh_flower_bed(
+                buffers,
+                fx,
+                fy,
+                fz,
+                voxel.is_wall_flower_bed_const(),
+                orientation,
+                side_layer,
+                bottom_layer,
+                frame_count_f32,
+            );
+            continue;
+        }
         if shape == BlockShape::Aloe {
             fixtures::mesh_aloe(
                 buffers,
@@ -1479,7 +1493,7 @@ pub fn mesh_shaped_voxels(
                 top_tint,
                 textures,
             );
-            if voxel == Voxel::AquaSeaShells
+            if matches!(voxel, Voxel::AquaSeaShells | Voxel::AquaDeadAlgae)
                 && let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel)
             {
                 let fluid_buf = if fluid_voxel.is_fluid_opaque() {
@@ -1503,7 +1517,10 @@ pub fn mesh_shaped_voxels(
         if shape == BlockShape::WallDecal {
             let mut decal_tint = top_tint;
             decal_tint[3] = 2.4;
-            if matches!(voxel, Voxel::VegeVines | Voxel::VegeMossVines) {
+            if matches!(
+                voxel,
+                Voxel::VegeVines | Voxel::VegeMossVines | Voxel::VegeArcticMossVines
+            ) {
                 let flap_layer = if voxel == Voxel::VegeVines {
                     textures
                         .vine_flaps
@@ -1606,6 +1623,7 @@ pub fn mesh_shaped_voxels(
             | BlockShape::JungleBrake
             | BlockShape::ElephantEar
             | BlockShape::Clover
+            | BlockShape::FlowerBed
             | BlockShape::GiantClam
             | BlockShape::Aloe
             | BlockShape::FlowerStar

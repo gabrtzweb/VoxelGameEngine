@@ -435,7 +435,7 @@ pub fn display_world_base_voxel(wx: i32, wy: i32, wz: i32) -> Voxel {
         7..=9 => Voxel::Limestone,
         10..=12 => Voxel::LoamDirt,
         13 => {
-            if (10..=66).contains(&wx) && (-74..=-64).contains(&wz) {
+            if (-72..=-10).contains(&wx) && (72..=120).contains(&wz) {
                 Voxel::Grass
             } else {
                 Voxel::NullBlockPrototypeBlack
