@@ -28,7 +28,8 @@ pub struct SpawnMobItemEvent {
     pub position: Vec3,
     pub yaw: f32,
     pub is_baby: bool,
-    pub variant: u8,
+    /// `None` picks a random valid skin variant for the summoned creature.
+    pub variant: Option<u8>,
 }
 
 /// Spawns a creature from a `SpawnMobItemEvent`.
@@ -41,8 +42,16 @@ pub fn handle_spawn_mob_item(
     mut materials: ResMut<Assets<StandardMaterial>>,
     asset_server: Res<AssetServer>,
     mut mat_cache: ResMut<MobMaterialCache>,
+    mut spawner: ResMut<MobSpawnerState>,
 ) {
     let ev = *trigger.event();
+    let variant = ev.variant.unwrap_or_else(|| {
+        let count = match ev.kind {
+            MobKind::Animal(a) => a.variant_count().max(1),
+            MobKind::Enemy(_) | MobKind::Npc(_) => 3,
+        };
+        (spawner.next_u32() % count as u32) as u8
+    });
     spawn_mob_entity(
         &mut commands,
         &mut meshes,
@@ -51,7 +60,7 @@ pub fn handle_spawn_mob_item(
         &asset_server,
         &mut mat_cache,
         ev.kind,
-        ev.variant,
+        variant,
         ev.is_baby,
         ev.position,
         ev.yaw,
@@ -185,8 +194,7 @@ pub fn update_natural_mob_spawner(
     if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
         if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(-68, 13, 76)).is_some() {
             spawner.block_lab_spawned = true;
-            // Lay out all wildlife (adults + babies side-by-side, all 3 Jelly sizes),
-            // enemies, and NPCs inside the grass arena (-72..-10, 72..120).
+            // Lay out all 81 mobs (+ 57 babies side-by-side) inside the grass arena (-72..-10, 72..120).
             let mut land_idx = 0usize;
             let mut giant_idx = 0usize;
             let mut char_idx = 0usize;
@@ -205,7 +213,7 @@ pub fn update_natural_mob_spawner(
                             kind,
                             0,
                             false,
-                            Vec3::new(x, 14.02, 104.5),
+                            Vec3::new(x, 14.02, 105.5),
                             std::f32::consts::PI,
                         );
                         if a.has_baby() {
@@ -219,27 +227,7 @@ pub fn update_natural_mob_spawner(
                                 kind,
                                 0,
                                 true,
-                                Vec3::new(x, 14.02, 113.0),
-                                std::f32::consts::PI,
-                            );
-                        }
-                    }
-                    MobKind::Animal(super::species::AnimalKind::Jelly) => {
-                        for size_var in 0..3u8 {
-                            let col = (land_idx % 14) as f32;
-                            let row = (land_idx / 14) as f32;
-                            land_idx += 1;
-                            spawn_mob_entity(
-                                &mut commands,
-                                &mut meshes,
-                                &mut images,
-                                &mut materials,
-                                &asset_server,
-                                &mut mat_cache,
-                                kind,
-                                size_var,
-                                false,
-                                Vec3::new(-68.5 + col * 4.2, 14.6, 75.5 + row * 6.5),
+                                Vec3::new(x, 14.02, 113.5),
                                 std::f32::consts::PI,
                             );
                         }
@@ -250,7 +238,7 @@ pub fn update_natural_mob_spawner(
                         land_idx += 1;
                         let lift = if a.is_aerial() { 1.4 } else { 0.02 };
                         let base_x = -68.5 + col * 4.2;
-                        let base_z = 75.5 + row * 6.5;
+                        let base_z = 74.5 + row * 5.7;
                         spawn_mob_entity(
                             &mut commands,
                             &mut meshes,
@@ -275,7 +263,7 @@ pub fn update_natural_mob_spawner(
                                 kind,
                                 0,
                                 true,
-                                Vec3::new(base_x, 14.0 + lift, base_z + 2.1),
+                                Vec3::new(base_x, 14.0 + lift, base_z + 1.9),
                                 std::f32::consts::PI,
                             );
                         }
@@ -293,7 +281,7 @@ pub fn update_natural_mob_spawner(
                             kind,
                             0,
                             false,
-                            Vec3::new(x, 14.02, 96.5),
+                            Vec3::new(x, 14.02, 98.5),
                             std::f32::consts::PI,
                         );
                     }

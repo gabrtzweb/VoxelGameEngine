@@ -564,6 +564,7 @@ fn update_crosshair_visibility(
     inspector: Option<Res<InspectorInteraction>>,
     local_config: Option<Res<crate::core::LocalConfig>>,
     current_target: Option<Res<crate::gameplay::CurrentTarget>>,
+    targeted_mob: Option<Res<crate::entities::TargetedMob>>,
     mut fade_alpha: Local<f32>,
     mut last_bar_style: Local<Option<(bool, u8, bool)>>,
     mut crosshair_query: Query<&mut Visibility, With<CrosshairUi>>,
@@ -583,7 +584,8 @@ fn update_crosshair_visibility(
         .as_ref()
         .is_some_and(|s| s.high_contrast_crosshair);
     let dynamic = local_config.as_ref().is_some_and(|s| s.dynamic_crosshair);
-    let has_target = current_target.as_ref().is_some_and(|t| t.hit.is_some());
+    let has_target = current_target.as_ref().is_some_and(|t| t.hit.is_some())
+        || targeted_mob.as_ref().is_some_and(|m| m.hit.is_some());
 
     let target_alpha = if hide || (dynamic && !has_target) {
         0.0

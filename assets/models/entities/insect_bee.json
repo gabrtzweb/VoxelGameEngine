@@ -1,0 +1,246 @@
+{
+  "tex_width": 32,
+  "tex_height": 32,
+  "scale": 0.82,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0,
+        4.0,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2,
+            2.0,
+            -2.5
+          ],
+          "size": [
+            4,
+            4,
+            5
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_wing",
+      "parent": "body",
+      "role": "RightWing",
+      "pivot": [
+        -1.5,
+        6.0,
+        -0.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.5,
+            6.0,
+            -1.5
+          ],
+          "size": [
+            3,
+            0,
+            3
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              9.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_wing",
+      "parent": "body",
+      "role": "LeftWing",
+      "pivot": [
+        1.5,
+        6.0,
+        -0.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.5,
+            6.0,
+            -1.5
+          ],
+          "size": [
+            3,
+            0,
+            3
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              9.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "legs",
+      "parent": "body",
+      "role": "None",
+      "pivot": [
+        0,
+        2.0,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.5,
+            1.0,
+            -1.5
+          ],
+          "size": [
+            3,
+            1,
+            0
+          ],
+          "uv": {
+            "Box": [
+              3.0,
+              14.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -1.5,
+            1.0,
+            0.5
+          ],
+          "size": [
+            3,
+            1,
+            0
+          ],
+          "uv": {
+            "Box": [
+              3.0,
+              14.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "antennae",
+      "parent": "body",
+      "role": "Antenna",
+      "pivot": [
+        0,
+        5.0,
+        -2.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.5,
+            5.0,
+            -4.5
+          ],
+          "size": [
+            1,
+            1,
+            2
+          ],
+          "uv": {
+            "Box": [
+              14.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            0.5,
+            5.0,
+            -4.5
+          ],
+          "size": [
+            1,
+            1,
+            2
+          ],
+          "uv": {
+            "Box": [
+              14.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

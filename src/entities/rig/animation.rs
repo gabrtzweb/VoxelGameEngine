@@ -100,9 +100,10 @@ pub fn animate_mob_rigs(
             let is_aquatic = mob.kind.is_aquatic();
             let is_turtle = matches!(mob.kind, MobKind::Animal(AnimalKind::Turtle));
             let is_croc = matches!(mob.kind, MobKind::Animal(AnimalKind::Crocodile));
-            let is_insect = matches!(mob.kind, MobKind::Animal(a) if a.is_insect());
+            let is_insect = matches!(mob.kind, MobKind::Animal(a) if a.is_insect() || a == AnimalKind::Crab);
             let graze_pitch = if ai.is_grazing() { -0.45 } else { 0.0 };
             let swim_wave = (t * (3.2 + speed_ratio * 4.5) + phase).sin();
+            let attack_arm_pitch = ai.attack_arm_pitch();
 
             for (idx, &(bone_entity, role, rest)) in rig.animated_bones.iter().enumerate() {
                 let Ok(mut btf) = part_tf_q.get_mut(bone_entity) else {
@@ -178,6 +179,26 @@ pub fn animate_mob_rigs(
                     BoneRole::RightFin => {
                         let stroke = (t * (2.8 + speed_ratio * 3.0) + phase).sin() * 0.22;
                         btf.rotation = rest.rotation * Quat::from_rotation_z(-stroke);
+                    }
+                    BoneRole::LeftArm => {
+                        let idle_roll = 0.03 + (t * 2.1 + phase).sin() * 0.025;
+                        let pitch = if attack_arm_pitch.abs() > 0.01 {
+                            -attack_arm_pitch * 0.85
+                        } else {
+                            -swing * 0.85
+                        };
+                        btf.rotation = rest.rotation
+                            * Quat::from_euler(EulerRot::XYZ, pitch, 0.0, idle_roll);
+                    }
+                    BoneRole::RightArm => {
+                        let idle_roll = -0.03 - (t * 2.1 + phase).sin() * 0.025;
+                        let pitch = if attack_arm_pitch.abs() > 0.01 {
+                            -attack_arm_pitch
+                        } else {
+                            swing * 0.85
+                        };
+                        btf.rotation = rest.rotation
+                            * Quat::from_euler(EulerRot::XYZ, pitch, 0.0, idle_roll);
                     }
                     BoneRole::LeftLeg | BoneRole::FrontLeftLeg | BoneRole::BackRightLeg => {
                         if is_turtle {

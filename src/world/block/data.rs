@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1073] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2824,4 +2824,19 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1073] = [
     ("spawn_npc_mountain_dwarf", "Npc Mountain Dwarf Miniature", ""),
     ("spawn_npc_deep_dwarf", "Npc Deep Dwarf Miniature", ""),
     ("spawn_npc_hill_dwarf", "Npc Hill Dwarf Miniature", ""),
+    ("spawn_duck", "Duck Miniature", ""),
+    ("spawn_bat", "Bat Miniature", ""),
+    ("spawn_horse", "Horse Miniature", ""),
+    ("spawn_camel", "Camel Miniature", ""),
+    ("spawn_gorilla", "Gorilla Miniature", ""),
+    ("spawn_panda", "Panda Miniature", ""),
+    ("spawn_polar_bear", "Polar Bear Miniature", ""),
+    ("spawn_lion", "Lion Miniature", ""),
+    ("spawn_bee", "Bee Miniature", ""),
+    ("spawn_scorpion", "Scorpion Miniature", ""),
+    ("spawn_spider", "Spider Miniature", ""),
+    ("spawn_giant_spider", "Giant Spider Miniature", ""),
+    ("spawn_tortoise", "Tortoise Miniature", ""),
+    ("spawn_frog", "Frog Miniature", ""),
+    ("spawn_crab", "Crab Miniature", ""),
 ];

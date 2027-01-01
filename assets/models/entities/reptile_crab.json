@@ -1,0 +1,525 @@
+{
+  "tex_width": 32,
+  "tex_height": 32,
+  "scale": 1.0,
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "role": "None",
+      "pivot": [
+        0.0,
+        0.03073372946035935,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "head",
+      "parent": "root",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        -6.469266270539641,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "crabBody",
+      "parent": "head",
+      "role": "Body",
+      "pivot": [
+        0.5,
+        2.2807337294603593,
+        -1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "shell",
+      "parent": "crabBody",
+      "role": "Body",
+      "pivot": [
+        0.5,
+        3.2807337294603593,
+        -1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.5,
+            1.2807337294603593,
+            -2.0
+          ],
+          "size": [
+            5.0,
+            7.0,
+            7.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              18.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "crabHead",
+      "parent": "crabBody",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        2.5307337294603593,
+        -2.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.5,
+            1.5307337294603593,
+            -4.0
+          ],
+          "size": [
+            3.0,
+            2.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "leftEye",
+      "parent": "crabHead",
+      "role": "None",
+      "pivot": [
+        1.0,
+        3.5307337294603593,
+        -4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            0.5,
+            3.5307337294603593,
+            -4.0
+          ],
+          "size": [
+            2.0,
+            3.0,
+            0.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              6.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "rightEye",
+      "parent": "crabHead",
+      "role": "None",
+      "pivot": [
+        -1.0,
+        3.5307337294603593,
+        -4.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.5,
+            3.5307337294603593,
+            -4.0
+          ],
+          "size": [
+            2.0,
+            3.0,
+            0.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              6.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "leftClaw",
+      "parent": "crabBody",
+      "role": "None",
+      "pivot": [
+        2.0,
+        1.5307337294603593,
+        -3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.5,
+            0.5307337294603593,
+            -6.0
+          ],
+          "size": [
+            3.0,
+            2.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              10.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "rightClaw",
+      "parent": "crabBody",
+      "role": "None",
+      "pivot": [
+        -2.0,
+        1.5307337294603593,
+        -3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.5,
+            0.5307337294603593,
+            -6.0
+          ],
+          "size": [
+            3.0,
+            2.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              10.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "rightArm",
+      "parent": "rightClaw",
+      "role": "FrontRightLeg",
+      "pivot": [
+        -2.0,
+        1.5307337294603593,
+        -3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "rightItem",
+      "parent": "rightArm",
+      "role": "None",
+      "pivot": [
+        -2.0,
+        3.5307337294603593,
+        -5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "legs",
+      "parent": "head",
+      "role": "None",
+      "pivot": [
+        -1.5,
+        1.5307337294603593,
+        -1.5
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "rightLegs",
+      "parent": "legs",
+      "role": "RightLeg",
+      "pivot": [
+        -1.5,
+        1.5307337294603593,
+        -1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "crabRightArm",
+      "parent": "rightLegs",
+      "role": "FrontRightLeg",
+      "pivot": [
+        -1.5,
+        1.5307337294603593,
+        -1.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        22.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.5,
+            1.5307337294603593,
+            -2.0
+          ],
+          "size": [
+            4.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              9.0,
+              2.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "crabRightLeg",
+      "parent": "rightLegs",
+      "role": "RightLeg",
+      "pivot": [
+        -1.5,
+        1.5307337294603593,
+        -0.5
+      ],
+      "rotation": [
+        -0.0,
+        22.5,
+        22.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.5,
+            1.5307337294603593,
+            -1.0
+          ],
+          "size": [
+            4.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              9.0,
+              2.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "leftLegs",
+      "parent": "legs",
+      "role": "LeftLeg",
+      "pivot": [
+        1.5,
+        1.5307337294603593,
+        -1.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "crabLeftLeg",
+      "parent": "leftLegs",
+      "role": "LeftLeg",
+      "pivot": [
+        1.5,
+        1.5307337294603593,
+        -0.5
+      ],
+      "rotation": [
+        -0.0,
+        -22.5,
+        -22.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.5,
+            1.5307337294603593,
+            -1.0
+          ],
+          "size": [
+            4.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              9.0,
+              2.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "crabLeftArm",
+      "parent": "leftLegs",
+      "role": "FrontLeftLeg",
+      "pivot": [
+        1.5,
+        1.5307337294603593,
+        -1.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -22.5
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.5,
+            1.5307337294603593,
+            -2.0
+          ],
+          "size": [
+            4.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              9.0,
+              2.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

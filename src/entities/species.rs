@@ -158,11 +158,30 @@ pub enum AnimalKind {
     // New Aquatic
     GiantSquid,
     Jelly,
+    // Pass-2 Birds (2)
+    Duck,
+    Bat,
+    // Pass-2 Terrestrial Mammals (6)
+    Horse,
+    Camel,
+    Gorilla,
+    Panda,
+    PolarBear,
+    Lion,
+    // Pass-2 Insects & Arachnids (4)
+    Bee,
+    Scorpion,
+    Spider,
+    GiantSpider,
+    // Pass-2 Reptiles, Amphibians & Crustaceans (3)
+    Tortoise,
+    Frog,
+    Crab,
 }
 
 impl AnimalKind {
-    pub const ALL: [Self; 48] = [
-        // Mammals (10)
+    pub const ALL: [Self; 63] = [
+        // Mammals (16)
         Self::Cow,
         Self::Pig,
         Self::Sheep,
@@ -173,7 +192,13 @@ impl AnimalKind {
         Self::Fox,
         Self::Boar,
         Self::Goat,
-        // Birds (12)
+        Self::Horse,
+        Self::Camel,
+        Self::Gorilla,
+        Self::Panda,
+        Self::PolarBear,
+        Self::Lion,
+        // Birds & Aerial (14)
         Self::Chicken,
         Self::Owl,
         Self::Eagle,
@@ -186,7 +211,9 @@ impl AnimalKind {
         Self::Finch,
         Self::Robin,
         Self::Sparrow,
-        // Aquatic (21)
+        Self::Duck,
+        Self::Bat,
+        // Aquatic (23)
         Self::Cod,
         Self::Salmon,
         Self::Pufferfish,
@@ -208,14 +235,20 @@ impl AnimalKind {
         Self::HammerheadShark,
         Self::Orca,
         Self::Whale,
-        // Insects (2)
-        Self::Ant,
-        Self::Termite,
-        // Reptiles (1)
-        Self::Crocodile,
-        // Giant Squid & Jellyfish
         Self::GiantSquid,
         Self::Jelly,
+        // Insects & Arachnids (6)
+        Self::Ant,
+        Self::Termite,
+        Self::Bee,
+        Self::Scorpion,
+        Self::Spider,
+        Self::GiantSpider,
+        // Reptiles, Amphibians & Crustaceans (4)
+        Self::Crocodile,
+        Self::Tortoise,
+        Self::Frog,
+        Self::Crab,
     ];
 
     pub const fn category_prefix(self) -> &'static str {
@@ -229,7 +262,13 @@ impl AnimalKind {
             | Self::Bear
             | Self::Fox
             | Self::Boar
-            | Self::Goat => "mammal",
+            | Self::Goat
+            | Self::Horse
+            | Self::Camel
+            | Self::Gorilla
+            | Self::Panda
+            | Self::PolarBear
+            | Self::Lion => "mammal",
             Self::Chicken
             | Self::Owl
             | Self::Eagle
@@ -241,9 +280,16 @@ impl AnimalKind {
             | Self::Cardinal
             | Self::Finch
             | Self::Robin
-            | Self::Sparrow => "bird",
-            Self::Ant | Self::Termite => "insect",
-            Self::Crocodile => "reptile",
+            | Self::Sparrow
+            | Self::Duck
+            | Self::Bat => "bird",
+            Self::Ant
+            | Self::Termite
+            | Self::Bee
+            | Self::Scorpion
+            | Self::Spider
+            | Self::GiantSpider => "insect",
+            Self::Crocodile | Self::Tortoise | Self::Frog | Self::Crab => "reptile",
             _ => "aquatic",
         }
     }
@@ -252,12 +298,9 @@ impl AnimalKind {
         format!("{}_{}", self.category_prefix(), self.id())
     }
 
-    /// Insects, jellyfish, pufferfish, and cavefish are adult-only; all 43 other wildlife species have baby forms.
+    /// Only insects & arachnids are adult-only; all 57 other wildlife species have baby forms.
     pub const fn has_baby(self) -> bool {
-        !matches!(
-            self,
-            Self::Ant | Self::Termite | Self::Jelly | Self::Pufferfish | Self::Cavefish
-        )
+        !self.is_insect()
     }
 
     pub const fn is_aquatic(self) -> bool {
@@ -303,11 +346,21 @@ impl AnimalKind {
                 | Self::Finch
                 | Self::Robin
                 | Self::Sparrow
+                | Self::Bat
+                | Self::Bee
         )
     }
 
     pub const fn is_insect(self) -> bool {
-        matches!(self, Self::Ant | Self::Termite)
+        matches!(
+            self,
+            Self::Ant
+                | Self::Termite
+                | Self::Bee
+                | Self::Scorpion
+                | Self::Spider
+                | Self::GiantSpider
+        )
     }
 
     pub const fn is_giant_aquatic(self) -> bool {
@@ -336,8 +389,17 @@ impl AnimalKind {
             | Self::Wolf
             | Self::Fox
             | Self::Goat
-            | Self::Jelly => 3,
-            Self::Salmon | Self::Owl => 2,
+            | Self::Horse
+            | Self::Tortoise
+            | Self::Frog
+            | Self::Crab => 3,
+            Self::Salmon
+            | Self::Owl
+            | Self::Gorilla
+            | Self::Panda
+            | Self::Scorpion
+            | Self::Spider
+            | Self::GiantSpider => 2,
             _ => 1,
         }
     }
@@ -392,6 +454,21 @@ impl AnimalKind {
             Self::Crocodile => "crocodile",
             Self::GiantSquid => "giant_squid",
             Self::Jelly => "jelly",
+            Self::Duck => "duck",
+            Self::Bat => "bat",
+            Self::Horse => "horse",
+            Self::Camel => "camel",
+            Self::Gorilla => "gorilla",
+            Self::Panda => "panda",
+            Self::PolarBear => "polar_bear",
+            Self::Lion => "lion",
+            Self::Bee => "bee",
+            Self::Scorpion => "scorpion",
+            Self::Spider => "spider",
+            Self::GiantSpider => "giant_spider",
+            Self::Tortoise => "tortoise",
+            Self::Frog => "frog",
+            Self::Crab => "crab",
         }
     }
 
@@ -445,6 +522,21 @@ impl AnimalKind {
             Self::Crocodile => "mob.crocodile",
             Self::GiantSquid => "mob.giant_squid",
             Self::Jelly => "mob.jelly",
+            Self::Duck => "mob.duck",
+            Self::Bat => "mob.bat",
+            Self::Horse => "mob.horse",
+            Self::Camel => "mob.camel",
+            Self::Gorilla => "mob.gorilla",
+            Self::Panda => "mob.panda",
+            Self::PolarBear => "mob.polar_bear",
+            Self::Lion => "mob.lion",
+            Self::Bee => "mob.bee",
+            Self::Scorpion => "mob.scorpion",
+            Self::Spider => "mob.spider",
+            Self::GiantSpider => "mob.giant_spider",
+            Self::Tortoise => "mob.tortoise",
+            Self::Frog => "mob.frog",
+            Self::Crab => "mob.crab",
         }
     }
 
@@ -498,6 +590,21 @@ impl AnimalKind {
             Self::Crocodile => "Crocodile",
             Self::GiantSquid => "Giant Squid",
             Self::Jelly => "Jellyfish",
+            Self::Duck => "Duck",
+            Self::Bat => "Bat",
+            Self::Horse => "Horse",
+            Self::Camel => "Camel",
+            Self::Gorilla => "Gorilla",
+            Self::Panda => "Panda",
+            Self::PolarBear => "Polar Bear",
+            Self::Lion => "Lion",
+            Self::Bee => "Bee",
+            Self::Scorpion => "Scorpion",
+            Self::Spider => "Spider",
+            Self::GiantSpider => "Giant Spider",
+            Self::Tortoise => "Tortoise",
+            Self::Frog => "Frog",
+            Self::Crab => "Crab",
         }
     }
 }
@@ -510,8 +617,8 @@ pub enum MobKind {
 }
 
 impl MobKind {
-    pub const ALL: [Self; 66] = [
-        // Mammals (10)
+    pub const ALL: [Self; 81] = [
+        // Mammals (16)
         Self::Animal(AnimalKind::Cow),
         Self::Animal(AnimalKind::Pig),
         Self::Animal(AnimalKind::Sheep),
@@ -522,7 +629,13 @@ impl MobKind {
         Self::Animal(AnimalKind::Fox),
         Self::Animal(AnimalKind::Boar),
         Self::Animal(AnimalKind::Goat),
-        // Birds (12)
+        Self::Animal(AnimalKind::Horse),
+        Self::Animal(AnimalKind::Camel),
+        Self::Animal(AnimalKind::Gorilla),
+        Self::Animal(AnimalKind::Panda),
+        Self::Animal(AnimalKind::PolarBear),
+        Self::Animal(AnimalKind::Lion),
+        // Birds & Aerial (14)
         Self::Animal(AnimalKind::Chicken),
         Self::Animal(AnimalKind::Owl),
         Self::Animal(AnimalKind::Eagle),
@@ -535,7 +648,9 @@ impl MobKind {
         Self::Animal(AnimalKind::Finch),
         Self::Animal(AnimalKind::Robin),
         Self::Animal(AnimalKind::Sparrow),
-        // Aquatic (21)
+        Self::Animal(AnimalKind::Duck),
+        Self::Animal(AnimalKind::Bat),
+        // Aquatic (23)
         Self::Animal(AnimalKind::Cod),
         Self::Animal(AnimalKind::Salmon),
         Self::Animal(AnimalKind::Pufferfish),
@@ -557,11 +672,19 @@ impl MobKind {
         Self::Animal(AnimalKind::HammerheadShark),
         Self::Animal(AnimalKind::Orca),
         Self::Animal(AnimalKind::Whale),
-        // Insects (2)
+        // Insects & Arachnids (6)
         Self::Animal(AnimalKind::Ant),
         Self::Animal(AnimalKind::Termite),
-        // Reptiles & new aquatic (3)
+        Self::Animal(AnimalKind::Bee),
+        Self::Animal(AnimalKind::Scorpion),
+        Self::Animal(AnimalKind::Spider),
+        Self::Animal(AnimalKind::GiantSpider),
+        // Reptiles, Amphibians & Crustaceans (4)
         Self::Animal(AnimalKind::Crocodile),
+        Self::Animal(AnimalKind::Tortoise),
+        Self::Animal(AnimalKind::Frog),
+        Self::Animal(AnimalKind::Crab),
+        // Giant Squid & Jellyfish
         Self::Animal(AnimalKind::GiantSquid),
         Self::Animal(AnimalKind::Jelly),
         // Enemies (9)
@@ -1220,6 +1343,96 @@ impl MobKind {
                 disposition: MobDisposition::Passive,
                 drops: &[],
             },
+            Self::Animal(AnimalKind::Duck) => MobSpec {
+                max_health: 10.0, walk_speed: 1.8, run_speed: 3.4, attack_damage: 1.0,
+                attack_range: 0.9, attack_cooldown: 1.4, sight_range: 10.0, hearing_range: 8.0,
+                half_width: 0.28, height: 0.65, disposition: MobDisposition::Passive,
+                drops: &[(Voxel::DropFeather, 1, 2)],
+            },
+            Self::Animal(AnimalKind::Bat) => MobSpec {
+                max_health: 6.0, walk_speed: 2.8, run_speed: 4.8, attack_damage: 1.0,
+                attack_range: 0.8, attack_cooldown: 1.2, sight_range: 12.0, hearing_range: 12.0,
+                half_width: 0.26, height: 0.50, disposition: MobDisposition::Skittish,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Horse) => MobSpec {
+                max_health: 36.0, walk_speed: 2.6, run_speed: 6.2, attack_damage: 4.0,
+                attack_range: 1.6, attack_cooldown: 1.3, sight_range: 14.0, hearing_range: 12.0,
+                half_width: 0.50, height: 1.50, disposition: MobDisposition::Passive,
+                drops: &[(Voxel::DropLeather, 1, 2)],
+            },
+            Self::Animal(AnimalKind::Camel) => MobSpec {
+                max_health: 40.0, walk_speed: 2.0, run_speed: 4.8, attack_damage: 4.0,
+                attack_range: 1.8, attack_cooldown: 1.4, sight_range: 14.0, hearing_range: 10.0,
+                half_width: 0.58, height: 1.85, disposition: MobDisposition::Passive,
+                drops: &[(Voxel::DropLeather, 1, 2)],
+            },
+            Self::Animal(AnimalKind::Gorilla) => MobSpec {
+                max_health: 48.0, walk_speed: 2.1, run_speed: 4.6, attack_damage: 8.0,
+                attack_range: 1.8, attack_cooldown: 1.2, sight_range: 14.0, hearing_range: 12.0,
+                half_width: 0.62, height: 2.08, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Panda) => MobSpec {
+                max_health: 34.0, walk_speed: 1.6, run_speed: 3.4, attack_damage: 6.0,
+                attack_range: 1.6, attack_cooldown: 1.35, sight_range: 12.0, hearing_range: 10.0,
+                half_width: 0.54, height: 1.15, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::PolarBear) => MobSpec {
+                max_health: 52.0, walk_speed: 2.1, run_speed: 4.7, attack_damage: 9.0,
+                attack_range: 1.9, attack_cooldown: 1.25, sight_range: 16.0, hearing_range: 12.0,
+                half_width: 0.72, height: 1.72, disposition: MobDisposition::Neutral,
+                drops: &[(Voxel::FoodFishFilletRaw, 1, 2)],
+            },
+            Self::Animal(AnimalKind::Lion) => MobSpec {
+                max_health: 46.0, walk_speed: 2.5, run_speed: 5.8, attack_damage: 9.0,
+                attack_range: 1.8, attack_cooldown: 1.1, sight_range: 18.0, hearing_range: 14.0,
+                half_width: 0.48, height: 1.15, disposition: MobDisposition::Neutral,
+                drops: &[(Voxel::DropLeather, 1, 2)],
+            },
+            Self::Animal(AnimalKind::Bee) => MobSpec {
+                max_health: 8.0, walk_speed: 2.4, run_speed: 4.2, attack_damage: 3.0,
+                attack_range: 0.9, attack_cooldown: 1.2, sight_range: 10.0, hearing_range: 8.0,
+                half_width: 0.22, height: 0.35, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Scorpion) => MobSpec {
+                max_health: 16.0, walk_speed: 2.0, run_speed: 3.8, attack_damage: 5.0,
+                attack_range: 1.1, attack_cooldown: 1.15, sight_range: 10.0, hearing_range: 8.0,
+                half_width: 0.34, height: 0.45, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Spider) => MobSpec {
+                max_health: 12.0, walk_speed: 2.3, run_speed: 4.2, attack_damage: 4.0,
+                attack_range: 1.0, attack_cooldown: 1.1, sight_range: 11.0, hearing_range: 8.0,
+                half_width: 0.30, height: 0.35, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::GiantSpider) => MobSpec {
+                max_health: 28.0, walk_speed: 2.6, run_speed: 4.9, attack_damage: 6.0,
+                attack_range: 1.5, attack_cooldown: 1.05, sight_range: 16.0, hearing_range: 12.0,
+                half_width: 0.58, height: 0.85, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Tortoise) => MobSpec {
+                max_health: 30.0, walk_speed: 0.8, run_speed: 1.3, attack_damage: 1.0,
+                attack_range: 1.0, attack_cooldown: 1.6, sight_range: 8.0, hearing_range: 6.0,
+                half_width: 0.44, height: 0.58, disposition: MobDisposition::Passive,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Frog) => MobSpec {
+                max_health: 8.0, walk_speed: 1.5, run_speed: 3.0, attack_damage: 1.0,
+                attack_range: 0.8, attack_cooldown: 1.4, sight_range: 9.0, hearing_range: 8.0,
+                half_width: 0.24, height: 0.36, disposition: MobDisposition::Skittish,
+                drops: &[],
+            },
+            Self::Animal(AnimalKind::Crab) => MobSpec {
+                max_health: 12.0, walk_speed: 1.6, run_speed: 2.8, attack_damage: 2.0,
+                attack_range: 0.9, attack_cooldown: 1.3, sight_range: 9.0, hearing_range: 7.0,
+                half_width: 0.32, height: 0.40, disposition: MobDisposition::Neutral,
+                drops: &[],
+            },
 
             Self::Npc(subrace) => {
                 let attrs = subrace.attributes();
@@ -1258,8 +1471,8 @@ impl MobKind {
                     attack_cooldown: 1.35,
                     sight_range: 20.0,
                     hearing_range: 14.0,
-                    half_width: 0.44,
-                    height: 1.98,
+                    half_width: 0.52,
+                    height: 2.22,
                     disposition: MobDisposition::Hostile,
                     drops: &[(Voxel::FoodBeefRaw, 0, 1), (Voxel::DropRawCopper, 1, 2)],
                 },
@@ -1277,8 +1490,8 @@ impl MobKind {
                     attack_cooldown: 0.95,
                     sight_range: 18.0,
                     hearing_range: 16.0,
-                    half_width: 0.30,
-                    height: 1.22,
+                    half_width: 0.34,
+                    height: 1.32,
                     disposition: MobDisposition::Hostile,
                     drops: &[(Voxel::DropRawCopper, 1, 2), (Voxel::FoodRottenFlesh, 0, 1)],
                 },
@@ -1296,8 +1509,8 @@ impl MobKind {
                     attack_cooldown: 1.95,
                     sight_range: 18.0,
                     hearing_range: 12.0,
-                    half_width: 0.62,
-                    height: 2.48,
+                    half_width: 0.80,
+                    height: 3.08,
                     disposition: MobDisposition::Hostile,
                     drops: &[(Voxel::FoodRottenFlesh, 1, 3), (Voxel::DropRawCopper, 1, 3)],
                 },
@@ -1342,13 +1555,14 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("arctic")
         || name.contains("frozen")
     {
-        return Some(match roll % 6 {
+        return Some(match roll % 7 {
             0 => AnimalKind::Rabbit,
             1 => AnimalKind::Wolf,
-            2 => AnimalKind::Bear,
+            2 => AnimalKind::PolarBear,
             3 => AnimalKind::Fox,
             4 => AnimalKind::Deer,
-            _ => AnimalKind::Owl,
+            5 => AnimalKind::Owl,
+            _ => AnimalKind::Bear,
         });
     }
     if name.contains("desert")
@@ -1359,11 +1573,15 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("lava")
         || name.contains("savanna")
     {
-        return Some(match roll % 5 {
+        return Some(match roll % 9 {
             0 => AnimalKind::Vulture,
             1 => AnimalKind::Fox,
             2 => AnimalKind::Termite,
             3 => AnimalKind::Rabbit,
+            4 => AnimalKind::Camel,
+            5 => AnimalKind::Lion,
+            6 => AnimalKind::Scorpion,
+            7 => AnimalKind::Tortoise,
             _ => AnimalKind::Eagle,
         });
     }
@@ -1373,13 +1591,17 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("mire")
         || name.contains("mangrove")
     {
-        return Some(match roll % 6 {
+        return Some(match roll % 10 {
             0 => AnimalKind::Pig,
             1 => AnimalKind::Boar,
             2 => AnimalKind::Raven,
             3 => AnimalKind::Turtle,
             4 => AnimalKind::Crocodile,
-            _ => AnimalKind::Chicken,
+            5 => AnimalKind::Frog,
+            6 => AnimalKind::Duck,
+            7 => AnimalKind::Crab,
+            8 => AnimalKind::Spider,
+            _ => AnimalKind::GiantSpider,
         });
     }
     if name.contains("mountain")
@@ -1388,11 +1610,12 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("highland")
         || name.contains("hill")
     {
-        return Some(match roll % 6 {
+        return Some(match roll % 7 {
             0 | 1 => AnimalKind::Goat,
             2 => AnimalKind::Sheep,
             3 => AnimalKind::Bear,
             4 => AnimalKind::Eagle,
+            5 => AnimalKind::Bat,
             _ => AnimalKind::Raven,
         });
     }
@@ -1402,7 +1625,7 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         || name.contains("jungle")
         || name.contains("grove")
     {
-        return Some(match roll % 16 {
+        return Some(match roll % 22 {
             0 => AnimalKind::Deer,
             1 => AnimalKind::Wolf,
             2 => AnimalKind::Bear,
@@ -1418,11 +1641,17 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
             12 => AnimalKind::Finch,
             13 => AnimalKind::Robin,
             14 => AnimalKind::Ant,
+            15 => AnimalKind::Gorilla,
+            16 => AnimalKind::Panda,
+            17 => AnimalKind::Bee,
+            18 => AnimalKind::Spider,
+            19 => AnimalKind::GiantSpider,
+            20 => AnimalKind::Bat,
             _ => AnimalKind::Sparrow,
         });
     }
     // Plains, meadows, grasslands
-    Some(match roll % 14 {
+    Some(match roll % 17 {
         0 => AnimalKind::Cow,
         1 => AnimalKind::Sheep,
         2 => AnimalKind::Pig,
@@ -1430,12 +1659,15 @@ pub fn pick_biome_animal(biome: BiomeType, roll: u32) -> Option<AnimalKind> {
         4 => AnimalKind::Rabbit,
         5 => AnimalKind::Deer,
         6 => AnimalKind::Goat,
-        7 => AnimalKind::Boar,
-        8 => AnimalKind::Canary,
-        9 => AnimalKind::Robin,
-        10 => AnimalKind::Sparrow,
-        11 => AnimalKind::Finch,
-        12 => AnimalKind::Ant,
+        7 => AnimalKind::Horse,
+        8 => AnimalKind::Duck,
+        9 => AnimalKind::Bee,
+        10 => AnimalKind::Tortoise,
+        11 => AnimalKind::Canary,
+        12 => AnimalKind::Robin,
+        13 => AnimalKind::Sparrow,
+        14 => AnimalKind::Finch,
+        15 => AnimalKind::Ant,
         _ => AnimalKind::Gull,
     })
 }

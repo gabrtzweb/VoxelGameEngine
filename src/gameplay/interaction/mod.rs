@@ -119,10 +119,7 @@ pub(super) fn pick_targeted_voxel(
         Option<Res<InspectorInteraction>>,
         Option<Res<crate::player::FreeCamState>>,
     ),
-    (targeted_mob, camera_q): (
-        Option<Res<crate::entities::TargetedMob>>,
-        Query<&GlobalTransform, With<crate::player::PlayerCamera>>,
-    ),
+    targeted_mob: Option<Res<crate::entities::TargetedMob>>,
     world: Res<VoxelWorld>,
     mut selected: ResMut<SelectedVoxel>,
     hotbar: Option<ResMut<Hotbar>>,
@@ -154,14 +151,8 @@ pub(super) fn pick_targeted_voxel(
     {
         let block_dist = current_target
             .hit
-            .and_then(|t| {
-                camera_q.single().ok().map(|c| {
-                    c.translation()
-                        .distance(t.hit_voxel.as_vec3() + Vec3::splat(0.5))
-                })
-            })
-            .unwrap_or(f32::INFINITY);
-        if mob_hit.distance <= block_dist + 0.15
+            .map_or(f32::INFINITY, |t| t.hit_distance);
+        if mob_hit.distance <= block_dist + 0.12
             && let Some(spawner_voxel) = Voxel::from_mob_kind(mob_hit.kind)
         {
             selected.0 = Some(spawner_voxel);

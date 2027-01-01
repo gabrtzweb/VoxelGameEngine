@@ -69,35 +69,37 @@ Connected directly to the 3 core races × 3 subraces in `src/player/race.rs`.
 
 ## 5. Creatures, Wildlife & Hostile Factions
 
-Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entities/`, and the Journal Bestiary (**66** total entities: **48** Wildlife, **9** Hostile Enemies, **9** Playable-Race NPCs).
+Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entities/`, and the Journal Bestiary (**81** total entities: **63** Wildlife, **9** Hostile Enemies, **9** Playable-Race NPCs).
 
 ### 5.1 Hostile Factions (9) — `[Lore TBD]`
 
-| Family | Subrace | Entity ID | Habitat / Notes |
-| :--- | :--- | :--- | :--- |
-| Orcs | Plains Orc | `orc_plains` | Temperate open plains — `[TBD]` |
-| Orcs | Ash Orc | `orc_ash` | Volcanic / ashlands — `[TBD]` |
-| Orcs | Steppe Orc | `orc_steppe` | Arid steppes & savannas — `[TBD]` |
-| Goblins | Forest Goblin | `goblin_forest` | Dense temperate woodlands — `[TBD]` |
-| Goblins | Cave Goblin | `goblin_cave` | Caverns & underground ruins — `[TBD]` |
-| Goblins | Swamp Goblin | `goblin_swamp` | Wetlands, bayous & marshes — `[TBD]` |
-| Trolls | Ice Troll | `troll_ice` | Frozen tundra & glaciers — `[TBD]` |
-| Trolls | Rock Troll | `troll_rock` | Highland crags & mountains — `[TBD]` |
-| Trolls | Deep Troll | `troll_deep` | Deep subterranean strata — `[TBD]` |
+Custom-UV articulated 3D rigs (`assets/models/entities/enemy_orc.json`, `enemy_goblin.json`, `enemy_troll.json`) with **27** hand-shaded pixel-art UV variants (`3` skin/gear tones per subrace), dedicated combat/idle audio, OBB hitboxes, and live 3D isometric portraits.
+
+| Family | Subrace | Entity ID | Model / Scale | Habitat / Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Orcs | Plains Orc | `orc_plains` | `enemy_orc.json` (`~2.20 m`) | Temperate open plains — `[TBD]` |
+| Orcs | Ash Orc | `orc_ash` | `enemy_orc.json` (`~2.20 m`) | Volcanic / ashlands — `[TBD]` |
+| Orcs | Steppe Orc | `orc_steppe` | `enemy_orc.json` (`~2.20 m`) | Arid steppes & savannas — `[TBD]` |
+| Goblins | Forest Goblin | `goblin_forest` | `enemy_goblin.json` (`~1.32 m`) | Dense temperate woodlands — `[TBD]` |
+| Goblins | Cave Goblin | `goblin_cave` | `enemy_goblin.json` (`~1.32 m`) | Caverns & underground ruins — `[TBD]` |
+| Goblins | Swamp Goblin | `goblin_swamp` | `enemy_goblin.json` (`~1.32 m`) | Wetlands, bayous & marshes — `[TBD]` |
+| Trolls | Ice Troll | `troll_ice` | `enemy_troll.json` (`~3.07 m`) | Frozen tundra & glaciers — `[TBD]` |
+| Trolls | Rock Troll | `troll_rock` | `enemy_troll.json` (`~3.07 m`) | Highland crags & mountains — `[TBD]` |
+| Trolls | Deep Troll | `troll_deep` | `enemy_troll.json` (`~3.07 m`) | Deep subterranean strata — `[TBD]` |
 
 ### 5.2 Playable-Race NPCs (9) — `[Lore TBD]`
 
 `npc_nordling`, `npc_sunlander`, `npc_coastal_human`, `npc_wood_elf`, `npc_dark_elf`, `npc_high_elf`, `npc_mountain_dwarf`, `npc_deep_dwarf`, `npc_hill_dwarf` (share the player's articulated 2-segment rig, dynamic skin compositor, hair/beard styles, and voice profiles).
 
-### 5.3 Wildlife Roster Summary (48 Species / 43 Baby Forms)
+### 5.3 Wildlife Roster Summary (63 Species / 57 Baby Forms)
 
 | Category | Count | Baby Forms | Notes |
 | :--- | ---: | ---: | :--- |
-| **Aquatic** | 23 | 20 | Most mature group; covers freshwater fish, deep-sea, cephalopods, sharks, cetaceans, sea turtle, and 3-size jellyfish. |
-| **Birds / Aerial** | 12 | 12 | Strong coverage across poultry, songbirds, corvids, raptors, seabirds, and scavengers. |
-| **Terrestrial Mammals** | 10 | 10 | Core livestock and woodland fauna; primary gap for future expansion. |
-| **Insects** | 2 | 0 | Currently ants and termites only; strong candidate for expansion. |
-| **Reptiles** | 1 | 1 | Currently crocodile only; strong candidate alongside amphibians. |
+| **Aquatic** | 23 | 23 | Complete coverage across freshwater fish, deep-sea, cephalopods, sharks, cetaceans, sea turtle, and opaque jellyfish (adult + baby). |
+| **Terrestrial Mammals** | 16 | 16 | Livestock, woodland fauna, primates, polar/bamboo bears, savanna predators, and desert mounts. |
+| **Birds & Aerial** | 14 | 14 | Poultry, songbirds, corvids, raptors, seabirds, scavengers, waterfowl, and cave bats. |
+| **Insects & Arachnids** | 6 | 0 | Adult-only group: ants, termites, small bees, scorpions, woodland spiders, and giant spiders. |
+| **Reptiles, Amphibians & Crustaceans** | 4 | 4 | Crocodiles, tortoises, tree frogs, and coastal crabs. |
 
 #### Aquatic (23)
 
@@ -105,12 +107,12 @@ Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entiti
 | :--- | :--- | :---: | :---: | :--- |
 | Cod | `cod` | Yes | 1 | Cold/temperate ocean fish |
 | Salmon | `salmon` | Yes | 2 | River/cold ocean migratory fish |
-| Pufferfish | `pufferfish` | No | 1 | Warm reef defensive fish |
+| Pufferfish | `pufferfish` | Yes | 1 | Warm reef defensive fish |
 | Anglerfish | `anglerfish` | Yes | 1 | Deep-sea abyssal predator |
 | Bass | `bass` | Yes | 1 | Freshwater lake/river fish |
 | Carp | `carp` | Yes | 1 | Calm river/pond fish |
 | Catfish | `catfish` | Yes | 1 | Murky swamp/riverbed bottom-dweller |
-| Cavefish | `cavefish` | No | 1 | Blind subterranean water fish |
+| Cavefish | `cavefish` | Yes | 1 | Blind subterranean water fish |
 | Koi | `koi` | Yes | 1 | Ornamental pond/spring fish |
 | Piranha | `piranha` | Yes | 1 | Aggressive jungle river predator |
 | Dolphin | `dolphin` | Yes | 1 | Social open-ocean mammal |
@@ -125,9 +127,9 @@ Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entiti
 | Orca | `orca` | Yes | 1 | Cold/open-ocean pack predator |
 | Whale | `whale` | Yes | 1 | Open-ocean gentle leviathan |
 | Giant Squid | `giant_squid` | Yes | 1 | Abyssal deep-ocean cephalopod |
-| Jellyfish | `jelly` | No | 3 (S/M/L) | Opaque ocean drifter in 3 size variants |
+| Jellyfish | `jelly` | Yes | 1 | Opaque ocean drifter (adult + baby) |
 
-#### Birds / Aerial (12)
+#### Birds & Aerial (14)
 
 | Species | ID | Baby | Variants | Role / Habitat |
 | :--- | :--- | :---: | :---: | :--- |
@@ -143,8 +145,10 @@ Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entiti
 | Finch | `finch` | Yes | 1 | Grassland/orchard songbird |
 | Robin | `robin` | Yes | 1 | Temperate garden/forest songbird |
 | Sparrow | `sparrow` | Yes | 1 | Plains/settlement songbird |
+| Duck | `duck` | Yes | 1 | Pond/river waterfowl |
+| Bat | `bat` | Yes | 1 | Nocturnal mountain/cave flier |
 
-#### Terrestrial Mammals (10)
+#### Terrestrial Mammals (16)
 
 | Species | ID | Baby | Variants | Role / Habitat |
 | :--- | :--- | :---: | :---: | :--- |
@@ -158,21 +162,34 @@ Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entiti
 | Fox | `fox` | Yes | 3 | Nimble woodland/taiga/desert forager |
 | Boar | `boar` | Yes | 1 | Forest/scrub tusked bruiser |
 | Goat | `goat` | Yes | 3 | Mountain cliff grazer (milkable) |
+| Horse | `horse` | Yes | 3 | Open plains/meadow mount |
+| Camel | `camel` | Yes | 1 | Resilient desert herbivore |
+| Gorilla | `gorilla` | Yes | 2 | Powerful forest/jungle primate |
+| Panda | `panda` | Yes | 2 | Calm bamboo grove bear |
+| Polar Bear | `polar_bear` | Yes | 1 | Arctic/tundra apex predator |
+| Lion | `lion` | Yes | 1 | Savanna/steppe apex predator |
 
-#### Reptiles (1) & Insects (2)
+#### Reptiles, Amphibians & Crustaceans (4) & Insects/Arachnids (6)
 
 | Species | ID | Baby | Variants | Role / Habitat |
 | :--- | :--- | :---: | :---: | :--- |
 | Crocodile | `crocodile` | Yes | 1 | Swamp/riverbank ambush reptile |
+| Tortoise | `tortoise` | Yes | 3 | Slow shelled land reptile |
+| Frog | `frog` | Yes | 3 | Wetland/lily-pad amphibian |
+| Crab | `crab` | Yes | 3 | Coastal shoreline crustacean |
 | Ant | `ant` | No | 1 | Colony insect near ant hills |
 | Termite | `termite` | No | 1 | Mound insect in dry biomes |
+| Bee | `bee` | No | 1 | Small wildflower pollinator |
+| Scorpion | `scorpion` | No | 2 | Desert/jungle venomous arachnid |
+| Spider | `spider` | No | 2 | Small woodland/swamp spider |
+| Giant Spider | `giant_spider` | No | 2 | Large dark-forest/cave ambusher |
 
 ### 5.4 Expansion Recommendations (Backlog)
 
-- **Aquatic:** Roster is well-rounded; only optional addition is color variants for `jelly` (e.g., pink, amber, violet drifters).
-- **Aerial / Birds:** Already diverse; optional future additions include waterfowl (duck/goose) or cave bats.
-- **Terrestrial Mammals (Highest Priority):** Add regional megafauna & biome diversity (e.g., bison/buffalo, moose, horse/donkey, squirrel, raccoon, beaver, badger, mountain lion/tiger, desert camel/gazelle).
-- **Reptiles, Amphibians & Insects (High Priority):** Add frogs/toads, snakes, lizards, tortoises, crabs, snails, bees, butterflies, beetles, fireflies, and dragonflies to bring forests, swamps, and deserts alive.
+- **Aquatic:** Complete; optional color variants for `jelly` if more visual variety is desired.
+- **Birds & Aerial:** Strong coverage across 14 species; optional goose/owl/eagle variants later.
+- **Terrestrial Mammals:** Core roster now solid at 16 species; optional smaller critters (squirrel, raccoon, beaver, badger) or herd megafauna (bison, moose).
+- **Reptiles, Amphibians & Insects:** Greatly improved with tortoise, frog, crab, bee, scorpion, and both spiders; optional butterflies, fireflies, dragonflies, snakes, and lizards for future ambient life.
 
 ---
 

@@ -14,6 +14,7 @@ pub const VOICE_AUDIO_PATHS: &[&str] = &[
 ];
 
 #[derive(Event, Debug, Clone, Copy)]
+#[allow(dead_code)]
 pub enum PlayerVoiceEvent {
     Hurt,
     Attack,

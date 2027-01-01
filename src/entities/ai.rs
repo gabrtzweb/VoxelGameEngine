@@ -129,7 +129,7 @@ pub fn has_voxel_los(world: &VoxelWorld, from: Vec3, to: Vec3) -> bool {
     let mut t = 0.20 * VOXEL_SIZE;
     let mut last_voxel = IVec3::new(i32::MIN, i32::MIN, i32::MIN);
 
-    while t < (dist - 0.15 * VOXEL_SIZE) {
+    while t < (dist - 0.24 * VOXEL_SIZE) {
         let p = from + dir * t;
         let v_coord = IVec3::new(
             (p.x / VOXEL_SIZE).floor() as i32,
@@ -626,6 +626,11 @@ pub fn update_mob_ai(
                             commands.trigger(crate::audio::EntityAudioEvent::AnimalAttack {
                                 kind: animal,
                                 position: tf.translation + Vec3::Y * (phys.height * 0.6),
+                            });
+                        } else if let MobKind::Enemy(subrace) = mob.kind {
+                            commands.trigger(crate::audio::EntityAudioEvent::EnemyAttack {
+                                family: subrace.family(),
+                                position: tf.translation + Vec3::Y * (phys.height * 0.65),
                             });
                         } else if let MobKind::Npc(subrace) = mob.kind {
                             commands.trigger(crate::audio::PlayerVoiceEvent::NpcAttack {

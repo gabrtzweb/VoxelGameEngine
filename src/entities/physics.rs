@@ -80,19 +80,9 @@ pub struct MobPhysics {
 }
 
 impl MobPhysics {
-    pub fn from_kind(kind: MobKind, yaw: f32, is_baby: bool, skin_variant: u8) -> Self {
+    pub fn from_kind(kind: MobKind, yaw: f32, is_baby: bool) -> Self {
         let spec = kind.spec();
-        let s = if matches!(kind, MobKind::Animal(super::species::AnimalKind::Jelly)) {
-            match skin_variant % 3 {
-                0 => 0.55,
-                1 => 1.0,
-                _ => 1.45,
-            }
-        } else if is_baby {
-            0.55
-        } else {
-            1.0
-        };
+        let s = if is_baby { 0.55 } else { 1.0 };
         let hw = (spec.half_width * s).max(0.12);
         let h = (spec.height * s).max(0.18);
         let hit_hw = hw.max(0.18);

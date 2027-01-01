@@ -1,6 +1,6 @@
 use crate::{
     audio::PlaySpatialSfxEvent,
-    entities::{AnimalKind, Mob, MobKind},
+    entities::{AnimalKind, EnemyFamily, Mob, MobKind},
     menu::MenuState,
     player::Player,
 };
@@ -305,6 +305,84 @@ pub const ENTITY_AUDIO_PATHS: &[&str] = &[
     "sounds/entities/anglerfish/idle_01.ogg",
     "sounds/entities/anglerfish/idle_02.ogg",
     "sounds/entities/anglerfish/idle_03.ogg",
+    // duck
+    "sounds/entities/duck/idle_01.ogg",
+    "sounds/entities/duck/idle_02.ogg",
+    "sounds/entities/duck/idle_03.ogg",
+    "sounds/entities/duck/hurt_01.ogg",
+    "sounds/entities/duck/hurt_02.ogg",
+    "sounds/entities/duck/hurt_03.ogg",
+    "sounds/entities/duck/death_01.ogg",
+    "sounds/entities/duck/death_02.ogg",
+    // gorilla
+    "sounds/entities/gorilla/idle_01.ogg",
+    "sounds/entities/gorilla/idle_02.ogg",
+    "sounds/entities/gorilla/idle_03.ogg",
+    "sounds/entities/gorilla/hurt_01.ogg",
+    "sounds/entities/gorilla/hurt_02.ogg",
+    "sounds/entities/gorilla/hurt_03.ogg",
+    "sounds/entities/gorilla/death_01.ogg",
+    "sounds/entities/gorilla/death_02.ogg",
+    "sounds/entities/gorilla/death_03.ogg",
+    "sounds/entities/gorilla/attack_01.ogg",
+    "sounds/entities/gorilla/attack_02.ogg",
+    "sounds/entities/gorilla/attack_03.ogg",
+    // lion
+    "sounds/entities/lion/idle_01.ogg",
+    "sounds/entities/lion/idle_02.ogg",
+    "sounds/entities/lion/idle_03.ogg",
+    "sounds/entities/lion/hurt_01.ogg",
+    "sounds/entities/lion/hurt_02.ogg",
+    "sounds/entities/lion/hurt_03.ogg",
+    "sounds/entities/lion/death_01.ogg",
+    "sounds/entities/lion/death_02.ogg",
+    "sounds/entities/lion/death_03.ogg",
+    "sounds/entities/lion/attack_01.ogg",
+    "sounds/entities/lion/attack_02.ogg",
+    "sounds/entities/lion/attack_03.ogg",
+    // scorpion
+    "sounds/entities/scorpion/idle_01.ogg",
+    "sounds/entities/scorpion/idle_02.ogg",
+    "sounds/entities/scorpion/idle_03.ogg",
+    "sounds/entities/scorpion/hurt_01.ogg",
+    "sounds/entities/scorpion/hurt_02.ogg",
+    "sounds/entities/scorpion/hurt_03.ogg",
+    "sounds/entities/scorpion/death_01.ogg",
+    "sounds/entities/scorpion/death_02.ogg",
+    "sounds/entities/scorpion/death_03.ogg",
+    "sounds/entities/scorpion/attack_01.ogg",
+    "sounds/entities/scorpion/attack_02.ogg",
+    "sounds/entities/scorpion/attack_03.ogg",
+    // tortoise
+    "sounds/entities/tortoise/idle_01.ogg",
+    "sounds/entities/tortoise/idle_02.ogg",
+    "sounds/entities/tortoise/idle_03.ogg",
+    "sounds/entities/tortoise/hurt_01.ogg",
+    "sounds/entities/tortoise/hurt_02.ogg",
+    "sounds/entities/tortoise/hurt_03.ogg",
+    "sounds/entities/tortoise/death_01.ogg",
+    "sounds/entities/tortoise/death_02.ogg",
+    // frog
+    "sounds/entities/frog/idle_01.ogg",
+    "sounds/entities/frog/idle_02.ogg",
+    "sounds/entities/frog/idle_03.ogg",
+    "sounds/entities/frog/hurt_01.ogg",
+    "sounds/entities/frog/hurt_02.ogg",
+    "sounds/entities/frog/death_01.ogg",
+    "sounds/entities/frog/death_02.ogg",
+    // crab
+    "sounds/entities/crab/idle_01.ogg",
+    "sounds/entities/crab/idle_02.ogg",
+    "sounds/entities/crab/idle_03.ogg",
+    "sounds/entities/crab/hurt_01.ogg",
+    "sounds/entities/crab/hurt_02.ogg",
+    "sounds/entities/crab/hurt_03.ogg",
+    "sounds/entities/crab/death_01.ogg",
+    "sounds/entities/crab/death_02.ogg",
+    // bee
+    "sounds/entities/bee/idle_01.ogg",
+    "sounds/entities/bee/idle_02.ogg",
+    "sounds/entities/bee/idle_03.ogg",
     // catfish
     "sounds/entities/catfish/hurt_01.ogg",
     "sounds/entities/catfish/hurt_02.ogg",
@@ -312,6 +390,131 @@ pub const ENTITY_AUDIO_PATHS: &[&str] = &[
     "sounds/entities/catfish/death_01.ogg",
     "sounds/entities/catfish/death_02.ogg",
     "sounds/entities/catfish/death_03.ogg",
+    // bat
+    "sounds/entities/bat/idle_01.ogg",
+    "sounds/entities/bat/idle_02.ogg",
+    "sounds/entities/bat/idle_03.ogg",
+    "sounds/entities/bat/hurt_01.ogg",
+    "sounds/entities/bat/hurt_02.ogg",
+    "sounds/entities/bat/hurt_03.ogg",
+    "sounds/entities/bat/death_01.ogg",
+    "sounds/entities/bat/death_02.ogg",
+    // camel
+    "sounds/entities/camel/idle_01.ogg",
+    "sounds/entities/camel/idle_02.ogg",
+    "sounds/entities/camel/idle_03.ogg",
+    "sounds/entities/camel/hurt_01.ogg",
+    "sounds/entities/camel/hurt_02.ogg",
+    "sounds/entities/camel/hurt_03.ogg",
+    "sounds/entities/camel/death_01.ogg",
+    "sounds/entities/camel/death_02.ogg",
+    // horse
+    "sounds/entities/horse/idle_01.ogg",
+    "sounds/entities/horse/idle_02.ogg",
+    "sounds/entities/horse/idle_03.ogg",
+    "sounds/entities/horse/hurt_01.ogg",
+    "sounds/entities/horse/hurt_02.ogg",
+    "sounds/entities/horse/hurt_03.ogg",
+    "sounds/entities/horse/death_01.ogg",
+    "sounds/entities/horse/death_02.ogg",
+    // spider
+    "sounds/entities/spider/idle_01.ogg",
+    "sounds/entities/spider/idle_02.ogg",
+    "sounds/entities/spider/idle_03.ogg",
+    "sounds/entities/spider/hurt_01.ogg",
+    "sounds/entities/spider/hurt_02.ogg",
+    "sounds/entities/spider/hurt_03.ogg",
+    "sounds/entities/spider/death_01.ogg",
+    "sounds/entities/spider/death_02.ogg",
+    "sounds/entities/spider/death_03.ogg",
+    "sounds/entities/spider/attack_01.ogg",
+    "sounds/entities/spider/attack_02.ogg",
+    // orc
+    "sounds/entities/orc/idle_01.ogg",
+    "sounds/entities/orc/idle_02.ogg",
+    "sounds/entities/orc/idle_03.ogg",
+    "sounds/entities/orc/hurt_01.ogg",
+    "sounds/entities/orc/hurt_02.ogg",
+    "sounds/entities/orc/hurt_03.ogg",
+    "sounds/entities/orc/death_01.ogg",
+    "sounds/entities/orc/death_02.ogg",
+    "sounds/entities/orc/death_03.ogg",
+    "sounds/entities/orc/attack_01.ogg",
+    "sounds/entities/orc/attack_02.ogg",
+    "sounds/entities/orc/attack_03.ogg",
+    // goblin
+    "sounds/entities/goblin/idle_01.ogg",
+    "sounds/entities/goblin/idle_02.ogg",
+    "sounds/entities/goblin/idle_03.ogg",
+    "sounds/entities/goblin/hurt_01.ogg",
+    "sounds/entities/goblin/hurt_02.ogg",
+    "sounds/entities/goblin/hurt_03.ogg",
+    "sounds/entities/goblin/death_01.ogg",
+    "sounds/entities/goblin/death_02.ogg",
+    "sounds/entities/goblin/death_03.ogg",
+    "sounds/entities/goblin/attack_01.ogg",
+    "sounds/entities/goblin/attack_02.ogg",
+    "sounds/entities/goblin/attack_03.ogg",
+    // troll
+    "sounds/entities/troll/idle_01.ogg",
+    "sounds/entities/troll/idle_02.ogg",
+    "sounds/entities/troll/idle_03.ogg",
+    "sounds/entities/troll/hurt_01.ogg",
+    "sounds/entities/troll/hurt_02.ogg",
+    "sounds/entities/troll/hurt_03.ogg",
+    "sounds/entities/troll/death_01.ogg",
+    "sounds/entities/troll/death_02.ogg",
+    "sounds/entities/troll/death_03.ogg",
+    "sounds/entities/troll/attack_01.ogg",
+    "sounds/entities/troll/attack_02.ogg",
+    "sounds/entities/troll/attack_03.ogg",
+    // panda
+    "sounds/entities/panda/idle_01.ogg",
+    "sounds/entities/panda/idle_02.ogg",
+    "sounds/entities/panda/idle_03.ogg",
+    "sounds/entities/panda/hurt_01.ogg",
+    "sounds/entities/panda/hurt_02.ogg",
+    "sounds/entities/panda/hurt_03.ogg",
+    "sounds/entities/panda/death_01.ogg",
+    "sounds/entities/panda/death_02.ogg",
+    "sounds/entities/panda/attack_01.ogg",
+    "sounds/entities/panda/attack_02.ogg",
+    // polar_bear
+    "sounds/entities/polar_bear/idle_01.ogg",
+    "sounds/entities/polar_bear/idle_02.ogg",
+    "sounds/entities/polar_bear/idle_03.ogg",
+    "sounds/entities/polar_bear/hurt_01.ogg",
+    "sounds/entities/polar_bear/hurt_02.ogg",
+    "sounds/entities/polar_bear/hurt_03.ogg",
+    "sounds/entities/polar_bear/death_01.ogg",
+    "sounds/entities/polar_bear/death_02.ogg",
+    "sounds/entities/polar_bear/attack_01.ogg",
+    "sounds/entities/polar_bear/attack_02.ogg",
+    // dolphin
+    "sounds/entities/dolphin/idle_01.ogg",
+    "sounds/entities/dolphin/idle_02.ogg",
+    "sounds/entities/dolphin/idle_03.ogg",
+    "sounds/entities/dolphin/hurt_01.ogg",
+    "sounds/entities/dolphin/hurt_02.ogg",
+    "sounds/entities/dolphin/hurt_03.ogg",
+    "sounds/entities/dolphin/death_01.ogg",
+    "sounds/entities/dolphin/death_02.ogg",
+    "sounds/entities/dolphin/attack_01.ogg",
+    "sounds/entities/dolphin/attack_02.ogg",
+    // squid
+    "sounds/entities/squid/idle_01.ogg",
+    "sounds/entities/squid/idle_02.ogg",
+    "sounds/entities/squid/idle_03.ogg",
+    "sounds/entities/squid/hurt_01.ogg",
+    "sounds/entities/squid/hurt_02.ogg",
+    "sounds/entities/squid/hurt_03.ogg",
+    "sounds/entities/squid/death_01.ogg",
+    "sounds/entities/squid/death_02.ogg",
+    // bee hurt/death
+    "sounds/entities/bee/hurt_01.ogg",
+    "sounds/entities/bee/hurt_02.ogg",
+    "sounds/entities/bee/death_01.ogg",
+    "sounds/entities/bee/death_02.ogg",
 ];
 
 #[derive(Event, Debug, Clone, Copy)]
@@ -320,6 +523,10 @@ pub enum EntityAudioEvent {
     AnimalHurt { kind: AnimalKind, position: Vec3 },
     AnimalDeath { kind: AnimalKind, position: Vec3 },
     AnimalAttack { kind: AnimalKind, position: Vec3 },
+    EnemyIdle { family: EnemyFamily, position: Vec3 },
+    EnemyHurt { family: EnemyFamily, position: Vec3 },
+    EnemyDeath { family: EnemyFamily, position: Vec3 },
+    EnemyAttack { family: EnemyFamily, position: Vec3 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -523,6 +730,263 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
             "sounds/entities/owl/death_01.ogg",
             "sounds/entities/owl/death_02.ogg",
         ],
+        (Duck, Idle) => &[
+            "sounds/entities/duck/idle_01.ogg",
+            "sounds/entities/duck/idle_02.ogg",
+            "sounds/entities/duck/idle_03.ogg",
+        ],
+        (Duck, Hurt) => &[
+            "sounds/entities/duck/hurt_01.ogg",
+            "sounds/entities/duck/hurt_02.ogg",
+            "sounds/entities/duck/hurt_03.ogg",
+        ],
+        (Duck, Death) => &[
+            "sounds/entities/duck/death_01.ogg",
+            "sounds/entities/duck/death_02.ogg",
+        ],
+        (Gorilla, Idle) => &[
+            "sounds/entities/gorilla/idle_01.ogg",
+            "sounds/entities/gorilla/idle_02.ogg",
+            "sounds/entities/gorilla/idle_03.ogg",
+        ],
+        (Gorilla, Hurt) => &[
+            "sounds/entities/gorilla/hurt_01.ogg",
+            "sounds/entities/gorilla/hurt_02.ogg",
+            "sounds/entities/gorilla/hurt_03.ogg",
+        ],
+        (Gorilla, Death) => &[
+            "sounds/entities/gorilla/death_01.ogg",
+            "sounds/entities/gorilla/death_02.ogg",
+            "sounds/entities/gorilla/death_03.ogg",
+        ],
+        (Gorilla, Attack) => &[
+            "sounds/entities/gorilla/attack_01.ogg",
+            "sounds/entities/gorilla/attack_02.ogg",
+            "sounds/entities/gorilla/attack_03.ogg",
+        ],
+        (Lion, Idle) => &[
+            "sounds/entities/lion/idle_01.ogg",
+            "sounds/entities/lion/idle_02.ogg",
+            "sounds/entities/lion/idle_03.ogg",
+        ],
+        (Lion, Hurt) => &[
+            "sounds/entities/lion/hurt_01.ogg",
+            "sounds/entities/lion/hurt_02.ogg",
+            "sounds/entities/lion/hurt_03.ogg",
+        ],
+        (Lion, Death) => &[
+            "sounds/entities/lion/death_01.ogg",
+            "sounds/entities/lion/death_02.ogg",
+            "sounds/entities/lion/death_03.ogg",
+        ],
+        (Lion, Attack) => &[
+            "sounds/entities/lion/attack_01.ogg",
+            "sounds/entities/lion/attack_02.ogg",
+            "sounds/entities/lion/attack_03.ogg",
+        ],
+        (Scorpion, Idle) => &[
+            "sounds/entities/scorpion/idle_01.ogg",
+            "sounds/entities/scorpion/idle_02.ogg",
+            "sounds/entities/scorpion/idle_03.ogg",
+        ],
+        (Scorpion, Hurt) => &[
+            "sounds/entities/scorpion/hurt_01.ogg",
+            "sounds/entities/scorpion/hurt_02.ogg",
+            "sounds/entities/scorpion/hurt_03.ogg",
+        ],
+        (Scorpion, Death) => &[
+            "sounds/entities/scorpion/death_01.ogg",
+            "sounds/entities/scorpion/death_02.ogg",
+            "sounds/entities/scorpion/death_03.ogg",
+        ],
+        (Scorpion, Attack) => &[
+            "sounds/entities/scorpion/attack_01.ogg",
+            "sounds/entities/scorpion/attack_02.ogg",
+            "sounds/entities/scorpion/attack_03.ogg",
+        ],
+        (Tortoise, Idle) => &[
+            "sounds/entities/tortoise/idle_01.ogg",
+            "sounds/entities/tortoise/idle_02.ogg",
+            "sounds/entities/tortoise/idle_03.ogg",
+        ],
+        (Tortoise, Hurt) => &[
+            "sounds/entities/tortoise/hurt_01.ogg",
+            "sounds/entities/tortoise/hurt_02.ogg",
+            "sounds/entities/tortoise/hurt_03.ogg",
+        ],
+        (Tortoise, Death) => &[
+            "sounds/entities/tortoise/death_01.ogg",
+            "sounds/entities/tortoise/death_02.ogg",
+        ],
+        (Frog, Idle) => &[
+            "sounds/entities/frog/idle_01.ogg",
+            "sounds/entities/frog/idle_02.ogg",
+            "sounds/entities/frog/idle_03.ogg",
+        ],
+        (Frog, Hurt) => &[
+            "sounds/entities/frog/hurt_01.ogg",
+            "sounds/entities/frog/hurt_02.ogg",
+        ],
+        (Frog, Death) => &[
+            "sounds/entities/frog/death_01.ogg",
+            "sounds/entities/frog/death_02.ogg",
+        ],
+        (Crab, Idle) => &[
+            "sounds/entities/crab/idle_01.ogg",
+            "sounds/entities/crab/idle_02.ogg",
+            "sounds/entities/crab/idle_03.ogg",
+        ],
+        (Crab, Hurt) => &[
+            "sounds/entities/crab/hurt_01.ogg",
+            "sounds/entities/crab/hurt_02.ogg",
+            "sounds/entities/crab/hurt_03.ogg",
+        ],
+        (Crab, Death) => &[
+            "sounds/entities/crab/death_01.ogg",
+            "sounds/entities/crab/death_02.ogg",
+        ],
+        (Bee, Idle) => &[
+            "sounds/entities/bee/idle_01.ogg",
+            "sounds/entities/bee/idle_02.ogg",
+            "sounds/entities/bee/idle_03.ogg",
+        ],
+        (Bat, Idle) => &[
+            "sounds/entities/bat/idle_01.ogg",
+            "sounds/entities/bat/idle_02.ogg",
+            "sounds/entities/bat/idle_03.ogg",
+        ],
+        (Bat, Hurt) => &[
+            "sounds/entities/bat/hurt_01.ogg",
+            "sounds/entities/bat/hurt_02.ogg",
+            "sounds/entities/bat/hurt_03.ogg",
+        ],
+        (Bat, Death) => &[
+            "sounds/entities/bat/death_01.ogg",
+            "sounds/entities/bat/death_02.ogg",
+        ],
+        (Bee, Hurt) => &[
+            "sounds/entities/bee/hurt_01.ogg",
+            "sounds/entities/bee/hurt_02.ogg",
+        ],
+        (Bee, Death) => &[
+            "sounds/entities/bee/death_01.ogg",
+            "sounds/entities/bee/death_02.ogg",
+        ],
+        (Spider | GiantSpider, Idle) => &[
+            "sounds/entities/spider/idle_01.ogg",
+            "sounds/entities/spider/idle_02.ogg",
+            "sounds/entities/spider/idle_03.ogg",
+        ],
+        (Spider | GiantSpider, Hurt) => &[
+            "sounds/entities/spider/hurt_01.ogg",
+            "sounds/entities/spider/hurt_02.ogg",
+            "sounds/entities/spider/hurt_03.ogg",
+        ],
+        (Spider | GiantSpider, Death) => &[
+            "sounds/entities/spider/death_01.ogg",
+            "sounds/entities/spider/death_02.ogg",
+            "sounds/entities/spider/death_03.ogg",
+        ],
+        (Spider | GiantSpider, Attack) => &[
+            "sounds/entities/spider/attack_01.ogg",
+            "sounds/entities/spider/attack_02.ogg",
+        ],
+        (Horse, Idle) => &[
+            "sounds/entities/horse/idle_01.ogg",
+            "sounds/entities/horse/idle_02.ogg",
+            "sounds/entities/horse/idle_03.ogg",
+        ],
+        (Horse, Hurt) => &[
+            "sounds/entities/horse/hurt_01.ogg",
+            "sounds/entities/horse/hurt_02.ogg",
+            "sounds/entities/horse/hurt_03.ogg",
+        ],
+        (Horse, Death) => &[
+            "sounds/entities/horse/death_01.ogg",
+            "sounds/entities/horse/death_02.ogg",
+        ],
+        (Camel, Idle) => &[
+            "sounds/entities/camel/idle_01.ogg",
+            "sounds/entities/camel/idle_02.ogg",
+            "sounds/entities/camel/idle_03.ogg",
+        ],
+        (Camel, Hurt) => &[
+            "sounds/entities/camel/hurt_01.ogg",
+            "sounds/entities/camel/hurt_02.ogg",
+            "sounds/entities/camel/hurt_03.ogg",
+        ],
+        (Camel, Death) => &[
+            "sounds/entities/camel/death_01.ogg",
+            "sounds/entities/camel/death_02.ogg",
+        ],
+        (Panda, Idle) => &[
+            "sounds/entities/panda/idle_01.ogg",
+            "sounds/entities/panda/idle_02.ogg",
+            "sounds/entities/panda/idle_03.ogg",
+        ],
+        (Panda, Hurt) => &[
+            "sounds/entities/panda/hurt_01.ogg",
+            "sounds/entities/panda/hurt_02.ogg",
+            "sounds/entities/panda/hurt_03.ogg",
+        ],
+        (Panda, Death) => &[
+            "sounds/entities/panda/death_01.ogg",
+            "sounds/entities/panda/death_02.ogg",
+        ],
+        (Panda, Attack) => &[
+            "sounds/entities/panda/attack_01.ogg",
+            "sounds/entities/panda/attack_02.ogg",
+        ],
+        (PolarBear, Idle) => &[
+            "sounds/entities/polar_bear/idle_01.ogg",
+            "sounds/entities/polar_bear/idle_02.ogg",
+            "sounds/entities/polar_bear/idle_03.ogg",
+        ],
+        (PolarBear, Hurt) => &[
+            "sounds/entities/polar_bear/hurt_01.ogg",
+            "sounds/entities/polar_bear/hurt_02.ogg",
+            "sounds/entities/polar_bear/hurt_03.ogg",
+        ],
+        (PolarBear, Death) => &[
+            "sounds/entities/polar_bear/death_01.ogg",
+            "sounds/entities/polar_bear/death_02.ogg",
+        ],
+        (PolarBear, Attack) => &[
+            "sounds/entities/polar_bear/attack_01.ogg",
+            "sounds/entities/polar_bear/attack_02.ogg",
+        ],
+        (Dolphin, Idle) => &[
+            "sounds/entities/dolphin/idle_01.ogg",
+            "sounds/entities/dolphin/idle_02.ogg",
+            "sounds/entities/dolphin/idle_03.ogg",
+        ],
+        (Dolphin, Hurt) => &[
+            "sounds/entities/dolphin/hurt_01.ogg",
+            "sounds/entities/dolphin/hurt_02.ogg",
+            "sounds/entities/dolphin/hurt_03.ogg",
+        ],
+        (Dolphin, Death) => &[
+            "sounds/entities/dolphin/death_01.ogg",
+            "sounds/entities/dolphin/death_02.ogg",
+        ],
+        (Dolphin, Attack) => &[
+            "sounds/entities/dolphin/attack_01.ogg",
+            "sounds/entities/dolphin/attack_02.ogg",
+        ],
+        (Squid, Idle) => &[
+            "sounds/entities/squid/idle_01.ogg",
+            "sounds/entities/squid/idle_02.ogg",
+            "sounds/entities/squid/idle_03.ogg",
+        ],
+        (Squid, Hurt) => &[
+            "sounds/entities/squid/hurt_01.ogg",
+            "sounds/entities/squid/hurt_02.ogg",
+            "sounds/entities/squid/hurt_03.ogg",
+        ],
+        (Squid, Death) => &[
+            "sounds/entities/squid/death_01.ogg",
+            "sounds/entities/squid/death_02.ogg",
+        ],
         (Crocodile, Idle) => &[
             "sounds/entities/crocodile/idle_01.ogg",
             "sounds/entities/crocodile/idle_02.ogg",
@@ -542,12 +1006,12 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
             "sounds/entities/crocodile/attack_02.ogg",
             "sounds/entities/crocodile/attack_03.ogg",
         ],
-        (GiantSquid | Squid, Hurt) => &[
+        (GiantSquid, Hurt) => &[
             "sounds/entities/giant_squid/hurt_01.ogg",
             "sounds/entities/giant_squid/hurt_02.ogg",
             "sounds/entities/giant_squid/hurt_03.ogg",
         ],
-        (GiantSquid | Squid, Death) => &[
+        (GiantSquid, Death) => &[
             "sounds/entities/giant_squid/death_01.ogg",
             "sounds/entities/giant_squid/death_02.ogg",
             "sounds/entities/giant_squid/death_03.ogg",
@@ -800,7 +1264,7 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
             "sounds/entities/catfish/death_03.ogg",
         ],
         (
-            Cod | Salmon | Pufferfish | Anglerfish | Bass | Carp | Cavefish | Koi | Dolphin,
+            Cod | Salmon | Pufferfish | Anglerfish | Bass | Carp | Cavefish | Koi,
             Hurt | Death,
         ) => &[
             "sounds/entities/fish/flop_01.ogg",
@@ -811,12 +1275,95 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
     }
 }
 
+fn enemy_paths(family: EnemyFamily, sound: AnimalSoundKind) -> &'static [&'static str] {
+    use AnimalSoundKind::*;
+    use EnemyFamily::*;
+    match (family, sound) {
+        (Orc, Idle) => &[
+            "sounds/entities/orc/idle_01.ogg",
+            "sounds/entities/orc/idle_02.ogg",
+            "sounds/entities/orc/idle_03.ogg",
+        ],
+        (Orc, Hurt) => &[
+            "sounds/entities/orc/hurt_01.ogg",
+            "sounds/entities/orc/hurt_02.ogg",
+            "sounds/entities/orc/hurt_03.ogg",
+        ],
+        (Orc, Death) => &[
+            "sounds/entities/orc/death_01.ogg",
+            "sounds/entities/orc/death_02.ogg",
+            "sounds/entities/orc/death_03.ogg",
+        ],
+        (Orc, Attack) => &[
+            "sounds/entities/orc/attack_01.ogg",
+            "sounds/entities/orc/attack_02.ogg",
+            "sounds/entities/orc/attack_03.ogg",
+        ],
+        (Goblin, Idle) => &[
+            "sounds/entities/goblin/idle_01.ogg",
+            "sounds/entities/goblin/idle_02.ogg",
+            "sounds/entities/goblin/idle_03.ogg",
+        ],
+        (Goblin, Hurt) => &[
+            "sounds/entities/goblin/hurt_01.ogg",
+            "sounds/entities/goblin/hurt_02.ogg",
+            "sounds/entities/goblin/hurt_03.ogg",
+        ],
+        (Goblin, Death) => &[
+            "sounds/entities/goblin/death_01.ogg",
+            "sounds/entities/goblin/death_02.ogg",
+            "sounds/entities/goblin/death_03.ogg",
+        ],
+        (Goblin, Attack) => &[
+            "sounds/entities/goblin/attack_01.ogg",
+            "sounds/entities/goblin/attack_02.ogg",
+            "sounds/entities/goblin/attack_03.ogg",
+        ],
+        (Troll, Idle) => &[
+            "sounds/entities/troll/idle_01.ogg",
+            "sounds/entities/troll/idle_02.ogg",
+            "sounds/entities/troll/idle_03.ogg",
+        ],
+        (Troll, Hurt) => &[
+            "sounds/entities/troll/hurt_01.ogg",
+            "sounds/entities/troll/hurt_02.ogg",
+            "sounds/entities/troll/hurt_03.ogg",
+        ],
+        (Troll, Death) => &[
+            "sounds/entities/troll/death_01.ogg",
+            "sounds/entities/troll/death_02.ogg",
+            "sounds/entities/troll/death_03.ogg",
+        ],
+        (Troll, Attack) => &[
+            "sounds/entities/troll/attack_01.ogg",
+            "sounds/entities/troll/attack_02.ogg",
+            "sounds/entities/troll/attack_03.ogg",
+        ],
+    }
+}
+
+fn enemy_pitch(family: EnemyFamily) -> f32 {
+    match family {
+        EnemyFamily::Orc => 0.76,
+        EnemyFamily::Goblin => 1.04,
+        EnemyFamily::Troll => 0.66,
+    }
+}
+
 fn species_pitch(kind: AnimalKind, sound: AnimalSoundKind) -> f32 {
     match (kind, sound) {
         (AnimalKind::Wolf, _) => 0.82,
         (AnimalKind::Goat, _) => 0.82,
         (AnimalKind::Fox, _) => 0.92,
         (AnimalKind::Pig, AnimalSoundKind::Hurt) => 1.12,
+        (AnimalKind::Bat, _) => 1.0,
+        (AnimalKind::Bee, _) => 1.0,
+        (AnimalKind::Spider, _) => 1.15,
+        (AnimalKind::GiantSpider, _) => 0.78,
+        (AnimalKind::PolarBear, _) => 1.0,
+        (AnimalKind::Panda, _) => 1.0,
+        (AnimalKind::Horse, _) => 1.0,
+        (AnimalKind::Camel, _) => 1.0,
         _ => 1.0,
     }
 }
@@ -824,6 +1371,7 @@ fn species_pitch(kind: AnimalKind, sound: AnimalSoundKind) -> f32 {
 #[derive(Resource)]
 struct EntityAudioCache {
     handles: HashMap<(AnimalKind, AnimalSoundKind), Vec<Handle<AudioSource>>>,
+    enemy_handles: HashMap<(EnemyFamily, AnimalSoundKind), Vec<Handle<AudioSource>>>,
     rng_state: u64,
 }
 
@@ -831,6 +1379,7 @@ impl Default for EntityAudioCache {
     fn default() -> Self {
         Self {
             handles: HashMap::default(),
+            enemy_handles: HashMap::default(),
             rng_state: 0xD1B5_4A32_D192_ED03,
         }
     }
@@ -862,6 +1411,28 @@ impl EntityAudioCache {
             % list.len();
         Some(list[idx].clone())
     }
+
+    fn get_or_load_enemy(
+        &mut self,
+        family: EnemyFamily,
+        sound: AnimalSoundKind,
+        asset_server: &AssetServer,
+    ) -> Option<Handle<AudioSource>> {
+        self.enemy_handles.entry((family, sound)).or_insert_with(|| {
+            enemy_paths(family, sound)
+                .iter()
+                .map(|p| asset_server.load(*p))
+                .collect()
+        });
+        let list = self.enemy_handles.get(&(family, sound))?;
+        if list.is_empty() {
+            return None;
+        }
+        let idx = (crate::core::FastRng::step_f32(&mut self.rng_state) * list.len() as f32)
+            as usize
+            % list.len();
+        Some(list[idx].clone())
+    }
 }
 
 pub struct EntityAudioPlugin;
@@ -880,25 +1451,69 @@ fn handle_entity_audio(
     mut cache: ResMut<EntityAudioCache>,
     mut commands: Commands,
 ) {
-    let (kind, sound, position, volume, max_dist) = match *trigger.event() {
-        EntityAudioEvent::AnimalIdle { kind, position } => {
-            (kind, AnimalSoundKind::Idle, position, 0.55, 24.0)
-        }
-        EntityAudioEvent::AnimalHurt { kind, position } => {
-            (kind, AnimalSoundKind::Hurt, position, 0.85, 28.0)
-        }
-        EntityAudioEvent::AnimalDeath { kind, position } => {
-            (kind, AnimalSoundKind::Death, position, 0.90, 30.0)
-        }
-        EntityAudioEvent::AnimalAttack { kind, position } => {
-            (kind, AnimalSoundKind::Attack, position, 0.85, 26.0)
-        }
+    let (handle, base_pitch, position, volume, max_dist) = match *trigger.event() {
+        EntityAudioEvent::AnimalIdle { kind, position } => (
+            cache.get_or_load(kind, AnimalSoundKind::Idle, &asset_server),
+            species_pitch(kind, AnimalSoundKind::Idle),
+            position,
+            0.55,
+            24.0,
+        ),
+        EntityAudioEvent::AnimalHurt { kind, position } => (
+            cache.get_or_load(kind, AnimalSoundKind::Hurt, &asset_server),
+            species_pitch(kind, AnimalSoundKind::Hurt),
+            position,
+            0.85,
+            28.0,
+        ),
+        EntityAudioEvent::AnimalDeath { kind, position } => (
+            cache.get_or_load(kind, AnimalSoundKind::Death, &asset_server),
+            species_pitch(kind, AnimalSoundKind::Death),
+            position,
+            0.90,
+            30.0,
+        ),
+        EntityAudioEvent::AnimalAttack { kind, position } => (
+            cache.get_or_load(kind, AnimalSoundKind::Attack, &asset_server),
+            species_pitch(kind, AnimalSoundKind::Attack),
+            position,
+            0.85,
+            26.0,
+        ),
+        EntityAudioEvent::EnemyIdle { family, position } => (
+            cache.get_or_load_enemy(family, AnimalSoundKind::Idle, &asset_server),
+            enemy_pitch(family),
+            position,
+            0.58,
+            26.0,
+        ),
+        EntityAudioEvent::EnemyHurt { family, position } => (
+            cache.get_or_load_enemy(family, AnimalSoundKind::Hurt, &asset_server),
+            enemy_pitch(family),
+            position,
+            0.88,
+            30.0,
+        ),
+        EntityAudioEvent::EnemyDeath { family, position } => (
+            cache.get_or_load_enemy(family, AnimalSoundKind::Death, &asset_server),
+            enemy_pitch(family),
+            position,
+            0.94,
+            32.0,
+        ),
+        EntityAudioEvent::EnemyAttack { family, position } => (
+            cache.get_or_load_enemy(family, AnimalSoundKind::Attack, &asset_server),
+            enemy_pitch(family),
+            position,
+            0.88,
+            28.0,
+        ),
     };
 
-    let Some(handle) = cache.get_or_load(kind, sound, &asset_server) else {
+    let Some(handle) = handle else {
         return;
     };
-    let speed = species_pitch(kind, sound) * (0.93 + cache.next_f32() * 0.14);
+    let speed = base_pitch * (0.93 + cache.next_f32() * 0.14);
     commands
         .trigger(PlaySpatialSfxEvent::new(handle, position, volume, max_dist).with_speed(speed));
 }
@@ -914,6 +1529,7 @@ fn is_silent_fish(kind: AnimalKind) -> bool {
                 | AnimalKind::Turtle
                 | AnimalKind::Jelly
                 | AnimalKind::GiantSquid
+                | AnimalKind::Squid
                 | AnimalKind::Octopus
         )
 }
@@ -950,25 +1566,47 @@ fn update_animal_idle_audio(
     let mut emitted_this_frame = false;
 
     for (entity, tf, mob) in &mob_q {
-        let MobKind::Animal(kind) = mob.kind else {
-            continue;
-        };
-        if is_silent_fish(kind) {
-            continue;
-        }
-        let timer = timers
-            .entry(entity)
-            .or_insert_with(|| 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0);
-        *timer -= dt;
-        if *timer <= 0.0 {
-            *timer = 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0;
-            if !emitted_this_frame && tf.translation.distance_squared(player_pos) <= 24.0 * 24.0 {
-                commands.trigger(EntityAudioEvent::AnimalIdle {
-                    kind,
-                    position: tf.translation + Vec3::Y * 0.6,
-                });
-                emitted_this_frame = true;
+        match mob.kind {
+            MobKind::Animal(kind) => {
+                if is_silent_fish(kind) {
+                    continue;
+                }
+                let timer = timers
+                    .entry(entity)
+                    .or_insert_with(|| 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0);
+                *timer -= dt;
+                if *timer <= 0.0 {
+                    *timer = 9.0 + crate::core::FastRng::step_f32(&mut rng_state) * 15.0;
+                    if !emitted_this_frame
+                        && tf.translation.distance_squared(player_pos) <= 24.0 * 24.0
+                    {
+                        commands.trigger(EntityAudioEvent::AnimalIdle {
+                            kind,
+                            position: tf.translation + Vec3::Y * 0.6,
+                        });
+                        emitted_this_frame = true;
+                    }
+                }
             }
+            MobKind::Enemy(subrace) => {
+                let timer = timers
+                    .entry(entity)
+                    .or_insert_with(|| 10.0 + crate::core::FastRng::step_f32(&mut rng_state) * 16.0);
+                *timer -= dt;
+                if *timer <= 0.0 {
+                    *timer = 10.0 + crate::core::FastRng::step_f32(&mut rng_state) * 16.0;
+                    if !emitted_this_frame
+                        && tf.translation.distance_squared(player_pos) <= 26.0 * 26.0
+                    {
+                        commands.trigger(EntityAudioEvent::EnemyIdle {
+                            family: subrace.family(),
+                            position: tf.translation + Vec3::Y * 1.1,
+                        });
+                        emitted_this_frame = true;
+                    }
+                }
+            }
+            MobKind::Npc(_) => {}
         }
     }
 

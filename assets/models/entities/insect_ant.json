@@ -1,7 +1,7 @@
 {
   "tex_width": 64,
   "tex_height": 64,
-  "scale": 1.0,
+  "scale": 0.72,
   "bones": [
     {
       "name": "root",

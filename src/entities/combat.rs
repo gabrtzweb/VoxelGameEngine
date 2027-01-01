@@ -166,7 +166,7 @@ pub fn update_targeted_mob(
 
     let mut best: Option<TargetedMobInfo> = None;
     for (entity, tf, mob, phys) in &mob_q {
-        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.08)
+        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.10)
             && t <= 10.5
             && best.is_none_or(|b| t < b.distance)
             && has_voxel_los(&world, origin, origin + dir * t)
@@ -216,7 +216,7 @@ fn ray_aabb_distance(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
 }
 
 pub fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
-    held.and_then(Voxel::melee_stats).unwrap_or((5.0, 3.1))
+    held.and_then(Voxel::melee_stats).unwrap_or((5.0, 3.6))
 }
 
 /// Handles player melee attacks on mobs, cow milking with empty buckets, loot drops, and Bestiary unlocks.
@@ -306,12 +306,20 @@ pub fn handle_player_mob_interaction(
         } else {
             1.0
         };
-    let max_dist = if attack_pressed { reach } else { 3.5 };
+    let max_dist = if attack_pressed {
+        if *game_mode == GameMode::Creative {
+            reach.max(5.5)
+        } else {
+            reach
+        }
+    } else {
+        3.5
+    };
 
     // Find closest intersected mob using its yaw-rotated OBB hitbox
     let mut best_hit: Option<(Entity, f32)> = None;
     for (entity, tf, _, phys, _) in &mob_q {
-        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.08)
+        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.10)
             && t <= max_dist
             && best_hit.is_none_or(|(_, best_t)| t < best_t)
             && has_voxel_los(&world, origin, origin + dir * t)
@@ -372,7 +380,6 @@ pub fn handle_player_mob_interaction(
         weapon_save_roll = ((ai.next_rand_u32() % 1000) as f32) / 1000.0;
         mob.health -= strike_damage;
         mob.hurt_flash_timer = 0.18;
-        commands.trigger(crate::audio::PlayerVoiceEvent::Attack);
         if let MobKind::Animal(animal) = mob.kind {
             if mob.health <= 0.0 {
                 commands.trigger(crate::audio::EntityAudioEvent::AnimalDeath {
@@ -383,6 +390,19 @@ pub fn handle_player_mob_interaction(
                 commands.trigger(crate::audio::EntityAudioEvent::AnimalHurt {
                     kind: animal,
                     position: tf.translation + Vec3::Y * (phys.height * 0.6),
+                });
+            }
+        } else if let MobKind::Enemy(subrace) = mob.kind {
+            let family = subrace.family();
+            if mob.health <= 0.0 {
+                commands.trigger(crate::audio::EntityAudioEvent::EnemyDeath {
+                    family,
+                    position: tf.translation + Vec3::Y * (phys.height * 0.65),
+                });
+            } else {
+                commands.trigger(crate::audio::EntityAudioEvent::EnemyHurt {
+                    family,
+                    position: tf.translation + Vec3::Y * (phys.height * 0.65),
                 });
             }
         } else if let MobKind::Npc(subrace) = mob.kind {

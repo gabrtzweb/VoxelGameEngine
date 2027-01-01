@@ -91,20 +91,19 @@ pub(super) fn edit_voxels(
     let mob_hit = targeted_mob.as_deref().and_then(|t| t.hit);
     let block_dist = current_target
         .hit
-        .and_then(|t| {
-            camera_query
-                .single()
-                .ok()
-                .map(|c| c.translation.distance(t.hit_voxel.as_vec3() + Vec3::splat(0.5)))
-        })
-        .unwrap_or(f32::INFINITY);
-    let melee_reach = crate::entities::combat::weapon_melee_stats(selected.0)
-        .1
-        .max(3.5);
-    let mob_blocks_break = mob_hit.is_some_and(|m| m.distance <= melee_reach && m.distance <= block_dist + 0.15);
+        .map_or(f32::INFINITY, |t| t.hit_distance);
+    let melee_reach = if *game_mode == GameMode::Creative {
+        5.5
+    } else {
+        crate::entities::combat::weapon_melee_stats(selected.0)
+            .1
+            .max(3.6)
+    };
+    let mob_blocks_break =
+        mob_hit.is_some_and(|m| m.distance <= melee_reach && m.distance <= block_dist + 0.12);
     let mob_blocks_milk = mob_hit.is_some_and(|m| {
         m.distance <= 3.5
-            && m.distance <= block_dist + 0.15
+            && m.distance <= block_dist + 0.12
             && matches!(
                 m.kind,
                 crate::entities::MobKind::Animal(
@@ -526,17 +525,12 @@ pub(super) fn edit_voxels(
         let sneaking = keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
         let is_baby = sneaking
             && matches!(mob_kind, crate::entities::MobKind::Animal(a) if a.has_baby());
-        let variant = if mob_kind == crate::entities::MobKind::Animal(crate::entities::AnimalKind::Jelly) {
-            ((spawn_grid.x.wrapping_mul(31) ^ spawn_grid.z.wrapping_mul(17) ^ spawn_grid.y.wrapping_mul(7)) as u32 % 3) as u8
-        } else {
-            0
-        };
         commands.trigger(crate::entities::SpawnMobItemEvent {
             kind: mob_kind,
             position: spawn_pos,
             yaw,
             is_baby,
-            variant,
+            variant: None,
         });
         if *game_mode == GameMode::Survival {
             if using_offhand {

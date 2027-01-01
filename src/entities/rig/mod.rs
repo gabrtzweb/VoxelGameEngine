@@ -6,7 +6,7 @@ pub use animation::animate_mob_rigs;
 pub use builders::spawn_mob_entity;
 pub use model::{BoneRole, CompiledEntityModel, EntityModelDef};
 
-use bevy::{asset::RenderAssetUsages, prelude::*};
+use bevy::prelude::*;
 
 /// Pixel unit scale (16 pixels = 1.0 meter, matching player character scale).
 pub(super) const PX: f32 = 1.0 / 16.0;
@@ -43,36 +43,4 @@ pub enum LimbRole {
     Tail,
     LeftWing,
     RightWing,
-}
-
-#[derive(Default)]
-pub(super) struct UvBoxBuilder(crate::meshing::UvBoxBuilder);
-
-impl UvBoxBuilder {
-    pub(super) fn add_box(
-        &mut self,
-        size: Vec3,
-        center: Vec3,
-        uv_front: [f32; 4],
-        uv_other: [f32; 4],
-        atlas_size: f32,
-    ) {
-        self.0.add_box(size, center, uv_front, uv_other, atlas_size);
-    }
-
-    pub(super) fn build(self) -> Mesh {
-        self.0.build(RenderAssetUsages::RENDER_WORLD)
-    }
-}
-
-pub(super) fn single_box_mesh(
-    size: Vec3,
-    center: Vec3,
-    uv_front: [f32; 4],
-    uv_other: [f32; 4],
-    atlas: f32,
-) -> Mesh {
-    let mut b = UvBoxBuilder::default();
-    b.add_box(size, center, uv_front, uv_other, atlas);
-    b.build()
 }

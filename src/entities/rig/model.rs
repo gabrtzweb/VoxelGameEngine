@@ -7,7 +7,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::super::species::AnimalKind;
+use super::super::species::{AnimalKind, EnemyFamily};
 use super::PX;
 
 /// High-level anatomical role driving procedural bone animation relative to rest pose.
@@ -25,6 +25,8 @@ pub enum BoneRole {
     RightWing,
     LeftFin,
     RightFin,
+    LeftArm,
+    RightArm,
     LeftLeg,
     RightLeg,
     FrontLeftLeg,
@@ -428,31 +430,37 @@ pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
     )
 }
 
-/// Loads `assets/models/entities/<stem>[_baby].json` from disk (handling size-variant models).
-pub fn load_entity_model_def(
-    kind: AnimalKind,
-    model_variant: u8,
-    is_baby: bool,
-) -> Option<EntityModelDef> {
-    let path = if kind == AnimalKind::Jelly {
-        match model_variant % 3 {
-            0 => "assets/models/entities/aquatic_jelly_small.json".to_string(),
-            1 => "assets/models/entities/aquatic_jelly.json".to_string(),
-            _ => "assets/models/entities/aquatic_jelly_large.json".to_string(),
-        }
+/// Loads `assets/models/entities/<stem>[_baby].json` from disk.
+pub fn load_entity_model_def(kind: AnimalKind, is_baby: bool) -> Option<EntityModelDef> {
+    let stem = kind.asset_stem();
+    let path = if is_baby {
+        format!("assets/models/entities/{stem}_baby.json")
     } else {
-        let stem = kind.asset_stem();
-        if is_baby {
-            format!("assets/models/entities/{stem}_baby.json")
-        } else {
-            format!("assets/models/entities/{stem}.json")
-        }
+        format!("assets/models/entities/{stem}.json")
     };
     let text = std::fs::read_to_string(Path::new(&path)).ok()?;
     match serde_json::from_str::<EntityModelDef>(&text) {
         Ok(def) => Some(def),
         Err(err) => {
             warn!("Failed to parse entity model {path}: {err}");
+            None
+        }
+    }
+}
+
+/// Loads `assets/models/entities/enemy_<family>.json` from disk.
+pub fn load_enemy_model_def(family: EnemyFamily) -> Option<EntityModelDef> {
+    let name = match family {
+        EnemyFamily::Orc => "enemy_orc",
+        EnemyFamily::Goblin => "enemy_goblin",
+        EnemyFamily::Troll => "enemy_troll",
+    };
+    let path = format!("assets/models/entities/{name}.json");
+    let text = std::fs::read_to_string(Path::new(&path)).ok()?;
+    match serde_json::from_str::<EntityModelDef>(&text) {
+        Ok(def) => Some(def),
+        Err(err) => {
+            warn!("Failed to parse enemy model {path}: {err}");
             None
         }
     }

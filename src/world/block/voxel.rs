@@ -1092,6 +1092,21 @@ pub enum Voxel {
     SpawnNpcMountainDwarf = 1070,
     SpawnNpcDeepDwarf = 1071,
     SpawnNpcHillDwarf = 1072,
+    SpawnDuck = 1073,
+    SpawnBat = 1074,
+    SpawnHorse = 1075,
+    SpawnCamel = 1076,
+    SpawnGorilla = 1077,
+    SpawnPanda = 1078,
+    SpawnPolarBear = 1079,
+    SpawnLion = 1080,
+    SpawnBee = 1081,
+    SpawnScorpion = 1082,
+    SpawnSpider = 1083,
+    SpawnGiantSpider = 1084,
+    SpawnTortoise = 1085,
+    SpawnFrog = 1086,
+    SpawnCrab = 1087,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1891,6 +1906,21 @@ const GROUP_MOB_SPAWNERS: &[Voxel] = &[
     Voxel::SpawnNpcMountainDwarf,
     Voxel::SpawnNpcDeepDwarf,
     Voxel::SpawnNpcHillDwarf,
+    Voxel::SpawnDuck,
+    Voxel::SpawnBat,
+    Voxel::SpawnHorse,
+    Voxel::SpawnCamel,
+    Voxel::SpawnGorilla,
+    Voxel::SpawnPanda,
+    Voxel::SpawnPolarBear,
+    Voxel::SpawnLion,
+    Voxel::SpawnBee,
+    Voxel::SpawnScorpion,
+    Voxel::SpawnSpider,
+    Voxel::SpawnGiantSpider,
+    Voxel::SpawnTortoise,
+    Voxel::SpawnFrog,
+    Voxel::SpawnCrab,
 ];
 
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
@@ -1915,8 +1945,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1072).
-    pub const ALL: [Voxel; 1069] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1087).
+    pub const ALL: [Voxel; 1084] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1928,8 +1958,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 1072 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1072.
+        if val <= 1087 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1087.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1941,7 +1971,7 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_mob_spawner(self) -> bool {
         let id = self as u16;
-        id >= Self::SpawnCow as u16 && id <= Self::SpawnNpcHillDwarf as u16
+        id >= Self::SpawnCow as u16 && id <= Self::SpawnCrab as u16
     }
 
     /// Maps a summoning miniature item to its corresponding `MobKind`.
@@ -2015,6 +2045,21 @@ impl Voxel {
             Self::SpawnNpcMountainDwarf => Some(MobKind::Npc(CharacterSubrace::MountainDwarf)),
             Self::SpawnNpcDeepDwarf => Some(MobKind::Npc(CharacterSubrace::DeepDwarf)),
             Self::SpawnNpcHillDwarf => Some(MobKind::Npc(CharacterSubrace::HillDwarf)),
+            Self::SpawnDuck => Some(MobKind::Animal(AnimalKind::Duck)),
+            Self::SpawnBat => Some(MobKind::Animal(AnimalKind::Bat)),
+            Self::SpawnHorse => Some(MobKind::Animal(AnimalKind::Horse)),
+            Self::SpawnCamel => Some(MobKind::Animal(AnimalKind::Camel)),
+            Self::SpawnGorilla => Some(MobKind::Animal(AnimalKind::Gorilla)),
+            Self::SpawnPanda => Some(MobKind::Animal(AnimalKind::Panda)),
+            Self::SpawnPolarBear => Some(MobKind::Animal(AnimalKind::PolarBear)),
+            Self::SpawnLion => Some(MobKind::Animal(AnimalKind::Lion)),
+            Self::SpawnBee => Some(MobKind::Animal(AnimalKind::Bee)),
+            Self::SpawnScorpion => Some(MobKind::Animal(AnimalKind::Scorpion)),
+            Self::SpawnSpider => Some(MobKind::Animal(AnimalKind::Spider)),
+            Self::SpawnGiantSpider => Some(MobKind::Animal(AnimalKind::GiantSpider)),
+            Self::SpawnTortoise => Some(MobKind::Animal(AnimalKind::Tortoise)),
+            Self::SpawnFrog => Some(MobKind::Animal(AnimalKind::Frog)),
+            Self::SpawnCrab => Some(MobKind::Animal(AnimalKind::Crab)),
             _ => None,
         }
     }
@@ -2090,6 +2135,21 @@ impl Voxel {
             MobKind::Npc(CharacterSubrace::MountainDwarf) => Some(Self::SpawnNpcMountainDwarf),
             MobKind::Npc(CharacterSubrace::DeepDwarf) => Some(Self::SpawnNpcDeepDwarf),
             MobKind::Npc(CharacterSubrace::HillDwarf) => Some(Self::SpawnNpcHillDwarf),
+            MobKind::Animal(AnimalKind::Duck) => Some(Self::SpawnDuck),
+            MobKind::Animal(AnimalKind::Bat) => Some(Self::SpawnBat),
+            MobKind::Animal(AnimalKind::Horse) => Some(Self::SpawnHorse),
+            MobKind::Animal(AnimalKind::Camel) => Some(Self::SpawnCamel),
+            MobKind::Animal(AnimalKind::Gorilla) => Some(Self::SpawnGorilla),
+            MobKind::Animal(AnimalKind::Panda) => Some(Self::SpawnPanda),
+            MobKind::Animal(AnimalKind::PolarBear) => Some(Self::SpawnPolarBear),
+            MobKind::Animal(AnimalKind::Lion) => Some(Self::SpawnLion),
+            MobKind::Animal(AnimalKind::Bee) => Some(Self::SpawnBee),
+            MobKind::Animal(AnimalKind::Scorpion) => Some(Self::SpawnScorpion),
+            MobKind::Animal(AnimalKind::Spider) => Some(Self::SpawnSpider),
+            MobKind::Animal(AnimalKind::GiantSpider) => Some(Self::SpawnGiantSpider),
+            MobKind::Animal(AnimalKind::Tortoise) => Some(Self::SpawnTortoise),
+            MobKind::Animal(AnimalKind::Frog) => Some(Self::SpawnFrog),
+            MobKind::Animal(AnimalKind::Crab) => Some(Self::SpawnCrab),
         }
     }
 
@@ -2764,11 +2824,11 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 1069] {
-    let mut arr = [Voxel::Air; 1069];
+const fn generate_all_voxels() -> [Voxel; 1084] {
+    let mut arr = [Voxel::Air; 1084];
     let mut write_idx = 0;
     let mut id = 3u16;
-    while id <= 1072 {
+    while id <= 1087 {
         if id != 674 {
             arr[write_idx] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
             write_idx += 1;
@@ -2779,6 +2839,6 @@ const fn generate_all_voxels() -> [Voxel; 1069] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1072);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1087);
     assert!(Voxel::ALL.len() + 4 == crate::world::block::data::VOXEL_DATA.len());
 };

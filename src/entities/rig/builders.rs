@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use super::super::{
     ai::MobAi,
     physics::{Mob, MobPhysics},
-    skin::{ENEMY_ATLAS_SIZE, MobMaterialCache},
+    skin::MobMaterialCache,
     species::{AnimalKind, EnemyFamily, MobKind},
 };
 
@@ -34,12 +34,29 @@ pub fn spawn_mob_entity(
         asset_server,
     );
 
-    let mut physics = MobPhysics::from_kind(kind, yaw, eff_baby, skin_variant);
-    if let MobKind::Animal(animal) = kind
-        && let Some(compiled) = mat_cache.ensure_animal_model(animal, skin_variant, eff_baby, meshes)
-    {
-        physics.hitbox_min = compiled.bounds_min;
-        physics.hitbox_max = compiled.bounds_max;
+    let mut physics = MobPhysics::from_kind(kind, yaw, eff_baby);
+    match kind {
+        MobKind::Animal(animal) => {
+            if let Some(compiled) = mat_cache.ensure_animal_model(animal, eff_baby, meshes) {
+                physics.hitbox_min = Vec3::new(
+                    compiled.bounds_min.x,
+                    compiled.bounds_min.y.min(0.0),
+                    compiled.bounds_min.z,
+                );
+                physics.hitbox_max = compiled.bounds_max;
+            }
+        }
+        MobKind::Enemy(subrace) => {
+            if let Some(compiled) = mat_cache.ensure_enemy_model(subrace.family(), meshes) {
+                physics.hitbox_min = Vec3::new(
+                    compiled.bounds_min.x,
+                    compiled.bounds_min.y.min(0.0),
+                    compiled.bounds_min.z,
+                );
+                physics.hitbox_max = compiled.bounds_max;
+            }
+        }
+        MobKind::Npc(_) => {}
     }
 
     let root = commands
@@ -57,16 +74,9 @@ pub fn spawn_mob_entity(
         MobKind::Enemy(subrace) => {
             build_enemy_rig(commands, meshes, mat_cache, root, mat, subrace.family())
         }
-        MobKind::Animal(animal) => build_animal_rig(
-            commands,
-            meshes,
-            mat_cache,
-            root,
-            mat,
-            animal,
-            skin_variant,
-            eff_baby,
-        ),
+        MobKind::Animal(animal) => {
+            build_animal_rig(commands, meshes, mat_cache, root, mat, animal, eff_baby)
+        }
         MobKind::Npc(subrace) => build_npc_rig(
             commands,
             meshes,
@@ -80,17 +90,7 @@ pub fn spawn_mob_entity(
 
     // Subtle floating overhead health bar (hidden until damaged)
     let shared = mat_cache.ensure_shared(meshes, materials);
-    let height_s = if kind == MobKind::Animal(AnimalKind::Jelly) {
-        match skin_variant % 3 {
-            0 => 0.55,
-            1 => 1.0,
-            _ => 1.45,
-        }
-    } else if eff_baby {
-        0.55
-    } else {
-        1.0
-    };
+    let height_s = if eff_baby { 0.55 } else { 1.0 };
     let bar_y = kind.spec().height * height_s + 0.28;
     let fill_mat = if kind.is_enemy() {
         shared.hp_enemy_fill_mat.clone()
@@ -131,232 +131,44 @@ pub(super) fn build_enemy_rig(
     mat: Handle<StandardMaterial>,
     family: EnemyFamily,
 ) -> MobRigRefs {
-    let atlas = ENEMY_ATLAS_SIZE as f32;
-    let face_uv = [0.0, 0.0, 16.0, 16.0];
-    let skin_uv = [16.0, 0.0, 16.0, 16.0];
-    let torso_uv = [32.0, 0.0, 32.0, 32.0];
-    let arm_uv = [64.0, 0.0, 32.0, 32.0];
-    let leg_uv = [96.0, 0.0, 32.0, 32.0];
-    let accent_uv = [0.0, 32.0, 32.0, 32.0];
-
-    let (scale, head_size, torso_size, arm_size, leg_size, shoulder_x, hip_x) = match family {
-        EnemyFamily::Orc => (
-            1.06,
-            Vec3::new(8.2, 8.2, 8.2) * PX,
-            Vec3::new(10.0, 12.2, 5.4) * PX,
-            Vec3::new(4.6, 12.0, 4.6) * PX,
-            Vec3::new(4.4, 11.4, 4.4) * PX,
-            7.4 * PX,
-            2.4 * PX,
-        ),
-        EnemyFamily::Goblin => (
-            0.76,
-            Vec3::new(8.6, 7.6, 8.0) * PX,
-            Vec3::new(7.4, 9.6, 4.4) * PX,
-            Vec3::new(3.2, 9.4, 3.2) * PX,
-            Vec3::new(3.4, 8.8, 3.4) * PX,
-            5.4 * PX,
-            2.0 * PX,
-        ),
-        EnemyFamily::Troll => (
-            1.30,
-            Vec3::new(8.6, 8.4, 8.4) * PX,
-            Vec3::new(12.2, 13.6, 6.8) * PX,
-            Vec3::new(5.2, 15.0, 5.2) * PX,
-            Vec3::new(5.2, 11.0, 5.2) * PX,
-            8.8 * PX,
-            3.2 * PX,
-        ),
-    };
-
-    let leg_h = leg_size.y * scale;
-    let torso_h = torso_size.y * scale;
-    let body_y = leg_h + torso_h * 0.5;
-    let head_y = leg_h + torso_h;
-    let shoulder_y = leg_h + torso_h * 0.88;
-
-    let [head_mesh, torso_mesh, arm_mesh, leg_mesh] =
-        if let Some(cached) = mat_cache.enemy_meshes.get(&family).cloned() {
-            cached
-        } else {
-            let mut head_b = UvBoxBuilder::default();
-            head_b.add_box(
-                head_size * scale,
-                Vec3::Y * (head_size.y * 0.5 * scale),
-                face_uv,
-                skin_uv,
-                atlas,
-            );
-            match family {
-                EnemyFamily::Orc => {
-                    // Heavy brow + jutting jaw + ivory tusks
-                    head_b.add_box(
-                        Vec3::new(8.8, 1.6, 1.5) * PX * scale,
-                        Vec3::new(0.0, 6.2, 4.2) * PX * scale,
-                        skin_uv,
-                        skin_uv,
-                        atlas,
-                    );
-                    head_b.add_box(
-                        Vec3::new(8.4, 2.4, 2.0) * PX * scale,
-                        Vec3::new(0.0, 1.3, 4.1) * PX * scale,
-                        skin_uv,
-                        skin_uv,
-                        atlas,
-                    );
-                    for sign in [-1.0, 1.0] {
-                        head_b.add_box(
-                            Vec3::new(1.1, 2.4, 1.1) * PX * scale,
-                            Vec3::new(sign * 2.4, 2.6, 5.0) * PX * scale,
-                            accent_uv,
-                            accent_uv,
-                            atlas,
-                        );
-                    }
-                }
-                EnemyFamily::Goblin => {
-                    // Long pointed ears + sharp goblin nose
-                    head_b.add_box(
-                        Vec3::new(1.8, 1.8, 2.8) * PX * scale,
-                        Vec3::new(0.0, 3.0, 5.0) * PX * scale,
-                        skin_uv,
-                        skin_uv,
-                        atlas,
-                    );
-                    for sign in [-1.0, 1.0] {
-                        head_b.add_box(
-                            Vec3::new(4.4, 1.6, 1.4) * PX * scale,
-                            Vec3::new(sign * 6.2, 4.4, -0.4) * PX * scale,
-                            skin_uv,
-                            skin_uv,
-                            atlas,
-                        );
-                    }
-                }
-                EnemyFamily::Troll => {
-                    // Massive brow, broad nose, curved tusks & shoulder crest
-                    head_b.add_box(
-                        Vec3::new(9.2, 2.0, 1.8) * PX * scale,
-                        Vec3::new(0.0, 6.5, 4.3) * PX * scale,
-                        skin_uv,
-                        skin_uv,
-                        atlas,
-                    );
-                    head_b.add_box(
-                        Vec3::new(2.4, 2.8, 2.2) * PX * scale,
-                        Vec3::new(0.0, 3.6, 4.8) * PX * scale,
-                        skin_uv,
-                        skin_uv,
-                        atlas,
-                    );
-                    for sign in [-1.0, 1.0] {
-                        head_b.add_box(
-                            Vec3::new(1.3, 3.0, 1.3) * PX * scale,
-                            Vec3::new(sign * 2.6, 2.5, 5.1) * PX * scale,
-                            accent_uv,
-                            accent_uv,
-                            atlas,
-                        );
-                    }
-                }
-            }
-
-            let built = [
-                meshes.add(head_b.build()),
-                meshes.add(single_box_mesh(
-                    torso_size * scale,
-                    Vec3::ZERO,
-                    torso_uv,
-                    torso_uv,
-                    atlas,
-                )),
-                meshes.add(single_box_mesh(
-                    arm_size * scale,
-                    Vec3::new(0.0, -arm_size.y * 0.45 * scale, 0.0),
-                    arm_uv,
-                    arm_uv,
-                    atlas,
-                )),
-                meshes.add(single_box_mesh(
-                    leg_size * scale,
-                    Vec3::new(0.0, -leg_size.y * 0.5 * scale, 0.0),
-                    leg_uv,
-                    leg_uv,
-                    atlas,
-                )),
-            ];
-            mat_cache.enemy_meshes.insert(family, built.clone());
-            built
+    if let Some(compiled) = mat_cache.ensure_enemy_model(family, meshes) {
+        let (model_root, mesh_entities, animated_bones) =
+            super::model::spawn_model_rig(commands, root, compiled, mat.clone());
+        return MobRigRefs {
+            head: model_root,
+            body: model_root,
+            limbs: Vec::new(),
+            mesh_entities,
+            animated_bones,
+            uses_model_rig: true,
+            base_head_y: 0.0,
+            base_body_y: 0.0,
+            base_material: mat,
+            hit_material: Handle::default(),
+            was_flashing: false,
+            hp_bar_root: Entity::PLACEHOLDER,
+            hp_bar_fill: Entity::PLACEHOLDER,
         };
+    }
 
+    let cube = meshes.add(Cuboid::new(0.6, 1.8, 0.4));
     let body = commands
         .spawn((
-            Mesh3d(torso_mesh),
+            Mesh3d(cube),
             MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(0.0, body_y, 0.0),
+            Transform::from_xyz(0.0, 0.9, 0.0),
             ChildOf(root),
         ))
         .id();
-
-    let head = commands
-        .spawn((
-            Mesh3d(head_mesh),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(0.0, head_y, 0.0),
-            ChildOf(root),
-        ))
-        .id();
-
-    let left_arm = commands
-        .spawn((
-            Mesh3d(arm_mesh.clone()),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(-shoulder_x * scale, shoulder_y, 0.0),
-            ChildOf(root),
-        ))
-        .id();
-
-    let right_arm = commands
-        .spawn((
-            Mesh3d(arm_mesh),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(shoulder_x * scale, shoulder_y, 0.0),
-            ChildOf(root),
-        ))
-        .id();
-
-    let left_leg = commands
-        .spawn((
-            Mesh3d(leg_mesh.clone()),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(-hip_x * scale, leg_h, 0.0),
-            ChildOf(root),
-        ))
-        .id();
-
-    let right_leg = commands
-        .spawn((
-            Mesh3d(leg_mesh),
-            MeshMaterial3d(mat.clone()),
-            Transform::from_xyz(hip_x * scale, leg_h, 0.0),
-            ChildOf(root),
-        ))
-        .id();
-
     MobRigRefs {
-        head,
+        head: body,
         body,
-        limbs: vec![
-            (left_arm, LimbRole::LeftArm),
-            (right_arm, LimbRole::RightArm),
-            (left_leg, LimbRole::LeftLeg),
-            (right_leg, LimbRole::RightLeg),
-        ],
-        mesh_entities: vec![head, body, left_arm, right_arm, left_leg, right_leg],
+        limbs: Vec::new(),
+        mesh_entities: vec![body],
         animated_bones: Vec::new(),
-        uses_model_rig: false,
-        base_head_y: head_y,
-        base_body_y: body_y,
+        uses_model_rig: true,
+        base_head_y: 0.9,
+        base_body_y: 0.9,
         base_material: mat,
         hit_material: Handle::default(),
         was_flashing: false,
@@ -507,7 +319,6 @@ pub(super) fn build_npc_rig(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build_animal_rig(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -515,10 +326,9 @@ pub(super) fn build_animal_rig(
     root: Entity,
     mat: Handle<StandardMaterial>,
     animal: AnimalKind,
-    skin_variant: u8,
     is_baby: bool,
 ) -> MobRigRefs {
-    if let Some(compiled) = mat_cache.ensure_animal_model(animal, skin_variant, is_baby, meshes) {
+    if let Some(compiled) = mat_cache.ensure_animal_model(animal, is_baby, meshes) {
         let (model_root, mesh_entities, animated_bones) =
             super::model::spawn_model_rig(commands, root, compiled, mat.clone());
         return MobRigRefs {

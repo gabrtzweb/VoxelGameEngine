@@ -18,6 +18,7 @@ pub struct VoxelTarget {
     pub place_voxel: Option<IVec3>,
     pub face_normal: IVec3,
     pub block_origin: IVec3,
+    pub hit_distance: f32,
 }
 
 #[derive(Resource, Default)]
@@ -42,6 +43,7 @@ impl Plugin for TargetingPlugin {
 struct RaycastHit {
     voxel: IVec3,
     face_normal: IVec3,
+    distance: f32,
 }
 
 fn update_current_target(
@@ -128,6 +130,7 @@ fn update_current_target(
                 place_voxel,
                 face_normal: hit.face_normal,
                 block_origin: hit.voxel,
+                hit_distance: hit.distance,
             }
         });
 }
@@ -136,7 +139,7 @@ fn draw_current_target_highlight(
     world: Res<VoxelWorld>,
     current_target: Res<CurrentTarget>,
     targeted_mob: Option<Res<crate::entities::TargetedMob>>,
-    camera_q: Query<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
+    game_mode: Option<Res<crate::player::GameMode>>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut gizmos: Gizmos,
 ) {
@@ -148,19 +151,16 @@ fn draw_current_target_highlight(
         return;
     };
 
+    let suppress_dist = if game_mode.is_some_and(|gm| *gm == crate::player::GameMode::Creative) {
+        5.5
+    } else {
+        4.0
+    };
     if let Some(mob_hit) = targeted_mob.as_deref().and_then(|t| t.hit)
-        && mob_hit.distance <= 4.0
+        && mob_hit.distance <= suppress_dist
+        && mob_hit.distance <= target.hit_distance + 0.12
     {
-        let block_dist = camera_q
-            .single()
-            .map(|c| {
-                c.translation()
-                    .distance(target.hit_voxel.as_vec3() * VOXEL_SIZE + Vec3::splat(VOXEL_SIZE * 0.5))
-            })
-            .unwrap_or(f32::INFINITY);
-        if mob_hit.distance <= block_dist + 0.15 {
-            return;
-        }
+        return;
     }
 
     let Some(voxel) = world.get_voxel(target.hit_voxel) else {
@@ -296,7 +296,11 @@ fn raycast_world(
             }
             ChunkHomogeneity::Solid(solid_mat) => {
                 if !ignore_fluids || !solid_mat.is_fluid() {
-                    return Some(RaycastHit { voxel, face_normal });
+                    return Some(RaycastHit {
+                        voxel,
+                        face_normal,
+                        distance: traveled_distance * VOXEL_SIZE,
+                    });
                 }
             }
             ChunkHomogeneity::Mixed => {
@@ -306,7 +310,11 @@ fn raycast_world(
                 {
                     let (shape, orientation) = world.get_shape(voxel);
                     if shape == BlockShape::Full {
-                        return Some(RaycastHit { voxel, face_normal });
+                        return Some(RaycastHit {
+                            voxel,
+                            face_normal,
+                            distance: traveled_distance * VOXEL_SIZE,
+                        });
                     }
 
                     let (mut box_a, maybe_box_b) = shape.local_boxes(orientation);
@@ -343,10 +351,11 @@ fn raycast_world(
                         }
                     }
 
-                    if let Some((_, hit_normal)) = best {
+                    if let Some((hit_t, hit_normal)) = best {
                         return Some(RaycastHit {
                             voxel,
                             face_normal: hit_normal,
+                            distance: hit_t * VOXEL_SIZE,
                         });
                     }
                 }
