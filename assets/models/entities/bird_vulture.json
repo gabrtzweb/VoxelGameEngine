@@ -1,0 +1,678 @@
+{
+  "tex_width": 128,
+  "tex_height": 64,
+  "scale": 1.0,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0.0,
+        9.5,
+        1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.5,
+            5.0,
+            -5.0
+          ],
+          "size": [
+            9.0,
+            9.0,
+            12.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "ruff",
+      "parent": "body",
+      "role": "None",
+      "pivot": [
+        0.0,
+        12.0,
+        -4.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.0,
+            9.0,
+            -8.5
+          ],
+          "size": [
+            8.0,
+            6.0,
+            6.0
+          ],
+          "uv": {
+            "Box": [
+              28.0,
+              24.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "neck",
+      "parent": "body",
+      "role": "Neck",
+      "pivot": [
+        0.0,
+        7.0,
+        -4.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.5,
+            5.5,
+            -12.0
+          ],
+          "size": [
+            3.0,
+            3.0,
+            8.0
+          ],
+          "uv": {
+            "Box": [
+              42.0,
+              36.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "neck",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        8.0,
+        -11.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.5,
+            5.5,
+            -16.5
+          ],
+          "size": [
+            5.0,
+            5.0,
+            5.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              36.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -1.5,
+            7.0,
+            -20.5
+          ],
+          "size": [
+            3.0,
+            3.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              20.0,
+              36.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -1.5,
+            6.0,
+            -20.5
+          ],
+          "size": [
+            3.0,
+            1.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              34.0,
+              36.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "role": "Tail",
+      "pivot": [
+        0.0,
+        6.5,
+        7.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.5,
+            6.0,
+            7.0
+          ],
+          "size": [
+            7.0,
+            1.0,
+            6.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              24.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -3.5,
+            6.5,
+            13.0
+          ],
+          "size": [
+            7.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              48.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_wing",
+      "parent": "body",
+      "role": "LeftWing",
+      "pivot": [
+        4.5,
+        12.5,
+        -3.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            4.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            8.0,
+            1.0,
+            9.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            4.5,
+            12.0,
+            5.0
+          ],
+          "size": [
+            8.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              24.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_wing_tip",
+      "parent": "left_wing",
+      "role": "LeftWing",
+      "pivot": [
+        12.5,
+        12.5,
+        -3.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            12.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            8.0,
+            1.0,
+            8.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              11.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            12.5,
+            12.0,
+            4.0
+          ],
+          "size": [
+            8.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              28.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            20.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            5.0,
+            0.0,
+            9.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              32.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_wing",
+      "parent": "body",
+      "role": "RightWing",
+      "pivot": [
+        -4.5,
+        12.5,
+        -3.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -12.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            8.0,
+            1.0,
+            9.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -12.5,
+            12.0,
+            5.0
+          ],
+          "size": [
+            8.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              24.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_wing_tip",
+      "parent": "right_wing",
+      "role": "RightWing",
+      "pivot": [
+        -12.5,
+        12.5,
+        -3.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -20.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            8.0,
+            1.0,
+            8.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              11.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -20.5,
+            12.0,
+            4.0
+          ],
+          "size": [
+            8.0,
+            0.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              28.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -25.5,
+            12.0,
+            -4.0
+          ],
+          "size": [
+            5.0,
+            0.0,
+            9.0
+          ],
+          "uv": {
+            "Box": [
+              64.0,
+              32.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_leg",
+      "parent": null,
+      "role": "LeftLeg",
+      "pivot": [
+        2.0,
+        5.0,
+        -1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            0.0,
+            -2.0
+          ],
+          "size": [
+            2.0,
+            5.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              46.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            0.5,
+            0.0,
+            -3.5
+          ],
+          "size": [
+            3.0,
+            1.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              46.0,
+              7.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_leg",
+      "parent": null,
+      "role": "RightLeg",
+      "pivot": [
+        -2.0,
+        5.0,
+        -1.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.0,
+            0.0,
+            -2.0
+          ],
+          "size": [
+            2.0,
+            5.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              46.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -3.5,
+            0.0,
+            -3.5
+          ],
+          "size": [
+            3.0,
+            1.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              46.0,
+              7.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

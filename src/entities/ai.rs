@@ -24,6 +24,8 @@ pub struct MobDebugSettings {
     pub selected_kind_idx: usize,
     /// `None` = random tone `0..3`, `Some(v)` = fixed skin tone `0..=2`.
     pub selected_skin_variant: Option<u8>,
+    /// When true, spawns baby variants for wildlife species that support them.
+    pub spawn_baby: bool,
 }
 
 impl Default for MobDebugSettings {
@@ -32,8 +34,9 @@ impl Default for MobDebugSettings {
             freeze_ai: false,
             peaceful_no_aggro: false,
             natural_spawning_enabled: true,
-            selected_kind_idx: 7, // Plains Orc default in inspector
+            selected_kind_idx: 0,
             selected_skin_variant: None,
+            spawn_baby: false,
         }
     }
 }

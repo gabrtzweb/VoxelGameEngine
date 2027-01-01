@@ -692,7 +692,8 @@ pub enum Voxel {
     FoodSalmonSlice = 671,
     FoodSweetBerries = 672,
     FoodTomato = 673,
-    FoodTropicalFish = 674,
+    #[doc(hidden)]
+    Retired674 = 674,
     FoodVegetableSoup = 675,
     ItemBook = 676,
     ToolBucketCeramicBlood = 677,
@@ -1025,6 +1026,72 @@ pub enum Voxel {
     FlowerForgetMeNot = 1004,
     FlowerWallRose = 1005,
     FlowerWallWisteria = 1006,
+    SpawnCow = 1007,
+    SpawnPig = 1008,
+    SpawnSheep = 1009,
+    SpawnRabbit = 1010,
+    SpawnDeer = 1011,
+    SpawnWolf = 1012,
+    SpawnBear = 1013,
+    SpawnFox = 1014,
+    SpawnBoar = 1015,
+    SpawnGoat = 1016,
+    SpawnChicken = 1017,
+    SpawnOwl = 1018,
+    SpawnEagle = 1019,
+    SpawnGull = 1020,
+    SpawnVulture = 1021,
+    SpawnRaven = 1022,
+    SpawnBlueJay = 1023,
+    SpawnCanary = 1024,
+    SpawnCardinal = 1025,
+    SpawnFinch = 1026,
+    SpawnRobin = 1027,
+    SpawnSparrow = 1028,
+    SpawnCod = 1029,
+    SpawnSalmon = 1030,
+    SpawnPufferfish = 1031,
+    SpawnAnglerfish = 1032,
+    SpawnBass = 1033,
+    SpawnCarp = 1034,
+    SpawnCatfish = 1035,
+    SpawnCavefish = 1036,
+    SpawnKoi = 1037,
+    SpawnPiranha = 1038,
+    SpawnDolphin = 1039,
+    SpawnSquid = 1040,
+    SpawnTurtle = 1041,
+    SpawnOctopus = 1042,
+    SpawnStingray = 1043,
+    SpawnNarwhal = 1044,
+    SpawnReefShark = 1045,
+    SpawnGreatWhiteShark = 1046,
+    SpawnHammerheadShark = 1047,
+    SpawnOrca = 1048,
+    SpawnWhale = 1049,
+    SpawnAnt = 1050,
+    SpawnTermite = 1051,
+    SpawnCrocodile = 1052,
+    SpawnGiantSquid = 1053,
+    SpawnJelly = 1054,
+    SpawnOrcPlains = 1055,
+    SpawnOrcAsh = 1056,
+    SpawnOrcSteppe = 1057,
+    SpawnGoblinForest = 1058,
+    SpawnGoblinCave = 1059,
+    SpawnGoblinSwamp = 1060,
+    SpawnTrollIce = 1061,
+    SpawnTrollRock = 1062,
+    SpawnTrollDeep = 1063,
+    SpawnNpcNordling = 1064,
+    SpawnNpcSunlander = 1065,
+    SpawnNpcCoastalHuman = 1066,
+    SpawnNpcWoodElf = 1067,
+    SpawnNpcDarkElf = 1068,
+    SpawnNpcHighElf = 1069,
+    SpawnNpcMountainDwarf = 1070,
+    SpawnNpcDeepDwarf = 1071,
+    SpawnNpcHillDwarf = 1072,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1757,6 +1824,75 @@ const GROUP_FLOWERS: &[Voxel] = &[
     Voxel::FlowerWallWisteria,
 ];
 
+const GROUP_MOB_SPAWNERS: &[Voxel] = &[
+    Voxel::SpawnCow,
+    Voxel::SpawnPig,
+    Voxel::SpawnSheep,
+    Voxel::SpawnRabbit,
+    Voxel::SpawnDeer,
+    Voxel::SpawnWolf,
+    Voxel::SpawnBear,
+    Voxel::SpawnFox,
+    Voxel::SpawnBoar,
+    Voxel::SpawnGoat,
+    Voxel::SpawnChicken,
+    Voxel::SpawnOwl,
+    Voxel::SpawnEagle,
+    Voxel::SpawnGull,
+    Voxel::SpawnVulture,
+    Voxel::SpawnRaven,
+    Voxel::SpawnBlueJay,
+    Voxel::SpawnCanary,
+    Voxel::SpawnCardinal,
+    Voxel::SpawnFinch,
+    Voxel::SpawnRobin,
+    Voxel::SpawnSparrow,
+    Voxel::SpawnCod,
+    Voxel::SpawnSalmon,
+    Voxel::SpawnPufferfish,
+    Voxel::SpawnAnglerfish,
+    Voxel::SpawnBass,
+    Voxel::SpawnCarp,
+    Voxel::SpawnCatfish,
+    Voxel::SpawnCavefish,
+    Voxel::SpawnKoi,
+    Voxel::SpawnPiranha,
+    Voxel::SpawnDolphin,
+    Voxel::SpawnSquid,
+    Voxel::SpawnTurtle,
+    Voxel::SpawnOctopus,
+    Voxel::SpawnStingray,
+    Voxel::SpawnNarwhal,
+    Voxel::SpawnReefShark,
+    Voxel::SpawnGreatWhiteShark,
+    Voxel::SpawnHammerheadShark,
+    Voxel::SpawnOrca,
+    Voxel::SpawnWhale,
+    Voxel::SpawnAnt,
+    Voxel::SpawnTermite,
+    Voxel::SpawnCrocodile,
+    Voxel::SpawnGiantSquid,
+    Voxel::SpawnJelly,
+    Voxel::SpawnOrcPlains,
+    Voxel::SpawnOrcAsh,
+    Voxel::SpawnOrcSteppe,
+    Voxel::SpawnGoblinForest,
+    Voxel::SpawnGoblinCave,
+    Voxel::SpawnGoblinSwamp,
+    Voxel::SpawnTrollIce,
+    Voxel::SpawnTrollRock,
+    Voxel::SpawnTrollDeep,
+    Voxel::SpawnNpcNordling,
+    Voxel::SpawnNpcSunlander,
+    Voxel::SpawnNpcCoastalHuman,
+    Voxel::SpawnNpcWoodElf,
+    Voxel::SpawnNpcDarkElf,
+    Voxel::SpawnNpcHighElf,
+    Voxel::SpawnNpcMountainDwarf,
+    Voxel::SpawnNpcDeepDwarf,
+    Voxel::SpawnNpcHillDwarf,
+];
+
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Liquids & Frost", GROUP_LIQUIDS_FROST),
     ("Soils & Turfs", GROUP_SOILS_TURFS),
@@ -1775,11 +1911,12 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
     ("Utility & Storage", GROUP_UTILITY_STORAGE),
     ("Elements", GROUP_ELEMENTS),
     ("Prefab Tools", GROUP_PREFAB_TOOLS),
+    ("Mob Miniatures", GROUP_MOB_SPAWNERS),
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1006).
-    pub const ALL: [Voxel; 1004] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1072).
+    pub const ALL: [Voxel; 1069] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1791,11 +1928,168 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 1006 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1006.
+        if val <= 1072 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1072.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
+        }
+    }
+
+
+    /// True for Creative summoning miniature items (`SpawnCow` .. `SpawnNpcHillDwarf`).
+    #[inline(always)]
+    pub const fn is_mob_spawner(self) -> bool {
+        let id = self as u16;
+        id >= Self::SpawnCow as u16 && id <= Self::SpawnNpcHillDwarf as u16
+    }
+
+    /// Maps a summoning miniature item to its corresponding `MobKind`.
+    pub fn mob_spawner_kind(self) -> Option<crate::entities::MobKind> {
+        use crate::entities::{AnimalKind, EnemySubrace, MobKind};
+        use crate::player::CharacterSubrace;
+        match self {
+            Self::SpawnCow => Some(MobKind::Animal(AnimalKind::Cow)),
+            Self::SpawnPig => Some(MobKind::Animal(AnimalKind::Pig)),
+            Self::SpawnSheep => Some(MobKind::Animal(AnimalKind::Sheep)),
+            Self::SpawnRabbit => Some(MobKind::Animal(AnimalKind::Rabbit)),
+            Self::SpawnDeer => Some(MobKind::Animal(AnimalKind::Deer)),
+            Self::SpawnWolf => Some(MobKind::Animal(AnimalKind::Wolf)),
+            Self::SpawnBear => Some(MobKind::Animal(AnimalKind::Bear)),
+            Self::SpawnFox => Some(MobKind::Animal(AnimalKind::Fox)),
+            Self::SpawnBoar => Some(MobKind::Animal(AnimalKind::Boar)),
+            Self::SpawnGoat => Some(MobKind::Animal(AnimalKind::Goat)),
+            Self::SpawnChicken => Some(MobKind::Animal(AnimalKind::Chicken)),
+            Self::SpawnOwl => Some(MobKind::Animal(AnimalKind::Owl)),
+            Self::SpawnEagle => Some(MobKind::Animal(AnimalKind::Eagle)),
+            Self::SpawnGull => Some(MobKind::Animal(AnimalKind::Gull)),
+            Self::SpawnVulture => Some(MobKind::Animal(AnimalKind::Vulture)),
+            Self::SpawnRaven => Some(MobKind::Animal(AnimalKind::Raven)),
+            Self::SpawnBlueJay => Some(MobKind::Animal(AnimalKind::BlueJay)),
+            Self::SpawnCanary => Some(MobKind::Animal(AnimalKind::Canary)),
+            Self::SpawnCardinal => Some(MobKind::Animal(AnimalKind::Cardinal)),
+            Self::SpawnFinch => Some(MobKind::Animal(AnimalKind::Finch)),
+            Self::SpawnRobin => Some(MobKind::Animal(AnimalKind::Robin)),
+            Self::SpawnSparrow => Some(MobKind::Animal(AnimalKind::Sparrow)),
+            Self::SpawnCod => Some(MobKind::Animal(AnimalKind::Cod)),
+            Self::SpawnSalmon => Some(MobKind::Animal(AnimalKind::Salmon)),
+            Self::SpawnPufferfish => Some(MobKind::Animal(AnimalKind::Pufferfish)),
+            Self::SpawnAnglerfish => Some(MobKind::Animal(AnimalKind::Anglerfish)),
+            Self::SpawnBass => Some(MobKind::Animal(AnimalKind::Bass)),
+            Self::SpawnCarp => Some(MobKind::Animal(AnimalKind::Carp)),
+            Self::SpawnCatfish => Some(MobKind::Animal(AnimalKind::Catfish)),
+            Self::SpawnCavefish => Some(MobKind::Animal(AnimalKind::Cavefish)),
+            Self::SpawnKoi => Some(MobKind::Animal(AnimalKind::Koi)),
+            Self::SpawnPiranha => Some(MobKind::Animal(AnimalKind::Piranha)),
+            Self::SpawnDolphin => Some(MobKind::Animal(AnimalKind::Dolphin)),
+            Self::SpawnSquid => Some(MobKind::Animal(AnimalKind::Squid)),
+            Self::SpawnTurtle => Some(MobKind::Animal(AnimalKind::Turtle)),
+            Self::SpawnOctopus => Some(MobKind::Animal(AnimalKind::Octopus)),
+            Self::SpawnStingray => Some(MobKind::Animal(AnimalKind::Stingray)),
+            Self::SpawnNarwhal => Some(MobKind::Animal(AnimalKind::Narwhal)),
+            Self::SpawnReefShark => Some(MobKind::Animal(AnimalKind::ReefShark)),
+            Self::SpawnGreatWhiteShark => Some(MobKind::Animal(AnimalKind::GreatWhiteShark)),
+            Self::SpawnHammerheadShark => Some(MobKind::Animal(AnimalKind::HammerheadShark)),
+            Self::SpawnOrca => Some(MobKind::Animal(AnimalKind::Orca)),
+            Self::SpawnWhale => Some(MobKind::Animal(AnimalKind::Whale)),
+            Self::SpawnAnt => Some(MobKind::Animal(AnimalKind::Ant)),
+            Self::SpawnTermite => Some(MobKind::Animal(AnimalKind::Termite)),
+            Self::SpawnCrocodile => Some(MobKind::Animal(AnimalKind::Crocodile)),
+            Self::SpawnGiantSquid => Some(MobKind::Animal(AnimalKind::GiantSquid)),
+            Self::SpawnJelly => Some(MobKind::Animal(AnimalKind::Jelly)),
+            Self::SpawnOrcPlains => Some(MobKind::Enemy(EnemySubrace::PlainsOrc)),
+            Self::SpawnOrcAsh => Some(MobKind::Enemy(EnemySubrace::AshOrc)),
+            Self::SpawnOrcSteppe => Some(MobKind::Enemy(EnemySubrace::SteppeOrc)),
+            Self::SpawnGoblinForest => Some(MobKind::Enemy(EnemySubrace::ForestGoblin)),
+            Self::SpawnGoblinCave => Some(MobKind::Enemy(EnemySubrace::CaveGoblin)),
+            Self::SpawnGoblinSwamp => Some(MobKind::Enemy(EnemySubrace::SwampGoblin)),
+            Self::SpawnTrollIce => Some(MobKind::Enemy(EnemySubrace::IceTroll)),
+            Self::SpawnTrollRock => Some(MobKind::Enemy(EnemySubrace::RockTroll)),
+            Self::SpawnTrollDeep => Some(MobKind::Enemy(EnemySubrace::DeepTroll)),
+            Self::SpawnNpcNordling => Some(MobKind::Npc(CharacterSubrace::Nordling)),
+            Self::SpawnNpcSunlander => Some(MobKind::Npc(CharacterSubrace::Sunlander)),
+            Self::SpawnNpcCoastalHuman => Some(MobKind::Npc(CharacterSubrace::CoastalHuman)),
+            Self::SpawnNpcWoodElf => Some(MobKind::Npc(CharacterSubrace::WoodElf)),
+            Self::SpawnNpcDarkElf => Some(MobKind::Npc(CharacterSubrace::DarkElf)),
+            Self::SpawnNpcHighElf => Some(MobKind::Npc(CharacterSubrace::HighElf)),
+            Self::SpawnNpcMountainDwarf => Some(MobKind::Npc(CharacterSubrace::MountainDwarf)),
+            Self::SpawnNpcDeepDwarf => Some(MobKind::Npc(CharacterSubrace::DeepDwarf)),
+            Self::SpawnNpcHillDwarf => Some(MobKind::Npc(CharacterSubrace::HillDwarf)),
+            _ => None,
+        }
+    }
+
+    /// Maps a `MobKind` to its summoning miniature item.
+    pub fn from_mob_kind(kind: crate::entities::MobKind) -> Option<Self> {
+        use crate::entities::{AnimalKind, EnemySubrace, MobKind};
+        use crate::player::CharacterSubrace;
+        match kind {
+            MobKind::Animal(AnimalKind::Cow) => Some(Self::SpawnCow),
+            MobKind::Animal(AnimalKind::Pig) => Some(Self::SpawnPig),
+            MobKind::Animal(AnimalKind::Sheep) => Some(Self::SpawnSheep),
+            MobKind::Animal(AnimalKind::Rabbit) => Some(Self::SpawnRabbit),
+            MobKind::Animal(AnimalKind::Deer) => Some(Self::SpawnDeer),
+            MobKind::Animal(AnimalKind::Wolf) => Some(Self::SpawnWolf),
+            MobKind::Animal(AnimalKind::Bear) => Some(Self::SpawnBear),
+            MobKind::Animal(AnimalKind::Fox) => Some(Self::SpawnFox),
+            MobKind::Animal(AnimalKind::Boar) => Some(Self::SpawnBoar),
+            MobKind::Animal(AnimalKind::Goat) => Some(Self::SpawnGoat),
+            MobKind::Animal(AnimalKind::Chicken) => Some(Self::SpawnChicken),
+            MobKind::Animal(AnimalKind::Owl) => Some(Self::SpawnOwl),
+            MobKind::Animal(AnimalKind::Eagle) => Some(Self::SpawnEagle),
+            MobKind::Animal(AnimalKind::Gull) => Some(Self::SpawnGull),
+            MobKind::Animal(AnimalKind::Vulture) => Some(Self::SpawnVulture),
+            MobKind::Animal(AnimalKind::Raven) => Some(Self::SpawnRaven),
+            MobKind::Animal(AnimalKind::BlueJay) => Some(Self::SpawnBlueJay),
+            MobKind::Animal(AnimalKind::Canary) => Some(Self::SpawnCanary),
+            MobKind::Animal(AnimalKind::Cardinal) => Some(Self::SpawnCardinal),
+            MobKind::Animal(AnimalKind::Finch) => Some(Self::SpawnFinch),
+            MobKind::Animal(AnimalKind::Robin) => Some(Self::SpawnRobin),
+            MobKind::Animal(AnimalKind::Sparrow) => Some(Self::SpawnSparrow),
+            MobKind::Animal(AnimalKind::Cod) => Some(Self::SpawnCod),
+            MobKind::Animal(AnimalKind::Salmon) => Some(Self::SpawnSalmon),
+            MobKind::Animal(AnimalKind::Pufferfish) => Some(Self::SpawnPufferfish),
+            MobKind::Animal(AnimalKind::Anglerfish) => Some(Self::SpawnAnglerfish),
+            MobKind::Animal(AnimalKind::Bass) => Some(Self::SpawnBass),
+            MobKind::Animal(AnimalKind::Carp) => Some(Self::SpawnCarp),
+            MobKind::Animal(AnimalKind::Catfish) => Some(Self::SpawnCatfish),
+            MobKind::Animal(AnimalKind::Cavefish) => Some(Self::SpawnCavefish),
+            MobKind::Animal(AnimalKind::Koi) => Some(Self::SpawnKoi),
+            MobKind::Animal(AnimalKind::Piranha) => Some(Self::SpawnPiranha),
+            MobKind::Animal(AnimalKind::Dolphin) => Some(Self::SpawnDolphin),
+            MobKind::Animal(AnimalKind::Squid) => Some(Self::SpawnSquid),
+            MobKind::Animal(AnimalKind::Turtle) => Some(Self::SpawnTurtle),
+            MobKind::Animal(AnimalKind::Octopus) => Some(Self::SpawnOctopus),
+            MobKind::Animal(AnimalKind::Stingray) => Some(Self::SpawnStingray),
+            MobKind::Animal(AnimalKind::Narwhal) => Some(Self::SpawnNarwhal),
+            MobKind::Animal(AnimalKind::ReefShark) => Some(Self::SpawnReefShark),
+            MobKind::Animal(AnimalKind::GreatWhiteShark) => Some(Self::SpawnGreatWhiteShark),
+            MobKind::Animal(AnimalKind::HammerheadShark) => Some(Self::SpawnHammerheadShark),
+            MobKind::Animal(AnimalKind::Orca) => Some(Self::SpawnOrca),
+            MobKind::Animal(AnimalKind::Whale) => Some(Self::SpawnWhale),
+            MobKind::Animal(AnimalKind::Ant) => Some(Self::SpawnAnt),
+            MobKind::Animal(AnimalKind::Termite) => Some(Self::SpawnTermite),
+            MobKind::Animal(AnimalKind::Crocodile) => Some(Self::SpawnCrocodile),
+            MobKind::Animal(AnimalKind::GiantSquid) => Some(Self::SpawnGiantSquid),
+            MobKind::Animal(AnimalKind::Jelly) => Some(Self::SpawnJelly),
+            MobKind::Enemy(EnemySubrace::PlainsOrc) => Some(Self::SpawnOrcPlains),
+            MobKind::Enemy(EnemySubrace::AshOrc) => Some(Self::SpawnOrcAsh),
+            MobKind::Enemy(EnemySubrace::SteppeOrc) => Some(Self::SpawnOrcSteppe),
+            MobKind::Enemy(EnemySubrace::ForestGoblin) => Some(Self::SpawnGoblinForest),
+            MobKind::Enemy(EnemySubrace::CaveGoblin) => Some(Self::SpawnGoblinCave),
+            MobKind::Enemy(EnemySubrace::SwampGoblin) => Some(Self::SpawnGoblinSwamp),
+            MobKind::Enemy(EnemySubrace::IceTroll) => Some(Self::SpawnTrollIce),
+            MobKind::Enemy(EnemySubrace::RockTroll) => Some(Self::SpawnTrollRock),
+            MobKind::Enemy(EnemySubrace::DeepTroll) => Some(Self::SpawnTrollDeep),
+            MobKind::Npc(CharacterSubrace::Nordling) => Some(Self::SpawnNpcNordling),
+            MobKind::Npc(CharacterSubrace::Sunlander) => Some(Self::SpawnNpcSunlander),
+            MobKind::Npc(CharacterSubrace::CoastalHuman) => Some(Self::SpawnNpcCoastalHuman),
+            MobKind::Npc(CharacterSubrace::WoodElf) => Some(Self::SpawnNpcWoodElf),
+            MobKind::Npc(CharacterSubrace::DarkElf) => Some(Self::SpawnNpcDarkElf),
+            MobKind::Npc(CharacterSubrace::HighElf) => Some(Self::SpawnNpcHighElf),
+            MobKind::Npc(CharacterSubrace::MountainDwarf) => Some(Self::SpawnNpcMountainDwarf),
+            MobKind::Npc(CharacterSubrace::DeepDwarf) => Some(Self::SpawnNpcDeepDwarf),
+            MobKind::Npc(CharacterSubrace::HillDwarf) => Some(Self::SpawnNpcHillDwarf),
         }
     }
 
@@ -2470,18 +2764,21 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 1004] {
-    let mut arr = [Voxel::Air; 1004];
-    let mut i = 0;
-    while i < arr.len() {
-        let id = (i + 3) as u16;
-        arr[i] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
-        i += 1;
+const fn generate_all_voxels() -> [Voxel; 1069] {
+    let mut arr = [Voxel::Air; 1069];
+    let mut write_idx = 0;
+    let mut id = 3u16;
+    while id <= 1072 {
+        if id != 674 {
+            arr[write_idx] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
+            write_idx += 1;
+        }
+        id += 1;
     }
     arr
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1006);
-    assert!(Voxel::ALL.len() + 3 == crate::world::block::data::VOXEL_DATA.len());
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1072);
+    assert!(Voxel::ALL.len() + 4 == crate::world::block::data::VOXEL_DATA.len());
 };

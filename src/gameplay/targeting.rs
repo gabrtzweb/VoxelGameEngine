@@ -135,6 +135,8 @@ fn update_current_target(
 fn draw_current_target_highlight(
     world: Res<VoxelWorld>,
     current_target: Res<CurrentTarget>,
+    targeted_mob: Option<Res<crate::entities::TargetedMob>>,
+    camera_q: Query<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut gizmos: Gizmos,
 ) {
@@ -145,6 +147,21 @@ fn draw_current_target_highlight(
     let Some(target) = current_target.hit else {
         return;
     };
+
+    if let Some(mob_hit) = targeted_mob.as_deref().and_then(|t| t.hit)
+        && mob_hit.distance <= 4.0
+    {
+        let block_dist = camera_q
+            .single()
+            .map(|c| {
+                c.translation()
+                    .distance(target.hit_voxel.as_vec3() * VOXEL_SIZE + Vec3::splat(VOXEL_SIZE * 0.5))
+            })
+            .unwrap_or(f32::INFINITY);
+        if mob_hit.distance <= block_dist + 0.15 {
+            return;
+        }
+    }
 
     let Some(voxel) = world.get_voxel(target.hit_voxel) else {
         return;

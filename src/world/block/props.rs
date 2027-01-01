@@ -650,6 +650,7 @@ impl Voxel {
                     | Self::DropSandRedPile
                     | Self::DropSandWhitePile
             )
+            || self.is_mob_spawner()
     }
 
     #[inline(always)]

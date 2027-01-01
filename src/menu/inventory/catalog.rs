@@ -143,6 +143,7 @@ impl CreativeCategory {
                     || id == "drop_fish_bones"
                     || id == "item_poop"
                     || id == "drop_pearl"
+                    || id.starts_with("spawn_")
             }
             Self::Decorations => {
                 id == "item_book"

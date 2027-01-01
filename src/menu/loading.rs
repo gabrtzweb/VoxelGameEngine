@@ -748,6 +748,19 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
         *wind = crate::environment::weather::WindState::default();
     }
     crate::environment::particles::clear_all_particle_pools(w);
+    if let Some(mut spawner) = w.get_resource_mut::<crate::entities::spawner::MobSpawnerState>() {
+        spawner.block_lab_spawned = false;
+        spawner.timer = 1.0;
+    }
+    let mob_entities: Vec<Entity> = w
+        .query_filtered::<Entity, With<crate::entities::Mob>>()
+        .iter(w)
+        .collect();
+    for entity in mob_entities {
+        if let Ok(ec) = w.get_entity_mut(entity) {
+            ec.despawn();
+        }
+    }
     if let Some(mut thunder) =
         w.get_resource_mut::<crate::audio::weather_audio::PendingThunderQueue>()
     {

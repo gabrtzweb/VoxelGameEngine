@@ -1,0 +1,271 @@
+{
+  "tex_width": 128,
+  "tex_height": 128,
+  "scale": 0.47600000000000003,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0.0,
+        8.0,
+        0.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -7.0,
+            1.0,
+            -28.0
+          ],
+          "size": [
+            14.0,
+            14.0,
+            38.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "tusk",
+      "parent": "body",
+      "role": "None",
+      "pivot": [
+        0.0,
+        8.0,
+        0.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            4.0,
+            -44.0
+          ],
+          "size": [
+            2.0,
+            2.0,
+            16.0
+          ],
+          "uv": {
+            "Box": [
+              44.0,
+              62.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        0.42,
+        0.35,
+        0.35
+      ]
+    },
+    {
+      "name": "right_fin",
+      "parent": "body",
+      "role": "RightFin",
+      "pivot": [
+        -7.0,
+        5.0,
+        -16.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        25.21014298575622
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -13.0,
+            4.0,
+            -16.0
+          ],
+          "size": [
+            6.0,
+            1.0,
+            5.0
+          ],
+          "uv": {
+            "Box": [
+              104.0,
+              52.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "left_fin",
+      "parent": "body",
+      "role": "LeftFin",
+      "pivot": [
+        7.0,
+        5.0,
+        -16.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -25.21014298575622
+      ],
+      "cubes": [
+        {
+          "origin": [
+            7.0,
+            4.0,
+            -16.0
+          ],
+          "size": [
+            6.0,
+            1.0,
+            5.0
+          ],
+          "uv": {
+            "Box": [
+              104.0,
+              58.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": "body",
+      "role": "Tail",
+      "pivot": [
+        0.0,
+        8.0,
+        8.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.0,
+            3.0,
+            8.0
+          ],
+          "size": [
+            8.0,
+            10.0,
+            14.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              52.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "flukes",
+      "parent": "tail",
+      "role": "TailFin",
+      "pivot": [
+        0.0,
+        8.0,
+        20.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11.0,
+            7.0,
+            20.0
+          ],
+          "size": [
+            22.0,
+            2.0,
+            8.0
+          ],
+          "uv": {
+            "Box": [
+              44.0,
+              52.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ]
+}

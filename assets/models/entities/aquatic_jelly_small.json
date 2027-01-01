@@ -1,0 +1,502 @@
+{
+  "tex_width": 32,
+  "tex_height": 16,
+  "scale": 0.85,
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "role": "None",
+      "pivot": [
+        0.0,
+        13.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "role": "Body",
+      "pivot": [
+        0.0,
+        12.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "skull",
+      "parent": "body",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        16.75,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.0,
+            7.0,
+            -3.0
+          ],
+          "size": [
+            6.0,
+            3.0,
+            6.0
+          ],
+          "uv": {
+            "Faces": {
+              "north": {
+                "uv": [
+                  10.0,
+                  6.0
+                ],
+                "uv_size": [
+                  6.0,
+                  3.0
+                ]
+              },
+              "south": {
+                "uv": [
+                  10.0,
+                  6.0
+                ],
+                "uv_size": [
+                  6.0,
+                  3.0
+                ]
+              },
+              "east": {
+                "uv": [
+                  10.0,
+                  6.0
+                ],
+                "uv_size": [
+                  6.0,
+                  3.0
+                ]
+              },
+              "west": {
+                "uv": [
+                  10.0,
+                  6.0
+                ],
+                "uv_size": [
+                  6.0,
+                  3.0
+                ]
+              },
+              "up": {
+                "uv": [
+                  10.0,
+                  0.0
+                ],
+                "uv_size": [
+                  6.0,
+                  6.0
+                ]
+              },
+              "down": {
+                "uv": [
+                  16.0,
+                  15.0
+                ],
+                "uv_size": [
+                  -6.0,
+                  -6.0
+                ]
+              }
+            }
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "face",
+      "parent": "skull",
+      "role": "None",
+      "pivot": [
+        -1.5,
+        9.5,
+        3.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            8.5,
+            -2.75
+          ],
+          "size": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              16.0,
+              13.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            -0.5,
+            9.5,
+            -1.75
+          ],
+          "rotation": [
+            90.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "origin": [
+            1.0,
+            8.5,
+            -2.0
+          ],
+          "size": [
+            3.0,
+            2.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              16.0,
+              9.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            2.5,
+            9.5,
+            -1.0
+          ],
+          "rotation": [
+            90.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "origin": [
+            -4.0,
+            8.5,
+            0.0
+          ],
+          "size": [
+            3.0,
+            2.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              16.0,
+              9.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            -2.5,
+            9.5,
+            1.0
+          ],
+          "rotation": [
+            90.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tentacles",
+      "parent": "root",
+      "role": "Tentacle",
+      "pivot": [
+        0.0,
+        8.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "tentacle3",
+      "parent": "tentacles",
+      "role": "Tentacle",
+      "pivot": [
+        0.3,
+        8.0,
+        -2.2
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -0.7,
+            0.0,
+            -3.2
+          ],
+          "size": [
+            2.0,
+            8.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              24.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle4",
+      "parent": "tentacles",
+      "role": "Tentacle",
+      "pivot": [
+        -3.0,
+        8.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.0,
+            2.0,
+            -1.0
+          ],
+          "size": [
+            2.0,
+            6.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              24.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle6",
+      "parent": "tentacles",
+      "role": "Tentacle",
+      "pivot": [
+        3.0,
+        8.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.0,
+            1.0,
+            -1.0
+          ],
+          "size": [
+            2.0,
+            7.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              24.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle9",
+      "parent": "tentacles",
+      "role": "Tentacle",
+      "pivot": [
+        0.3,
+        8.0,
+        2.1
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -0.7,
+            2.0,
+            1.1
+          ],
+          "size": [
+            2.0,
+            6.0,
+            2.0
+          ],
+          "uv": {
+            "Box": [
+              24.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "skull_outer",
+      "parent": "body",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        16.75,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            7.0,
+            -5.0
+          ],
+          "size": [
+            10.0,
+            6.0,
+            10.0
+          ],
+          "uv": {
+            "Faces": {
+              "north": {
+                "uv": [
+                  0.0,
+                  10.0
+                ],
+                "uv_size": [
+                  10.0,
+                  6.0
+                ]
+              },
+              "south": {
+                "uv": [
+                  0.0,
+                  10.0
+                ],
+                "uv_size": [
+                  10.0,
+                  6.0
+                ]
+              },
+              "east": {
+                "uv": [
+                  0.0,
+                  10.0
+                ],
+                "uv_size": [
+                  10.0,
+                  6.0
+                ]
+              },
+              "west": {
+                "uv": [
+                  0.0,
+                  10.0
+                ],
+                "uv_size": [
+                  10.0,
+                  6.0
+                ]
+              },
+              "up": {
+                "uv": [
+                  0.0,
+                  0.0
+                ],
+                "uv_size": [
+                  10.0,
+                  10.0
+                ]
+              }
+            }
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

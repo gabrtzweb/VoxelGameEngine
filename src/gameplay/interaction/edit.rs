@@ -33,6 +33,7 @@ pub(super) fn edit_voxels(
         free_cam,
         terrain_gen,
         mut particle_bursts,
+        targeted_mob,
     ): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
     (selected_subrace, food_buffs, player_xp, mut toast_state, loc): (
@@ -87,7 +88,36 @@ pub(super) fn edit_voxels(
             c.is_action_just_pressed(crate::core::InputAction::SecondaryAction, &keyboard, &mouse)
         });
 
-    let break_action = if *game_mode == GameMode::Survival {
+    let mob_hit = targeted_mob.as_deref().and_then(|t| t.hit);
+    let block_dist = current_target
+        .hit
+        .and_then(|t| {
+            camera_query
+                .single()
+                .ok()
+                .map(|c| c.translation.distance(t.hit_voxel.as_vec3() + Vec3::splat(0.5)))
+        })
+        .unwrap_or(f32::INFINITY);
+    let melee_reach = crate::entities::combat::weapon_melee_stats(selected.0)
+        .1
+        .max(3.5);
+    let mob_blocks_break = mob_hit.is_some_and(|m| m.distance <= melee_reach && m.distance <= block_dist + 0.15);
+    let mob_blocks_milk = mob_hit.is_some_and(|m| {
+        m.distance <= 3.5
+            && m.distance <= block_dist + 0.15
+            && matches!(
+                m.kind,
+                crate::entities::MobKind::Animal(
+                    crate::entities::AnimalKind::Cow | crate::entities::AnimalKind::Goat
+                )
+            )
+            && matches!(
+                selected.0,
+                Some(Voxel::ToolBucketCeramicEmpty | Voxel::ToolBucketIronEmpty)
+            )
+    });
+
+    let mut break_action = if *game_mode == GameMode::Survival {
         if break_pressed && let Some(target) = current_target.hit {
             if let Some(hit_voxel) = world.get_voxel(target.hit_voxel)
                 && !hit_voxel.is_empty()
@@ -184,8 +214,16 @@ pub(super) fn edit_voxels(
             .update(break_pressed, break_just_pressed, delta_seconds)
     };
 
-    let place_action =
-        interaction_state
+    if mob_blocks_break && (break_action || break_pressed) {
+        if breaking_state.target.is_some() || breaking_state.progress != 0.0 {
+            breaking_state.target = None;
+            breaking_state.progress = 0.0;
+        }
+        break_action = false;
+    }
+
+    let place_action = !mob_blocks_milk
+        && interaction_state
             .place_action
             .update(place_pressed, place_just_pressed, delta_seconds);
 
@@ -206,6 +244,7 @@ pub(super) fn edit_voxels(
             || v == Voxel::ItemBook
             || v == Voxel::ToolThrowableExplosives
             || v == Voxel::DropPoop
+            || v.is_mob_spawner()
             || v.is_bucket()
             || crate::gameplay::crops::seed_to_crop(v).is_some()
     };
@@ -464,6 +503,56 @@ pub(super) fn edit_voxels(
         } else {
             return;
         }
+    } else if place_action
+        && let Some(mob_kind) = active_place_voxel.and_then(Voxel::mob_spawner_kind)
+    {
+        if !place_just_pressed {
+            return;
+        }
+        let spawn_grid = target.place_voxel.unwrap_or(target.hit_voxel + IVec3::Y);
+        let spawn_pos = Vec3::new(
+            spawn_grid.x as f32 + 0.5,
+            spawn_grid.y as f32 + 0.02,
+            spawn_grid.z as f32 + 0.5,
+        );
+        let yaw = camera_query
+            .single()
+            .ok()
+            .map(|c| {
+                let to_player = Vec2::new(c.translation.x - spawn_pos.x, c.translation.z - spawn_pos.z);
+                to_player.x.atan2(to_player.y)
+            })
+            .unwrap_or(0.0);
+        let sneaking = keyboard.pressed(KeyCode::ShiftLeft) || keyboard.pressed(KeyCode::ShiftRight);
+        let is_baby = sneaking
+            && matches!(mob_kind, crate::entities::MobKind::Animal(a) if a.has_baby());
+        let variant = if mob_kind == crate::entities::MobKind::Animal(crate::entities::AnimalKind::Jelly) {
+            ((spawn_grid.x.wrapping_mul(31) ^ spawn_grid.z.wrapping_mul(17) ^ spawn_grid.y.wrapping_mul(7)) as u32 % 3) as u8
+        } else {
+            0
+        };
+        commands.trigger(crate::entities::SpawnMobItemEvent {
+            kind: mob_kind,
+            position: spawn_pos,
+            yaw,
+            is_baby,
+            variant,
+        });
+        if *game_mode == GameMode::Survival {
+            if using_offhand {
+                if let Some(ref mut inv) = player_inv {
+                    if inv.offhand_count <= 1 {
+                        inv.offhand_slot = None;
+                        inv.offhand_count = 0;
+                    } else {
+                        inv.offhand_count -= 1;
+                    }
+                }
+            } else if let Some(ref mut hb) = hotbar {
+                hb.consume_active(1);
+            }
+        }
+        return;
     } else if place_action
         && matches!(
             active_place_voxel,

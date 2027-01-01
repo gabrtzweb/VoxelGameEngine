@@ -99,6 +99,7 @@ pub fn entities_inspector_ui(
                 ui.selectable_value(&mut debug.selected_skin_variant, Some(0), "1");
                 ui.selectable_value(&mut debug.selected_skin_variant, Some(1), "2");
                 ui.selectable_value(&mut debug.selected_skin_variant, Some(2), "3");
+                ui.checkbox(&mut debug.spawn_baby, "Baby");
             });
 
             ui.add_space(4.0);
@@ -145,6 +146,7 @@ pub fn entities_inspector_ui(
                     &mut mat_cache,
                     selected_kind,
                     variant,
+                    debug.spawn_baby,
                     Vec3::new(pos_xz.x, y, pos_xz.z),
                     yaw,
                 );
@@ -177,23 +179,24 @@ pub fn entities_inspector_ui(
                             &mut mat_cache,
                             MobKind::Enemy(subrace),
                             variant,
+                            false,
                             Vec3::new(pos_xz.x, y, pos_xz.z),
                             yaw,
                         );
                     }
                 }
 
-                if ui.button("Spawn All 11 Land Animals").clicked()
+                if ui.button("Spawn All 10 Mammals").clicked()
                     && let Some((base, fwd, right, yaw)) = spawn_base
                 {
                     let variant = debug.selected_skin_variant.unwrap_or(0);
                     let land: Vec<AnimalKind> = AnimalKind::ALL
                         .iter()
                         .copied()
-                        .filter(|a| !a.is_aquatic() && !a.is_aerial())
+                        .filter(|a| a.category_prefix() == "mammal")
                         .collect();
                     for (i, animal) in land.iter().copied().enumerate() {
-                        let offset = (i as f32 - 5.0) * 2.1;
+                        let offset = (i as f32 - (land.len() as f32 - 1.0) * 0.5) * 2.1;
                         let pos_xz = base + fwd * 5.8 + right * offset;
                         let bx = (pos_xz.x / VOXEL_SIZE).floor() as i32;
                         let bz = (pos_xz.z / VOXEL_SIZE).floor() as i32;
@@ -214,6 +217,7 @@ pub fn entities_inspector_ui(
                             &mut mat_cache,
                             MobKind::Animal(animal),
                             variant,
+                            debug.spawn_baby,
                             Vec3::new(pos_xz.x, y, pos_xz.z),
                             yaw,
                         );
@@ -222,7 +226,7 @@ pub fn entities_inspector_ui(
             });
 
             ui.horizontal(|ui| {
-                if ui.button("Spawn All 4 Fish").clicked()
+                if ui.button("Spawn All 21 Aquatic").clicked()
                     && let Some((base, fwd, right, yaw)) = spawn_base
                 {
                     let variant = debug.selected_skin_variant.unwrap_or(0);
@@ -232,8 +236,8 @@ pub fn entities_inspector_ui(
                         .filter(|a| a.is_aquatic())
                         .collect();
                     for (i, animal) in fish.iter().copied().enumerate() {
-                        let offset = (i as f32 - 1.5) * 1.4;
-                        let pos_xz = base + fwd * 4.5 + right * offset;
+                        let offset = (i as f32 - (fish.len() as f32 - 1.0) * 0.5) * 1.6;
+                        let pos_xz = base + fwd * 5.5 + right * offset;
                         spawn_mob_entity(
                             &mut commands,
                             &mut meshes,
@@ -243,21 +247,24 @@ pub fn entities_inspector_ui(
                             &mut mat_cache,
                             MobKind::Animal(animal),
                             variant,
-                            Vec3::new(pos_xz.x, base.y + 0.4, pos_xz.z),
+                            debug.spawn_baby,
+                            Vec3::new(pos_xz.x, base.y + 0.6, pos_xz.z),
                             yaw,
                         );
                     }
                 }
 
-                if ui.button("Spawn Both Birds").clicked()
+                if ui.button("Spawn All 12 Birds").clicked()
                     && let Some((base, fwd, right, yaw)) = spawn_base
                 {
                     let variant = debug.selected_skin_variant.unwrap_or(0);
-                    for (i, animal) in [AnimalKind::Songbird, AnimalKind::Owl]
-                        .into_iter()
-                        .enumerate()
-                    {
-                        let offset = (i as f32 - 0.5) * 2.2;
+                    let birds: Vec<AnimalKind> = AnimalKind::ALL
+                        .iter()
+                        .copied()
+                        .filter(|a| a.category_prefix() == "bird")
+                        .collect();
+                    for (i, animal) in birds.iter().copied().enumerate() {
+                        let offset = (i as f32 - (birds.len() as f32 - 1.0) * 0.5) * 1.5;
                         let pos_xz = base + fwd * 4.5 + right * offset;
                         spawn_mob_entity(
                             &mut commands,
@@ -268,7 +275,8 @@ pub fn entities_inspector_ui(
                             &mut mat_cache,
                             MobKind::Animal(animal),
                             variant,
-                            Vec3::new(pos_xz.x, base.y + 3.5, pos_xz.z),
+                            debug.spawn_baby,
+                            Vec3::new(pos_xz.x, base.y + 2.8, pos_xz.z),
                             yaw,
                         );
                     }
@@ -304,6 +312,7 @@ pub fn entities_inspector_ui(
                             &mut mat_cache,
                             MobKind::Npc(subrace),
                             variant,
+                            false,
                             Vec3::new(pos_xz.x, y, pos_xz.z),
                             yaw,
                         );

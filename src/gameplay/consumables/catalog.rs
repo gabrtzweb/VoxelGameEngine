@@ -268,7 +268,6 @@ pub fn consumable_spec(voxel: Voxel) -> Option<ConsumableSpec> {
         Voxel::FoodCodRaw
         | Voxel::FoodSalmonRaw
         | Voxel::FoodSalmonSlice
-        | Voxel::FoodTropicalFish
         | Voxel::FoodFishFilletRaw => ConsumableSpec {
             category: Food,
             hunger: 8.0,

@@ -21,6 +21,8 @@ pub struct Mob {
     pub kind: MobKind,
     /// Skin tone / coat variant index (`0..3`).
     pub skin_variant: u8,
+    /// True when this creature is a juvenile/baby variant.
+    pub is_baby: bool,
     pub health: f32,
     pub max_health: f32,
     /// Countdown for brief red hurt tint feedback.
@@ -34,17 +36,20 @@ pub struct Mob {
 }
 
 impl Mob {
-    pub fn new(kind: MobKind, skin_variant: u8, home_pos: Vec3) -> Self {
+    pub fn new(kind: MobKind, skin_variant: u8, is_baby: bool, home_pos: Vec3) -> Self {
         let spec = kind.spec();
         let hash = (home_pos.x.to_bits().wrapping_mul(0x9E37_79B9)
             ^ home_pos.z.to_bits().wrapping_mul(0x85EB_CA6B)
             ^ (skin_variant as u32).wrapping_mul(0xC2B2_AE35)) as usize;
         let voice = crate::player::VoiceProfile::ALL[hash % crate::player::VoiceProfile::ALL.len()];
+        let hp_scale = if is_baby { 0.60 } else { 1.0 };
+        let max_health = (spec.max_health * hp_scale).max(4.0);
         Self {
             kind,
             skin_variant: skin_variant % 3,
-            health: spec.max_health,
-            max_health: spec.max_health,
+            is_baby,
+            health: max_health,
+            max_health,
             hurt_flash_timer: 0.0,
             egg_timer: 180.0 + (skin_variant as f32) * 35.0,
             home_pos,
@@ -65,6 +70,9 @@ pub struct MobPhysics {
     pub wants_jump: bool,
     pub half_width: f32,
     pub height: f32,
+    /// Local-space `+Z`-forward oriented bounding box used for accurate crosshair targeting and melee hits.
+    pub hitbox_min: Vec3,
+    pub hitbox_max: Vec3,
     /// Accumulates distance walked for procedural limb swing animation.
     pub walk_cycle: f32,
     pub horizontal_speed: f32,
@@ -72,8 +80,23 @@ pub struct MobPhysics {
 }
 
 impl MobPhysics {
-    pub fn from_kind(kind: MobKind, yaw: f32) -> Self {
+    pub fn from_kind(kind: MobKind, yaw: f32, is_baby: bool, skin_variant: u8) -> Self {
         let spec = kind.spec();
+        let s = if matches!(kind, MobKind::Animal(super::species::AnimalKind::Jelly)) {
+            match skin_variant % 3 {
+                0 => 0.55,
+                1 => 1.0,
+                _ => 1.45,
+            }
+        } else if is_baby {
+            0.55
+        } else {
+            1.0
+        };
+        let hw = (spec.half_width * s).max(0.12);
+        let h = (spec.height * s).max(0.18);
+        let hit_hw = hw.max(0.18);
+        let hit_h = h.max(0.36);
         Self {
             velocity: Vec3::ZERO,
             grounded: false,
@@ -81,8 +104,10 @@ impl MobPhysics {
             facing_yaw: yaw,
             desired_velocity_xz: Vec2::ZERO,
             wants_jump: false,
-            half_width: spec.half_width,
-            height: spec.height,
+            half_width: hw,
+            height: h,
+            hitbox_min: Vec3::new(-hit_hw, 0.0, -hit_hw),
+            hitbox_max: Vec3::new(hit_hw, hit_h, hit_hw),
             walk_cycle: 0.0,
             horizontal_speed: 0.0,
             blocked_horizontally: false,

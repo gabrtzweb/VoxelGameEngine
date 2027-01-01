@@ -126,7 +126,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-completed)** | **Completed** | Campaign save slots (`saves/<slot_id>/` with `meta.json`, `world_state.json`, binary `chunks.bin`), 3 rotating auto-saves + 9 manual saves, per-world inventory/vitals/time-flow, Main Menu `Continue`/`Load Save`, Pause `Save World`/`Load Save` *(moved from v0.3 Phase 20)* |
 | **11** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
 | **12** | **[Interactive World Blocks (Doors, Beds, Bedrolls & Campfire Rest)](#phase-12-interactive-world-blocks-doors-beds-bedrolls--campfire-rest-planned)** | **Planned** | Functional doors, beds, bedrolls, campfire rest to skip night & restore vitals, and personal respawn points |
-| **13** | **[Wildlife, Mobs & Enemy Mechanics Overhaul](#phase-13-wildlife-mobs--enemy-mechanics-overhaul-planned)** | **Planned** | Dynamic day/night wildlife routines, predator/prey behavior, campfire deterrence, redesigned enemy mechanics, and entity UI polish |
+| **13** | **[Wildlife, Mobs & Enemy Mechanics Overhaul](#phase-13-wildlife-mobs--enemy-mechanics-overhaul-planned)** | **In Progress** | Dynamic day/night wildlife routines, predator/prey behavior, campfire deterrence, redesigned enemy mechanics, and entity UI polish |
 | **14** | **[3D Held Items & Equipment Rendering](#phase-14-3d-held-items--equipment-rendering-planned)** | **Planned** | Dedicated 3D first/third-person held models for tools, weapons, swords, shields, bows, and magic implements |
 | **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-completed)** | **Completed** | 2-segment telescoping limb rig, articulated armor/gauntlets/boots/rings, weighty per-tool swings, eating/drinking & torch poses, 1P full-body eye offset, upright Creative flight with displacement yaw turning, and `1.5 m` min 3P camera |
 | **16** | **[Combat Polish, Rebalancing & Interactive Loot Drops](#phase-16-combat-polish-rebalancing--interactive-loot-drops-planned)** | **Planned** | Shield blocking, dodge roll with i-frames, floating damage/crit numbers, hit-stop, combat/mob rebalancing, and lootable pots/barrels/crates |
@@ -294,12 +294,19 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 13: Wildlife, Mobs & Enemy Mechanics Overhaul (Planned)
+### Phase 13: Wildlife, Mobs & Enemy Mechanics Overhaul (In Progress)
 
-- [ ] **Dynamic Wildlife Routines & Ecosystems**:
-  - Add day/night animal schedules, predator/prey interactions (e.g., wolves hunting passive wildlife), and campfire/torch deterrence against nocturnal hostiles.
+- [x] **Custom-UV Wildlife Architecture, Models & Live 3D Portraits (`src/entities/rig/model.rs`, `src/entities/skin/portrait.rs`)**:
+  - Replaced procedural wildlife cubes with **48** custom-UV hierarchical JSON species (`assets/models/entities/*.json`, **93** models total including **43** baby variants and **3** jellyfish size variants) and `BoneDef.scale` inheritance for clean baby proportions without UV distortion.
+  - Added software-rendered `64×64` Nearest 3D isometric portraits for Target HUD and Journal Bestiary, plus species-prefixed textures in `assets/textures/entities/` and an adult + baby Display World paddock (`x=-72..-10, z=72..120`).
+- [x] **OBB Hitboxes, Combat Targeting & Creative Summoning Miniatures (`src/entities/combat.rs`, `src/gameplay/interaction/`, `src/audio/entity_audio.rs`)**:
+  - Added model-derived yaw-rotated OBB hitboxes with voxel LOS checks and prevented breaking blocks through mobs (Creative & Survival) or accidentally dumping buckets while milking cows/goats.
+  - Added **66** inventory-only `Voxel::Spawn*` summoning miniature items (`1007..=1072`, `MAX_VOXEL_TYPES = 2048`) displaying live 3D mob portraits (`Right-Click` spawns adult, `Shift + Right-Click` spawns baby, Creative `Middle-Click` picks mob miniature), plus **156** imported species-specific `.ogg` sound assets across **23** wildlife species.
+  - Fixed Display World mob respawn on Restart World / Return to Menu via `teardown_world_session` reset.
+- [ ] **Dynamic Wildlife Routines, Spawning & Drops Rebalance**:
+  - Add day/night animal schedules, predator/prey interactions (e.g., wolves hunting passive wildlife), campfire/torch deterrence against nocturnal hostiles, and a full biome spawn & drop table overhaul (plus expanding terrestrial mammals and insects).
 - [ ] **Enemy Mechanics & Entity UI Redesign**:
-  - Rework hostile AI patterns (Orcs, Goblins, Trolls) with clearer telegraphed attacks, faction behaviors, and upgraded entity/target HUD widgets.
+  - Rework hostile AI patterns (Orcs, Goblins, Trolls) with clearer telegraphed attacks, faction behaviors, custom-UV rigs, and upgraded entity/target HUD widgets.
 
 ---
 

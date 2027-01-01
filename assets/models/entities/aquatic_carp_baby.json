@@ -1,0 +1,241 @@
+{
+  "tex_width": 128,
+  "tex_height": 64,
+  "scale": 0.5,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0.0,
+        6.4858246675822135,
+        0.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            1.4858246675822135,
+            -16.0
+          ],
+          "size": [
+            10.0,
+            10.0,
+            20.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tail",
+      "parent": null,
+      "role": "Tail",
+      "pivot": [
+        0.0,
+        6.4858246675822135,
+        4.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -3.0,
+            3.4858246675822135,
+            4.0
+          ],
+          "size": [
+            6.0,
+            6.0,
+            6.0
+          ],
+          "uv": {
+            "Box": [
+              60.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tail_fin",
+      "parent": "tail",
+      "role": "TailFin",
+      "pivot": [
+        0.0,
+        6.4858246675822135,
+        10.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            0.48582466758221354,
+            10.0
+          ],
+          "size": [
+            2.0,
+            12.0,
+            6.0
+          ],
+          "uv": {
+            "Box": [
+              84.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "back_fin",
+      "parent": null,
+      "role": "None",
+      "pivot": [
+        0.0,
+        11.485824667582214,
+        -6.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0,
+            11.485824667582214,
+            -6.0
+          ],
+          "size": [
+            2.0,
+            4.0,
+            8.0
+          ],
+          "uv": {
+            "Box": [
+              100.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_fin",
+      "parent": null,
+      "role": "RightFin",
+      "pivot": [
+        -5.0,
+        3.4858246675822135,
+        -8.0
+      ],
+      "rotation": [
+        -0.0,
+        24.98095986770389,
+        15.01149423242757
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -11.0,
+            1.4858246675822135,
+            -8.0
+          ],
+          "size": [
+            6.0,
+            2.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              60.0,
+              12.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_fin",
+      "parent": null,
+      "role": "LeftFin",
+      "pivot": [
+        5.0,
+        3.4858246675822135,
+        -8.0
+      ],
+      "rotation": [
+        -0.0,
+        -24.98095986770389,
+        -15.01149423242757
+      ],
+      "cubes": [
+        {
+          "origin": [
+            5.0,
+            1.4858246675822135,
+            -8.0
+          ],
+          "size": [
+            6.0,
+            2.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              60.0,
+              18.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

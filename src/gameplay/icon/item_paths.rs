@@ -321,7 +321,6 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::FoodSalmonSlice => Some("assets/textures/items/food_salmon_slice.png"),
         Voxel::FoodSweetBerries => Some("assets/textures/items/food_sweet_berries.png"),
         Voxel::FoodTomato => Some("assets/textures/items/food_tomato.png"),
-        Voxel::FoodTropicalFish => Some("assets/textures/items/food_tropical_fish.png"),
         Voxel::FoodVegetableSoup => Some("assets/textures/items/food_vegetable_soup.png"),
         Voxel::ToolBucketCeramicBlood => {
             Some("assets/textures/items/tool_bucket_ceramic_blood.png")

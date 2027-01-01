@@ -21,6 +21,43 @@ const SPAWN_MIN_DIST: f32 = 22.0;
 const SPAWN_MAX_DIST: f32 = 52.0;
 const DESPAWN_DIST: f32 = 82.0;
 
+/// Event triggered when the player summons a creature using a Creative summoning miniature item.
+#[derive(Event, Debug, Clone, Copy)]
+pub struct SpawnMobItemEvent {
+    pub kind: MobKind,
+    pub position: Vec3,
+    pub yaw: f32,
+    pub is_baby: bool,
+    pub variant: u8,
+}
+
+/// Spawns a creature from a `SpawnMobItemEvent`.
+#[allow(clippy::too_many_arguments)]
+pub fn handle_spawn_mob_item(
+    trigger: On<SpawnMobItemEvent>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+    mut mat_cache: ResMut<MobMaterialCache>,
+) {
+    let ev = *trigger.event();
+    spawn_mob_entity(
+        &mut commands,
+        &mut meshes,
+        &mut images,
+        &mut materials,
+        &asset_server,
+        &mut mat_cache,
+        ev.kind,
+        ev.variant,
+        ev.is_baby,
+        ev.position,
+        ev.yaw,
+    );
+}
+
 #[derive(Resource)]
 pub struct MobSpawnerState {
     pub timer: f32,
@@ -148,22 +185,119 @@ pub fn update_natural_mob_spawner(
     if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
         if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(-68, 13, 76)).is_some() {
             spawner.block_lab_spawned = true;
-            for (idx, &kind) in MobKind::ALL.iter().enumerate() {
-                let col = (idx % 18) as f32;
-                let row = (idx / 18) as f32;
-                let pos = Vec3::new(-68.5 + col * 3.2, 14.02, 76.5 + row * 4.5);
-                spawn_mob_entity(
-                    &mut commands,
-                    &mut meshes,
-                    &mut images,
-                    &mut materials,
-                    &asset_server,
-                    &mut mat_cache,
-                    kind,
-                    0,
-                    pos,
-                    std::f32::consts::PI,
-                );
+            // Lay out all wildlife (adults + babies side-by-side, all 3 Jelly sizes),
+            // enemies, and NPCs inside the grass arena (-72..-10, 72..120).
+            let mut land_idx = 0usize;
+            let mut giant_idx = 0usize;
+            let mut char_idx = 0usize;
+            for &kind in &MobKind::ALL {
+                match kind {
+                    MobKind::Animal(a) if a.is_giant_aquatic() => {
+                        let x = -67.0 + (giant_idx as f32) * 7.6;
+                        giant_idx += 1;
+                        spawn_mob_entity(
+                            &mut commands,
+                            &mut meshes,
+                            &mut images,
+                            &mut materials,
+                            &asset_server,
+                            &mut mat_cache,
+                            kind,
+                            0,
+                            false,
+                            Vec3::new(x, 14.02, 104.5),
+                            std::f32::consts::PI,
+                        );
+                        if a.has_baby() {
+                            spawn_mob_entity(
+                                &mut commands,
+                                &mut meshes,
+                                &mut images,
+                                &mut materials,
+                                &asset_server,
+                                &mut mat_cache,
+                                kind,
+                                0,
+                                true,
+                                Vec3::new(x, 14.02, 113.0),
+                                std::f32::consts::PI,
+                            );
+                        }
+                    }
+                    MobKind::Animal(super::species::AnimalKind::Jelly) => {
+                        for size_var in 0..3u8 {
+                            let col = (land_idx % 14) as f32;
+                            let row = (land_idx / 14) as f32;
+                            land_idx += 1;
+                            spawn_mob_entity(
+                                &mut commands,
+                                &mut meshes,
+                                &mut images,
+                                &mut materials,
+                                &asset_server,
+                                &mut mat_cache,
+                                kind,
+                                size_var,
+                                false,
+                                Vec3::new(-68.5 + col * 4.2, 14.6, 75.5 + row * 6.5),
+                                std::f32::consts::PI,
+                            );
+                        }
+                    }
+                    MobKind::Animal(a) => {
+                        let col = (land_idx % 14) as f32;
+                        let row = (land_idx / 14) as f32;
+                        land_idx += 1;
+                        let lift = if a.is_aerial() { 1.4 } else { 0.02 };
+                        let base_x = -68.5 + col * 4.2;
+                        let base_z = 75.5 + row * 6.5;
+                        spawn_mob_entity(
+                            &mut commands,
+                            &mut meshes,
+                            &mut images,
+                            &mut materials,
+                            &asset_server,
+                            &mut mat_cache,
+                            kind,
+                            0,
+                            false,
+                            Vec3::new(base_x, 14.0 + lift, base_z),
+                            std::f32::consts::PI,
+                        );
+                        if a.has_baby() {
+                            spawn_mob_entity(
+                                &mut commands,
+                                &mut meshes,
+                                &mut images,
+                                &mut materials,
+                                &asset_server,
+                                &mut mat_cache,
+                                kind,
+                                0,
+                                true,
+                                Vec3::new(base_x, 14.0 + lift, base_z + 2.1),
+                                std::f32::consts::PI,
+                            );
+                        }
+                    }
+                    MobKind::Enemy(_) | MobKind::Npc(_) => {
+                        let x = -68.5 + (char_idx as f32) * 3.15;
+                        char_idx += 1;
+                        spawn_mob_entity(
+                            &mut commands,
+                            &mut meshes,
+                            &mut images,
+                            &mut materials,
+                            &asset_server,
+                            &mut mat_cache,
+                            kind,
+                            0,
+                            false,
+                            Vec3::new(x, 14.02, 96.5),
+                            std::f32::consts::PI,
+                        );
+                    }
+                }
             }
         }
         return;
@@ -245,6 +379,8 @@ pub fn update_natural_mob_spawner(
         };
 
         let variant = (spawner.next_u32() % 3) as u8;
+        let is_baby =
+            matches!(kind, MobKind::Animal(a) if a.has_baby()) && spawner.next_u32().is_multiple_of(5);
         let yaw = spawner.next_f32() * std::f32::consts::TAU;
         spawn_mob_entity(
             &mut commands,
@@ -255,6 +391,7 @@ pub fn update_natural_mob_spawner(
             &mut mat_cache,
             kind,
             variant,
+            is_baby,
             Vec3::new(bx as f32 + 0.5, spawn_y, bz as f32 + 0.5),
             yaw,
         );

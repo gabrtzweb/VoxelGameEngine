@@ -1,0 +1,358 @@
+{
+  "tex_width": 64,
+  "tex_height": 32,
+  "scale": 1.0,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0,
+        22.0,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            14.0,
+            -6.0
+          ],
+          "size": [
+            12,
+            16,
+            12
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle0",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        5.0,
+        14.0,
+        0.0
+      ],
+      "rotation": [
+        -0.0,
+        90.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            4.0,
+            0.0,
+            -1.0
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle1",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        3.5355339059327378,
+        14.0,
+        3.5355339059327378
+      ],
+      "rotation": [
+        -0.0,
+        45.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.5355339059327378,
+            0.0,
+            2.5355339059327378
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle2",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        3.061616997868383e-16,
+        14.0,
+        5.0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -0.9999999999999997,
+            0.0,
+            4.0
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle3",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        -3.5355339059327373,
+        14.0,
+        3.5355339059327378
+      ],
+      "rotation": [
+        -0.0,
+        -45.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.535533905932738,
+            0.0,
+            2.5355339059327378
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle4",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        -5.0,
+        14.0,
+        6.123233995736766e-16
+      ],
+      "rotation": [
+        -0.0,
+        -90.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -6.0,
+            0.0,
+            -0.9999999999999993
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle5",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        -3.5355339059327386,
+        14.0,
+        -3.5355339059327373
+      ],
+      "rotation": [
+        -0.0,
+        -135.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.535533905932739,
+            0.0,
+            -4.535533905932738
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle6",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        -9.184850993605148e-16,
+        14.0,
+        -5.0
+      ],
+      "rotation": [
+        -0.0,
+        -180.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.0000000000000009,
+            0.0,
+            -6.0
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tentacle7",
+      "parent": "body",
+      "role": "Tentacle",
+      "pivot": [
+        3.535533905932737,
+        14.0,
+        -3.5355339059327386
+      ],
+      "rotation": [
+        -0.0,
+        -225.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2.535533905932737,
+            0.0,
+            -4.535533905932739
+          ],
+          "size": [
+            2,
+            14,
+            2
+          ],
+          "uv": {
+            "Box": [
+              48.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

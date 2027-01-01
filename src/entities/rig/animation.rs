@@ -4,9 +4,10 @@ use bevy::prelude::*;
 use super::super::{
     ai::MobAi,
     physics::{Mob, MobPhysics},
+    species::{AnimalKind, MobKind},
 };
 
-/// Animates blocky limbs, head grazing/looking, attack windup swings, red hit-flash, and overhead health bars.
+/// Animates articulated wildlife bones, legacy enemy/NPC rigs, hit-flash, and overhead health bars.
 pub fn animate_mob_rigs(
     time: Res<Time>,
     world_session: Option<Res<crate::world::WorldSession>>,
@@ -37,12 +38,20 @@ pub fn animate_mob_rigs(
             } else {
                 rig.base_material.clone()
             };
-            for part_entity in [rig.body, rig.head]
-                .into_iter()
-                .chain(rig.limbs.iter().map(|(e, _)| *e))
-            {
-                if let Ok(mut mm) = part_mat_q.get_mut(part_entity) {
-                    mm.0 = target_mat.clone();
+            if !rig.mesh_entities.is_empty() {
+                for &part_entity in &rig.mesh_entities {
+                    if let Ok(mut mm) = part_mat_q.get_mut(part_entity) {
+                        mm.0 = target_mat.clone();
+                    }
+                }
+            } else {
+                for part_entity in [rig.body, rig.head]
+                    .into_iter()
+                    .chain(rig.limbs.iter().map(|(e, _)| *e))
+                {
+                    if let Ok(mut mm) = part_mat_q.get_mut(part_entity) {
+                        mm.0 = target_mat.clone();
+                    }
                 }
             }
         }
@@ -82,23 +91,167 @@ pub fn animate_mob_rigs(
         };
 
         let speed_ratio = (phys.horizontal_speed / 3.6).clamp(0.0, 1.4);
-        let swing = phys.walk_cycle.sin() * 0.65 * speed_ratio;
-        let idle_breath = (t * 2.2 + mob.home_pos.x).sin() * 0.015;
+        let phase = mob.home_pos.x * 1.37 + mob.home_pos.z * 0.73;
+        let swing = phys.walk_cycle.sin() * 0.62 * speed_ratio;
+        let idle_breath = (t * 2.2 + phase).sin() * 0.012;
 
-        // Body subtle bob & hurt recoil
+        if rig.uses_model_rig {
+            let is_aerial = mob.kind.is_aerial();
+            let is_aquatic = mob.kind.is_aquatic();
+            let is_turtle = matches!(mob.kind, MobKind::Animal(AnimalKind::Turtle));
+            let is_croc = matches!(mob.kind, MobKind::Animal(AnimalKind::Crocodile));
+            let is_insect = matches!(mob.kind, MobKind::Animal(a) if a.is_insect());
+            let graze_pitch = if ai.is_grazing() { -0.45 } else { 0.0 };
+            let swim_wave = (t * (3.2 + speed_ratio * 4.5) + phase).sin();
+
+            for (idx, &(bone_entity, role, rest)) in rig.animated_bones.iter().enumerate() {
+                let Ok(mut btf) = part_tf_q.get_mut(bone_entity) else {
+                    continue;
+                };
+                match role {
+                    BoneRole::Body => {
+                        let bob = if is_aquatic {
+                            swim_wave * 0.015
+                        } else {
+                            idle_breath * 0.5 + swing.abs() * 0.015
+                        };
+                        btf.translation = rest.translation + Vec3::Y * bob;
+                        btf.rotation = rest.rotation
+                            * Quat::from_rotation_x(hurt_wobble)
+                            * if is_aquatic {
+                                Quat::from_rotation_y(swim_wave * 0.05 * (0.3 + speed_ratio))
+                            } else {
+                                Quat::IDENTITY
+                            };
+                    }
+                    BoneRole::Head | BoneRole::Neck => {
+                        let head_bob = (t * 1.8 + phase).sin() * 0.04;
+                        let pitch = graze_pitch + head_bob + hurt_wobble * 0.4;
+                        let yaw = if is_aquatic {
+                            swim_wave * 0.06
+                        } else {
+                            (t * 0.7 + phase).sin() * 0.08 * (1.0 - speed_ratio.min(1.0))
+                        };
+                        btf.rotation = rest.rotation * Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0);
+                    }
+                    BoneRole::Jaw => {
+                        let chomp = ((t * 2.4 + phase).sin() * 0.5 + 0.5) * 0.12;
+                        btf.rotation = rest.rotation * Quat::from_rotation_x(-chomp);
+                    }
+                    BoneRole::Tail => {
+                        let wag = if is_aquatic {
+                            swim_wave * (0.24 + speed_ratio * 0.22)
+                        } else {
+                            (t * 3.0 + phase).sin() * 0.18 + swing * 0.25
+                        };
+                        btf.rotation = rest.rotation * Quat::from_rotation_y(wag);
+                    }
+                    BoneRole::TailFin => {
+                        let wag = (t * (3.6 + speed_ratio * 4.5) + phase - 0.7).sin()
+                            * (0.28 + speed_ratio * 0.25);
+                        btf.rotation = rest.rotation * Quat::from_rotation_y(wag);
+                    }
+                    BoneRole::LeftWing => {
+                        let flap = if is_aerial {
+                            (t * 11.5 + phase).sin() * 0.65
+                        } else if !phys.grounded {
+                            (t * 16.0).sin().abs() * 0.85
+                        } else {
+                            speed_ratio * 0.10
+                        };
+                        btf.rotation = rest.rotation * Quat::from_rotation_z(flap);
+                    }
+                    BoneRole::RightWing => {
+                        let flap = if is_aerial {
+                            (t * 11.5 + phase).sin() * 0.65
+                        } else if !phys.grounded {
+                            (t * 16.0).sin().abs() * 0.85
+                        } else {
+                            speed_ratio * 0.10
+                        };
+                        btf.rotation = rest.rotation * Quat::from_rotation_z(-flap);
+                    }
+                    BoneRole::LeftFin => {
+                        let stroke = (t * (2.8 + speed_ratio * 3.0) + phase).sin() * 0.22;
+                        btf.rotation = rest.rotation * Quat::from_rotation_z(stroke);
+                    }
+                    BoneRole::RightFin => {
+                        let stroke = (t * (2.8 + speed_ratio * 3.0) + phase).sin() * 0.22;
+                        btf.rotation = rest.rotation * Quat::from_rotation_z(-stroke);
+                    }
+                    BoneRole::LeftLeg | BoneRole::FrontLeftLeg | BoneRole::BackRightLeg => {
+                        if is_turtle {
+                            let is_front = role == BoneRole::FrontLeftLeg;
+                            let paddle = (t * (2.2 + speed_ratio * 2.8) + phase).sin()
+                                * (0.20 + speed_ratio * 0.26)
+                                * if is_front { 1.0 } else { -0.55 };
+                            btf.rotation = rest.rotation * Quat::from_rotation_y(paddle);
+                        } else if is_insect {
+                            let scuttle = phys.walk_cycle.sin() * 0.14 * speed_ratio;
+                            let lift = (phys.walk_cycle.cos() * 0.05 * speed_ratio).max(0.0);
+                            let yaw = if role == BoneRole::LeftLeg {
+                                scuttle * 0.7
+                            } else {
+                                -scuttle * 0.6
+                            };
+                            btf.rotation = rest.rotation
+                                * Quat::from_euler(EulerRot::YXZ, yaw, 0.0, lift);
+                        } else if is_croc {
+                            btf.rotation = rest.rotation * Quat::from_rotation_x(swing * 0.45);
+                        } else {
+                            btf.rotation = rest.rotation * Quat::from_rotation_x(swing);
+                        }
+                    }
+                    BoneRole::RightLeg | BoneRole::FrontRightLeg | BoneRole::BackLeftLeg => {
+                        if is_turtle {
+                            let is_front = role == BoneRole::FrontRightLeg;
+                            let paddle = (t * (2.2 + speed_ratio * 2.8) + phase).sin()
+                                * (0.20 + speed_ratio * 0.26)
+                                * if is_front { -1.0 } else { 0.55 };
+                            btf.rotation = rest.rotation * Quat::from_rotation_y(paddle);
+                        } else if is_insect {
+                            let scuttle = phys.walk_cycle.sin() * 0.14 * speed_ratio;
+                            let lift = ((-phys.walk_cycle.cos()) * 0.05 * speed_ratio).max(0.0);
+                            let yaw = if role == BoneRole::RightLeg {
+                                -scuttle * 0.7
+                            } else {
+                                scuttle * 0.6
+                            };
+                            btf.rotation = rest.rotation
+                                * Quat::from_euler(EulerRot::YXZ, yaw, 0.0, -lift);
+                        } else if is_croc {
+                            btf.rotation = rest.rotation * Quat::from_rotation_x(-swing * 0.45);
+                        } else {
+                            btf.rotation = rest.rotation * Quat::from_rotation_x(-swing);
+                        }
+                    }
+                    BoneRole::Tentacle => {
+                        let offset = idx as f32 * 0.785;
+                        let sway = (t * (2.4 + speed_ratio * 2.2) + phase + offset).sin() * 0.26;
+                        btf.rotation = rest.rotation * Quat::from_rotation_x(sway);
+                    }
+                    BoneRole::Antenna => {
+                        let twitch = (t * 6.5 + phase + idx as f32).sin() * 0.12;
+                        btf.rotation = rest.rotation * Quat::from_rotation_x(twitch);
+                    }
+                    BoneRole::None => {}
+                }
+            }
+            continue;
+        }
+
+        // Legacy Enemy / NPC rig animation
         if let Ok(mut btf) = part_tf_q.get_mut(rig.body) {
             btf.translation.y = rig.base_body_y + idle_breath + swing.abs() * 0.03;
             btf.rotation = Quat::from_rotation_x(hurt_wobble);
         }
 
-        // Head pitch (graze down when grazing, slight bob otherwise)
         if let Ok(mut htf) = part_tf_q.get_mut(rig.head) {
             let graze_pitch = if ai.is_grazing() { 0.55 } else { 0.0 };
             htf.translation.y = rig.base_head_y + idle_breath - graze_pitch * 0.14;
             htf.rotation = Quat::from_rotation_x(graze_pitch + hurt_wobble * 0.5);
         }
 
-        // Attack swing angle for hostile humanoids
         let attack_arm_pitch = ai.attack_arm_pitch();
 
         for &(limb_entity, role) in &rig.limbs {

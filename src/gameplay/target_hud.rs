@@ -284,7 +284,7 @@ fn setup_target_hud(
 fn update_target_hud(
     current_target: Res<CurrentTarget>,
     targeted_mob: Option<Res<crate::entities::TargetedMob>>,
-    asset_server: Res<AssetServer>,
+    mob_cache: Option<Res<crate::entities::MobMaterialCache>>,
     world: Res<VoxelWorld>,
     icons: Res<BlockIcons>,
     loc: Option<Res<crate::core::Localization>>,
@@ -299,7 +299,7 @@ fn update_target_hud(
     mut last_hud_key: Local<
         Option<(
             bool,
-            Option<(crate::entities::MobKind, u32, u32)>,
+            Option<(crate::entities::MobKind, u8, bool, u32, u32)>,
             Option<(Voxel, Option<(BlockShape, u8)>, Option<Voxel>)>,
             crate::core::Locale,
         )>,
@@ -327,7 +327,12 @@ fn update_target_hud(
     if let Some(m) = mob_hit {
         let hp_int = m.health.ceil().max(0.0) as u32;
         let max_hp_int = m.max_health.round().max(0.0) as u32;
-        let key = (false, Some((m.kind, hp_int, max_hp_int)), None, locale_key);
+        let key = (
+            false,
+            Some((m.kind, m.skin_variant, m.is_baby, hp_int, max_hp_int)),
+            None,
+            locale_key,
+        );
         if *last_hud_key == Some(key) {
             return;
         }
@@ -338,13 +343,17 @@ fn update_target_hud(
                 *vis = Visibility::Visible;
             }
         }
-        let mob_icon: Handle<Image> = asset_server.load(m.kind.icon_asset_path());
-        for mut icon in &mut icon_query {
-            if icon.image != mob_icon {
-                icon.image = mob_icon.clone();
+        if let Some(mob_icon) = mob_cache
+            .as_ref()
+            .and_then(|c| c.get_portrait(m.kind, m.skin_variant, m.is_baby))
+        {
+            for mut icon in &mut icon_query {
+                if icon.image != mob_icon {
+                    icon.image = mob_icon.clone();
+                }
             }
         }
-        let title = m.kind.display_name(loc.as_deref());
+        let title = m.kind.display_name_with_age(m.is_baby, loc.as_deref());
         for mut text in &mut title_query {
             if text.0 != title {
                 text.0 = title.clone();

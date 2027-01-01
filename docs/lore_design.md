@@ -69,12 +69,110 @@ Connected directly to the 3 core races × 3 subraces in `src/player/race.rs`.
 
 ## 5. Creatures, Wildlife & Hostile Factions
 
-Connected to `src/entities/` and the Journal Bestiary.
+Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entities/`, and the Journal Bestiary (**66** total entities: **48** Wildlife, **9** Hostile Enemies, **9** Playable-Race NPCs).
 
-- **Hostile Factions (Orcs — Plains / Ash / Steppe):** `[TBD]`
-- **Hostile Factions (Goblins — Forest / Cave / Swamp):** `[TBD]`
-- **Hostile Factions (Trolls — Ice / Rock / Deep):** `[TBD]`
-- **Notable Wildlife & Mythic Creatures:** `[TBD]`
+### 5.1 Hostile Factions (9) — `[Lore TBD]`
+
+| Family | Subrace | Entity ID | Habitat / Notes |
+| :--- | :--- | :--- | :--- |
+| Orcs | Plains Orc | `orc_plains` | Temperate open plains — `[TBD]` |
+| Orcs | Ash Orc | `orc_ash` | Volcanic / ashlands — `[TBD]` |
+| Orcs | Steppe Orc | `orc_steppe` | Arid steppes & savannas — `[TBD]` |
+| Goblins | Forest Goblin | `goblin_forest` | Dense temperate woodlands — `[TBD]` |
+| Goblins | Cave Goblin | `goblin_cave` | Caverns & underground ruins — `[TBD]` |
+| Goblins | Swamp Goblin | `goblin_swamp` | Wetlands, bayous & marshes — `[TBD]` |
+| Trolls | Ice Troll | `troll_ice` | Frozen tundra & glaciers — `[TBD]` |
+| Trolls | Rock Troll | `troll_rock` | Highland crags & mountains — `[TBD]` |
+| Trolls | Deep Troll | `troll_deep` | Deep subterranean strata — `[TBD]` |
+
+### 5.2 Playable-Race NPCs (9) — `[Lore TBD]`
+
+`npc_nordling`, `npc_sunlander`, `npc_coastal_human`, `npc_wood_elf`, `npc_dark_elf`, `npc_high_elf`, `npc_mountain_dwarf`, `npc_deep_dwarf`, `npc_hill_dwarf` (share the player's articulated 2-segment rig, dynamic skin compositor, hair/beard styles, and voice profiles).
+
+### 5.3 Wildlife Roster Summary (48 Species / 43 Baby Forms)
+
+| Category | Count | Baby Forms | Notes |
+| :--- | ---: | ---: | :--- |
+| **Aquatic** | 23 | 20 | Most mature group; covers freshwater fish, deep-sea, cephalopods, sharks, cetaceans, sea turtle, and 3-size jellyfish. |
+| **Birds / Aerial** | 12 | 12 | Strong coverage across poultry, songbirds, corvids, raptors, seabirds, and scavengers. |
+| **Terrestrial Mammals** | 10 | 10 | Core livestock and woodland fauna; primary gap for future expansion. |
+| **Insects** | 2 | 0 | Currently ants and termites only; strong candidate for expansion. |
+| **Reptiles** | 1 | 1 | Currently crocodile only; strong candidate alongside amphibians. |
+
+#### Aquatic (23)
+
+| Species | ID | Baby | Variants | Role / Habitat |
+| :--- | :--- | :---: | :---: | :--- |
+| Cod | `cod` | Yes | 1 | Cold/temperate ocean fish |
+| Salmon | `salmon` | Yes | 2 | River/cold ocean migratory fish |
+| Pufferfish | `pufferfish` | No | 1 | Warm reef defensive fish |
+| Anglerfish | `anglerfish` | Yes | 1 | Deep-sea abyssal predator |
+| Bass | `bass` | Yes | 1 | Freshwater lake/river fish |
+| Carp | `carp` | Yes | 1 | Calm river/pond fish |
+| Catfish | `catfish` | Yes | 1 | Murky swamp/riverbed bottom-dweller |
+| Cavefish | `cavefish` | No | 1 | Blind subterranean water fish |
+| Koi | `koi` | Yes | 1 | Ornamental pond/spring fish |
+| Piranha | `piranha` | Yes | 1 | Aggressive jungle river predator |
+| Dolphin | `dolphin` | Yes | 1 | Social open-ocean mammal |
+| Squid | `squid` | Yes | 1 | Deep/open-ocean cephalopod |
+| Sea Turtle | `turtle` | Yes | 1 | Coastal beach & ocean swimmer |
+| Octopus | `octopus` | Yes | 1 | Reef/kelp-forest cephalopod |
+| Stingray | `stingray` | Yes | 1 | Sandy seafloor giant swimmer |
+| Narwhal | `narwhal` | Yes | 1 | Arctic/frozen sea mammal |
+| Reef Shark | `reef_shark` | Yes | 1 | Coastal/reef patrol predator |
+| Great White Shark | `great_white_shark` | Yes | 1 | Open-ocean apex predator |
+| Hammerhead Shark | `hammerhead_shark` | Yes | 1 | Warm-ocean apex predator |
+| Orca | `orca` | Yes | 1 | Cold/open-ocean pack predator |
+| Whale | `whale` | Yes | 1 | Open-ocean gentle leviathan |
+| Giant Squid | `giant_squid` | Yes | 1 | Abyssal deep-ocean cephalopod |
+| Jellyfish | `jelly` | No | 3 (S/M/L) | Opaque ocean drifter in 3 size variants |
+
+#### Birds / Aerial (12)
+
+| Species | ID | Baby | Variants | Role / Habitat |
+| :--- | :--- | :---: | :---: | :--- |
+| Chicken | `chicken` | Yes | 3 | Domestic farm poultry |
+| Owl | `owl` | Yes | 2 | Nocturnal forest raptor |
+| Eagle | `eagle` | Yes | 1 | Mountain/cliff soaring raptor |
+| Gull | `gull` | Yes | 1 | Coastal seabird |
+| Vulture | `vulture` | Yes | 1 | Desert/savanna scavenger |
+| Raven | `raven` | Yes | 1 | Woodland/highland corvid |
+| Blue Jay | `blue_jay` | Yes | 1 | Temperate forest songbird |
+| Canary | `canary` | Yes | 1 | Meadow/grove songbird |
+| Cardinal | `cardinal` | Yes | 1 | Woodland songbird |
+| Finch | `finch` | Yes | 1 | Grassland/orchard songbird |
+| Robin | `robin` | Yes | 1 | Temperate garden/forest songbird |
+| Sparrow | `sparrow` | Yes | 1 | Plains/settlement songbird |
+
+#### Terrestrial Mammals (10)
+
+| Species | ID | Baby | Variants | Role / Habitat |
+| :--- | :--- | :---: | :---: | :--- |
+| Cow | `cow` | Yes | 3 | Pastoral livestock (milkable) |
+| Pig | `pig` | Yes | 3 | Farm/woodland omnivore |
+| Sheep | `sheep` | Yes | 3 | Pastoral wool livestock |
+| Rabbit | `rabbit` | Yes | 3 | Skittish plains/forest/snow prey |
+| Deer | `deer` | Yes | 3 | Skittish woodland grazer |
+| Wolf | `wolf` | Yes | 3 | Neutral pack predator |
+| Bear | `bear` | Yes | 1 | Forest/highland heavy predator |
+| Fox | `fox` | Yes | 3 | Nimble woodland/taiga/desert forager |
+| Boar | `boar` | Yes | 1 | Forest/scrub tusked bruiser |
+| Goat | `goat` | Yes | 3 | Mountain cliff grazer (milkable) |
+
+#### Reptiles (1) & Insects (2)
+
+| Species | ID | Baby | Variants | Role / Habitat |
+| :--- | :--- | :---: | :---: | :--- |
+| Crocodile | `crocodile` | Yes | 1 | Swamp/riverbank ambush reptile |
+| Ant | `ant` | No | 1 | Colony insect near ant hills |
+| Termite | `termite` | No | 1 | Mound insect in dry biomes |
+
+### 5.4 Expansion Recommendations (Backlog)
+
+- **Aquatic:** Roster is well-rounded; only optional addition is color variants for `jelly` (e.g., pink, amber, violet drifters).
+- **Aerial / Birds:** Already diverse; optional future additions include waterfowl (duck/goose) or cave bats.
+- **Terrestrial Mammals (Highest Priority):** Add regional megafauna & biome diversity (e.g., bison/buffalo, moose, horse/donkey, squirrel, raccoon, beaver, badger, mountain lion/tiger, desert camel/gazelle).
+- **Reptiles, Amphibians & Insects (High Priority):** Add frogs/toads, snakes, lizards, tortoises, crabs, snails, bees, butterflies, beetles, fireflies, and dragonflies to bring forests, swamps, and deserts alive.
 
 ---
 

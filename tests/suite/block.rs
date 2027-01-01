@@ -104,7 +104,7 @@ fn test_axis_aligned_pillar_properties() {
 
 #[test]
 fn test_voxel_discriminants_continuity() {
-    let max_id = (Voxel::ALL.len() + 2) as u16;
+    let max_id = (Voxel::ALL.len() + 3) as u16;
     for id in 0..=max_id {
         let maybe_voxel = Voxel::from_u16(id);
         assert!(
@@ -114,14 +114,20 @@ fn test_voxel_discriminants_continuity() {
         assert_eq!(maybe_voxel.unwrap() as u16, id);
     }
     assert_eq!(Voxel::from_u16(max_id + 1), None);
-    assert_eq!(Voxel::from_u16(1024), None);
+    assert_eq!(Voxel::from_u16(2048), None);
 
-    assert_eq!(Voxel::ALL.len(), 1004);
+    assert_eq!(Voxel::ALL.len(), 1069);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
-        assert_eq!(voxel as u16, (idx + 3) as u16);
+        let expected_id = if (idx + 3) < 674 { idx + 3 } else { idx + 4 } as u16;
+        assert_eq!(voxel as u16, expected_id);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::FlowerWallWisteria));
+    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::SpawnNpcHillDwarf));
+    assert_eq!(Voxel::from_u16(1007), Some(Voxel::SpawnCow));
+    assert_eq!(Voxel::from_u16(1072), Some(Voxel::SpawnNpcHillDwarf));
+    assert_eq!(Voxel::from_u16(1073), None);
+    assert!(Voxel::SpawnCow.is_inventory_only_item());
+    assert!(Voxel::SpawnCow.is_mob_spawner());
 
     assert_eq!(Voxel::from_u16(989), Some(Voxel::AquaAlgae));
     assert_eq!(Voxel::from_u16(990), Some(Voxel::VegeMossClump));

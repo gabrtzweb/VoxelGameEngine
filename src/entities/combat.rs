@@ -115,12 +115,33 @@ pub struct TargetedMobInfo {
     pub entity: Entity,
     pub kind: MobKind,
     pub skin_variant: u8,
+    pub is_baby: bool,
     pub health: f32,
     pub max_health: f32,
     pub distance: f32,
 }
 
+/// Ray-vs-OBB test in the mob's yaw-rotated local frame (`+Z` forward).
+pub fn ray_mob_obb_distance(
+    origin: Vec3,
+    dir: Vec3,
+    mob_pos: Vec3,
+    phys: &MobPhysics,
+    pad: f32,
+) -> Option<f32> {
+    let inv_rot = Quat::from_rotation_y(-phys.facing_yaw);
+    let local_origin = inv_rot * (origin - mob_pos);
+    let local_dir = inv_rot * dir;
+    ray_aabb_distance(
+        local_origin,
+        local_dir,
+        phys.hitbox_min - Vec3::splat(pad),
+        phys.hitbox_max + Vec3::splat(pad),
+    )
+}
+
 pub fn update_targeted_mob(
+    world: Res<VoxelWorld>,
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
     camera_q: Query<&GlobalTransform, With<PlayerCamera>>,
@@ -145,24 +166,16 @@ pub fn update_targeted_mob(
 
     let mut best: Option<TargetedMobInfo> = None;
     for (entity, tf, mob, phys) in &mob_q {
-        let min = Vec3::new(
-            tf.translation.x - phys.half_width - 0.14,
-            tf.translation.y,
-            tf.translation.z - phys.half_width - 0.14,
-        );
-        let max = Vec3::new(
-            tf.translation.x + phys.half_width + 0.14,
-            tf.translation.y + phys.height + 0.12,
-            tf.translation.z + phys.half_width + 0.14,
-        );
-        if let Some(t) = ray_aabb_distance(origin, dir, min, max)
+        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.08)
             && t <= 10.5
             && best.is_none_or(|b| t < b.distance)
+            && has_voxel_los(&world, origin, origin + dir * t)
         {
             best = Some(TargetedMobInfo {
                 entity,
                 kind: mob.kind,
                 skin_variant: mob.skin_variant,
+                is_baby: mob.is_baby,
                 health: mob.health,
                 max_health: mob.max_health,
                 distance: t,
@@ -202,7 +215,7 @@ fn ray_aabb_distance(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f3
     (tmin >= 0.0).then_some(tmin)
 }
 
-fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
+pub fn weapon_melee_stats(held: Option<Voxel>) -> (f32, f32) {
     held.and_then(Voxel::melee_stats).unwrap_or((5.0, 3.1))
 }
 
@@ -295,20 +308,10 @@ pub fn handle_player_mob_interaction(
         };
     let max_dist = if attack_pressed { reach } else { 3.5 };
 
-    // Find closest intersected mob
+    // Find closest intersected mob using its yaw-rotated OBB hitbox
     let mut best_hit: Option<(Entity, f32)> = None;
     for (entity, tf, _, phys, _) in &mob_q {
-        let min = Vec3::new(
-            tf.translation.x - phys.half_width - 0.12,
-            tf.translation.y,
-            tf.translation.z - phys.half_width - 0.12,
-        );
-        let max = Vec3::new(
-            tf.translation.x + phys.half_width + 0.12,
-            tf.translation.y + phys.height + 0.10,
-            tf.translation.z + phys.half_width + 0.12,
-        );
-        if let Some(t) = ray_aabb_distance(origin, dir, min, max)
+        if let Some(t) = ray_mob_obb_distance(origin, dir, tf.translation, phys, 0.08)
             && t <= max_dist
             && best_hit.is_none_or(|(_, best_t)| t < best_t)
             && has_voxel_los(&world, origin, origin + dir * t)

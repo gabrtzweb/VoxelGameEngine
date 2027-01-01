@@ -35,6 +35,7 @@ pub(super) fn spawn_journal_menu(
     app_font: Option<Res<AppFont>>,
     local_config: Option<Res<crate::core::LocalConfig>>,
     selected_subrace: Option<Res<crate::player::SelectedSubrace>>,
+    mob_cache: Option<Res<crate::entities::MobMaterialCache>>,
 ) {
     *journal_view = JournalView::Hub;
     let font_handle = app_font.as_ref().map(|f| f.source());
@@ -1653,8 +1654,10 @@ pub(super) fn spawn_journal_menu(
                                                 } else {
                                                     Color::srgba(0.62, 0.66, 0.74, 0.58)
                                                 };
-                                                let icon_handle: Handle<Image> =
-                                                    asset_server.load(kind.icon_asset_path());
+                                                let icon_handle: Handle<Image> = mob_cache
+                                                    .as_ref()
+                                                    .and_then(|c| c.get_portrait(kind, 0, false))
+                                                    .unwrap_or_default();
                                                 let icon_tint = if is_disc {
                                                     Color::WHITE
                                                 } else {

@@ -33,6 +33,7 @@ pub(super) type OptionalInteractionParams<'w> = (
     Option<Res<'w, crate::player::FreeCamState>>,
     Option<Res<'w, crate::generation::TerrainGenerator>>,
     Option<ResMut<'w, crate::environment::WorldParticleBurstQueue>>,
+    Option<Res<'w, crate::entities::TargetedMob>>,
 );
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +119,10 @@ pub(super) fn pick_targeted_voxel(
         Option<Res<InspectorInteraction>>,
         Option<Res<crate::player::FreeCamState>>,
     ),
+    (targeted_mob, camera_q): (
+        Option<Res<crate::entities::TargetedMob>>,
+        Query<&GlobalTransform, With<crate::player::PlayerCamera>>,
+    ),
     world: Res<VoxelWorld>,
     mut selected: ResMut<SelectedVoxel>,
     hotbar: Option<ResMut<Hotbar>>,
@@ -141,6 +146,33 @@ pub(super) fn pick_targeted_voxel(
 
     if !is_pick {
         return;
+    }
+
+    // In Creative mode, picking a targeted mob equips its summoning miniature directly.
+    if *game_mode == GameMode::Creative
+        && let Some(mob_hit) = targeted_mob.as_deref().and_then(|t| t.hit)
+    {
+        let block_dist = current_target
+            .hit
+            .and_then(|t| {
+                camera_q.single().ok().map(|c| {
+                    c.translation()
+                        .distance(t.hit_voxel.as_vec3() + Vec3::splat(0.5))
+                })
+            })
+            .unwrap_or(f32::INFINITY);
+        if mob_hit.distance <= block_dist + 0.15
+            && let Some(spawner_voxel) = Voxel::from_mob_kind(mob_hit.kind)
+        {
+            selected.0 = Some(spawner_voxel);
+            if let Some(mut hotbar) = hotbar {
+                let active = hotbar.active_slot;
+                hotbar.slots[active] = Some(spawner_voxel);
+                hotbar.counts[active] = spawner_voxel.max_stack_size();
+            }
+            info!("Picked mob miniature: {}", spawner_voxel.label());
+            return;
+        }
     }
 
     let Some(target) = current_target.hit else {

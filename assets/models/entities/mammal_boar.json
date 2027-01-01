@@ -1,0 +1,476 @@
+{
+  "tex_width": 64,
+  "tex_height": 64,
+  "scale": 1.0,
+  "bones": [
+    {
+      "name": "root",
+      "parent": null,
+      "role": "None",
+      "pivot": [
+        0.0,
+        11.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "body",
+      "parent": "root",
+      "role": "Body",
+      "pivot": [
+        0.0,
+        11.0,
+        0.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            19.0,
+            10.0
+          ],
+          "size": [
+            10.0,
+            16.0,
+            9.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            0.0,
+            12.0,
+            15.0
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "origin": [
+            0.0,
+            19.0,
+            19.0
+          ],
+          "size": [
+            0.0,
+            16.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              36.0,
+              25.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            0.0,
+            12.0,
+            15.0
+          ],
+          "rotation": [
+            -90.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "skull",
+      "parent": "body",
+      "role": "Head",
+      "pivot": [
+        0.0,
+        13.0,
+        -9.0
+      ],
+      "rotation": [
+        -45.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -4.0,
+            9.70711,
+            -18.29289
+          ],
+          "size": [
+            8.0,
+            5.0,
+            10.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              25.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -6.0,
+            9.70711,
+            -14.29289
+          ],
+          "size": [
+            2.0,
+            5.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              40.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            4.0,
+            9.70711,
+            -14.29289
+          ],
+          "size": [
+            2.0,
+            5.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              40.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            -6.5,
+            14.70505,
+            -8.87722
+          ],
+          "size": [
+            3.0,
+            4.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              20.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": null,
+          "rotation": null
+        },
+        {
+          "origin": [
+            3.5,
+            14.70505,
+            -8.87722
+          ],
+          "size": [
+            3.0,
+            4.0,
+            1.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              20.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "tusks",
+      "parent": "skull",
+      "role": "None",
+      "pivot": [
+        0.0,
+        14.70711,
+        -15.29289
+      ],
+      "rotation": [
+        -45.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            5.45711,
+            -19.29289
+          ],
+          "size": [
+            2.0,
+            2.0,
+            7.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              11.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": true,
+          "pivot": [
+            1.0,
+            10.36468,
+            -14.09977
+          ],
+          "rotation": [
+            135.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "origin": [
+            3.0,
+            5.45711,
+            -19.29289
+          ],
+          "size": [
+            2.0,
+            2.0,
+            7.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              11.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": [
+            -1.0,
+            10.36468,
+            -14.09977
+          ],
+          "rotation": [
+            135.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "legs",
+      "parent": "root",
+      "role": "None",
+      "pivot": [
+        3.0,
+        6.0,
+        -5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": []
+    },
+    {
+      "name": "leftArm",
+      "parent": "legs",
+      "role": "FrontLeftLeg",
+      "pivot": [
+        3.0,
+        6.0,
+        -5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            0.0,
+            -7.0
+          ],
+          "size": [
+            4.0,
+            7.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "rightLeg",
+      "parent": "legs",
+      "role": "RightLeg",
+      "pivot": [
+        -3.0,
+        6.0,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            0.0,
+            5.0
+          ],
+          "size": [
+            4.0,
+            7.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "leftLeg",
+      "parent": "legs",
+      "role": "LeftLeg",
+      "pivot": [
+        3.0,
+        6.0,
+        7.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            1.0,
+            0.0,
+            5.0
+          ],
+          "size": [
+            4.0,
+            7.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "rightArm",
+      "parent": "legs",
+      "role": "FrontRightLeg",
+      "pivot": [
+        -3.0,
+        6.0,
+        -5.0
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -5.0,
+            0.0,
+            -7.0
+          ],
+          "size": [
+            4.0,
+            7.0,
+            4.0
+          ],
+          "uv": {
+            "Box": [
+              38.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

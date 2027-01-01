@@ -1,7 +1,7 @@
 pub const VOXEL_SIZE: f32 = 1.0;
 pub const CHUNK_SIZE: usize = 16;
 pub const CHUNK_VOLUME: usize = CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE;
-pub const MAX_VOXEL_TYPES: usize = 1024;
+pub const MAX_VOXEL_TYPES: usize = 2048;
 
 use bevy::platform::collections::HashMap;
 

@@ -1,0 +1,241 @@
+{
+  "tex_width": 16,
+  "tex_height": 16,
+  "scale": 1.0,
+  "bones": [
+    {
+      "name": "body",
+      "parent": null,
+      "role": "Body",
+      "pivot": [
+        0,
+        3.5,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2,
+            1.5,
+            -2
+          ],
+          "size": [
+            4,
+            4,
+            4
+          ],
+          "uv": {
+            "Box": [
+              0.0,
+              0.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "bill",
+      "parent": "body",
+      "role": "Head",
+      "pivot": [
+        0,
+        3.5,
+        -2
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -0.5,
+            3.0,
+            -2.5
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "uv": {
+            "Box": [
+              10.0,
+              8.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_wing",
+      "parent": "body",
+      "role": "RightWing",
+      "pivot": [
+        -2,
+        3.1999999999999993,
+        0.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -2.5,
+            1.6999999999999993,
+            0.0
+          ],
+          "size": [
+            0.5,
+            1.5,
+            2
+          ],
+          "uv": {
+            "Box": [
+              4.0,
+              4.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_wing",
+      "parent": "body",
+      "role": "LeftWing",
+      "pivot": [
+        2,
+        3.1999999999999993,
+        0.5
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            2,
+            1.6999999999999993,
+            0.0
+          ],
+          "size": [
+            0.5,
+            1.5,
+            2
+          ],
+          "uv": {
+            "Box": [
+              4.0,
+              4.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "right_leg",
+      "parent": null,
+      "role": "RightLeg",
+      "pivot": [
+        -1,
+        1.5,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            -1.5,
+            0.0,
+            -1
+          ],
+          "size": [
+            1,
+            1.5,
+            2
+          ],
+          "uv": {
+            "Box": [
+              6.0,
+              8.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    },
+    {
+      "name": "left_leg",
+      "parent": null,
+      "role": "LeftLeg",
+      "pivot": [
+        1,
+        1.5,
+        0
+      ],
+      "rotation": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "cubes": [
+        {
+          "origin": [
+            0.5,
+            0.0,
+            -1
+          ],
+          "size": [
+            1,
+            1.5,
+            2
+          ],
+          "uv": {
+            "Box": [
+              10.0,
+              8.0
+            ]
+          },
+          "inflate": 0.0,
+          "mirror": false,
+          "pivot": null,
+          "rotation": null
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,10 @@ impl BlockIcons {
             .cloned()
             .unwrap_or_else(|| self.fallback.clone())
     }
+
+    pub fn set_icon(&mut self, voxel: Voxel, handle: Handle<Image>) {
+        self.icons.insert(voxel, handle);
+    }
 }
 #[derive(Resource)]
 pub struct AnimatedBlockIcons {

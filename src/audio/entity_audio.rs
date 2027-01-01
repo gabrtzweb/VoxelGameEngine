@@ -133,6 +133,185 @@ pub const ENTITY_AUDIO_PATHS: &[&str] = &[
     "sounds/entities/fish/flop_01.ogg",
     "sounds/entities/fish/flop_02.ogg",
     "sounds/entities/fish/flop_03.ogg",
+    // crocodile
+    "sounds/entities/crocodile/idle_01.ogg",
+    "sounds/entities/crocodile/idle_02.ogg",
+    "sounds/entities/crocodile/idle_03.ogg",
+    "sounds/entities/crocodile/hurt_01.ogg",
+    "sounds/entities/crocodile/hurt_02.ogg",
+    "sounds/entities/crocodile/hurt_03.ogg",
+    "sounds/entities/crocodile/death_01.ogg",
+    "sounds/entities/crocodile/death_02.ogg",
+    "sounds/entities/crocodile/attack_01.ogg",
+    "sounds/entities/crocodile/attack_02.ogg",
+    "sounds/entities/crocodile/attack_03.ogg",
+    // giant_squid
+    "sounds/entities/giant_squid/hurt_01.ogg",
+    "sounds/entities/giant_squid/hurt_02.ogg",
+    "sounds/entities/giant_squid/hurt_03.ogg",
+    "sounds/entities/giant_squid/death_01.ogg",
+    "sounds/entities/giant_squid/death_02.ogg",
+    "sounds/entities/giant_squid/death_03.ogg",
+    // jelly
+    "sounds/entities/jelly/idle_01.ogg",
+    "sounds/entities/jelly/idle_02.ogg",
+    "sounds/entities/jelly/idle_03.ogg",
+    "sounds/entities/jelly/hurt_01.ogg",
+    "sounds/entities/jelly/hurt_02.ogg",
+    "sounds/entities/jelly/hurt_03.ogg",
+    "sounds/entities/jelly/death_01.ogg",
+    "sounds/entities/jelly/death_02.ogg",
+    "sounds/entities/jelly/death_03.ogg",
+    // eagle
+    "sounds/entities/eagle/idle_01.ogg",
+    "sounds/entities/eagle/idle_02.ogg",
+    "sounds/entities/eagle/hurt_01.ogg",
+    "sounds/entities/eagle/hurt_02.ogg",
+    "sounds/entities/eagle/death_01.ogg",
+    "sounds/entities/eagle/death_02.ogg",
+    // gull
+    "sounds/entities/gull/idle_01.ogg",
+    "sounds/entities/gull/idle_02.ogg",
+    "sounds/entities/gull/idle_03.ogg",
+    "sounds/entities/gull/hurt_01.ogg",
+    "sounds/entities/gull/hurt_02.ogg",
+    "sounds/entities/gull/hurt_03.ogg",
+    "sounds/entities/gull/death_01.ogg",
+    // vulture
+    "sounds/entities/vulture/idle_01.ogg",
+    "sounds/entities/vulture/idle_02.ogg",
+    "sounds/entities/vulture/idle_03.ogg",
+    "sounds/entities/vulture/hurt_01.ogg",
+    "sounds/entities/vulture/hurt_02.ogg",
+    "sounds/entities/vulture/hurt_03.ogg",
+    "sounds/entities/vulture/death_01.ogg",
+    "sounds/entities/vulture/death_02.ogg",
+    "sounds/entities/vulture/death_03.ogg",
+    // raven
+    "sounds/entities/raven/idle_01.ogg",
+    "sounds/entities/raven/idle_02.ogg",
+    "sounds/entities/raven/hurt_01.ogg",
+    "sounds/entities/raven/hurt_02.ogg",
+    "sounds/entities/raven/death_01.ogg",
+    "sounds/entities/raven/death_02.ogg",
+    // blue_jay
+    "sounds/entities/blue_jay/idle_01.ogg",
+    "sounds/entities/blue_jay/idle_02.ogg",
+    // canary
+    "sounds/entities/canary/idle_01.ogg",
+    "sounds/entities/canary/idle_02.ogg",
+    "sounds/entities/canary/idle_03.ogg",
+    // cardinal
+    "sounds/entities/cardinal/idle_01.ogg",
+    "sounds/entities/cardinal/idle_02.ogg",
+    "sounds/entities/cardinal/idle_03.ogg",
+    // robin
+    "sounds/entities/robin/idle_01.ogg",
+    "sounds/entities/robin/idle_02.ogg",
+    "sounds/entities/robin/idle_03.ogg",
+    // ant
+    "sounds/entities/ant/idle_01.ogg",
+    "sounds/entities/ant/idle_02.ogg",
+    "sounds/entities/ant/idle_03.ogg",
+    "sounds/entities/ant/hurt_01.ogg",
+    "sounds/entities/ant/hurt_02.ogg",
+    "sounds/entities/ant/hurt_03.ogg",
+    "sounds/entities/ant/death_01.ogg",
+    "sounds/entities/ant/death_02.ogg",
+    "sounds/entities/ant/death_03.ogg",
+    // termite
+    "sounds/entities/termite/idle_01.ogg",
+    "sounds/entities/termite/idle_02.ogg",
+    "sounds/entities/termite/idle_03.ogg",
+    "sounds/entities/termite/hurt_01.ogg",
+    "sounds/entities/termite/hurt_02.ogg",
+    "sounds/entities/termite/hurt_03.ogg",
+    "sounds/entities/termite/death_01.ogg",
+    "sounds/entities/termite/death_02.ogg",
+    // orca
+    "sounds/entities/orca/idle_01.ogg",
+    "sounds/entities/orca/idle_02.ogg",
+    "sounds/entities/orca/idle_03.ogg",
+    "sounds/entities/orca/hurt_01.ogg",
+    "sounds/entities/orca/hurt_02.ogg",
+    "sounds/entities/orca/hurt_03.ogg",
+    "sounds/entities/orca/death_01.ogg",
+    "sounds/entities/orca/death_02.ogg",
+    "sounds/entities/orca/attack_01.ogg",
+    "sounds/entities/orca/attack_02.ogg",
+    // whale
+    "sounds/entities/whale/idle_01.ogg",
+    "sounds/entities/whale/idle_02.ogg",
+    "sounds/entities/whale/idle_03.ogg",
+    "sounds/entities/whale/hurt_01.ogg",
+    "sounds/entities/whale/hurt_02.ogg",
+    "sounds/entities/whale/hurt_03.ogg",
+    "sounds/entities/whale/death_01.ogg",
+    "sounds/entities/whale/death_02.ogg",
+    // shark
+    "sounds/entities/shark/idle_01.ogg",
+    "sounds/entities/shark/idle_02.ogg",
+    "sounds/entities/shark/idle_03.ogg",
+    "sounds/entities/shark/hurt_01.ogg",
+    "sounds/entities/shark/hurt_02.ogg",
+    "sounds/entities/shark/hurt_03.ogg",
+    "sounds/entities/shark/death_01.ogg",
+    "sounds/entities/shark/death_02.ogg",
+    "sounds/entities/shark/attack_01.ogg",
+    "sounds/entities/shark/attack_02.ogg",
+    // ray
+    "sounds/entities/ray/idle_01.ogg",
+    "sounds/entities/ray/idle_02.ogg",
+    "sounds/entities/ray/idle_03.ogg",
+    "sounds/entities/ray/hurt_01.ogg",
+    "sounds/entities/ray/hurt_02.ogg",
+    "sounds/entities/ray/death_01.ogg",
+    "sounds/entities/ray/death_02.ogg",
+    // narwhal
+    "sounds/entities/narwhal/idle_01.ogg",
+    "sounds/entities/narwhal/idle_02.ogg",
+    "sounds/entities/narwhal/idle_03.ogg",
+    "sounds/entities/narwhal/hurt_01.ogg",
+    "sounds/entities/narwhal/hurt_02.ogg",
+    "sounds/entities/narwhal/death_01.ogg",
+    // octopus
+    "sounds/entities/octopus/idle_01.ogg",
+    "sounds/entities/octopus/idle_02.ogg",
+    "sounds/entities/octopus/idle_03.ogg",
+    "sounds/entities/octopus/hurt_01.ogg",
+    "sounds/entities/octopus/hurt_02.ogg",
+    "sounds/entities/octopus/hurt_03.ogg",
+    "sounds/entities/octopus/death_01.ogg",
+    "sounds/entities/octopus/death_02.ogg",
+    // turtle
+    "sounds/entities/turtle/idle_01.ogg",
+    "sounds/entities/turtle/idle_02.ogg",
+    "sounds/entities/turtle/idle_03.ogg",
+    "sounds/entities/turtle/hurt_01.ogg",
+    "sounds/entities/turtle/hurt_02.ogg",
+    "sounds/entities/turtle/hurt_03.ogg",
+    "sounds/entities/turtle/death_01.ogg",
+    "sounds/entities/turtle/death_02.ogg",
+    "sounds/entities/turtle/death_03.ogg",
+    // piranha
+    "sounds/entities/piranha/hurt_01.ogg",
+    "sounds/entities/piranha/hurt_02.ogg",
+    "sounds/entities/piranha/death_01.ogg",
+    "sounds/entities/piranha/death_02.ogg",
+    "sounds/entities/piranha/attack_01.ogg",
+    "sounds/entities/piranha/attack_02.ogg",
+    "sounds/entities/piranha/attack_03.ogg",
+    // anglerfish
+    "sounds/entities/anglerfish/idle_01.ogg",
+    "sounds/entities/anglerfish/idle_02.ogg",
+    "sounds/entities/anglerfish/idle_03.ogg",
+    // catfish
+    "sounds/entities/catfish/hurt_01.ogg",
+    "sounds/entities/catfish/hurt_02.ogg",
+    "sounds/entities/catfish/hurt_03.ogg",
+    "sounds/entities/catfish/death_01.ogg",
+    "sounds/entities/catfish/death_02.ogg",
+    "sounds/entities/catfish/death_03.ogg",
 ];
 
 #[derive(Event, Debug, Clone, Copy)]
@@ -316,17 +495,17 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
             "sounds/entities/goat/death_02.ogg",
             "sounds/entities/goat/death_03.ogg",
         ],
-        (Songbird, Idle) => &[
+        (Finch | Sparrow, Idle) => &[
             "sounds/entities/songbird/idle_01.ogg",
             "sounds/entities/songbird/idle_02.ogg",
             "sounds/entities/songbird/idle_03.ogg",
         ],
-        (Songbird, Hurt) => &[
+        (BlueJay | Canary | Cardinal | Finch | Robin | Sparrow, Hurt) => &[
             "sounds/entities/songbird/hurt_01.ogg",
             "sounds/entities/songbird/hurt_02.ogg",
             "sounds/entities/songbird/hurt_03.ogg",
         ],
-        (Songbird, Death) => &[
+        (BlueJay | Canary | Cardinal | Finch | Robin | Sparrow, Death) => &[
             "sounds/entities/songbird/death_01.ogg",
             "sounds/entities/songbird/death_02.ogg",
             "sounds/entities/songbird/death_03.ogg",
@@ -344,7 +523,286 @@ fn species_paths(kind: AnimalKind, sound: AnimalSoundKind) -> &'static [&'static
             "sounds/entities/owl/death_01.ogg",
             "sounds/entities/owl/death_02.ogg",
         ],
-        (Cod | Salmon | TropicalFish | Pufferfish, Hurt | Death) => &[
+        (Crocodile, Idle) => &[
+            "sounds/entities/crocodile/idle_01.ogg",
+            "sounds/entities/crocodile/idle_02.ogg",
+            "sounds/entities/crocodile/idle_03.ogg",
+        ],
+        (Crocodile, Hurt) => &[
+            "sounds/entities/crocodile/hurt_01.ogg",
+            "sounds/entities/crocodile/hurt_02.ogg",
+            "sounds/entities/crocodile/hurt_03.ogg",
+        ],
+        (Crocodile, Death) => &[
+            "sounds/entities/crocodile/death_01.ogg",
+            "sounds/entities/crocodile/death_02.ogg",
+        ],
+        (Crocodile, Attack) => &[
+            "sounds/entities/crocodile/attack_01.ogg",
+            "sounds/entities/crocodile/attack_02.ogg",
+            "sounds/entities/crocodile/attack_03.ogg",
+        ],
+        (GiantSquid | Squid, Hurt) => &[
+            "sounds/entities/giant_squid/hurt_01.ogg",
+            "sounds/entities/giant_squid/hurt_02.ogg",
+            "sounds/entities/giant_squid/hurt_03.ogg",
+        ],
+        (GiantSquid | Squid, Death) => &[
+            "sounds/entities/giant_squid/death_01.ogg",
+            "sounds/entities/giant_squid/death_02.ogg",
+            "sounds/entities/giant_squid/death_03.ogg",
+        ],
+        (Jelly, Idle) => &[
+            "sounds/entities/jelly/idle_01.ogg",
+            "sounds/entities/jelly/idle_02.ogg",
+            "sounds/entities/jelly/idle_03.ogg",
+        ],
+        (Jelly, Hurt) => &[
+            "sounds/entities/jelly/hurt_01.ogg",
+            "sounds/entities/jelly/hurt_02.ogg",
+            "sounds/entities/jelly/hurt_03.ogg",
+        ],
+        (Jelly, Death) => &[
+            "sounds/entities/jelly/death_01.ogg",
+            "sounds/entities/jelly/death_02.ogg",
+            "sounds/entities/jelly/death_03.ogg",
+        ],
+        (Eagle, Idle) => &[
+            "sounds/entities/eagle/idle_01.ogg",
+            "sounds/entities/eagle/idle_02.ogg",
+        ],
+        (Eagle, Hurt) => &[
+            "sounds/entities/eagle/hurt_01.ogg",
+            "sounds/entities/eagle/hurt_02.ogg",
+        ],
+        (Eagle, Death) => &[
+            "sounds/entities/eagle/death_01.ogg",
+            "sounds/entities/eagle/death_02.ogg",
+        ],
+        (Gull, Idle) => &[
+            "sounds/entities/gull/idle_01.ogg",
+            "sounds/entities/gull/idle_02.ogg",
+            "sounds/entities/gull/idle_03.ogg",
+        ],
+        (Gull, Hurt) => &[
+            "sounds/entities/gull/hurt_01.ogg",
+            "sounds/entities/gull/hurt_02.ogg",
+            "sounds/entities/gull/hurt_03.ogg",
+        ],
+        (Gull, Death) => &[
+            "sounds/entities/gull/death_01.ogg",
+        ],
+        (Vulture, Idle) => &[
+            "sounds/entities/vulture/idle_01.ogg",
+            "sounds/entities/vulture/idle_02.ogg",
+            "sounds/entities/vulture/idle_03.ogg",
+        ],
+        (Vulture, Hurt) => &[
+            "sounds/entities/vulture/hurt_01.ogg",
+            "sounds/entities/vulture/hurt_02.ogg",
+            "sounds/entities/vulture/hurt_03.ogg",
+        ],
+        (Vulture, Death) => &[
+            "sounds/entities/vulture/death_01.ogg",
+            "sounds/entities/vulture/death_02.ogg",
+            "sounds/entities/vulture/death_03.ogg",
+        ],
+        (Raven, Idle) => &[
+            "sounds/entities/raven/idle_01.ogg",
+            "sounds/entities/raven/idle_02.ogg",
+        ],
+        (Raven, Hurt) => &[
+            "sounds/entities/raven/hurt_01.ogg",
+            "sounds/entities/raven/hurt_02.ogg",
+        ],
+        (Raven, Death) => &[
+            "sounds/entities/raven/death_01.ogg",
+            "sounds/entities/raven/death_02.ogg",
+        ],
+        (BlueJay, Idle) => &[
+            "sounds/entities/blue_jay/idle_01.ogg",
+            "sounds/entities/blue_jay/idle_02.ogg",
+        ],
+        (Canary, Idle) => &[
+            "sounds/entities/canary/idle_01.ogg",
+            "sounds/entities/canary/idle_02.ogg",
+            "sounds/entities/canary/idle_03.ogg",
+        ],
+        (Cardinal, Idle) => &[
+            "sounds/entities/cardinal/idle_01.ogg",
+            "sounds/entities/cardinal/idle_02.ogg",
+            "sounds/entities/cardinal/idle_03.ogg",
+        ],
+        (Robin, Idle) => &[
+            "sounds/entities/robin/idle_01.ogg",
+            "sounds/entities/robin/idle_02.ogg",
+            "sounds/entities/robin/idle_03.ogg",
+        ],
+        (Ant, Idle) => &[
+            "sounds/entities/ant/idle_01.ogg",
+            "sounds/entities/ant/idle_02.ogg",
+            "sounds/entities/ant/idle_03.ogg",
+        ],
+        (Ant, Hurt) => &[
+            "sounds/entities/ant/hurt_01.ogg",
+            "sounds/entities/ant/hurt_02.ogg",
+            "sounds/entities/ant/hurt_03.ogg",
+        ],
+        (Ant, Death) => &[
+            "sounds/entities/ant/death_01.ogg",
+            "sounds/entities/ant/death_02.ogg",
+            "sounds/entities/ant/death_03.ogg",
+        ],
+        (Termite, Idle) => &[
+            "sounds/entities/termite/idle_01.ogg",
+            "sounds/entities/termite/idle_02.ogg",
+            "sounds/entities/termite/idle_03.ogg",
+        ],
+        (Termite, Hurt) => &[
+            "sounds/entities/termite/hurt_01.ogg",
+            "sounds/entities/termite/hurt_02.ogg",
+            "sounds/entities/termite/hurt_03.ogg",
+        ],
+        (Termite, Death) => &[
+            "sounds/entities/termite/death_01.ogg",
+            "sounds/entities/termite/death_02.ogg",
+        ],
+        (Orca, Idle) => &[
+            "sounds/entities/orca/idle_01.ogg",
+            "sounds/entities/orca/idle_02.ogg",
+            "sounds/entities/orca/idle_03.ogg",
+        ],
+        (Orca, Hurt) => &[
+            "sounds/entities/orca/hurt_01.ogg",
+            "sounds/entities/orca/hurt_02.ogg",
+            "sounds/entities/orca/hurt_03.ogg",
+        ],
+        (Orca, Death) => &[
+            "sounds/entities/orca/death_01.ogg",
+            "sounds/entities/orca/death_02.ogg",
+        ],
+        (Orca, Attack) => &[
+            "sounds/entities/orca/attack_01.ogg",
+            "sounds/entities/orca/attack_02.ogg",
+        ],
+        (Whale, Idle) => &[
+            "sounds/entities/whale/idle_01.ogg",
+            "sounds/entities/whale/idle_02.ogg",
+            "sounds/entities/whale/idle_03.ogg",
+        ],
+        (Whale, Hurt) => &[
+            "sounds/entities/whale/hurt_01.ogg",
+            "sounds/entities/whale/hurt_02.ogg",
+            "sounds/entities/whale/hurt_03.ogg",
+        ],
+        (Whale, Death) => &[
+            "sounds/entities/whale/death_01.ogg",
+            "sounds/entities/whale/death_02.ogg",
+        ],
+        (ReefShark | GreatWhiteShark | HammerheadShark, Idle) => &[
+            "sounds/entities/shark/idle_01.ogg",
+            "sounds/entities/shark/idle_02.ogg",
+            "sounds/entities/shark/idle_03.ogg",
+        ],
+        (ReefShark | GreatWhiteShark | HammerheadShark, Hurt) => &[
+            "sounds/entities/shark/hurt_01.ogg",
+            "sounds/entities/shark/hurt_02.ogg",
+            "sounds/entities/shark/hurt_03.ogg",
+        ],
+        (ReefShark | GreatWhiteShark | HammerheadShark, Death) => &[
+            "sounds/entities/shark/death_01.ogg",
+            "sounds/entities/shark/death_02.ogg",
+        ],
+        (ReefShark | GreatWhiteShark | HammerheadShark, Attack) => &[
+            "sounds/entities/shark/attack_01.ogg",
+            "sounds/entities/shark/attack_02.ogg",
+        ],
+        (Stingray, Idle) => &[
+            "sounds/entities/ray/idle_01.ogg",
+            "sounds/entities/ray/idle_02.ogg",
+            "sounds/entities/ray/idle_03.ogg",
+        ],
+        (Stingray, Hurt) => &[
+            "sounds/entities/ray/hurt_01.ogg",
+            "sounds/entities/ray/hurt_02.ogg",
+        ],
+        (Stingray, Death) => &[
+            "sounds/entities/ray/death_01.ogg",
+            "sounds/entities/ray/death_02.ogg",
+        ],
+        (Narwhal, Idle) => &[
+            "sounds/entities/narwhal/idle_01.ogg",
+            "sounds/entities/narwhal/idle_02.ogg",
+            "sounds/entities/narwhal/idle_03.ogg",
+        ],
+        (Narwhal, Hurt) => &[
+            "sounds/entities/narwhal/hurt_01.ogg",
+            "sounds/entities/narwhal/hurt_02.ogg",
+        ],
+        (Narwhal, Death) => &[
+            "sounds/entities/narwhal/death_01.ogg",
+        ],
+        (Octopus, Idle) => &[
+            "sounds/entities/octopus/idle_01.ogg",
+            "sounds/entities/octopus/idle_02.ogg",
+            "sounds/entities/octopus/idle_03.ogg",
+        ],
+        (Octopus, Hurt) => &[
+            "sounds/entities/octopus/hurt_01.ogg",
+            "sounds/entities/octopus/hurt_02.ogg",
+            "sounds/entities/octopus/hurt_03.ogg",
+        ],
+        (Octopus, Death) => &[
+            "sounds/entities/octopus/death_01.ogg",
+            "sounds/entities/octopus/death_02.ogg",
+        ],
+        (Turtle, Idle) => &[
+            "sounds/entities/turtle/idle_01.ogg",
+            "sounds/entities/turtle/idle_02.ogg",
+            "sounds/entities/turtle/idle_03.ogg",
+        ],
+        (Turtle, Hurt) => &[
+            "sounds/entities/turtle/hurt_01.ogg",
+            "sounds/entities/turtle/hurt_02.ogg",
+            "sounds/entities/turtle/hurt_03.ogg",
+        ],
+        (Turtle, Death) => &[
+            "sounds/entities/turtle/death_01.ogg",
+            "sounds/entities/turtle/death_02.ogg",
+            "sounds/entities/turtle/death_03.ogg",
+        ],
+        (Piranha, Hurt) => &[
+            "sounds/entities/piranha/hurt_01.ogg",
+            "sounds/entities/piranha/hurt_02.ogg",
+        ],
+        (Piranha, Death) => &[
+            "sounds/entities/piranha/death_01.ogg",
+            "sounds/entities/piranha/death_02.ogg",
+        ],
+        (Piranha, Attack) => &[
+            "sounds/entities/piranha/attack_01.ogg",
+            "sounds/entities/piranha/attack_02.ogg",
+            "sounds/entities/piranha/attack_03.ogg",
+        ],
+        (Anglerfish, Idle) => &[
+            "sounds/entities/anglerfish/idle_01.ogg",
+            "sounds/entities/anglerfish/idle_02.ogg",
+            "sounds/entities/anglerfish/idle_03.ogg",
+        ],
+        (Catfish, Hurt) => &[
+            "sounds/entities/catfish/hurt_01.ogg",
+            "sounds/entities/catfish/hurt_02.ogg",
+            "sounds/entities/catfish/hurt_03.ogg",
+        ],
+        (Catfish, Death) => &[
+            "sounds/entities/catfish/death_01.ogg",
+            "sounds/entities/catfish/death_02.ogg",
+            "sounds/entities/catfish/death_03.ogg",
+        ],
+        (
+            Cod | Salmon | Pufferfish | Anglerfish | Bass | Carp | Cavefish | Koi | Dolphin,
+            Hurt | Death,
+        ) => &[
             "sounds/entities/fish/flop_01.ogg",
             "sounds/entities/fish/flop_02.ogg",
             "sounds/entities/fish/flop_03.ogg",
@@ -445,11 +903,19 @@ fn handle_entity_audio(
         .trigger(PlaySpatialSfxEvent::new(handle, position, volume, max_dist).with_speed(speed));
 }
 
-fn is_fish(kind: AnimalKind) -> bool {
-    matches!(
-        kind,
-        AnimalKind::Cod | AnimalKind::Salmon | AnimalKind::TropicalFish | AnimalKind::Pufferfish
-    )
+fn is_silent_fish(kind: AnimalKind) -> bool {
+    kind.is_aquatic()
+        && !matches!(
+            kind,
+            AnimalKind::Whale
+                | AnimalKind::Orca
+                | AnimalKind::Narwhal
+                | AnimalKind::Dolphin
+                | AnimalKind::Turtle
+                | AnimalKind::Jelly
+                | AnimalKind::GiantSquid
+                | AnimalKind::Octopus
+        )
 }
 
 fn update_animal_idle_audio(
@@ -487,7 +953,7 @@ fn update_animal_idle_audio(
         let MobKind::Animal(kind) = mob.kind else {
             continue;
         };
-        if is_fish(kind) {
+        if is_silent_fish(kind) {
             continue;
         }
         let timer = timers

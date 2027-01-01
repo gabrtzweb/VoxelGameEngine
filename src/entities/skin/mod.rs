@@ -1,7 +1,8 @@
+pub mod portrait;
 pub mod procedural;
 
 pub use procedural::export_all_entity_uv_pngs;
-use procedural::{generate_animal_atlas, generate_enemy_atlas, wang_hash};
+use procedural::{generate_enemy_atlas, wang_hash};
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -12,7 +13,11 @@ use bevy::{
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
+use image::RgbaImage;
 
+use super::rig::model::{
+    CompiledEntityModel, build_bone_mesh, compute_model_bounds, load_entity_model_def,
+};
 use super::species::{AnimalKind, EnemyFamily, EnemySubrace, MobKind};
 
 pub const ENEMY_ATLAS_SIZE: u32 = 128;
@@ -115,7 +120,7 @@ pub fn enemy_skin_ramp(subrace: EnemySubrace, variant: u8) -> MobSkinRamp {
     }
 }
 
-/// Shared GPU meshes and materials reused by all mobs and hit particles (zero per-spawn/per-hit GPU stalls).
+/// Shared GPU meshes and materials reused by all mobs and hit particles.
 #[derive(Clone)]
 pub struct MobSharedAssets {
     pub hp_bg_mesh: Handle<Mesh>,
@@ -134,13 +139,13 @@ pub struct MobSharedAssets {
     pub spark_mat: Handle<StandardMaterial>,
 }
 
-/// Caches generated `StandardMaterial`s, `16x16` face portraits, and reusable rig GPU meshes.
+/// Caches generated `StandardMaterial`s, live-rendered portraits, and compiled 3D rig GPU meshes.
 #[derive(Resource, Default)]
 pub struct MobMaterialCache {
-    materials: HashMap<(MobKind, u8), Handle<StandardMaterial>>,
-    portraits: HashMap<(MobKind, u8), Handle<Image>>,
+    materials: HashMap<(MobKind, u8, bool), Handle<StandardMaterial>>,
+    portraits: HashMap<(MobKind, u8, bool), Handle<Image>>,
     pub(crate) enemy_meshes: HashMap<EnemyFamily, [Handle<Mesh>; 4]>,
-    pub(crate) animal_meshes: HashMap<AnimalKind, Vec<Handle<Mesh>>>,
+    pub(crate) animal_models: HashMap<(AnimalKind, u8, bool), CompiledEntityModel>,
     pub(crate) npc_limb_meshes: Option<[Handle<Mesh>; 4]>,
     pub(crate) npc_head_meshes: HashMap<
         (
@@ -228,48 +233,63 @@ impl MobMaterialCache {
         self.shared = Some(s.clone());
         s
     }
-}
 
-/// Preloads all mob PNG atlases and shared GPU assets once at Startup so runtime spawning
-/// never hits the disk or compiles new GPU materials mid-frame (zero gameplay stutter).
-pub fn preload_mob_assets_startup(
-    mut mat_cache: ResMut<MobMaterialCache>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut images: ResMut<Assets<Image>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    asset_server: Res<AssetServer>,
-) {
-    mat_cache.ensure_shared(&mut meshes, &mut materials);
-    for &kind in &MobKind::ALL {
-        if kind.is_npc() {
-            continue;
+    pub fn ensure_animal_model(
+        &mut self,
+        animal: AnimalKind,
+        variant: u8,
+        is_baby: bool,
+        meshes: &mut Assets<Mesh>,
+    ) -> Option<&CompiledEntityModel> {
+        let effective_baby = is_baby && animal.has_baby();
+        let model_var = model_variant_for(animal, variant);
+        let key = (animal, model_var, effective_baby);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.animal_models.entry(key) {
+            let def = load_entity_model_def(animal, model_var, effective_baby)?;
+            let (bounds_min, bounds_max) = compute_model_bounds(&def);
+            let bone_meshes = def
+                .bones
+                .iter()
+                .map(|b| build_bone_mesh(b, def.tex_width, def.tex_height).map(|m| meshes.add(m)))
+                .collect();
+            e.insert(CompiledEntityModel {
+                def,
+                bone_meshes,
+                bounds_min,
+                bounds_max,
+            });
         }
-        for variant in 0..3u8 {
-            mat_cache.get_or_create(kind, variant, &mut images, &mut materials, &asset_server);
-        }
+        self.animal_models.get(&key)
     }
-}
 
-impl MobMaterialCache {
     pub fn get_or_create(
         &mut self,
         kind: MobKind,
         variant: u8,
+        is_baby: bool,
+        meshes: &mut Assets<Mesh>,
         images: &mut Assets<Image>,
         materials: &mut Assets<StandardMaterial>,
         _asset_server: &AssetServer,
     ) -> Handle<StandardMaterial> {
-        let key = (kind, variant % 3);
+        let eff_baby = match kind {
+            MobKind::Animal(a) => is_baby && a.has_baby(),
+            _ => false,
+        };
+        let eff_var = match kind {
+            MobKind::Animal(a) => variant % a.variant_count().max(1),
+            _ => variant % 3,
+        };
+        let key = (kind, eff_var, eff_baby);
         if let Some(h) = self.materials.get(&key) {
             return h.clone();
         }
 
         // NPCs use randomized dynamic character skins (reusing the Player Character Creator compositor)
         if let MobKind::Npc(subrace) = kind {
-            let appearance = random_npc_appearance(subrace, variant);
+            let appearance = random_npc_appearance(subrace, eff_var);
             let atlas_img =
                 crate::player::appearance::compose_character_skin_image(&appearance, subrace);
-            // Extract the 16x16 front face at (16, 16) from the 128x128 character skin atlas
             let portrait = extract_subrect_portrait(&atlas_img, 16, 16, 16, 16);
             let texture_handle = images.add(atlas_img);
             self.portraits.insert(key, images.add(portrait));
@@ -284,9 +304,54 @@ impl MobMaterialCache {
             return mat;
         }
 
-        // Priority 1: Load directly from disk PNG in assets/textures/entities/ so user edits apply immediately!
-        // Checks `<id>_<variant>.png` first, then `<id>.png`.
-        let variant_disk = format!("assets/textures/entities/{}_{}.png", kind.id(), key.1);
+        if let MobKind::Animal(animal) = kind {
+            // Ensure 3D model definition is loaded so we can render its live 3D portrait.
+            let model_var = model_variant_for(animal, eff_var);
+            self.ensure_animal_model(animal, eff_var, eff_baby, meshes);
+            let path = resolve_animal_texture_path(animal, eff_var, eff_baby);
+            if let Some(rgba) = path.as_deref().and_then(|p| image::open(p).ok().map(|i| i.into_rgba8()))
+            {
+                let portrait_img =
+                    if let Some(compiled) = self.animal_models.get(&(animal, model_var, eff_baby)) {
+                        portrait::render_model_portrait(&compiled.def, &rgba)
+                    } else {
+                        extract_rgba_portrait(&rgba)
+                    };
+                let (w, h) = rgba.dimensions();
+                let atlas_img = make_nearest_image(w, h, rgba.into_raw());
+                let texture_handle = images.add(atlas_img);
+                self.portraits.insert(key, images.add(portrait_img));
+                let mat = materials.add(StandardMaterial {
+                    base_color_texture: Some(texture_handle),
+                    alpha_mode: AlphaMode::Mask(0.5),
+                    cull_mode: None,
+                    double_sided: true,
+                    perceptual_roughness: if animal.is_aquatic() { 0.72 } else { 0.88 },
+                    metallic: 0.0,
+                    reflectance: 0.14,
+                    ..default()
+                });
+                self.materials.insert(key, mat.clone());
+                return mat;
+            } else {
+                warn!("Missing entity texture for {} (baby={eff_baby}, v={eff_var})", animal.asset_stem());
+                let fallback = make_nearest_image(1, 1, vec![255, 0, 255, 255]);
+                let tex_h = images.add(fallback.clone());
+                self.portraits.insert(key, images.add(fallback));
+                let mat = materials.add(StandardMaterial {
+                    base_color_texture: Some(tex_h),
+                    ..default()
+                });
+                self.materials.insert(key, mat.clone());
+                return mat;
+            }
+        }
+
+        // Enemies keep their procedural 27-tone atlases (with optional disk override).
+        let MobKind::Enemy(subrace) = kind else {
+            unreachable!()
+        };
+        let variant_disk = format!("assets/textures/entities/{}_{}.png", kind.id(), eff_var);
         let generic_disk = format!("assets/textures/entities/{}.png", kind.id());
         let disk_path = if Path::new(&variant_disk).exists() {
             Some(variant_disk)
@@ -299,25 +364,15 @@ impl MobMaterialCache {
         let (atlas_img, face_portrait, roughness) = if let Some(path) = disk_path
             && let Some((loaded_atlas, loaded_portrait)) = load_png_atlas_and_portrait(&path)
         {
-            let rough = match kind {
-                MobKind::Enemy(sr) => enemy_skin_ramp(sr, key.1).roughness,
-                MobKind::Animal(_) => 0.88,
-                MobKind::Npc(_) => 0.84,
-            };
-            (loaded_atlas, loaded_portrait, rough)
+            (
+                loaded_atlas,
+                loaded_portrait,
+                enemy_skin_ramp(subrace, eff_var).roughness,
+            )
         } else {
-            match kind {
-                MobKind::Enemy(subrace) => {
-                    let ramp = enemy_skin_ramp(subrace, key.1);
-                    let (atlas, face) = generate_enemy_atlas(subrace, ramp);
-                    (atlas, face, ramp.roughness)
-                }
-                MobKind::Animal(animal) => {
-                    let (atlas, face) = generate_animal_atlas(animal, key.1);
-                    (atlas, face, 0.90)
-                }
-                MobKind::Npc(_) => unreachable!(),
-            }
+            let ramp = enemy_skin_ramp(subrace, eff_var);
+            let (atlas, face) = generate_enemy_atlas(subrace, ramp);
+            (atlas, face, ramp.roughness)
         };
 
         let texture_handle = images.add(atlas_img);
@@ -334,49 +389,185 @@ impl MobMaterialCache {
         mat
     }
 
-    pub fn get_portrait(&self, kind: MobKind, variant: u8) -> Option<Handle<Image>> {
-        self.portraits.get(&(kind, variant % 3)).cloned()
+    pub fn get_portrait(&self, kind: MobKind, variant: u8, is_baby: bool) -> Option<Handle<Image>> {
+        let eff_baby = match kind {
+            MobKind::Animal(a) => is_baby && a.has_baby(),
+            _ => false,
+        };
+        let eff_var = match kind {
+            MobKind::Animal(a) => variant % a.variant_count().max(1),
+            _ => variant % 3,
+        };
+        self.portraits
+            .get(&(kind, eff_var, eff_baby))
+            .or_else(|| self.portraits.get(&(kind, 0, eff_baby)))
+            .or_else(|| self.portraits.get(&(kind, 0, false)))
+            .cloned()
     }
 }
 
-/// Loads a user-editable PNG from disk as a Nearest-filtered Bevy `Image` and extracts its 16x16 face portrait.
-pub(super) fn load_png_atlas_and_portrait(path: &str) -> Option<(Image, Image)> {
-    let rgba = image::open(path).ok()?.into_rgba8();
-    let (w, h) = rgba.dimensions();
-    let raw = rgba.into_raw();
+pub(crate) fn model_variant_for(animal: AnimalKind, variant: u8) -> u8 {
+    if animal == AnimalKind::Jelly {
+        variant % 3
+    } else {
+        0
+    }
+}
 
-    // Extract top-left 16x16 face region for Target HUD portrait
+/// Resolves the prefixed PNG file for a wildlife species, variant, and age.
+fn resolve_animal_texture_path(animal: AnimalKind, variant: u8, is_baby: bool) -> Option<String> {
+    if animal == AnimalKind::Jelly {
+        let p = match variant % 3 {
+            0 => "assets/textures/entities/aquatic_jelly_small.png",
+            1 => "assets/textures/entities/aquatic_jelly.png",
+            _ => "assets/textures/entities/aquatic_jelly_large.png",
+        };
+        return Path::new(p).exists().then(|| p.to_string());
+    }
+    let stem = animal.asset_stem();
+    let candidates: Vec<String> = if is_baby {
+        if variant > 0 {
+            vec![
+                format!("assets/textures/entities/{stem}_baby{variant}.png"),
+                format!("assets/textures/entities/{stem}_baby.png"),
+                format!("assets/textures/entities/{stem}{variant}.png"),
+                format!("assets/textures/entities/{stem}.png"),
+            ]
+        } else {
+            vec![
+                format!("assets/textures/entities/{stem}_baby.png"),
+                format!("assets/textures/entities/{stem}.png"),
+            ]
+        }
+    } else if variant > 0 {
+        vec![
+            format!("assets/textures/entities/{stem}{variant}.png"),
+            format!("assets/textures/entities/{stem}.png"),
+        ]
+    } else {
+        vec![format!("assets/textures/entities/{stem}.png")]
+    };
+    candidates.into_iter().find(|p| Path::new(p).exists())
+}
+
+/// Preloads all mob models, textures, and live 3D portraits once at Startup.
+pub fn preload_mob_assets_startup(
+    mut mat_cache: ResMut<MobMaterialCache>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
+) {
+    mat_cache.ensure_shared(&mut meshes, &mut materials);
+    for &kind in &MobKind::ALL {
+        match kind {
+            MobKind::Npc(_) => {
+                mat_cache.get_or_create(
+                    kind,
+                    0,
+                    false,
+                    &mut meshes,
+                    &mut images,
+                    &mut materials,
+                    &asset_server,
+                );
+            }
+            MobKind::Enemy(_) => {
+                for variant in 0..3u8 {
+                    mat_cache.get_or_create(
+                        kind,
+                        variant,
+                        false,
+                        &mut meshes,
+                        &mut images,
+                        &mut materials,
+                        &asset_server,
+                    );
+                }
+            }
+            MobKind::Animal(animal) => {
+                let vars = animal.variant_count().max(1);
+                for variant in 0..vars {
+                    mat_cache.get_or_create(
+                        kind,
+                        variant,
+                        false,
+                        &mut meshes,
+                        &mut images,
+                        &mut materials,
+                        &asset_server,
+                    );
+                    if animal.has_baby() {
+                        mat_cache.get_or_create(
+                            kind,
+                            variant,
+                            true,
+                            &mut meshes,
+                            &mut images,
+                            &mut materials,
+                            &asset_server,
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Copies pre-rendered live 3D mob portraits into `BlockIcons` for every summoning miniature item.
+pub fn sync_mob_spawner_icons(
+    mat_cache: Res<MobMaterialCache>,
+    mut block_icons: ResMut<crate::gameplay::BlockIcons>,
+) {
+    for &kind in &MobKind::ALL {
+        if let Some(voxel) = crate::world::Voxel::from_mob_kind(kind)
+            && let Some(portrait) = mat_cache.get_portrait(kind, 0, false)
+        {
+            block_icons.set_icon(voxel, portrait);
+        }
+    }
+}
+
+fn make_nearest_image(width: u32, height: u32, data: Vec<u8>) -> Image {
+    let mut img = Image::new(
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        mag_filter: ImageFilterMode::Nearest,
+        min_filter: ImageFilterMode::Nearest,
+        mipmap_filter: ImageFilterMode::Nearest,
+        ..default()
+    });
+    img
+}
+
+fn extract_rgba_portrait(rgba: &RgbaImage) -> Image {
+    let (w, h) = rgba.dimensions();
     let mut portrait_data = vec![0u8; 16 * 16 * 4];
     for py in 0..16u32.min(h) {
         for px in 0..16u32.min(w) {
-            let si = ((py * w + px) * 4) as usize;
+            let p = rgba.get_pixel(px, py);
             let di = ((py * 16 + px) * 4) as usize;
-            portrait_data[di..di + 4].copy_from_slice(&raw[si..si + 4]);
+            portrait_data[di..di + 4].copy_from_slice(&p.0);
         }
     }
+    make_nearest_image(16, 16, portrait_data)
+}
 
-    let make_nearest = |width: u32, height: u32, data: Vec<u8>| {
-        let mut img = Image::new(
-            Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            data,
-            TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::RENDER_WORLD,
-        );
-        img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-            mag_filter: ImageFilterMode::Nearest,
-            min_filter: ImageFilterMode::Nearest,
-            mipmap_filter: ImageFilterMode::Nearest,
-            ..default()
-        });
-        img
-    };
-
-    Some((make_nearest(w, h, raw), make_nearest(16, 16, portrait_data)))
+/// Loads a PNG from disk as a Nearest-filtered Bevy `Image` and extracts its 16x16 face portrait.
+pub(super) fn load_png_atlas_and_portrait(path: &str) -> Option<(Image, Image)> {
+    let rgba = image::open(path).ok()?.into_rgba8();
+    let portrait = extract_rgba_portrait(&rgba);
+    let (w, h) = rgba.dimensions();
+    Some((make_nearest_image(w, h, rgba.into_raw()), portrait))
 }
 
 /// Generates a varied, lore-appropriate random appearance for an NPC of `subrace`.
@@ -401,7 +592,6 @@ pub fn random_npc_appearance(
     app.beard_style = if app.gender == CharacterGender::Feminine {
         BeardStyle::None
     } else if subrace.parent_race() == crate::player::CharacterRace::Dwarf {
-        // Dwarven men almost always sport proud beards
         BeardStyle::ALL[1 + ((h >> 6) % (BeardStyle::ALL.len() as u32 - 1)) as usize]
     } else if (h >> 6).is_multiple_of(3) {
         BeardStyle::ALL[1]
@@ -432,40 +622,5 @@ pub(super) fn extract_subrect_portrait(img: &Image, x0: u32, y0: u32, rw: u32, r
             }
         }
     }
-    let mut portrait = Image::new(
-        Extent3d {
-            width: rw,
-            height: rh,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        out,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    portrait.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-        mag_filter: ImageFilterMode::Nearest,
-        min_filter: ImageFilterMode::Nearest,
-        mipmap_filter: ImageFilterMode::Nearest,
-        ..default()
-    });
-    portrait
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    #[ignore = "exports PNGs to workspace assets"]
-    fn test_export_entity_uv_pngs() {
-        let _written = export_all_entity_uv_pngs(false);
-        assert!(Path::new("assets/textures/entities/cow_0.png").exists());
-        assert!(Path::new("assets/textures/entities/orc_plains_0.png").exists());
-        assert!(Path::new("assets/textures/entities/bear_0.png").exists());
-        assert!(Path::new("assets/textures/entities/salmon_0.png").exists());
-        assert!(Path::new("assets/textures/entities/songbird_0.png").exists());
-        assert!(Path::new("assets/textures/entities/owl_0.png").exists());
-        assert!(Path::new("assets/textures/entities/player_uv_reference.png").exists());
-    }
+    make_nearest_image(rw, rh, out)
 }
