@@ -66,16 +66,19 @@ fn emit_lod_axis_walls(
             let top_y = (h_curr + 1) as f32;
             let nk = neighbor_idx(p, q);
             let h_neigh = heights[nk];
-            let bot_y = if is_boundary(p) || !in_bounds[nk] {
+            let mut bot_y = if is_boundary(p) || !in_bounds[nk] {
                 ((h_neigh + 1) as f32).min(top_y - skirt_depth)
             } else {
                 (h_neigh + 1) as f32
             };
+            let voxel = materials[ck];
+            if voxel.is_leaves() {
+                bot_y = bot_y.max(top_y - 3.5);
+            }
             if top_y <= bot_y {
                 q += 1;
                 continue;
             }
-            let voxel = materials[ck];
             let mut run = 1;
             while q + run < num_cells {
                 let nck = cell_idx(p, q + run);
@@ -86,11 +89,14 @@ fn emit_lod_axis_walls(
                 let ntop = (nh + 1) as f32;
                 let nnk = neighbor_idx(p, q + run);
                 let nneigh = heights[nnk];
-                let nbot = if is_boundary(p) || !in_bounds[nnk] {
+                let mut nbot = if is_boundary(p) || !in_bounds[nnk] {
                     ((nneigh + 1) as f32).min(ntop - skirt_depth)
                 } else {
                     (nneigh + 1) as f32
                 };
+                if materials[nck].is_leaves() {
+                    nbot = nbot.max(ntop - 3.5);
+                }
                 if ntop != top_y || nbot != bot_y || materials[nck] != voxel {
                     break;
                 }
@@ -275,7 +281,7 @@ pub fn build_lod_mesh(
                 tint[1] = tint[1] * (1.0 - snow_blend) + 0.98 * snow_blend;
                 tint[2] = tint[2] * (1.0 - snow_blend) + 1.00 * snow_blend;
             }
-            tint[3] = 1.0;
+            tint[3] = if voxel.is_leaves() { 2.0 } else { 1.0 };
 
             let cell_i = (i as usize) * n + (j as usize);
             top_layers[cell_i] = layer;
@@ -360,6 +366,90 @@ pub fn build_lod_mesh(
                 layer0 as f32,
                 tint0,
             );
+        }
+    }
+
+    // In Display World LOD mode, keep a clean floor quad beneath elevated leaf canopies
+    // so capping leaf walls doesn't leave empty holes in the ground plane.
+    if generator.block_lab_mode {
+        for j in 0..num_cells {
+            let world_z = chunk_origin_z + j * stride + sample_offset;
+            for i in 0..num_cells {
+                let k = idx(i, j);
+                if in_bounds[k] && materials[k].is_leaves() && heights[k] > 14 {
+                    let world_x = chunk_origin_x + i * stride + sample_offset;
+                    let floor_vox =
+                        crate::generation::generator::chunk_fill::display_world_base_voxel(
+                            world_x, 13, world_z,
+                        );
+                    let floor_pos = IVec3::new(world_x, 13, world_z);
+                    let floor_layer = textures
+                        .get_face_texture_info(floor_vox, floor_pos, FaceDirection::PositiveY)
+                        .0 as f32;
+                    let mut floor_tint = floor_vox.tint_color_at(floor_pos);
+                    floor_tint[3] = 1.0;
+                    let lx0 = (i * stride) as f32;
+                    let lx1 = ((i + 1) * stride) as f32;
+                    let lz0 = (j * stride) as f32;
+                    let lz1 = ((j + 1) * stride) as f32;
+                    let fy = 14.0 - 0.04;
+                    push_lod_quad(
+                        &mut opaque_buffers,
+                        FaceDirection::PositiveY,
+                        [lx0, fy, lz0],
+                        [lx0, fy, lz1],
+                        [lx1, fy, lz1],
+                        [lx1, fy, lz0],
+                        stride as f32,
+                        stride as f32,
+                        floor_layer,
+                        floor_tint,
+                    );
+                }
+
+                // Restore tree trunks occluded beneath elevated leaf canopies in Display World LODs
+                let base_wx = chunk_origin_x + i * stride;
+                let base_wz = chunk_origin_z + j * stride;
+                let mut found_trunk = None;
+                'scan_trunk: for dz in 0..stride {
+                    for dx in 0..stride {
+                        let tx = base_wx + dx;
+                        let tz = base_wz + dz;
+                        if let Some(trunk) =
+                            crate::generation::generator::chunk_fill::sample_display_world_lod_trunk(
+                                tx, tz,
+                            )
+                        {
+                            found_trunk = Some((tx, tz, trunk));
+                            break 'scan_trunk;
+                        }
+                    }
+                }
+                if let Some((tx, tz, (y0, y1, trunk_vox))) = found_trunk {
+                    let trunk_pos = IVec3::new(tx, y1 as i32, tz);
+                    let trunk_layer = textures
+                        .get_face_texture_info(trunk_vox, trunk_pos, FaceDirection::PositiveX)
+                        .0 as f32;
+                    let mut trunk_tint = trunk_vox.tint_color_at(trunk_pos);
+                    trunk_tint[3] = 1.0;
+                    let lx0 = (i * stride) as f32;
+                    let lx1 = ((i + 1) * stride) as f32;
+                    let lz0 = (j * stride) as f32;
+                    let lz1 = ((j + 1) * stride) as f32;
+                    push_lod_box(
+                        &mut opaque_buffers,
+                        lx0,
+                        y0 as f32,
+                        lz0,
+                        lx1,
+                        (y1 + 1) as f32,
+                        lz1,
+                        trunk_layer,
+                        trunk_tint,
+                        false,
+                    );
+                }
+            }
         }
     }
 

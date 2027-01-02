@@ -45,6 +45,7 @@ impl Plugin for EntitiesPlugin {
             .add_systems(
                 Update,
                 (
+                    physics::sync_mob_simulation_distance,
                     spawner::update_natural_mob_spawner,
                     ai::update_mob_ai,
                     physics::step_mob_physics,

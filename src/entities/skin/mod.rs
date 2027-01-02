@@ -271,7 +271,8 @@ impl MobMaterialCache {
         let model_key = subrace.model_name();
         if let std::collections::hash_map::Entry::Vacant(e) = self.enemy_models.entry(model_key) {
             let def = load_enemy_model_def(subrace)?;
-            let (bounds_min, bounds_max) = compute_model_bounds(&def);
+            let (bounds_min, bounds_max, body_bounds_min, body_bounds_max) =
+                compute_model_bounds(&def);
             let bone_meshes = def
                 .bones
                 .iter()
@@ -282,6 +283,8 @@ impl MobMaterialCache {
                 bone_meshes,
                 bounds_min,
                 bounds_max,
+                body_bounds_min,
+                body_bounds_max,
             });
         }
         self.enemy_models.get(model_key)
@@ -297,7 +300,8 @@ impl MobMaterialCache {
         let key = (animal, effective_baby);
         if let std::collections::hash_map::Entry::Vacant(e) = self.animal_models.entry(key) {
             let def = load_entity_model_def(animal, effective_baby)?;
-            let (bounds_min, bounds_max) = compute_model_bounds(&def);
+            let (bounds_min, bounds_max, body_bounds_min, body_bounds_max) =
+                compute_model_bounds(&def);
             let bone_meshes = def
                 .bones
                 .iter()
@@ -308,6 +312,8 @@ impl MobMaterialCache {
                 bone_meshes,
                 bounds_min,
                 bounds_max,
+                body_bounds_min,
+                body_bounds_max,
             });
         }
         self.animal_models.get(&key)

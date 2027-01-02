@@ -39,21 +39,21 @@ pub fn spawn_mob_entity(
         MobKind::Animal(animal) => {
             if let Some(compiled) = mat_cache.ensure_animal_model(animal, eff_baby, meshes) {
                 physics.hitbox_min = Vec3::new(
-                    compiled.bounds_min.x,
-                    compiled.bounds_min.y.min(0.0),
-                    compiled.bounds_min.z,
+                    compiled.body_bounds_min.x,
+                    compiled.body_bounds_min.y.min(0.0),
+                    compiled.body_bounds_min.z,
                 );
-                physics.hitbox_max = compiled.bounds_max;
+                physics.hitbox_max = compiled.body_bounds_max;
             }
         }
         MobKind::Enemy(subrace) => {
             if let Some(compiled) = mat_cache.ensure_enemy_model(subrace, meshes) {
                 physics.hitbox_min = Vec3::new(
-                    compiled.bounds_min.x,
-                    compiled.bounds_min.y.min(0.0),
-                    compiled.bounds_min.z,
+                    compiled.body_bounds_min.x,
+                    compiled.body_bounds_min.y.min(0.0),
+                    compiled.body_bounds_min.z,
                 );
-                physics.hitbox_max = compiled.bounds_max;
+                physics.hitbox_max = compiled.body_bounds_max;
             }
         }
         MobKind::Npc(_) => {}

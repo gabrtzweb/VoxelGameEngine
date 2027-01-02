@@ -130,7 +130,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | **14** | **[3D Held Items & Equipment Rendering](#phase-14-3d-held-items--equipment-rendering-planned)** | **Planned** | Dedicated 3D first/third-person held models for tools, weapons, swords, shields, bows, and magic implements |
 | **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-completed)** | **Completed** | 2-segment telescoping limb rig, articulated armor/gauntlets/boots/rings, weighty per-tool swings, eating/drinking & torch poses, 1P full-body eye offset, upright Creative flight with displacement yaw turning, and `1.5 m` min 3P camera |
 | **16** | **[Combat Polish, Rebalancing & Interactive Loot Drops](#phase-16-combat-polish-rebalancing--interactive-loot-drops-planned)** | **Planned** | Shield blocking, dodge roll with i-frames, floating damage/crit numbers, hit-stop, combat/mob rebalancing, and lootable pots/barrels/crates |
-| **17** | **[Atmospheric Visuals, Reflections & Screen-Space Shaders](#phase-17-atmospheric-visuals-reflections--screen-space-shaders-in-progress)** | **In Progress** | Audit and pixel-art-faithful upgrade pass covering sky bounce, 3D contact micro-AO, connected stained/tinted glass refraction & rain, light shafts, volumetric fog/mist, interactive ripples, clouds/ice reflections, footprints, and GI |
+| **17** | **[Atmospheric Visuals, Reflections & Screen-Space Shaders](#phase-17-atmospheric-visuals-reflections--screen-space-shaders-completed)** | **Completed** | Sky bounce, 3D contact micro-AO, connected stained/tinted glass refraction & rain, light shafts, volumetric fog/mist, all-liquid Kelvin V-wakes, half-submerged lens view, 16×16 pixelated waves, procedural 3D splashes, altitude-aware clouds, footprints, and player arm shadows |
 
 ---
 
@@ -372,7 +372,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 17: Atmospheric Visuals, Reflections & Screen-Space Shaders (In Progress)
+### Phase 17: Atmospheric Visuals, Reflections & Screen-Space Shaders (Completed)
 
 - [x] **3-Term Analytical Voxel GI (`assets/shaders/voxel_opaque.wesl`)**:
   - Combines live sky/horizon hemisphere bounce on shadowed sides, warm earth bounce beneath overhangs/canopies/eaves, and golden-hour sun-wrap glow along vertical faces.
@@ -404,3 +404,7 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Kept energy-conserving `Bloom::NATURAL` (`BloomMode`: `Off / Subtle / Standard / Rich`, default `0.20`, threshold `1.05`).
   - Reorganized `Settings → Camera` with simplified **Depth Blur (DOF)** (`bool` On/Off toggle using a gentle `sensor_height: 0.075, f/1.6, max_coc: 6.5` lens that keeps active gameplay crisp and feathers only out-of-focus background), standalone **Vignette** (`Off / Low / Medium / High`), and standalone **Chromatic Aberration** (`Off / Subtle / High`), keeping `Settings → Shaders` compact and fitting cleanly on screen.
   - Preserved Connected Glass (`11` blocks, centroid-sorted `AlphaMode::Blend`), `FrostIce` frosted glacial refraction & SSR, strengthened grounded 3D contact micro-AO (`0.50..1.0` over `0.32 m`), and restored Menu Blur / Background Dimming handoff.
+- [x] **Multi-Liquid Surface Overhaul, Procedural 3D Splashes, Altitude-Aware Clouds & Player Arm Shadows**:
+  - Expanded 16×16 Kelvin V-wakes (`compute_fluid_wake`), optical lens-blur & refraction Half-Submerged View (`waterline_tint`), and 16×16 pixelated animated wave normals/reflections to all liquids.
+  - Replaced legacy splash PNG atlases (27 obsolete textures removed) with a 1-draw-call procedural shader (`assets/shaders/fluid_splash.wesl`) featuring per-splash randomization, sky-matched translucency, and velocity-scaled physical impact energy.
+  - Restored soft upward fade on 3D clouds from below with inverted soft-capped tops when viewed from above, and re-enabled player arm shadows in first- and third-person views.

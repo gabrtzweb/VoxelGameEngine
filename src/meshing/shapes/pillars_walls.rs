@@ -343,6 +343,8 @@ pub fn mesh_column_cocoon(
 
     if shape == BlockShape::Carpet {
         // Solid carpet box uses top_layer on all faces so the 1px edge matches moss_carpet.json.
+        // Alpha 2.4 tilts the 1px side rim normal to match the 3px overhang strip below seamlessly.
+        let carpet_side_tint = [top_tint[0], top_tint[1], top_tint[2], 2.4];
         push_shape_box(
             buffers,
             fx,
@@ -357,7 +359,7 @@ pub fn mesh_column_cocoon(
             frame_count_f32,
             top_tint,
             bottom_tint,
-            top_tint,
+            carpet_side_tint,
             is_neighbor_solid,
             true,
         );

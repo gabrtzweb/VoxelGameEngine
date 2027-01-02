@@ -25,6 +25,9 @@ pub fn animate_mob_rigs(
     let cam_pos = camera_q.iter().next().map(|c| c.translation());
 
     for (mob_tf, mut mob, phys, ai, mut rig) in &mut mob_q {
+        if !phys.in_sim_range {
+            continue;
+        }
         if mob.hurt_flash_timer > 0.0 {
             mob.hurt_flash_timer = (mob.hurt_flash_timer - dt).max(0.0);
         }

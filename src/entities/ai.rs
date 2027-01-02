@@ -299,6 +299,10 @@ pub fn update_mob_ai(
     let can_aggro_player = *game_mode == GameMode::Survival && !debug.peaceful_no_aggro;
 
     for (tf, mut mob, mut phys, mut ai) in &mut mob_q {
+        if !phys.in_sim_range {
+            phys.desired_velocity_xz = Vec2::ZERO;
+            continue;
+        }
         let spec = mob.kind.spec();
         ai.state_timer -= dt;
         if ai.provoked_timer > 0.0 {

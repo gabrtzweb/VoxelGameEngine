@@ -670,29 +670,13 @@ pub fn creative_movement(
     );
 }
 
-fn mob_world_xz_aabb(
-    mob_pos: Vec3,
-    phys: &crate::entities::MobPhysics,
-) -> (f32, f32, f32, f32, f32, f32) {
+#[inline]
+fn mob_local_bounds(phys: &crate::entities::MobPhysics) -> (Vec3, Vec3, f32, f32) {
     let min_l = phys.hitbox_min;
     let max_l = phys.hitbox_max;
-    let rot = Quat::from_rotation_y(phys.facing_yaw);
-    let mut w_min_x = f32::INFINITY;
-    let mut w_max_x = f32::NEG_INFINITY;
-    let mut w_min_z = f32::INFINITY;
-    let mut w_max_z = f32::NEG_INFINITY;
-    for &lx in &[min_l.x, max_l.x] {
-        for &lz in &[min_l.z, max_l.z] {
-            let p = rot * Vec3::new(lx, 0.0, lz);
-            w_min_x = w_min_x.min(mob_pos.x + p.x);
-            w_max_x = w_max_x.max(mob_pos.x + p.x);
-            w_min_z = w_min_z.min(mob_pos.z + p.z);
-            w_max_z = w_max_z.max(mob_pos.z + p.z);
-        }
-    }
-    let bot = mob_pos.y + min_l.y.max(0.0);
-    let top = mob_pos.y + max_l.y;
-    (w_min_x, w_max_x, w_min_z, w_max_z, bot, top)
+    let bot = min_l.y.max(0.0);
+    let top = max_l.y;
+    (min_l, max_l, bot, top)
 }
 
 fn is_standing_on_mob(
@@ -709,11 +693,13 @@ fn is_standing_on_mob(
         {
             continue;
         }
-        let (min_x, max_x, min_z, max_z, _, top) = mob_world_xz_aabb(mob_tf.translation, phys);
-        let xz_overlap = player_pos.x + pw > min_x
-            && player_pos.x - pw < max_x
-            && player_pos.z + pw > min_z
-            && player_pos.z - pw < max_z;
+        let (min_l, max_l, _, top_rel) = mob_local_bounds(phys);
+        let local = Quat::from_rotation_y(-phys.facing_yaw) * (player_pos - mob_tf.translation);
+        let top = mob_tf.translation.y + top_rel;
+        let xz_overlap = local.x >= min_l.x - pw
+            && local.x <= max_l.x + pw
+            && local.z >= min_l.z - pw
+            && local.z <= max_l.z + pw;
         if xz_overlap && player_pos.y >= top - 0.36 && player_pos.y <= top + 0.14 {
             return true;
         }
@@ -740,12 +726,17 @@ fn resolve_player_mob_collision(
         {
             continue;
         }
-        let (min_x, max_x, min_z, max_z, bot, top) = mob_world_xz_aabb(mob_tf.translation, phys);
-        let ox = (p_pos.x + pw).min(max_x) - (p_pos.x - pw).max(min_x);
-        let oz = (p_pos.z + pw).min(max_z) - (p_pos.z - pw).max(min_z);
+        let (min_l, max_l, bot_rel, top_rel) = mob_local_bounds(phys);
+        let rot = Quat::from_rotation_y(phys.facing_yaw);
+        let inv_rot = Quat::from_rotation_y(-phys.facing_yaw);
+        let local = inv_rot * (p_pos - mob_tf.translation);
+        let ox = (local.x + pw).min(max_l.x) - (local.x - pw).max(min_l.x);
+        let oz = (local.z + pw).min(max_l.z) - (local.z - pw).max(min_l.z);
         if ox <= 0.0 || oz <= 0.0 {
             continue;
         }
+        let bot = mob_tf.translation.y + bot_rel;
+        let top = mob_tf.translation.y + top_rel;
 
         // Stand-on-top & ride moving mobs (turtles, tortoises, whales, trolls, etc.)
         if p_pos.y >= top - 0.36 && p_pos.y <= top + 0.14 && motion.velocity.y <= 0.5 {
@@ -770,17 +761,18 @@ fn resolve_player_mob_collision(
             continue;
         }
 
-        // Solid horizontal separation so the player cannot walk straight through mobs
+        // Solid horizontal separation in exact mob-local OBB space
         if p_pos.y < top - 0.14 && p_pos.y + stance_h > bot + 0.05 {
-            let cx = (min_x + max_x) * 0.5;
-            let cz = (min_z + max_z) * 0.5;
-            let push = if ox < oz {
-                let sign = if p_pos.x >= cx { 1.0 } else { -1.0 };
+            let cx = (min_l.x + max_l.x) * 0.5;
+            let cz = (min_l.z + max_l.z) * 0.5;
+            let local_push = if ox < oz {
+                let sign = if local.x >= cx { 1.0 } else { -1.0 };
                 Vec3::X * (ox * sign)
             } else {
-                let sign = if p_pos.z >= cz { 1.0 } else { -1.0 };
+                let sign = if local.z >= cz { 1.0 } else { -1.0 };
                 Vec3::Z * (oz * sign)
             };
+            let push = rot * local_push;
             let (pushed, _) = move_with_collisions(world, p_pos, push, false, stance_h);
             player_transform.translation = pushed;
         }

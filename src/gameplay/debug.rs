@@ -70,6 +70,7 @@ fn draw_chunk_outlines(
     settings: Res<VoxelDebugSettings>,
     registry: Res<ChunkMeshRegistry>,
     camera: Single<&GlobalTransform, (With<Camera3d>, With<PlayerCamera>)>,
+    mob_query: Query<(&Transform, &crate::entities::MobPhysics), With<crate::entities::Mob>>,
     mut gizmos: Gizmos,
 ) {
     if !settings.enabled {
@@ -78,20 +79,44 @@ fn draw_chunk_outlines(
 
     let camera_position = camera.translation();
     let chunk_color = Color::srgba(0.1, 0.75, 1.0, 0.9);
+    let max_dist_sq = DEBUG_RENDER_DISTANCE * DEBUG_RENDER_DISTANCE;
 
     for &coordinate in registry.iter_coordinates() {
         let chunk_origin = VoxelWorld::chunk_translation(coordinate);
         let chunk_center = chunk_origin + Vec3::splat(CHUNK_WORLD_SIZE * 0.5);
 
-        if camera_position.distance_squared(chunk_center)
-            > DEBUG_RENDER_DISTANCE * DEBUG_RENDER_DISTANCE
-        {
+        if camera_position.distance_squared(chunk_center) > max_dist_sq {
             continue;
         }
 
         gizmos.cube(
             Transform::from_translation(chunk_center).with_scale(Vec3::splat(CHUNK_WORLD_SIZE)),
             chunk_color,
+        );
+    }
+
+    let hitbox_color = Color::srgba(0.20, 1.0, 0.35, 0.95);
+    let facing_color = Color::srgba(1.0, 0.85, 0.15, 0.95);
+    for (mob_tf, phys) in &mob_query {
+        if !phys.in_sim_range || camera_position.distance_squared(mob_tf.translation) > max_dist_sq
+        {
+            continue;
+        }
+        let size = (phys.hitbox_max - phys.hitbox_min).max(Vec3::splat(0.05));
+        let local_center = (phys.hitbox_min + phys.hitbox_max) * 0.5;
+        let rot = Quat::from_rotation_y(phys.facing_yaw);
+        let world_center = mob_tf.translation + rot * local_center;
+
+        gizmos.cube(
+            Transform::from_translation(world_center)
+                .with_rotation(rot)
+                .with_scale(size),
+            hitbox_color,
+        );
+        gizmos.line(
+            world_center,
+            world_center + rot * Vec3::Z * (size.z * 0.5 + 0.25),
+            facing_color,
         );
     }
 }

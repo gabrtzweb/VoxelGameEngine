@@ -366,6 +366,7 @@ pub const DISPLAY_WORLD_LAYOUT_PATH: &str = "assets/worlds/display_world.dworld"
 struct BlockLabLayout {
     overrides: std::collections::HashMap<(i32, i32, i32), (Voxel, BlockShape, u8)>,
     top_surface: std::collections::HashMap<(i32, i32), (i16, Voxel)>,
+    lod_trunks: std::collections::HashMap<(i32, i32), (i16, i16, Voxel)>,
 }
 
 impl BlockLabLayout {
@@ -388,9 +389,33 @@ impl BlockLabLayout {
                 })
                 .or_insert((h, v));
         }
+        let mut lod_trunks: std::collections::HashMap<(i32, i32), (i16, i16, Voxel)> =
+            std::collections::HashMap::new();
+        for (&(wx, wy, wz), &(v, _, _)) in &overrides {
+            if wy < 14 || v == Voxel::Air || v.is_prefab_marker() || v.is_leaves() {
+                continue;
+            }
+            let h = wy as i16;
+            if let Some(&(top_y, top_vox)) = top_surface.get(&(wx, wz))
+                && top_vox.is_leaves()
+                && h < top_y
+            {
+                lod_trunks
+                    .entry((wx, wz))
+                    .and_modify(|cur| {
+                        cur.0 = cur.0.min(h);
+                        if h > cur.1 {
+                            cur.1 = h;
+                            cur.2 = v;
+                        }
+                    })
+                    .or_insert((h, h, v));
+            }
+        }
         Self {
             overrides,
             top_surface,
+            lod_trunks,
         }
     }
 }
@@ -420,6 +445,14 @@ pub fn sample_display_world_top_surface(wx: i32, wz: i32) -> Option<(i16, Voxel)
     } else {
         Some((13, display_world_base_voxel(wx, 13, wz)))
     }
+}
+
+/// Fast O(1) lookup for Display World tree trunks occluded beneath leaf canopies in LODs.
+pub fn sample_display_world_lod_trunk(wx: i32, wz: i32) -> Option<(i16, i16, Voxel)> {
+    get_or_init_display_world_layout()
+        .lod_trunks
+        .get(&(wx, wz))
+        .copied()
 }
 
 static DISPLAY_WORLD_CACHE: std::sync::OnceLock<

@@ -77,6 +77,8 @@ pub struct MobPhysics {
     pub walk_cycle: f32,
     pub horizontal_speed: f32,
     pub blocked_horizontally: bool,
+    /// True when the mob lies within `ChunkStreamingSettings.simulation_distance` of the player.
+    pub in_sim_range: bool,
 }
 
 impl MobPhysics {
@@ -101,6 +103,7 @@ impl MobPhysics {
             walk_cycle: 0.0,
             horizontal_speed: 0.0,
             blocked_horizontally: false,
+            in_sim_range: true,
         }
     }
 }
@@ -137,6 +140,51 @@ pub fn is_mob_chunk_loaded(world: &VoxelWorld, pos: Vec3) -> bool {
         || world.get_voxel(IVec3::new(bx, by - 1, bz)).is_some()
 }
 
+/// Updates `MobPhysics::in_sim_range` and toggles mob visibility so mobs outside
+/// `ChunkStreamingSettings.simulation_distance` are neither rendered nor simulated.
+pub fn sync_mob_simulation_distance(
+    world_session: Option<Res<WorldSession>>,
+    stream_settings: Option<Res<crate::world::streaming::manager::ChunkStreamingSettings>>,
+    player_q: Query<&Transform, With<crate::player::Player>>,
+    camera_q: Query<&GlobalTransform, With<crate::player::PlayerCamera>>,
+    mut mob_q: Query<(&Transform, &mut Visibility, &mut MobPhysics), With<Mob>>,
+) {
+    if !world_session.as_ref().is_some_and(|s| s.is_active) {
+        return;
+    }
+    let Some(ref_pos) = player_q
+        .iter()
+        .next()
+        .map(|t| t.translation)
+        .or_else(|| camera_q.iter().next().map(|c| c.translation()))
+    else {
+        return;
+    };
+    let sim_chunks = stream_settings
+        .map_or(
+            crate::world::streaming::manager::DEFAULT_SIMULATION_DISTANCE,
+            |s| s.simulation_distance,
+        )
+        .clamp(2, 16);
+    let sim_radius = (sim_chunks as f32) * crate::world::CHUNK_WORLD_SIZE;
+    let sim_radius_sq = sim_radius * sim_radius;
+
+    for (tf, mut vis, mut phys) in &mut mob_q {
+        let dx = tf.translation.x - ref_pos.x;
+        let dz = tf.translation.z - ref_pos.z;
+        let active = (dx * dx + dz * dz) <= sim_radius_sq;
+        phys.in_sim_range = active;
+        let target_vis = if active {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+        if *vis != target_vis {
+            *vis = target_vis;
+        }
+    }
+}
+
 pub fn step_mob_physics(
     time: Res<Time>,
     world: Res<VoxelWorld>,
@@ -166,12 +214,13 @@ pub fn step_mob_physics(
     } else {
         mob_q
             .iter()
+            .filter(|(_, _, phys, _)| phys.in_sim_range)
             .map(|(e, tf, phys, _)| (e, tf.translation, phys.half_width, phys.height))
             .collect()
     };
 
     for (entity, mut tf, mut phys, mob) in &mut mob_q {
-        if !is_mob_chunk_loaded(&world, tf.translation) {
+        if !phys.in_sim_range || !is_mob_chunk_loaded(&world, tf.translation) {
             continue;
         }
 

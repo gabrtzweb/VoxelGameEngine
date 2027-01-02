@@ -354,11 +354,28 @@ pub struct CompiledEntityModel {
     pub bone_meshes: Vec<Option<Handle<Mesh>>>,
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
+    pub body_bounds_min: Vec3,
+    pub body_bounds_max: Vec3,
 }
 
-/// Computes `(min, max)` local bounding box in the mob's `+Z`-forward meter space,
-/// respecting cube rotations, bone pivots, rotations, scales, and `model_root` Y-PI rotation.
-pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
+#[inline]
+fn is_thin_appendage_role(role: BoneRole) -> bool {
+    matches!(
+        role,
+        BoneRole::LeftFin
+            | BoneRole::RightFin
+            | BoneRole::LeftWing
+            | BoneRole::RightWing
+            | BoneRole::TailFin
+            | BoneRole::Antenna
+            | BoneRole::Tentacle
+    )
+}
+
+/// Computes full `(min, max)` and tight body-core `(body_min, body_max)` local bounding boxes
+/// in the mob's `+Z`-forward meter space, excluding thin protruding fins/wings/tailfins/tentacles/antennae
+/// from the body core so collision & hitboxes hug large animals tightly.
+pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3, Vec3, Vec3) {
     let bone_map: HashMap<&str, &BoneDef> =
         def.bones.iter().map(|b| (b.name.as_str(), b)).collect();
     let model_rot = Quat::from_rotation_y(std::f32::consts::PI);
@@ -366,7 +383,10 @@ pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
 
     let mut min_v = Vec3::splat(f32::INFINITY);
     let mut max_v = Vec3::splat(f32::NEG_INFINITY);
+    let mut core_min_v = Vec3::splat(f32::INFINITY);
+    let mut core_max_v = Vec3::splat(f32::NEG_INFINITY);
     let mut found = false;
+    let mut found_core = false;
 
     for bone in &def.bones {
         if bone.cubes.is_empty() {
@@ -374,8 +394,12 @@ pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
         }
         let mut chain: Vec<&BoneDef> = Vec::new();
         let mut cur = Some(bone.name.as_str());
+        let mut is_appendage = is_thin_appendage_role(bone.role);
         while let Some(name) = cur {
             if let Some(&b) = bone_map.get(name) {
+                if is_thin_appendage_role(b.role) {
+                    is_appendage = true;
+                }
                 chain.push(b);
                 cur = b.parent.as_deref();
             } else {
@@ -412,6 +436,11 @@ pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
                         min_v = min_v.min(v);
                         max_v = max_v.max(v);
                         found = true;
+                        if !is_appendage {
+                            core_min_v = core_min_v.min(v);
+                            core_max_v = core_max_v.max(v);
+                            found_core = true;
+                        }
                     }
                 }
             }
@@ -419,15 +448,25 @@ pub fn compute_model_bounds(def: &EntityModelDef) -> (Vec3, Vec3) {
     }
 
     if !found {
-        return (Vec3::new(-0.3, 0.0, -0.3), Vec3::new(0.3, 0.6, 0.3));
+        let lo = Vec3::new(-0.3, 0.0, -0.3);
+        let hi = Vec3::new(0.3, 0.6, 0.3);
+        return (lo, hi, lo, hi);
     }
-    // Enforce comfortable minimum hit dimensions for tiny fish & insects
-    let center = (min_v + max_v) * 0.5;
-    let half = ((max_v - min_v) * 0.5).max(Vec3::splat(0.18));
-    (
-        Vec3::new(center.x - half.x, min_v.y.min(center.y - half.y), center.z - half.z),
-        Vec3::new(center.x + half.x, max_v.y.max(center.y + half.y), center.z + half.z),
-    )
+    let pad_bounds = |lo: Vec3, hi: Vec3| -> (Vec3, Vec3) {
+        let center = (lo + hi) * 0.5;
+        let half = ((hi - lo) * 0.5).max(Vec3::splat(0.18));
+        (
+            Vec3::new(center.x - half.x, lo.y.min(center.y - half.y), center.z - half.z),
+            Vec3::new(center.x + half.x, hi.y.max(center.y + half.y), center.z + half.z),
+        )
+    };
+    let (bmin, bmax) = pad_bounds(min_v, max_v);
+    let (cmin, cmax) = if found_core {
+        pad_bounds(core_min_v, core_max_v)
+    } else {
+        (bmin, bmax)
+    };
+    (bmin, bmax, cmin, cmax)
 }
 
 /// Loads `assets/models/entities/<stem>[_baby].json` from disk.
