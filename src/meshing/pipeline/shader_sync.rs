@@ -21,7 +21,7 @@ pub fn sync_voxel_shader_settings(
     mut transparent_materials: ResMut<Assets<TransparentChunkMaterial>>,
     mut last_sent: Local<Option<(Vec4, f32, f32)>>,
     mut smoothed_wetness: Local<f32>,
-    mut ripple_state: Local<([Vec4; 8], usize, Vec3, f32, bool)>,
+    mut wake_state: Local<([Vec4; 16], usize, Vec3, f32, bool)>,
     mut footprint_state: Local<([Vec4; 12], usize, Vec3, bool, bool)>,
 ) {
     let Some(chunk_material) = chunk_material else {
@@ -86,18 +86,25 @@ pub fn sync_voxel_shader_settings(
         Vec4::new(tf.translation.x, tf.translation.y, tf.translation.z, 1.0)
     });
 
-    // Interactive Water Ripples ring buffer (8 slots: xz = center, y = surface_y, w = spawn_time)
+    // Interactive Fluid Wakes ring buffer (16 slots: xz = wake node, y = surface_y, w = spawn_time).
+    // Strictly only stamps when the player is actively moving horizontally through any liquid.
     let elapsed = time.elapsed_secs();
-    let mut ripples_dirty = false;
+    let mut wakes_dirty = false;
     if let Some((tf, _)) = player_sample {
-        let in_water = env_status
+        let in_fluid = env_status
             .as_ref()
-            .is_some_and(|s| s.submersion > 0.02 || s.is_camera_in_water);
-        if in_water {
+            .is_some_and(|s| s.submersion > 0.04);
+        if in_fluid {
             let (ref mut slots, ref mut next_idx, ref mut last_pos, ref mut last_time, ref mut init) =
-                *ripple_state;
-            let dist_sq = tf.translation.distance_squared(*last_pos);
-            if !*init || dist_sq > 0.36 || (elapsed - *last_time) > 0.55 {
+                *wake_state;
+            let horiz_dx = tf.translation.x - last_pos.x;
+            let horiz_dz = tf.translation.z - last_pos.z;
+            let horiz_dist_sq = horiz_dx * horiz_dx + horiz_dz * horiz_dz;
+            if !*init {
+                *last_pos = tf.translation;
+                *last_time = elapsed;
+                *init = true;
+            } else if horiz_dist_sq > 0.0784 && (elapsed - *last_time) > 0.045 {
                 let surface_y = world
                     .as_ref()
                     .and_then(|w| {
@@ -108,10 +115,15 @@ pub fn sync_voxel_shader_settings(
                             let p = IVec3::new(base_x, base_y + dy, base_z);
                             let v = w.get_voxel(p)?;
                             let above = w.get_voxel(p + IVec3::Y);
-                            (v.is_water() && !above.is_some_and(|a| a.is_water())).then(|| {
-                                (p.y as f32 + 1.0)
-                                    - crate::world::water_surface_height_offset(w, p)
-                            })
+                            (v.is_fluid() && !above.is_some_and(crate::world::Voxel::is_fluid))
+                                .then(|| {
+                                    let offset = if v.is_water() {
+                                        crate::world::water_surface_height_offset(w, p)
+                                    } else {
+                                        0.125
+                                    };
+                                    (p.y as f32 + 1.0) - offset
+                                })
                         })
                     })
                     .unwrap_or(tf.translation.y + 0.6);
@@ -119,9 +131,10 @@ pub fn sync_voxel_shader_settings(
                 *next_idx = (*next_idx + 1) % slots.len();
                 *last_pos = tf.translation;
                 *last_time = elapsed;
-                *init = true;
-                ripples_dirty = true;
+                wakes_dirty = true;
             }
+        } else {
+            wake_state.4 = false;
         }
     }
 
@@ -333,21 +346,16 @@ pub fn sync_voxel_shader_settings(
         sp.sunset_color.blue,
         sp.sunset_strength,
     );
-    let painterly_water_flag = if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
-        1.0
-    } else {
-        0.0
-    };
     let transparent_border_fog_range = Vec4::new(
         border_start,
         border_end,
         border_start * border_start,
-        painterly_water_flag,
+        0.0,
     );
     let target_trans_flag = if need_transmission { 0.01 } else { 0.0 };
     let target_glass_flag = if need_transmission { 0.5 } else { 0.0 };
 
-    let transparent_dirty = ripples_dirty
+    let transparent_dirty = wakes_dirty
         || transparent_materials
             .get(&chunk_material.transparent)
             .is_some_and(|m| {
@@ -365,7 +373,6 @@ pub fn sync_voxel_shader_settings(
                         .abs()
                         .max_element()
                         > 0.5
-                    || (e.border_fog_range.w - painterly_water_flag).abs() > 0.1
             });
 
     if transparent_dirty {
@@ -377,8 +384,8 @@ pub fn sync_voxel_shader_settings(
             tmat.extension.sun_dir_and_factor = water_sun_dir_and_factor;
             tmat.extension.border_fog_color = border_fog_color;
             tmat.extension.border_fog_range = transparent_border_fog_range;
-            if ripples_dirty {
-                tmat.extension.water_ripples = ripple_state.0;
+            if wakes_dirty {
+                tmat.extension.water_wakes = wake_state.0;
             }
         }
         if let Some(mut gmat) = transparent_materials.get_mut(&chunk_material.glass) {

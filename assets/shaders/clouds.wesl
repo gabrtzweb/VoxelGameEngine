@@ -23,16 +23,26 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let clear_sun = sun_factor * (1.0 - storm_dark * 0.82);
 
-    // Base face color already carries mesh-level face shade + Fancy3D vertical top-edge fade
+    // Base face color already carries mesh-level face shade + radial horizon fade.
     let v_col = in.color.rgb;
     let base_rgb = cloud.base_color.rgb * v_col;
-    let base_a = cloud.base_color.a * in.color.a;
+    let n = normalize(in.world_normal);
+    let cam_above = smoothstep(-2.0, 6.0, view.world_position.y - in.world_position.y);
+    var base_a = cloud.base_color.a * in.color.a;
+    if (abs(n.y) < 0.5) {
+        // Below clouds: soft upward fade to 0 at top edge (original Gradient Clouds look).
+        // Above clouds: inverted soft fade (solid along top cap edge, softly dissolving downward).
+        let side_fade = mix(1.0 - in.uv.y, 0.25 + 0.75 * in.uv.y, cam_above);
+        base_a *= side_fade;
+    } else if (n.y > 0.5) {
+        // Top cap (+Y): completely invisible from below, smoothly solid blanket from above.
+        base_a *= cam_above * 0.94;
+    }
     if (base_a <= 0.002) {
         discard;
     }
 
     // Directional sunlit vs cool twilight-shadow side lighting across 3D cloud volumes
-    let n = normalize(in.world_normal);
     let n_dot_s = clamp(dot(n, sun_dir) * 0.5 + 0.5, 0.0, 1.0);
     let cool_shadow = mix(vec3<f32>(0.68, 0.76, 0.96), vec3<f32>(0.58, 0.52, 0.76), sunset_strength);
     let warm_lit = mix(vec3<f32>(1.06, 1.04, 1.00), cloud.sun_color.rgb * 1.28, clamp(sunset_strength * 0.85, 0.0, 1.0));

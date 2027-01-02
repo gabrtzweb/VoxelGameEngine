@@ -313,7 +313,10 @@ fn sync_sky_dome(
         sun_warmth.powf(0.68),
     );
 
-    let underwater = if env_status.as_ref().is_some_and(|s| s.is_camera_in_water) {
+    let underwater = if env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_underwater)
+    {
         1.0
     } else {
         0.0

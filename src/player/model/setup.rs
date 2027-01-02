@@ -147,7 +147,6 @@ pub fn setup_player_model(
         .spawn((
             PlayerLeftArm,
             PlayerLimb::LeftArm,
-            NotShadowCaster,
             Mesh3d(left_upper_arm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
@@ -159,7 +158,6 @@ pub fn setup_player_model(
         .spawn((
             PlayerLeftForearm,
             PlayerLimb::LeftForearm,
-            NotShadowCaster,
             Mesh3d(left_forearm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),
@@ -186,7 +184,6 @@ pub fn setup_player_model(
         .spawn((
             PlayerRightArm,
             PlayerLimb::RightArm,
-            NotShadowCaster,
             Mesh3d(right_upper_arm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(-6.0 * PIXEL_SCALE, 12.0 * PIXEL_SCALE, 0.0)),
@@ -198,7 +195,6 @@ pub fn setup_player_model(
         .spawn((
             PlayerRightForearm,
             PlayerLimb::RightForearm,
-            NotShadowCaster,
             Mesh3d(right_forearm_mesh),
             MeshMaterial3d(char_mat.clone()),
             Transform::from_translation(Vec3::new(0.0, -6.0 * PIXEL_SCALE, 0.0)),

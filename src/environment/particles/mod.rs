@@ -15,7 +15,8 @@ pub use fluid_bubbles::{
     FluidBubbleBatchMesh, FluidBubblePool, setup_fluid_bubbles, update_fluid_bubbles,
 };
 pub use fluid_splashes::{
-    WaterSplash3DBatchMesh, WaterSplash3DPool, setup_water_splashes_3d, update_water_splashes_3d,
+    FluidSplashMaterial, WaterSplash3DBatchMesh, WaterSplash3DPool, setup_water_splashes_3d,
+    update_water_splashes_3d,
 };
 pub use shooting_stars::{
     ShootingStarBatchMesh, ShootingStarPool, setup_shooting_stars, update_shooting_stars,

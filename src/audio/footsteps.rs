@@ -219,7 +219,7 @@ fn update_player_footstep_audio(
         state.dry_time = 0.0;
         if !state.was_in_water {
             if prev_dry_time >= 0.15 && state.water_splash_cooldown <= 0.0 {
-                let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.35, 2.0);
+                let fall_speed = ((-state.prev_velocity_y) / 9.5).clamp(0.22, 2.2);
                 let surface_y = detect_water_surface_y(&world, transform.translation);
                 commands.trigger(FootstepVfxEvent::Splash3D {
                     position: Vec3::new(
@@ -261,7 +261,7 @@ fn update_player_footstep_audio(
         let mat = SoundMaterial::from_voxel(floor_voxel);
         let fall_severity = ((-state.prev_velocity_y - 2.2) / 8.0).clamp(0.4, 1.0);
         let category = if in_water {
-            let fall_speed = ((-state.prev_velocity_y) / 6.5).clamp(0.55, 2.0);
+            let fall_speed = ((-state.prev_velocity_y) / 9.5).clamp(0.30, 2.2);
             let surface_y = detect_water_surface_y(&world, transform.translation);
             commands.trigger(FootstepVfxEvent::Splash3D {
                 position: Vec3::new(transform.translation.x, surface_y, transform.translation.z),

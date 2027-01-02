@@ -44,6 +44,7 @@ impl Plugin for EnvironmentPlugin {
             .add_plugins(screen_visuals::ScreenVisualsPlugin)
             .add_plugins(sky::SkyDomePlugin)
             .add_plugins(MaterialPlugin::<clouds::CloudMaterial>::default())
+            .add_plugins(MaterialPlugin::<particles::FluidSplashMaterial>::default())
             .insert_resource(GlobalAmbientLight {
                 color: initial_ambient,
                 brightness: initial_brightness,

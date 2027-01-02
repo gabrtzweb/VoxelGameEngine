@@ -7,13 +7,42 @@ use crate::world::{CHUNK_SIZE, ChunkHomogeneity, VOXEL_SIZE, Voxel, VoxelWorld};
 const LIGHT_INTENSITY: f32 = 450_000.0;
 const LIGHT_RANGE: f32 = 16.0;
 const MAX_TORCHES_PER_CHUNK: usize = 16;
-const MAX_SHADOW_DISTANCE: f32 = 24.0;
+const MAX_SHADOW_DISTANCE: f32 = 18.0;
 
 /// Marker component attached to voxel fixture point lights so the distance-budgeted
-/// shadow selector can prioritize solid lamps over smaller decorative light sources.
+/// shadow selector can prioritize solid lamps and skip shadow maps for open-air lights.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct FixturePointLight {
     pub priority: u8,
+    pub block_coord: IVec3,
+    pub has_occluder: bool,
+}
+
+fn has_nearby_occluder(world: &VoxelWorld, origin: IVec3) -> bool {
+    for dy in 0..=3 {
+        for dz in -3..=3 {
+            for dx in -3..=3 {
+                if dx == 0 && dy == 0 && dz == 0 {
+                    continue;
+                }
+                if let Some(v) = world.get_voxel(origin + IVec3::new(dx, dy, dz))
+                    && (v == Voxel::DecoGlassTinted
+                        || (v.is_solid_opaque()
+                            && !matches!(
+                                v,
+                                Voxel::LampWarm
+                                    | Voxel::LampCold
+                                    | Voxel::LampBlue
+                                    | Voxel::LampGreen
+                                    | Voxel::LampRed
+                            )))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -339,6 +368,7 @@ fn sync_block_light(
             }
         };
 
+        let has_occluder = has_nearby_occluder(world, block_coord);
         let entity = commands
             .spawn((
                 PointLight {
@@ -347,12 +377,16 @@ fn sync_block_light(
                     range,
                     radius,
                     shadow_maps_enabled: false,
-                    shadow_depth_bias: 0.03,
-                    shadow_normal_bias: 0.6,
-                    shadow_map_near_z: 0.20,
+                    shadow_depth_bias: 0.025,
+                    shadow_normal_bias: 0.35,
+                    shadow_map_near_z: 0.18,
                     ..default()
                 },
-                FixturePointLight { priority },
+                FixturePointLight {
+                    priority,
+                    block_coord,
+                    has_occluder,
+                },
                 Transform::from_translation(pos),
             ))
             .id();
@@ -382,13 +416,19 @@ fn sync_block_light(
     }
 }
 
-/// Enables real cubemap shadows on the nearest fixture point lights within a strict
-/// quality-scaled budget so walls and tinted glass block light without tanking FPS.
+/// Enables real cubemap shadows on the nearest occluded fixture point lights within a strict
+/// quality-scaled budget so walls and tinted glass block light without tanking FPS outdoors.
 pub fn update_point_light_shadows(
     camera_query: Query<&GlobalTransform, (With<Camera3d>, With<crate::player::PlayerCamera>)>,
     local_config: Option<Res<crate::core::LocalConfig>>,
+    world: Option<Res<VoxelWorld>>,
     registry: Res<VoxelLightRegistry>,
-    mut lights_query: Query<(Entity, &GlobalTransform, &FixturePointLight, &mut PointLight)>,
+    mut lights_query: Query<(
+        Entity,
+        &GlobalTransform,
+        &mut FixturePointLight,
+        &mut PointLight,
+    )>,
     mut last_cam_pos: Local<Option<Vec3>>,
     mut frame_counter: Local<u32>,
 ) {
@@ -400,18 +440,20 @@ pub fn update_point_light_shadows(
 
     let moved = last_cam_pos.is_none_or(|p| cam_pos.distance_squared(p) > 0.25);
     let config_changed = local_config.as_ref().is_some_and(|c| c.is_changed());
+    let world_changed = world.as_ref().is_some_and(|w| w.is_changed());
     let registry_changed = registry.is_changed();
-    if !moved && !config_changed && !registry_changed && !frame_counter.is_multiple_of(15) {
+    let periodic = frame_counter.is_multiple_of(30);
+    if !moved && !config_changed && !world_changed && !registry_changed && !periodic {
         return;
     }
     *last_cam_pos = Some(cam_pos);
 
-    let max_shadows = local_config.as_ref().map_or(4usize, |cfg| match cfg.shadow_quality {
+    let max_shadows = local_config.as_ref().map_or(2usize, |cfg| match cfg.shadow_quality {
         crate::core::ShadowQuality::Off => 0,
-        crate::core::ShadowQuality::Low => 2,
-        crate::core::ShadowQuality::Medium => 4,
-        crate::core::ShadowQuality::High => 6,
-        crate::core::ShadowQuality::Ultra => 8,
+        crate::core::ShadowQuality::Low => 1,
+        crate::core::ShadowQuality::Medium => 2,
+        crate::core::ShadowQuality::High => 3,
+        crate::core::ShadowQuality::Ultra => 4,
     });
 
     if max_shadows == 0 {
@@ -424,10 +466,17 @@ pub fn update_point_light_shadows(
     }
 
     let max_dist_sq = MAX_SHADOW_DISTANCE * MAX_SHADOW_DISTANCE;
+    let refresh_occluders = world_changed || periodic;
     let mut candidates: Vec<(f32, Entity)> = Vec::new();
-    for (entity, tf, fixture, _) in &lights_query {
+    for (entity, tf, mut fixture, _) in &mut lights_query {
         let dist_sq = cam_pos.distance_squared(tf.translation());
         if dist_sq <= max_dist_sq {
+            if refresh_occluders && let Some(ref w) = world {
+                fixture.has_occluder = has_nearby_occluder(w, fixture.block_coord);
+            }
+            if !fixture.has_occluder {
+                continue;
+            }
             let dist = dist_sq.sqrt();
             let score = match fixture.priority {
                 2 => (dist - 3.0).max(0.0),

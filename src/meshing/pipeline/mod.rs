@@ -109,7 +109,7 @@ pub struct TransparentVoxelMaterial {
     #[uniform(107)]
     pub border_fog_range: Vec4,
     #[uniform(108)]
-    pub water_ripples: [Vec4; 8],
+    pub water_wakes: [Vec4; 16],
 }
 
 impl MaterialExtension for TransparentVoxelMaterial {
@@ -141,17 +141,13 @@ impl MaterialExtension for TransparentVoxelMaterial {
 
 pub type TransparentChunkMaterial = ExtendedMaterial<StandardMaterial, TransparentVoxelMaterial>;
 
-/// Shadow-only material emitted solely for chunks containing `DecoGlassTinted`.
-/// Writes neither color nor depth during the main camera pass while casting a
-/// solid opaque shadow in both directional and point-light shadow maps.
+/// Shadow-only extension emitted solely for chunks containing `DecoGlassTinted`.
+/// Uses `ExtendedMaterial<StandardMaterial, _>` so Bevy's PBR shadow pipeline binds
+/// cleanly while writing neither color nor depth during the main camera pass.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
-pub struct TintedGlassShadowMaterial {}
+pub struct TintedGlassShadowExtension {}
 
-impl Material for TintedGlassShadowMaterial {
-    fn alpha_mode(&self) -> AlphaMode {
-        AlphaMode::Opaque
-    }
-
+impl MaterialExtension for TintedGlassShadowExtension {
     fn enable_prepass() -> bool {
         false
     }
@@ -161,10 +157,10 @@ impl Material for TintedGlassShadowMaterial {
     }
 
     fn specialize(
-        _pipeline: &bevy::pbr::MaterialPipeline,
+        _pipeline: &bevy::pbr::MaterialExtensionPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _layout: &bevy::mesh::MeshVertexBufferLayoutRef,
-        _key: bevy::pbr::MaterialPipelineKey<Self>,
+        _key: bevy::pbr::MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         if let Some(ref mut fragment) = descriptor.fragment {
             for target in fragment.targets.iter_mut().flatten() {
@@ -177,6 +173,8 @@ impl Material for TintedGlassShadowMaterial {
         Ok(())
     }
 }
+
+pub type TintedGlassShadowMaterial = ExtendedMaterial<StandardMaterial, TintedGlassShadowExtension>;
 
 pub struct ChunkRenderPart {
     pub entity: Entity,
@@ -494,17 +492,8 @@ pub fn setup_chunk_material(
         sky_sunset_color: Vec4::new(1.38, 0.64, 0.28, 0.0),
         sun_dir_and_factor: Vec4::new(0.0, 1.0, 0.0, 1.0),
         border_fog_color: Vec4::ZERO,
-        border_fog_range: Vec4::new(
-            256.0,
-            384.0,
-            0.0,
-            if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
-                1.0
-            } else {
-                0.0
-            },
-        ),
-        water_ripples: [Vec4::ZERO; 8],
+        border_fog_range: Vec4::new(256.0, 384.0, 0.0, 0.0),
+        water_wakes: [Vec4::ZERO; 16],
     };
 
     let need_transmission = local_config
@@ -542,7 +531,15 @@ pub fn setup_chunk_material(
         extension: shared_transparent_ext,
     });
 
-    let tinted_glass_shadow = tinted_glass_shadow_materials.add(TintedGlassShadowMaterial {});
+    let tinted_glass_shadow = tinted_glass_shadow_materials.add(ExtendedMaterial {
+        base: StandardMaterial {
+            base_color: Color::BLACK,
+            alpha_mode: AlphaMode::Opaque,
+            unlit: true,
+            ..default()
+        },
+        extension: TintedGlassShadowExtension {},
+    });
     let grass = grass_material_handle.as_ref().map(|h| h.material.clone());
 
     commands.insert_resource(texture_registry.clone());

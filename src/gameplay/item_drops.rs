@@ -792,7 +792,7 @@ fn update_item_drops(
             && !world.get_voxel(iv + IVec3::Y).is_some_and(Voxel::is_fluid)
             && let Some(ref mut bursts) = particle_bursts
         {
-            let fall_speed = ((-drop.velocity.y) / 5.5).clamp(0.30, 1.35);
+            let fall_speed = ((-drop.velocity.y) / 11.0).clamp(0.16, 2.2);
             bursts.push_splash_3d(
                 Vec3::new(sample_pos.x, iv.y as f32 + 0.88, sample_pos.z),
                 0.45,

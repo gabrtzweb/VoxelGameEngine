@@ -12,6 +12,8 @@ use crate::{
 #[derive(Resource, Default, Debug, Clone, Copy)]
 pub struct PlayerEnvironmentStatus {
     pub is_camera_in_water: bool,
+    pub is_camera_fully_underwater: bool,
+    pub is_camera_fully_in_fluid: bool,
     pub camera_fluid: Option<Voxel>,
     pub submerged_fluid: Option<Voxel>,
     pub submersion: f32,
@@ -45,6 +47,38 @@ pub fn update_player_environment_status(
         .as_ref()
         .and_then(|cam| fluid_at_point(&world, cam.translation()));
     let is_camera_in_water = camera_fluid.is_some_and(Voxel::is_water);
+    let is_camera_fully_in_fluid = if camera_fluid.is_some()
+        && let Some(cam) = camera_query.as_ref()
+    {
+        let cam_pos = cam.translation();
+        let base = IVec3::new(
+            cam_pos.x.floor() as i32,
+            cam_pos.y.floor() as i32,
+            cam_pos.z.floor() as i32,
+        );
+        let mut fully = true;
+        for dy in 0..=1 {
+            let p = base + IVec3::Y * dy;
+            let Some(v) = world.get_voxel(p) else {
+                continue;
+            };
+            let is_top = v.is_fluid() && !world.get_voxel(p + IVec3::Y).is_some_and(Voxel::is_fluid);
+            if is_top {
+                let offset = if v.is_water() {
+                    crate::world::water_surface_height_offset(&world, p)
+                } else {
+                    0.125
+                };
+                let surface_y = (p.y as f32 + 1.0) - offset;
+                fully = cam_pos.y < surface_y - 0.045;
+                break;
+            }
+        }
+        fully
+    } else {
+        false
+    };
+    let is_camera_fully_underwater = is_camera_in_water && is_camera_fully_in_fluid;
 
     let race_height_scale = selected_race
         .map_or(super::CharacterRace::Human, |r| r.0)
@@ -165,6 +199,7 @@ pub fn update_player_environment_status(
         (target_underground_factor - status.underground_factor) * (adapt_rate * dt).min(1.0);
 
     status.is_camera_in_water = is_camera_in_water;
+    status.is_camera_fully_underwater = is_camera_fully_underwater;
     status.camera_fluid = camera_fluid;
     status.submerged_fluid = submerged_fluid;
     status.submersion = submersion;

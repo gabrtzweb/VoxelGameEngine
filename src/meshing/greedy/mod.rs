@@ -619,6 +619,18 @@ pub struct SliceBitmask {
     pub special: [u16; CHUNK_SIZE],
 }
 
+#[inline(always)]
+fn is_lit_solid_lamp(v: Voxel) -> bool {
+    matches!(
+        v,
+        Voxel::LampWarm
+            | Voxel::LampCold
+            | Voxel::LampBlue
+            | Voxel::LampGreen
+            | Voxel::LampRed
+    )
+}
+
 pub fn extract_all_axis_slices(chunk: &Chunk) -> [[SliceBitmask; CHUNK_SIZE]; 3] {
     if chunk.is_empty() {
         return [[SliceBitmask::default(); CHUNK_SIZE]; 3];
@@ -642,7 +654,7 @@ pub fn extract_all_axis_slices(chunk: &Chunk) -> [[SliceBitmask; CHUNK_SIZE]; 3]
                 {
                     continue;
                 }
-                if voxel.is_solid_opaque() {
+                if voxel.is_solid_opaque() && !is_lit_solid_lamp(voxel) {
                     axes[0][lx].opaque[ly] |= 1u16 << lz;
                     axes[1][ly].opaque[lz] |= 1u16 << lx;
                     axes[2][lz].opaque[ly] |= 1u16 << lx;
@@ -694,7 +706,7 @@ pub fn extract_slice_bitmask(
             }
 
             let bit = 1u16 << u;
-            if voxel.is_solid_opaque() {
+            if voxel.is_solid_opaque() && !is_lit_solid_lamp(voxel) {
                 row_opaque |= bit;
             } else {
                 row_special |= bit;
@@ -1147,36 +1159,6 @@ impl ChunkMesher {
                                 continue;
                             }
                         } else {
-                            let neighbor_has_custom = neighbor.has_custom_mesh()
-                                && !(neighbor.is_leaves()
-                                    && textures.leaves_style != crate::core::LeavesStyle::Fancy);
-                            if neighbor_shape == BlockShape::Full
-                                && !neighbor_has_custom
-                                && !should_render_face(voxel, neighbor)
-                            {
-                                continue;
-                            }
-                        }
-
-                        // Optional Smart Interior Core Leaf Culling: only culls internal leaf-to-leaf
-                        // faces for core blocks completely surrounded on all 6 sides, leaving the outer
-                        // canopy shell double-walled so trees never look transparent against the sky.
-                        if textures.leaf_culling
-                            && voxel.is_leaves()
-                            && neighbor.is_leaves()
-                            && neighbor_shape == BlockShape::Full
-                        {
-                            let is_interior_core = FACE_DIRECTIONS.iter().all(|dir| {
-                                world
-                                    .get_voxel(world_voxel + dir.normal())
-                                    .is_some_and(|adj| adj.is_leaves() || adj.is_solid_opaque())
-                            });
-                            if is_interior_core {
-                                continue;
-                            }
-                        }
-
-                        if voxel.is_connected_glass() {
                             if voxel == Voxel::DecoGlassTinted && neighbor != Voxel::DecoGlassTinted {
                                 let (origin, right_f, down_f) = match direction {
                                     FaceDirection::PositiveX => ([1.0f32, 1.0, 1.0], [0.0f32, 0.0, -1.0], [0.0f32, -1.0, 0.0]),
@@ -1220,6 +1202,36 @@ impl ChunkMesher {
                                     base_idx + 3,
                                 ]);
                             }
+                            let neighbor_has_custom = neighbor.has_custom_mesh()
+                                && !(neighbor.is_leaves()
+                                    && textures.leaves_style != crate::core::LeavesStyle::Fancy);
+                            if neighbor_shape == BlockShape::Full
+                                && !neighbor_has_custom
+                                && !should_render_face(voxel, neighbor)
+                            {
+                                continue;
+                            }
+                        }
+
+                        // Optional Smart Interior Core Leaf Culling: only culls internal leaf-to-leaf
+                        // faces for core blocks completely surrounded on all 6 sides, leaving the outer
+                        // canopy shell double-walled so trees never look transparent against the sky.
+                        if textures.leaf_culling
+                            && voxel.is_leaves()
+                            && neighbor.is_leaves()
+                            && neighbor_shape == BlockShape::Full
+                        {
+                            let is_interior_core = FACE_DIRECTIONS.iter().all(|dir| {
+                                world
+                                    .get_voxel(world_voxel + dir.normal())
+                                    .is_some_and(|adj| adj.is_leaves() || adj.is_solid_opaque())
+                            });
+                            if is_interior_core {
+                                continue;
+                            }
+                        }
+
+                        if voxel.is_connected_glass() {
                             let target_buf: &mut MeshBuffers = if voxel == Voxel::DecoGlass {
                                 &mut *glass_buffers
                             } else {

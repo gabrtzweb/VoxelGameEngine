@@ -17,6 +17,7 @@ struct PostProcessSettings {
     screen_fx_params: vec4<f32>,
     screen_fx_tint: vec4<f32>,
     waterline_params: vec4<f32>,
+    waterline_tint: vec4<f32>,
 };
 
 fn hash21_fx(p: vec2<f32>) -> f32 {
@@ -224,9 +225,18 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Balanced gentle underwater refraction shimmer, concentric dive ripple, wet lens droplets, and subtle heat wave
     var sample_uv = in.uv;
     var wet_glint: f32 = 0.0;
-    let wave_line = comp_settings.waterline_params.y
-        + sin(floor(in.uv.x * 64.0) * 0.35 + t * 2.8) * 0.006;
-    let below_waterline = wl_active && in.uv.y > wave_line;
+    let base_wl = comp_settings.waterline_params.y + comp_settings.waterline_params.z * (in.uv.x - 0.5);
+    let wave_undul = sin(in.uv.x * 7.5 + t * 1.45) * 0.0038 + cos(in.uv.x * 13.0 - t * 1.05) * 0.0020;
+    let wave_line = base_wl + wave_undul;
+    let dist_to_wl = in.uv.y - wave_line;
+    let below_waterline = wl_active && dist_to_wl > 0.0;
+    if (wl_active) {
+        // Smooth optical lens refraction warping right across the curved meniscus boundary
+        let meniscus_band = exp(-abs(dist_to_wl) * 34.0);
+        let warp_sign = select(-1.0, 1.0, dist_to_wl >= 0.0);
+        sample_uv.y = sample_uv.y - warp_sign * meniscus_band * 0.0115;
+        sample_uv.x = sample_uv.x + sin(in.uv.x * 11.0 + t * 1.9) * meniscus_band * 0.0022;
+    }
     if (uw_factor > 0.001 || below_waterline) {
         let wobble_scale = select(uw_factor, 0.85, below_waterline);
         let wobble_x = sin(in.uv.y * 15.0 + t * 1.35) * 0.00088 + cos(in.uv.y * 8.0 - t * 0.95) * 0.00042;
@@ -328,13 +338,49 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     }
 
     if (below_waterline) {
-        final_rgb = mix(final_rgb, final_rgb * vec3<f32>(0.56, 0.86, 0.94), 0.38);
+        let sub_fade = smoothstep(0.0, 0.028, dist_to_wl);
+        let depth_grad = smoothstep(0.0, 0.58, dist_to_wl);
+        let tint_rgb = comp_settings.waterline_tint.rgb;
+        let tint_strength = comp_settings.waterline_tint.a;
+        let shallow_absorb = clamp(tint_rgb * 1.15, vec3<f32>(0.0), vec3<f32>(1.25));
+        let deep_absorb = clamp(tint_rgb * 0.56, vec3<f32>(0.0), vec3<f32>(1.1));
+        let absorb = mix(shallow_absorb, deep_absorb, depth_grad * 0.65);
+        final_rgb = mix(final_rgb, final_rgb * absorb, sub_fade * tint_strength);
     }
-    if (wl_active) {
-        let band_d = abs(in.uv.y - wave_line);
-        if (band_d < 0.012) {
-            let meniscus = 1.0 - band_d / 0.012;
-            final_rgb = mix(final_rgb, vec3<f32>(0.80, 0.95, 1.0), meniscus * meniscus * 0.55);
+    if (wl_active && (abs(dist_to_wl) < 0.065 || dist_to_wl > 0.0)) {
+        // 8-tap circular optical lens blur peaking across the meniscus and gently softening below waterline
+        let meniscus_blur = exp(-abs(dist_to_wl) * 36.0) * 0.011;
+        let sub_blur = select(0.0, smoothstep(0.0, 0.06, dist_to_wl) * 0.0026, dist_to_wl > 0.0);
+        let blur_r = meniscus_blur + sub_blur;
+        if (blur_r > 0.0005) {
+            let rx = blur_r / max(comp_settings.aspect_ratio, 0.5);
+            let ry = blur_r;
+            let diag = 0.7071;
+            var acc = final_rgb * 0.20;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(rx, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(-rx, 0.0), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(0.0, ry), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(0.0, -ry), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(rx * diag, ry * diag), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(-rx * diag, ry * diag), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(rx * diag, -ry * diag), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            acc += textureSampleLevel(comp_main_texture, comp_main_sampler, clamp(sample_uv + vec2<f32>(-rx * diag, -ry * diag), vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * 0.10;
+            if (below_waterline) {
+                let tint_rgb = comp_settings.waterline_tint.rgb;
+                let sub_fade = smoothstep(0.0, 0.028, dist_to_wl);
+                let depth_grad = smoothstep(0.0, 0.58, dist_to_wl);
+                let absorb = mix(
+                    clamp(tint_rgb * 1.15, vec3<f32>(0.0), vec3<f32>(1.25)),
+                    clamp(tint_rgb * 0.56, vec3<f32>(0.0), vec3<f32>(1.1)),
+                    depth_grad * 0.65
+                );
+                acc = mix(acc, acc * absorb, sub_fade * comp_settings.waterline_tint.a * 0.55);
+            }
+            let rim = exp(-abs(dist_to_wl) * 75.0);
+            let dark_edge = mix(acc, acc * 0.72, smoothstep(-0.002, 0.012, dist_to_wl) * (1.0 - smoothstep(0.012, 0.028, dist_to_wl)) * 0.85);
+            let upper_glint = smoothstep(-0.008, -0.001, dist_to_wl) * (1.0 - smoothstep(-0.001, 0.003, dist_to_wl)) * 0.14;
+            let blur_mix = clamp(exp(-abs(dist_to_wl) * 32.0) * 0.92 + select(0.0, 0.55, dist_to_wl > 0.0), 0.0, 0.96);
+            final_rgb = mix(final_rgb, dark_edge + vec3<f32>(upper_glint) * rim, blur_mix);
         }
     }
 

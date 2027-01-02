@@ -114,13 +114,19 @@ pub fn update_atmosphere(
     let (mut fog, mut exposure, camera_transform) = camera.into_inner();
 
     let camera_fluid = env_status.as_ref().and_then(|s| s.camera_fluid);
-    let is_underwater = camera_fluid.is_some_and(crate::world::Voxel::is_water);
+    let is_underwater = env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_underwater);
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
     let cam_y = camera_transform.translation().y;
     let deep_subterranean_factor = ((-cam_y) / 48.0).clamp(0.0, 1.0);
 
+    let is_fully_in_fluid = env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_in_fluid);
     if let Some(fluid) = camera_fluid
-        && !is_underwater
+        && !fluid.is_water()
+        && is_fully_in_fluid
     {
         // Bespoke submersion visuals for non-water liquids (Lava, Magma, Molten, Acid, Tar, Blood, Sludge, Ooze)
         let (fog_rgb, amb_rgb, amb_bright) = match fluid {
@@ -435,11 +441,17 @@ pub fn sync_fog_distance(
         .is_none_or(|cfg| cfg.atmospheric_fog_enabled);
 
     let camera_fluid = env_status.as_ref().and_then(|s| s.camera_fluid);
-    let is_underwater = camera_fluid.is_some_and(crate::world::Voxel::is_water);
+    let is_underwater = env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_underwater);
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
 
+    let is_fully_in_fluid = env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_in_fluid);
     if let Some(fluid) = camera_fluid
-        && !is_underwater
+        && !fluid.is_water()
+        && is_fully_in_fluid
     {
         let (start, end) = match fluid {
             crate::world::Voxel::LiquidLava

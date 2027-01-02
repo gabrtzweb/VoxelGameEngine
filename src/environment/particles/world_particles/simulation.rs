@@ -196,17 +196,20 @@ pub fn update_world_particles(
                 fluid,
                 water_tint,
             } => {
-                let clamped_speed = speed.clamp(0.25, 2.0);
+                let clamped_speed = speed.clamp(0.15, 2.2);
+                let energy = clamped_speed.powf(1.25);
                 let clamped_width = width.clamp(0.30, 1.80);
-                let height = clamped_speed * 0.5 + clamped_width / 3.0;
+                let wave_w = (clamped_width * (0.72 + energy * 0.42)).clamp(0.28, 2.1);
+                let height = (0.14 + energy * 0.52 + clamped_width * 0.16).clamp(0.20, 1.65);
+                let max_age = (0.48 + energy * 0.24).clamp(0.48, 0.96);
                 let (curtain_tint, foam_tint, ring_tint, ring_alpha, is_emissive) =
                     fluid_splash_palette(fluid, water_tint);
 
-                // Spawn 3D hollow-prism fluid splash wave(s)
+                // Spawn 3D procedural splash crown + surface ring scaled physically by impact velocity
                 if let Some(ref mut sp) = splash_3d_pool {
                     sp.spawn_wave(
                         position,
-                        clamped_width,
+                        wave_w,
                         height,
                         curtain_tint,
                         foam_tint,
@@ -214,25 +217,27 @@ pub fn update_world_particles(
                         ring_alpha,
                         is_emissive,
                         0.0,
+                        max_age,
                     );
-                    // Medium/strong falls trigger a taller, narrower second central plume 0.36s later
-                    if clamped_speed > 0.50 {
+                    // Only genuinely hard impacts trigger a secondary central rebound plume
+                    if clamped_speed > 0.95 {
                         sp.spawn_wave(
                             position,
-                            clamped_width * 0.66,
-                            height * 2.0,
+                            wave_w * 0.58,
+                            height * 1.28,
                             curtain_tint,
                             foam_tint,
                             ring_tint,
                             ring_alpha,
                             is_emissive,
-                            0.36,
+                            0.26,
+                            max_age * 0.92,
                         );
                     }
                 }
 
-                // Crisp pixel droplets arcing upward from the splash rim, tinted to match the fluid
-                let droplet_count = ((8.0 + clamped_speed * 10.0).round() as usize).clamp(6, 26);
+                // Crisp pixel droplets arcing upward from the splash rim, scaled by impact energy
+                let droplet_count = ((3.0 + energy * 10.0).round() as usize).clamp(3, 24);
                 let droplet_col = [
                     foam_tint[0].min(1.0),
                     foam_tint[1].min(1.0),

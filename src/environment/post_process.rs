@@ -56,8 +56,10 @@ pub struct PostProcessSettings {
     pub screen_fx_params: Vec4,
     /// rgb = liquid/status edge tint, a = fluid_coat_strength
     pub screen_fx_tint: Vec4,
-    /// x = half-underwater active [0..1], y = screen-space waterline UV Y, z = depth tint, w = elapsed_time
+    /// x = half-underwater active [0..1], y = screen-space waterline UV Y, z = slope, w = elapsed_time
     pub waterline_params: Vec4,
+    /// rgb = fluid submersion tint for half-submerged view, a = tint absorption strength
+    pub waterline_tint: Vec4,
 }
 
 impl Default for PostProcessSettings {
@@ -79,6 +81,7 @@ impl Default for PostProcessSettings {
             screen_fx_params: Vec4::ZERO,
             screen_fx_tint: Vec4::ZERO,
             waterline_params: Vec4::ZERO,
+            waterline_tint: Vec4::new(0.24, 0.62, 0.56, 0.72),
         }
     }
 }
@@ -414,11 +417,14 @@ pub fn update_post_process_light_position(
     env_status: Option<Res<crate::player::PlayerEnvironmentStatus>>,
     screen_fx: Option<Res<crate::environment::screen_visuals::ScreenVisualsState>>,
     world: Option<Res<VoxelWorld>>,
-    camera_query: Query<(&Camera, &GlobalTransform), (With<Camera3d>, With<PlayerCamera>)>,
+    camera_query: Query<
+        (&Camera, &GlobalTransform, &Projection),
+        (With<Camera3d>, With<PlayerCamera>),
+    >,
     mut settings_query: Query<&mut PostProcessSettings, (With<Camera3d>, With<PlayerCamera>)>,
     mut vis_cache: Local<CelestialVisibilityCache>,
 ) {
-    let Ok((camera, camera_global_transform)) = camera_query.single() else {
+    let Ok((camera, camera_global_transform, projection)) = camera_query.single() else {
         return;
     };
     let Ok(mut settings) = settings_query.single_mut() else {
@@ -431,7 +437,9 @@ pub fn update_post_process_light_position(
         .unwrap_or(true);
 
     let underground_factor = env_status.as_ref().map_or(0.0, |s| s.underground_factor);
-    let is_underwater = env_status.as_ref().is_some_and(|s| s.is_camera_in_water);
+    let is_underwater = env_status
+        .as_ref()
+        .is_some_and(|s| s.is_camera_fully_underwater);
     let elapsed_time = time.as_ref().map_or(0.0, |t| t.elapsed_secs());
 
     // Update underwater post-process parameters (volumetric light shafts, refraction wobble, Snell's window)
@@ -464,25 +472,83 @@ pub fn update_post_process_light_position(
         settings.underwater_params = Vec4::new(0.0, elapsed_time, 0.0, 0.0);
     }
 
-    // Half Underwater View: detect camera eye intersecting a water surface (+-0.28m band)
+    // 1. Calculate dynamic aspect ratio from camera viewport BEFORE any early returns
+    // so ripples, wet-lens droplets, waterline, and vignettes stay aligned in all views.
+    let aspect_ratio = camera
+        .logical_viewport_size()
+        .map(|s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 })
+        .unwrap_or(16.0 / 9.0);
+    settings.aspect_ratio = aspect_ratio;
+
+    // Half-submerged lens view: exact near-plane intersection split for ALL liquids so sky stays sunlit above the waterline
     let mut waterline = Vec4::new(0.0, 0.5, 0.0, elapsed_time);
+    let mut waterline_tint = Vec4::new(0.24, 0.62, 0.56, 0.72);
     if let Some(ref w) = world {
         let probe_x = camera_translation.x.floor() as i32;
         let probe_z = camera_translation.z.floor() as i32;
         let probe_y = camera_translation.y.floor() as i32;
+        let (near, tan_half_fov) = match projection {
+            Projection::Perspective(p) => (p.near.max(0.01), (p.fov * 0.5).tan()),
+            _ => (0.05, 1.0),
+        };
         for dy in -1..=1 {
             let p = IVec3::new(probe_x, probe_y + dy, probe_z);
-            let is_top_water = w.get_voxel(p).is_some_and(|v| v.is_water())
-                && !w.get_voxel(p + IVec3::Y).is_some_and(|v| v.is_water());
-            if is_top_water {
-                let surface_y =
-                    (p.y as f32 + 1.0) - crate::world::water_surface_height_offset(w, p);
-                if (camera_translation.y - surface_y).abs() <= 0.28 {
-                    let forward_pt = camera_translation + camera_global_transform.forward() * 1.0;
-                    let line_world = Vec3::new(forward_pt.x, surface_y, forward_pt.z);
-                    if let Some(ndc) = camera.world_to_ndc(camera_global_transform, line_world) {
-                        let uv_y = (-ndc.y * 0.5 + 0.5).clamp(-0.1, 1.1);
-                        waterline = Vec4::new(1.0, uv_y, 1.0, elapsed_time);
+            let Some(v) = w.get_voxel(p) else {
+                continue;
+            };
+            let is_top_fluid = v.is_fluid()
+                && !w
+                    .get_voxel(p + IVec3::Y)
+                    .is_some_and(crate::world::Voxel::is_fluid);
+            if is_top_fluid {
+                let offset = if v.is_water() {
+                    crate::world::water_surface_height_offset(w, p)
+                } else {
+                    0.125
+                };
+                let surface_y = (p.y as f32 + 1.0) - offset;
+                if (camera_translation.y - surface_y).abs() <= near * tan_half_fov + 0.08 {
+                    let center_y =
+                        (camera_translation + camera_global_transform.forward() * near).y;
+                    let slope_y = camera_global_transform.up().y * (2.0 * near * tan_half_fov);
+                    let slope_x = camera_global_transform.right().y
+                        * (2.0 * near * tan_half_fov * aspect_ratio);
+                    if slope_y.abs() > 0.001 {
+                        let water_v = 0.5 - (surface_y - center_y) / slope_y;
+                        if water_v > -0.12 && water_v < 1.12 {
+                            waterline = Vec4::new(
+                                1.0,
+                                water_v,
+                                (slope_x / slope_y).clamp(-1.0, 1.0),
+                                elapsed_time,
+                            );
+                            waterline_tint = match v {
+                                crate::world::Voxel::LiquidLava
+                                | crate::world::Voxel::LiquidCoreMagma
+                                | crate::world::Voxel::LiquidMolten => {
+                                    Vec4::new(1.15, 0.34, 0.05, 0.88)
+                                }
+                                crate::world::Voxel::LiquidAcid => {
+                                    Vec4::new(0.24, 0.88, 0.14, 0.80)
+                                }
+                                crate::world::Voxel::LiquidTar => {
+                                    Vec4::new(0.09, 0.03, 0.16, 0.90)
+                                }
+                                crate::world::Voxel::LiquidBlood => {
+                                    Vec4::new(0.58, 0.04, 0.05, 0.84)
+                                }
+                                crate::world::Voxel::LiquidMilk => {
+                                    Vec4::new(0.94, 0.92, 0.86, 0.86)
+                                }
+                                crate::world::Voxel::LiquidSludge => {
+                                    Vec4::new(0.28, 0.19, 0.11, 0.84)
+                                }
+                                crate::world::Voxel::LiquidOoze => {
+                                    Vec4::new(0.30, 0.38, 0.08, 0.82)
+                                }
+                                _ => Vec4::new(0.24, 0.62, 0.56, 0.72),
+                            };
+                        }
                     }
                     break;
                 }
@@ -490,14 +556,7 @@ pub fn update_post_process_light_position(
         }
     }
     settings.waterline_params = waterline;
-
-    // 1. Calculate dynamic aspect ratio from camera viewport BEFORE any early returns
-    // so ripples, wet-lens droplets, and vignettes stay circular in caves or without god rays.
-    let aspect_ratio = camera
-        .logical_viewport_size()
-        .map(|s| if s.y > 0.0 { s.x / s.y } else { 16.0 / 9.0 })
-        .unwrap_or(16.0 / 9.0);
-    settings.aspect_ratio = aspect_ratio;
+    settings.waterline_tint = waterline_tint;
 
     // If game is in a menu, the inspector is open, god rays are disabled, or player is underground, disable celestial rays
     let in_menu = menu_state.is_some_and(|s| *s.get() != crate::menu::MenuState::None);

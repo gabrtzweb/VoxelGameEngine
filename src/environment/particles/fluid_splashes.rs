@@ -1,63 +1,69 @@
 use bevy::{
     asset::RenderAssetUsages,
-    image::ImageSampler,
     light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
     render::{
         mesh::{Indices, PrimitiveTopology},
-        render_resource::{Extent3d, TextureDimension, TextureFormat},
+        render_resource::{AsBindGroup, ShaderType},
     },
+    shader::ShaderRef,
 };
 
 use crate::{
-    environment::{DayPhase, EnvironmentState},
+    core::FastRng,
+    environment::{
+        DayPhase, EnvironmentState, celestial::calculate_sun_direction, sky::SkyPaletteState,
+    },
     world::Voxel,
 };
 
 // =============================================================================
-// 3D FLUID SPLASHES (1-draw-call batched hollow 3D prisms)
+// 3D PROCEDURAL FLUID SPLASHES (1-draw-call batched flared crowns + foam rings)
 // =============================================================================
 
-const SPLASH_3D_FRAMES: usize = 9;
-const SPLASH_3D_ATLAS_W: usize = 144; // 9 frames x 16px
-const SPLASH_3D_ATLAS_H: usize = 80; // Row 0 (0..32): curtain, Row 1 (32..64): foam, Row 2 (64..80): ring
 const MAX_SPLASH_3D_WAVES: usize = 48;
+const CROWN_SEGMENTS: usize = 8;
 
-const SPLASH_3D_CURTAIN_FILES: [&str; SPLASH_3D_FRAMES] = [
-    "assets/textures/particles/fluid_splash.png",
-    "assets/textures/particles/fluid_splash1.png",
-    "assets/textures/particles/fluid_splash2.png",
-    "assets/textures/particles/fluid_splash3.png",
-    "assets/textures/particles/fluid_splash4.png",
-    "assets/textures/particles/fluid_splash5.png",
-    "assets/textures/particles/fluid_splash6.png",
-    "assets/textures/particles/fluid_splash7.png",
-    "assets/textures/particles/fluid_splash8.png",
-];
+#[derive(ShaderType, Debug, Clone, Copy)]
+pub struct FluidSplashUniform {
+    pub sun_dir_and_day: Vec4,
+    pub time_and_unused: Vec4,
+    pub sky_tint: Vec4,
+}
 
-const SPLASH_3D_FOAM_FILES: [&str; SPLASH_3D_FRAMES] = [
-    "assets/textures/particles/fluid_splash_foam.png",
-    "assets/textures/particles/fluid_splash_foam1.png",
-    "assets/textures/particles/fluid_splash_foam2.png",
-    "assets/textures/particles/fluid_splash_foam3.png",
-    "assets/textures/particles/fluid_splash_foam4.png",
-    "assets/textures/particles/fluid_splash_foam5.png",
-    "assets/textures/particles/fluid_splash_foam6.png",
-    "assets/textures/particles/fluid_splash_foam7.png",
-    "assets/textures/particles/fluid_splash_foam8.png",
-];
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+pub struct FluidSplashMaterial {
+    #[uniform(0)]
+    pub data: FluidSplashUniform,
+}
 
-const SPLASH_3D_RING_FILES: [&str; SPLASH_3D_FRAMES] = [
-    "assets/textures/particles/fluid_splash_ring.png",
-    "assets/textures/particles/fluid_splash_ring1.png",
-    "assets/textures/particles/fluid_splash_ring2.png",
-    "assets/textures/particles/fluid_splash_ring3.png",
-    "assets/textures/particles/fluid_splash_ring4.png",
-    "assets/textures/particles/fluid_splash_ring5.png",
-    "assets/textures/particles/fluid_splash_ring6.png",
-    "assets/textures/particles/fluid_splash_ring7.png",
-    "assets/textures/particles/fluid_splash_ring8.png",
-];
+impl Material for FluidSplashMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/fluid_splash.wesl".into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Blend
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _layout: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
 
 /// Returns `(curtain_rgb, foam_rgb, ring_rgb, ring_alpha, is_emissive)` tailored to each liquid's visual palette.
 pub(super) fn fluid_splash_palette(
@@ -101,7 +107,6 @@ pub(super) fn fluid_splash_palette(
             false,
         ),
         Voxel::LiquidSludge => (
-            // Muddy dark brown matching liquid_sludge.png
             [0.24, 0.16, 0.10],
             [0.40, 0.29, 0.19],
             [0.22, 0.15, 0.09],
@@ -109,7 +114,6 @@ pub(super) fn fluid_splash_palette(
             false,
         ),
         Voxel::LiquidOoze => (
-            // Swamp olive-green matching liquid_ooze.png
             [0.28, 0.34, 0.07],
             [0.46, 0.52, 0.12],
             [0.28, 0.33, 0.08],
@@ -117,19 +121,19 @@ pub(super) fn fluid_splash_palette(
             false,
         ),
         _ => (
-            // Deep, natural water tone matching our lake/ocean shader rather than washed-out cyan
+            // Muted translucent slate-teal matching voxel_transparent.wesl water & wakes
             [
-                biome_water_tint[0] * 0.56,
-                biome_water_tint[1] * 0.70,
-                biome_water_tint[2] * 0.84,
+                biome_water_tint[0] * 0.30 + 0.06,
+                biome_water_tint[1] * 0.44 + 0.10,
+                biome_water_tint[2] * 0.52 + 0.14,
             ],
-            [0.86, 0.93, 0.98],
+            [0.82, 0.90, 0.94],
             [
-                biome_water_tint[0] * 0.48 + 0.30,
-                biome_water_tint[1] * 0.52 + 0.32,
-                biome_water_tint[2] * 0.56 + 0.34,
+                biome_water_tint[0] * 0.36 + 0.28,
+                biome_water_tint[1] * 0.42 + 0.32,
+                biome_water_tint[2] * 0.46 + 0.36,
             ],
-            0.52,
+            0.46,
             false,
         ),
     }
@@ -143,8 +147,9 @@ struct WaterSplash3DWave {
     position: Vec3,
     width: f32,
     height: f32,
+    yaw: f32,
+    seed_bucket: u8,
     curtain_tint: [f32; 3],
-    foam_tint: [f32; 3],
     ring_tint: [f32; 3],
     ring_alpha: f32,
     is_emissive: bool,
@@ -158,7 +163,9 @@ struct WaterSplash3DWave {
 pub struct WaterSplash3DPool {
     waves: Vec<WaterSplash3DWave>,
     cursor: usize,
+    rng: u64,
     mesh_handle: Handle<Mesh>,
+    material_handle: Handle<FluidSplashMaterial>,
 }
 
 impl WaterSplash3DPool {
@@ -177,26 +184,30 @@ impl WaterSplash3DPool {
         width: f32,
         height: f32,
         curtain_tint: [f32; 3],
-        foam_tint: [f32; 3],
+        _foam_tint: [f32; 3],
         ring_tint: [f32; 3],
         ring_alpha: f32,
         is_emissive: bool,
         delay: f32,
+        max_age: f32,
     ) {
+        let yaw = FastRng::step_f32(&mut self.rng) * std::f32::consts::TAU;
+        let seed_bucket = (FastRng::step_u32(&mut self.rng) % 16) as u8;
         let slot = self.cursor;
         self.cursor = (self.cursor + 1) % MAX_SPLASH_3D_WAVES;
         self.waves[slot] = WaterSplash3DWave {
             position,
             width,
             height,
+            yaw,
+            seed_bucket,
             curtain_tint,
-            foam_tint,
             ring_tint,
             ring_alpha,
             is_emissive,
             age: 0.0,
             delay,
-            max_age: 0.85,
+            max_age,
             alive: true,
         };
     }
@@ -204,50 +215,9 @@ impl WaterSplash3DPool {
 
 pub fn setup_water_splashes_3d(
     mut commands: Commands,
-    mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<FluidSplashMaterial>>,
 ) {
-    let mut atlas_bytes = vec![0u8; SPLASH_3D_ATLAS_W * SPLASH_3D_ATLAS_H * 4];
-
-    let blit_row =
-        |atlas: &mut [u8], files: &[&str; SPLASH_3D_FRAMES], row_y: usize, max_h: usize| {
-            for (i, path) in files.iter().enumerate() {
-                if let Ok(img) = image::open(path) {
-                    let rgba = img.to_rgba8();
-                    let (iw, ih) = rgba.dimensions();
-                    let cw = (iw as usize).min(16);
-                    let ch = (ih as usize).min(max_h);
-                    let ox = i * 16;
-                    for py in 0..ch {
-                        for px in 0..cw {
-                            let src = rgba.get_pixel(px as u32, py as u32).0;
-                            let dst = ((row_y + py) * SPLASH_3D_ATLAS_W + (ox + px)) * 4;
-                            atlas[dst..dst + 4].copy_from_slice(&src);
-                        }
-                    }
-                }
-            }
-        };
-
-    blit_row(&mut atlas_bytes, &SPLASH_3D_CURTAIN_FILES, 0, 32);
-    blit_row(&mut atlas_bytes, &SPLASH_3D_FOAM_FILES, 32, 32);
-    blit_row(&mut atlas_bytes, &SPLASH_3D_RING_FILES, 64, 16);
-
-    let mut image = Image::new(
-        Extent3d {
-            width: SPLASH_3D_ATLAS_W as u32,
-            height: SPLASH_3D_ATLAS_H as u32,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        atlas_bytes,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    image.sampler = ImageSampler::nearest();
-    let tex_handle = images.add(image);
-
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
@@ -259,20 +229,18 @@ pub fn setup_water_splashes_3d(
     mesh.insert_indices(Indices::U32(vec![0, 1, 2]));
     let mesh_handle = meshes.add(mesh);
 
-    let mat_handle = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        base_color_texture: Some(tex_handle),
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        double_sided: true,
-        ..default()
+    let material_handle = materials.add(FluidSplashMaterial {
+        data: FluidSplashUniform {
+            sun_dir_and_day: Vec4::new(0.0, 1.0, 0.0, 1.0),
+            time_and_unused: Vec4::ZERO,
+            sky_tint: Vec4::new(0.42, 0.72, 1.02, 1.0),
+        },
     });
 
     commands.spawn((
         WaterSplash3DBatchMesh,
         Mesh3d(mesh_handle.clone()),
-        MeshMaterial3d(mat_handle),
+        MeshMaterial3d(material_handle.clone()),
         Transform::IDENTITY,
         Visibility::Hidden,
         NotShadowCaster,
@@ -283,7 +251,9 @@ pub fn setup_water_splashes_3d(
     commands.insert_resource(WaterSplash3DPool {
         waves: vec![WaterSplash3DWave::default(); MAX_SPLASH_3D_WAVES],
         cursor: 0,
+        rng: 0x51A5_4F1D_9C3B_2E71,
         mesh_handle,
+        material_handle,
     });
 }
 
@@ -292,7 +262,9 @@ pub fn update_water_splashes_3d(
     time: Res<Time>,
     mut pool: ResMut<WaterSplash3DPool>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<FluidSplashMaterial>>,
     env_state: Option<Res<EnvironmentState>>,
+    sky_palette: Option<Res<SkyPaletteState>>,
     mut batch_query: Query<&mut Visibility, With<WaterSplash3DBatchMesh>>,
 ) {
     let dt = time.delta_secs().min(0.05);
@@ -306,13 +278,34 @@ pub fn update_water_splashes_3d(
         return;
     }
 
-    let day_light = env_state
-        .as_ref()
-        .map_or(1.0, |e| match DayPhase::from_time(e.time_of_day) {
+    let (day_light, sun_dir) = env_state.as_ref().map_or((1.0, Vec3::Y), |e| {
+        let dl = match DayPhase::from_time(e.time_of_day) {
             DayPhase::Night => 0.35,
             DayPhase::Evening | DayPhase::Morning => 0.85,
             DayPhase::Noon => 1.0,
-        });
+        };
+        (dl, calculate_sun_direction(e.time_of_day))
+    });
+
+    let sky_tint = sky_palette.as_ref().map_or_else(
+        || Vec4::new(0.42 * day_light, 0.72 * day_light, 1.02 * day_light, 1.0),
+        |p| {
+            let mid = p.middle_color;
+            let up = p.up_color;
+            Vec4::new(
+                (mid.red * 0.65 + up.red * 0.35).clamp(0.05, 1.35),
+                (mid.green * 0.65 + up.green * 0.35).clamp(0.05, 1.35),
+                (mid.blue * 0.65 + up.blue * 0.35).clamp(0.08, 1.45),
+                1.0,
+            )
+        },
+    );
+
+    if let Some(mut mat) = materials.get_mut(&pool.material_handle) {
+        mat.data.sun_dir_and_day = Vec4::new(sun_dir.x, sun_dir.y, sun_dir.z, day_light);
+        mat.data.time_and_unused = Vec4::new(time.elapsed_secs(), 0.0, 0.0, 0.0);
+        mat.data.sky_tint = sky_tint;
+    }
 
     let Some(mut mesh) = meshes.get_mut(&pool.mesh_handle) else {
         return;
@@ -325,35 +318,6 @@ pub fn update_water_splashes_3d(
         mut indices,
     } = super::take_particle_mesh_buffers(&mut mesh);
     let mut v_cursor = 0u32;
-
-    let push_quad = |positions: &mut Vec<[f32; 3]>,
-                     normals: &mut Vec<[f32; 3]>,
-                     uvs: &mut Vec<[f32; 2]>,
-                     colors: &mut Vec<[f32; 4]>,
-                     indices: &mut Vec<u32>,
-                     v_cursor: &mut u32,
-                     pts: [[f32; 3]; 4],
-                     uv_rect: [f32; 4],
-                     col: [f32; 4]| {
-        positions.extend_from_slice(&pts);
-        normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 4]);
-        uvs.extend_from_slice(&[
-            [uv_rect[0], uv_rect[3]],
-            [uv_rect[2], uv_rect[3]],
-            [uv_rect[2], uv_rect[1]],
-            [uv_rect[0], uv_rect[1]],
-        ]);
-        colors.extend_from_slice(&[col; 4]);
-        indices.extend_from_slice(&[
-            *v_cursor,
-            *v_cursor + 1,
-            *v_cursor + 2,
-            *v_cursor,
-            *v_cursor + 2,
-            *v_cursor + 3,
-        ]);
-        *v_cursor += 4;
-    };
 
     for w in pool.waves.iter_mut() {
         if !w.alive {
@@ -370,22 +334,15 @@ pub fn update_water_splashes_3d(
         }
 
         let progress = (local_age / w.max_age).clamp(0.0, 0.999);
-        let frame =
-            ((progress * SPLASH_3D_FRAMES as f32).floor() as usize).min(SPLASH_3D_FRAMES - 1);
-        let u0 = (frame * 16) as f32 / SPLASH_3D_ATLAS_W as f32;
-        let u1 = ((frame + 1) * 16) as f32 / SPLASH_3D_ATLAS_W as f32;
+        // Constant UV metadata packed across all 4 vertices of each quad (immune to interpolation):
+        // uv.x: u in [0,1] + 2.0 if ring + 4.0 if emissive + seed_bucket * 8.0
+        // uv.y: v in [0,1] + floor(progress * 100.0) * 2.0
+        let prog_offset = (progress * 100.0).floor() * 2.0;
+        let emissive_offset = if w.is_emissive { 4.0 } else { 0.0 };
+        let seed_offset = (w.seed_bucket as f32) * 8.0;
 
-        let curtain_uv = [u0, 0.0, u1, 32.0 / SPLASH_3D_ATLAS_H as f32];
-        let foam_uv = [
-            u0,
-            32.0 / SPLASH_3D_ATLAS_H as f32,
-            u1,
-            64.0 / SPLASH_3D_ATLAS_H as f32,
-        ];
-        let ring_uv = [u0, 64.0 / SPLASH_3D_ATLAS_H as f32, u1, 1.0];
-
-        let alpha_fade = if progress > 0.78 {
-            1.0 - (progress - 0.78) / 0.22
+        let alpha_fade = if progress > 0.70 {
+            1.0 - (progress - 0.70) / 0.30
         } else {
             1.0
         };
@@ -394,151 +351,90 @@ pub fn update_water_splashes_3d(
         let cy = w.position.y;
         let cz = w.position.z;
         let hw = w.width * 0.5;
-        let top_y = cy + w.height;
+        let r_base = hw * (0.68 + progress * 0.32);
+        let r_top = hw * (1.08 + progress * 0.72);
+        let top_y = cy + w.height * 0.95;
 
-        let light_scale = if w.is_emissive { 1.0 } else { day_light };
-        let water_col = [
-            w.curtain_tint[0] * light_scale,
-            w.curtain_tint[1] * light_scale,
-            w.curtain_tint[2] * light_scale,
-            0.84 * alpha_fade,
-        ];
-        let foam_col = [
-            w.foam_tint[0] * light_scale,
-            w.foam_tint[1] * light_scale,
-            w.foam_tint[2] * light_scale,
-            0.88 * alpha_fade,
+        let crown_col = [
+            w.curtain_tint[0],
+            w.curtain_tint[1],
+            w.curtain_tint[2],
+            alpha_fade,
         ];
         let ring_col = [
-            w.ring_tint[0] * light_scale,
-            w.ring_tint[1] * light_scale,
-            w.ring_tint[2] * light_scale,
+            w.ring_tint[0],
+            w.ring_tint[1],
+            w.ring_tint[2],
             w.ring_alpha * alpha_fade,
         ];
 
-        // 1. 4-sided 3D hollow prism (water-colored splash curtain)
-        let emit_prism = |positions: &mut Vec<[f32; 3]>,
-                          normals: &mut Vec<[f32; 3]>,
-                          uvs: &mut Vec<[f32; 2]>,
-                          colors: &mut Vec<[f32; 4]>,
-                          indices: &mut Vec<u32>,
-                          v_cursor: &mut u32,
-                          r: f32,
-                          uv_rect: [f32; 4],
-                          col: [f32; 4]| {
-            // North (-Z)
-            push_quad(
-                positions,
-                normals,
-                uvs,
-                colors,
-                indices,
-                v_cursor,
-                [
-                    [cx - r, cy, cz - r],
-                    [cx + r, cy, cz - r],
-                    [cx + r, top_y, cz - r],
-                    [cx - r, top_y, cz - r],
-                ],
-                uv_rect,
-                col,
-            );
-            // South (+Z)
-            push_quad(
-                positions,
-                normals,
-                uvs,
-                colors,
-                indices,
-                v_cursor,
-                [
-                    [cx + r, cy, cz + r],
-                    [cx - r, cy, cz + r],
-                    [cx - r, top_y, cz + r],
-                    [cx + r, top_y, cz + r],
-                ],
-                uv_rect,
-                col,
-            );
-            // East (+X)
-            push_quad(
-                positions,
-                normals,
-                uvs,
-                colors,
-                indices,
-                v_cursor,
-                [
-                    [cx + r, cy, cz - r],
-                    [cx + r, cy, cz + r],
-                    [cx + r, top_y, cz + r],
-                    [cx + r, top_y, cz - r],
-                ],
-                uv_rect,
-                col,
-            );
-            // West (-X)
-            push_quad(
-                positions,
-                normals,
-                uvs,
-                colors,
-                indices,
-                v_cursor,
-                [
-                    [cx - r, cy, cz + r],
-                    [cx - r, cy, cz - r],
-                    [cx - r, top_y, cz - r],
-                    [cx - r, top_y, cz + r],
-                ],
-                uv_rect,
-                col,
-            );
-        };
+        // 1. 8-sided flared hollow cylindrical splash crown (rotated by per-splash yaw)
+        let seg_f = CROWN_SEGMENTS as f32;
+        for i in 0..CROWN_SEGMENTS {
+            let u0 = i as f32 / seg_f;
+            let u1 = (i + 1) as f32 / seg_f;
+            let a0 = w.yaw + u0 * std::f32::consts::TAU;
+            let a1 = w.yaw + u1 * std::f32::consts::TAU;
+            let (s0, c0) = a0.sin_cos();
+            let (s1, c1) = a1.sin_cos();
 
-        emit_prism(
-            &mut positions,
-            &mut normals,
-            &mut uvs,
-            &mut colors,
-            &mut indices,
-            &mut v_cursor,
-            hw,
-            curtain_uv,
-            water_col,
-        );
-        // 2. Pure white foam overlay prism (offset outward slightly to prevent z-fighting)
-        emit_prism(
-            &mut positions,
-            &mut normals,
-            &mut uvs,
-            &mut colors,
-            &mut indices,
-            &mut v_cursor,
-            hw + 0.005,
-            foam_uv,
-            foam_col,
-        );
+            let mid_a = (a0 + a1) * 0.5;
+            let (sm, cm) = mid_a.sin_cos();
+            let norm = [cm, 0.34, sm];
+            let crown_u_off = emissive_offset + seed_offset;
 
-        // 3. Flat horizontal splash ring on the water surface
-        let rw = w.width * 0.85;
-        let ry = cy + 0.03;
-        push_quad(
-            &mut positions,
-            &mut normals,
-            &mut uvs,
-            &mut colors,
-            &mut indices,
-            &mut v_cursor,
-            [
-                [cx - rw, ry, cz - rw],
-                [cx + rw, ry, cz - rw],
-                [cx + rw, ry, cz + rw],
-                [cx - rw, ry, cz + rw],
-            ],
-            ring_uv,
-            ring_col,
-        );
+            positions.extend_from_slice(&[
+                [cx + c0 * r_base, cy, cz + s0 * r_base],
+                [cx + c1 * r_base, cy, cz + s1 * r_base],
+                [cx + c1 * r_top, top_y, cz + s1 * r_top],
+                [cx + c0 * r_top, top_y, cz + s0 * r_top],
+            ]);
+            normals.extend_from_slice(&[norm; 4]);
+            uvs.extend_from_slice(&[
+                [u0 + crown_u_off, prog_offset],
+                [u1 + crown_u_off, prog_offset],
+                [u1 + crown_u_off, 1.0 + prog_offset],
+                [u0 + crown_u_off, 1.0 + prog_offset],
+            ]);
+            colors.extend_from_slice(&[crown_col; 4]);
+            indices.extend_from_slice(&[
+                v_cursor,
+                v_cursor + 1,
+                v_cursor + 2,
+                v_cursor,
+                v_cursor + 2,
+                v_cursor + 3,
+            ]);
+            v_cursor += 4;
+        }
+
+        // 2. Expanding circular frothy surface foam ring (corners discarded in shader)
+        let rw = w.width * (0.95 + progress * 0.62);
+        let ry = cy + 0.032;
+        let ring_u_off = 2.0 + emissive_offset + seed_offset;
+        positions.extend_from_slice(&[
+            [cx - rw, ry, cz - rw],
+            [cx + rw, ry, cz - rw],
+            [cx + rw, ry, cz + rw],
+            [cx - rw, ry, cz + rw],
+        ]);
+        normals.extend_from_slice(&[[0.0, 1.0, 0.0]; 4]);
+        uvs.extend_from_slice(&[
+            [ring_u_off, prog_offset],
+            [1.0 + ring_u_off, prog_offset],
+            [1.0 + ring_u_off, 1.0 + prog_offset],
+            [ring_u_off, 1.0 + prog_offset],
+        ]);
+        colors.extend_from_slice(&[ring_col; 4]);
+        indices.extend_from_slice(&[
+            v_cursor,
+            v_cursor + 1,
+            v_cursor + 2,
+            v_cursor,
+            v_cursor + 2,
+            v_cursor + 3,
+        ]);
+        v_cursor += 4;
     }
 
     super::commit_particle_mesh_buffers(
