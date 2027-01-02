@@ -43,6 +43,7 @@ impl Plugin for EnvironmentPlugin {
             .add_plugins(post_process::PostProcessPlugin)
             .add_plugins(screen_visuals::ScreenVisualsPlugin)
             .add_plugins(sky::SkyDomePlugin)
+            .add_plugins(MaterialPlugin::<clouds::CloudMaterial>::default())
             .insert_resource(GlobalAmbientLight {
                 color: initial_ambient,
                 brightness: initial_brightness,
@@ -264,17 +265,18 @@ fn sync_cloud_system(
     camera: clouds::CameraTransformQuery,
     cloud_layers: clouds::CloudLayerQuery,
     material_handle: Res<clouds::CloudMaterialHandle>,
-    materials: ResMut<Assets<StandardMaterial>>,
+    materials: ResMut<Assets<clouds::CloudMaterial>>,
     mut meshes: ResMut<Assets<Mesh>>,
     cloud_map: Res<clouds::CloudTextureMap>,
     mut layers_res: ResMut<clouds::CloudLayersResource>,
-    (env_status, local_config, weather, lightning, world_session, time): (
+    (env_status, local_config, weather, lightning, world_session, time, sky_palette): (
         Option<Res<crate::player::PlayerEnvironmentStatus>>,
         Option<Res<crate::core::config::LocalConfig>>,
         Option<Res<weather::WeatherManager>>,
         Option<Res<weather::LightningState>>,
         Option<Res<crate::world::WorldSession>>,
         Res<Time>,
+        Option<Res<sky::SkyPaletteState>>,
     ),
     mut cloud_drift_secs: Local<f64>,
     mut last_in_game_secs: Local<Option<f64>>,
@@ -337,5 +339,6 @@ fn sync_cloud_system(
         snow_i,
         dust_i,
         lightning_flash,
+        sky_palette.as_deref(),
     );
 }

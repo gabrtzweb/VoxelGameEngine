@@ -23,6 +23,40 @@ use super::{
 };
 use crate::world::{BlockShape, CHUNK_SIZE, Chunk, Voxel, VoxelAccess};
 
+#[inline]
+fn supports_contact_micro_ao(voxel: Voxel, shape: BlockShape) -> bool {
+    voxel.is_crystal_cluster()
+        || matches!(
+            shape,
+            BlockShape::OreCluster
+                | BlockShape::Rubble
+                | BlockShape::Pebble
+                | BlockShape::PebbleCluster
+                | BlockShape::Speleothem
+                | BlockShape::FlowerPot
+                | BlockShape::FlowerPotLarge
+                | BlockShape::Bucket
+                | BlockShape::Candle
+                | BlockShape::CeramicPot
+                | BlockShape::Campfire
+                | BlockShape::Mushroom
+                | BlockShape::Gravestone
+                | BlockShape::Lantern
+                | BlockShape::Book
+                | BlockShape::BookOpen
+                | BlockShape::Globe
+                | BlockShape::Explosive
+                | BlockShape::Poop
+                | BlockShape::Barnacles
+                | BlockShape::SeaUrchin
+                | BlockShape::SeaPickle
+                | BlockShape::GiantClam
+                | BlockShape::Spire
+                | BlockShape::StickPile
+                | BlockShape::RecessedBox
+        )
+}
+
 pub fn mesh_shaped_voxels(
     world: &impl VoxelAccess,
     chunk: &Chunk,
@@ -38,6 +72,62 @@ pub fn mesh_shaped_voxels(
         if voxel.is_empty() || shape == BlockShape::Full || voxel.is_leaves() {
             continue;
         }
+        let world_voxel = chunk_voxel_origin + IVec3::new(x as i32, y as i32, z as i32);
+        let start_v = opaque_buffers.positions.len();
+        mesh_single_shaped_voxel(
+            world,
+            chunk,
+            x,
+            y,
+            z,
+            voxel,
+            shape,
+            orientation,
+            world_voxel,
+            textures,
+            opaque_buffers,
+            transparent_buffers,
+        );
+        // Subtle 3D contact micro-AO darkening the bottom 0.24m of grounded decorative/3D props
+        if supports_contact_micro_ao(voxel, shape)
+            && !voxel.is_light()
+            && world
+                .get_voxel(world_voxel - IVec3::Y)
+                .is_some_and(|v| v.is_solid_opaque())
+        {
+            let base_y = y as f32;
+            for vi in start_v..opaque_buffers.positions.len() {
+                let rel_y = (opaque_buffers.positions[vi][1] / crate::world::VOXEL_SIZE) - base_y;
+                if (-0.02..0.24).contains(&rel_y) {
+                    let t = (rel_y.max(0.0) / 0.24).clamp(0.0, 1.0);
+                    let s = t * t * (3.0 - 2.0 * t);
+                    let mul = 0.78 + 0.22 * s;
+                    let c = &mut opaque_buffers.colors[vi];
+                    c[0] *= mul;
+                    c[1] *= mul;
+                    c[2] *= mul;
+                }
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn mesh_single_shaped_voxel(
+    world: &impl VoxelAccess,
+    chunk: &Chunk,
+    x: usize,
+    y: usize,
+    z: usize,
+    voxel: Voxel,
+    shape: BlockShape,
+    orientation: u8,
+    world_voxel: IVec3,
+    textures: &VoxelTextureRegistry,
+    opaque_buffers: &mut MeshBuffers,
+    transparent_buffers: &mut MeshBuffers,
+) {
+    {
         let is_transparent_pass = (voxel.is_transparent() || voxel.is_fluid_transparent())
             && !voxel.is_cross_billboard()
             && shape != BlockShape::CrossBillboard
@@ -51,7 +141,6 @@ pub fn mesh_shaped_voxels(
         } else {
             &mut *opaque_buffers
         };
-        let world_voxel = chunk_voxel_origin + IVec3::new(x as i32, y as i32, z as i32);
         let (side_layer, frame_count) =
             textures.get_face_texture_info(voxel, world_voxel, FaceDirection::PositiveX);
         let (top_layer, _) =
@@ -184,7 +273,7 @@ pub fn mesh_shaped_voxels(
                 side_tint,
                 &is_neighbor_solid,
             );
-            continue;
+            return;
         }
         if voxel.is_torch() || shape == BlockShape::Torch {
             let flame = (voxel == Voxel::TorchFire)
@@ -201,7 +290,7 @@ pub fn mesh_shaped_voxels(
                 side_tint,
                 flame,
             );
-            continue;
+            return;
         }
         if voxel.is_pebble() || matches!(shape, BlockShape::Pebble | BlockShape::PebbleCluster) {
             let pebble_shape = if matches!(shape, BlockShape::Pebble | BlockShape::PebbleCluster) {
@@ -237,7 +326,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_rubble() || shape == BlockShape::Rubble {
             mesh_rubble(
@@ -267,7 +356,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_stick_pile() || shape == BlockShape::StickPile {
             mesh_stick_pile(
@@ -298,7 +387,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_cocoa_pod() || shape == BlockShape::CocoaPod {
             let stage = match voxel {
@@ -317,7 +406,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if voxel.is_hanging_fruit() || shape == BlockShape::HangingFruit {
             if voxel.is_hanging_coconut() {
@@ -348,7 +437,7 @@ pub fn mesh_shaped_voxels(
                     side_tint,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_campfire() || shape == BlockShape::Campfire {
             let (lit_layer, lit_frames) =
@@ -367,7 +456,7 @@ pub fn mesh_shaped_voxels(
                 fire_layer,
                 fire_frames as f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerPot {
             let (dirt_layer, _) =
@@ -378,7 +467,7 @@ pub fn mesh_shaped_voxels(
                 (l, fc as f32)
             });
             fixtures::mesh_flower_pot(buffers, fx, fy, fz, side_layer, dirt_layer, potted_layer);
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerPotLarge {
             let (dirt_layer, _) =
@@ -400,7 +489,7 @@ pub fn mesh_shaped_voxels(
                 dirt_layer,
                 potted_layers,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Globe {
             let (ball_a_layer, _) =
@@ -417,7 +506,7 @@ pub fn mesh_shaped_voxels(
                 ball_a_layer,
                 ball_b_layer,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Candle {
             if matches!(voxel, Voxel::CandleHolder | Voxel::CandleHolderLit) {
@@ -448,7 +537,7 @@ pub fn mesh_shaped_voxels(
                     textures.torch_flame,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Shelf {
             fixtures::mesh_shelf(
@@ -481,7 +570,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Barnacles {
             fixtures::mesh_barnacles(
@@ -510,7 +599,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::SeaUrchin {
             fixtures::mesh_sea_urchin(
@@ -539,7 +628,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::SeaPickle {
             let fluid_opt = submerged_fluid_for(world, world_voxel, voxel);
@@ -571,7 +660,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::FanWorm {
             fixtures::mesh_fan_worm(
@@ -601,7 +690,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Spire {
             let same_above = world.get_voxel(world_voxel + IVec3::Y) == Some(voxel);
@@ -635,7 +724,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::ConnectedSheet {
             if let Some(ref sheets) = textures.connected_sheets {
@@ -672,7 +761,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::BanyanRoot {
             let above_same = world.get_voxel(world_voxel + IVec3::Y) == Some(voxel);
@@ -701,7 +790,7 @@ pub fn mesh_shaped_voxels(
                 root_fc as f32,
                 [1.0, 1.0, 1.0, 6.0],
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Poop {
             fixtures::mesh_poop_pile(
@@ -713,7 +802,7 @@ pub fn mesh_shaped_voxels(
                 side_layer,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::JungleBrake {
             fixtures::mesh_jungle_brake(
@@ -726,7 +815,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::ElephantEar {
             if let Some(ee) = textures.elephant_ear {
@@ -742,7 +831,7 @@ pub fn mesh_shaped_voxels(
                     side_tint,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Clover {
             fixtures::mesh_clover(
@@ -757,7 +846,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerBed {
             fixtures::mesh_flower_bed(
@@ -771,7 +860,7 @@ pub fn mesh_shaped_voxels(
                 bottom_layer,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Aloe {
             fixtures::mesh_aloe(
@@ -783,19 +872,19 @@ pub fn mesh_shaped_voxels(
                 side_layer,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerStar {
             fixtures::mesh_flower_star(buffers, fx, fy, fz, side_layer, frame_count_f32);
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerSplayed {
             fixtures::mesh_flower_splayed(buffers, fx, fy, fz, side_layer, frame_count_f32);
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerRosette {
             fixtures::mesh_flower_rosette(buffers, fx, fy, fz, side_layer, frame_count_f32);
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerBasal {
             fixtures::mesh_flower_basal(
@@ -808,7 +897,7 @@ pub fn mesh_shaped_voxels(
                 voxel == Voxel::FlowerPoppy,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::FlowerEpiphyte {
             fixtures::mesh_flower_epiphyte(
@@ -822,7 +911,7 @@ pub fn mesh_shaped_voxels(
                 bottom_layer,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::GiantClam {
             fixtures::mesh_giant_clam(
@@ -852,7 +941,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::PalmSkirt {
             fixtures::mesh_palm_skirt(
@@ -866,11 +955,11 @@ pub fn mesh_shaped_voxels(
                 top_layer,
                 frame_count_f32,
             );
-            continue;
+            return;
         }
         if voxel.is_mushroom() || shape == BlockShape::Mushroom {
             mushroom::mesh_mushroom(buffers, world_voxel, fx, fy, fz, voxel, side_layer);
-            continue;
+            return;
         }
         if shape == BlockShape::CeramicPot {
             fixtures::mesh_ceramic_pot(
@@ -884,7 +973,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 top_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Bucket {
             let fluid_code = orientation >> 2;
@@ -911,7 +1000,7 @@ pub fn mesh_shaped_voxels(
                 top_tint,
                 liquid_surface,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::RecessedBox {
             if matches!(voxel, Voxel::Bookshelf | Voxel::BookshelfEmpty) {
@@ -982,7 +1071,7 @@ pub fn mesh_shaped_voxels(
                     &is_neighbor_solid,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Nest {
             fixtures::mesh_nest(
@@ -999,7 +1088,7 @@ pub fn mesh_shaped_voxels(
                 side_tint,
                 &is_neighbor_solid,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Book {
             fixtures::mesh_book(
@@ -1012,7 +1101,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::BookOpen {
             fixtures::mesh_book_open(
@@ -1025,7 +1114,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Explosive {
             fixtures::mesh_explosive(
@@ -1038,7 +1127,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::CobwebArch {
             fixtures::mesh_cobweb_arch(
@@ -1051,10 +1140,10 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Chain {
-            let overhead_ext_px = if orientation % 3 == 0 {
+            let overhead_ext_px = if orientation.is_multiple_of(3) {
                 hanging_overhead_ext_px(world, world_voxel)
             } else {
                 0.0
@@ -1074,7 +1163,7 @@ pub fn mesh_shaped_voxels(
                 pendulum_top_depth,
                 connections,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Lantern {
             let overhead_ext_px = if orientation % 2 == 1 {
@@ -1095,7 +1184,7 @@ pub fn mesh_shaped_voxels(
                 overhead_ext_px,
                 pendulum_top_depth,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::Gravestone {
             fixtures::mesh_gravestone(
@@ -1108,7 +1197,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if shape == BlockShape::CoralFan {
             let fan_orient = if voxel == Voxel::CobwebFloor {
@@ -1138,7 +1227,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_speleothem() || shape == BlockShape::Speleothem {
             let (dir, piece) = determine_speleothem_part(world, world_voxel, voxel);
@@ -1169,7 +1258,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 [1.0, 1.0, 1.0, 1.0],
             );
-            continue;
+            return;
         }
         if voxel.is_bamboo() || shape == BlockShape::Bamboo {
             let is_neighbor_bamboo = |offset: IVec3| -> bool {
@@ -1223,7 +1312,7 @@ pub fn mesh_shaped_voxels(
                 cull_top,
                 cull_bottom,
             );
-            continue;
+            return;
         }
         if matches!(
             voxel,
@@ -1256,7 +1345,7 @@ pub fn mesh_shaped_voxels(
                 side_tint,
             );
             mesh_attached_stem_leaves(buffers, fx, fy, fz, voxel, textures, side_tint);
-            continue;
+            return;
         }
         if mesh_3d_crop(
             buffers,
@@ -1271,7 +1360,7 @@ pub fn mesh_shaped_voxels(
             side_tint,
             textures,
         ) {
-            continue;
+            return;
         }
         if voxel.id().ends_with("_branch") {
             let ext_dir = match orientation % 6 {
@@ -1349,7 +1438,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if matches!(voxel, Voxel::WildSugarCaneBody | Voxel::WildSugarCaneTip) {
             let is_cane =
@@ -1393,7 +1482,7 @@ pub fn mesh_shaped_voxels(
                 frame_count_f32,
                 side_tint,
             );
-            continue;
+            return;
         }
         if voxel.is_crystal_cluster() {
             let eff_frames = if is_shape_underwater {
@@ -1412,7 +1501,7 @@ pub fn mesh_shaped_voxels(
                 side_layer,
                 eff_frames,
             );
-            continue;
+            return;
         }
         if voxel.is_ore_cluster() || shape == BlockShape::OreCluster {
             let eff_frames = if is_shape_underwater {
@@ -1448,7 +1537,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if voxel.is_cross_billboard() || shape == BlockShape::CrossBillboard {
             let (cross_layer, cross_orient) = if voxel == Voxel::VegeRootlet && orientation == 1 {
@@ -1519,7 +1608,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::FlatPad {
             let on_water = matches!(
@@ -1569,7 +1658,7 @@ pub fn mesh_shaped_voxels(
                     textures,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::WallDecal {
             let mut decal_tint = top_tint;
@@ -1613,7 +1702,7 @@ pub fn mesh_shaped_voxels(
                     decal_tint,
                 );
             }
-            continue;
+            return;
         }
         if shape == BlockShape::Cactus {
             let is_neighbor_cactus_or_opaque = |offset: IVec3| -> bool {
@@ -1636,7 +1725,7 @@ pub fn mesh_shaped_voxels(
                 side_tint,
                 &is_neighbor_cactus_or_opaque,
             );
-            continue;
+            return;
         }
         let (box_a, maybe_box_b) = shape.local_boxes(orientation);
         match shape {

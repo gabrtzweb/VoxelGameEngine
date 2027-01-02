@@ -637,9 +637,9 @@ pub fn sample_fog_color(time_of_day: f32) -> Color {
 }
 
 pub fn sample_fog_light_color(time_of_day: f32) -> Color {
-    let morning = LinearRgba::new(1.0, 0.78, 0.48, 0.28);
-    let noon = LinearRgba::new(1.0, 0.90, 0.70, 0.18);
-    let evening = LinearRgba::new(1.0, 0.52, 0.26, 0.36);
+    let morning = LinearRgba::new(1.0, 0.78, 0.44, 0.42);
+    let noon = LinearRgba::new(1.0, 0.90, 0.70, 0.22);
+    let evening = LinearRgba::new(1.0, 0.50, 0.22, 0.56);
     let night = LinearRgba::new(0.38, 0.50, 0.82, 0.08);
 
     Color::LinearRgba(sample_4stop(
@@ -653,7 +653,7 @@ pub fn sample_fog_light_color(time_of_day: f32) -> Color {
 }
 
 pub fn sample_fog_light_exponent(time_of_day: f32) -> f32 {
-    sample_4stop(time_of_day, 12.0, 14.0, 10.0, 14.0, lerp_f32)
+    sample_4stop(time_of_day, 8.5, 12.0, 7.0, 14.0, lerp_f32)
 }
 
 pub fn sample_exposure(time_of_day: f32) -> f32 {

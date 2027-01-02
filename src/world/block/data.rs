@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1116] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1125] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -2931,4 +2931,13 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1116] = [
         "Glinted Quartz Block",
         "crystal_glinted_solid_quartz",
     ),
+    ("deco_glass", "Glass", "deco_glass"),
+    ("deco_glass_tinted", "Tinted Glass", "deco_glass_tinted"),
+    ("deco_glass_blue", "Blue Glass", "deco_glass_blue"),
+    ("deco_glass_green", "Green Glass", "deco_glass_green"),
+    ("deco_glass_orange", "Orange Glass", "deco_glass_orange"),
+    ("deco_glass_pink", "Pink Glass", "deco_glass_pink"),
+    ("deco_glass_purple", "Purple Glass", "deco_glass_purple"),
+    ("deco_glass_red", "Red Glass", "deco_glass_red"),
+    ("deco_glass_yellow", "Yellow Glass", "deco_glass_yellow"),
 ];

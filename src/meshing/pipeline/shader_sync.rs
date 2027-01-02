@@ -10,16 +10,19 @@ pub fn sync_voxel_shader_settings(
         Option<Res<crate::environment::WeatherManager>>,
         Option<Res<crate::environment::sky::SkyPaletteState>>,
     ),
-    (streaming, env_status): (
+    (streaming, env_status, world): (
         Option<Res<crate::world::streaming::ChunkStreamingSettings>>,
         Option<Res<crate::player::PlayerEnvironmentStatus>>,
+        Option<Res<crate::world::VoxelWorld>>,
     ),
-    player_query: Query<&Transform, With<crate::player::Player>>,
+    player_query: Query<(&Transform, Option<&crate::player::PlayerMotion>), With<crate::player::Player>>,
     chunk_material: Option<Res<ChunkMaterial>>,
     mut opaque_materials: ResMut<Assets<OpaqueChunkMaterial>>,
     mut transparent_materials: ResMut<Assets<TransparentChunkMaterial>>,
     mut last_sent: Local<Option<(Vec4, f32, f32)>>,
     mut smoothed_wetness: Local<f32>,
+    mut ripple_state: Local<([Vec4; 8], usize, Vec3, f32, bool)>,
+    mut footprint_state: Local<([Vec4; 12], usize, Vec3, bool, bool)>,
 ) {
     let Some(chunk_material) = chunk_material else {
         return;
@@ -78,14 +81,103 @@ pub fn sync_voxel_shader_settings(
         (1.0 * weather_wind_boost, 0.44)
     };
 
-    let player_push_pos = player_query.iter().next().map_or(Vec4::ZERO, |tf| {
+    let player_sample = player_query.iter().next();
+    let player_push_pos = player_sample.map_or(Vec4::ZERO, |(tf, _)| {
         Vec4::new(tf.translation.x, tf.translation.y, tf.translation.z, 1.0)
     });
+
+    // Interactive Water Ripples ring buffer (8 slots: xz = center, y = surface_y, w = spawn_time)
+    let elapsed = time.elapsed_secs();
+    let mut ripples_dirty = false;
+    if let Some((tf, _)) = player_sample {
+        let in_water = env_status
+            .as_ref()
+            .is_some_and(|s| s.submersion > 0.02 || s.is_camera_in_water);
+        if in_water {
+            let (ref mut slots, ref mut next_idx, ref mut last_pos, ref mut last_time, ref mut init) =
+                *ripple_state;
+            let dist_sq = tf.translation.distance_squared(*last_pos);
+            if !*init || dist_sq > 0.36 || (elapsed - *last_time) > 0.55 {
+                let surface_y = world
+                    .as_ref()
+                    .and_then(|w| {
+                        let base_x = tf.translation.x.floor() as i32;
+                        let base_z = tf.translation.z.floor() as i32;
+                        let base_y = tf.translation.y.floor() as i32;
+                        (0..=3).find_map(|dy| {
+                            let p = IVec3::new(base_x, base_y + dy, base_z);
+                            let v = w.get_voxel(p)?;
+                            let above = w.get_voxel(p + IVec3::Y);
+                            (v.is_water() && !above.is_some_and(|a| a.is_water())).then(|| {
+                                (p.y as f32 + 1.0)
+                                    - crate::world::water_surface_height_offset(w, p)
+                            })
+                        })
+                    })
+                    .unwrap_or(tf.translation.y + 0.6);
+                slots[*next_idx] = Vec4::new(tf.translation.x, surface_y, tf.translation.z, elapsed);
+                *next_idx = (*next_idx + 1) % slots.len();
+                *last_pos = tf.translation;
+                *last_time = elapsed;
+                *init = true;
+                ripples_dirty = true;
+            }
+        }
+    }
+
+    // Footprints ring buffer (12 slots: xz = foot pos, y = block top y, w = spawn_time)
+    let mut footprints_dirty = false;
+    if let (Some((tf, Some(motion))), Some(w)) = (player_sample, world.as_ref())
+        && motion.grounded
+        && !motion.flying
+    {
+        let (ref mut slots, ref mut next_idx, ref mut last_pos, ref mut is_left, ref mut init) =
+            *footprint_state;
+        let horiz_delta = Vec2::new(tf.translation.x - last_pos.x, tf.translation.z - last_pos.z);
+        if horiz_delta.length_squared() > 0.52 || !*init {
+            let foot_vox = IVec3::new(
+                tf.translation.x.floor() as i32,
+                (tf.translation.y - 0.15).floor() as i32,
+                tf.translation.z.floor() as i32,
+            );
+            let is_soft = w.get_voxel(foot_vox).is_some_and(|v| {
+                matches!(
+                    v,
+                    crate::world::Voxel::Snow
+                        | crate::world::Voxel::SandCommon
+                        | crate::world::Voxel::SandDune
+                        | crate::world::Voxel::SandRed
+                        | crate::world::Voxel::SandWhite
+                        | crate::world::Voxel::Mud
+                        | crate::world::Voxel::LoamDirt
+                        | crate::world::Voxel::PathSandy
+                        | crate::world::Voxel::PathSnowy
+                )
+            });
+            if is_soft && *init {
+                let forward = horiz_delta.normalize_or(Vec2::X);
+                let right = Vec2::new(-forward.y, forward.x);
+                let lat = if *is_left { -0.14 } else { 0.14 };
+                *is_left = !*is_left;
+                let fx = tf.translation.x + right.x * lat;
+                let fz = tf.translation.z + right.y * lat;
+                let fy = (foot_vox.y + 1) as f32;
+                slots[*next_idx] = Vec4::new(fx, fy, fz, elapsed);
+                *next_idx = (*next_idx + 1) % slots.len();
+                footprints_dirty = true;
+            }
+            *last_pos = tf.translation;
+            *init = true;
+        }
+    }
 
     let sp = sky_palette.as_deref().copied().unwrap_or_default();
     let clear_sun_factor = sp.sun_factor * (1.0 - sp.rain_factor * 0.78);
     let sss_enabled = local_config.as_ref().is_none_or(|c| c.foliage_sss);
     let cloud_shadows_enabled = local_config.as_ref().is_none_or(|c| c.cloud_shadows);
+    let need_transmission = local_config
+        .as_ref()
+        .is_none_or(|c| c.transmission_enabled || c.water_reflections_ssr);
     let water_ssr_enabled = local_config
         .as_ref()
         .is_none_or(|c| c.water_reflections_ssr);
@@ -189,7 +281,7 @@ pub fn sync_voxel_shader_settings(
                 > 0.12
         });
 
-    if (env_dirty || push_dirty)
+    if (env_dirty || push_dirty || footprints_dirty)
         && let Some(mut mat) = opaque_materials.get_mut(&chunk_material.opaque)
     {
         if needs_static_update {
@@ -204,6 +296,9 @@ pub fn sync_voxel_shader_settings(
         mat.extension.player_push_pos = player_push_pos;
         mat.extension.border_fog_color = border_fog_color;
         mat.extension.border_fog_range = border_fog_range;
+        if footprints_dirty {
+            mat.extension.footprints = footprint_state.0;
+        }
     }
 
     // Update distant LOD opaque material ONLY on environmental/settings changes (never on player_push_pos)
@@ -249,33 +344,57 @@ pub fn sync_voxel_shader_settings(
         border_start * border_start,
         painterly_water_flag,
     );
-    let transparent_dirty = transparent_materials
-        .get(&chunk_material.transparent)
-        .is_some_and(|m| {
-            let e = &m.extension;
-            (e.sky_up_color - sky_up_v).abs().max_element() > 0.004
-                || (e.sky_middle_color - sky_mid_v).abs().max_element() > 0.004
-                || (e.sky_sunset_color - sky_sun_v).abs().max_element() > 0.004
-                || (e.sun_dir_and_factor - water_sun_dir_and_factor)
-                    .abs()
-                    .max_element()
-                    > 0.004
-                || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
-                || (e.border_fog_range.xyz() - transparent_border_fog_range.xyz())
-                    .abs()
-                    .max_element()
-                    > 0.5
-                || (e.border_fog_range.w - painterly_water_flag).abs() > 0.1
-        });
+    let target_trans_flag = if need_transmission { 0.01 } else { 0.0 };
+    let target_glass_flag = if need_transmission { 0.5 } else { 0.0 };
+    let target_glass_alpha = if need_transmission {
+        AlphaMode::Opaque
+    } else {
+        AlphaMode::Blend
+    };
 
-    if transparent_dirty
-        && let Some(mut tmat) = transparent_materials.get_mut(&chunk_material.transparent)
-    {
-        tmat.extension.sky_up_color = sky_up_v;
-        tmat.extension.sky_middle_color = sky_mid_v;
-        tmat.extension.sky_sunset_color = sky_sun_v;
-        tmat.extension.sun_dir_and_factor = water_sun_dir_and_factor;
-        tmat.extension.border_fog_color = border_fog_color;
-        tmat.extension.border_fog_range = transparent_border_fog_range;
+    let transparent_dirty = ripples_dirty
+        || transparent_materials
+            .get(&chunk_material.transparent)
+            .is_some_and(|m| {
+                let e = &m.extension;
+                (m.base.specular_transmission - target_trans_flag).abs() > 0.001
+                    || (e.sky_up_color - sky_up_v).abs().max_element() > 0.004
+                    || (e.sky_middle_color - sky_mid_v).abs().max_element() > 0.004
+                    || (e.sky_sunset_color - sky_sun_v).abs().max_element() > 0.004
+                    || (e.sun_dir_and_factor - water_sun_dir_and_factor)
+                        .abs()
+                        .max_element()
+                        > 0.004
+                    || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
+                    || (e.border_fog_range.xyz() - transparent_border_fog_range.xyz())
+                        .abs()
+                        .max_element()
+                        > 0.5
+                    || (e.border_fog_range.w - painterly_water_flag).abs() > 0.1
+            });
+
+    if transparent_dirty {
+        if let Some(mut tmat) = transparent_materials.get_mut(&chunk_material.transparent) {
+            tmat.base.specular_transmission = target_trans_flag;
+            tmat.extension.sky_up_color = sky_up_v;
+            tmat.extension.sky_middle_color = sky_mid_v;
+            tmat.extension.sky_sunset_color = sky_sun_v;
+            tmat.extension.sun_dir_and_factor = water_sun_dir_and_factor;
+            tmat.extension.border_fog_color = border_fog_color;
+            tmat.extension.border_fog_range = transparent_border_fog_range;
+            if ripples_dirty {
+                tmat.extension.water_ripples = ripple_state.0;
+            }
+        }
+        if let Some(mut gmat) = transparent_materials.get_mut(&chunk_material.glass) {
+            gmat.base.specular_transmission = target_glass_flag;
+            gmat.base.alpha_mode = target_glass_alpha;
+            gmat.extension.sky_up_color = sky_up_v;
+            gmat.extension.sky_middle_color = sky_mid_v;
+            gmat.extension.sky_sunset_color = sky_sun_v;
+            gmat.extension.sun_dir_and_factor = water_sun_dir_and_factor;
+            gmat.extension.border_fog_color = border_fog_color;
+            gmat.extension.border_fog_range = transparent_border_fog_range;
+        }
     }
 }

@@ -56,6 +56,8 @@ pub struct PostProcessSettings {
     pub screen_fx_params: Vec4,
     /// rgb = liquid/status edge tint, a = fluid_coat_strength
     pub screen_fx_tint: Vec4,
+    /// x = half-underwater active [0..1], y = screen-space waterline UV Y, z = depth tint, w = elapsed_time
+    pub waterline_params: Vec4,
 }
 
 impl Default for PostProcessSettings {
@@ -76,6 +78,7 @@ impl Default for PostProcessSettings {
             underwater_params: Vec4::ZERO,
             screen_fx_params: Vec4::ZERO,
             screen_fx_tint: Vec4::ZERO,
+            waterline_params: Vec4::ZERO,
         }
     }
 }
@@ -253,6 +256,7 @@ fn post_process_system(
         || settings.screen_fx_params.w > 0.001
         || settings.screen_fx_tint.w > 0.001;
     if settings.underwater_params.x <= 0.001
+        && settings.waterline_params.x <= 0.01
         && !has_screen_fx
         && (settings.light_visible <= 0.0 || settings.exposure <= 0.0001)
     {
@@ -460,6 +464,33 @@ pub fn update_post_process_light_position(
         settings.underwater_params = Vec4::new(0.0, elapsed_time, 0.0, 0.0);
     }
 
+    // Half Underwater View: detect camera eye intersecting a water surface (+-0.28m band)
+    let mut waterline = Vec4::new(0.0, 0.5, 0.0, elapsed_time);
+    if let Some(ref w) = world {
+        let probe_x = camera_translation.x.floor() as i32;
+        let probe_z = camera_translation.z.floor() as i32;
+        let probe_y = camera_translation.y.floor() as i32;
+        for dy in -1..=1 {
+            let p = IVec3::new(probe_x, probe_y + dy, probe_z);
+            let is_top_water = w.get_voxel(p).is_some_and(|v| v.is_water())
+                && !w.get_voxel(p + IVec3::Y).is_some_and(|v| v.is_water());
+            if is_top_water {
+                let surface_y =
+                    (p.y as f32 + 1.0) - crate::world::water_surface_height_offset(w, p);
+                if (camera_translation.y - surface_y).abs() <= 0.28 {
+                    let forward_pt = camera_translation + camera_global_transform.forward() * 1.0;
+                    let line_world = Vec3::new(forward_pt.x, surface_y, forward_pt.z);
+                    if let Some(ndc) = camera.world_to_ndc(camera_global_transform, line_world) {
+                        let uv_y = (-ndc.y * 0.5 + 0.5).clamp(-0.1, 1.1);
+                        waterline = Vec4::new(1.0, uv_y, 1.0, elapsed_time);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    settings.waterline_params = waterline;
+
     // 1. Calculate dynamic aspect ratio from camera viewport BEFORE any early returns
     // so ripples, wet-lens droplets, and vignettes stay circular in caves or without god rays.
     let aspect_ratio = camera
@@ -537,27 +568,28 @@ pub fn update_post_process_light_position(
 
     let moon_dir = -sun_dir;
 
-    // 3. Dual celestial body targeting: Sun during day/twilight, Moon at night
+    // 3. Dual celestial body targeting: Sun during day/twilight (enhanced golden-hour shafts), Moon at night
     let (target_dir, base_exposure, target_tint, target_threshold, target_max_radius) =
         if sun_dir.y > -0.05 {
-            // Sun is active (HDR value ~2.2; threshold 1.30 smoothly passes celestial disc & corona; radius 0.25)
-            let day_factor = (sun_dir.y / 0.15).clamp(0.0, 1.0);
-            let sun_warmth = (sun_dir.y / 0.35).clamp(0.0, 1.0);
-            let dawn_tint = Vec3::new(1.25, 0.82, 0.55); // Rich amber/gold at dawn and dusk
-            let noon_tint = Vec3::new(1.04, 0.96, 0.88); // Crisp warm daylight at noon
+            let day_factor = (sun_dir.y / 0.12).clamp(0.0, 1.0);
+            let sun_warmth = (sun_dir.y / 0.38).clamp(0.0, 1.0);
+            let dawn_tint = Vec3::new(1.38, 0.80, 0.44); // Rich golden-hour amber
+            let noon_tint = Vec3::new(1.06, 0.96, 0.86); // Crisp warm daylight at noon
             let base_tint = dawn_tint.lerp(noon_tint, sun_warmth);
+            let dyn_exposure = 0.86 + (0.48 - 0.86) * sun_warmth;
+            let dyn_threshold = 1.10 + (1.55 - 1.10) * sun_warmth;
+            let dyn_radius = 0.36 + (0.26 - 0.36) * sun_warmth;
 
             if is_underwater {
-                // Underwater god rays are now rendered as 3D world-anchored volumetric quads (`water_godray.png`)
-                // so skip screen-space radial scatter underwater (refraction wobble & vignette remain active).
+                // Underwater god rays are rendered as 3D world-anchored volumetric quads
                 (sun_dir, 0.0, Vec3::new(0.28, 0.84, 1.05), 1.95, 0.22)
             } else {
                 (
                     sun_dir,
-                    0.45 * day_factor * weather_exposure_mult,
+                    dyn_exposure * day_factor * weather_exposure_mult,
                     base_tint * weather_tint_mod,
-                    1.95,
-                    0.22,
+                    dyn_threshold,
+                    dyn_radius,
                 )
             }
         } else if moon_dir.y > 0.0 {

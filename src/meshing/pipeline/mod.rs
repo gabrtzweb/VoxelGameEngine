@@ -59,6 +59,8 @@ pub struct OpaqueVoxelMaterial {
     pub pbr_normal_array: Handle<Image>,
     #[texture(115, dimension = "2d_array")]
     pub pbr_spec_array: Handle<Image>,
+    #[uniform(117)]
+    pub footprints: [Vec4; 12],
 }
 
 impl MaterialExtension for OpaqueVoxelMaterial {
@@ -106,6 +108,8 @@ pub struct TransparentVoxelMaterial {
     pub border_fog_color: Vec4,
     #[uniform(107)]
     pub border_fog_range: Vec4,
+    #[uniform(108)]
+    pub water_ripples: [Vec4; 8],
 }
 
 impl MaterialExtension for TransparentVoxelMaterial {
@@ -148,6 +152,7 @@ pub struct ChunkRenderPart {
 pub struct ChunkRenderData {
     pub opaque: Option<ChunkRenderPart>,
     pub transparent: Option<ChunkRenderPart>,
+    pub glass: Option<ChunkRenderPart>,
     pub grass: Option<ChunkRenderPart>,
     pub visibility_mask: u64,
     pub is_subterranean: bool,
@@ -155,7 +160,10 @@ pub struct ChunkRenderData {
 
 impl ChunkRenderData {
     pub fn is_empty(&self) -> bool {
-        self.opaque.is_none() && self.transparent.is_none() && self.grass.is_none()
+        self.opaque.is_none()
+            && self.transparent.is_none()
+            && self.glass.is_none()
+            && self.grass.is_none()
     }
 
     pub fn vertex_count(&self) -> usize {
@@ -164,6 +172,7 @@ impl ChunkRenderData {
                 .transparent
                 .as_ref()
                 .map_or(0, |part| part.vertex_count)
+            + self.glass.as_ref().map_or(0, |part| part.vertex_count)
             + self.grass.as_ref().map_or(0, |part| part.vertex_count)
     }
 
@@ -173,6 +182,7 @@ impl ChunkRenderData {
                 .transparent
                 .as_ref()
                 .map_or(0, |part| part.triangle_count)
+            + self.glass.as_ref().map_or(0, |part| part.triangle_count)
             + self.grass.as_ref().map_or(0, |part| part.triangle_count)
     }
 }
@@ -323,6 +333,9 @@ pub struct ChunkMaterial {
     /// never trigger Bevy material re-specialization on thousands of far LOD entities.
     pub lod_opaque: Handle<OpaqueChunkMaterial>,
     pub transparent: Handle<TransparentChunkMaterial>,
+    /// Dedicated depth-sorted transmissive material for Connected Glass so hardware Z-buffering
+    /// eliminates pane-over-pane sorting artifacts across all viewing angles and colors.
+    pub glass: Handle<TransparentChunkMaterial>,
     pub grass: Option<Handle<GrassChunkMaterial>>,
     pub texture_registry: VoxelTextureRegistry,
 }
@@ -394,39 +407,69 @@ pub fn setup_chunk_material(
             pbr_material_lut,
             pbr_normal_array,
             pbr_spec_array,
+            footprints: [Vec4::ZERO; 12],
         },
     };
     let opaque = opaque_materials.add(opaque_mat.clone());
     let lod_opaque = opaque_materials.add(opaque_mat);
 
+    let shared_transparent_ext = TransparentVoxelMaterial {
+        texture_array,
+        sky_up_color: Vec4::new(0.08, 0.32, 0.88, 1.0),
+        sky_middle_color: Vec4::new(0.44, 0.74, 1.04, 1.0),
+        sky_sunset_color: Vec4::new(1.38, 0.64, 0.28, 0.0),
+        sun_dir_and_factor: Vec4::new(0.0, 1.0, 0.0, 1.0),
+        border_fog_color: Vec4::ZERO,
+        border_fog_range: Vec4::new(
+            256.0,
+            384.0,
+            0.0,
+            if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
+                1.0
+            } else {
+                0.0
+            },
+        ),
+        water_ripples: [Vec4::ZERO; 8],
+    };
+
+    let need_transmission = local_config
+        .as_ref()
+        .is_none_or(|c| c.transmission_enabled || c.water_reflections_ssr);
+
+    // Non-zero specular_transmission enables Bevy's Transmissive3d pass to copy the lit opaque
+    // scene into `view_transmission_texture` so Water SSR, Ice SSR, and Glass Refraction all read
+    // the real framebuffer instead of a blank 1x1 dummy texture.
     let transparent = transparent_materials.add(ExtendedMaterial {
         base: StandardMaterial {
             base_color: Color::srgba(1.0, 1.0, 1.0, 0.85),
             alpha_mode: AlphaMode::Blend,
+            specular_transmission: if need_transmission { 0.01 } else { 0.0 },
             cull_mode: None,
             double_sided: false,
             perceptual_roughness: 0.04,
             reflectance: 0.9,
             ..default()
         },
-        extension: TransparentVoxelMaterial {
-            texture_array,
-            sky_up_color: Vec4::new(0.08, 0.32, 0.88, 1.0),
-            sky_middle_color: Vec4::new(0.44, 0.74, 1.04, 1.0),
-            sky_sunset_color: Vec4::new(1.38, 0.64, 0.28, 0.0),
-            sun_dir_and_factor: Vec4::new(0.0, 1.0, 0.0, 1.0),
-            border_fog_color: Vec4::ZERO,
-            border_fog_range: Vec4::new(
-                256.0,
-                384.0,
-                0.0,
-                if local_config.as_ref().is_some_and(|c| c.painterly_enabled) {
-                    1.0
-                } else {
-                    0.0
-                },
-            ),
+        extension: shared_transparent_ext.clone(),
+    });
+
+    let glass = transparent_materials.add(ExtendedMaterial {
+        base: StandardMaterial {
+            base_color: Color::WHITE,
+            alpha_mode: if need_transmission {
+                AlphaMode::Opaque
+            } else {
+                AlphaMode::Blend
+            },
+            specular_transmission: if need_transmission { 0.5 } else { 0.0 },
+            cull_mode: Some(Face::Back),
+            double_sided: false,
+            perceptual_roughness: 0.05,
+            reflectance: 0.65,
+            ..default()
         },
+        extension: shared_transparent_ext,
     });
 
     let grass = grass_material_handle.as_ref().map(|h| h.material.clone());
@@ -436,6 +479,7 @@ pub fn setup_chunk_material(
         opaque,
         lod_opaque,
         transparent,
+        glass,
         grass,
         texture_registry,
     });

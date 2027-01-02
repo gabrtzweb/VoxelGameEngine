@@ -124,12 +124,13 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 | **08** | **[Lore, Worldbuilding & Regional Identity](#phase-8-lore-worldbuilding--regional-identity-planned)** | **Planned** | Official names, history, landmarks, trade routes, and faction territories across continents and regions in EN/PT-BR localization ([lore_design.md](lore_design.md)) |
 | **09** | **[Quests, Objectives & Narrative Tracking](#phase-9-quests-objectives--narrative-tracking-planned)** | **Planned** | Functional quest state machine, objective tracking, exploration/gathering/combat triggers, and rewards integrated with the Adventure World ([quests_design.md](quests_design.md)) |
 | **10** | **[Multi-World Save-Slot Manager](#phase-10-multi-world-save-slot-manager-completed)** | **Completed** | Campaign save slots (`saves/<slot_id>/` with `meta.json`, `world_state.json`, binary `chunks.bin`), 3 rotating auto-saves + 9 manual saves, per-world inventory/vitals/time-flow, Main Menu `Continue`/`Load Save`, Pause `Save World`/`Load Save` *(moved from v0.3 Phase 20)* |
-| **11** | **[Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-maps--material-presets-planned)** | **Planned** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` plus optional LabPBR `_n`/`_s` maps for high-impact blocks *(moved from v0.3 Phase 20)* |
+| **11** | **[Hybrid PBR Materials (`_n`/`_s` Sidecar Maps & Material Presets)](#phase-11-hybrid-pbr-materials-_n_s-sidecar-maps--material-presets-completed)** | **Completed** | Shader-level roughness/metallic presets in `voxel_opaque.wesl` (default `Rich`, 100% block coverage) plus optional LabPBR `_n`/`_s` sidecar support *(moved from v0.3 Phase 20)* |
 | **12** | **[Interactive World Blocks (Doors, Beds, Bedrolls & Campfire Rest)](#phase-12-interactive-world-blocks-doors-beds-bedrolls--campfire-rest-planned)** | **Planned** | Functional doors, beds, bedrolls, campfire rest to skip night & restore vitals, and personal respawn points |
 | **13** | **[Wildlife, Mobs & Enemy Mechanics Overhaul](#phase-13-wildlife-mobs--enemy-mechanics-overhaul-in-progress)** | **In Progress** | Dynamic day/night wildlife routines, predator/prey behavior, campfire deterrence, redesigned enemy mechanics, and entity UI polish |
 | **14** | **[3D Held Items & Equipment Rendering](#phase-14-3d-held-items--equipment-rendering-planned)** | **Planned** | Dedicated 3D first/third-person held models for tools, weapons, swords, shields, bows, and magic implements |
 | **15** | **[Character Animations & Locomotion Overhaul](#phase-15-character-animations--locomotion-overhaul-completed)** | **Completed** | 2-segment telescoping limb rig, articulated armor/gauntlets/boots/rings, weighty per-tool swings, eating/drinking & torch poses, 1P full-body eye offset, upright Creative flight with displacement yaw turning, and `1.5 m` min 3P camera |
 | **16** | **[Combat Polish, Rebalancing & Interactive Loot Drops](#phase-16-combat-polish-rebalancing--interactive-loot-drops-planned)** | **Planned** | Shield blocking, dodge roll with i-frames, floating damage/crit numbers, hit-stop, combat/mob rebalancing, and lootable pots/barrels/crates |
+| **17** | **[Atmospheric Visuals, Reflections & Screen-Space Shaders](#phase-17-atmospheric-visuals-reflections--screen-space-shaders-in-progress)** | **In Progress** | Audit and pixel-art-faithful upgrade pass covering sky bounce, 3D contact micro-AO, connected stained/tinted glass refraction & rain, light shafts, volumetric fog/mist, interactive ripples, clouds/ice reflections, footprints, and GI |
 
 ---
 
@@ -286,7 +287,8 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Applied per-texel roughness/metallic modulation so bright mineral, gem, crystal, and metal texels glint sharper while dark matrix/mortar stays matte, leaving foliage, leaves, and cross-meshes fully matte.
   - Added a close/medium-range (`26m..46m` smooth fade) 3-tap texel-snapped micro-relief normal perturbation and crevice micro-AO pass for bricks, cobble, carved stone, rock, wood, ores, and crystals, plus subtle analytical sky/sun grazing gloss reflections tinted by metallic albedo.
 - [x] **Live Settings Control (`src/core/config.rs`, `src/menu/settings/`)**:
-  - Added persistent `HybridPbrMode` (`Off`, `Subtle`, `Standard`, `Rich`, default `Standard`) in `Settings -> Shaders` right below `Coated Textures`, updating both chunk and distant LOD materials live via `sync_voxel_shader_settings`.
+  - Added persistent `HybridPbrMode` (`Off`, `Subtle`, `Standard`, `Rich`, default `Rich`) in `Settings -> Shaders` right below `Coated Textures`, updating both chunk and distant LOD materials live via `sync_voxel_shader_settings`.
+  - Expanded `classify_pbr_preset` to cover 100% of gameplay blocks (including `liquid_frost_*`, `crops_*`, glass/lamps, pearls, snow, terracotta, plaster, mushrooms, and fibers). Bundled starter `_n`/`_s` PNGs were removed after visual testing while keeping full engine sidecar support intact.
 
 ---
 
@@ -367,3 +369,34 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Add RMB shield/weapon blocking (full `iron_guard` synergy), dodge roll with i-frames (`second_wind` synergy), floating damage/critical numbers, subtle hit-stop, and camera impact impulses.
 - [ ] **Balance Pass & Lootable Containers**:
   - Rebalance weapon tiers, mob HP/damage, XP curves, and drop tables; make breaking decorative pots, barrels, and crates in `.dprefab` structures yield coins, seeds, food, and gems.
+
+---
+
+### Phase 17: Atmospheric Visuals, Reflections & Screen-Space Shaders (In Progress)
+
+- [x] **3-Term Analytical Voxel GI (`assets/shaders/voxel_opaque.wesl`)**:
+  - Combines live sky/horizon hemisphere bounce on shadowed sides, warm earth bounce beneath overhangs/canopies/eaves, and golden-hour sun-wrap glow along vertical faces.
+- [x] **3D Contact Micro-AO (`src/meshing/shapes/mod.rs`)**:
+  - Darkens the bottom `0.24 m` of grounded decorative/3D prop shapes resting on solid opaque blocks.
+- [x] **Connected Glass Family (9 Variants), Depth-Sorted Transmissive Pass & Rain on Glass (`src/meshing/`, `assets/shaders/voxel_transparent.wesl`)**:
+  - Added dedicated `ChunkMaterial.glass` (`AlphaMode::Opaque` + `specular_transmission: 0.5` + `Face::Back`) and non-zero `specular_transmission` on `ChunkMaterial.transparent` so Bevy's `Transmissive3d` pass populates `view_transmission_texture` and hardware Z-buffering eliminates pane-over-pane sorting bugs across all 9 glass blocks (`Clear`, `Tinted`, and 7 stained colors).
+  - Features foreground-depth-guarded voxel-snapped glass refraction, optical color/tinted filtering, procedural cloud blend behind open sky pixels, Fresnel sky/sun reflection, and 16×16 falling raindrop streaks & ripples during active rain.
+- [x] **Sunlit Clouds & Clouds in Reflections (`assets/shaders/clouds.wesl`, `src/environment/clouds/`, `assets/shaders/voxel_transparent.wesl`)**:
+  - Upgraded clouds to a lightweight custom `CloudMaterial` with directional sunlit/cool-shadow faces, forward Mie silver-lining rim glow, and golden sunset underglow.
+  - Projected drifting voxel-stylized clouds into `sample_water_sky_reflection` so water, ice, and glass mirror sunlit/sunset/storm clouds.
+- [x] **Enhanced Golden-Hour Light Shafts (`src/environment/post_process.rs`, `assets/shaders/post_process.wesl`, `src/environment/atmosphere.rs`)**:
+  - Tuned dynamic golden-hour exposure/threshold/radius, wider vertical mask, forward Mie scatter (`g = 0.72`), warm corona halo, and sunset distance-fog scattering glow.
+- [x] **Volumetric Height Fog + Mie Sun-Inscattering (`assets/shaders/voxel_opaque.wesl`, `voxel_transparent.wesl`)**:
+  - Low-elevation valley/lake haze that rises smoothly during dawn/dusk with warm Mie glow toward the sun while keeping mountain peaks crisp.
+- [x] **Traced Ice Reflections (`assets/shaders/voxel_transparent.wesl`)**:
+  - Added Fresnel sky + cloud reflections and `DEPTH_PREPASS` SSR raymarch to `FrostIce` (now backed by real `view_transmission_texture`).
+- [x] **Interactive Water Ripples (`src/meshing/pipeline/shader_sync.rs`, `assets/shaders/voxel_transparent.wesl`)**:
+  - 8-slot ring buffer stamps expanding pixel-art foam rings wherever the player swims or wades in water (ready to extend to future boats).
+- [x] **Half Underwater View (`src/environment/post_process.rs`, `assets/shaders/post_process.wesl`)**:
+  - Detects camera intersection with exact water surface height and renders a wave-curved aqua meniscus line with underwater tint/wobble strictly below the waterline.
+- [x] **Pixel-Art Footprints (`src/meshing/pipeline/shader_sync.rs`, `assets/shaders/voxel_opaque.wesl`)**:
+  - 12-slot alternating left/right ring buffer leaves softly fading 16×16 prints in `Snow`, `Sand*`, `Mud`, `LoamDirt`, `PathSandy`, and `PathSnowy`.
+- [x] **Existing Foundation Effects (Verified & Preserved)**:
+  - **Caustics** (Voronoi dual pixel-snapped web), **Ground Mist** (feathered night/dawn fog particles), and **Water SSR** (depth-prepass raymarch, now backed by real `view_transmission_texture`).
+- [ ] **Future Follow-Up**:
+  - **Per-Block Colored Voxel GI**: Propagated local colored-light volume around lamps, stained glass, lava, and torches (evaluated after massive subterranean caverns in Phase 5).

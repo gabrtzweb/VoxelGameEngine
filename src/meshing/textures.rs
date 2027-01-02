@@ -166,6 +166,43 @@ impl ConnectedSheetLayers {
     }
 }
 
+pub const CONNECTED_GLASS_VOXELS: [Voxel; 9] = [
+    Voxel::DecoGlass,
+    Voxel::DecoGlassTinted,
+    Voxel::DecoGlassBlue,
+    Voxel::DecoGlassGreen,
+    Voxel::DecoGlassOrange,
+    Voxel::DecoGlassPink,
+    Voxel::DecoGlassPurple,
+    Voxel::DecoGlassRed,
+    Voxel::DecoGlassYellow,
+];
+
+#[inline]
+pub const fn connected_glass_index(voxel: Voxel) -> Option<usize> {
+    match voxel {
+        Voxel::DecoGlass => Some(0),
+        Voxel::DecoGlassTinted => Some(1),
+        Voxel::DecoGlassBlue => Some(2),
+        Voxel::DecoGlassGreen => Some(3),
+        Voxel::DecoGlassOrange => Some(4),
+        Voxel::DecoGlassPink => Some(5),
+        Voxel::DecoGlassPurple => Some(6),
+        Voxel::DecoGlassRed => Some(7),
+        Voxel::DecoGlassYellow => Some(8),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ConnectedGlassLayers {
+    pub isolated: u16,
+    pub interior: u16,
+    pub vertical: u16,
+    pub horizontal: u16,
+    pub corner: u16,
+}
+
 #[derive(Resource, Clone, Debug)]
 
 pub struct VoxelTextureRegistry {
@@ -193,6 +230,7 @@ pub struct VoxelTextureRegistry {
     pub elephant_ear: Option<ElephantEarLayers>,
     pub banyan_root: Option<BanyanRootLayers>,
     pub connected_sheets: Option<ConnectedSheetLayers>,
+    pub connected_glass: [Option<ConnectedGlassLayers>; 9],
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -233,6 +271,7 @@ impl Default for VoxelTextureRegistry {
             elephant_ear: None,
             banyan_root: None,
             connected_sheets: None,
+            connected_glass: [None; 9],
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -249,6 +288,12 @@ impl Default for VoxelTextureRegistry {
 }
 
 impl VoxelTextureRegistry {
+    #[inline]
+    pub fn get_connected_glass(&self, voxel: Voxel) -> Option<ConnectedGlassLayers> {
+        let idx = connected_glass_index(voxel)?;
+        self.connected_glass[idx]
+    }
+
     pub fn register_multi_face(
         &mut self,
 
@@ -514,8 +559,14 @@ pub fn classify_pbr_preset(tex_name: &str) -> [u8; 4] {
     let n = tex_name.trim_start_matches("block_");
     let to_u8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
 
-    let (r, m, b, s) = if n.starts_with("crystal_") {
+    let (r, m, b, s) = if n.starts_with("deco_glass") || n.starts_with("deco_lamp") {
+        (0.10, 0.0, 0.20, 0.94)
+    } else if n.starts_with("crystal_") {
         (0.16, 0.04, 0.52, 0.88)
+    } else if n.starts_with("liquid_frost_") || n.starts_with("frost_ice") {
+        (0.14, 0.0, 0.28, 0.92)
+    } else if n == "rock_obsidian" {
+        (0.16, 0.04, 0.40, 0.86)
     } else if n.starts_with("ore_gem_") {
         (0.22, 0.06, 0.65, 0.82)
     } else if n.starts_with("ore_metal_")
@@ -528,55 +579,104 @@ pub fn classify_pbr_preset(tex_name: &str) -> [u8; 4] {
             0.34
         };
         (metal_r, 0.78, 0.65, 0.78)
+    } else if n == "organic_pearl" {
+        (0.18, 0.06, 0.30, 0.88)
+    } else if n.starts_with("organic_slime")
+        || n.starts_with("organic_honey")
+        || n.starts_with("organic_jelly")
+    {
+        (0.22, 0.0, 0.28, 0.70)
+    } else if n.starts_with("organic_flesh") {
+        (0.48, 0.0, 0.42, 0.36)
     } else if n.starts_with("ore_chem_") {
         (0.56, 0.08, 0.72, 0.25)
-    } else if n.starts_with("frost_ice")
-        || n == "frost_blue_ice"
-        || n == "frost_black_ice"
-    {
-        (0.14, 0.0, 0.28, 0.92)
-    } else if n == "rock_obsidian" {
-        (0.16, 0.04, 0.40, 0.86)
-    } else if n.starts_with("organic_slime") {
-        (0.22, 0.0, 0.30, 0.68)
+    } else if n.starts_with("soil_snow") {
+        (0.48, 0.0, 0.22, 0.34)
     } else if n.starts_with("soil_mud") || n.starts_with("soil_clay") {
         (0.44, 0.0, 0.38, 0.52)
+    } else if n.starts_with("soil_terracotta") {
+        (0.66, 0.0, 0.48, 0.14)
+    } else if n.starts_with("deco_candle") {
+        (0.44, 0.0, 0.28, 0.34)
+    } else if n.starts_with("deco_globe") {
+        (0.36, 0.22, 0.48, 0.56)
     } else if n.contains("brick")
         || n.starts_with("rock_marble")
         || n.starts_with("deco_ceramic")
+        || n == "deco_bucket_ceramic"
         || n.starts_with("deco_flower_pot")
         || n == "deco_gravestone"
         || n.contains("cobbl")
+        || n.starts_with("deco_shingles")
+        || n.starts_with("deco_path")
+        || n.starts_with("organic_fossil")
+        || n.starts_with("organic_bone")
     {
-        let cut_r = if n.starts_with("deco_ceramic") || n.starts_with("rock_marble") {
+        let cut_r = if n.starts_with("deco_ceramic")
+            || n == "deco_bucket_ceramic"
+            || n.starts_with("rock_marble")
+        {
             0.52
         } else {
             0.76
         };
-        (cut_r, 0.0, 0.78, 0.22)
+        (cut_r, 0.0, 0.74, 0.20)
     } else if n.starts_with("rock_")
         || n.starts_with("pebble_")
         || n.starts_with("rubble_")
         || n.starts_with("spike_")
     {
         (0.86, 0.0, 0.76, 0.06)
-    } else if n.starts_with("tree_") && !n.contains("leaves") && !n.contains("sapling")
+    } else if n.starts_with("deco_plaster") {
+        (0.88, 0.0, 0.36, 0.02)
+    } else if (n.starts_with("tree_") && !n.contains("leaves") && !n.contains("sapling"))
         || n.starts_with("util_barrel")
         || n.starts_with("util_crate")
         || n.starts_with("util_bookshelf")
+        || n == "deco_bucket_wood"
+        || n.starts_with("deco_campfire")
+        || n.starts_with("deco_torch")
+        || n.starts_with("deco_book")
+        || n == "deco_throwable_explosives"
+        || n.starts_with("util_tnt")
     {
         (0.82, 0.0, 0.58, 0.04)
+    } else if n.starts_with("mushroom_") {
+        (0.68, 0.0, 0.30, 0.16)
+    } else if n.starts_with("organic_poop") {
+        (0.68, 0.0, 0.42, 0.12)
     } else if n.contains("leaves")
+        || n.contains("sapling")
         || n.starts_with("vege_")
         || n.starts_with("flower_")
-        || n.starts_with("crop_")
+        || n.starts_with("crops_")
+        || n.starts_with("wild_")
         || n.starts_with("aqua_")
         || n.starts_with("deco_fabric")
+        || n.starts_with("deco_wool")
+        || n.starts_with("deco_thatch")
+        || n.starts_with("deco_wicker")
+        || n.starts_with("util_hay")
+        || n.starts_with("util_rice")
+        || n.starts_with("util_straw")
         || n.starts_with("nest_")
         || n.starts_with("organic_fur")
+        || n.starts_with("organic_cobweb")
         || n.starts_with("soil_")
     {
-        let flora_b = if n.starts_with("soil_") { 0.28 } else { 0.0 };
+        let flora_b = if n.starts_with("soil_") {
+            0.28
+        } else if n.starts_with("deco_wool")
+            || n.starts_with("deco_thatch")
+            || n.starts_with("deco_wicker")
+            || n.starts_with("util_hay")
+            || n.starts_with("util_rice")
+            || n.starts_with("util_straw")
+        {
+            0.24
+        } else {
+            0.0
+        };
         (0.94, 0.0, flora_b, 0.0)
     } else {
         (0.90, 0.0, 0.24, 0.0)
@@ -796,7 +896,15 @@ pub fn build_voxel_texture_array_with_pbr_resolution(
             cached
         } else {
             let loaded =
-                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_n.png"), target_res);
+                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_n.png"), target_res)
+                    .or_else(|| {
+                        tex_name.strip_prefix("crystal_glinted_solid_").and_then(|rest| {
+                            try_load_linear_sidecar(
+                                &format!("assets/textures/blocks/crystal_solid_{rest}_n.png"),
+                                target_res,
+                            )
+                        })
+                    });
             let idx = if let Some(bytes) = loaded {
                 let id = pbr_normal_count;
                 pbr_normal_layers.extend_from_slice(&bytes);
@@ -813,7 +921,15 @@ pub fn build_voxel_texture_array_with_pbr_resolution(
             cached
         } else {
             let loaded =
-                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_s.png"), target_res);
+                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_s.png"), target_res)
+                    .or_else(|| {
+                        tex_name.strip_prefix("crystal_glinted_solid_").and_then(|rest| {
+                            try_load_linear_sidecar(
+                                &format!("assets/textures/blocks/crystal_solid_{rest}_s.png"),
+                                target_res,
+                            )
+                        })
+                    });
             let idx = if let Some(bytes) = loaded {
                 let id = pbr_spec_count;
                 pbr_spec_layers.extend_from_slice(&bytes);
@@ -1387,6 +1503,37 @@ pub fn build_voxel_texture_array_with_pbr_resolution(
             ivy_flowers_top,
             ivy_bush,
         });
+    }
+
+    // Load compact 5-tile Connected Glass CTM sets for all 9 glass blocks (reusing each base layer as tile 0).
+    for (idx, &glass_voxel) in CONNECTED_GLASS_VOXELS.iter().enumerate() {
+        let Some(base_name) = glass_voxel.texture_name() else {
+            continue;
+        };
+        if let Some(Some(glass_map)) = registry.mappings.get(glass_voxel as usize) {
+            let isolated = glass_map.side.start_layer;
+            let fallback = glass_voxel.fallback_color();
+            let mut load_cg = |suffix: &str| {
+                let name = format!("{base_name}_{suffix}");
+                get_or_load_face(
+                    &name,
+                    None,
+                    None,
+                    base_name,
+                    fallback,
+                    &mut raw_layers,
+                    &mut current_layer,
+                )
+                .start_layer
+            };
+            registry.connected_glass[idx] = Some(ConnectedGlassLayers {
+                isolated,
+                interior: load_cg("ctm_interior"),
+                vertical: load_cg("ctm_vertical"),
+                horizontal: load_cg("ctm_horizontal"),
+                corner: load_cg("ctm_corner"),
+            });
+        }
     }
 
     // Build greedy-merged extruded side pixel quads for the 7 floating aquatic surface pads

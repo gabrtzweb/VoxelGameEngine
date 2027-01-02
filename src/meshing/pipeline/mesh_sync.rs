@@ -115,6 +115,20 @@ pub fn apply_chunk_mesh(
             true,
         );
 
+        sync_render_part(
+            commands,
+            meshes,
+            &mut entry.glass,
+            rebuilt.glass,
+            &material.glass,
+            translation,
+            chunk_aabb,
+            Some(coordinate),
+            is_subterranean,
+            initial_visibility,
+            true,
+        );
+
         if let Some(grass_material) = &material.grass {
             let is_near_grass = culling_state.is_none_or(|cs| {
                 cs.last_player_chunk.x == i32::MIN
@@ -292,6 +306,7 @@ pub fn remove_chunk_render(
 
     remove_render_part(commands, meshes, &mut render_data.opaque);
     remove_render_part(commands, meshes, &mut render_data.transparent);
+    remove_render_part(commands, meshes, &mut render_data.glass);
     remove_render_part(commands, meshes, &mut render_data.grass);
 }
 

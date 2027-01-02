@@ -23,7 +23,7 @@ fn test_default_config() {
     assert!(config.pixelated_shadows);
     assert!(config.hdr_bloom);
     assert!(config.dynamic_lighting);
-    assert_eq!(config.hybrid_pbr, HybridPbrMode::Standard);
+    assert_eq!(config.hybrid_pbr, HybridPbrMode::Rich);
 }
 
 #[test]

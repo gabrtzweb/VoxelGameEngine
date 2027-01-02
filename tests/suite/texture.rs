@@ -33,15 +33,33 @@ fn test_hybrid_pbr_presets_and_assets() {
     let wood = classify_pbr_preset("tree_oak_planks");
     let metal = classify_pbr_preset("ore_metal_gold_raw");
     let crystal = classify_pbr_preset("crystal_solid_amethyst");
-    let ice = classify_pbr_preset("frost_ice");
+    let ice = classify_pbr_preset("liquid_frost_ice");
+    let glass = classify_pbr_preset("deco_glass");
+    let lamp = classify_pbr_preset("deco_lamp_warm_on");
+    let pearl = classify_pbr_preset("organic_pearl");
+    let snow = classify_pbr_preset("soil_snow");
 
     assert!(leaves[0] > 220 && leaves[1] == 0, "Leaves must stay matte");
     assert!(wood[0] > 190 && wood[2] > 100, "Wood must be matte with grain bump");
     assert!(metal[1] > 150 && metal[0] < 90, "Gold ore must be metallic and glossy");
     assert!(crystal[0] < 60 && crystal[3] > 200, "Crystal must be smooth and shiny");
     assert!(ice[0] < 50 && ice[3] > 200, "Ice must be smooth and shiny");
+    assert!(glass[0] < 40 && glass[3] > 220, "Glass must be smooth and reflective");
+    assert!(lamp[0] < 40 && lamp[3] > 220, "Lamp glass must be smooth and reflective");
+    assert!(pearl[0] < 60 && pearl[3] > 210, "Pearl must be lustrous and smooth");
+    assert!(snow[0] < 140 && snow[3] > 70, "Snow must have subtle frost sparkle");
 
-    let (_img, _reg, pbr) = build_voxel_texture_array_with_pbr();
+    let (img, reg, pbr) = build_voxel_texture_array_with_pbr();
+    assert!(
+        img.texture_descriptor.size.depth_or_array_layers <= 2048,
+        "Texture array depth must stay <= 2048"
+    );
+    assert!(
+        voxel_game_engine::meshing::textures::CONNECTED_GLASS_VOXELS
+            .iter()
+            .all(|&v| reg.get_connected_glass(v).is_some()),
+        "All 9 connected glass 5-tile CTM sets must be loaded"
+    );
     assert_eq!(pbr.material_lut.texture_descriptor.size.width, 2048);
     assert_eq!(pbr.material_lut.texture_descriptor.size.height, 2);
     assert!(

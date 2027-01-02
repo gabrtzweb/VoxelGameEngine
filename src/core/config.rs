@@ -348,8 +348,8 @@ impl TargetFpsLimit {
 pub enum HybridPbrMode {
     Off,
     Subtle,
-    #[default]
     Standard,
+    #[default]
     Rich,
 }
 
@@ -952,7 +952,7 @@ fn default_coated_textures() -> CoatedTextureMode {
 }
 
 fn default_hybrid_pbr() -> HybridPbrMode {
-    HybridPbrMode::Standard
+    HybridPbrMode::Rich
 }
 
 fn default_waving_foliage() -> bool {

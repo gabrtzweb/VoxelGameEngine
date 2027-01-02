@@ -25,6 +25,7 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(114) var pbr_normal_array: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(115) var pbr_spec_array: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(116) var pbr_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(117) var<uniform> footprints: array<vec4<f32>, 12>;
 
 // Fast procedural noise using Dave Hoskins' sine-free hash (ultra-fast on integrated GPUs)
 fn hash2_noise(p: vec2<f32>) -> f32 {
@@ -757,6 +758,54 @@ fn fragment(
     } else {
         out.color = apply_pbr_lighting(pbr_input);
 
+        // 3-Term Analytical Voxel GI: sky hemisphere bounce + warm ground bounce + golden sun-wrap
+        if (!is_item_entity) {
+            let b_sun_dir = sun_dir_and_factor.xyz;
+            let b_sun_str = sun_dir_and_factor.w;
+            let shadow_side = clamp(1.0 - max(dot(pbr_input.N, b_sun_dir), 0.0), 0.0, 1.0);
+            let up_hemi = clamp(pbr_input.N.y * 0.5 + 0.5, 0.0, 1.0);
+            let down_hemi = clamp(-pbr_input.N.y * 0.5 + 0.5, 0.0, 1.0);
+            let day_zenith = mix(vec3<f32>(0.30, 0.48, 0.82), max(border_fog_color.rgb, vec3<f32>(0.12)), 0.35);
+            let sunset_t = smoothstep(0.42, 0.04, b_sun_dir.y) * b_sun_str;
+            let night_col = vec3<f32>(0.18, 0.24, 0.44);
+            let warm_bounce = vec3<f32>(0.88, 0.52, 0.30);
+            var sky_col = mix(night_col, day_zenith, clamp(b_sun_str * 1.15, 0.0, 1.0));
+            sky_col = mix(sky_col, warm_bounce, sunset_t * 0.55);
+            let sky_amt = (0.025 + 0.055 * shadow_side) * up_hemi * mix(0.45, 1.0, b_sun_str);
+            // Warm earth bounce lighting overhangs, roof eaves, and canopy undersides
+            let ground_bounce = vec3<f32>(0.62, 0.50, 0.34) * (down_hemi * 0.048 * b_sun_str);
+            // Golden-hour warm wrap glow along vertical faces
+            let wrap_side = (1.0 - abs(pbr_input.N.y)) * (0.35 + 0.65 * max(dot(pbr_input.N, b_sun_dir) * 0.5 + 0.5, 0.0));
+            let sun_wrap = sun_color_and_cloud.rgb * (sunset_t * 0.068 * wrap_side);
+            out.color = vec4<f32>(
+                out.color.rgb + pbr_input.material.base_color.rgb * (sky_col * sky_amt + ground_bounce + sun_wrap),
+                out.color.a
+            );
+        }
+
+        // Pixel-art fading footprints on soft ground top faces (snow, sand, mud, dirt)
+        if (!is_item_entity && !is_leaves_block && !is_cross_mesh && norm.y > 0.85) {
+            let fp_px = floor(vertex_output.world_position.xz * 16.0) / 16.0;
+            let now_t = max(globals.time, 0.0);
+            var fp_darken: f32 = 1.0;
+            for (var fi: i32 = 0; fi < 12; fi = fi + 1) {
+                let fp = footprints[fi];
+                if (fp.w > 0.001) {
+                    let age = now_t - fp.w;
+                    if (age >= 0.0 && age < 14.0 && abs(vertex_output.world_position.y - fp.y) < 0.22) {
+                        let d_fp = abs(fp_px - fp.xz);
+                        if (d_fp.x < 0.12 && d_fp.y < 0.16) {
+                            let fade = 1.0 - age / 14.0;
+                            fp_darken = min(fp_darken, mix(1.0, 0.74, fade * fade));
+                        }
+                    }
+                }
+            }
+            if (fp_darken < 0.999) {
+                out.color = vec4<f32>(out.color.rgb * fp_darken, out.color.a);
+            }
+        }
+
         // Analytical sky & sun grazing gloss reflection for crystals, ice, obsidian, gems & metals
         if (pbr_strength > 0.01 && !is_leaves_block && !is_cross_mesh && !is_item_entity) {
             let mat_rough = pbr_input.material.perceptual_roughness;
@@ -860,6 +909,25 @@ fn fragment(
         }
     }
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+
+    // Volumetric Height Fog + Mie Sun-Inscattering (low valley/lake mist, warm dawn/dusk glow)
+    if (border_fog_color.a > 0.001 && !is_item_entity) {
+        let to_v = vertex_output.world_position.xyz - view.world_position;
+        let v_dist = length(to_v);
+        if (v_dist > 16.0) {
+            let v_dir = to_v / v_dist;
+            let sun_dir = normalize(sun_dir_and_factor.xyz);
+            let sun_str = sun_dir_and_factor.w;
+            let height_d = exp(-max(vertex_output.world_position.y - 12.0, 0.0) * 0.032);
+            let sunset_boost = 1.0 + smoothstep(0.45, 0.04, sun_dir.y) * sun_str * 0.85;
+            let vfog = (1.0 - exp(-v_dist * 0.0038 * height_d * sunset_boost))
+                * smoothstep(16.0, 52.0, v_dist) * 0.55 * border_fog_color.a;
+            let v_dot_s = max(dot(v_dir, sun_dir), 0.0);
+            let mie_t = pow(v_dot_s, 4.0) * sun_str * 0.55;
+            let haze_col = mix(border_fog_color.rgb, sun_color_and_cloud.rgb * 1.28, clamp(mie_t, 0.0, 0.72));
+            out.color = vec4<f32>(mix(out.color.rgb, haze_col, vfog), out.color.a);
+        }
+    }
 
     // Independent Chunk Border Fog: fast squared-distance reject skips sqrt/smoothstep on ~85% of pixels
     if (border_fog_color.a > 0.001 && !is_item_entity) {

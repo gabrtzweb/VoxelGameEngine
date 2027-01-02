@@ -1338,7 +1338,32 @@ impl Voxel {
                 | Self::LiquidSpringWater
                 | Self::LiquidWater
                 | Self::FrostIce
+                | Self::DecoGlass
+                | Self::DecoGlassTinted
+                | Self::DecoGlassBlue
+                | Self::DecoGlassGreen
+                | Self::DecoGlassOrange
+                | Self::DecoGlassPink
+                | Self::DecoGlassPurple
+                | Self::DecoGlassRed
+                | Self::DecoGlassYellow
                 | Self::PrefabVoid
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_connected_glass_const(self) -> bool {
+        matches!(
+            self,
+            Self::DecoGlass
+                | Self::DecoGlassTinted
+                | Self::DecoGlassBlue
+                | Self::DecoGlassGreen
+                | Self::DecoGlassOrange
+                | Self::DecoGlassPink
+                | Self::DecoGlassPurple
+                | Self::DecoGlassRed
+                | Self::DecoGlassYellow
         )
     }
 
@@ -1397,6 +1422,11 @@ impl Voxel {
     #[inline(always)]
     pub fn is_fluid_transparent(self) -> bool {
         self.is_fluid_transparent_const()
+    }
+
+    #[inline(always)]
+    pub fn is_connected_glass(self) -> bool {
+        self.is_connected_glass_const()
     }
 
     #[inline(always)]

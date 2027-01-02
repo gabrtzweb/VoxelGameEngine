@@ -1135,6 +1135,15 @@ pub enum Voxel {
     CrystalAquamarineGlintedSolid = 1113,
     CrystalCitrineGlintedSolid = 1114,
     CrystalQuartzGlintedSolid = 1115,
+    DecoGlass = 1116,
+    DecoGlassTinted = 1117,
+    DecoGlassBlue = 1118,
+    DecoGlassGreen = 1119,
+    DecoGlassOrange = 1120,
+    DecoGlassPink = 1121,
+    DecoGlassPurple = 1122,
+    DecoGlassRed = 1123,
+    DecoGlassYellow = 1124,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1785,6 +1794,15 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::DecoIronLantern,
     Voxel::FlowerPot,
     Voxel::FlowerPotLarge,
+    Voxel::DecoGlass,
+    Voxel::DecoGlassTinted,
+    Voxel::DecoGlassBlue,
+    Voxel::DecoGlassGreen,
+    Voxel::DecoGlassOrange,
+    Voxel::DecoGlassPink,
+    Voxel::DecoGlassPurple,
+    Voxel::DecoGlassRed,
+    Voxel::DecoGlassYellow,
     Voxel::Globe,
     Voxel::LampWarm,
     Voxel::LampWarmOff,
@@ -2002,7 +2020,7 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 
 impl Voxel {
     /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1096).
-    pub const ALL: [Voxel; 1112] = generate_all_voxels();
+    pub const ALL: [Voxel; 1121] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -2014,8 +2032,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 1115 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1115.
+        if val <= 1124 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1124.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -2898,11 +2916,11 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 1112] {
-    let mut arr = [Voxel::Air; 1112];
+const fn generate_all_voxels() -> [Voxel; 1121] {
+    let mut arr = [Voxel::Air; 1121];
     let mut write_idx = 0;
     let mut id = 3u16;
-    while id <= 1115 {
+    while id <= 1124 {
         if id != 674 {
             arr[write_idx] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
             write_idx += 1;
@@ -2913,6 +2931,6 @@ const fn generate_all_voxels() -> [Voxel; 1112] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1115);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1124);
     assert!(Voxel::ALL.len() + 4 == crate::world::block::data::VOXEL_DATA.len());
 };

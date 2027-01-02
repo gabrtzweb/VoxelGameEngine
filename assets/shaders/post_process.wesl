@@ -16,6 +16,7 @@ struct PostProcessSettings {
     underwater_params: vec4<f32>,
     screen_fx_params: vec4<f32>,
     screen_fx_tint: vec4<f32>,
+    waterline_params: vec4<f32>,
 };
 
 fn hash21_fx(p: vec2<f32>) -> f32 {
@@ -121,7 +122,7 @@ fn fragment_scatter(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         // Underwater: allow full radial scattering from the sunlit water surface / Snell's window around the sun.
         let radial_mask = smoothstep(scatter_settings.max_radius, scatter_settings.max_radius * 0.50, sample_dist);
         let vertical_mask = select(
-            1.0 - smoothstep(0.015, 0.048, max(0.0, sample_uv.y - light_uv.y)),
+            1.0 - smoothstep(0.06, 0.22, max(0.0, sample_uv.y - light_uv.y)),
             1.0,
             is_underwater
         );
@@ -161,20 +162,19 @@ fn fragment_scatter(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     // Forward Mie scattering phase function approximation (Henyey-Greenstein)
     let cos_theta = clamp(1.0 - dist_to_light * 0.85, -1.0, 1.0);
-    let g: f32 = 0.60;
+    let g: f32 = 0.72;
     let mie_phase = (1.0 - g * g) / pow(max(0.01, 1.0 + g * g - 2.0 * g * cos_theta), 1.5);
-    let phase_factor = clamp(mie_phase * 0.40, 0.60, 2.20);
+    let phase_factor = clamp(mie_phase * 0.44, 0.65, 2.45);
 
     // Subtle Lens Flare & Celestial Corona Halo (perfectly circular isotropic glow)
-    // Physically occluded if the celestial disc center is blocked by geometry in the scene buffer
     let clamped_uv = clamp(light_uv, vec2<f32>(0.001), vec2<f32>(0.999));
     let center_sample = textureSample(scatter_input_texture, scatter_input_sampler, clamped_uv);
     let center_luma = dot(center_sample.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let flare_visibility = smoothstep(scatter_settings.threshold * 0.75, scatter_settings.threshold, center_luma);
-    let flare_halo = exp(-dist_to_light * 4.2) * 0.20 * flare_visibility;
+    let flare_visibility = smoothstep(scatter_settings.threshold * 0.68, scatter_settings.threshold, center_luma);
+    let flare_halo = exp(-dist_to_light * 3.0) * 0.34 * flare_visibility;
 
-    // Atmospheric distance attenuation: smoothly dissolves rays as they travel away from the light source
-    let dist_attenuation = smoothstep(1.6, 0.0, dist_to_light);
+    // Atmospheric distance attenuation: smoothly dissolves rays across valleys & tree silhouettes
+    let dist_attenuation = smoothstep(1.85, 0.0, dist_to_light);
     let soft_rays = accumulated_rays * dist_attenuation * phase_factor;
 
     // Dynamic tinting (warm golden for Sun, cool silver/blue for Moon)
@@ -203,6 +203,7 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let frost_strength = comp_settings.screen_fx_params.z;
     let heat_strength = comp_settings.screen_fx_params.w;
     let fluid_coat_strength = comp_settings.screen_fx_tint.a;
+    let wl_active = comp_settings.waterline_params.x > 0.01;
     let has_rays = comp_settings.light_visible > 0.0 && comp_settings.exposure > 0.0001;
     let has_screen_fx = wet_lens > 0.001
         || damage_flash > 0.001
@@ -214,10 +215,14 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Balanced gentle underwater refraction shimmer, concentric dive ripple, wet lens droplets, and subtle heat wave
     var sample_uv = in.uv;
     var wet_glint: f32 = 0.0;
-    if (uw_factor > 0.001) {
+    let wave_line = comp_settings.waterline_params.y
+        + sin(floor(in.uv.x * 64.0) * 0.35 + t * 2.8) * 0.006;
+    let below_waterline = wl_active && in.uv.y > wave_line;
+    if (uw_factor > 0.001 || below_waterline) {
+        let wobble_scale = select(uw_factor, 0.85, below_waterline);
         let wobble_x = sin(in.uv.y * 15.0 + t * 1.35) * 0.00088 + cos(in.uv.y * 8.0 - t * 0.95) * 0.00042;
         let wobble_y = cos(in.uv.x * 12.0 + t * 1.20) * 0.00072;
-        sample_uv = sample_uv + vec2<f32>(wobble_x, wobble_y) * uw_factor;
+        sample_uv = sample_uv + vec2<f32>(wobble_x, wobble_y) * wobble_scale;
     }
     if (wet_lens > 0.001) {
         let wl_a = wet_lens_layer(in.uv, vec2<f32>(9.0 * comp_settings.aspect_ratio * 0.56, 6.0), t, 1.7);
@@ -245,7 +250,7 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
 
     let main_color = textureSample(comp_main_texture, comp_main_sampler, sample_uv);
 
-    if (uw_factor <= 0.001 && !has_rays && !has_screen_fx) {
+    if (uw_factor <= 0.001 && !wl_active && !has_rays && !has_screen_fx) {
         return main_color;
     }
 
@@ -310,6 +315,17 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             let blood_step = floor((blood_edge * damage_flash + (dither - 0.5) * 0.18) * 5.0) / 5.0;
             let blood_alpha = clamp(blood_step * 0.68, 0.0, 0.68);
             final_rgb = mix(final_rgb, vec3<f32>(0.62, 0.04, 0.06), blood_alpha);
+        }
+    }
+
+    if (below_waterline) {
+        final_rgb = mix(final_rgb, final_rgb * vec3<f32>(0.56, 0.86, 0.94), 0.38);
+    }
+    if (wl_active) {
+        let band_d = abs(in.uv.y - wave_line);
+        if (band_d < 0.012) {
+            let meniscus = 1.0 - band_d / 0.012;
+            final_rgb = mix(final_rgb, vec3<f32>(0.80, 0.95, 1.0), meniscus * meniscus * 0.55);
         }
     }
 

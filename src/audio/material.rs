@@ -166,7 +166,7 @@ fn classify_voxel_id(id: &str) -> SoundMaterial {
         if id == "deco_bucket_iron" {
             return SoundMaterial::Metal;
         }
-        if id.starts_with("deco_lamp") || id == "deco_globe" {
+        if id.starts_with("deco_lamp") || id == "deco_globe" || id.starts_with("deco_glass") {
             return SoundMaterial::Glass;
         }
         if id.starts_with("deco_wool")

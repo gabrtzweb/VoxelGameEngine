@@ -127,7 +127,7 @@ pub fn vertex_uv_sign(direction: FaceDirection, vertex_idx: usize) -> (i32, i32)
 #[inline(always)]
 pub(super) fn is_block_occluding(world: &impl VoxelAccess, world_coord: IVec3) -> bool {
     if let Some(v) = world.get_voxel(world_coord)
-        && v.is_solid_opaque()
+        && (v.is_solid_opaque() || v == Voxel::DecoGlassTinted)
     {
         let (shape, _) = world.get_shape(world_coord);
         return shape == BlockShape::Full;
@@ -204,6 +204,7 @@ impl FaceKey {
 pub struct ChunkMeshes {
     pub opaque: Option<Mesh>,
     pub transparent: Option<Mesh>,
+    pub glass: Option<Mesh>,
     pub grass: Option<Mesh>,
     pub visibility_mask: u64,
 }
@@ -211,6 +212,7 @@ pub struct ChunkMeshes {
 pub struct MesherScratchBuffers {
     pub opaque: MeshBuffers,
     pub transparent: MeshBuffers,
+    pub glass: MeshBuffers,
     pub grass: MeshBuffers,
 }
 
@@ -219,6 +221,7 @@ impl MesherScratchBuffers {
         Self {
             opaque: MeshBuffers::with_capacity(512),
             transparent: MeshBuffers::with_capacity(64),
+            glass: MeshBuffers::with_capacity(16),
             grass: MeshBuffers::with_capacity(128),
         }
     }
@@ -226,6 +229,7 @@ impl MesherScratchBuffers {
     pub fn reset(&mut self) {
         self.opaque.clear();
         self.transparent.clear();
+        self.glass.clear();
         self.grass.clear();
     }
 }
@@ -674,6 +678,164 @@ pub fn extract_slice_bitmask(
     mask
 }
 
+/// Emits a connected-glass face directly into `transparent_buffers` using a compact 5-tile CTM set.
+/// Adjacent glass blocks merge borders seamlessly while inner corners retain concave 2x2 bevels.
+fn emit_connected_glass_face(
+    world: &impl VoxelAccess,
+    world_voxel: IVec3,
+    local_voxel: IVec3,
+    voxel: Voxel,
+    direction: FaceDirection,
+    textures: &VoxelTextureRegistry,
+    transparent_buffers: &mut MeshBuffers,
+) {
+    let normal = direction.normal();
+    let normal_f32 = direction.normal_f32();
+
+    // Viewer-oriented basis where `origin` is top-left (UV 0,0), `right` goes to (1,0),
+    // and `down` goes to (0,1). Verified outward CCW winding [TL, BL, BR, TR] = [0,1,2,0,2,3].
+    let (origin, right_f, down_f, right_i, down_i) = match direction {
+        FaceDirection::PositiveX => (
+            [1.0f32, 1.0, 1.0],
+            [0.0f32, 0.0, -1.0],
+            [0.0f32, -1.0, 0.0],
+            IVec3::new(0, 0, -1),
+            IVec3::new(0, -1, 0),
+        ),
+        FaceDirection::NegativeX => (
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, -1.0, 0.0],
+            IVec3::new(0, 0, 1),
+            IVec3::new(0, -1, 0),
+        ),
+        FaceDirection::PositiveZ => (
+            [0.0, 1.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [0.0, -1.0, 0.0],
+            IVec3::new(1, 0, 0),
+            IVec3::new(0, -1, 0),
+        ),
+        FaceDirection::NegativeZ => (
+            [1.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, -1.0, 0.0],
+            IVec3::new(-1, 0, 0),
+            IVec3::new(0, -1, 0),
+        ),
+        FaceDirection::PositiveY => (
+            [0.0, 1.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            IVec3::new(1, 0, 0),
+            IVec3::new(0, 0, 1),
+        ),
+        FaceDirection::NegativeY => (
+            [0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 0.0, -1.0],
+            IVec3::new(1, 0, 0),
+            IVec3::new(0, 0, -1),
+        ),
+    };
+
+    let (fallback_layer, _) = textures.get_face_texture_info(voxel, world_voxel, direction);
+    let tiles = textures.get_connected_glass(voxel);
+    let isolated_layer = tiles.map_or(fallback_layer, |t| t.isolated);
+    // Surface types: 6.0 = clear/stained connected glass, 7.0 = dark tinted glass (heavy light absorption).
+    let glass_surface_type = if voxel == Voxel::DecoGlassTinted {
+        7.0f32
+    } else {
+        6.0f32
+    };
+
+    let quad_layers: [u16; 4] = if let (true, Some(t)) = (textures.connected_textures, tiles) {
+        let is_conn = |off: IVec3| -> bool {
+            let nb_pos = world_voxel + off;
+            world.get_voxel(nb_pos) == Some(voxel)
+                && world.get_voxel(nb_pos + normal) != Some(voxel)
+        };
+        let mut out = [isolated_layer; 4];
+        for qy in 0..2 {
+            for qx in 0..2 {
+                let h_dir = if qx == 0 { -right_i } else { right_i };
+                let v_dir = if qy == 0 { -down_i } else { down_i };
+                let h = is_conn(h_dir);
+                let v = is_conn(v_dir);
+                let d = h && v && is_conn(h_dir + v_dir);
+                out[qy * 2 + qx] = match (h, v, d) {
+                    (false, false, _) => t.isolated,
+                    (true, true, true) => t.interior,
+                    (false, true, _) => t.vertical,
+                    (true, false, _) => t.horizontal,
+                    (true, true, false) => t.corner,
+                };
+            }
+        }
+        out
+    } else {
+        [isolated_layer; 4]
+    };
+
+    let lx = local_voxel.x as f32;
+    let ly = local_voxel.y as f32;
+    let lz = local_voxel.z as f32;
+    let eps = 0.0005f32;
+
+    let mut push_sub_quad = |u0: f32, v0: f32, u1: f32, v1: f32, layer: u16| {
+        let base_idx = transparent_buffers.positions.len() as u32;
+        let corner = |tu: f32, tv: f32| -> [f32; 3] {
+            [
+                (lx + origin[0] + right_f[0] * tu + down_f[0] * tv) * VOXEL_SIZE,
+                (ly + origin[1] + right_f[1] * tu + down_f[1] * tv) * VOXEL_SIZE,
+                (lz + origin[2] + right_f[2] * tu + down_f[2] * tv) * VOXEL_SIZE,
+            ]
+        };
+        let uv_u0 = if u0 <= 0.0 { eps } else { u0 };
+        let uv_u1 = if u1 >= 1.0 { 1.0 - eps } else { u1 };
+        let uv_v0 = if v0 <= 0.0 { eps } else { v0 };
+        let uv_v1 = if v1 >= 1.0 { 1.0 - eps } else { v1 };
+
+        // [TL, BL, BR, TR]
+        transparent_buffers.positions.push(corner(u0, v0));
+        transparent_buffers.positions.push(corner(u0, v1));
+        transparent_buffers.positions.push(corner(u1, v1));
+        transparent_buffers.positions.push(corner(u1, v0));
+        transparent_buffers.uvs.push([uv_u0, uv_v0]);
+        transparent_buffers.uvs.push([uv_u0, uv_v1]);
+        transparent_buffers.uvs.push([uv_u1, uv_v1]);
+        transparent_buffers.uvs.push([uv_u1, uv_v0]);
+        for _ in 0..4 {
+            transparent_buffers.normals.push(normal_f32);
+            transparent_buffers.colors.push([1.0, 1.0, 1.0, glass_surface_type]);
+            transparent_buffers.uv_bs.push([layer as f32, 1.0]);
+        }
+        transparent_buffers.indices.extend_from_slice(&[
+            base_idx,
+            base_idx + 1,
+            base_idx + 2,
+            base_idx,
+            base_idx + 2,
+            base_idx + 3,
+        ]);
+    };
+
+    if quad_layers[0] == quad_layers[1]
+        && quad_layers[1] == quad_layers[2]
+        && quad_layers[2] == quad_layers[3]
+    {
+        push_sub_quad(0.0, 0.0, 1.0, 1.0, quad_layers[0]);
+    } else {
+        for qy in 0..2 {
+            for qx in 0..2 {
+                let u0 = qx as f32 * 0.5;
+                let v0 = qy as f32 * 0.5;
+                push_sub_quad(u0, v0, u0 + 0.5, v0 + 0.5, quad_layers[qy * 2 + qx]);
+            }
+        }
+    }
+}
+
 pub struct ChunkMesher;
 
 impl ChunkMesher {
@@ -695,6 +857,7 @@ impl ChunkMesher {
             return ChunkMeshes {
                 opaque: None,
                 transparent: None,
+                glass: None,
                 grass: None,
                 visibility_mask: (1u64 << 36) - 1,
             };
@@ -705,6 +868,7 @@ impl ChunkMesher {
             return ChunkMeshes {
                 opaque: None,
                 transparent: None,
+                glass: None,
                 grass: None,
                 visibility_mask: (1u64 << 36) - 1,
             };
@@ -725,6 +889,7 @@ impl ChunkMesher {
                 return ChunkMeshes {
                     opaque: None,
                     transparent: None,
+                    glass: None,
                     grass: None,
                     visibility_mask: 0,
                 };
@@ -741,6 +906,7 @@ impl ChunkMesher {
             let MesherScratchBuffers {
                 opaque: ref mut opaque_buffers,
                 transparent: ref mut transparent_buffers,
+                glass: ref mut glass_buffers,
                 grass: ref mut grass_buffers,
             } = *scratch;
 
@@ -968,6 +1134,19 @@ impl ChunkMesher {
                             if is_interior_core {
                                 continue;
                             }
+                        }
+
+                        if voxel.is_connected_glass() {
+                            emit_connected_glass_face(
+                                world,
+                                world_voxel,
+                                local_voxel,
+                                voxel,
+                                direction,
+                                textures,
+                                glass_buffers,
+                            );
+                            continue;
                         }
 
                         let (texture_layer, frame_count) = textures.get_face_texture_info_oriented(
@@ -1198,6 +1377,7 @@ impl ChunkMesher {
         ChunkMeshes {
             opaque: opaque_buffers.take_mesh(),
             transparent: transparent_buffers.take_mesh(),
+            glass: glass_buffers.take_mesh(),
             grass: grass_buffers.take_mesh(),
             visibility_mask,
         }

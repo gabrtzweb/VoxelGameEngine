@@ -7,7 +7,8 @@ use std::sync::Arc;
 use bevy::{
     light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
-    render::render_resource::Face,
+    render::render_resource::{AsBindGroup, Face, ShaderType},
+    shader::ShaderRef,
     tasks::{AsyncComputeTaskPool, Task, futures::check_ready},
 };
 
@@ -61,8 +62,50 @@ pub struct CloudLayerVisual {
     pub layer_index: usize,
 }
 
+#[derive(ShaderType, Debug, Clone, Copy)]
+pub struct CloudUniform {
+    pub base_color: Vec4,
+    pub sun_color: Vec4,
+    pub sun_dir_and_factor: Vec4,
+    pub sunset_and_weather: Vec4,
+}
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+pub struct CloudMaterial {
+    #[uniform(0)]
+    pub data: CloudUniform,
+}
+
+impl Material for CloudMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/clouds.wesl".into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Blend
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _layout: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = Some(Face::Back);
+        Ok(())
+    }
+}
+
 #[derive(Resource)]
-pub struct CloudMaterialHandle(pub Handle<StandardMaterial>);
+pub struct CloudMaterialHandle(pub Handle<CloudMaterial>);
 
 #[derive(Resource, Clone)]
 pub struct CloudTextureMap {
@@ -96,7 +139,7 @@ pub struct CloudLayersResource {
 pub fn setup_clouds(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<CloudMaterial>>,
     local_config: Option<Res<crate::core::config::LocalConfig>>,
 ) {
     let cloud_quality = local_config
@@ -110,14 +153,13 @@ pub fn setup_clouds(
         .clamp(16, 128);
     let cloud_map = load_cloud_texture_map();
 
-    let material_handle = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        unlit: true,
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: Some(Face::Back),
-        double_sided: false,
-        fog_enabled: false,
-        ..default()
+    let material_handle = materials.add(CloudMaterial {
+        data: CloudUniform {
+            base_color: Vec4::ONE,
+            sun_color: Vec4::new(1.0, 0.90, 0.72, 1.0),
+            sun_dir_and_factor: Vec4::new(0.0, 1.0, 0.0, 1.0),
+            sunset_and_weather: Vec4::new(0.0, 0.0, 1.0, 0.0),
+        },
     });
 
     let mut layer_states = Vec::new();
@@ -190,7 +232,7 @@ pub fn sync_clouds(
     camera: CameraTransformQuery,
     mut cloud_layers: CloudLayerQuery,
     material_handle: Res<CloudMaterialHandle>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<CloudMaterial>>,
     meshes: &mut Assets<Mesh>,
     cloud_map: &CloudTextureMap,
     layers_res: &mut CloudLayersResource,
@@ -202,6 +244,7 @@ pub fn sync_clouds(
     snow_intensity: f32,
     dust_intensity: f32,
     lightning_flash: f32,
+    sky_palette: Option<&super::sky::SkyPaletteState>,
 ) {
     let camera_translation = camera.0.translation;
     let cloud_distance = cloud_render_distance.clamp(16, 128);
@@ -335,13 +378,27 @@ pub fn sync_clouds(
         lin.blue *= 0.58 * underwater_fade;
         lin.alpha *= 0.28 * underwater_fade;
     }
-    let target_color = Color::LinearRgba(lin);
+    let target_base = Vec4::new(lin.red, lin.green, lin.blue, lin.alpha);
+    let sp = sky_palette.copied().unwrap_or_default();
+    let target_sun_col = Vec4::new(sp.sun_color.red, sp.sun_color.green, sp.sun_color.blue, 1.0);
+    let target_sun_dir = Vec4::new(sp.sun_dir.x, sp.sun_dir.y, sp.sun_dir.z, sp.sun_factor);
+    let target_weather = Vec4::new(sp.sunset_strength, storm_darkening, underwater_fade, 0.0);
 
-    if let Some(mat) = materials.get(&material_handle.0)
-        && mat.base_color != target_color
-        && let Some(mut mat_mut) = materials.get_mut(&material_handle.0)
-    {
-        mat_mut.base_color = target_color;
+    let needs_update = materials.get(&material_handle.0).is_some_and(|m| {
+        let d = &m.data;
+        (d.base_color - target_base).abs().max_element() > 0.002
+            || (d.sun_color - target_sun_col).abs().max_element() > 0.004
+            || (d.sun_dir_and_factor - target_sun_dir).abs().max_element() > 0.004
+            || (d.sunset_and_weather - target_weather).abs().max_element() > 0.004
+    });
+
+    if needs_update && let Some(mut mat_mut) = materials.get_mut(&material_handle.0) {
+        mat_mut.data = CloudUniform {
+            base_color: target_base,
+            sun_color: target_sun_col,
+            sun_dir_and_factor: target_sun_dir,
+            sunset_and_weather: target_weather,
+        };
     }
 }
 

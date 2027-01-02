@@ -19,8 +19,40 @@ import bevy_pbr::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(105) var<uniform> sun_dir_and_factor: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(106) var<uniform> border_fog_color: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(107) var<uniform> border_fog_range: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(108) var<uniform> water_ripples: array<vec4<f32>, 8>;
 
-// Lightweight procedural sky reflection matching SkyDome (zenith, horizon, sunset ribbon, sun glare)
+// Lightweight voxel-stylized drifting cloud layer for water, ice, and glass reflections.
+fn sample_reflected_clouds(refl_dir: vec3<f32>, time: f32) -> vec4<f32> {
+    if (refl_dir.y <= 0.03) {
+        return vec4<f32>(0.0);
+    }
+    let proj = refl_dir.xz * (155.0 / max(refl_dir.y, 0.08));
+    let drift = proj * 0.011 + vec2<f32>(time * 0.0085, time * 0.0032);
+    // Softly quantize onto a subtle voxel cloud grid so reflections match the blocky sky clouds
+    let snapped = floor(drift * 2.2) / 2.2;
+    let c_uv = mix(snapped, drift, 0.35);
+    let n1 = simplex_noise2(c_uv);
+    let n2 = simplex_noise2(c_uv * 2.3 + vec2<f32>(11.4, -7.2)) * 0.35;
+    let density = smoothstep(0.24, 0.56, n1 + n2);
+    let horiz_fade = smoothstep(0.03, 0.22, refl_dir.y);
+    let alpha = density * horiz_fade * 0.72;
+    if (alpha <= 0.005) {
+        return vec4<f32>(0.0);
+    }
+    let sun_dir = normalize(sun_dir_and_factor.xyz);
+    let sun_factor = sun_dir_and_factor.w;
+    let sunset_str = sky_sunset_color.a;
+    let rain_factor = sky_up_color.a;
+    let v_dot_s = max(dot(normalize(refl_dir), sun_dir), 0.0);
+    let day_cloud = mix(vec3<f32>(0.04, 0.06, 0.12), vec3<f32>(0.96, 0.98, 1.02), clamp(sun_factor * 1.15, 0.0, 1.0));
+    let sunset_tint = sky_sunset_color.rgb * 0.85 + vec3<f32>(0.22, 0.14, 0.08);
+    var col = mix(day_cloud, sunset_tint, clamp(sunset_str * 0.72 + v_dot_s * v_dot_s * sunset_str * 0.38, 0.0, 1.0));
+    let storm_col = vec3<f32>(0.18, 0.22, 0.29);
+    col = mix(col, storm_col, rain_factor * 0.70);
+    return vec4<f32>(col, alpha);
+}
+
+// Lightweight procedural sky reflection matching SkyDome (zenith, horizon, sunset ribbon, clouds, sun glare)
 fn sample_water_sky_reflection(refl_dir: vec3<f32>) -> vec3<f32> {
     let dir = normalize(refl_dir);
     let v_dot_u = max(dir.y, 0.0);
@@ -41,6 +73,12 @@ fn sample_water_sky_reflection(refl_dir: vec3<f32>) -> vec3<f32> {
         let band2 = band * band;
         let sunset_mix = clamp(band2 * band2 * (0.55 + 0.45 * v_dot_s2) * sunset_strength * (1.0 - rain_factor * 0.75), 0.0, 1.0);
         sky_col = mix(sky_col, sky_sunset_color.rgb * (1.0 + v_dot_s2 * 0.30), sunset_mix);
+    }
+
+    // Blend drifting sunlit voxel clouds into reflections
+    let cloud_refl = sample_reflected_clouds(dir, max(globals.time, 0.0));
+    if (cloud_refl.a > 0.005) {
+        sky_col = mix(sky_col, cloud_refl.rgb, cloud_refl.a);
     }
 
     // Crisp sun specular sparkle reflected off wave ripples
@@ -177,6 +215,42 @@ fn compute_fluid_rain_ripple(world_xz: vec2<f32>, time: f32, rain_active: f32) -
         }
     }
     return 0.0;
+}
+
+// Crisp 16x16 voxel-snapped falling raindrop streaks for glass panes during active rain.
+// Returns vec2(droplet_highlight, vertical_refract_wobble).
+fn compute_glass_rain_streaks(world_pos: vec3<f32>, normal: vec3<f32>, time: f32, rain_active: f32) -> vec2<f32> {
+    if (rain_active <= 0.05) {
+        return vec2<f32>(0.0);
+    }
+    if (normal.y > 0.85) {
+        let rip = compute_fluid_rain_ripple(world_pos.xz, time, rain_active);
+        return vec2<f32>(rip, rip * 0.6);
+    }
+    if (abs(normal.y) > 0.5) {
+        return vec2<f32>(0.0);
+    }
+    let horiz = select(world_pos.x, world_pos.z, abs(normal.x) > 0.5);
+    let col = floor(horiz * 16.0);
+    let row = floor(world_pos.y * 16.0);
+    let h_col = water_hash(vec2<f32>(col, floor(select(world_pos.z, world_pos.x, abs(normal.x) > 0.5) * 4.0) + 13.1));
+    // Sparse organic columns so streaks feel like real rain on glass, not static noise
+    if (h_col > 0.34) {
+        return vec2<f32>(0.0);
+    }
+    let speed = 1.6 + fract(h_col * 17.3) * 1.4;
+    let period = 18.0 + floor(fract(h_col * 7.9) * 10.0);
+    let phase = fract(h_col * 31.7) * period;
+    // Droplet travels downward in voxel texel rows
+    let head_y = period - ((time * speed * 6.0 + phase) % period);
+    let dist_above = ((row - head_y) % period + period) % period;
+    if (dist_above < 1.0) {
+        return vec2<f32>(rain_active * 1.0, rain_active * 1.0);
+    } else if (dist_above < 4.0) {
+        let tail = (1.0 - dist_above / 4.0) * rain_active;
+        return vec2<f32>(tail * 0.42, tail * 0.65);
+    }
+    return vec2<f32>(0.0);
 }
 
 fn simplex_noise2(v: vec2<f32>) -> f32 {
@@ -466,7 +540,8 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // Surface wave: applied only to vertices that are not on a block floor line (fract(y) > 0.06).
     // Because fluid quads are meshed 1x1 every corner samples the same field, so waves are seamless
     // across blocks and chunk borders.
-    if (surface_type > 0.5) {
+    // Surface wave: applied only to fluid vertices (surface_type 1..4), never slimes (5) or glass (6..7).
+    if (surface_type > 0.5 && surface_type < 4.5) {
         if (fract(out.world_position.y + 0.005) > 0.06) {
             var wave_scale = 1.0;
             if (surface_type > 1.5) {
@@ -519,11 +594,16 @@ fn fragment(
     var wave_normal: vec3<f32>;
 
     if (surface_type < 0.5) {
-        // --- 0. Solid Transparent (Glass, Ice) ---
+        // --- 0. Solid Transparent (Ice) ---
         // Rigid, unperturbed surface normal - completely static, no waves or waterfalls!
         wave_normal = orig_normal;
         pbr_input.material.perceptual_roughness = 0.08;
         pbr_input.material.reflectance = vec3<f32>(0.50);
+    } else if (surface_type > 5.5) {
+        // --- 6 / 7. Connected Glass (Clear, Stained, Tinted) ---
+        wave_normal = orig_normal;
+        pbr_input.material.perceptual_roughness = 0.06;
+        pbr_input.material.reflectance = vec3<f32>(0.60);
     } else if (surface_type > 4.5) {
         // --- 5. Viscous Translucent Gel (Slimes) ---
         // Thick, matte-gelatinous surface without glass reflections or hollow backfaces
@@ -624,6 +704,7 @@ fn fragment(
     var final_alpha = tex_color.a;
     var water_fresnel_refl: f32 = 0.0;
     var water_sky_refl_col = vec3<f32>(0.0);
+    var glass_direct_composite: bool = false;
 
     let is_painterly_water = (border_fog_range.w > 0.5) && (surface_type > 0.5 && surface_type < 1.5);
 
@@ -879,6 +960,32 @@ fn fragment(
                     water_alpha = max(water_alpha, water_rain_glint * 0.40);
                 }
 
+                // Interactive pixel-art swimming / wake ripples stamped into `water_ripples`
+                if (orig_normal.y > 0.95) {
+                    let r_px = floor(vertex_output.world_position.xz * 16.0) / 16.0;
+                    var wake_ring: f32 = 0.0;
+                    for (var ri: i32 = 0; ri < 8; ri = ri + 1) {
+                        let slot = water_ripples[ri];
+                        if (slot.w > 0.001) {
+                            let age = time - slot.w;
+                            if (age > 0.0 && age < 2.2 && abs(vertex_output.world_position.y - slot.y) < 0.75) {
+                                let d = length(r_px - slot.xz);
+                                let rad1 = 0.22 + age * 1.45;
+                                let rad2 = max(rad1 - 0.34, 0.0);
+                                let fade = 1.0 - age / 2.2;
+                                let fade2 = fade * fade;
+                                let ring1 = smoothstep(0.11, 0.02, abs(d - rad1));
+                                let ring2 = smoothstep(0.09, 0.02, abs(d - rad2)) * 0.55;
+                                wake_ring = max(wake_ring, (ring1 + ring2) * fade2);
+                            }
+                        }
+                    }
+                    if (wake_ring > 0.01) {
+                        water_base = mix(water_base, vec3<f32>(0.86, 0.96, 1.0), clamp(wake_ring * 0.65, 0.0, 0.68));
+                        water_alpha = max(water_alpha, wake_ring * 0.55);
+                    }
+                }
+
                 let refl_dir = reflect(view_dir, crisp_normal);
                 water_sky_refl_col = sample_water_sky_reflection(refl_dir);
                 // Crisp pinpoint diamond sun glints on organic wavelets (replaces wide waxy smear)
@@ -926,6 +1033,91 @@ fn fragment(
                 pbr_input.material.reflectance = vec3<f32>(0.85);
             }
         }
+    } else if (surface_type > 5.5) {
+        // --- 6 / 7. Connected Glass (Clear, Stained, Tinted) ---
+        // Rendered on a dedicated depth-sorted transmissive pass (`AlphaMode::Opaque` +
+        // `specular_transmission > 0`) so hardware Z-buffering prevents pane-over-pane sorting bugs.
+        let is_tinted_glass = surface_type > 6.5;
+        if (tex_color.a >= 0.85) {
+            // Opaque frame rim & silver bevel remain sharp and unrefracted
+            final_color = base_pixel_color;
+            final_alpha = 1.0;
+        } else {
+            let g_world = vertex_output.world_position.xyz;
+            let g_to_frag = g_world - view.world_position;
+            let cam_dist = length(g_to_frag);
+            let g_view_dir = normalize(g_to_frag);
+            let n_dot_v = max(dot(wave_normal, -g_view_dir), 0.0);
+            let om = 1.0 - n_dot_v;
+            let fres = om * om * om * om;
+            let refl_dir = reflect(g_view_dir, wave_normal);
+            var glass_refl = sample_water_sky_reflection(refl_dir);
+            let sun_strength = sun_dir_and_factor.w;
+            if (sun_strength > 0.05 && sky_up_color.a < 0.85) {
+                let r_dot_s = max(dot(normalize(refl_dir), normalize(sun_dir_and_factor.xyz)), 0.0);
+                glass_refl += vec3<f32>(1.0, 0.96, 0.88) * (pow(r_dot_s, 140.0) * 1.4 * sun_strength);
+            }
+            let rain_glass = compute_glass_rain_streaks(g_world, orig_normal, time, sky_up_color.w);
+            let refl_weight = clamp(0.05 + fres * 0.28, 0.0, 0.34);
+
+            if (sky_middle_color.a >= 0.5) {
+                let screen_uv = (vertex_output.position.xy - view.viewport.xy) / view.viewport.zw;
+                let coarse_cell = floor(g_world * 6.0);
+                let fine_cell = floor(g_world * 16.0);
+                let h_x = (water_hash(coarse_cell.xz + coarse_cell.y * 1.7) * 2.0 - 1.0) * 0.72
+                    + (water_hash(fine_cell.xz + fine_cell.y * 3.1) * 2.0 - 1.0) * 0.28;
+                let h_y = (water_hash(coarse_cell.zy + coarse_cell.x * 2.3 + vec2<f32>(7.1, 3.7)) * 2.0 - 1.0) * 0.72
+                    + (water_hash(fine_cell.zy + fine_cell.x * 1.9 + vec2<f32>(11.3, 5.9)) * 2.0 - 1.0) * 0.28;
+                let refract_fade = 1.0 - smoothstep(18.0, 48.0, cam_dist);
+                let refract_off = vec2<f32>(h_x, h_y) * (0.0085 * refract_fade)
+                    + vec2<f32>(0.0, rain_glass.y * 0.011);
+                let cand_uv = clamp(screen_uv + refract_off, vec2<f32>(0.002), vec2<f32>(0.998));
+                var valid_uv = cand_uv;
+                var behind_is_sky: bool = false;
+@if(DEPTH_PREPASS) {
+                let frag_view_z = position_world_to_view(g_world).z;
+                let cand_fc = vec4<f32>(cand_uv * view.viewport.zw + view.viewport.xy, 0.0, 0.0);
+                let cand_ndc = prepass_utils::prepass_depth(cand_fc, 0u);
+                if (cand_ndc <= 0.00001) {
+                    behind_is_sky = true;
+                } else {
+                    let cand_view_z = depth_ndc_to_view_z(cand_ndc);
+                    // Prevent foreground silhouettes from bleeding into refracted glass
+                    if (cand_view_z > frag_view_z + 0.05) {
+                        valid_uv = screen_uv;
+                    }
+                }
+}
+                let raw_scene = textureSampleLevel(view_transmission_texture, view_transmission_sampler, valid_uv, 0.0).rgb;
+                var scene_rgb = raw_scene;
+                // Blend matching sky dome clouds when refracting open sky pixels
+                if (behind_is_sky) {
+                    let c_behind = sample_reflected_clouds(g_view_dir, time);
+                    if (c_behind.a > 0.005) {
+                        scene_rgb = mix(scene_rgb, c_behind.rgb, c_behind.a * 0.65);
+                    }
+                }
+                var transmitted: vec3<f32>;
+                if (is_tinted_glass) {
+                    transmitted = scene_rgb * 0.28 + base_pixel_color * 0.14;
+                    glass_refl *= 0.45;
+                } else if (tex_color.a >= 0.25) {
+                    let max_c = max(max(base_pixel_color.r, base_pixel_color.g), max(base_pixel_color.b, 0.01));
+                    let hue = base_pixel_color / max_c;
+                    transmitted = mix(scene_rgb, scene_rgb * hue, 0.56) * 0.88 + base_pixel_color * 0.16;
+                } else {
+                    transmitted = mix(scene_rgb, base_pixel_color, tex_color.a * 0.55);
+                }
+                final_color = mix(transmitted, glass_refl, refl_weight) + vec3<f32>(0.86, 0.94, 1.0) * (rain_glass.x * 0.30);
+                final_alpha = 1.0;
+                glass_direct_composite = true;
+            } else {
+                final_color = mix(base_pixel_color, glass_refl, refl_weight) + vec3<f32>(0.86, 0.94, 1.0) * (rain_glass.x * 0.30);
+                final_alpha = clamp(tex_color.a + fres * 0.18 + rain_glass.x * 0.16, tex_color.a, 0.88);
+                water_sky_refl_col = glass_refl;
+                water_fresnel_refl = refl_weight * 0.5;
+            }
+        }
     } else if (surface_type > 4.5) {
         // --- 5. Viscous Translucent Gel (Slimes) ---
         // High viscous opacity (93%) so it looks like dense slime rather than glass
@@ -956,17 +1148,32 @@ fn fragment(
             final_alpha = max(tex_color.a, 0.92);
         }
     } else {
-        // --- 0. Solid Transparent ---
-        // Pure texture base color and exact texture alpha (glass, ice, black ice)
+        // --- 0. Solid Transparent (Ice) ---
         final_color = base_pixel_color;
         final_alpha = tex_color.a;
+        if (is_front) {
+            let i_view_dir = normalize(vertex_output.world_position.xyz - view.world_position);
+            let n_dot_v = max(dot(wave_normal, -i_view_dir), 0.0);
+            let om = 1.0 - n_dot_v;
+            let fres5 = om * om * om * om * om;
+            let refl_dir = reflect(i_view_dir, wave_normal);
+            water_sky_refl_col = sample_water_sky_reflection(refl_dir);
+            let ssr = trace_water_ssr(vertex_output.world_position.xyz, refl_dir, vertex_output.position.xy);
+            if (ssr.a > 0.001) {
+                water_sky_refl_col = mix(water_sky_refl_col, ssr.rgb, ssr.a * 0.85);
+            }
+            water_fresnel_refl = clamp(0.06 + fres5 * 0.42, 0.0, 0.42);
+        }
     }
 
     pbr_input.material.base_color = vec4<f32>(final_color, final_alpha);
 
     // 5. Final Lighting Evaluation
     var out: FragmentOutput;
-    if (is_emissive) {
+    if (glass_direct_composite) {
+        // Refracted glass already composites the lit transmission buffer; skip double PBR darkening.
+        out.color = vec4<f32>(final_color, 1.0);
+    } else if (is_emissive) {
         // Emissive light-emitting fluids (Lava, Core Magma, Molten) boosted into HDR bloom range (> 1.0)
         var lava_col = final_color * 2.2;
 
@@ -1014,7 +1221,9 @@ fn fragment(
             }
         }
     }
-    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    if (!glass_direct_composite) {
+        out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    }
     out.color.a = final_alpha;
 
     // Raised Specular Highlight Ceiling for fluids / water (allows vibrant sun glints & HDR Bloom)
@@ -1026,8 +1235,27 @@ fn fragment(
         }
     }
 
+    // Volumetric Height Fog + Mie Sun-Inscattering (skipped on refracted glass which reads already-fogged scene)
+    if (!glass_direct_composite && border_fog_color.a > 0.001) {
+        let to_v = vertex_output.world_position.xyz - view.world_position;
+        let v_dist = length(to_v);
+        if (v_dist > 16.0) {
+            let v_dir = to_v / v_dist;
+            let sun_dir = normalize(sun_dir_and_factor.xyz);
+            let sun_str = sun_dir_and_factor.w;
+            let height_d = exp(-max(vertex_output.world_position.y - 12.0, 0.0) * 0.032);
+            let sunset_boost = 1.0 + smoothstep(0.45, 0.04, sun_dir.y) * sun_str * 0.85;
+            let vfog = (1.0 - exp(-v_dist * 0.0038 * height_d * sunset_boost))
+                * smoothstep(16.0, 52.0, v_dist) * 0.52 * border_fog_color.a;
+            let v_dot_s = max(dot(v_dir, sun_dir), 0.0);
+            let mie_t = pow(v_dot_s, 4.0) * sun_str * 0.55;
+            let haze_col = mix(border_fog_color.rgb, sky_sunset_color.rgb * 1.15, clamp(mie_t * sky_sunset_color.a, 0.0, 0.75));
+            out.color = vec4<f32>(mix(out.color.rgb, haze_col, vfog), out.color.a);
+        }
+    }
+
     // Independent Chunk Border Fog: fast squared-distance reject skips sqrt/smoothstep on ~85% of pixels
-    if (border_fog_color.a > 0.001) {
+    if (!glass_direct_composite && border_fog_color.a > 0.001) {
         let dxz = vertex_output.world_position.xz - view.world_position.xz;
         let d2 = dot(dxz, dxz);
         if (d2 > border_fog_range.z) {
