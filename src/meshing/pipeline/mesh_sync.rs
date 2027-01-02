@@ -115,18 +115,54 @@ pub fn apply_chunk_mesh(
             true,
         );
 
+        let (glass_mesh, glass_translation) = match rebuilt.glass {
+            Some((mesh, centroid)) => (Some(mesh), translation + centroid),
+            None => (None, translation),
+        };
         sync_render_part(
             commands,
             meshes,
             &mut entry.glass,
-            rebuilt.glass,
+            glass_mesh,
             &material.glass,
-            translation,
+            glass_translation,
             chunk_aabb,
             Some(coordinate),
             is_subterranean,
             initial_visibility,
             true,
+        );
+
+        let (glass_colored_mesh, glass_colored_translation) = match rebuilt.glass_colored {
+            Some((mesh, centroid)) => (Some(mesh), translation + centroid),
+            None => (None, translation),
+        };
+        sync_render_part(
+            commands,
+            meshes,
+            &mut entry.glass_colored,
+            glass_colored_mesh,
+            &material.glass,
+            glass_colored_translation,
+            chunk_aabb,
+            Some(coordinate),
+            is_subterranean,
+            initial_visibility,
+            true,
+        );
+
+        sync_render_part(
+            commands,
+            meshes,
+            &mut entry.tinted_glass_shadow,
+            rebuilt.tinted_glass_shadow,
+            &material.tinted_glass_shadow,
+            translation,
+            chunk_aabb,
+            Some(coordinate),
+            is_subterranean,
+            initial_visibility,
+            no_shadows,
         );
 
         if let Some(grass_material) = &material.grass {
@@ -215,7 +251,11 @@ fn sync_render_part<M: Material>(
         existing.vertex_count = vertex_count;
         existing.triangle_count = triangle_count;
         if let Ok(mut entity_cmds) = commands.get_entity(existing.entity) {
-            entity_cmds.try_insert((Mesh3d(new_handle), tight_aabb));
+            entity_cmds.try_insert((
+                Mesh3d(new_handle),
+                Transform::from_translation(translation),
+                tight_aabb,
+            ));
             if no_shadows {
                 entity_cmds.try_insert(NotShadowCaster);
             } else {
@@ -307,6 +347,8 @@ pub fn remove_chunk_render(
     remove_render_part(commands, meshes, &mut render_data.opaque);
     remove_render_part(commands, meshes, &mut render_data.transparent);
     remove_render_part(commands, meshes, &mut render_data.glass);
+    remove_render_part(commands, meshes, &mut render_data.glass_colored);
+    remove_render_part(commands, meshes, &mut render_data.tinted_glass_shadow);
     remove_render_part(commands, meshes, &mut render_data.grass);
 }
 

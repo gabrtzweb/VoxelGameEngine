@@ -346,11 +346,6 @@ pub fn sync_voxel_shader_settings(
     );
     let target_trans_flag = if need_transmission { 0.01 } else { 0.0 };
     let target_glass_flag = if need_transmission { 0.5 } else { 0.0 };
-    let target_glass_alpha = if need_transmission {
-        AlphaMode::Opaque
-    } else {
-        AlphaMode::Blend
-    };
 
     let transparent_dirty = ripples_dirty
         || transparent_materials
@@ -388,7 +383,7 @@ pub fn sync_voxel_shader_settings(
         }
         if let Some(mut gmat) = transparent_materials.get_mut(&chunk_material.glass) {
             gmat.base.specular_transmission = target_glass_flag;
-            gmat.base.alpha_mode = target_glass_alpha;
+            gmat.base.alpha_mode = AlphaMode::Blend;
             gmat.extension.sky_up_color = sky_up_v;
             gmat.extension.sky_middle_color = sky_mid_v;
             gmat.extension.sky_sunset_color = sky_sun_v;

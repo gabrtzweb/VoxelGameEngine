@@ -7,6 +7,14 @@ use crate::world::{CHUNK_SIZE, ChunkHomogeneity, VOXEL_SIZE, Voxel, VoxelWorld};
 const LIGHT_INTENSITY: f32 = 450_000.0;
 const LIGHT_RANGE: f32 = 16.0;
 const MAX_TORCHES_PER_CHUNK: usize = 16;
+const MAX_SHADOW_DISTANCE: f32 = 24.0;
+
+/// Marker component attached to voxel fixture point lights so the distance-budgeted
+/// shadow selector can prioritize solid lamps over smaller decorative light sources.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct FixturePointLight {
+    pub priority: u8,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct LightState {
@@ -61,7 +69,9 @@ pub fn sync_chunk_lights(
 
     match chunk.homogeneity() {
         ChunkHomogeneity::Empty => return,
-        ChunkHomogeneity::Solid(v) if !v.is_point_light_fixture() && v.emission_level() == 0 => {
+        ChunkHomogeneity::Solid(v)
+            if !v.is_point_light_fixture() && !(v.is_fluid() && v.is_light()) =>
+        {
             return;
         }
         _ => {}
@@ -94,7 +104,7 @@ pub fn sync_chunk_lights(
                     if torch_coords.len() >= MAX_TORCHES_PER_CHUNK && !may_have_other_light {
                         break 'scan;
                     }
-                } else if may_have_other_light && voxel.is_light() {
+                } else if may_have_other_light && voxel.is_fluid() && voxel.is_light() {
                     let world_pos = (chunk_origin + IVec3::new(x as i32, y as i32, z as i32))
                         .as_vec3()
                         + Vec3::splat(0.5);
@@ -152,7 +162,7 @@ pub fn sync_chunk_lava_light(
 
     match chunk.homogeneity() {
         ChunkHomogeneity::Empty => return,
-        ChunkHomogeneity::Solid(v) if !v.is_light() || v.is_point_light_fixture() => return,
+        ChunkHomogeneity::Solid(v) if !v.is_fluid() || !v.is_light() => return,
         _ => {}
     }
 
@@ -164,7 +174,7 @@ pub fn sync_chunk_lava_light(
         for z in 0..CHUNK_SIZE {
             for x in 0..CHUNK_SIZE {
                 let voxel = chunk.get(x, y, z);
-                if voxel.is_light() && !voxel.is_point_light_fixture() {
+                if voxel.is_fluid() && voxel.is_light() && !voxel.is_point_light_fixture() {
                     let world_pos = (chunk_origin + IVec3::new(x as i32, y as i32, z as i32))
                         .as_vec3()
                         + Vec3::splat(0.5);
@@ -266,13 +276,28 @@ fn sync_block_light(
             }
         }
 
-        let y_offset = match voxel {
-            Voxel::Campfire => VOXEL_SIZE * 0.90,
-            Voxel::GeothermalVent => VOXEL_SIZE * 1.20,
-            _ => VOXEL_SIZE * 0.5,
+        let (x_off, y_off, z_off) = if voxel.is_torch() {
+            match orientation % 5 {
+                0 => (0.5, 0.74, 0.5),
+                1 => (0.5, 0.80, 5.0 / 16.0),
+                2 => (0.5, 0.80, 11.0 / 16.0),
+                3 => (5.0 / 16.0, 0.80, 0.5),
+                _ => (11.0 / 16.0, 0.80, 0.5),
+            }
+        } else {
+            match voxel {
+                Voxel::Campfire => (0.5, 0.90, 0.5),
+                Voxel::GeothermalVent => (0.5, 1.20, 0.5),
+                Voxel::ElementFire
+                | Voxel::ElementBlueFire
+                | Voxel::ElementGreenFire
+                | Voxel::ElementPurpleFire => (0.5, 0.48, 0.5),
+                Voxel::CandleLit | Voxel::CandleHolderLit => (0.5, 0.58, 0.5),
+                Voxel::DecoIronLantern => (0.5, 0.55, 0.5),
+                _ => (0.5, 0.5, 0.5),
+            }
         };
-        let pos = block_coord.as_vec3() * VOXEL_SIZE
-            + Vec3::new(VOXEL_SIZE * 0.5, y_offset, VOXEL_SIZE * 0.5);
+        let pos = block_coord.as_vec3() * VOXEL_SIZE + Vec3::new(x_off, y_off, z_off) * VOXEL_SIZE;
         let base_emission = (voxel.emission_level().max(1) as f32) / 15.0;
         let emission = if matches!(voxel, Voxel::CandleLit | Voxel::AquaSeaPickle) {
             let count = ((orientation >> 2) & 3) + 1;
@@ -287,16 +312,47 @@ fn sync_block_light(
             base_emission
         };
 
+        let (intensity, range, radius, priority) = if voxel.is_torch() {
+            (480_000.0, 15.5, 0.22, 1u8)
+        } else {
+            match voxel {
+                Voxel::LampWarm
+                | Voxel::LampCold
+                | Voxel::LampBlue
+                | Voxel::LampGreen
+                | Voxel::LampRed => (1_150_000.0, 24.0, 0.55, 2u8),
+                Voxel::DecoIronLantern => (720_000.0, 20.0, 0.25, 2u8),
+                Voxel::Campfire => (650_000.0, 18.0, 0.30, 1u8),
+                Voxel::ElementFire
+                | Voxel::ElementBlueFire
+                | Voxel::ElementGreenFire
+                | Voxel::ElementPurpleFire => (380_000.0, 14.0, 0.18, 1u8),
+                Voxel::CandleLit | Voxel::CandleHolderLit | Voxel::AquaSeaPickle => {
+                    (420_000.0 * emission, (14.0 * emission).max(6.0), 0.12, 0u8)
+                }
+                _ => (
+                    LIGHT_INTENSITY * emission,
+                    LIGHT_RANGE * emission.max(0.55),
+                    0.20,
+                    0u8,
+                ),
+            }
+        };
+
         let entity = commands
             .spawn((
                 PointLight {
                     color: voxel.light_color(),
-                    intensity: LIGHT_INTENSITY * emission,
-                    range: LIGHT_RANGE * emission.max(0.55),
-                    radius: 0.0,
+                    intensity,
+                    range,
+                    radius,
                     shadow_maps_enabled: false,
+                    shadow_depth_bias: 0.03,
+                    shadow_normal_bias: 0.6,
+                    shadow_map_near_z: 0.20,
                     ..default()
                 },
+                FixturePointLight { priority },
                 Transform::from_translation(pos),
             ))
             .id();
@@ -322,6 +378,73 @@ fn sync_block_light(
         let (chunk_coord, _) = VoxelWorld::world_voxel_to_chunk(block_coord);
         if let Some(blocks) = registry.chunk_to_blocks.get_mut(&chunk_coord) {
             blocks.retain(|&c| c != block_coord);
+        }
+    }
+}
+
+/// Enables real cubemap shadows on the nearest fixture point lights within a strict
+/// quality-scaled budget so walls and tinted glass block light without tanking FPS.
+pub fn update_point_light_shadows(
+    camera_query: Query<&GlobalTransform, (With<Camera3d>, With<crate::player::PlayerCamera>)>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
+    registry: Res<VoxelLightRegistry>,
+    mut lights_query: Query<(Entity, &GlobalTransform, &FixturePointLight, &mut PointLight)>,
+    mut last_cam_pos: Local<Option<Vec3>>,
+    mut frame_counter: Local<u32>,
+) {
+    let Ok(cam_tf) = camera_query.single() else {
+        return;
+    };
+    let cam_pos = cam_tf.translation();
+    *frame_counter = frame_counter.wrapping_add(1);
+
+    let moved = last_cam_pos.is_none_or(|p| cam_pos.distance_squared(p) > 0.25);
+    let config_changed = local_config.as_ref().is_some_and(|c| c.is_changed());
+    let registry_changed = registry.is_changed();
+    if !moved && !config_changed && !registry_changed && !frame_counter.is_multiple_of(15) {
+        return;
+    }
+    *last_cam_pos = Some(cam_pos);
+
+    let max_shadows = local_config.as_ref().map_or(4usize, |cfg| match cfg.shadow_quality {
+        crate::core::ShadowQuality::Off => 0,
+        crate::core::ShadowQuality::Low => 2,
+        crate::core::ShadowQuality::Medium => 4,
+        crate::core::ShadowQuality::High => 6,
+        crate::core::ShadowQuality::Ultra => 8,
+    });
+
+    if max_shadows == 0 {
+        for (_, _, _, mut light) in &mut lights_query {
+            if light.shadow_maps_enabled {
+                light.shadow_maps_enabled = false;
+            }
+        }
+        return;
+    }
+
+    let max_dist_sq = MAX_SHADOW_DISTANCE * MAX_SHADOW_DISTANCE;
+    let mut candidates: Vec<(f32, Entity)> = Vec::new();
+    for (entity, tf, fixture, _) in &lights_query {
+        let dist_sq = cam_pos.distance_squared(tf.translation());
+        if dist_sq <= max_dist_sq {
+            let dist = dist_sq.sqrt();
+            let score = match fixture.priority {
+                2 => (dist - 3.0).max(0.0),
+                1 => dist,
+                _ => dist + 2.0,
+            };
+            candidates.push((score, entity));
+        }
+    }
+
+    candidates.sort_by(|a, b| a.0.total_cmp(&b.0));
+    candidates.truncate(max_shadows);
+
+    for (entity, _, _, mut light) in &mut lights_query {
+        let should_cast = candidates.iter().any(|&(_, e)| e == entity);
+        if light.shadow_maps_enabled != should_cast {
+            light.shadow_maps_enabled = should_cast;
         }
     }
 }

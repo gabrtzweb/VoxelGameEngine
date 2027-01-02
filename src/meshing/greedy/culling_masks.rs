@@ -56,6 +56,14 @@ pub fn should_render_face(voxel: Voxel, neighbor: Voxel) -> bool {
         || neighbor.is_leaves()
         || neighbor.is_fluid_transparent()
         || neighbor == Voxel::Occupied
+        || matches!(
+            neighbor,
+            Voxel::LampWarm
+                | Voxel::LampCold
+                | Voxel::LampBlue
+                | Voxel::LampGreen
+                | Voxel::LampRed
+        )
 }
 
 pub fn greedy_merge_mask(

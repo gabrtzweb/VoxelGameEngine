@@ -166,7 +166,7 @@ impl ConnectedSheetLayers {
     }
 }
 
-pub const CONNECTED_GLASS_VOXELS: [Voxel; 9] = [
+pub const CONNECTED_GLASS_VOXELS: [Voxel; 11] = [
     Voxel::DecoGlass,
     Voxel::DecoGlassTinted,
     Voxel::DecoGlassBlue,
@@ -176,6 +176,8 @@ pub const CONNECTED_GLASS_VOXELS: [Voxel; 9] = [
     Voxel::DecoGlassPurple,
     Voxel::DecoGlassRed,
     Voxel::DecoGlassYellow,
+    Voxel::DecoGlassWhite,
+    Voxel::DecoGlassBlack,
 ];
 
 #[inline]
@@ -190,6 +192,8 @@ pub const fn connected_glass_index(voxel: Voxel) -> Option<usize> {
         Voxel::DecoGlassPurple => Some(6),
         Voxel::DecoGlassRed => Some(7),
         Voxel::DecoGlassYellow => Some(8),
+        Voxel::DecoGlassWhite => Some(9),
+        Voxel::DecoGlassBlack => Some(10),
         _ => None,
     }
 }
@@ -230,7 +234,7 @@ pub struct VoxelTextureRegistry {
     pub elephant_ear: Option<ElephantEarLayers>,
     pub banyan_root: Option<BanyanRootLayers>,
     pub connected_sheets: Option<ConnectedSheetLayers>,
-    pub connected_glass: [Option<ConnectedGlassLayers>; 9],
+    pub connected_glass: [Option<ConnectedGlassLayers>; 11],
     pub grass_overlay_layer: u16,
 
     pub leaf_culling: bool,
@@ -271,7 +275,7 @@ impl Default for VoxelTextureRegistry {
             elephant_ear: None,
             banyan_root: None,
             connected_sheets: None,
-            connected_glass: [None; 9],
+            connected_glass: [None; 11],
             grass_overlay_layer: 0,
 
             leaf_culling: false,
@@ -1505,7 +1509,7 @@ pub fn build_voxel_texture_array_with_pbr_resolution(
         });
     }
 
-    // Load compact 5-tile Connected Glass CTM sets for all 9 glass blocks (reusing each base layer as tile 0).
+    // Load compact 5-tile Connected Glass CTM sets for all 11 glass blocks (reusing each base layer as tile 0).
     for (idx, &glass_voxel) in CONNECTED_GLASS_VOXELS.iter().enumerate() {
         let Some(base_name) = glass_voxel.texture_name() else {
             continue;

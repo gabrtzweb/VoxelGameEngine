@@ -343,6 +343,119 @@ impl TargetFpsLimit {
     }
 }
 
+/// HDR Bloom optical glow intensity mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum BloomMode {
+    Off,
+    Subtle,
+    #[default]
+    Standard,
+    Rich,
+}
+
+impl BloomMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Subtle => "Subtle",
+            Self::Standard => "Standard",
+            Self::Rich => "Rich",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Subtle,
+            Self::Subtle => Self::Standard,
+            Self::Standard => Self::Rich,
+            Self::Rich => Self::Off,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Off => Self::Rich,
+            Self::Subtle => Self::Off,
+            Self::Standard => Self::Subtle,
+            Self::Rich => Self::Standard,
+        }
+    }
+}
+
+/// Camera edge vignette darkness intensity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum VignetteMode {
+    #[default]
+    Off,
+    Low,
+    Medium,
+    High,
+}
+
+impl VignetteMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Low => "Low",
+            Self::Medium => "Medium",
+            Self::High => "High",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Low,
+            Self::Low => Self::Medium,
+            Self::Medium => Self::High,
+            Self::High => Self::Off,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Off => Self::High,
+            Self::Low => Self::Off,
+            Self::Medium => Self::Low,
+            Self::High => Self::Medium,
+        }
+    }
+}
+
+/// Optional subtle camera chromatic aberration intensity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum ChromaticAberrationMode {
+    #[default]
+    Off,
+    Subtle,
+    High,
+}
+
+impl ChromaticAberrationMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Subtle => "Subtle",
+            Self::High => "High",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Subtle,
+            Self::Subtle => Self::High,
+            Self::High => Self::Off,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Off => Self::High,
+            Self::Subtle => Self::Off,
+            Self::High => Self::Subtle,
+        }
+    }
+}
+
 /// Hybrid PBR material intensity (presets + optional normal/specular sidecar maps).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum HybridPbrMode {
@@ -864,6 +977,22 @@ pub struct LocalConfig {
     #[serde(default = "default_hdr_bloom")]
     pub hdr_bloom: bool,
 
+    /// Configurable HDR bloom intensity preset (`Off / Subtle / Standard / Rich`).
+    #[serde(default)]
+    pub bloom_mode: BloomMode,
+
+    /// Subtle auto-focus depth-of-field blur during gameplay.
+    #[serde(default)]
+    pub depth_blur: bool,
+
+    /// Camera edge vignette darkness preset (`Off / Low / Medium / High`).
+    #[serde(default)]
+    pub vignette: VignetteMode,
+
+    /// Optional subtle chromatic aberration preset (`Off / Subtle / High`).
+    #[serde(default)]
+    pub chromatic_aberration: ChromaticAberrationMode,
+
     /// Dynamic handheld lighting from torches, lanterns, and light sources.
     #[serde(default = "default_dynamic_lighting")]
     pub dynamic_lighting: bool,
@@ -1265,6 +1394,10 @@ impl Default for LocalConfig {
             fps_hud_mode: crate::core::DebugHudMode::Minimal,
             pixelated_shadows: default_pixelated_shadows(),
             hdr_bloom: default_hdr_bloom(),
+            bloom_mode: BloomMode::default(),
+            depth_blur: false,
+            vignette: VignetteMode::default(),
+            chromatic_aberration: ChromaticAberrationMode::default(),
             dynamic_lighting: default_dynamic_lighting(),
             show_undiscovered_compendium: false,
             preload_full_world_map: false,

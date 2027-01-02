@@ -105,22 +105,30 @@ impl Plugin for PlayerPlugin {
             .add_systems(
                 Update,
                 (
-                    state::update_player_environment_status,
-                    controller::toggle_inspector_interaction,
-                    game_mode::toggle_game_mode,
-                    game_mode::toggle_free_cam,
-                    toggle_fast_flight,
-                    controller::toggle_camera_view,
-                    controller::camera_look,
-                    controller::creative_movement,
-                    spectator::spectator_movement,
-                    enforce_bounded_world_limits,
-                    water::update_underwater_effect,
-                    update_crosshair_visibility,
-                    sync_camera_transmission,
-                    sync_camera_anti_aliasing,
-                    sync_camera_bloom,
-                    dynamic_light::update_player_dynamic_light,
+                    (
+                        state::update_player_environment_status,
+                        controller::toggle_inspector_interaction,
+                        game_mode::toggle_game_mode,
+                        game_mode::toggle_free_cam,
+                        toggle_fast_flight,
+                        controller::toggle_camera_view,
+                        controller::camera_look,
+                        controller::creative_movement,
+                        spectator::spectator_movement,
+                        enforce_bounded_world_limits,
+                        water::update_underwater_effect,
+                        update_crosshair_visibility,
+                    ),
+                    (
+                        sync_camera_transmission,
+                        sync_camera_anti_aliasing,
+                        sync_camera_bloom,
+                        sync_camera_depth_blur,
+                        update_camera_dof_autofocus,
+                        sync_camera_vignette,
+                        sync_camera_chromatic_aberration,
+                        dynamic_light::update_player_dynamic_light,
+                    ),
                 )
                     .chain()
                     .in_set(PlayerSet::Movement),
@@ -345,7 +353,12 @@ fn spawn_player_and_camera(
         .is_none_or(|c| c.water_reflections_ssr);
 
     if transmission_enabled {
-        camera_builder.insert(bevy::pbr::ScreenSpaceTransmission::default());
+        // Low quality skips unused blur mips while steps=2 copies the framebuffer for
+        // glass-over-glass/water refraction without heavy 4-pass full-screen copies.
+        camera_builder.insert(bevy::pbr::ScreenSpaceTransmission {
+            steps: 2,
+            quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
+        });
     } else if ssr_enabled {
         // SSR only reads mip 0 of view_transmission_texture; Low quality skips expensive multi-pass blur mips.
         camera_builder.insert(bevy::pbr::ScreenSpaceTransmission {
@@ -354,11 +367,22 @@ fn spawn_player_and_camera(
         });
     }
 
-    let hdr_bloom_active = local_config.as_ref().map(|c| c.hdr_bloom).unwrap_or(true);
+    let bloom_mode = local_config
+        .as_ref()
+        .map_or(crate::core::BloomMode::Standard, |c| {
+            if !c.hdr_bloom {
+                crate::core::BloomMode::Off
+            } else {
+                c.bloom_mode
+            }
+        });
 
-    if hdr_bloom_active {
-        camera_builder.insert(default_bloom_settings());
+    if let Some(bloom) = bloom_settings_for_mode(bloom_mode) {
+        camera_builder.insert(bloom);
     }
+
+    // Gameplay DepthOfField is intentionally NOT inserted at startup while MainMenu is open;
+    // `manage_menu_blur` owns `DepthOfField` during menus and restores gameplay DOF on close.
 
     let aa_mode = local_config
         .as_ref()
@@ -401,16 +425,17 @@ fn sync_camera_transmission(
         let need_transmission =
             local_config.transmission_enabled || local_config.water_reflections_ssr;
         if need_transmission {
-            let target_quality = if local_config.transmission_enabled {
-                bevy::pbr::ScreenSpaceTransmissionQuality::Medium
+            let target_steps = if local_config.transmission_enabled {
+                2
             } else {
-                bevy::pbr::ScreenSpaceTransmissionQuality::Low
+                1
             };
-            if existing.is_none_or(|t| t.quality != target_quality) {
+            let target_quality = bevy::pbr::ScreenSpaceTransmissionQuality::Low;
+            if existing.is_none_or(|t| t.quality != target_quality || t.steps != target_steps) {
                 commands
                     .entity(camera_entity)
                     .insert(bevy::pbr::ScreenSpaceTransmission {
-                        steps: 1,
+                        steps: target_steps,
                         quality: target_quality,
                     });
             }
@@ -422,34 +447,255 @@ fn sync_camera_transmission(
     }
 }
 
+pub fn bloom_settings_for_mode(mode: crate::core::BloomMode) -> Option<Bloom> {
+    use bevy::post_process::bloom::BloomCompositeMode;
+    // Non-zero prefilter thresholds must use Additive compositing so EnergyConserving
+    // never dims the sub-threshold scene by `intensity`%.
+    match mode {
+        crate::core::BloomMode::Off => None,
+        crate::core::BloomMode::Subtle => {
+            let mut b = Bloom::NATURAL;
+            b.composite_mode = BloomCompositeMode::Additive;
+            b.intensity = 0.045;
+            b.low_frequency_boost = 0.55;
+            b.low_frequency_boost_curvature = 0.90;
+            b.prefilter.threshold = 1.05;
+            b.prefilter.threshold_softness = 0.45;
+            Some(b)
+        }
+        crate::core::BloomMode::Standard => {
+            let mut b = Bloom::NATURAL;
+            b.composite_mode = BloomCompositeMode::Additive;
+            b.intensity = 0.075;
+            b.low_frequency_boost = 0.55;
+            b.low_frequency_boost_curvature = 0.90;
+            b.prefilter.threshold = 1.05;
+            b.prefilter.threshold_softness = 0.45;
+            Some(b)
+        }
+        crate::core::BloomMode::Rich => {
+            let mut b = Bloom::NATURAL;
+            b.composite_mode = BloomCompositeMode::Additive;
+            b.intensity = 0.115;
+            b.low_frequency_boost = 0.60;
+            b.low_frequency_boost_curvature = 0.90;
+            b.prefilter.threshold = 1.00;
+            b.prefilter.threshold_softness = 0.45;
+            Some(b)
+        }
+    }
+}
+
 pub fn default_bloom_settings() -> Bloom {
-    let mut bloom = Bloom::NATURAL;
-    bloom.intensity = 0.16;
-    bloom.prefilter.threshold = 1.05;
-    bloom.prefilter.threshold_softness = 0.45;
-    bloom
+    bloom_settings_for_mode(crate::core::BloomMode::Standard).unwrap()
+}
+
+pub fn gameplay_depth_of_field(enabled: bool) -> Option<bevy::post_process::dof::DepthOfField> {
+    use bevy::post_process::dof::{DepthOfField, DepthOfFieldMode};
+    if !enabled {
+        return None;
+    }
+    // Gentle optical lens: keeps the active 3.5–22 m gameplay zone sharp and only softly
+    // feathers truly out-of-focus distant background elements without blurring the whole screen.
+    Some(DepthOfField {
+        mode: DepthOfFieldMode::Gaussian,
+        focal_distance: 8.5,
+        sensor_height: 0.075,
+        aperture_f_stops: 1.6,
+        max_circle_of_confusion_diameter: 6.5,
+        max_depth: 180.0,
+    })
 }
 
 fn sync_camera_bloom(
     local_config: Option<Res<crate::core::config::LocalConfig>>,
     camera_query: Query<Entity, With<PlayerCamera>>,
-    bloom_query: Query<&Bloom, With<PlayerCamera>>,
     mut commands: Commands,
+    mut last_mode: Local<Option<crate::core::BloomMode>>,
 ) {
     let Some(local_config) = local_config else {
         return;
     };
-    if !local_config.is_changed() {
+    let effective = if local_config.hdr_bloom {
+        local_config.bloom_mode
+    } else {
+        crate::core::BloomMode::Off
+    };
+    if *last_mode == Some(effective) && !local_config.is_changed() {
         return;
     }
+    *last_mode = Some(effective);
     if let Ok(camera_entity) = camera_query.single() {
-        let has_bloom = bloom_query.get(camera_entity).is_ok();
-        if local_config.hdr_bloom && !has_bloom {
+        if let Some(bloom) = bloom_settings_for_mode(effective) {
+            commands.entity(camera_entity).insert(bloom);
+        } else {
+            commands.entity(camera_entity).remove::<Bloom>();
+        }
+    }
+}
+
+fn sync_camera_depth_blur(
+    local_config: Option<Res<crate::core::config::LocalConfig>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    camera_query: Query<Entity, With<PlayerCamera>>,
+    mut commands: Commands,
+    mut last_enabled: Local<Option<bool>>,
+) {
+    let Some(local_config) = local_config else {
+        return;
+    };
+    // Menus own DepthOfField exclusively; yield while any menu is open and re-sync on close.
+    if menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+    {
+        *last_enabled = None;
+        return;
+    }
+    if *last_enabled == Some(local_config.depth_blur) && !local_config.is_changed() {
+        return;
+    }
+    *last_enabled = Some(local_config.depth_blur);
+    if let Ok(camera_entity) = camera_query.single() {
+        if let Some(dof) = gameplay_depth_of_field(local_config.depth_blur) {
+            commands.entity(camera_entity).insert(dof);
+        } else {
             commands
                 .entity(camera_entity)
-                .insert(default_bloom_settings());
-        } else if !local_config.hdr_bloom && has_bloom {
-            commands.entity(camera_entity).remove::<Bloom>();
+                .remove::<bevy::post_process::dof::DepthOfField>();
+        }
+    }
+}
+
+fn update_camera_dof_autofocus(
+    time: Res<Time>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    local_config: Option<Res<crate::core::config::LocalConfig>>,
+    current_target: Option<Res<crate::gameplay::CurrentTarget>>,
+    mut dof_query: Query<&mut bevy::post_process::dof::DepthOfField, With<PlayerCamera>>,
+) {
+    if menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != crate::menu::MenuState::None)
+    {
+        return;
+    }
+    if !local_config.is_some_and(|cfg| cfg.depth_blur) {
+        return;
+    }
+    let Ok(mut dof) = dof_query.single_mut() else {
+        return;
+    };
+    let target_dist = current_target
+        .as_deref()
+        .and_then(|t| t.hit)
+        .map_or(8.5, |hit| hit.hit_distance.clamp(3.5, 24.0));
+    let blend = (6.0 * time.delta_secs()).clamp(0.0, 1.0);
+    dof.focal_distance += (target_dist - dof.focal_distance) * blend;
+}
+
+fn sync_camera_vignette(
+    local_config: Option<Res<crate::core::config::LocalConfig>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    camera_query: Query<Entity, With<PlayerCamera>>,
+    mut commands: Commands,
+    mut last_state: Local<Option<(crate::core::VignetteMode, bool)>>,
+) {
+    let Some(cfg) = local_config else {
+        return;
+    };
+    let is_menu_open = menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != crate::menu::MenuState::None);
+    let effective = if is_menu_open {
+        crate::core::VignetteMode::Off
+    } else {
+        cfg.vignette
+    };
+    let state = (effective, is_menu_open);
+    if *last_state == Some(state) && !cfg.is_changed() {
+        return;
+    }
+    *last_state = Some(state);
+    if let Ok(camera_entity) = camera_query.single() {
+        use bevy::post_process::effect_stack::Vignette;
+        match effective {
+            crate::core::VignetteMode::Off => {
+                commands.entity(camera_entity).remove::<Vignette>();
+            }
+            crate::core::VignetteMode::Low => {
+                commands.entity(camera_entity).insert(Vignette {
+                    intensity: 0.35,
+                    radius: 0.84,
+                    smoothness: 2.0,
+                    ..default()
+                });
+            }
+            crate::core::VignetteMode::Medium => {
+                commands.entity(camera_entity).insert(Vignette {
+                    intensity: 0.55,
+                    radius: 0.78,
+                    smoothness: 1.9,
+                    ..default()
+                });
+            }
+            crate::core::VignetteMode::High => {
+                commands.entity(camera_entity).insert(Vignette {
+                    intensity: 0.75,
+                    radius: 0.72,
+                    smoothness: 1.8,
+                    ..default()
+                });
+            }
+        }
+    }
+}
+
+fn sync_camera_chromatic_aberration(
+    local_config: Option<Res<crate::core::config::LocalConfig>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
+    camera_query: Query<Entity, With<PlayerCamera>>,
+    mut commands: Commands,
+    mut last_state: Local<Option<(crate::core::ChromaticAberrationMode, bool)>>,
+) {
+    let Some(cfg) = local_config else {
+        return;
+    };
+    let is_menu_open = menu_state
+        .as_ref()
+        .is_some_and(|s| *s.get() != crate::menu::MenuState::None);
+    let effective = if is_menu_open {
+        crate::core::ChromaticAberrationMode::Off
+    } else {
+        cfg.chromatic_aberration
+    };
+    let state = (effective, is_menu_open);
+    if *last_state == Some(state) && !cfg.is_changed() {
+        return;
+    }
+    *last_state = Some(state);
+    if let Ok(camera_entity) = camera_query.single() {
+        use bevy::post_process::effect_stack::ChromaticAberration;
+        match effective {
+            crate::core::ChromaticAberrationMode::Off => {
+                commands
+                    .entity(camera_entity)
+                    .remove::<ChromaticAberration>();
+            }
+            crate::core::ChromaticAberrationMode::Subtle => {
+                commands.entity(camera_entity).insert(ChromaticAberration {
+                    intensity: 0.0035,
+                    max_samples: 4,
+                    ..default()
+                });
+            }
+            crate::core::ChromaticAberrationMode::High => {
+                commands.entity(camera_entity).insert(ChromaticAberration {
+                    intensity: 0.0075,
+                    max_samples: 6,
+                    ..default()
+                });
+            }
         }
     }
 }

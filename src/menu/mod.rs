@@ -812,6 +812,13 @@ fn manage_menu_blur(
                 max_depth: 2000.0,
                 ..default()
             });
+        } else if !is_menu_open {
+            let depth_blur_enabled = local_config.as_ref().is_some_and(|s| s.depth_blur);
+            if let Some(dof) = crate::player::gameplay_depth_of_field(depth_blur_enabled) {
+                commands.entity(camera_entity).insert(dof);
+            } else {
+                commands.entity(camera_entity).remove::<DepthOfField>();
+            }
         } else {
             commands.entity(camera_entity).remove::<DepthOfField>();
         }

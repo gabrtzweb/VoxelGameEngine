@@ -259,6 +259,9 @@ pub fn collect_meshing_tasks(
 
         let has_mesh = completed.meshes.opaque.is_some()
             || completed.meshes.transparent.is_some()
+            || completed.meshes.glass.is_some()
+            || completed.meshes.glass_colored.is_some()
+            || completed.meshes.tinted_glass_shadow.is_some()
             || completed.meshes.grass.is_some();
 
         apply_chunk_mesh(

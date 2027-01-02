@@ -378,8 +378,9 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Combines live sky/horizon hemisphere bounce on shadowed sides, warm earth bounce beneath overhangs/canopies/eaves, and golden-hour sun-wrap glow along vertical faces.
 - [x] **3D Contact Micro-AO (`src/meshing/shapes/mod.rs`)**:
   - Darkens the bottom `0.24 m` of grounded decorative/3D prop shapes resting on solid opaque blocks.
-- [x] **Connected Glass Family (9 Variants), Depth-Sorted Transmissive Pass & Rain on Glass (`src/meshing/`, `assets/shaders/voxel_transparent.wesl`)**:
-  - Added dedicated `ChunkMaterial.glass` (`AlphaMode::Opaque` + `specular_transmission: 0.5` + `Face::Back`) and non-zero `specular_transmission` on `ChunkMaterial.transparent` so Bevy's `Transmissive3d` pass populates `view_transmission_texture` and hardware Z-buffering eliminates pane-over-pane sorting bugs across all 9 glass blocks (`Clear`, `Tinted`, and 7 stained colors).
+- [x] **Connected Glass Family (11 Variants), Multi-Step Centroid-Sorted Pass & Rain on Glass (`src/meshing/`, `assets/shaders/voxel_transparent.wesl`)**:
+  - Split chunk glass into centroid-anchored `glass` (clear) and `glass_colored` (10 stained/tinted) `AlphaMode::Blend` meshes rendered with `ScreenSpaceTransmission { steps: 4, quality: Low }` so panes refract cleanly behind one another across all 11 glass blocks (`Clear`, darker ~90%-blocking `Tinted`, `White`, `Black`, and 7 stained colors).
+  - Fixed ghost glass persistence across reloads/restarts (`ChunkMeshRegistry::clear` and `LodMeshRegistry::clear` now despawn both glass render parts, `async_mesher` & `culling` track both, and LOD player-placed glass preserves its true glass surface type).
   - Features foreground-depth-guarded voxel-snapped glass refraction, optical color/tinted filtering, procedural cloud blend behind open sky pixels, Fresnel sky/sun reflection, and 16×16 falling raindrop streaks & ripples during active rain.
 - [x] **Sunlit Clouds & Clouds in Reflections (`assets/shaders/clouds.wesl`, `src/environment/clouds/`, `assets/shaders/voxel_transparent.wesl`)**:
   - Upgraded clouds to a lightweight custom `CloudMaterial` with directional sunlit/cool-shadow faces, forward Mie silver-lining rim glow, and golden sunset underglow.
@@ -388,8 +389,8 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - Tuned dynamic golden-hour exposure/threshold/radius, wider vertical mask, forward Mie scatter (`g = 0.72`), warm corona halo, and sunset distance-fog scattering glow.
 - [x] **Volumetric Height Fog + Mie Sun-Inscattering (`assets/shaders/voxel_opaque.wesl`, `voxel_transparent.wesl`)**:
   - Low-elevation valley/lake haze that rises smoothly during dawn/dusk with warm Mie glow toward the sun while keeping mountain peaks crisp.
-- [x] **Traced Ice Reflections (`assets/shaders/voxel_transparent.wesl`)**:
-  - Added Fresnel sky + cloud reflections and `DEPTH_PREPASS` SSR raymarch to `FrostIce` (now backed by real `view_transmission_texture`).
+- [x] **Traced Ice Reflections & Frosted Glacial Refraction (`assets/shaders/voxel_transparent.wesl`)**:
+  - Discards interior ice backfaces and adds coarser crystalline pixelated refraction, depth-based glacial frost absorption tint (so stacked ice looks solid and glowing), micro-faceted Fresnel sky/cloud/sparkle reflections, `DEPTH_PREPASS` SSR raymarch, and 3D Voxel GI internal glow.
 - [x] **Interactive Water Ripples (`src/meshing/pipeline/shader_sync.rs`, `assets/shaders/voxel_transparent.wesl`)**:
   - 8-slot ring buffer stamps expanding pixel-art foam rings wherever the player swims or wades in water (ready to extend to future boats).
 - [x] **Half Underwater View (`src/environment/post_process.rs`, `assets/shaders/post_process.wesl`)**:
@@ -398,5 +399,8 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
   - 12-slot alternating left/right ring buffer leaves softly fading 16×16 prints in `Snow`, `Sand*`, `Mud`, `LoamDirt`, `PathSandy`, and `PathSnowy`.
 - [x] **Existing Foundation Effects (Verified & Preserved)**:
   - **Caustics** (Voronoi dual pixel-snapped web), **Ground Mist** (feathered night/dawn fog particles), and **Water SSR** (depth-prepass raymarch, now backed by real `view_transmission_texture`).
-- [ ] **Future Follow-Up**:
-  - **Per-Block Colored Voxel GI**: Propagated local colored-light volume around lamps, stained glass, lava, and torches (evaluated after massive subterranean caverns in Phase 5).
+- [x] **Natural Bloom, Subtle Depth Blur, Vignette & Chromatic Aberration (`src/core/config.rs`, `src/player/mod.rs`, `src/menu/mod.rs`, `src/menu/settings/`)**:
+  - Removed experimental 3D `VoxelGi`, `MotionBlur`, `AutoExposure`, and `SSAO` to restore stable lighting, eliminate sky/light flickering, and recover frame rate (`lighting.rs` restored to `LIGHT_RANGE = 16.0`, `MAX_TORCHES_PER_CHUNK = 16`, lava centroid light; `ScreenSpaceTransmission` tuned to `steps: 2`).
+  - Kept energy-conserving `Bloom::NATURAL` (`BloomMode`: `Off / Subtle / Standard / Rich`, default `0.20`, threshold `1.05`).
+  - Reorganized `Settings → Camera` with simplified **Depth Blur (DOF)** (`bool` On/Off toggle using a gentle `sensor_height: 0.075, f/1.6, max_coc: 6.5` lens that keeps active gameplay crisp and feathers only out-of-focus background), standalone **Vignette** (`Off / Low / Medium / High`), and standalone **Chromatic Aberration** (`Off / Subtle / High`), keeping `Settings → Shaders` compact and fitting cleanly on screen.
+  - Preserved Connected Glass (`11` blocks, centroid-sorted `AlphaMode::Blend`), `FrostIce` frosted glacial refraction & SSR, strengthened grounded 3D contact micro-AO (`0.50..1.0` over `0.32 m`), and restored Menu Blur / Background Dimming handoff.

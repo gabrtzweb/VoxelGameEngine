@@ -54,6 +54,18 @@ fn supports_contact_micro_ao(voxel: Voxel, shape: BlockShape) -> bool {
                 | BlockShape::Spire
                 | BlockShape::StickPile
                 | BlockShape::RecessedBox
+                | BlockShape::Column
+                | BlockShape::BanyanRoot
+                | BlockShape::Aloe
+                | BlockShape::JungleBrake
+                | BlockShape::ElephantEar
+                | BlockShape::FlowerBasal
+                | BlockShape::FlowerRosette
+                | BlockShape::FlowerSplayed
+                | BlockShape::FlowerStar
+                | BlockShape::Basket
+                | BlockShape::Nest
+                | BlockShape::Chain
         )
 }
 
@@ -88,7 +100,7 @@ pub fn mesh_shaped_voxels(
             opaque_buffers,
             transparent_buffers,
         );
-        // Subtle 3D contact micro-AO darkening the bottom 0.24m of grounded decorative/3D props
+        // Grounded 3D contact micro-AO darkening the bottom 0.32m of decorative/3D props
         if supports_contact_micro_ao(voxel, shape)
             && !voxel.is_light()
             && world
@@ -98,10 +110,10 @@ pub fn mesh_shaped_voxels(
             let base_y = y as f32;
             for vi in start_v..opaque_buffers.positions.len() {
                 let rel_y = (opaque_buffers.positions[vi][1] / crate::world::VOXEL_SIZE) - base_y;
-                if (-0.02..0.24).contains(&rel_y) {
-                    let t = (rel_y.max(0.0) / 0.24).clamp(0.0, 1.0);
+                if (-0.02..0.32).contains(&rel_y) {
+                    let t = (rel_y.max(0.0) / 0.32).clamp(0.0, 1.0);
                     let s = t * t * (3.0 - 2.0 * t);
-                    let mul = 0.78 + 0.22 * s;
+                    let mul = 0.50 + 0.50 * s;
                     let c = &mut opaque_buffers.colors[vi];
                     c[0] *= mul;
                     c[1] *= mul;

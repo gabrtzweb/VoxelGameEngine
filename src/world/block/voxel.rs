@@ -1144,6 +1144,8 @@ pub enum Voxel {
     DecoGlassPurple = 1122,
     DecoGlassRed = 1123,
     DecoGlassYellow = 1124,
+    DecoGlassWhite = 1125,
+    DecoGlassBlack = 1126,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1803,6 +1805,8 @@ const GROUP_DECORATION_LIGHTS: &[Voxel] = &[
     Voxel::DecoGlassPurple,
     Voxel::DecoGlassRed,
     Voxel::DecoGlassYellow,
+    Voxel::DecoGlassWhite,
+    Voxel::DecoGlassBlack,
     Voxel::Globe,
     Voxel::LampWarm,
     Voxel::LampWarmOff,
@@ -2019,8 +2023,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1096).
-    pub const ALL: [Voxel; 1121] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1126).
+    pub const ALL: [Voxel; 1123] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -2032,8 +2036,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 1124 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1124.
+        if val <= 1126 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1126.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -2916,11 +2920,11 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 1121] {
-    let mut arr = [Voxel::Air; 1121];
+const fn generate_all_voxels() -> [Voxel; 1123] {
+    let mut arr = [Voxel::Air; 1123];
     let mut write_idx = 0;
     let mut id = 3u16;
-    while id <= 1124 {
+    while id <= 1126 {
         if id != 674 {
             arr[write_idx] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
             write_idx += 1;
@@ -2931,6 +2935,6 @@ const fn generate_all_voxels() -> [Voxel; 1121] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1124);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1126);
     assert!(Voxel::ALL.len() + 4 == crate::world::block::data::VOXEL_DATA.len());
 };

@@ -402,6 +402,9 @@ pub fn update_cave_culling_system(
                 };
                 apply(&render_data.opaque, Visibility::Inherited);
                 apply(&render_data.transparent, Visibility::Inherited);
+                apply(&render_data.glass, Visibility::Inherited);
+                apply(&render_data.glass_colored, Visibility::Inherited);
+                apply(&render_data.tinted_glass_shadow, Visibility::Inherited);
                 apply(&render_data.grass, grass_target);
             } else if moved_chunk && let Some(ref part) = render_data.grass {
                 let was_near_grass =
@@ -420,6 +423,12 @@ pub fn update_cave_culling_system(
                 v += p.vertex_count;
             }
             if let Some(ref p) = render_data.transparent {
+                v += p.vertex_count;
+            }
+            if let Some(ref p) = render_data.glass {
+                v += p.vertex_count;
+            }
+            if let Some(ref p) = render_data.glass_colored {
                 v += p.vertex_count;
             }
             if is_near_grass && let Some(ref p) = render_data.grass {
@@ -567,6 +576,9 @@ pub fn update_cave_culling_system(
                 };
                 apply(&render_data.opaque, target);
                 apply(&render_data.transparent, target);
+                apply(&render_data.glass, target);
+                apply(&render_data.glass_colored, target);
+                apply(&render_data.tinted_glass_shadow, target);
                 apply(&render_data.grass, grass_target);
             }
         };
@@ -614,6 +626,12 @@ pub fn update_cave_culling_system(
                 v += p.vertex_count;
             }
             if let Some(ref p) = render_data.transparent {
+                v += p.vertex_count;
+            }
+            if let Some(ref p) = render_data.glass {
+                v += p.vertex_count;
+            }
+            if let Some(ref p) = render_data.glass_colored {
                 v += p.vertex_count;
             }
             if is_near_grass && let Some(ref p) = render_data.grass {

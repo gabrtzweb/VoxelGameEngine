@@ -108,7 +108,7 @@ impl Plugin for PostProcessPlugin {
                 Core3d,
                 post_process_system
                     .in_set(Core3dSystems::PostProcess)
-                    .after(bevy::post_process::bloom::bloom)
+                    .before(bevy::post_process::bloom::bloom)
                     .before(tonemapping),
             );
     }
@@ -573,12 +573,12 @@ pub fn update_post_process_light_position(
         if sun_dir.y > -0.05 {
             let day_factor = (sun_dir.y / 0.12).clamp(0.0, 1.0);
             let sun_warmth = (sun_dir.y / 0.38).clamp(0.0, 1.0);
-            let dawn_tint = Vec3::new(1.38, 0.80, 0.44); // Rich golden-hour amber
-            let noon_tint = Vec3::new(1.06, 0.96, 0.86); // Crisp warm daylight at noon
+            let dawn_tint = Vec3::new(1.24, 0.86, 0.56); // Warm golden-hour amber without crushing blue
+            let noon_tint = Vec3::new(1.05, 0.96, 0.88); // Crisp warm daylight at noon
             let base_tint = dawn_tint.lerp(noon_tint, sun_warmth);
-            let dyn_exposure = 0.86 + (0.48 - 0.86) * sun_warmth;
-            let dyn_threshold = 1.10 + (1.55 - 1.10) * sun_warmth;
-            let dyn_radius = 0.36 + (0.26 - 0.36) * sun_warmth;
+            let dyn_exposure = 0.62 + (0.42 - 0.62) * sun_warmth;
+            let dyn_threshold = 1.35 + (1.65 - 1.35) * sun_warmth;
+            let dyn_radius = 0.30 + (0.24 - 0.30) * sun_warmth;
 
             if is_underwater {
                 // Underwater god rays are rendered as 3D world-anchored volumetric quads

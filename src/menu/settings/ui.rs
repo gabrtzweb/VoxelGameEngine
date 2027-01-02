@@ -56,25 +56,32 @@ pub(super) fn spawn_settings_menu(
         palette::DRAWER_COL1_WIDTH
     };
 
-    commands
-        .spawn((
-            SettingsMenuRoot,
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(left_offset),
-                top: px(top_offset),
-                right: px(0.0),
-                bottom: px(0.0),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::FlexStart,
-                align_items: AlignItems::Stretch,
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            ZIndex(300),
-        ))
-        .with_children(|backdrop| {
+    let dimming_alpha = local_config.background_dimming.alpha();
+    let mut root_cmds = commands.spawn((
+        SettingsMenuRoot,
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(left_offset),
+            top: px(top_offset),
+            right: px(0.0),
+            bottom: px(0.0),
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::FlexStart,
+            align_items: AlignItems::Stretch,
+            ..default()
+        },
+        BackgroundColor(if is_from_main_menu {
+            Color::NONE
+        } else {
+            Color::srgba(0.0, 0.0, 0.0, dimming_alpha)
+        }),
+        ZIndex(300),
+    ));
+    if !is_from_main_menu {
+        root_cmds.insert(crate::menu::MenuBackdrop);
+    }
+    root_cmds.with_children(|backdrop| {
             if is_from_main_menu {
                 // Live 3D Campfire Diorama shines through with a subtle dark scrim
                 backdrop.spawn((
@@ -1212,6 +1219,51 @@ pub(super) fn spawn_settings_menu(
                                         font_handle.as_ref(),
                                         &kit,
                                     );
+
+                                    // Depth Blur (Subtle Auto-Focus DOF) Toggle
+                                    spawn_toggle_button(
+                                        col_cam,
+                                        SettingsAction::ToggleDepthBlur,
+                                        format!(
+                                            "{}: {}",
+                                            loc.t("menu.settings.depth_blur"),
+                                            if local_config.depth_blur {
+                                                loc.t("common.enabled")
+                                            } else {
+                                                loc.t("common.disabled")
+                                            }
+                                        ),
+                                        DepthBlurLabel,
+                                        font_handle.as_ref(),
+                                        &kit,
+                                    );
+
+                                    // Camera Vignette Stepper
+                                    spawn_stepper_row(
+                                        col_cam,
+                                        loc.t("menu.settings.vignette"),
+                                        format_vignette(local_config.vignette, &loc),
+                                        SettingsAction::DecVignette,
+                                        SettingsAction::IncVignette,
+                                        VignetteLabel,
+                                        font_handle.as_ref(),
+                                        &kit,
+                                    );
+
+                                    // Chromatic Aberration Stepper
+                                    spawn_stepper_row(
+                                        col_cam,
+                                        loc.t("menu.settings.chromatic_aberration"),
+                                        format_chromatic_aberration(
+                                            local_config.chromatic_aberration,
+                                            &loc,
+                                        ),
+                                        SettingsAction::DecChromaticAberration,
+                                        SettingsAction::IncChromaticAberration,
+                                        ChromaticAberrationLabel,
+                                        font_handle.as_ref(),
+                                        &kit,
+                                    );
                                 });
 
                                 // Shaders & Visual FX Settings Container
@@ -1304,19 +1356,13 @@ pub(super) fn spawn_settings_menu(
                                                 &kit,
                                             );
 
-                                            // HDR Bloom & Glow Toggle
-                                            spawn_toggle_button(
+                                            // HDR Bloom & Glow Stepper
+                                            spawn_stepper_row(
                                                 col_left,
-                                                SettingsAction::ToggleHdrBloom,
-                                                format!(
-                                                    "{}: {}",
-                                                    loc.t("menu.settings.hdr_bloom"),
-                                                    if local_config.hdr_bloom {
-                                                        loc.t("common.enabled")
-                                                    } else {
-                                                        loc.t("common.disabled")
-                                                    }
-                                                ),
+                                                loc.t("menu.settings.hdr_bloom"),
+                                                format_bloom_mode(local_config.bloom_mode, &loc),
+                                                SettingsAction::DecBloomMode,
+                                                SettingsAction::IncBloomMode,
                                                 HdrBloomLabel,
                                                 font_handle.as_ref(),
                                                 &kit,

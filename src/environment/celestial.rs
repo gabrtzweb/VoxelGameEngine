@@ -1,5 +1,6 @@
 use bevy::{
     asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
     image::ImageSampler,
     light::{CascadeShadowConfigBuilder, NotShadowCaster, NotShadowReceiver},
     prelude::*,
@@ -172,6 +173,7 @@ pub fn setup_celestial(
         Visibility::Visible,
         NotShadowCaster,
         NotShadowReceiver,
+        NoFrustumCulling,
     ));
 
     commands.spawn((
@@ -182,6 +184,7 @@ pub fn setup_celestial(
         Visibility::Visible,
         NotShadowCaster,
         NotShadowReceiver,
+        NoFrustumCulling,
     ));
 
     commands.spawn((

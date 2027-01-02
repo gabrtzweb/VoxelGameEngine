@@ -141,6 +141,43 @@ impl MaterialExtension for TransparentVoxelMaterial {
 
 pub type TransparentChunkMaterial = ExtendedMaterial<StandardMaterial, TransparentVoxelMaterial>;
 
+/// Shadow-only material emitted solely for chunks containing `DecoGlassTinted`.
+/// Writes neither color nor depth during the main camera pass while casting a
+/// solid opaque shadow in both directional and point-light shadow maps.
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
+pub struct TintedGlassShadowMaterial {}
+
+impl Material for TintedGlassShadowMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Opaque
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        true
+    }
+
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if let Some(ref mut fragment) = descriptor.fragment {
+            for target in fragment.targets.iter_mut().flatten() {
+                target.write_mask = ColorWrites::empty();
+            }
+        }
+        if let Some(ref mut depth) = descriptor.depth_stencil {
+            depth.depth_write_enabled = Some(false);
+        }
+        Ok(())
+    }
+}
+
 pub struct ChunkRenderPart {
     pub entity: Entity,
     pub mesh_handle: Handle<Mesh>,
@@ -153,6 +190,8 @@ pub struct ChunkRenderData {
     pub opaque: Option<ChunkRenderPart>,
     pub transparent: Option<ChunkRenderPart>,
     pub glass: Option<ChunkRenderPart>,
+    pub glass_colored: Option<ChunkRenderPart>,
+    pub tinted_glass_shadow: Option<ChunkRenderPart>,
     pub grass: Option<ChunkRenderPart>,
     pub visibility_mask: u64,
     pub is_subterranean: bool,
@@ -163,6 +202,8 @@ impl ChunkRenderData {
         self.opaque.is_none()
             && self.transparent.is_none()
             && self.glass.is_none()
+            && self.glass_colored.is_none()
+            && self.tinted_glass_shadow.is_none()
             && self.grass.is_none()
     }
 
@@ -173,6 +214,14 @@ impl ChunkRenderData {
                 .as_ref()
                 .map_or(0, |part| part.vertex_count)
             + self.glass.as_ref().map_or(0, |part| part.vertex_count)
+            + self
+                .glass_colored
+                .as_ref()
+                .map_or(0, |part| part.vertex_count)
+            + self
+                .tinted_glass_shadow
+                .as_ref()
+                .map_or(0, |part| part.vertex_count)
             + self.grass.as_ref().map_or(0, |part| part.vertex_count)
     }
 
@@ -183,6 +232,14 @@ impl ChunkRenderData {
                 .as_ref()
                 .map_or(0, |part| part.triangle_count)
             + self.glass.as_ref().map_or(0, |part| part.triangle_count)
+            + self
+                .glass_colored
+                .as_ref()
+                .map_or(0, |part| part.triangle_count)
+            + self
+                .tinted_glass_shadow
+                .as_ref()
+                .map_or(0, |part| part.triangle_count)
             + self.grass.as_ref().map_or(0, |part| part.triangle_count)
     }
 }
@@ -251,6 +308,15 @@ impl ChunkMeshRegistry {
             if let Some(part) = data.transparent {
                 commands.entity(part.entity).despawn();
             }
+            if let Some(part) = data.glass {
+                commands.entity(part.entity).despawn();
+            }
+            if let Some(part) = data.glass_colored {
+                commands.entity(part.entity).despawn();
+            }
+            if let Some(part) = data.tinted_glass_shadow {
+                commands.entity(part.entity).despawn();
+            }
             if let Some(part) = data.grass {
                 commands.entity(part.entity).despawn();
             }
@@ -310,6 +376,12 @@ impl LodMeshRegistry {
             if let Some(part) = data.transparent {
                 commands.entity(part.entity).despawn();
             }
+            if let Some(part) = data.glass {
+                commands.entity(part.entity).despawn();
+            }
+            if let Some(part) = data.glass_colored {
+                commands.entity(part.entity).despawn();
+            }
         }
         self.lods.clear();
         self.mod_revisions.clear();
@@ -336,6 +408,7 @@ pub struct ChunkMaterial {
     /// Dedicated depth-sorted transmissive material for Connected Glass so hardware Z-buffering
     /// eliminates pane-over-pane sorting artifacts across all viewing angles and colors.
     pub glass: Handle<TransparentChunkMaterial>,
+    pub tinted_glass_shadow: Handle<TintedGlassShadowMaterial>,
     pub grass: Option<Handle<GrassChunkMaterial>>,
     pub texture_registry: VoxelTextureRegistry,
 }
@@ -346,6 +419,7 @@ pub fn setup_chunk_material(
     mut images: ResMut<Assets<Image>>,
     mut opaque_materials: ResMut<Assets<OpaqueChunkMaterial>>,
     mut transparent_materials: ResMut<Assets<TransparentChunkMaterial>>,
+    mut tinted_glass_shadow_materials: ResMut<Assets<TintedGlassShadowMaterial>>,
     grass_material_handle: Option<Res<crate::environment::foliage::GrassMaterialHandle>>,
     local_config: Option<Res<crate::core::config::LocalConfig>>,
 ) {
@@ -457,11 +531,7 @@ pub fn setup_chunk_material(
     let glass = transparent_materials.add(ExtendedMaterial {
         base: StandardMaterial {
             base_color: Color::WHITE,
-            alpha_mode: if need_transmission {
-                AlphaMode::Opaque
-            } else {
-                AlphaMode::Blend
-            },
+            alpha_mode: AlphaMode::Blend,
             specular_transmission: if need_transmission { 0.5 } else { 0.0 },
             cull_mode: Some(Face::Back),
             double_sided: false,
@@ -472,6 +542,7 @@ pub fn setup_chunk_material(
         extension: shared_transparent_ext,
     });
 
+    let tinted_glass_shadow = tinted_glass_shadow_materials.add(TintedGlassShadowMaterial {});
     let grass = grass_material_handle.as_ref().map(|h| h.material.clone());
 
     commands.insert_resource(texture_registry.clone());
@@ -480,6 +551,7 @@ pub fn setup_chunk_material(
         lod_opaque,
         transparent,
         glass,
+        tinted_glass_shadow,
         grass,
         texture_registry,
     });

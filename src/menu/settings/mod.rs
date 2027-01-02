@@ -135,7 +135,13 @@ pub(super) enum SettingsAction {
     ToggleDynamicCrosshair,
     ToggleMainHand,
     TogglePixelatedShadows,
-    ToggleHdrBloom,
+    DecBloomMode,
+    IncBloomMode,
+    ToggleDepthBlur,
+    DecVignette,
+    IncVignette,
+    DecChromaticAberration,
+    IncChromaticAberration,
     ToggleDynamicLighting,
     ToggleWaterReflections,
     ToggleCloudShadows,
@@ -241,6 +247,15 @@ pub(super) struct PixelatedShadowsLabel;
 
 #[derive(Component)]
 pub(super) struct HdrBloomLabel;
+
+#[derive(Component)]
+pub(super) struct DepthBlurLabel;
+
+#[derive(Component)]
+pub(super) struct VignetteLabel;
+
+#[derive(Component)]
+pub(super) struct ChromaticAberrationLabel;
 
 #[derive(Component)]
 pub(super) struct ProceduralGrassLabel;
@@ -354,6 +369,45 @@ pub(super) fn format_hybrid_pbr(mode: HybridPbrMode, loc: &Localization) -> Stri
         HybridPbrMode::Subtle => loc.t("hybrid_pbr.subtle").to_string(),
         HybridPbrMode::Standard => loc.t("hybrid_pbr.standard").to_string(),
         HybridPbrMode::Rich => loc.t("hybrid_pbr.rich").to_string(),
+    }
+}
+
+pub(super) fn format_bloom_mode(
+    mode: crate::core::BloomMode,
+    loc: &Localization,
+) -> String {
+    match mode {
+        crate::core::BloomMode::Off => loc.t("bloom.off").to_string(),
+        crate::core::BloomMode::Subtle => loc.t("bloom.subtle").to_string(),
+        crate::core::BloomMode::Standard => loc.t("bloom.standard").to_string(),
+        crate::core::BloomMode::Rich => loc.t("bloom.rich").to_string(),
+    }
+}
+
+pub(super) fn format_vignette(
+    mode: crate::core::VignetteMode,
+    loc: &Localization,
+) -> String {
+    match mode {
+        crate::core::VignetteMode::Off => loc.t("vignette.off").to_string(),
+        crate::core::VignetteMode::Low => loc.t("vignette.low").to_string(),
+        crate::core::VignetteMode::Medium => loc.t("vignette.medium").to_string(),
+        crate::core::VignetteMode::High => loc.t("vignette.high").to_string(),
+    }
+}
+
+pub(super) fn format_chromatic_aberration(
+    mode: crate::core::ChromaticAberrationMode,
+    loc: &Localization,
+) -> String {
+    match mode {
+        crate::core::ChromaticAberrationMode::Off => loc.t("chromatic_aberration.off").to_string(),
+        crate::core::ChromaticAberrationMode::Subtle => {
+            loc.t("chromatic_aberration.subtle").to_string()
+        }
+        crate::core::ChromaticAberrationMode::High => {
+            loc.t("chromatic_aberration.high").to_string()
+        }
     }
 }
 

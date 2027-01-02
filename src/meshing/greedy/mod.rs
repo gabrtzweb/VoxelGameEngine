@@ -204,7 +204,9 @@ impl FaceKey {
 pub struct ChunkMeshes {
     pub opaque: Option<Mesh>,
     pub transparent: Option<Mesh>,
-    pub glass: Option<Mesh>,
+    pub glass: Option<(Mesh, bevy::prelude::Vec3)>,
+    pub glass_colored: Option<(Mesh, bevy::prelude::Vec3)>,
+    pub tinted_glass_shadow: Option<Mesh>,
     pub grass: Option<Mesh>,
     pub visibility_mask: u64,
 }
@@ -213,6 +215,8 @@ pub struct MesherScratchBuffers {
     pub opaque: MeshBuffers,
     pub transparent: MeshBuffers,
     pub glass: MeshBuffers,
+    pub glass_colored: MeshBuffers,
+    pub tinted_glass_shadow: MeshBuffers,
     pub grass: MeshBuffers,
 }
 
@@ -222,6 +226,8 @@ impl MesherScratchBuffers {
             opaque: MeshBuffers::with_capacity(512),
             transparent: MeshBuffers::with_capacity(64),
             glass: MeshBuffers::with_capacity(16),
+            glass_colored: MeshBuffers::with_capacity(16),
+            tinted_glass_shadow: MeshBuffers::with_capacity(16),
             grass: MeshBuffers::with_capacity(128),
         }
     }
@@ -230,6 +236,8 @@ impl MesherScratchBuffers {
         self.opaque.clear();
         self.transparent.clear();
         self.glass.clear();
+        self.glass_colored.clear();
+        self.tinted_glass_shadow.clear();
         self.grass.clear();
     }
 }
@@ -581,6 +589,28 @@ impl MeshBuffers {
             .with_inserted_indices(indices),
         )
     }
+
+    /// Shifts vertices relative to their bounding-box centroid so Bevy's depth sorter orders
+    /// transmissive glass meshes accurately back-to-front even inside the same chunk.
+    pub fn take_mesh_centered(&mut self) -> Option<(Mesh, bevy::prelude::Vec3)> {
+        if self.positions.is_empty() {
+            return None;
+        }
+        let mut min_p = bevy::prelude::Vec3::splat(f32::INFINITY);
+        let mut max_p = bevy::prelude::Vec3::splat(f32::NEG_INFINITY);
+        for p in &self.positions {
+            let v = bevy::prelude::Vec3::from_array(*p);
+            min_p = min_p.min(v);
+            max_p = max_p.max(v);
+        }
+        let centroid = (min_p + max_p) * 0.5;
+        for p in &mut self.positions {
+            p[0] -= centroid.x;
+            p[1] -= centroid.y;
+            p[2] -= centroid.z;
+        }
+        self.take_mesh().map(|mesh| (mesh, centroid))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -742,11 +772,13 @@ fn emit_connected_glass_face(
     let (fallback_layer, _) = textures.get_face_texture_info(voxel, world_voxel, direction);
     let tiles = textures.get_connected_glass(voxel);
     let isolated_layer = tiles.map_or(fallback_layer, |t| t.isolated);
-    // Surface types: 6.0 = clear/stained connected glass, 7.0 = dark tinted glass (heavy light absorption).
-    let glass_surface_type = if voxel == Voxel::DecoGlassTinted {
-        7.0f32
-    } else {
-        6.0f32
+    // Surface types: 6.0 = clear/stained connected glass, 7.0 = dark tinted glass,
+    // 8.0 = white frosted glass, 9.0 = black charcoal glass.
+    let glass_surface_type = match voxel {
+        Voxel::DecoGlassTinted => 7.0f32,
+        Voxel::DecoGlassWhite => 8.0f32,
+        Voxel::DecoGlassBlack => 9.0f32,
+        _ => 6.0f32,
     };
 
     let quad_layers: [u16; 4] = if let (true, Some(t)) = (textures.connected_textures, tiles) {
@@ -858,6 +890,8 @@ impl ChunkMesher {
                 opaque: None,
                 transparent: None,
                 glass: None,
+                glass_colored: None,
+                tinted_glass_shadow: None,
                 grass: None,
                 visibility_mask: (1u64 << 36) - 1,
             };
@@ -869,6 +903,8 @@ impl ChunkMesher {
                 opaque: None,
                 transparent: None,
                 glass: None,
+                glass_colored: None,
+                tinted_glass_shadow: None,
                 grass: None,
                 visibility_mask: (1u64 << 36) - 1,
             };
@@ -890,6 +926,8 @@ impl ChunkMesher {
                     opaque: None,
                     transparent: None,
                     glass: None,
+                    glass_colored: None,
+                    tinted_glass_shadow: None,
                     grass: None,
                     visibility_mask: 0,
                 };
@@ -907,6 +945,8 @@ impl ChunkMesher {
                 opaque: ref mut opaque_buffers,
                 transparent: ref mut transparent_buffers,
                 glass: ref mut glass_buffers,
+                glass_colored: ref mut glass_colored_buffers,
+                tinted_glass_shadow: ref mut tinted_glass_shadow_buffers,
                 grass: ref mut grass_buffers,
             } = *scratch;
 
@@ -1137,6 +1177,54 @@ impl ChunkMesher {
                         }
 
                         if voxel.is_connected_glass() {
+                            if voxel == Voxel::DecoGlassTinted && neighbor != Voxel::DecoGlassTinted {
+                                let (origin, right_f, down_f) = match direction {
+                                    FaceDirection::PositiveX => ([1.0f32, 1.0, 1.0], [0.0f32, 0.0, -1.0], [0.0f32, -1.0, 0.0]),
+                                    FaceDirection::NegativeX => ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]),
+                                    FaceDirection::PositiveZ => ([0.0, 1.0, 1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]),
+                                    FaceDirection::NegativeZ => ([1.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]),
+                                    FaceDirection::PositiveY => ([0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
+                                    FaceDirection::NegativeY => ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 0.0, -1.0]),
+                                };
+                                let lx = local_voxel.x as f32;
+                                let ly = local_voxel.y as f32;
+                                let lz = local_voxel.z as f32;
+                                let normal_f32 = direction.normal_f32();
+                                let base_idx = tinted_glass_shadow_buffers.positions.len() as u32;
+                                let corner = |tu: f32, tv: f32| -> [f32; 3] {
+                                    [
+                                        (lx + origin[0] + right_f[0] * tu + down_f[0] * tv) * VOXEL_SIZE,
+                                        (ly + origin[1] + right_f[1] * tu + down_f[1] * tv) * VOXEL_SIZE,
+                                        (lz + origin[2] + right_f[2] * tu + down_f[2] * tv) * VOXEL_SIZE,
+                                    ]
+                                };
+                                tinted_glass_shadow_buffers.positions.push(corner(0.0, 0.0));
+                                tinted_glass_shadow_buffers.positions.push(corner(0.0, 1.0));
+                                tinted_glass_shadow_buffers.positions.push(corner(1.0, 1.0));
+                                tinted_glass_shadow_buffers.positions.push(corner(1.0, 0.0));
+                                tinted_glass_shadow_buffers.uvs.push([0.0, 0.0]);
+                                tinted_glass_shadow_buffers.uvs.push([0.0, 1.0]);
+                                tinted_glass_shadow_buffers.uvs.push([1.0, 1.0]);
+                                tinted_glass_shadow_buffers.uvs.push([1.0, 0.0]);
+                                for _ in 0..4 {
+                                    tinted_glass_shadow_buffers.normals.push(normal_f32);
+                                    tinted_glass_shadow_buffers.colors.push([1.0, 1.0, 1.0, 1.0]);
+                                    tinted_glass_shadow_buffers.uv_bs.push([0.0, 1.0]);
+                                }
+                                tinted_glass_shadow_buffers.indices.extend_from_slice(&[
+                                    base_idx,
+                                    base_idx + 1,
+                                    base_idx + 2,
+                                    base_idx,
+                                    base_idx + 2,
+                                    base_idx + 3,
+                                ]);
+                            }
+                            let target_buf: &mut MeshBuffers = if voxel == Voxel::DecoGlass {
+                                &mut *glass_buffers
+                            } else {
+                                &mut *glass_colored_buffers
+                            };
                             emit_connected_glass_face(
                                 world,
                                 world_voxel,
@@ -1144,7 +1232,7 @@ impl ChunkMesher {
                                 voxel,
                                 direction,
                                 textures,
-                                glass_buffers,
+                                target_buf,
                             );
                             continue;
                         }
@@ -1377,7 +1465,9 @@ impl ChunkMesher {
         ChunkMeshes {
             opaque: opaque_buffers.take_mesh(),
             transparent: transparent_buffers.take_mesh(),
-            glass: glass_buffers.take_mesh(),
+            glass: glass_buffers.take_mesh_centered(),
+            glass_colored: glass_colored_buffers.take_mesh_centered(),
+            tinted_glass_shadow: tinted_glass_shadow_buffers.take_mesh(),
             grass: grass_buffers.take_mesh(),
             visibility_mask,
         }

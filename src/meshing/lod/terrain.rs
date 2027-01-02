@@ -867,7 +867,25 @@ pub fn build_lod_mesh(
                 .get_face_texture_info(voxel, wpos, FaceDirection::PositiveX)
                 .0 as f32;
             let mut tint = voxel.tint_color_at(wpos);
-            tint[3] = 1.0;
+            tint[3] = if voxel.is_water() {
+                1.0
+            } else if voxel == Voxel::LiquidLava {
+                4.0
+            } else if voxel.is_fluid() {
+                2.0
+            } else if voxel == Voxel::DecoGlassTinted {
+                7.0
+            } else if voxel == Voxel::DecoGlassWhite {
+                8.0
+            } else if voxel == Voxel::DecoGlassBlack {
+                9.0
+            } else if voxel.is_connected_glass() {
+                6.0
+            } else if voxel.is_transparent() {
+                0.0
+            } else {
+                1.0
+            };
             let buf = if voxel.is_transparent() || voxel.is_fluid_transparent() {
                 transparent
             } else {
@@ -915,6 +933,8 @@ pub fn build_lod_mesh(
         opaque: opaque_buffers.into_mesh(),
         transparent: transparent_buffers.into_mesh(),
         glass: None,
+        glass_colored: None,
+        tinted_glass_shadow: None,
         grass: None,
         visibility_mask: (1u64 << 36) - 1,
     }

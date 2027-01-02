@@ -116,7 +116,7 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(2048), None);
 
-    assert_eq!(Voxel::ALL.len(), 1121);
+    assert_eq!(Voxel::ALL.len(), 1123);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         let expected_id = if (idx + 3) < 674 { idx + 3 } else { idx + 4 } as u16;
         assert_eq!(voxel as u16, expected_id);
@@ -124,7 +124,7 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
     assert_eq!(
         Voxel::ALL.last().copied(),
-        Some(Voxel::DecoGlassYellow)
+        Some(Voxel::DecoGlassBlack)
     );
     assert_eq!(Voxel::from_u16(1007), Some(Voxel::SpawnCow));
     assert_eq!(Voxel::from_u16(1096), Some(Voxel::SpawnBanshee));
@@ -140,7 +140,9 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(1116), Some(Voxel::DecoGlass));
     assert_eq!(Voxel::from_u16(1117), Some(Voxel::DecoGlassTinted));
     assert_eq!(Voxel::from_u16(1124), Some(Voxel::DecoGlassYellow));
-    assert_eq!(Voxel::from_u16(1125), None);
+    assert_eq!(Voxel::from_u16(1125), Some(Voxel::DecoGlassWhite));
+    assert_eq!(Voxel::from_u16(1126), Some(Voxel::DecoGlassBlack));
+    assert_eq!(Voxel::from_u16(1127), None);
     for gs in [
         Voxel::CrystalAmethystGlintedSolid,
         Voxel::CrystalAquamarineGlintedSolid,

@@ -705,6 +705,7 @@ fn fragment(
     var water_fresnel_refl: f32 = 0.0;
     var water_sky_refl_col = vec3<f32>(0.0);
     var glass_direct_composite: bool = false;
+    var skip_pbr_lighting: bool = false;
 
     let is_painterly_water = (border_fog_range.w > 0.5) && (surface_type > 0.5 && surface_type < 1.5);
 
@@ -1034,12 +1035,14 @@ fn fragment(
             }
         }
     } else if (surface_type > 5.5) {
-        // --- 6 / 7. Connected Glass (Clear, Stained, Tinted) ---
-        // Rendered on a dedicated depth-sorted transmissive pass (`AlphaMode::Opaque` +
-        // `specular_transmission > 0`) so hardware Z-buffering prevents pane-over-pane sorting bugs.
-        let is_tinted_glass = surface_type > 6.5;
+        // --- 6 / 7 / 8 / 9. Connected Glass (Clear, Stained, Tinted, White, Black) ---
+        // Rendered with AlphaMode::Blend + centroid-sorted `glass`/`glass_colored` meshes and
+        // multi-step transmission copies so panes refract cleanly through one another.
+        let is_tinted_glass = surface_type > 6.5 && surface_type < 7.5;
+        let is_white_glass = surface_type > 7.5 && surface_type < 8.5;
+        let is_black_glass = surface_type > 8.5;
         if (tex_color.a >= 0.85) {
-            // Opaque frame rim & silver bevel remain sharp and unrefracted
+            // Opaque frame rim & silver bevel receive crisp PBR lighting + 3D Voxel GI.
             final_color = base_pixel_color;
             final_alpha = 1.0;
         } else {
@@ -1058,7 +1061,12 @@ fn fragment(
                 glass_refl += vec3<f32>(1.0, 0.96, 0.88) * (pow(r_dot_s, 140.0) * 1.4 * sun_strength);
             }
             let rain_glass = compute_glass_rain_streaks(g_world, orig_normal, time, sky_up_color.w);
-            let refl_weight = clamp(0.05 + fres * 0.28, 0.0, 0.34);
+            let is_clear_glass = tex_color.a < 0.25 && !is_tinted_glass && !is_white_glass && !is_black_glass;
+            let refl_weight = select(
+                clamp(0.05 + fres * 0.26, 0.0, 0.32),
+                clamp(0.02 + fres * 0.18, 0.02, 0.22),
+                is_clear_glass
+            );
 
             if (sky_middle_color.a >= 0.5) {
                 let screen_uv = (vertex_output.position.xy - view.viewport.xy) / view.viewport.zw;
@@ -1069,7 +1077,8 @@ fn fragment(
                 let h_y = (water_hash(coarse_cell.zy + coarse_cell.x * 2.3 + vec2<f32>(7.1, 3.7)) * 2.0 - 1.0) * 0.72
                     + (water_hash(fine_cell.zy + fine_cell.x * 1.9 + vec2<f32>(11.3, 5.9)) * 2.0 - 1.0) * 0.28;
                 let refract_fade = 1.0 - smoothstep(18.0, 48.0, cam_dist);
-                let refract_off = vec2<f32>(h_x, h_y) * (0.0085 * refract_fade)
+                let refract_scale = select(0.0052, 0.0068, tex_color.a < 0.25 && !is_tinted_glass && !is_white_glass && !is_black_glass);
+                let refract_off = vec2<f32>(h_x, h_y) * (refract_scale * refract_fade)
                     + vec2<f32>(0.0, rain_glass.y * 0.011);
                 let cand_uv = clamp(screen_uv + refract_off, vec2<f32>(0.002), vec2<f32>(0.998));
                 var valid_uv = cand_uv;
@@ -1090,30 +1099,57 @@ fn fragment(
 }
                 let raw_scene = textureSampleLevel(view_transmission_texture, view_transmission_sampler, valid_uv, 0.0).rgb;
                 var scene_rgb = raw_scene;
-                // Blend matching sky dome clouds when refracting open sky pixels
                 if (behind_is_sky) {
                     let c_behind = sample_reflected_clouds(g_view_dir, time);
                     if (c_behind.a > 0.005) {
                         scene_rgb = mix(scene_rgb, c_behind.rgb, c_behind.a * 0.65);
                     }
                 }
+                let glass_light = vec3<f32>(clamp(0.14 + sun_strength * 0.88, 0.14, 1.04));
                 var transmitted: vec3<f32>;
+                var out_glass_alpha: f32;
                 if (is_tinted_glass) {
-                    transmitted = scene_rgb * 0.28 + base_pixel_color * 0.14;
-                    glass_refl *= 0.45;
+                    // Heavy smoked obsidian light-blocking (~90% absorption).
+                    transmitted = scene_rgb * 0.03 + base_pixel_color * glass_light * 0.05;
+                    glass_refl *= 0.32;
+                    out_glass_alpha = 0.91;
+                } else if (is_white_glass) {
+                    transmitted = mix(scene_rgb, vec3<f32>(0.96, 0.98, 1.0) * glass_light, 0.20) + base_pixel_color * glass_light * 0.03;
+                    out_glass_alpha = 0.56;
+                } else if (is_black_glass) {
+                    transmitted = scene_rgb * 0.22 + base_pixel_color * glass_light * 0.08;
+                    glass_refl *= 0.60;
+                    out_glass_alpha = 0.72;
                 } else if (tex_color.a >= 0.25) {
                     let max_c = max(max(base_pixel_color.r, base_pixel_color.g), max(base_pixel_color.b, 0.01));
                     let hue = base_pixel_color / max_c;
-                    transmitted = mix(scene_rgb, scene_rgb * hue, 0.56) * 0.88 + base_pixel_color * 0.16;
+                    transmitted = mix(scene_rgb, scene_rgb * hue, 0.76) * 0.84 + base_pixel_color * glass_light * 0.20;
+                    out_glass_alpha = 0.68;
                 } else {
-                    transmitted = mix(scene_rgb, base_pixel_color, tex_color.a * 0.55);
+                    transmitted = mix(scene_rgb, base_pixel_color * glass_light, tex_color.a * 0.18);
+                    out_glass_alpha = clamp(0.76 + fres * 0.14 + rain_glass.x * 0.12, 0.76, 0.94);
                 }
-                final_color = mix(transmitted, glass_refl, refl_weight) + vec3<f32>(0.86, 0.94, 1.0) * (rain_glass.x * 0.30);
-                final_alpha = 1.0;
+                final_color = mix(transmitted, glass_refl, refl_weight)
+                    + vec3<f32>(0.86, 0.94, 1.0) * glass_light * (rain_glass.x * 0.30);
+                final_alpha = out_glass_alpha;
                 glass_direct_composite = true;
+                skip_pbr_lighting = true;
             } else {
+                let fallback_alpha = select(
+                    select(
+                        select(
+                            clamp(tex_color.a + fres * 0.18 + rain_glass.x * 0.16, tex_color.a, 0.88),
+                            0.62,
+                            is_black_glass
+                        ),
+                        0.32,
+                        is_white_glass
+                    ),
+                    0.90,
+                    is_tinted_glass
+                );
                 final_color = mix(base_pixel_color, glass_refl, refl_weight) + vec3<f32>(0.86, 0.94, 1.0) * (rain_glass.x * 0.30);
-                final_alpha = clamp(tex_color.a + fres * 0.18 + rain_glass.x * 0.16, tex_color.a, 0.88);
+                final_alpha = fallback_alpha;
                 water_sky_refl_col = glass_refl;
                 water_fresnel_refl = refl_weight * 0.5;
             }
@@ -1148,21 +1184,81 @@ fn fragment(
             final_alpha = max(tex_color.a, 0.92);
         }
     } else {
-        // --- 0. Solid Transparent (Ice) ---
-        final_color = base_pixel_color;
-        final_alpha = tex_color.a;
-        if (is_front) {
-            let i_view_dir = normalize(vertex_output.world_position.xyz - view.world_position);
-            let n_dot_v = max(dot(wave_normal, -i_view_dir), 0.0);
-            let om = 1.0 - n_dot_v;
-            let fres5 = om * om * om * om * om;
-            let refl_dir = reflect(i_view_dir, wave_normal);
-            water_sky_refl_col = sample_water_sky_reflection(refl_dir);
-            let ssr = trace_water_ssr(vertex_output.world_position.xyz, refl_dir, vertex_output.position.xy);
-            if (ssr.a > 0.001) {
-                water_sky_refl_col = mix(water_sky_refl_col, ssr.rgb, ssr.a * 0.85);
+        // --- 0. Solid Transparent (FrostIce): Thick Frosted Glacial Refraction + Visible Traced Reflections ---
+        if (!is_front) {
+            discard;
+        }
+        let i_world = vertex_output.world_position.xyz;
+        let i_to_frag = i_world - view.world_position;
+        let cam_dist = length(i_to_frag);
+        let i_view_dir = normalize(i_to_frag);
+        let ice_cell = floor(i_world * 8.0);
+        let facet_dx = (water_hash(ice_cell.xz + ice_cell.y * 2.1) * 2.0 - 1.0) * 0.055;
+        let facet_dz = (water_hash(ice_cell.zy + ice_cell.x * 1.7 + vec2<f32>(5.3, 9.1)) * 2.0 - 1.0) * 0.055;
+        let ice_normal = normalize(wave_normal + vec3<f32>(facet_dx, 0.0, facet_dz));
+        let n_dot_v = max(dot(ice_normal, -i_view_dir), 0.0);
+        let om = 1.0 - n_dot_v;
+        let fres4 = om * om * om * om;
+        let refl_dir = reflect(i_view_dir, ice_normal);
+
+        var ice_refl = sample_water_sky_reflection(refl_dir);
+        let sun_strength = sun_dir_and_factor.w;
+        if (sun_strength > 0.05 && sky_up_color.a < 0.85) {
+            let r_dot_s = max(dot(normalize(refl_dir), normalize(sun_dir_and_factor.xyz)), 0.0);
+            ice_refl += vec3<f32>(0.92, 0.97, 1.0) * (pow(r_dot_s, 120.0) * 1.9 * sun_strength);
+        }
+        let ssr = trace_water_ssr(i_world, refl_dir, vertex_output.position.xy);
+        if (ssr.a > 0.001) {
+            ice_refl = mix(ice_refl, ssr.rgb, ssr.a * 0.92);
+        }
+        let ice_refl_w = clamp(0.18 + fres4 * 0.54, 0.18, 0.72);
+
+        if (sky_middle_color.a >= 0.5) {
+            let screen_uv = (vertex_output.position.xy - view.viewport.xy) / view.viewport.zw;
+            let coarse_cell = floor(i_world * 3.5);
+            let mid_cell = floor(i_world * 8.0);
+            let hx = (water_hash(coarse_cell.xz + coarse_cell.y * 1.9) * 2.0 - 1.0) * 0.68
+                + (water_hash(mid_cell.xz + mid_cell.y * 3.3) * 2.0 - 1.0) * 0.32;
+            let hy = (water_hash(coarse_cell.zy + coarse_cell.x * 2.5 + vec2<f32>(3.7, 11.3)) * 2.0 - 1.0) * 0.68
+                + (water_hash(mid_cell.zy + mid_cell.x * 2.1 + vec2<f32>(13.1, 6.7)) * 2.0 - 1.0) * 0.32;
+            let refract_fade = 1.0 - smoothstep(22.0, 56.0, cam_dist);
+            let refract_off = vec2<f32>(hx, hy) * (0.014 * refract_fade);
+            let cand_uv = clamp(screen_uv + refract_off, vec2<f32>(0.002), vec2<f32>(0.998));
+            var valid_uv = cand_uv;
+            var ice_thick: f32 = 2.5;
+@if(DEPTH_PREPASS) {
+            let frag_view_z = position_world_to_view(i_world).z;
+            let bg_fc = vec4<f32>(screen_uv * view.viewport.zw + view.viewport.xy, 0.0, 0.0);
+            let bg_ndc = prepass_utils::prepass_depth(bg_fc, 0u);
+            if (bg_ndc > 0.00001) {
+                let bg_view_z = depth_ndc_to_view_z(bg_ndc);
+                ice_thick = clamp(frag_view_z - bg_view_z, 0.4, 8.0);
             }
-            water_fresnel_refl = clamp(0.06 + fres5 * 0.42, 0.0, 0.42);
+            let cand_fc = vec4<f32>(cand_uv * view.viewport.zw + view.viewport.xy, 0.0, 0.0);
+            let cand_ndc = prepass_utils::prepass_depth(cand_fc, 0u);
+            if (cand_ndc > 0.00001 && depth_ndc_to_view_z(cand_ndc) > frag_view_z + 0.05) {
+                valid_uv = screen_uv;
+            }
+}
+            let refracted_scene = textureSampleLevel(view_transmission_texture, view_transmission_sampler, valid_uv, 0.0).rgb;
+            let frost_t = clamp(0.42 + (1.0 - exp(-ice_thick * 0.62)) * 0.48, 0.42, 0.90);
+            let depth_t = 1.0 - exp(-ice_thick * 0.45);
+            let day_scale = clamp(0.28 + max(sun_strength, 0.0) * 0.80, 0.28, 1.08);
+            let shallow_ice = vec3<f32>(0.56, 0.84, 0.96);
+            let deep_ice = vec3<f32>(0.22, 0.52, 0.76);
+            let vein_px = floor(i_world * 16.0);
+            let vein_streak = smoothstep(0.76, 0.92, water_hash(vec2<f32>(vein_px.x + vein_px.y * 0.7, vein_px.z - vein_px.y * 0.5))) * 0.16;
+            var glacial_frost_col = mix(shallow_ice, deep_ice, depth_t) * mix(vec3<f32>(0.72), base_pixel_color * 1.18, 0.58) * day_scale;
+            glacial_frost_col += vec3<f32>(0.78, 0.93, 1.0) * vein_streak * day_scale;
+            let ice_body = mix(refracted_scene * vec3<f32>(0.84, 0.94, 1.0), glacial_frost_col, frost_t);
+            final_color = mix(ice_body, ice_refl, ice_refl_w);
+            final_alpha = clamp(0.76 + frost_t * 0.22, 0.76, 0.98);
+            skip_pbr_lighting = true;
+        } else {
+            final_color = mix(base_pixel_color, ice_refl, ice_refl_w * 0.65);
+            final_alpha = max(tex_color.a, 0.74);
+            water_sky_refl_col = ice_refl;
+            water_fresnel_refl = ice_refl_w * 0.5;
         }
     }
 
@@ -1170,9 +1266,9 @@ fn fragment(
 
     // 5. Final Lighting Evaluation
     var out: FragmentOutput;
-    if (glass_direct_composite) {
-        // Refracted glass already composites the lit transmission buffer; skip double PBR darkening.
-        out.color = vec4<f32>(final_color, 1.0);
+    if (skip_pbr_lighting) {
+        // Refracted glass & frosted ice already composite the lit transmission buffer; skip double PBR darkening.
+        out.color = vec4<f32>(final_color, final_alpha);
     } else if (is_emissive) {
         // Emissive light-emitting fluids (Lava, Core Magma, Molten) boosted into HDR bloom range (> 1.0)
         var lava_col = final_color * 2.2;
@@ -1221,7 +1317,7 @@ fn fragment(
             }
         }
     }
-    if (!glass_direct_composite) {
+    if (!skip_pbr_lighting) {
         out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     }
     out.color.a = final_alpha;

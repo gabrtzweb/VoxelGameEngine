@@ -54,11 +54,15 @@ fn test_hybrid_pbr_presets_and_assets() {
         img.texture_descriptor.size.depth_or_array_layers <= 2048,
         "Texture array depth must stay <= 2048"
     );
+    assert_eq!(
+        voxel_game_engine::meshing::textures::CONNECTED_GLASS_VOXELS.len(),
+        11
+    );
     assert!(
         voxel_game_engine::meshing::textures::CONNECTED_GLASS_VOXELS
             .iter()
             .all(|&v| reg.get_connected_glass(v).is_some()),
-        "All 9 connected glass 5-tile CTM sets must be loaded"
+        "All 11 connected glass 5-tile CTM sets must be loaded"
     );
     assert_eq!(pbr.material_lut.texture_descriptor.size.width, 2048);
     assert_eq!(pbr.material_lut.texture_descriptor.size.height, 2);

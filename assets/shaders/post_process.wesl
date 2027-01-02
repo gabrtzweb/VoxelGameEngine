@@ -122,17 +122,17 @@ fn fragment_scatter(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         // Underwater: allow full radial scattering from the sunlit water surface / Snell's window around the sun.
         let radial_mask = smoothstep(scatter_settings.max_radius, scatter_settings.max_radius * 0.50, sample_dist);
         let vertical_mask = select(
-            1.0 - smoothstep(0.06, 0.22, max(0.0, sample_uv.y - light_uv.y)),
+            1.0 - smoothstep(0.015, 0.055, max(0.0, sample_uv.y - light_uv.y)),
             1.0,
             is_underwater
         );
         let emitter_mask = radial_mask * vertical_mask;
 
         if (emitter_mask > 0.001) {
-            // Subtle spectral dispersion across RGB taps for cinematic atmospheric light
-            let sample_r = textureSample(scatter_input_texture, scatter_input_sampler, sample_uv + delta_uv * 0.0018);
-            let sample_g = textureSample(scatter_input_texture, scatter_input_sampler, sample_uv);
-            let sample_b = textureSample(scatter_input_texture, scatter_input_sampler, sample_uv - delta_uv * 0.0018);
+            // Subtle spectral dispersion across RGB taps using explicit lod=0.0 (safe inside divergent control flow)
+            let sample_r = textureSampleLevel(scatter_input_texture, scatter_input_sampler, sample_uv + delta_uv * 0.0018, 0.0);
+            let sample_g = textureSampleLevel(scatter_input_texture, scatter_input_sampler, sample_uv, 0.0);
+            let sample_b = textureSampleLevel(scatter_input_texture, scatter_input_sampler, sample_uv - delta_uv * 0.0018, 0.0);
             let sample_rgb = vec3<f32>(sample_r.r, sample_g.g, sample_b.b);
 
             // Smooth quadratic knee thresholding: eliminates harsh cutoff flickering across threshold boundaries
@@ -146,7 +146,7 @@ fn fragment_scatter(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
                 let soft = diff + knee;
                 excess = (soft * soft) / (4.0 * knee);
             }
-            excess = excess * emitter_mask;
+            excess = min(excess, 2.2) * emitter_mask;
 
             let light_sample = sample_rgb * excess;
             accumulated_rays = accumulated_rays + light_sample * illumination_decay * scatter_settings.weight;
@@ -166,19 +166,28 @@ fn fragment_scatter(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let mie_phase = (1.0 - g * g) / pow(max(0.01, 1.0 + g * g - 2.0 * g * cos_theta), 1.5);
     let phase_factor = clamp(mie_phase * 0.44, 0.65, 2.45);
 
-    // Subtle Lens Flare & Celestial Corona Halo (perfectly circular isotropic glow)
+    // Subtle Lens Flare & Celestial Corona Halo (5-tap cross average avoids 1-pixel edge flicker)
     let clamped_uv = clamp(light_uv, vec2<f32>(0.001), vec2<f32>(0.999));
-    let center_sample = textureSample(scatter_input_texture, scatter_input_sampler, clamped_uv);
-    let center_luma = dot(center_sample.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let tap_dx = vec2<f32>(0.012 / max(scatter_settings.aspect_ratio, 0.1), 0.0);
+    let tap_dy = vec2<f32>(0.0, 0.012);
+    let uv_min = vec2<f32>(0.001);
+    let uv_max = vec2<f32>(0.999);
+    let center_c = textureSampleLevel(scatter_input_texture, scatter_input_sampler, clamped_uv, 0.0).rgb;
+    let center_l = textureSampleLevel(scatter_input_texture, scatter_input_sampler, clamp(clamped_uv - tap_dx, uv_min, uv_max), 0.0).rgb;
+    let center_r = textureSampleLevel(scatter_input_texture, scatter_input_sampler, clamp(clamped_uv + tap_dx, uv_min, uv_max), 0.0).rgb;
+    let center_u = textureSampleLevel(scatter_input_texture, scatter_input_sampler, clamp(clamped_uv - tap_dy, uv_min, uv_max), 0.0).rgb;
+    let center_d = textureSampleLevel(scatter_input_texture, scatter_input_sampler, clamp(clamped_uv + tap_dy, uv_min, uv_max), 0.0).rgb;
+    let center_avg = (center_c + center_l + center_r + center_u + center_d) * 0.2;
+    let center_luma = dot(center_avg, vec3<f32>(0.2126, 0.7152, 0.0722));
     let flare_visibility = smoothstep(scatter_settings.threshold * 0.68, scatter_settings.threshold, center_luma);
-    let flare_halo = exp(-dist_to_light * 3.0) * 0.34 * flare_visibility;
+    let flare_halo = exp(-dist_to_light * 3.4) * 0.24 * flare_visibility;
 
     // Atmospheric distance attenuation: smoothly dissolves rays across valleys & tree silhouettes
     let dist_attenuation = smoothstep(1.85, 0.0, dist_to_light);
     let soft_rays = accumulated_rays * dist_attenuation * phase_factor;
 
-    // Dynamic tinting (warm golden for Sun, cool silver/blue for Moon)
-    let final_rays = (soft_rays + flare_halo * scatter_settings.ray_tint) * (scatter_settings.exposure * scatter_settings.ray_tint);
+    // Dynamic tinting (warm golden for Sun, cool silver/blue for Moon; applied once to avoid over-saturation)
+    let final_rays = (soft_rays + vec3<f32>(flare_halo)) * (scatter_settings.exposure * scatter_settings.ray_tint);
 
     return vec4<f32>(final_rays, 1.0);
 }
@@ -262,10 +271,10 @@ fn fragment_composite(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         let inv_size = 1.0 / tex_size;
         let offset = inv_size * 0.5;
 
-        let r0 = textureSample(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(-offset.x, -offset.y));
-        let r1 = textureSample(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(offset.x, -offset.y));
-        let r2 = textureSample(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(-offset.x, offset.y));
-        let r3 = textureSample(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(offset.x, offset.y));
+        let r0 = textureSampleLevel(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(-offset.x, -offset.y), 0.0);
+        let r1 = textureSampleLevel(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(offset.x, -offset.y), 0.0);
+        let r2 = textureSampleLevel(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(-offset.x, offset.y), 0.0);
+        let r3 = textureSampleLevel(comp_rays_texture, comp_rays_sampler, sample_uv + vec2<f32>(offset.x, offset.y), 0.0);
         let rays_color = (r0 + r1 + r2 + r3) * 0.25;
         final_rgb = final_rgb + rays_color.rgb;
     }

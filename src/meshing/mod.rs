@@ -16,8 +16,8 @@ pub use lod::{ChunkLod, build_lod_mesh};
 #[allow(unused_imports)]
 pub use pipeline::{
     ChunkMaterial, ChunkMeshRegistry, LodMeshRegistry, OpaqueChunkMaterial, OpaqueVoxelMaterial,
-    TransparentChunkMaterial, TransparentVoxelMaterial, apply_lod_mesh, remove_chunk_render,
-    remove_lod_render, sync_chunk_render,
+    TintedGlassShadowMaterial, TransparentChunkMaterial, TransparentVoxelMaterial, apply_lod_mesh,
+    remove_chunk_render, remove_lod_render, sync_chunk_render,
 };
 pub use textures::VoxelTextureRegistry;
 
@@ -34,6 +34,7 @@ impl Plugin for MeshingPlugin {
             .add_plugins((
                 MaterialPlugin::<OpaqueChunkMaterial>::default(),
                 MaterialPlugin::<TransparentChunkMaterial>::default(),
+                MaterialPlugin::<TintedGlassShadowMaterial>::default(),
             ))
             .add_plugins(AsyncMesherPlugin);
     }

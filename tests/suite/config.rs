@@ -1,6 +1,7 @@
 use voxel_game_engine::core::{
-    AntiAliasingMode, CloudQuality, DebugHudMode, DebugHudSettings, LocalConfig, ShadowQuality,
-    TargetFpsLimit, config::HybridPbrMode,
+    AntiAliasingMode, BloomMode, ChromaticAberrationMode, CloudQuality, DebugHudMode,
+    DebugHudSettings, LocalConfig, ShadowQuality, TargetFpsLimit, VignetteMode,
+    config::HybridPbrMode,
 };
 
 #[test]
@@ -22,6 +23,10 @@ fn test_default_config() {
     assert_eq!(config.mesh_upload_budget, 24);
     assert!(config.pixelated_shadows);
     assert!(config.hdr_bloom);
+    assert_eq!(config.bloom_mode, BloomMode::Standard);
+    assert!(!config.depth_blur);
+    assert_eq!(config.vignette, VignetteMode::Off);
+    assert_eq!(config.chromatic_aberration, ChromaticAberrationMode::Off);
     assert!(config.dynamic_lighting);
     assert_eq!(config.hybrid_pbr, HybridPbrMode::Rich);
 }
@@ -57,6 +62,20 @@ fn test_json_roundtrip() {
     assert_eq!(HybridPbrMode::Standard.next(), HybridPbrMode::Rich);
     assert_eq!(HybridPbrMode::Rich.next(), HybridPbrMode::Off);
     assert_eq!(HybridPbrMode::Off.prev(), HybridPbrMode::Rich);
+    assert_eq!(BloomMode::Off.next(), BloomMode::Subtle);
+    assert_eq!(BloomMode::Subtle.next(), BloomMode::Standard);
+    assert_eq!(BloomMode::Standard.next(), BloomMode::Rich);
+    assert_eq!(BloomMode::Rich.next(), BloomMode::Off);
+    assert_eq!(BloomMode::Off.prev(), BloomMode::Rich);
+    assert_eq!(VignetteMode::Off.next(), VignetteMode::Low);
+    assert_eq!(VignetteMode::Low.next(), VignetteMode::Medium);
+    assert_eq!(VignetteMode::Medium.next(), VignetteMode::High);
+    assert_eq!(VignetteMode::High.next(), VignetteMode::Off);
+    assert_eq!(VignetteMode::Off.prev(), VignetteMode::High);
+    assert_eq!(ChromaticAberrationMode::Off.next(), ChromaticAberrationMode::Subtle);
+    assert_eq!(ChromaticAberrationMode::Subtle.next(), ChromaticAberrationMode::High);
+    assert_eq!(ChromaticAberrationMode::High.next(), ChromaticAberrationMode::Off);
+    assert_eq!(ChromaticAberrationMode::Off.prev(), ChromaticAberrationMode::High);
 }
 
 #[test]

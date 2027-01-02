@@ -1274,6 +1274,8 @@ impl Voxel {
             Self::DecoGlassPurple => [136, 86, 196, 255],
             Self::DecoGlassRed => [194, 66, 62, 255],
             Self::DecoGlassYellow => [224, 186, 64, 255],
+            Self::DecoGlassWhite => [232, 238, 245, 255],
+            Self::DecoGlassBlack => [46, 48, 56, 255],
             Self::Grass => [110, 160, 65, 255],
             Self::NullBlockPrototypeBlack => [22, 22, 26, 255],
             Self::NullBlockPrototypeBlue => [55, 110, 215, 255],

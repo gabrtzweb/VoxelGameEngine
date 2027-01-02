@@ -17,6 +17,7 @@ pub(super) fn spawn_controls_menu(
     app_font: Option<Res<AppFont>>,
     kit: Res<crate::menu::theme::DarkFantasyUiKit>,
     menu_return_target: Res<MenuReturnTarget>,
+    local_config: Option<Res<crate::core::LocalConfig>>,
 ) {
     use crate::menu::menu_bar::MENU_BAR_HEIGHT;
 
@@ -44,25 +45,34 @@ pub(super) fn spawn_controls_menu(
         palette::DRAWER_COL1_WIDTH
     };
 
-    commands
-        .spawn((
-            ControlsMenuRoot,
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(left_offset),
-                top: px(top_offset),
-                right: px(0.0),
-                bottom: px(0.0),
-                display: Display::Flex,
-                flex_direction: FlexDirection::Row,
-                justify_content: JustifyContent::FlexStart,
-                align_items: AlignItems::Stretch,
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            ZIndex(300),
-        ))
-        .with_children(|backdrop| {
+    let dimming_alpha = local_config
+        .as_deref()
+        .map_or(0.65, |s| s.background_dimming.alpha());
+    let mut root_cmds = commands.spawn((
+        ControlsMenuRoot,
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(left_offset),
+            top: px(top_offset),
+            right: px(0.0),
+            bottom: px(0.0),
+            display: Display::Flex,
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::FlexStart,
+            align_items: AlignItems::Stretch,
+            ..default()
+        },
+        BackgroundColor(if is_from_main_menu {
+            Color::NONE
+        } else {
+            Color::srgba(0.0, 0.0, 0.0, dimming_alpha)
+        }),
+        ZIndex(300),
+    ));
+    if !is_from_main_menu {
+        root_cmds.insert(crate::menu::MenuBackdrop);
+    }
+    root_cmds.with_children(|backdrop| {
             if is_from_main_menu {
                 // Live 3D Campfire Diorama shines through with a subtle dark scrim
                 backdrop.spawn((

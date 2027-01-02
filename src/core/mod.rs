@@ -14,8 +14,9 @@ pub mod window_aspect;
 pub mod window_clip;
 
 pub use config::{
-    AntiAliasingMode, CloudQuality, CoatedTextureMode, LeavesStyle, LocalConfig,
-    ScreenEffectsIntensity, ScreenMode, ScreenshotMode, ShadowQuality, TargetFpsLimit,
+    AntiAliasingMode, BloomMode, ChromaticAberrationMode, CloudQuality, CoatedTextureMode,
+    LeavesStyle, LocalConfig, ScreenEffectsIntensity, ScreenMode, ScreenshotMode, ShadowQuality,
+    TargetFpsLimit, VignetteMode,
 };
 pub use controls::{ActionCategory, ControlSettings, InputAction, InputBinding};
 #[cfg(feature = "dev-tools")]

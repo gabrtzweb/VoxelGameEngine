@@ -5,7 +5,6 @@ use bevy::{
         FullscreenShader,
         schedule::{Core3d, Core3dSystems},
     },
-    post_process::dof::DepthOfField,
     prelude::*,
     render::{
         GpuResourceAppExt, Render, RenderApp, RenderStartup, RenderSystems,
@@ -100,20 +99,30 @@ impl Plugin for PainterlyPostProcessPlugin {
 
 fn sync_painterly_post_process_settings(
     local_config: Option<Res<LocalConfig>>,
+    menu_state: Option<Res<State<crate::menu::MenuState>>>,
     mut query: Query<
         (
             &mut PainterlyPostProcessSettings,
             &Projection,
             &GlobalTransform,
             &Camera,
-            Option<&DepthOfField>,
         ),
         (With<Camera3d>, With<PlayerCamera>),
     >,
 ) {
     let enabled = local_config.as_ref().is_some_and(|c| c.painterly_enabled);
+    let menu_blur_active = if menu_state.as_ref().is_some_and(|s| {
+        !matches!(
+            s.get(),
+            crate::menu::MenuState::None | crate::menu::MenuState::Loading
+        )
+    }) {
+        1.0
+    } else {
+        0.0
+    };
 
-    for (mut settings, projection, global_tf, camera, dof) in &mut query {
+    for (mut settings, projection, global_tf, camera) in &mut query {
         let (camera_near, fov_scale) = match projection {
             Projection::Perspective(p) => {
                 // Reference 90 deg vertical FOV -> tan(45 deg) = 1.0.
@@ -130,7 +139,6 @@ fn sync_painterly_post_process_settings(
         let forward = global_tf.forward().as_vec3();
         let right = global_tf.right().as_vec3() * fov_scale * aspect;
         let up = global_tf.up().as_vec3() * fov_scale;
-        let menu_blur_active = if dof.is_some() { 1.0 } else { 0.0 };
 
         settings.params = Vec4::new(
             if enabled { 1.0 } else { 0.0 },

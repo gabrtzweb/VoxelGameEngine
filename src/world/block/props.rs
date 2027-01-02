@@ -421,6 +421,10 @@ impl Voxel {
         matches!(
             self,
             Self::GeothermalVent
+                | Self::ElementFire
+                | Self::ElementBlueFire
+                | Self::ElementGreenFire
+                | Self::ElementPurpleFire
                 | Self::LampWarm
                 | Self::LampCold
                 | Self::LampBlue
@@ -1347,6 +1351,8 @@ impl Voxel {
                 | Self::DecoGlassPurple
                 | Self::DecoGlassRed
                 | Self::DecoGlassYellow
+                | Self::DecoGlassWhite
+                | Self::DecoGlassBlack
                 | Self::PrefabVoid
         )
     }
@@ -1364,6 +1370,8 @@ impl Voxel {
                 | Self::DecoGlassPurple
                 | Self::DecoGlassRed
                 | Self::DecoGlassYellow
+                | Self::DecoGlassWhite
+                | Self::DecoGlassBlack
         )
     }
 

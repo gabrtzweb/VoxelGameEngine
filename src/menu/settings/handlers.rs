@@ -540,8 +540,28 @@ pub(super) fn handle_settings_buttons(
                 SettingsAction::TogglePixelatedShadows => {
                     local_config.pixelated_shadows = !local_config.pixelated_shadows;
                 }
-                SettingsAction::ToggleHdrBloom => {
-                    local_config.hdr_bloom = !local_config.hdr_bloom;
+                SettingsAction::DecBloomMode => {
+                    local_config.bloom_mode = local_config.bloom_mode.prev();
+                    local_config.hdr_bloom = local_config.bloom_mode != crate::core::BloomMode::Off;
+                }
+                SettingsAction::IncBloomMode => {
+                    local_config.bloom_mode = local_config.bloom_mode.next();
+                    local_config.hdr_bloom = local_config.bloom_mode != crate::core::BloomMode::Off;
+                }
+                SettingsAction::ToggleDepthBlur => {
+                    local_config.depth_blur = !local_config.depth_blur;
+                }
+                SettingsAction::DecVignette => {
+                    local_config.vignette = local_config.vignette.prev();
+                }
+                SettingsAction::IncVignette => {
+                    local_config.vignette = local_config.vignette.next();
+                }
+                SettingsAction::DecChromaticAberration => {
+                    local_config.chromatic_aberration = local_config.chromatic_aberration.prev();
+                }
+                SettingsAction::IncChromaticAberration => {
+                    local_config.chromatic_aberration = local_config.chromatic_aberration.next();
                 }
                 SettingsAction::ToggleDynamicLighting => {
                     local_config.dynamic_lighting = !local_config.dynamic_lighting;
@@ -661,6 +681,8 @@ pub(super) fn update_settings_labels(
                 Option<&GrassDensityLabel>,
                 Option<&PainterlyModeLabel>,
                 Option<&HybridPbrLabel>,
+                Option<&VignetteLabel>,
+                Option<&ChromaticAberrationLabel>,
             ),
             (
                 Option<&CoatedTexturesLabel>,
@@ -670,6 +692,7 @@ pub(super) fn update_settings_labels(
                 Option<&MenuPauseLabel>,
                 Option<&PixelatedShadowsLabel>,
                 Option<&HdrBloomLabel>,
+                Option<&DepthBlurLabel>,
                 Option<&DynamicLightingLabel>,
                 Option<&WaterReflectionsLabel>,
                 Option<&CloudShadowsLabel>,
@@ -705,8 +728,13 @@ pub(super) fn update_settings_labels(
                 With<TransmissionLabel>,
                 With<MenuBlurLabel>,
                 With<BackgroundDimmingLabel>,
+            Or<(
                 With<PainterlyModeLabel>,
                 With<HybridPbrLabel>,
+                With<DepthBlurLabel>,
+                With<VignetteLabel>,
+                With<ChromaticAberrationLabel>,
+            )>,
             )>,
             Or<(
                 With<ProceduralGrassLabel>,
@@ -770,6 +798,8 @@ pub(super) fn update_settings_labels(
             grass_density,
             painterly_mode,
             hybrid_pbr,
+            vignette,
+            chromatic_aberration,
         ),
         (
             coated_textures,
@@ -779,6 +809,7 @@ pub(super) fn update_settings_labels(
             menu_pause,
             pixelated_shadows,
             hdr_bloom,
+            depth_blur,
             dynamic_lighting,
             water_reflections,
             cloud_shadows,
@@ -968,15 +999,21 @@ pub(super) fn update_settings_labels(
                     }
                 );
             } else if hdr_bloom.is_some() {
+                text.0 = format_bloom_mode(local_config.bloom_mode, &loc);
+            } else if depth_blur.is_some() {
                 text.0 = format!(
                     "{}: {}",
-                    loc.t("menu.settings.hdr_bloom"),
-                    if local_config.hdr_bloom {
+                    loc.t("menu.settings.depth_blur"),
+                    if local_config.depth_blur {
                         loc.t("common.enabled")
                     } else {
                         loc.t("common.disabled")
                     }
                 );
+            } else if vignette.is_some() {
+                text.0 = format_vignette(local_config.vignette, &loc);
+            } else if chromatic_aberration.is_some() {
+                text.0 = format_chromatic_aberration(local_config.chromatic_aberration, &loc);
             } else if dynamic_lighting.is_some() {
                 text.0 = format!(
                     "{}: {}",
