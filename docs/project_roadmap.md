@@ -277,11 +277,16 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 
 ---
 
-### Phase 11: Hybrid PBR Materials (`_n`/`_s` Maps & Material Presets) (Planned)
+### Phase 11: Hybrid PBR Materials (`_n`/`_s` Sidecar Maps & Material Presets) (Completed)
 
-- [ ] **Material Presets & Optional LabPBR Maps** *(moved from v0.3 Phase 20)*:
-  - Add shader-level per-material roughness/metallic presets in `assets/shaders/voxel_opaque.wesl` (matte stone/wood/foliage vs. reflective ores/crystals/metals/ice).
-  - Extend `src/meshing/textures.rs` with optional LabPBR-style `_n` (Normal Map) and `_s` (Specular/Roughness/Metallic) texture support strictly for high-impact blocks (bricks, carved stone, ores, metals, crystals), falling back cleanly when absent.
+- [x] **Per-Layer Hybrid PBR LUT & Optional `_n`/`_s` Sidecar Pipeline (`src/meshing/textures.rs`, `src/meshing/pipeline/`)**:
+  - Added `classify_pbr_preset` and `build_voxel_texture_array_with_pbr` generating a `2048×2` linear `pbr_material_lut` (`row 0`: `[roughness, metallic, bump_strength, sheen_flag]`, `row 1`: optional 1-based sidecar indices) plus linear `pbr_normal_array` and `pbr_spec_array` (`>= 2` layers guaranteed for cross-backend compatibility).
+  - Automatically loads optional `_n` (tangent normal + cavity AO) and `_s` (smoothness / F0 / metalness / emissive) sidecar maps from `assets/textures/blocks/` when present, falling back seamlessly to per-material presets.
+- [x] **Distance-Faded Micro-Relief Normals, Crevice Micro-AO & Specular Sheen (`assets/shaders/voxel_opaque.wesl`)**:
+  - Applied per-texel roughness/metallic modulation so bright mineral, gem, crystal, and metal texels glint sharper while dark matrix/mortar stays matte, leaving foliage, leaves, and cross-meshes fully matte.
+  - Added a close/medium-range (`26m..46m` smooth fade) 3-tap texel-snapped micro-relief normal perturbation and crevice micro-AO pass for bricks, cobble, carved stone, rock, wood, ores, and crystals, plus subtle analytical sky/sun grazing gloss reflections tinted by metallic albedo.
+- [x] **Live Settings Control (`src/core/config.rs`, `src/menu/settings/`)**:
+  - Added persistent `HybridPbrMode` (`Off`, `Subtle`, `Standard`, `Rich`, default `Standard`) in `Settings -> Shaders` right below `Coated Textures`, updating both chunk and distant LOD materials live via `sync_voxel_shader_settings`.
 
 ---
 
@@ -299,17 +304,18 @@ This third major milestone completed 20 phases spanning Survival gameplay, Entit
 - [x] **Custom-UV Wildlife Architecture, Models & Live 3D Portraits (`src/entities/rig/model.rs`, `src/entities/skin/portrait.rs`)**:
   - Replaced procedural wildlife cubes with **63** custom-UV hierarchical JSON species (`assets/models/entities/*.json`, **123** models total including **57** baby variants and **3** hostile rigs — every non-insect species has a baby form) and `BoneDef.scale` inheritance for clean baby proportions without UV distortion.
   - Added software-rendered `64×64` Nearest 3D isometric portraits for Target HUD and Journal Bestiary, plus **203** species-prefixed textures in `assets/textures/entities/` (including glowing eyes on Giant Spiders, fixed Camel head UVs, tuned Gorilla/Polar Bear/Ant/Scorpion/Whale/Orca/Shark scales, and ground clearance for Crocodile/Frog) and an adult + baby Display World paddock (`x=-72..-10, z=72..120`).
-- [x] **Custom-UV Hostile Enemy Rig Overhaul (`enemy_orc.json`, `enemy_goblin.json`, `enemy_troll.json`)**:
-  - Migrated all **9** hostile enemy subraces (`PlainsOrc`/`AshOrc`/`SteppeOrc`, `ForestGoblin`/`CaveGoblin`/`SwampGoblin`, `IceTroll`/`RockTroll`/`DeepTroll`) off legacy procedural 6-cube meshes onto articulated JSON rigs with **27** hand-shaded pixel-art UV PNGs, `BoneRole::LeftArm`/`RightArm` melee animations, exact OBB hitboxes, and live 3D portraits.
+- [x] **Custom-UV Hostile Enemy Rig Overhaul & Wave 1 Undead/Slimes (`enemy_*.json`)**:
+  - Migrated all **9** core hostile subraces (`Orc`, `Goblin`, `Troll`) onto articulated JSON rigs with **27** hand-shaded pixel-art UV PNGs, `BoneRole::LeftArm`/`RightArm` melee animations, exact OBB hitboxes, and live 3D portraits.
+  - Added **9** new weapon-free hostile enemies (**18** total / **90** entities overall, **130** JSON models, **230** PNGs): **3** distinct Skeleton silhouettes (`SkeletonSoldier`, `SkeletonStalker`, `SkeletonBrute` — each with crypt/mossy/charred variants), **3** glossy opaque Slimes matching existing blocks & drops (`SlimeGreen`, `SlimeBlue`, `SlimeRed` with squash-and-stretch hop animation), blocky hunched `Ghoul`, hovering void-hooded `Wraith`, and hovering translucent `Banshee` (`AlphaMode::Blend`, flowing 3D hair), all with dedicated `.ogg` audio and Display World showcase placement (`z = 102.5`).
 - [x] **OBB Hitboxes, Combat Targeting, Creative Summoning Miniatures & Creature Audio (`src/entities/combat.rs`, `src/gameplay/interaction/`, `src/audio/entity_audio.rs`)**:
   - Added model-derived yaw-rotated OBB hitboxes with foot-safe voxel LOS checks (`has_voxel_los`) and exact block hit distances (`VoxelTarget::hit_distance`), preventing breaking blocks through mobs (Creative & Survival), preventing accidental bucket dumps while milking, and keeping the dynamic crosshair visible while targeting mobs.
-  - Added **81** inventory-only `Voxel::Spawn*` summoning miniature items (`1007..=1087`, `MAX_VOXEL_TYPES = 2048`) displaying live 3D mob portraits (`Right-Click` spawns adult with randomized texture variant via `SpawnMobItemEvent.variant: Option<u8>`, `Shift + Right-Click` spawns baby, Creative `Middle-Click` picks mob miniature).
-  - Integrated **451** unique `.ogg` sound assets across **56** creature folders in `assets/sounds/entities/` (covering wildlife + dedicated `EnemyIdle`/`EnemyHurt`/`EnemyDeath`/`EnemyAttack` audio for Orcs, Goblins, and Trolls with deepened Orc/Troll pitch), and removed the overlapping player attack grunt on mob hits.
+  - Added **90** inventory-only `Voxel::Spawn*` summoning miniature items (`1007..=1096`, `MAX_VOXEL_TYPES = 2048`) displaying live 3D mob portraits (`Right-Click` spawns adult with randomized texture variant via `SpawnMobItemEvent.variant: Option<u8>`, `Shift + Right-Click` spawns baby, Creative `Middle-Click` picks mob miniature).
+  - Integrated **502** unique `.ogg` sound assets across **61** creature folders in `assets/sounds/entities/` (covering wildlife + dedicated `EnemyIdle`/`EnemyHurt`/`EnemyDeath`/`EnemyAttack` audio for Orcs, Goblins, Trolls, Skeletons, Slimes, Ghouls, Wraiths, and Banshees), and removed the overlapping player attack grunt on mob hits.
   - Fixed Display World mob respawn on Restart World / Return to Menu via `teardown_world_session` reset.
 - [ ] **Dynamic Wildlife Routines, Spawning & Drops Rebalance**:
   - Add day/night animal schedules, predator/prey interactions (e.g., wolves hunting passive wildlife), campfire/torch deterrence against nocturnal hostiles, and a full biome spawn & drop table overhaul (plus expanding terrestrial mammals and insects).
-- [ ] **Enemy Mechanics, Expanded Hostile Roster & Entity UI Redesign**:
-  - Rework hostile AI patterns (Orcs, Goblins, Trolls) with clearer telegraphed attacks, faction behaviors, additional dark-fantasy creature archetypes, and upgraded entity/target HUD widgets.
+- [ ] **Enemy Mechanics, Future Dark-Fantasy Creature Backlog & Entity UI Redesign**:
+  - Rework hostile AI patterns with clearer telegraphed attacks, faction behaviors, and in-game weapon equipping for humanoid/undead rigs; expand into the approved backlog documented in [lore_design.md](lore_design.md) §5.5 (Elemental Golems, Monstrous Vampires, Werewolves, Sirens, Harpies, Gargoyles, Mimics, Imps, Abyssal Demons, Wyverns, Cyclops, Leshen, Bone Lich, Elder Dragons); and upgrade entity/target HUD widgets.
 
 ---
 

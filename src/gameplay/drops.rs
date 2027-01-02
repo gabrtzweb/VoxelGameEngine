@@ -208,46 +208,74 @@ pub fn evaluate_crop_break_drops(voxel: Voxel, rng: &mut u64) -> Vec<(Voxel, u32
         Voxel::BeeNest => vec![(Voxel::DropHoneycomb, (next_rand() % 3) + 1)],
         Voxel::BoneBlock => vec![(Voxel::DropBone, (next_rand() % 3) + 2)],
 
-        // Raw Ore Blocks -> Raw Ore Drops
-        Voxel::OreCoal => vec![(Voxel::DropRawCoal, (next_rand() % 2) + 1)],
-        Voxel::OreCopper => vec![(Voxel::DropRawCopper, (next_rand() % 2) + 1)],
-        Voxel::OreIron => vec![(Voxel::DropRawIron, (next_rand() % 2) + 1)],
-        Voxel::OreSilver => vec![(Voxel::DropRawSilver, (next_rand() % 2) + 1)],
-        Voxel::OreGold => vec![(Voxel::DropRawGold, (next_rand() % 2) + 1)],
-        Voxel::OreSulfur => vec![(Voxel::DropRawSulfur, (next_rand() % 2) + 1)],
-        Voxel::OreUranium => vec![(Voxel::DropRawUranium, (next_rand() % 2) + 1)],
+        // Raw Ore Blocks & Ore Clusters -> Raw Ore Drops
+        Voxel::OreCoal | Voxel::OreCoalCluster => {
+            vec![(Voxel::DropRawCoal, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreCopper | Voxel::OreCopperCluster => {
+            vec![(Voxel::DropRawCopper, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreIron | Voxel::OreIronCluster => {
+            vec![(Voxel::DropRawIron, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreSilver | Voxel::OreSilverCluster => {
+            vec![(Voxel::DropRawSilver, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreGold | Voxel::OreGoldCluster => {
+            vec![(Voxel::DropRawGold, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreSulfur | Voxel::OreSulfurCluster => {
+            vec![(Voxel::DropRawSulfur, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreTungsten | Voxel::OreTungstenCluster => {
+            vec![(Voxel::DropRawTungsten, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreUranium | Voxel::OreUraniumCluster => {
+            vec![(Voxel::DropRawUranium, (next_rand() % 2) + 1)]
+        }
+        Voxel::OreZinc | Voxel::OreZincCluster => {
+            vec![(Voxel::DropRawZinc, (next_rand() % 2) + 1)]
+        }
 
-        // Rough Gem Blocks -> Gem Drops
-        Voxel::OreDiamond => vec![(Voxel::DropGemDiamond, 1)],
-        Voxel::OreEmerald => vec![(Voxel::DropGemEmerald, 1)],
-        Voxel::OreJade => vec![(Voxel::DropGemJade, 1)],
-        Voxel::OreRuby => vec![(Voxel::DropGemRuby, 1)],
-        Voxel::OreSapphire => vec![(Voxel::DropGemSapphire, 1)],
-        Voxel::OreTopaz => vec![(Voxel::DropGemTopaz, 1)],
+        // Rough Gem Blocks & Gem Clusters -> Gem Drops
+        Voxel::OreDiamond | Voxel::OreDiamondCluster => vec![(Voxel::DropGemDiamond, 1)],
+        Voxel::OreEmerald | Voxel::OreEmeraldCluster => vec![(Voxel::DropGemEmerald, 1)],
+        Voxel::OreJade | Voxel::OreJadeCluster => vec![(Voxel::DropGemJade, 1)],
+        Voxel::OreRuby | Voxel::OreRubyCluster => vec![(Voxel::DropGemRuby, 1)],
+        Voxel::OreSapphire | Voxel::OreSapphireCluster => vec![(Voxel::DropGemSapphire, 1)],
+        Voxel::OreTopaz | Voxel::OreTopazCluster => vec![(Voxel::DropGemTopaz, 1)],
 
         // Crystal Clusters & Solid Blocks -> Crystal Shards
         Voxel::CrystalAmethystCluster => {
             vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalAmethystGlinted | Voxel::CrystalAmethystSolid => {
+        Voxel::CrystalAmethystGlinted
+        | Voxel::CrystalAmethystSolid
+        | Voxel::CrystalAmethystGlintedSolid => {
             vec![(Voxel::DropCrystalAmethystShard, (next_rand() % 2) + 2)]
         }
         Voxel::CrystalAquamarineCluster => {
             vec![(Voxel::DropCrystalAquamarineShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalAquamarineGlinted | Voxel::CrystalAquamarineSolid => {
+        Voxel::CrystalAquamarineGlinted
+        | Voxel::CrystalAquamarineSolid
+        | Voxel::CrystalAquamarineGlintedSolid => {
             vec![(Voxel::DropCrystalAquamarineShard, (next_rand() % 2) + 2)]
         }
         Voxel::CrystalCitrineCluster => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalCitrineGlinted | Voxel::CrystalCitrineSolid => {
+        Voxel::CrystalCitrineGlinted
+        | Voxel::CrystalCitrineSolid
+        | Voxel::CrystalCitrineGlintedSolid => {
             vec![(Voxel::DropCrystalCitrineShard, (next_rand() % 2) + 2)]
         }
         Voxel::CrystalQuartzCluster => {
             vec![(Voxel::DropCrystalQuartzShard, (next_rand() % 2) + 1)]
         }
-        Voxel::CrystalQuartzGlinted | Voxel::CrystalQuartzSolid => {
+        Voxel::CrystalQuartzGlinted
+        | Voxel::CrystalQuartzSolid
+        | Voxel::CrystalQuartzGlintedSolid => {
             vec![(Voxel::DropCrystalQuartzShard, (next_rand() % 2) + 2)]
         }
 

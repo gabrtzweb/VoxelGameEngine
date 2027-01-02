@@ -1,6 +1,6 @@
 use voxel_game_engine::core::{
     AntiAliasingMode, CloudQuality, DebugHudMode, DebugHudSettings, LocalConfig, ShadowQuality,
-    TargetFpsLimit,
+    TargetFpsLimit, config::HybridPbrMode,
 };
 
 #[test]
@@ -23,6 +23,7 @@ fn test_default_config() {
     assert!(config.pixelated_shadows);
     assert!(config.hdr_bloom);
     assert!(config.dynamic_lighting);
+    assert_eq!(config.hybrid_pbr, HybridPbrMode::Standard);
 }
 
 #[test]
@@ -36,6 +37,7 @@ fn test_json_roundtrip() {
         render_scale: 0.50,
         target_fps: TargetFpsLimit::Fps30,
         mesh_upload_budget: 3,
+        hybrid_pbr: HybridPbrMode::Rich,
         ..Default::default()
     };
     let json = serde_json::to_string(&config).expect("Serialize failed");
@@ -49,6 +51,12 @@ fn test_json_roundtrip() {
     assert_eq!(parsed.render_scale, 0.50);
     assert_eq!(parsed.target_fps, TargetFpsLimit::Fps30);
     assert_eq!(parsed.mesh_upload_budget, 3);
+    assert_eq!(parsed.hybrid_pbr, HybridPbrMode::Rich);
+    assert_eq!(HybridPbrMode::Off.next(), HybridPbrMode::Subtle);
+    assert_eq!(HybridPbrMode::Subtle.next(), HybridPbrMode::Standard);
+    assert_eq!(HybridPbrMode::Standard.next(), HybridPbrMode::Rich);
+    assert_eq!(HybridPbrMode::Rich.next(), HybridPbrMode::Off);
+    assert_eq!(HybridPbrMode::Off.prev(), HybridPbrMode::Rich);
 }
 
 #[test]

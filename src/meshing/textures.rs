@@ -502,16 +502,151 @@ fn detect_block_texture_resolution() -> u32 {
     TEXTURE_RESOLUTION
 }
 
+pub struct VoxelPbrAssets {
+    pub material_lut: Image,
+    pub normal_array: Image,
+    pub spec_array: Image,
+}
+
+/// Classifies a block texture into Hybrid PBR material preset bytes:
+/// `[roughness, metallic, bump_strength, sheen_flag]` (each `0..=255`).
+pub fn classify_pbr_preset(tex_name: &str) -> [u8; 4] {
+    let n = tex_name.trim_start_matches("block_");
+    let to_u8 = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+
+    let (r, m, b, s) = if n.starts_with("crystal_") {
+        (0.16, 0.04, 0.52, 0.88)
+    } else if n.starts_with("ore_gem_") {
+        (0.22, 0.06, 0.65, 0.82)
+    } else if n.starts_with("ore_metal_")
+        || n.starts_with("deco_iron_")
+        || n == "deco_bucket_iron"
+    {
+        let metal_r = if n.contains("gold") || n.contains("silver") || n.contains("copper") {
+            0.26
+        } else {
+            0.34
+        };
+        (metal_r, 0.78, 0.65, 0.78)
+    } else if n.starts_with("ore_chem_") {
+        (0.56, 0.08, 0.72, 0.25)
+    } else if n.starts_with("frost_ice")
+        || n == "frost_blue_ice"
+        || n == "frost_black_ice"
+    {
+        (0.14, 0.0, 0.28, 0.92)
+    } else if n == "rock_obsidian" {
+        (0.16, 0.04, 0.40, 0.86)
+    } else if n.starts_with("organic_slime") {
+        (0.22, 0.0, 0.30, 0.68)
+    } else if n.starts_with("soil_mud") || n.starts_with("soil_clay") {
+        (0.44, 0.0, 0.38, 0.52)
+    } else if n.contains("brick")
+        || n.starts_with("rock_marble")
+        || n.starts_with("deco_ceramic")
+        || n.starts_with("deco_flower_pot")
+        || n == "deco_gravestone"
+        || n.contains("cobbl")
+    {
+        let cut_r = if n.starts_with("deco_ceramic") || n.starts_with("rock_marble") {
+            0.52
+        } else {
+            0.76
+        };
+        (cut_r, 0.0, 0.78, 0.22)
+    } else if n.starts_with("rock_")
+        || n.starts_with("pebble_")
+        || n.starts_with("rubble_")
+        || n.starts_with("spike_")
+    {
+        (0.86, 0.0, 0.76, 0.06)
+    } else if n.starts_with("tree_") && !n.contains("leaves") && !n.contains("sapling")
+        || n.starts_with("util_barrel")
+        || n.starts_with("util_crate")
+        || n.starts_with("util_bookshelf")
+    {
+        (0.82, 0.0, 0.58, 0.04)
+    } else if n.contains("leaves")
+        || n.starts_with("vege_")
+        || n.starts_with("flower_")
+        || n.starts_with("crop_")
+        || n.starts_with("aqua_")
+        || n.starts_with("deco_fabric")
+        || n.starts_with("nest_")
+        || n.starts_with("organic_fur")
+        || n.starts_with("soil_")
+    {
+        let flora_b = if n.starts_with("soil_") { 0.28 } else { 0.0 };
+        (0.94, 0.0, flora_b, 0.0)
+    } else {
+        (0.90, 0.0, 0.24, 0.0)
+    };
+
+    [to_u8(r), to_u8(m), to_u8(b), to_u8(s)]
+}
+
+fn try_load_linear_sidecar(path: &str, target_res: u32) -> Option<Vec<u8>> {
+    if !Path::new(path).exists() {
+        return None;
+    }
+    let opened = image::open(path).ok()?;
+    let mut rgba = opened.into_rgba8();
+    if rgba.width() != target_res || rgba.height() != target_res {
+        // Crop top tile if vertical strip, then nearest-resize to target_res
+        if rgba.height() > rgba.width() {
+            rgba = image::imageops::crop_imm(&rgba, 0, 0, rgba.width(), rgba.width()).to_image();
+        }
+        rgba = image::imageops::resize(
+            &rgba,
+            target_res,
+            target_res,
+            image::imageops::FilterType::Nearest,
+        );
+    }
+    Some(rgba.into_raw())
+}
+
 pub fn build_voxel_texture_array() -> (Image, VoxelTextureRegistry) {
-    build_voxel_texture_array_with_resolution(detect_block_texture_resolution())
+    let (img, reg, _) = build_voxel_texture_array_with_pbr_resolution(detect_block_texture_resolution());
+    (img, reg)
+}
+
+pub fn build_voxel_texture_array_with_pbr() -> (Image, VoxelTextureRegistry, VoxelPbrAssets) {
+    build_voxel_texture_array_with_pbr_resolution(detect_block_texture_resolution())
 }
 
 pub fn build_voxel_texture_array_with_resolution(
     requested_resolution: u32,
 ) -> (Image, VoxelTextureRegistry) {
+    let (img, reg, _) = build_voxel_texture_array_with_pbr_resolution(requested_resolution);
+    (img, reg)
+}
+
+pub fn build_voxel_texture_array_with_pbr_resolution(
+    requested_resolution: u32,
+) -> (Image, VoxelTextureRegistry, VoxelPbrAssets) {
     let target_res = if requested_resolution >= 32 { 32 } else { 16 };
     let mut raw_layers = Vec::new();
     let mut map_colors = [[0u8; 4]; MAX_VOXEL_VARIANTS];
+
+    // Hybrid PBR LUT (2048x2): row 0 = preset [rough, metal, bump, sheen],
+    // row 1 = 1-based sidecar array indices [norm_lo, norm_hi, spec_lo, spec_hi].
+    let mut pbr_lut_row0 = vec![[230u8, 0, 0, 0]; MAX_VOXEL_VARIANTS];
+    let mut pbr_lut_row1 = vec![[0u8, 0, 0, 0]; MAX_VOXEL_VARIANTS];
+    let tile_px = (target_res * target_res) as usize;
+    let mut pbr_normal_layers: Vec<u8> = Vec::with_capacity(tile_px * 4 * 8);
+    let mut pbr_spec_layers: Vec<u8> = Vec::with_capacity(tile_px * 4 * 8);
+    // Layer 0 reserved neutral entries for both sidecar arrays
+    for _ in 0..tile_px {
+        pbr_normal_layers.extend_from_slice(&[128, 128, 255, 255]);
+        pbr_spec_layers.extend_from_slice(&[0, 0, 0, 255]);
+    }
+    let mut pbr_normal_count: u16 = 1;
+    let mut pbr_spec_count: u16 = 1;
+    let mut pbr_norm_cache: std::collections::HashMap<String, u16> =
+        std::collections::HashMap::new();
+    let mut pbr_spec_cache: std::collections::HashMap<String, u16> =
+        std::collections::HashMap::new();
 
     let mut registry = VoxelTextureRegistry::default();
 
@@ -655,9 +790,54 @@ pub fn build_voxel_texture_array_with_resolution(
         let frame_count = variants.first().map_or(1, |v| v.frames.len() as u16);
 
         let start_layer = *layer_counter;
+        let preset = classify_pbr_preset(tex_name);
+
+        let norm_idx = if let Some(&cached) = pbr_norm_cache.get(tex_name) {
+            cached
+        } else {
+            let loaded =
+                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_n.png"), target_res);
+            let idx = if let Some(bytes) = loaded {
+                let id = pbr_normal_count;
+                pbr_normal_layers.extend_from_slice(&bytes);
+                pbr_normal_count = pbr_normal_count.saturating_add(1);
+                id
+            } else {
+                0
+            };
+            pbr_norm_cache.insert(tex_name.to_string(), idx);
+            idx
+        };
+
+        let spec_idx = if let Some(&cached) = pbr_spec_cache.get(tex_name) {
+            cached
+        } else {
+            let loaded =
+                try_load_linear_sidecar(&format!("assets/textures/blocks/{tex_name}_s.png"), target_res);
+            let idx = if let Some(bytes) = loaded {
+                let id = pbr_spec_count;
+                pbr_spec_layers.extend_from_slice(&bytes);
+                pbr_spec_count = pbr_spec_count.saturating_add(1);
+                id
+            } else {
+                0
+            };
+            pbr_spec_cache.insert(tex_name.to_string(), idx);
+            idx
+        };
 
         for variant in variants {
             for frame in variant.frames {
+                let li = *layer_counter as usize;
+                if li < MAX_VOXEL_VARIANTS {
+                    pbr_lut_row0[li] = preset;
+                    pbr_lut_row1[li] = [
+                        (norm_idx & 0xFF) as u8,
+                        (norm_idx >> 8) as u8,
+                        (spec_idx & 0xFF) as u8,
+                        (spec_idx >> 8) as u8,
+                    ];
+                }
                 layers.extend_from_slice(&frame);
 
                 *layer_counter += 1;
@@ -1345,7 +1525,73 @@ pub fn build_voxel_texture_array_with_resolution(
 
     image.sampler = ImageSampler::nearest();
 
-    (image, registry)
+    // Ensure both sidecar D2Array textures have at least 2 layers for WGPU/DX12 compatibility
+    if pbr_normal_count < 2 {
+        for _ in 0..tile_px {
+            pbr_normal_layers.extend_from_slice(&[128, 128, 255, 255]);
+        }
+        pbr_normal_count = 2;
+    }
+    if pbr_spec_count < 2 {
+        for _ in 0..tile_px {
+            pbr_spec_layers.extend_from_slice(&[0, 0, 0, 255]);
+        }
+        pbr_spec_count = 2;
+    }
+
+    let mut lut_bytes = Vec::with_capacity(MAX_VOXEL_VARIANTS * 2 * 4);
+    for px in &pbr_lut_row0 {
+        lut_bytes.extend_from_slice(px);
+    }
+    for px in &pbr_lut_row1 {
+        lut_bytes.extend_from_slice(px);
+    }
+    let mut material_lut = Image::new(
+        Extent3d {
+            width: MAX_VOXEL_VARIANTS as u32,
+            height: 2,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        lut_bytes,
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    material_lut.sampler = ImageSampler::nearest();
+
+    let mut normal_array = Image::new(
+        Extent3d {
+            width: target_res,
+            height: target_res,
+            depth_or_array_layers: pbr_normal_count as u32,
+        },
+        TextureDimension::D2,
+        pbr_normal_layers,
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    normal_array.sampler = ImageSampler::nearest();
+
+    let mut spec_array = Image::new(
+        Extent3d {
+            width: target_res,
+            height: target_res,
+            depth_or_array_layers: pbr_spec_count as u32,
+        },
+        TextureDimension::D2,
+        pbr_spec_layers,
+        TextureFormat::Rgba8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    spec_array.sampler = ImageSampler::nearest();
+
+    let pbr_assets = VoxelPbrAssets {
+        material_lut,
+        normal_array,
+        spec_array,
+    };
+
+    (image, registry, pbr_assets)
 }
 
 #[derive(Clone, Debug)]

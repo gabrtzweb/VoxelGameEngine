@@ -12,6 +12,29 @@ use crate::{
     world::{BlockShape, Voxel, affected_chunks},
 };
 
+pub fn voxel_box_overlaps_player(
+    world_voxel: IVec3,
+    shape: BlockShape,
+    orient: u8,
+    player_min: Vec3,
+    player_max: Vec3,
+) -> bool {
+    const EPS: f32 = 0.002;
+    let origin = world_voxel.as_vec3() * crate::world::VOXEL_SIZE;
+    let (box_a, box_b) = shape.local_boxes(orient);
+    let check = |b: [Vec3; 2]| -> bool {
+        let b_min = origin + b[0];
+        let b_max = origin + b[1];
+        player_min.x < b_max.x - EPS
+            && player_max.x > b_min.x + EPS
+            && player_min.y < b_max.y - EPS
+            && player_max.y > b_min.y + EPS
+            && player_min.z < b_max.z - EPS
+            && player_max.z > b_min.z + EPS
+    };
+    check(box_a) || box_b.is_some_and(check)
+}
+
 pub(super) fn edit_voxels(
     (game_mode, mut selected): (Res<GameMode>, ResMut<SelectedVoxel>),
     mut hotbar: Option<ResMut<Hotbar>>,
@@ -36,14 +59,18 @@ pub(super) fn edit_voxels(
         targeted_mob,
     ): OptionalInteractionParams,
     mut breaking_state: ResMut<BlockBreakingState>,
-    (selected_subrace, food_buffs, player_xp, mut toast_state, loc): (
+    (selected_subrace, selected_race, food_buffs, player_xp, mut toast_state, loc): (
         Option<Res<crate::player::SelectedSubrace>>,
+        Option<Res<crate::player::SelectedRace>>,
         Option<Res<crate::gameplay::ActiveConsumableBuffs>>,
         Option<Res<crate::player::PlayerExperience>>,
         Option<ResMut<crate::player::GameModeToastState>>,
         Option<Res<crate::core::Localization>>,
     ),
-    camera_query: Query<&Transform, With<PlayerCamera>>,
+    (camera_query, player_query): (
+        Query<&Transform, With<PlayerCamera>>,
+        Query<(&Transform, &crate::player::PlayerMotion), (With<crate::player::Player>, Without<PlayerCamera>)>,
+    ),
     mut interaction_state: Local<InteractionState>,
 ) {
     if menu_state.is_some_and(|s| *s.get() != MenuState::None)
@@ -1014,6 +1041,87 @@ pub(super) fn edit_voxels(
             }
         }
 
+        let player_aabb = player_query.single().ok().map(|(tf, motion)| {
+            let race_h = selected_race
+                .as_ref()
+                .map_or(crate::player::CharacterRace::Human, |r| r.0)
+                .proportions()
+                .root_scale
+                .y;
+            let half_w = crate::player::PLAYER_WIDTH * 0.5;
+            let h = motion.stance_height_for_scale(race_h);
+            let p = tf.translation;
+            (
+                Vec3::new(p.x - half_w, p.y, p.z - half_w),
+                Vec3::new(p.x + half_w, p.y + h, p.z + half_w),
+            )
+        });
+
+        let is_in_place_stack = is_stacking_leaf_litter
+            || is_stacking_dwarf_lily
+            || is_stacking_conferva
+            || is_stacking_clover
+            || is_stacking_floor_flower_bed
+            || is_stacking_wall_flower_bed
+            || is_stacking_shells
+            || is_stacking_dead_algae
+            || is_stacking_pebble
+            || is_stacking_sea_pickle
+            || is_stacking_candle
+            || is_stacking_barnacles
+            || is_stacking_sea_urchin
+            || is_upgrading_shelf
+            || is_tufting_sheet;
+
+        if !is_in_place_stack
+            && place_voxel_type.is_collidable()
+            && let Some((p_min, p_max)) = player_aabb
+        {
+            let face_orient = match target.face_normal {
+                IVec3::Y => 0u8,
+                IVec3::NEG_Y => 1,
+                IVec3::Z => 2,
+                IVec3::NEG_Z => 3,
+                IVec3::X => 4,
+                IVec3::NEG_X => 5,
+                _ => 0,
+            };
+            let is_slab_merge = (target.face_normal == IVec3::Y
+                && hit_shape == BlockShape::Slab
+                && hit_orientation == 0
+                && existing_extra.is_none())
+                || (target.face_normal == -IVec3::Y
+                    && hit_shape == BlockShape::Slab
+                    && hit_orientation == 1
+                    && existing_extra.is_none());
+            if !is_slab_merge {
+                let (cand_shape, cand_orient) = if place_voxel_type.is_crystal_cluster() {
+                    (BlockShape::CrossBillboard, face_orient)
+                } else if place_voxel_type.is_ore_cluster() {
+                    (
+                        BlockShape::OreCluster,
+                        face_orient
+                            | (crate::meshing::shapes::ore_cluster_category(place_voxel_type)
+                                << 3),
+                    )
+                } else {
+                    (place_voxel_type.default_shape(), 0)
+                };
+                if voxel_box_overlaps_player(place_position, cand_shape, cand_orient, p_min, p_max)
+                    || (place_voxel_type.is_double_tall_bottom()
+                        && voxel_box_overlaps_player(
+                            place_position + IVec3::Y,
+                            cand_shape,
+                            cand_orient,
+                            p_min,
+                            p_max,
+                        ))
+                {
+                    return;
+                }
+            }
+        }
+
         let edited = if is_stacking_leaf_litter
             || is_stacking_dwarf_lily
             || is_stacking_conferva
@@ -1515,6 +1623,22 @@ pub(super) fn edit_voxels(
             && existing_extra.is_none()
         {
             // Clicking on top of a bottom slab that has no upper slab yet
+            let (cand_shape, cand_orient) = if Some(place_voxel_type) == existing_voxel {
+                (BlockShape::Full, 0)
+            } else {
+                (BlockShape::Slab, 1)
+            };
+            if let Some((p_min, p_max)) = player_aabb
+                && voxel_box_overlaps_player(
+                    target.hit_voxel,
+                    cand_shape,
+                    cand_orient,
+                    p_min,
+                    p_max,
+                )
+            {
+                return;
+            }
             if Some(place_voxel_type) == existing_voxel {
                 // Same material: completes the bottom slab into a full block of this material
                 world.set_shape(target.hit_voxel, BlockShape::Full, 0);
@@ -1531,6 +1655,22 @@ pub(super) fn edit_voxels(
             && existing_extra.is_none()
         {
             // Clicking underneath a ceiling slab that has no bottom slab yet
+            let (cand_shape, cand_orient) = if Some(place_voxel_type) == existing_voxel {
+                (BlockShape::Full, 0)
+            } else {
+                (BlockShape::Slab, 0)
+            };
+            if let Some((p_min, p_max)) = player_aabb
+                && voxel_box_overlaps_player(
+                    target.hit_voxel,
+                    cand_shape,
+                    cand_orient,
+                    p_min,
+                    p_max,
+                )
+            {
+                return;
+            }
             if Some(place_voxel_type) == existing_voxel {
                 world.set_shape(target.hit_voxel, BlockShape::Full, 0);
                 modifications.record_shape(target.hit_voxel, BlockShape::Full, 0);
@@ -1711,12 +1851,13 @@ pub(super) fn edit_voxels(
                 }
             }
             placed
-        } else if place_voxel_type.is_crystal_cluster() {
-            // Crystal clusters can be placed on floor (+Y), ceiling (-Y), or horizontally on all 4 walls (±Z, ±X)
+        } else if place_voxel_type.is_crystal_cluster() || place_voxel_type.is_ore_cluster() {
+            // Crystal and ore clusters can be placed on floor (+Y), ceiling (-Y), or horizontally on all 4 walls (±Z, ±X)
             let supporting_solid = existing_voxel.is_some_and(|v| {
                 v.is_solid_opaque()
                     || (v.is_collidable()
                         && !v.is_crystal_cluster()
+                        && !v.is_ore_cluster()
                         && !v.is_coral_fan()
                         && !v.is_torch())
             });
@@ -1732,6 +1873,12 @@ pub(super) fn edit_voxels(
                     IVec3::NEG_X => 5, // East wall (+X support, growing -X)
                     _ => 0,
                 };
+                let (target_shape, final_orient) = if place_voxel_type.is_ore_cluster() {
+                    let cat = crate::meshing::shapes::ore_cluster_category(place_voxel_type);
+                    (BlockShape::OreCluster, orient | (cat << 3))
+                } else {
+                    (BlockShape::CrossBillboard, orient)
+                };
                 let placed = place_block(
                     &mut world,
                     &mut modifications,
@@ -1739,8 +1886,8 @@ pub(super) fn edit_voxels(
                     place_voxel_type,
                 );
                 if !placed.is_empty() {
-                    world.set_shape(place_position, BlockShape::CrossBillboard, orient);
-                    modifications.record_shape(place_position, BlockShape::CrossBillboard, orient);
+                    world.set_shape(place_position, target_shape, final_orient);
+                    modifications.record_shape(place_position, target_shape, final_orient);
                 }
                 placed
             }

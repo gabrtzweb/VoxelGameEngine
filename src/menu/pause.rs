@@ -1540,6 +1540,8 @@ fn sync_world_session_panel(
 
 fn handle_session_time_flow_toggle(
     mouse: Res<ButtonInput<MouseButton>>,
+    menu_state: Res<State<MenuState>>,
+    pause_submenu: Res<PauseSubmenu>,
     loc: Option<Res<Localization>>,
     mut env_state: Option<ResMut<crate::environment::EnvironmentState>>,
     terrain_gen: Option<Res<TerrainGenerator>>,
@@ -1550,7 +1552,9 @@ fn handle_session_time_flow_toggle(
     let Some(ref mut env) = env_state else {
         return;
     };
-    let clicked = mouse.just_pressed(MouseButton::Left);
+    let in_world_session =
+        *menu_state.get() == MenuState::Pause && *pause_submenu == PauseSubmenu::WorldSession;
+    let clicked = in_world_session && mouse.just_pressed(MouseButton::Left);
     let mut toggled = false;
     for hovered in &btn_q {
         if clicked && hovered.get() {
@@ -1775,6 +1779,8 @@ fn handle_pause_saves_input_and_actions(
 
 fn handle_session_compendium_toggle(
     mouse: Res<ButtonInput<MouseButton>>,
+    menu_state: Res<State<MenuState>>,
+    pause_submenu: Res<PauseSubmenu>,
     loc: Option<Res<Localization>>,
     mut local_config: Option<ResMut<crate::core::LocalConfig>>,
     mut compendium_btn_q: Query<
@@ -1812,7 +1818,9 @@ fn handle_session_compendium_toggle(
         return;
     };
 
-    let clicked = mouse.just_pressed(MouseButton::Left);
+    let in_world_session =
+        *menu_state.get() == MenuState::Pause && *pause_submenu == PauseSubmenu::WorldSession;
+    let clicked = in_world_session && mouse.just_pressed(MouseButton::Left);
     let mut toggled = false;
 
     for hovered in &mut compendium_btn_q {
@@ -1861,6 +1869,8 @@ fn handle_session_compendium_toggle(
 
 fn handle_session_game_mode_cycle(
     mouse: Res<ButtonInput<MouseButton>>,
+    menu_state: Res<State<MenuState>>,
+    pause_submenu: Res<PauseSubmenu>,
     loc: Option<Res<Localization>>,
     mut game_mode: Option<ResMut<crate::player::GameMode>>,
     mut player_motion_q: Query<&mut crate::player::PlayerMotion, With<crate::player::Player>>,
@@ -1870,7 +1880,9 @@ fn handle_session_game_mode_cycle(
     let Some(ref mut gm) = game_mode else {
         return;
     };
-    let clicked = mouse.just_pressed(MouseButton::Left);
+    let in_world_session =
+        *menu_state.get() == MenuState::Pause && *pause_submenu == PauseSubmenu::WorldSession;
+    let clicked = in_world_session && mouse.just_pressed(MouseButton::Left);
     let mut changed = false;
 
     for hovered in &mut btn_q {

@@ -286,6 +286,15 @@ pub(super) fn generate_enemy_atlas(subrace: EnemySubrace, ramp: MobSkinRamp) -> 
                     _ => [138, 92, 168],
                 },
             ),
+            _ => (
+                [214, 232, 245],
+                nudge_rgb(ramp.shadow, -18),
+                [36, 24, 28],
+                [78, 66, 54],
+                [58, 48, 40],
+                [38, 30, 26],
+                [188, 198, 212],
+            ),
         };
 
     // Forehead brow shadow + fierce eyes with specular highlight

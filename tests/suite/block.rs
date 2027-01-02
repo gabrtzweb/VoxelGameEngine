@@ -116,19 +116,71 @@ fn test_voxel_discriminants_continuity() {
     assert_eq!(Voxel::from_u16(max_id + 1), None);
     assert_eq!(Voxel::from_u16(2048), None);
 
-    assert_eq!(Voxel::ALL.len(), 1084);
+    assert_eq!(Voxel::ALL.len(), 1112);
     for (idx, &voxel) in Voxel::ALL.iter().enumerate() {
         let expected_id = if (idx + 3) < 674 { idx + 3 } else { idx + 4 } as u16;
         assert_eq!(voxel as u16, expected_id);
     }
     assert_eq!(Voxel::ALL[0], Voxel::LiquidAcid);
-    assert_eq!(Voxel::ALL.last().copied(), Some(Voxel::SpawnCrab));
+    assert_eq!(
+        Voxel::ALL.last().copied(),
+        Some(Voxel::CrystalQuartzGlintedSolid)
+    );
     assert_eq!(Voxel::from_u16(1007), Some(Voxel::SpawnCow));
-    assert_eq!(Voxel::from_u16(1087), Some(Voxel::SpawnCrab));
-    assert_eq!(Voxel::from_u16(1088), None);
+    assert_eq!(Voxel::from_u16(1096), Some(Voxel::SpawnBanshee));
+    assert_eq!(Voxel::from_u16(1097), Some(Voxel::OreCoalCluster));
+    assert_eq!(Voxel::from_u16(1111), Some(Voxel::OreZincCluster));
+    assert_eq!(Voxel::from_u16(1112), Some(Voxel::CrystalAmethystGlintedSolid));
+    assert_eq!(
+        Voxel::from_u16(1113),
+        Some(Voxel::CrystalAquamarineGlintedSolid)
+    );
+    assert_eq!(Voxel::from_u16(1114), Some(Voxel::CrystalCitrineGlintedSolid));
+    assert_eq!(Voxel::from_u16(1115), Some(Voxel::CrystalQuartzGlintedSolid));
+    assert_eq!(Voxel::from_u16(1116), None);
+    for gs in [
+        Voxel::CrystalAmethystGlintedSolid,
+        Voxel::CrystalAquamarineGlintedSolid,
+        Voxel::CrystalCitrineGlintedSolid,
+        Voxel::CrystalQuartzGlintedSolid,
+    ] {
+        assert!(gs.is_crystal_solid_block());
+        assert!(gs.is_solid_opaque());
+    }
+    // Verify walkable OreCluster floor hitboxes for all 3 categories (0=Metal, 1=Chemical, 2=Gem)
+    for cat_bits in [0u8, 8u8, 16u8] {
+        let (bbox, _) = BlockShape::OreCluster.local_boxes(cat_bits);
+        assert!(
+            bbox[1].y <= 0.55,
+            "OreCluster category orient {cat_bits} must be step-walkable (height {})",
+            bbox[1].y
+        );
+    }
     assert!(Voxel::SpawnCow.is_inventory_only_item());
     assert!(Voxel::SpawnCow.is_mob_spawner());
-    assert!(Voxel::SpawnCrab.is_mob_spawner());
+    assert!(Voxel::SpawnBanshee.is_mob_spawner());
+    for cluster in [
+        Voxel::OreCoalCluster,
+        Voxel::OreSulfurCluster,
+        Voxel::OreUraniumCluster,
+        Voxel::OreDiamondCluster,
+        Voxel::OreEmeraldCluster,
+        Voxel::OreJadeCluster,
+        Voxel::OreRubyCluster,
+        Voxel::OreSapphireCluster,
+        Voxel::OreTopazCluster,
+        Voxel::OreCopperCluster,
+        Voxel::OreGoldCluster,
+        Voxel::OreIronCluster,
+        Voxel::OreSilverCluster,
+        Voxel::OreTungstenCluster,
+        Voxel::OreZincCluster,
+    ] {
+        assert!(cluster.is_ore_cluster());
+        assert_eq!(cluster.default_shape(), BlockShape::OreCluster);
+        assert!(cluster.is_collidable());
+        assert!(!cluster.is_solid_opaque());
+    }
 
     assert_eq!(Voxel::from_u16(989), Some(Voxel::AquaAlgae));
     assert_eq!(Voxel::from_u16(990), Some(Voxel::VegeMossClump));
@@ -158,6 +210,11 @@ fn test_voxel_discriminants_continuity() {
         Voxel::AquaAlgae,
         Voxel::VegeMossClump,
         Voxel::VegeArcticMossClump,
+        Voxel::OreCoalCluster,
+        Voxel::OreDiamondCluster,
+        Voxel::OreZincCluster,
+        Voxel::CrystalAmethystGlintedSolid,
+        Voxel::CrystalQuartzGlintedSolid,
         Voxel::VegeArcticMossVines,
         Voxel::VegeArcticMossSetaeBody,
         Voxel::VegeDesertBloom,
@@ -214,7 +271,7 @@ fn test_voxel_discriminants_continuity() {
 
 #[test]
 fn test_block_shapes_all() {
-    assert_eq!(BlockShape::all().len(), 59);
+    assert_eq!(BlockShape::all().len(), 60);
     assert_eq!(Voxel::BirdNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::HayNest.default_shape(), BlockShape::Nest);
     assert_eq!(Voxel::FlowerPot.default_shape(), BlockShape::FlowerPot);
@@ -240,6 +297,89 @@ fn test_block_shapes_all() {
     assert!(Voxel::HayNest.is_shape_locked());
     assert_eq!(Voxel::CrateEmpty.default_shape(), BlockShape::RecessedBox);
     assert!(!Voxel::CrateEmpty.is_solid_opaque());
+}
+
+#[test]
+fn test_smart_pick_block_creative() {
+    use voxel_game_engine::gameplay::interaction::{SelectedVoxel, pick_voxel_creative};
+    use voxel_game_engine::player::hotbar::Hotbar;
+
+    let mut hb = Hotbar::default();
+    let mut sel = SelectedVoxel(None);
+    // Slots 0..4 occupied, active_slot = 1 (occupied), slots 4..9 empty
+    hb.slots[0] = Some(Voxel::LoamCoarse);
+    hb.counts[0] = 64;
+    hb.slots[1] = Some(Voxel::Basalt);
+    hb.counts[1] = 64;
+    hb.slots[2] = Some(Voxel::Granite);
+    hb.counts[2] = 64;
+    hb.slots[3] = Some(Voxel::Limestone);
+    hb.counts[3] = 64;
+    hb.active_slot = 1;
+
+    // 1. Picking new block when active slot is occupied puts it in first empty slot (4) & selects 4
+    pick_voxel_creative(&mut hb, &mut sel, Voxel::Marble);
+    assert_eq!(hb.active_slot, 4);
+    assert_eq!(hb.slots[4], Some(Voxel::Marble));
+    assert_eq!(hb.slots[1], Some(Voxel::Basalt)); // preserved!
+    assert_eq!(sel.0, Some(Voxel::Marble));
+
+    // 2. Picking already-present block switches active slot to it without duplicating
+    hb.active_slot = 6;
+    pick_voxel_creative(&mut hb, &mut sel, Voxel::LoamCoarse);
+    assert_eq!(hb.active_slot, 0);
+    assert_eq!(hb.slots[6], None);
+    assert_eq!(sel.0, Some(Voxel::LoamCoarse));
+
+    // 3. Picking new block when active slot is empty puts it directly in active slot
+    hb.active_slot = 7;
+    pick_voxel_creative(&mut hb, &mut sel, Voxel::Obsidian);
+    assert_eq!(hb.active_slot, 7);
+    assert_eq!(hb.slots[7], Some(Voxel::Obsidian));
+    assert_eq!(sel.0, Some(Voxel::Obsidian));
+
+    // 4. All 9 slots full -> replaces active slot
+    for i in 0..9 {
+        hb.slots[i] = Some(Voxel::Basalt);
+        hb.counts[i] = 64;
+    }
+    hb.active_slot = 3;
+    pick_voxel_creative(&mut hb, &mut sel, Voxel::Andesite);
+    assert_eq!(hb.active_slot, 3);
+    assert_eq!(hb.slots[3], Some(Voxel::Andesite));
+    assert_eq!(sel.0, Some(Voxel::Andesite));
+}
+
+#[test]
+fn test_voxel_box_overlaps_player() {
+    use voxel_game_engine::gameplay::interaction::edit::voxel_box_overlaps_player;
+
+    let p_min = Vec3::new(0.2, 14.0, 0.2);
+    let p_max = Vec3::new(0.8, 15.8, 0.8);
+    // Placing full block inside feet/legs voxel -> blocked!
+    assert!(voxel_box_overlaps_player(
+        IVec3::new(0, 14, 0),
+        BlockShape::Full,
+        0,
+        p_min,
+        p_max
+    ));
+    // Placing full block flush below feet (y=13..14) -> allowed!
+    assert!(!voxel_box_overlaps_player(
+        IVec3::new(0, 13, 0),
+        BlockShape::Full,
+        0,
+        p_min,
+        p_max
+    ));
+    // After jumping clear (y=15.05..16.85) -> placing at y=14 is allowed!
+    assert!(!voxel_box_overlaps_player(
+        IVec3::new(0, 14, 0),
+        BlockShape::Full,
+        0,
+        Vec3::new(0.2, 15.05, 0.2),
+        Vec3::new(0.8, 16.85, 0.8)
+    ));
 }
 
 #[test]

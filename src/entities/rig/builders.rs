@@ -5,7 +5,7 @@ use super::super::{
     ai::MobAi,
     physics::{Mob, MobPhysics},
     skin::MobMaterialCache,
-    species::{AnimalKind, EnemyFamily, MobKind},
+    species::{AnimalKind, EnemySubrace, MobKind},
 };
 
 /// Spawns a complete mob entity (physics + AI + rig) at `position`.
@@ -47,7 +47,7 @@ pub fn spawn_mob_entity(
             }
         }
         MobKind::Enemy(subrace) => {
-            if let Some(compiled) = mat_cache.ensure_enemy_model(subrace.family(), meshes) {
+            if let Some(compiled) = mat_cache.ensure_enemy_model(subrace, meshes) {
                 physics.hitbox_min = Vec3::new(
                     compiled.bounds_min.x,
                     compiled.bounds_min.y.min(0.0),
@@ -72,7 +72,7 @@ pub fn spawn_mob_entity(
 
     let mut rig_refs = match kind {
         MobKind::Enemy(subrace) => {
-            build_enemy_rig(commands, meshes, mat_cache, root, mat, subrace.family())
+            build_enemy_rig(commands, meshes, mat_cache, root, mat, subrace)
         }
         MobKind::Animal(animal) => {
             build_animal_rig(commands, meshes, mat_cache, root, mat, animal, eff_baby)
@@ -129,9 +129,9 @@ pub(super) fn build_enemy_rig(
     mat_cache: &mut MobMaterialCache,
     root: Entity,
     mat: Handle<StandardMaterial>,
-    family: EnemyFamily,
+    subrace: EnemySubrace,
 ) -> MobRigRefs {
-    if let Some(compiled) = mat_cache.ensure_enemy_model(family, meshes) {
+    if let Some(compiled) = mat_cache.ensure_enemy_model(subrace, meshes) {
         let (model_root, mesh_entities, animated_bones) =
             super::model::spawn_model_rig(commands, root, compiled, mat.clone());
         return MobRigRefs {

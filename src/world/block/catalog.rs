@@ -429,6 +429,21 @@ impl Voxel {
             Self::CrystalCitrineGlinted => BlockShape::CrossBillboard,
             Self::CrystalQuartzCluster => BlockShape::CrossBillboard,
             Self::CrystalQuartzGlinted => BlockShape::CrossBillboard,
+            Self::OreCoalCluster
+            | Self::OreSulfurCluster
+            | Self::OreUraniumCluster
+            | Self::OreDiamondCluster
+            | Self::OreEmeraldCluster
+            | Self::OreJadeCluster
+            | Self::OreRubyCluster
+            | Self::OreSapphireCluster
+            | Self::OreTopazCluster
+            | Self::OreCopperCluster
+            | Self::OreGoldCluster
+            | Self::OreIronCluster
+            | Self::OreSilverCluster
+            | Self::OreTungstenCluster
+            | Self::OreZincCluster => BlockShape::OreCluster,
             Self::AlgaeBullwhip => BlockShape::CrossBillboard,
             Self::AlgaeBullwhipPlant => BlockShape::CrossBillboard,
             Self::AlgaeDelesseria => BlockShape::CrossBillboard,

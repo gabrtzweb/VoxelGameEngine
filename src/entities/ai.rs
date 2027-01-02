@@ -76,7 +76,10 @@ impl MobAi {
             provoked_timer: 0.0,
             attack_windup_duration: match kind {
                 MobKind::Enemy(s) if s.family() == EnemyFamily::Troll => 0.55,
+                MobKind::Enemy(super::species::EnemySubrace::SkeletonBrute) => 0.45,
+                MobKind::Enemy(super::species::EnemySubrace::SkeletonStalker) => 0.22,
                 MobKind::Enemy(s) if s.family() == EnemyFamily::Orc => 0.36,
+                MobKind::Enemy(s) if s.family() == EnemyFamily::Slime => 0.28,
                 _ => 0.26,
             },
             attack_did_hit: false,

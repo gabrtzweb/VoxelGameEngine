@@ -118,6 +118,34 @@ pub fn enemy_skin_ramp(subrace: EnemySubrace, variant: u8) -> MobSkinRamp {
             MobSkinRamp::from_mid([74, 54, 92]).with_roughness(0.82),
             MobSkinRamp::from_mid([44, 48, 62]).with_roughness(0.86),
         ][idx],
+        // SKELETONS
+        EnemySubrace::SkeletonSoldier
+        | EnemySubrace::SkeletonStalker
+        | EnemySubrace::SkeletonBrute => [
+            MobSkinRamp::from_mid([208, 198, 174]).with_roughness(0.84),
+            MobSkinRamp::from_mid([176, 180, 148]).with_roughness(0.88),
+            MobSkinRamp::from_mid([92, 84, 82]).with_roughness(0.90),
+        ][idx],
+        // SLIMES
+        EnemySubrace::SlimeGreen => [MobSkinRamp::from_mid([78, 139, 49]).with_roughness(0.22); 3][idx],
+        EnemySubrace::SlimeBlue => [MobSkinRamp::from_mid([61, 113, 143]).with_roughness(0.22); 3][idx],
+        EnemySubrace::SlimeRed => [MobSkinRamp::from_mid([143, 61, 71]).with_roughness(0.22); 3][idx],
+        // UNDEAD & SPECTRAL
+        EnemySubrace::Ghoul => [
+            MobSkinRamp::from_mid([144, 148, 134]).with_roughness(0.88),
+            MobSkinRamp::from_mid([108, 128, 108]).with_roughness(0.86),
+            MobSkinRamp::from_mid([118, 94, 92]).with_roughness(0.88),
+        ][idx],
+        EnemySubrace::Wraith => [
+            MobSkinRamp::from_mid([42, 44, 50]).with_roughness(0.90),
+            MobSkinRamp::from_mid([36, 48, 64]).with_roughness(0.82),
+            MobSkinRamp::from_mid([46, 34, 58]).with_roughness(0.84),
+        ][idx],
+        EnemySubrace::Banshee => [
+            MobSkinRamp::from_mid([188, 206, 220]).with_roughness(0.45),
+            MobSkinRamp::from_mid([166, 204, 178]).with_roughness(0.45),
+            MobSkinRamp::from_mid([204, 172, 178]).with_roughness(0.45),
+        ][idx],
     }
 }
 
@@ -145,7 +173,7 @@ pub struct MobSharedAssets {
 pub struct MobMaterialCache {
     materials: HashMap<(MobKind, u8, bool), Handle<StandardMaterial>>,
     portraits: HashMap<(MobKind, u8, bool), Handle<Image>>,
-    pub(crate) enemy_models: HashMap<EnemyFamily, CompiledEntityModel>,
+    pub(crate) enemy_models: HashMap<&'static str, CompiledEntityModel>,
     pub(crate) animal_models: HashMap<(AnimalKind, bool), CompiledEntityModel>,
     pub(crate) npc_limb_meshes: Option<[Handle<Mesh>; 4]>,
     pub(crate) npc_head_meshes: HashMap<
@@ -237,11 +265,12 @@ impl MobMaterialCache {
 
     pub fn ensure_enemy_model(
         &mut self,
-        family: EnemyFamily,
+        subrace: EnemySubrace,
         meshes: &mut Assets<Mesh>,
     ) -> Option<&CompiledEntityModel> {
-        if let std::collections::hash_map::Entry::Vacant(e) = self.enemy_models.entry(family) {
-            let def = load_enemy_model_def(family)?;
+        let model_key = subrace.model_name();
+        if let std::collections::hash_map::Entry::Vacant(e) = self.enemy_models.entry(model_key) {
+            let def = load_enemy_model_def(subrace)?;
             let (bounds_min, bounds_max) = compute_model_bounds(&def);
             let bone_meshes = def
                 .bones
@@ -255,7 +284,7 @@ impl MobMaterialCache {
                 bounds_max,
             });
         }
-        self.enemy_models.get(&family)
+        self.enemy_models.get(model_key)
     }
 
     pub fn ensure_animal_model(
@@ -368,12 +397,13 @@ impl MobMaterialCache {
             }
         }
 
-        // Enemies use custom-UV JSON hierarchical rigs + 27 hand-shaded pixel-art UV PNGs.
+        // Enemies use custom-UV JSON hierarchical rigs + hand-shaded pixel-art UV PNGs.
         let MobKind::Enemy(subrace) = kind else {
             unreachable!()
         };
         let family = subrace.family();
-        self.ensure_enemy_model(family, meshes);
+        let model_key = subrace.model_name();
+        self.ensure_enemy_model(subrace, meshes);
         let id = subrace.id();
         let variant_disk = format!("assets/textures/entities/enemy_{id}{eff_var}.png");
         let base_disk = format!("assets/textures/entities/enemy_{id}.png");
@@ -388,7 +418,7 @@ impl MobMaterialCache {
         let (atlas_img, face_portrait, roughness) = if let Some(path) = disk_path
             && let Ok(rgba) = image::open(&path).map(|i| i.into_rgba8())
         {
-            let portrait_img = if let Some(compiled) = self.enemy_models.get(&family) {
+            let portrait_img = if let Some(compiled) = self.enemy_models.get(model_key) {
                 portrait::render_model_portrait(&compiled.def, &rgba)
             } else {
                 extract_rgba_portrait(&rgba)
@@ -408,16 +438,39 @@ impl MobMaterialCache {
         let texture_handle = images.add(atlas_img);
         self.portraits.insert(key, images.add(face_portrait));
 
-        let mat = materials.add(StandardMaterial {
-            base_color_texture: Some(texture_handle),
-            alpha_mode: AlphaMode::Mask(0.5),
-            cull_mode: None,
-            double_sided: true,
-            perceptual_roughness: roughness,
-            metallic: 0.0,
-            reflectance: 0.12,
-            ..default()
-        });
+        let mat = match family {
+            EnemyFamily::Banshee => materials.add(StandardMaterial {
+                base_color_texture: Some(texture_handle),
+                alpha_mode: AlphaMode::Blend,
+                cull_mode: Some(bevy::render::render_resource::Face::Back),
+                double_sided: false,
+                emissive: LinearRgba::new(0.06, 0.10, 0.14, 1.0),
+                perceptual_roughness: roughness,
+                metallic: 0.0,
+                reflectance: 0.18,
+                ..default()
+            }),
+            EnemyFamily::Slime => materials.add(StandardMaterial {
+                base_color_texture: Some(texture_handle),
+                alpha_mode: AlphaMode::Mask(0.5),
+                cull_mode: None,
+                double_sided: true,
+                perceptual_roughness: roughness,
+                metallic: 0.0,
+                reflectance: 0.65,
+                ..default()
+            }),
+            _ => materials.add(StandardMaterial {
+                base_color_texture: Some(texture_handle),
+                alpha_mode: AlphaMode::Mask(0.5),
+                cull_mode: None,
+                double_sided: true,
+                perceptual_roughness: roughness,
+                metallic: 0.0,
+                reflectance: 0.12,
+                ..default()
+            }),
+        };
         self.materials.insert(key, mat.clone());
         mat
     }

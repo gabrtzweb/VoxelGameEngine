@@ -65,6 +65,7 @@ pub enum BlockShape {
     BanyanRoot = 56,
     ConnectedSheet = 57,
     FlowerBed = 58,
+    OreCluster = 59,
 }
 
 #[repr(u8)]
@@ -99,8 +100,8 @@ impl PillarAxis {
 }
 
 impl BlockShape {
-    /// All 57 registered block shapes in the engine.
-    pub const fn all() -> [BlockShape; 59] {
+    /// All 60 registered block shapes in the engine.
+    pub const fn all() -> [BlockShape; 60] {
         [
             BlockShape::Full,
             BlockShape::Slab,
@@ -161,6 +162,7 @@ impl BlockShape {
             BlockShape::BanyanRoot,
             BlockShape::ConnectedSheet,
             BlockShape::FlowerBed,
+            BlockShape::OreCluster,
         ]
     }
 
@@ -235,6 +237,7 @@ impl BlockShape {
             Self::FlowerEpiphyte => "Epiphyte Flower",
             Self::BanyanRoot => "Banyan Root",
             Self::ConnectedSheet => "Connected Sheet",
+            Self::OreCluster => "Ore Cluster",
         }
     }
 
@@ -299,6 +302,7 @@ impl BlockShape {
             Self::BanyanRoot => "BANYAN_ROOT",
             Self::ConnectedSheet => "SHEET",
             Self::FlowerBed => "FLOWER_BED",
+            Self::OreCluster => "ORE_CLUSTER",
         }
     }
 
@@ -325,6 +329,7 @@ impl BlockShape {
             | Self::FlowerBasal
             | Self::BanyanRoot => 1,
             Self::Slab | Self::WallDecal | Self::CrossBillboard => 6,
+            Self::OreCluster => 24,
             Self::Stair => 8,
             Self::Column => 7,
             Self::Torch | Self::CoralFan => 5,
@@ -380,6 +385,14 @@ impl BlockShape {
             | Self::HangingFruit
             | Self::Campfire => "Standard",
             Self::WallDecal | Self::CrossBillboard => match orientation % 6 {
+                0 => "Floor (Standing)",
+                1 => "Ceiling (Hanging)",
+                2 => "North Wall (-Z)",
+                3 => "South Wall (+Z)",
+                4 => "West Wall (-X)",
+                _ => "East Wall (+X)",
+            },
+            Self::OreCluster => match (orientation & 7) % 6 {
                 0 => "Floor (Standing)",
                 1 => "Ceiling (Hanging)",
                 2 => "North Wall (-Z)",
@@ -1063,6 +1076,42 @@ impl BlockShape {
                     }
                 } else {
                     [Vec3::ZERO, Vec3::new(1.0, 3.5 / 16.0, 1.0)]
+                };
+                (bbox, None)
+            }
+            Self::OreCluster => {
+                let face = (orientation & 7) % 6;
+                let cat = (orientation >> 3) & 3;
+                let (inset, reach) = match cat {
+                    1 => (2.0 / 16.0, 5.0 / 16.0),   // Chemical slabs (walkable)
+                    2 => (2.5 / 16.0, 7.8 / 16.0),   // Gem cluster (walkable)
+                    _ => (2.0 / 16.0, 8.0 / 16.0),   // Metal outcrop (walkable)
+                };
+                let bbox = match face {
+                    0 => [
+                        Vec3::new(inset, 0.0, inset),
+                        Vec3::new(1.0 - inset, reach, 1.0 - inset),
+                    ],
+                    1 => [
+                        Vec3::new(inset, 1.0 - reach, inset),
+                        Vec3::new(1.0 - inset, 1.0, 1.0 - inset),
+                    ],
+                    2 => [
+                        Vec3::new(inset, inset, 0.0),
+                        Vec3::new(1.0 - inset, 1.0 - inset, reach),
+                    ],
+                    3 => [
+                        Vec3::new(inset, inset, 1.0 - reach),
+                        Vec3::new(1.0 - inset, 1.0 - inset, 1.0),
+                    ],
+                    4 => [
+                        Vec3::new(0.0, inset, inset),
+                        Vec3::new(reach, 1.0 - inset, 1.0 - inset),
+                    ],
+                    _ => [
+                        Vec3::new(1.0 - reach, inset, inset),
+                        Vec3::new(1.0, 1.0 - inset, 1.0 - inset),
+                    ],
                 };
                 (bbox, None)
             }

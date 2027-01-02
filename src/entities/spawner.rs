@@ -192,12 +192,13 @@ pub fn update_natural_mob_spawner(
     }
 
     if generator.as_deref().is_some_and(|g| g.block_lab_mode) {
-        if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(-68, 13, 76)).is_some() {
+        if !spawner.block_lab_spawned && world.get_voxel(IVec3::new(-68, 13, 86)).is_some() {
             spawner.block_lab_spawned = true;
-            // Lay out all 81 mobs (+ 57 babies side-by-side) inside the grass arena (-72..-10, 72..120).
+            // Lay out all 90 mobs (+ 57 babies side-by-side) inside the grass arena (-72..-10, 72..120).
             let mut land_idx = 0usize;
             let mut giant_idx = 0usize;
             let mut char_idx = 0usize;
+            let mut undead_idx = 0usize;
             for &kind in &MobKind::ALL {
                 match kind {
                     MobKind::Animal(a) if a.is_giant_aquatic() => {
@@ -213,7 +214,7 @@ pub fn update_natural_mob_spawner(
                             kind,
                             0,
                             false,
-                            Vec3::new(x, 14.02, 105.5),
+                            Vec3::new(x, 14.02, 118.0),
                             std::f32::consts::PI,
                         );
                         if a.has_baby() {
@@ -227,7 +228,7 @@ pub fn update_natural_mob_spawner(
                                 kind,
                                 0,
                                 true,
-                                Vec3::new(x, 14.02, 113.5),
+                                Vec3::new(x, 14.02, 125.5),
                                 std::f32::consts::PI,
                             );
                         }
@@ -238,7 +239,7 @@ pub fn update_natural_mob_spawner(
                         land_idx += 1;
                         let lift = if a.is_aerial() { 1.4 } else { 0.02 };
                         let base_x = -68.5 + col * 4.2;
-                        let base_z = 74.5 + row * 5.7;
+                        let base_z = 84.5 + row * 5.7;
                         spawn_mob_entity(
                             &mut commands,
                             &mut meshes,
@@ -268,6 +269,33 @@ pub fn update_natural_mob_spawner(
                             );
                         }
                     }
+                    MobKind::Enemy(subrace)
+                        if matches!(
+                            subrace.family(),
+                            super::species::EnemyFamily::Skeleton
+                                | super::species::EnemyFamily::Slime
+                                | super::species::EnemyFamily::Ghoul
+                                | super::species::EnemyFamily::Wraith
+                                | super::species::EnemyFamily::Banshee
+                        ) =>
+                    {
+                        let x = -65.0 + (undead_idx as f32) * 5.8;
+                        undead_idx += 1;
+                        let lift = if kind.is_hovering() { 0.45 } else { 0.02 };
+                        spawn_mob_entity(
+                            &mut commands,
+                            &mut meshes,
+                            &mut images,
+                            &mut materials,
+                            &asset_server,
+                            &mut mat_cache,
+                            kind,
+                            0,
+                            false,
+                            Vec3::new(x, 14.0 + lift, 112.5),
+                            std::f32::consts::PI,
+                        );
+                    }
                     MobKind::Enemy(_) | MobKind::Npc(_) => {
                         let x = -68.5 + (char_idx as f32) * 3.15;
                         char_idx += 1;
@@ -281,7 +309,7 @@ pub fn update_natural_mob_spawner(
                             kind,
                             0,
                             false,
-                            Vec3::new(x, 14.02, 98.5),
+                            Vec3::new(x, 14.02, 107.5),
                             std::f32::consts::PI,
                         );
                     }

@@ -507,6 +507,7 @@ pub(super) fn remove_block_detailed(
     if let Some(v) = world.get_voxel(above_pos) {
         let (s, o) = world.get_shape(above_pos);
         if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 0)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 0)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 0)
             || (matches!(s, BlockShape::Barnacles | BlockShape::SeaUrchin) && (o & 7) == 0)
             || (s == BlockShape::WallDecal && o == 0)
@@ -520,6 +521,7 @@ pub(super) fn remove_block_detailed(
     if let Some(v) = world.get_voxel(below_pos) {
         let (s, o) = world.get_shape(below_pos);
         if (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 1)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 1)
             || matches!(
                 v,
                 Voxel::CobwebHanging
@@ -544,6 +546,7 @@ pub(super) fn remove_block_detailed(
         let (s, o) = world.get_shape(south_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 1)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 2)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 2)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 1)
             || (s == BlockShape::Shelf && (o & 3) == 0)
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 0)
@@ -562,6 +565,7 @@ pub(super) fn remove_block_detailed(
         let (s, o) = world.get_shape(north_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 2)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 3)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 3)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 2)
             || (s == BlockShape::Shelf && (o & 3) == 2)
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 2)
@@ -580,6 +584,7 @@ pub(super) fn remove_block_detailed(
         let (s, o) = world.get_shape(east_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 3)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 4)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 4)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 3)
             || (s == BlockShape::Shelf && (o & 3) == 3)
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 3)
@@ -598,6 +603,7 @@ pub(super) fn remove_block_detailed(
         let (s, o) = world.get_shape(west_pos);
         if (v.is_torch() && s == BlockShape::Torch && o == 4)
             || (v.is_crystal_cluster() && s == BlockShape::CrossBillboard && o == 5)
+            || (v.is_ore_cluster() && s == BlockShape::OreCluster && (o & 7) == 5)
             || (v.is_coral_fan() && s == BlockShape::CoralFan && o == 4)
             || (s == BlockShape::Shelf && (o & 3) == 1)
             || (s == BlockShape::FlowerEpiphyte && (o & 3) == 1)

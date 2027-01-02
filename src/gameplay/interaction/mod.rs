@@ -155,11 +155,10 @@ pub(super) fn pick_targeted_voxel(
         if mob_hit.distance <= block_dist + 0.12
             && let Some(spawner_voxel) = Voxel::from_mob_kind(mob_hit.kind)
         {
-            selected.0 = Some(spawner_voxel);
             if let Some(mut hotbar) = hotbar {
-                let active = hotbar.active_slot;
-                hotbar.slots[active] = Some(spawner_voxel);
-                hotbar.counts[active] = spawner_voxel.max_stack_size();
+                pick_voxel_creative(&mut hotbar, &mut selected, spawner_voxel);
+            } else {
+                selected.0 = Some(spawner_voxel);
             }
             info!("Picked mob miniature: {}", spawner_voxel.label());
             return;
@@ -191,33 +190,86 @@ pub(super) fn pick_targeted_voxel(
 
     if *game_mode == GameMode::Survival {
         if let Some(mut hotbar) = hotbar {
-            if let Some(hb_idx) = hotbar.slots.iter().position(|&s| s == Some(pick_voxel)) {
-                hotbar.active_slot = hb_idx;
-                selected.0 = Some(pick_voxel);
-            } else if let Some(ref mut inv) = player_inv {
-                let limit = inv
-                    .unlocked_slots
-                    .min(crate::player::inventory::PLAYER_INVENTORY_SLOTS);
-                if let Some(inv_idx) = inv.slots[..limit]
-                    .iter()
-                    .position(|&s| s == Some(pick_voxel))
-                {
-                    let active = hotbar.active_slot;
-                    std::mem::swap(&mut hotbar.slots[active], &mut inv.slots[inv_idx]);
-                    std::mem::swap(&mut hotbar.counts[active], &mut inv.counts[inv_idx]);
-                    selected.0 = Some(pick_voxel);
-                }
-            }
+            pick_voxel_survival(
+                &mut hotbar,
+                player_inv.as_deref_mut(),
+                &mut selected,
+                pick_voxel,
+            );
         }
         return;
     }
 
-    selected.0 = Some(pick_voxel);
     if let Some(mut hotbar) = hotbar {
-        let active = hotbar.active_slot;
-        hotbar.slots[active] = Some(pick_voxel);
-        hotbar.counts[active] = pick_voxel.max_stack_size();
+        pick_voxel_creative(&mut hotbar, &mut selected, pick_voxel);
+    } else {
+        selected.0 = Some(pick_voxel);
     }
 
     info!("Selected voxel: {}", pick_voxel.label());
+}
+
+/// Smart Creative pick-block:
+/// 1. If already in hotbar, switch active slot to it without duplicating.
+/// 2. Else if active slot is empty, place it there.
+/// 3. Else if another hotbar slot is empty, place it in the first empty slot and select it.
+/// 4. Else (all 9 occupied), replace the active slot.
+pub fn pick_voxel_creative(hotbar: &mut Hotbar, selected: &mut SelectedVoxel, voxel: Voxel) {
+    if let Some(existing_idx) = hotbar.slots.iter().position(|&s| s == Some(voxel)) {
+        hotbar.active_slot = existing_idx;
+        hotbar.counts[existing_idx] = hotbar.counts[existing_idx].max(1);
+    } else if hotbar.slots[hotbar.active_slot].is_none() {
+        let active = hotbar.active_slot;
+        hotbar.slots[active] = Some(voxel);
+        hotbar.counts[active] = voxel.max_stack_size();
+        hotbar.durabilities[active] = None;
+    } else if let Some(empty_idx) = hotbar.slots.iter().position(|s| s.is_none()) {
+        hotbar.slots[empty_idx] = Some(voxel);
+        hotbar.counts[empty_idx] = voxel.max_stack_size();
+        hotbar.durabilities[empty_idx] = None;
+        hotbar.active_slot = empty_idx;
+    } else {
+        let active = hotbar.active_slot;
+        hotbar.slots[active] = Some(voxel);
+        hotbar.counts[active] = voxel.max_stack_size();
+        hotbar.durabilities[active] = None;
+    }
+    selected.0 = Some(voxel);
+}
+
+/// Smart Survival pick-block:
+/// 1. If already in hotbar, switch active slot to it.
+/// 2. Else if found in unlocked inventory slots, swap into the active slot (if empty),
+///    or the first empty hotbar slot (switching active slot there), or active slot if all 9 are full.
+pub fn pick_voxel_survival(
+    hotbar: &mut Hotbar,
+    player_inv: Option<&mut crate::player::PlayerInventory>,
+    selected: &mut SelectedVoxel,
+    voxel: Voxel,
+) {
+    if let Some(hb_idx) = hotbar.slots.iter().position(|&s| s == Some(voxel)) {
+        hotbar.active_slot = hb_idx;
+        selected.0 = Some(voxel);
+    } else if let Some(inv) = player_inv {
+        let limit = inv
+            .unlocked_slots
+            .min(crate::player::inventory::PLAYER_INVENTORY_SLOTS);
+        if let Some(inv_idx) = inv.slots[..limit].iter().position(|&s| s == Some(voxel)) {
+            let target_slot = if hotbar.slots[hotbar.active_slot].is_none() {
+                hotbar.active_slot
+            } else if let Some(empty_idx) = hotbar.slots.iter().position(|s| s.is_none()) {
+                hotbar.active_slot = empty_idx;
+                empty_idx
+            } else {
+                hotbar.active_slot
+            };
+            std::mem::swap(&mut hotbar.slots[target_slot], &mut inv.slots[inv_idx]);
+            std::mem::swap(&mut hotbar.counts[target_slot], &mut inv.counts[inv_idx]);
+            std::mem::swap(
+                &mut hotbar.durabilities[target_slot],
+                &mut inv.durabilities[inv_idx],
+            );
+            selected.0 = Some(voxel);
+        }
+    }
 }

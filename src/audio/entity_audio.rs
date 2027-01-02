@@ -515,6 +515,62 @@ pub const ENTITY_AUDIO_PATHS: &[&str] = &[
     "sounds/entities/bee/hurt_02.ogg",
     "sounds/entities/bee/death_01.ogg",
     "sounds/entities/bee/death_02.ogg",
+    // skeleton
+    "sounds/entities/skeleton/idle_01.ogg",
+    "sounds/entities/skeleton/idle_02.ogg",
+    "sounds/entities/skeleton/idle_03.ogg",
+    "sounds/entities/skeleton/hurt_01.ogg",
+    "sounds/entities/skeleton/hurt_02.ogg",
+    "sounds/entities/skeleton/hurt_03.ogg",
+    "sounds/entities/skeleton/death_01.ogg",
+    "sounds/entities/skeleton/death_02.ogg",
+    "sounds/entities/skeleton/death_03.ogg",
+    "sounds/entities/skeleton/attack_01.ogg",
+    "sounds/entities/skeleton/attack_02.ogg",
+    // slime
+    "sounds/entities/slime/idle_01.ogg",
+    "sounds/entities/slime/idle_02.ogg",
+    "sounds/entities/slime/idle_03.ogg",
+    "sounds/entities/slime/hurt_01.ogg",
+    "sounds/entities/slime/hurt_02.ogg",
+    "sounds/entities/slime/hurt_03.ogg",
+    "sounds/entities/slime/death_01.ogg",
+    "sounds/entities/slime/death_02.ogg",
+    "sounds/entities/slime/attack_01.ogg",
+    "sounds/entities/slime/attack_02.ogg",
+    // ghoul
+    "sounds/entities/ghoul/idle_01.ogg",
+    "sounds/entities/ghoul/idle_02.ogg",
+    "sounds/entities/ghoul/idle_03.ogg",
+    "sounds/entities/ghoul/hurt_01.ogg",
+    "sounds/entities/ghoul/hurt_02.ogg",
+    "sounds/entities/ghoul/hurt_03.ogg",
+    "sounds/entities/ghoul/death_01.ogg",
+    "sounds/entities/ghoul/death_02.ogg",
+    "sounds/entities/ghoul/death_03.ogg",
+    "sounds/entities/ghoul/attack_01.ogg",
+    "sounds/entities/ghoul/attack_02.ogg",
+    // wraith
+    "sounds/entities/wraith/idle_01.ogg",
+    "sounds/entities/wraith/idle_02.ogg",
+    "sounds/entities/wraith/idle_03.ogg",
+    "sounds/entities/wraith/hurt_01.ogg",
+    "sounds/entities/wraith/hurt_02.ogg",
+    "sounds/entities/wraith/death_01.ogg",
+    "sounds/entities/wraith/death_02.ogg",
+    "sounds/entities/wraith/death_03.ogg",
+    "sounds/entities/wraith/attack_01.ogg",
+    "sounds/entities/wraith/attack_02.ogg",
+    // banshee
+    "sounds/entities/banshee/idle_01.ogg",
+    "sounds/entities/banshee/idle_02.ogg",
+    "sounds/entities/banshee/idle_03.ogg",
+    "sounds/entities/banshee/hurt_01.ogg",
+    "sounds/entities/banshee/hurt_02.ogg",
+    "sounds/entities/banshee/death_01.ogg",
+    "sounds/entities/banshee/death_02.ogg",
+    "sounds/entities/banshee/attack_01.ogg",
+    "sounds/entities/banshee/attack_02.ogg",
 ];
 
 #[derive(Event, Debug, Clone, Copy)]
@@ -1339,6 +1395,97 @@ fn enemy_paths(family: EnemyFamily, sound: AnimalSoundKind) -> &'static [&'stati
             "sounds/entities/troll/attack_02.ogg",
             "sounds/entities/troll/attack_03.ogg",
         ],
+        (Skeleton, Idle) => &[
+            "sounds/entities/skeleton/idle_01.ogg",
+            "sounds/entities/skeleton/idle_02.ogg",
+            "sounds/entities/skeleton/idle_03.ogg",
+        ],
+        (Skeleton, Hurt) => &[
+            "sounds/entities/skeleton/hurt_01.ogg",
+            "sounds/entities/skeleton/hurt_02.ogg",
+            "sounds/entities/skeleton/hurt_03.ogg",
+        ],
+        (Skeleton, Death) => &[
+            "sounds/entities/skeleton/death_01.ogg",
+            "sounds/entities/skeleton/death_02.ogg",
+            "sounds/entities/skeleton/death_03.ogg",
+        ],
+        (Skeleton, Attack) => &[
+            "sounds/entities/skeleton/attack_01.ogg",
+            "sounds/entities/skeleton/attack_02.ogg",
+        ],
+        (Slime, Idle) => &[
+            "sounds/entities/slime/idle_01.ogg",
+            "sounds/entities/slime/idle_02.ogg",
+            "sounds/entities/slime/idle_03.ogg",
+        ],
+        (Slime, Hurt) => &[
+            "sounds/entities/slime/hurt_01.ogg",
+            "sounds/entities/slime/hurt_02.ogg",
+            "sounds/entities/slime/hurt_03.ogg",
+        ],
+        (Slime, Death) => &[
+            "sounds/entities/slime/death_01.ogg",
+            "sounds/entities/slime/death_02.ogg",
+        ],
+        (Slime, Attack) => &[
+            "sounds/entities/slime/attack_01.ogg",
+            "sounds/entities/slime/attack_02.ogg",
+        ],
+        (Ghoul, Idle) => &[
+            "sounds/entities/ghoul/idle_01.ogg",
+            "sounds/entities/ghoul/idle_02.ogg",
+            "sounds/entities/ghoul/idle_03.ogg",
+        ],
+        (Ghoul, Hurt) => &[
+            "sounds/entities/ghoul/hurt_01.ogg",
+            "sounds/entities/ghoul/hurt_02.ogg",
+            "sounds/entities/ghoul/hurt_03.ogg",
+        ],
+        (Ghoul, Death) => &[
+            "sounds/entities/ghoul/death_01.ogg",
+            "sounds/entities/ghoul/death_02.ogg",
+            "sounds/entities/ghoul/death_03.ogg",
+        ],
+        (Ghoul, Attack) => &[
+            "sounds/entities/ghoul/attack_01.ogg",
+            "sounds/entities/ghoul/attack_02.ogg",
+        ],
+        (Wraith, Idle) => &[
+            "sounds/entities/wraith/idle_01.ogg",
+            "sounds/entities/wraith/idle_02.ogg",
+            "sounds/entities/wraith/idle_03.ogg",
+        ],
+        (Wraith, Hurt) => &[
+            "sounds/entities/wraith/hurt_01.ogg",
+            "sounds/entities/wraith/hurt_02.ogg",
+        ],
+        (Wraith, Death) => &[
+            "sounds/entities/wraith/death_01.ogg",
+            "sounds/entities/wraith/death_02.ogg",
+            "sounds/entities/wraith/death_03.ogg",
+        ],
+        (Wraith, Attack) => &[
+            "sounds/entities/wraith/attack_01.ogg",
+            "sounds/entities/wraith/attack_02.ogg",
+        ],
+        (Banshee, Idle) => &[
+            "sounds/entities/banshee/idle_01.ogg",
+            "sounds/entities/banshee/idle_02.ogg",
+            "sounds/entities/banshee/idle_03.ogg",
+        ],
+        (Banshee, Hurt) => &[
+            "sounds/entities/banshee/hurt_01.ogg",
+            "sounds/entities/banshee/hurt_02.ogg",
+        ],
+        (Banshee, Death) => &[
+            "sounds/entities/banshee/death_01.ogg",
+            "sounds/entities/banshee/death_02.ogg",
+        ],
+        (Banshee, Attack) => &[
+            "sounds/entities/banshee/attack_01.ogg",
+            "sounds/entities/banshee/attack_02.ogg",
+        ],
     }
 }
 
@@ -1347,6 +1494,11 @@ fn enemy_pitch(family: EnemyFamily) -> f32 {
         EnemyFamily::Orc => 0.76,
         EnemyFamily::Goblin => 1.04,
         EnemyFamily::Troll => 0.66,
+        EnemyFamily::Skeleton => 1.0,
+        EnemyFamily::Slime => 0.95,
+        EnemyFamily::Ghoul => 0.88,
+        EnemyFamily::Wraith => 0.85,
+        EnemyFamily::Banshee => 1.12,
     }
 }
 

@@ -142,7 +142,8 @@ pub fn step_mob_physics(
     world: Res<VoxelWorld>,
     world_session: Option<Res<WorldSession>>,
     menu_state: Option<Res<State<MenuState>>>,
-    mut mob_q: Query<(&mut Transform, &mut MobPhysics, &Mob)>,
+    generator: Option<Res<crate::generation::TerrainGenerator>>,
+    mut mob_q: Query<(Entity, &mut Transform, &mut MobPhysics, &Mob)>,
 ) {
     if !world_session.as_ref().is_some_and(|s| s.is_active) {
         return;
@@ -159,7 +160,17 @@ pub fn step_mob_physics(
         return;
     }
 
-    for (mut tf, mut phys, mob) in &mut mob_q {
+    let is_block_lab = generator.as_deref().is_some_and(|g| g.block_lab_mode);
+    let snapshot: Vec<(Entity, Vec3, f32, f32)> = if is_block_lab {
+        Vec::new()
+    } else {
+        mob_q
+            .iter()
+            .map(|(e, tf, phys, _)| (e, tf.translation, phys.half_width, phys.height))
+            .collect()
+    };
+
+    for (entity, mut tf, mut phys, mob) in &mut mob_q {
         if !is_mob_chunk_loaded(&world, tf.translation) {
             continue;
         }
@@ -174,16 +185,17 @@ pub fn step_mob_physics(
 
         let is_aquatic = mob.kind.is_aquatic();
         let is_aerial = mob.kind.is_aerial();
+        let is_hovering = mob.kind.is_hovering();
 
         // Smooth horizontal acceleration toward AI desired velocity
-        let accel = if phys.grounded || is_aquatic || is_aerial {
+        let accel = if phys.grounded || is_aquatic || is_aerial || is_hovering {
             14.0
         } else {
             5.0
         };
         let water_mult = if is_aquatic {
             if phys.in_water { 1.0 } else { 0.35 }
-        } else if phys.in_water {
+        } else if phys.in_water && !is_hovering {
             0.58
         } else {
             1.0
@@ -194,8 +206,31 @@ pub fn step_mob_physics(
         phys.velocity.x += (target_x - phys.velocity.x) * blend;
         phys.velocity.z += (target_z - phys.velocity.z) * blend;
 
-        // Vertical gravity / buoyancy / aquatic swimming / aerial flight
-        if is_aerial {
+        // Vertical gravity / buoyancy / aquatic swimming / aerial flight / spectral hover
+        if is_hovering {
+            // Keep Wraith & Banshee smoothly gliding ~0.45m above solid ground or water below
+            let mut ground_y: Option<f32> = None;
+            let foot_by = (tf.translation.y / VOXEL_SIZE).floor() as i32;
+            let bx = (tf.translation.x / VOXEL_SIZE).floor() as i32;
+            let bz = (tf.translation.z / VOXEL_SIZE).floor() as i32;
+            for dy in 0..=4 {
+                if world
+                    .get_voxel(IVec3::new(bx, foot_by - dy, bz))
+                    .is_some_and(|v| v.is_collidable() || v.is_fluid())
+                {
+                    ground_y = Some(((foot_by - dy + 1) as f32) * VOXEL_SIZE);
+                    break;
+                }
+            }
+            let target_vy = if let Some(gy) = ground_y {
+                let desired_y = gy + 0.45;
+                ((desired_y - tf.translation.y) * 5.0).clamp(-2.8, 3.4)
+            } else {
+                -1.6
+            };
+            phys.velocity.y += (target_vy - phys.velocity.y) * (6.0 * dt).min(1.0);
+            phys.grounded = false;
+        } else if is_aerial {
             // Keep birds cruising smoothly 4..10 blocks above ground/obstacles
             let low_ground = (1..=4).any(|dy| {
                 world
@@ -319,6 +354,38 @@ pub fn step_mob_physics(
         } else {
             phys.grounded =
                 mob_collides_at(&world, pos - Vec3::Y * 0.04, phys.half_width, phys.height);
+        }
+
+        // Gentle mob-to-mob horizontal separation in normal worlds (keeps Display World rows neat)
+        if !is_block_lab {
+            let mut push_xz = Vec2::ZERO;
+            for &(other_e, other_pos, other_hw, other_h) in &snapshot {
+                if other_e == entity {
+                    continue;
+                }
+                if pos.y >= other_pos.y + other_h || pos.y + phys.height <= other_pos.y {
+                    continue;
+                }
+                let delta_xz = Vec2::new(pos.x - other_pos.x, pos.z - other_pos.z);
+                let dist_sq = delta_xz.length_squared();
+                let min_dist = phys.half_width + other_hw;
+                if dist_sq < min_dist * min_dist {
+                    let dist = dist_sq.sqrt();
+                    let dir = if dist > 1e-4 {
+                        delta_xz / dist
+                    } else {
+                        Vec2::X
+                    };
+                    push_xz += dir * (min_dist - dist);
+                }
+            }
+            if push_xz.length_squared() > 1e-6 {
+                let step = push_xz.clamp_length_max(2.2 * dt);
+                let candidate = pos + Vec3::new(step.x, 0.0, step.y);
+                if !mob_collides_at(&world, candidate, phys.half_width, phys.height) {
+                    pos = candidate;
+                }
+            }
         }
 
         let moved_xz = Vec2::new(pos.x - tf.translation.x, pos.z - tf.translation.z).length();

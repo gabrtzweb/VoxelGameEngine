@@ -21,6 +21,10 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var<uniform> player_push_pos: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> border_fog_color: vec4<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(112) var<uniform> border_fog_range: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(113) var pbr_material_lut: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(114) var pbr_normal_array: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(115) var pbr_spec_array: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(116) var pbr_sampler: sampler;
 
 // Fast procedural noise using Dave Hoskins' sine-free hash (ultra-fast on integrated GPUs)
 fn hash2_noise(p: vec2<f32>) -> f32 {
@@ -580,6 +584,99 @@ fn fragment(
         pbr_input.N = vec3<f32>(0.0, 1.0, 0.0);
     }
 
+    // Hybrid PBR Materials (per-layer LUT + optional _n/_s sidecar maps + micro-relief normals):
+    let pbr_strength = border_fog_range.w;
+    var pbr_emissive_boost = 0.0;
+    if (pbr_strength > 0.01 && !is_emissive && !is_leaves_block && !is_cross_mesh && !is_wall_decal && !is_item_entity) {
+        let lut_x = clamp(layer, 0, 2047);
+        let mat_row = textureLoad(pbr_material_lut, vec2<i32>(lut_x, 0), 0);
+        let idx_row = textureLoad(pbr_material_lut, vec2<i32>(lut_x, 1), 0);
+        let norm_layer = i32(round(idx_row.r * 255.0)) + i32(round(idx_row.g * 255.0)) * 256;
+        let spec_layer = i32(round(idx_row.b * 255.0)) + i32(round(idx_row.a * 255.0)) * 256;
+        let tex_luma = dot(tex_color.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        let pbr_mix = clamp(pbr_strength, 0.0, 1.0);
+
+        var target_rough = mat_row.r;
+        var target_metal = mat_row.g;
+        var target_refl = mix(0.28, 0.72, mat_row.a);
+
+        if (spec_layer > 0) {
+            let s_sample = textureSample(pbr_spec_array, pbr_sampler, uv, spec_layer);
+            target_rough = clamp(1.0 - s_sample.r, 0.06, 0.98);
+            if (s_sample.g >= 0.898) {
+                target_metal = 0.88;
+                target_refl = 0.92;
+            } else {
+                target_metal = 0.0;
+                target_refl = clamp(s_sample.g * 2.2, 0.04, 0.85);
+            }
+            if (s_sample.a < 0.996) {
+                pbr_emissive_boost = s_sample.a;
+            }
+        } else if (mat_row.a > 0.45 || mat_row.g > 0.20) {
+            // Bright mineral/metal/crystal texels glint sharper; darker matrix pixels stay rougher
+            let facet_t = smoothstep(0.18, 0.78, tex_luma);
+            target_rough = clamp(mat_row.r + mix(0.14, -0.10, facet_t), 0.08, 0.96);
+            if (mat_row.g > 0.20) {
+                target_metal = clamp(mat_row.g * mix(0.45, 1.15, facet_t), 0.0, 0.95);
+            }
+            target_refl = clamp(target_refl * mix(0.55, 1.20, facet_t), 0.12, 0.92);
+        }
+
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, target_rough, pbr_mix);
+        pbr_input.material.metallic = mix(pbr_input.material.metallic, target_metal, pbr_mix);
+        pbr_input.material.reflectance = mix(pbr_input.material.reflectance, vec3<f32>(target_refl), pbr_mix);
+
+        // Close/medium distance-faded tangent-space micro-relief normals & crevice micro-AO
+        let cam_dist = length(vertex_output.world_position.xyz - view.world_position.xyz);
+        let relief_fade = (1.0 - smoothstep(26.0, 46.0, cam_dist)) * clamp(pbr_strength, 0.0, 1.45);
+        if (relief_fade > 0.01) {
+            var t_axis: vec3<f32>;
+            var b_axis: vec3<f32>;
+            if (abs(norm.y) > 0.85) {
+                t_axis = vec3<f32>(1.0, 0.0, 0.0);
+                b_axis = vec3<f32>(0.0, 0.0, select(-1.0, 1.0, norm.y > 0.0));
+            } else if (abs(norm.x) > 0.85) {
+                t_axis = vec3<f32>(0.0, 0.0, select(1.0, -1.0, norm.x > 0.0));
+                b_axis = vec3<f32>(0.0, -1.0, 0.0);
+            } else if (abs(norm.z) > 0.85) {
+                t_axis = vec3<f32>(select(-1.0, 1.0, norm.z > 0.0), 0.0, 0.0);
+                b_axis = vec3<f32>(0.0, -1.0, 0.0);
+            } else {
+                let ref_up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(norm.y) > 0.9);
+                t_axis = normalize(cross(ref_up, norm));
+                b_axis = normalize(cross(norm, t_axis));
+            }
+
+            if (norm_layer > 0) {
+                let n_sample = textureSample(pbr_normal_array, pbr_sampler, uv, norm_layer);
+                let tx = n_sample.r * 2.0 - 1.0;
+                let ty = n_sample.g * 2.0 - 1.0;
+                let tz = sqrt(max(0.0, 1.0 - tx * tx - ty * ty));
+                let pert_n = normalize(mix(norm, normalize(t_axis * tx + b_axis * ty + norm * tz), clamp(relief_fade, 0.0, 1.0)));
+                pbr_input.world_normal = pert_n;
+                pbr_input.N = pert_n;
+                let cavity_ao = mix(1.0, clamp(n_sample.b, 0.35, 1.0), relief_fade * 0.65);
+                pbr_input.material.base_color = vec4<f32>(pbr_input.material.base_color.rgb * cavity_ao, pbr_input.material.base_color.a);
+            } else if (mat_row.b > 0.02) {
+                let step = 1.0 / 16.0;
+                let uv_r = clamp(uv + vec2<f32>(step, 0.0), vec2<f32>(0.0005), vec2<f32>(0.9995));
+                let uv_d = clamp(uv + vec2<f32>(0.0, step), vec2<f32>(0.0005), vec2<f32>(0.9995));
+                let s_r = textureSample(voxel_texture_array, voxel_sampler, uv_r, layer).rgb;
+                let s_d = textureSample(voxel_texture_array, voxel_sampler, uv_d, layer).rgb;
+                let h_r = dot(s_r, vec3<f32>(0.299, 0.587, 0.114));
+                let h_d = dot(s_d, vec3<f32>(0.299, 0.587, 0.114));
+                let dh_x = (h_r - tex_luma) * mat_row.b * relief_fade * 0.65;
+                let dh_y = (h_d - tex_luma) * mat_row.b * relief_fade * 0.65;
+                let pert_n = normalize(norm - t_axis * dh_x - b_axis * dh_y);
+                pbr_input.world_normal = pert_n;
+                pbr_input.N = pert_n;
+                let crevice_ao = clamp(1.0 + (tex_luma - 0.5 * (h_r + h_d)) * mat_row.b * relief_fade * 0.32, 0.88, 1.06);
+                pbr_input.material.base_color = vec4<f32>(pbr_input.material.base_color.rgb * crevice_ao, pbr_input.material.base_color.a);
+            }
+        }
+    }
+
     // Rain Puddles & Wet Ground Reflections (active during and after rain, dry land only):
     let rain_wetness = voxel_params.w;
     let active_rain = anim_params.w;
@@ -659,6 +756,30 @@ fn fragment(
         out.color = vec4<f32>(tex_color.rgb * vertex_output.color.rgb * 2.5, 1.0);
     } else {
         out.color = apply_pbr_lighting(pbr_input);
+
+        // Analytical sky & sun grazing gloss reflection for crystals, ice, obsidian, gems & metals
+        if (pbr_strength > 0.01 && !is_leaves_block && !is_cross_mesh && !is_item_entity) {
+            let mat_rough = pbr_input.material.perceptual_roughness;
+            let mat_metal = pbr_input.material.metallic;
+            if (mat_rough < 0.50 || mat_metal > 0.20) {
+                let n_dot_v = max(dot(pbr_input.N, pbr_input.V), 0.0);
+                let gloss = clamp(1.0 - mat_rough, 0.0, 1.0);
+                let fres = pow(1.0 - n_dot_v, 3.5);
+                let sun_dir = sun_dir_and_factor.xyz;
+                let half_vec = normalize(sun_dir + pbr_input.V);
+                let spec_pow = mix(12.0, 64.0, gloss);
+                let sun_glint = pow(max(dot(pbr_input.N, half_vec), 0.0), spec_pow) * sun_dir_and_factor.w;
+                let sky_luma = clamp(0.20 + max(sun_dir.y, 0.0) * 1.25, 0.14, 0.92);
+                let env_sky = mix(vec3<f32>(0.16, 0.20, 0.30), vec3<f32>(0.58, 0.68, 0.80), sky_luma);
+                let tint_refl = mix(vec3<f32>(1.0), tex_color.rgb * 1.35, mat_metal);
+                let spec_amt = clamp((fres * 0.24 * gloss + sun_glint * (0.28 * gloss + 0.18 * mat_metal)) * pbr_strength, 0.0, 0.38 * pbr_strength);
+                let refl_rgb = mix(env_sky, sun_color_and_cloud.rgb * 1.15, clamp(sun_glint * 2.0, 0.0, 1.0)) * tint_refl;
+                out.color = vec4<f32>(out.color.rgb + refl_rgb * spec_amt, out.color.a);
+            }
+            if (pbr_emissive_boost > 0.005) {
+                out.color = vec4<f32>(out.color.rgb + tex_color.rgb * pbr_emissive_boost * 1.6, out.color.a);
+            }
+        }
 
         // Grazing-angle sky reflection sheen & subtle pixel-art ripple glint on rain puddles
         if (puddle_mask > 0.01) {

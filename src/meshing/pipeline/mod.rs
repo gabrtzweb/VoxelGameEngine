@@ -18,7 +18,7 @@ use bevy::{
 use super::{
     culling::CaveCullingState,
     greedy::ChunkMesher,
-    textures::{VoxelTextureRegistry, build_mask_texture_array, build_voxel_texture_array},
+    textures::{VoxelTextureRegistry, build_mask_texture_array, build_voxel_texture_array_with_pbr},
 };
 use crate::environment::foliage::GrassChunkMaterial;
 use crate::world::{Chunk, VoxelWorld};
@@ -52,6 +52,13 @@ pub struct OpaqueVoxelMaterial {
     pub border_fog_color: Vec4,
     #[uniform(112)]
     pub border_fog_range: Vec4,
+    #[texture(113)]
+    pub pbr_material_lut: Handle<Image>,
+    #[texture(114, dimension = "2d_array")]
+    #[sampler(116)]
+    pub pbr_normal_array: Handle<Image>,
+    #[texture(115, dimension = "2d_array")]
+    pub pbr_spec_array: Handle<Image>,
 }
 
 impl MaterialExtension for OpaqueVoxelMaterial {
@@ -329,7 +336,7 @@ pub fn setup_chunk_material(
     grass_material_handle: Option<Res<crate::environment::foliage::GrassMaterialHandle>>,
     local_config: Option<Res<crate::core::config::LocalConfig>>,
 ) {
-    let (texture_array_image, mut texture_registry) = build_voxel_texture_array();
+    let (texture_array_image, mut texture_registry, pbr_assets) = build_voxel_texture_array_with_pbr();
     if let Some(cfg) = &local_config {
         texture_registry.leaf_culling = cfg.leaf_culling;
         texture_registry.leaves_style = cfg.leaves_style;
@@ -340,11 +347,17 @@ pub fn setup_chunk_material(
     let texture_array = images.add(texture_array_image);
     let mask_texture_array_image = build_mask_texture_array();
     let mask_texture_array = images.add(mask_texture_array_image);
+    let pbr_material_lut = images.add(pbr_assets.material_lut);
+    let pbr_normal_array = images.add(pbr_assets.normal_array);
+    let pbr_spec_array = images.add(pbr_assets.spec_array);
     let noise_texture = asset_server.load("textures/shaders/voxel_detile_noise.png");
 
     let coat_strength = local_config
         .as_ref()
         .map_or(0.28, |cfg| cfg.coated_textures.strength());
+    let hybrid_pbr_strength = local_config
+        .as_ref()
+        .map_or(1.0, |cfg| cfg.hybrid_pbr.strength());
     let waving_foliage_flag = local_config
         .as_ref()
         .map_or(1.0, |cfg| if cfg.waving_foliage { 1.0 } else { 0.0 });
@@ -377,7 +390,10 @@ pub fn setup_chunk_material(
             sun_color_and_cloud: Vec4::new(1.0, 0.88, 0.66, 0.22),
             player_push_pos: Vec4::ZERO,
             border_fog_color: Vec4::ZERO,
-            border_fog_range: Vec4::new(256.0, 384.0, 0.0, 0.0),
+            border_fog_range: Vec4::new(256.0, 384.0, 0.0, hybrid_pbr_strength),
+            pbr_material_lut,
+            pbr_normal_array,
+            pbr_spec_array,
         },
     };
     let opaque = opaque_materials.add(opaque_mat.clone());

@@ -18,9 +18,14 @@ pub enum EnemyFamily {
     Orc,
     Goblin,
     Troll,
+    Skeleton,
+    Slime,
+    Ghoul,
+    Wraith,
+    Banshee,
 }
 
-/// The 9 initial hostile enemy subraces (3 families x 3 variants, 3 skin tones each = 27 tones).
+/// Hostile enemy subraces (Orcs, Goblins, Trolls, Skeletons, Slimes, Ghoul, Wraith, Banshee).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EnemySubrace {
     // Orcs
@@ -35,10 +40,22 @@ pub enum EnemySubrace {
     IceTroll,
     RockTroll,
     DeepTroll,
+    // Skeletons (3 distinct silhouettes x 3 biome variants each)
+    SkeletonSoldier,
+    SkeletonStalker,
+    SkeletonBrute,
+    // Slimes (linked to existing Slime blocks & Slime Ball drops)
+    SlimeGreen,
+    SlimeBlue,
+    SlimeRed,
+    // Undead & Spectral horrors
+    Ghoul,
+    Wraith,
+    Banshee,
 }
 
 impl EnemySubrace {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 18] = [
         Self::PlainsOrc,
         Self::AshOrc,
         Self::SteppeOrc,
@@ -48,6 +65,15 @@ impl EnemySubrace {
         Self::IceTroll,
         Self::RockTroll,
         Self::DeepTroll,
+        Self::SkeletonSoldier,
+        Self::SkeletonStalker,
+        Self::SkeletonBrute,
+        Self::SlimeGreen,
+        Self::SlimeBlue,
+        Self::SlimeRed,
+        Self::Ghoul,
+        Self::Wraith,
+        Self::Banshee,
     ];
 
     pub fn family(self) -> EnemyFamily {
@@ -55,6 +81,28 @@ impl EnemySubrace {
             Self::PlainsOrc | Self::AshOrc | Self::SteppeOrc => EnemyFamily::Orc,
             Self::ForestGoblin | Self::CaveGoblin | Self::SwampGoblin => EnemyFamily::Goblin,
             Self::IceTroll | Self::RockTroll | Self::DeepTroll => EnemyFamily::Troll,
+            Self::SkeletonSoldier | Self::SkeletonStalker | Self::SkeletonBrute => {
+                EnemyFamily::Skeleton
+            }
+            Self::SlimeGreen | Self::SlimeBlue | Self::SlimeRed => EnemyFamily::Slime,
+            Self::Ghoul => EnemyFamily::Ghoul,
+            Self::Wraith => EnemyFamily::Wraith,
+            Self::Banshee => EnemyFamily::Banshee,
+        }
+    }
+
+    pub fn model_name(self) -> &'static str {
+        match self {
+            Self::PlainsOrc | Self::AshOrc | Self::SteppeOrc => "enemy_orc",
+            Self::ForestGoblin | Self::CaveGoblin | Self::SwampGoblin => "enemy_goblin",
+            Self::IceTroll | Self::RockTroll | Self::DeepTroll => "enemy_troll",
+            Self::SkeletonSoldier => "enemy_skeleton_soldier",
+            Self::SkeletonStalker => "enemy_skeleton_stalker",
+            Self::SkeletonBrute => "enemy_skeleton_brute",
+            Self::SlimeGreen | Self::SlimeBlue | Self::SlimeRed => "enemy_slime",
+            Self::Ghoul => "enemy_ghoul",
+            Self::Wraith => "enemy_wraith",
+            Self::Banshee => "enemy_banshee",
         }
     }
 
@@ -69,6 +117,15 @@ impl EnemySubrace {
             Self::IceTroll => "troll_ice",
             Self::RockTroll => "troll_rock",
             Self::DeepTroll => "troll_deep",
+            Self::SkeletonSoldier => "skeleton_soldier",
+            Self::SkeletonStalker => "skeleton_stalker",
+            Self::SkeletonBrute => "skeleton_brute",
+            Self::SlimeGreen => "slime_green",
+            Self::SlimeBlue => "slime_blue",
+            Self::SlimeRed => "slime_red",
+            Self::Ghoul => "ghoul",
+            Self::Wraith => "wraith",
+            Self::Banshee => "banshee",
         }
     }
 
@@ -83,6 +140,15 @@ impl EnemySubrace {
             Self::IceTroll => "mob.troll_ice",
             Self::RockTroll => "mob.troll_rock",
             Self::DeepTroll => "mob.troll_deep",
+            Self::SkeletonSoldier => "mob.skeleton_soldier",
+            Self::SkeletonStalker => "mob.skeleton_stalker",
+            Self::SkeletonBrute => "mob.skeleton_brute",
+            Self::SlimeGreen => "mob.slime_green",
+            Self::SlimeBlue => "mob.slime_blue",
+            Self::SlimeRed => "mob.slime_red",
+            Self::Ghoul => "mob.ghoul",
+            Self::Wraith => "mob.wraith",
+            Self::Banshee => "mob.banshee",
         }
     }
 
@@ -97,6 +163,15 @@ impl EnemySubrace {
             Self::IceTroll => "Ice Troll",
             Self::RockTroll => "Rock Troll",
             Self::DeepTroll => "Deep Troll",
+            Self::SkeletonSoldier => "Skeleton Soldier",
+            Self::SkeletonStalker => "Skeleton Stalker",
+            Self::SkeletonBrute => "Skeleton Brute",
+            Self::SlimeGreen => "Green Slime",
+            Self::SlimeBlue => "Blue Slime",
+            Self::SlimeRed => "Red Slime",
+            Self::Ghoul => "Ghoul",
+            Self::Wraith => "Wraith",
+            Self::Banshee => "Banshee",
         }
     }
 }
@@ -617,7 +692,7 @@ pub enum MobKind {
 }
 
 impl MobKind {
-    pub const ALL: [Self; 81] = [
+    pub const ALL: [Self; 90] = [
         // Mammals (16)
         Self::Animal(AnimalKind::Cow),
         Self::Animal(AnimalKind::Pig),
@@ -687,7 +762,7 @@ impl MobKind {
         // Giant Squid & Jellyfish
         Self::Animal(AnimalKind::GiantSquid),
         Self::Animal(AnimalKind::Jelly),
-        // Enemies (9)
+        // Enemies (18)
         Self::Enemy(EnemySubrace::PlainsOrc),
         Self::Enemy(EnemySubrace::AshOrc),
         Self::Enemy(EnemySubrace::SteppeOrc),
@@ -697,6 +772,15 @@ impl MobKind {
         Self::Enemy(EnemySubrace::IceTroll),
         Self::Enemy(EnemySubrace::RockTroll),
         Self::Enemy(EnemySubrace::DeepTroll),
+        Self::Enemy(EnemySubrace::SkeletonSoldier),
+        Self::Enemy(EnemySubrace::SkeletonStalker),
+        Self::Enemy(EnemySubrace::SkeletonBrute),
+        Self::Enemy(EnemySubrace::SlimeGreen),
+        Self::Enemy(EnemySubrace::SlimeBlue),
+        Self::Enemy(EnemySubrace::SlimeRed),
+        Self::Enemy(EnemySubrace::Ghoul),
+        Self::Enemy(EnemySubrace::Wraith),
+        Self::Enemy(EnemySubrace::Banshee),
         // NPCs (9)
         Self::Npc(CharacterSubrace::Nordling),
         Self::Npc(CharacterSubrace::Sunlander),
@@ -715,6 +799,13 @@ impl MobKind {
 
     pub fn is_aerial(self) -> bool {
         matches!(self, Self::Animal(a) if a.is_aerial())
+    }
+
+    pub fn is_hovering(self) -> bool {
+        matches!(
+            self,
+            Self::Enemy(EnemySubrace::Wraith | EnemySubrace::Banshee)
+        )
     }
 
     pub fn is_npc(self) -> bool {
@@ -1514,6 +1605,117 @@ impl MobKind {
                     disposition: MobDisposition::Hostile,
                     drops: &[(Voxel::FoodRottenFlesh, 1, 3), (Voxel::DropRawCopper, 1, 3)],
                 },
+                EnemyFamily::Skeleton => match subrace {
+                    EnemySubrace::SkeletonBrute => MobSpec {
+                        max_health: 115.0,
+                        walk_speed: 2.1,
+                        run_speed: 4.1,
+                        attack_damage: 14.5,
+                        attack_range: 2.25,
+                        attack_cooldown: 1.60,
+                        sight_range: 18.0,
+                        hearing_range: 13.0,
+                        half_width: 0.50,
+                        height: 2.30,
+                        disposition: MobDisposition::Hostile,
+                        drops: &[(Voxel::DropRawIron, 1, 2)],
+                    },
+                    EnemySubrace::SkeletonStalker => MobSpec {
+                        max_health: 44.0,
+                        walk_speed: 3.0,
+                        run_speed: 5.9,
+                        attack_damage: 8.0,
+                        attack_range: 1.75,
+                        attack_cooldown: 0.90,
+                        sight_range: 22.0,
+                        hearing_range: 16.0,
+                        half_width: 0.34,
+                        height: 1.74,
+                        disposition: MobDisposition::Hostile,
+                        drops: &[(Voxel::DropRawCopper, 1, 1)],
+                    },
+                    _ => MobSpec {
+                        max_health: 64.0,
+                        walk_speed: 2.4,
+                        run_speed: 4.8,
+                        attack_damage: 10.0,
+                        attack_range: 2.0,
+                        attack_cooldown: 1.25,
+                        sight_range: 20.0,
+                        hearing_range: 14.0,
+                        half_width: 0.38,
+                        height: 1.92,
+                        disposition: MobDisposition::Hostile,
+                        drops: &[(Voxel::DropRawIron, 0, 1), (Voxel::DropRawCopper, 1, 1)],
+                    },
+                },
+                EnemyFamily::Slime => MobSpec {
+                    max_health: match subrace {
+                        EnemySubrace::SlimeRed => 48.0,
+                        EnemySubrace::SlimeBlue => 36.0,
+                        _ => 32.0,
+                    },
+                    walk_speed: 1.8,
+                    run_speed: 3.4,
+                    attack_damage: match subrace {
+                        EnemySubrace::SlimeRed => 8.5,
+                        _ => 6.0,
+                    },
+                    attack_range: 1.45,
+                    attack_cooldown: 1.20,
+                    sight_range: 16.0,
+                    hearing_range: 10.0,
+                    half_width: 0.72,
+                    height: 1.48,
+                    disposition: MobDisposition::Hostile,
+                    drops: match subrace {
+                        EnemySubrace::SlimeBlue => &[(Voxel::DropSlimeBallBlue, 1, 3)],
+                        EnemySubrace::SlimeRed => &[(Voxel::DropSlimeBallRed, 1, 3)],
+                        _ => &[(Voxel::DropSlimeBallGreen, 1, 3)],
+                    },
+                },
+                EnemyFamily::Ghoul => MobSpec {
+                    max_health: 58.0,
+                    walk_speed: 2.8,
+                    run_speed: 5.8,
+                    attack_damage: 9.5,
+                    attack_range: 1.85,
+                    attack_cooldown: 1.05,
+                    sight_range: 20.0,
+                    hearing_range: 18.0,
+                    half_width: 0.38,
+                    height: 1.66,
+                    disposition: MobDisposition::Hostile,
+                    drops: &[(Voxel::FoodRottenFlesh, 1, 2)],
+                },
+                EnemyFamily::Wraith => MobSpec {
+                    max_health: 78.0,
+                    walk_speed: 2.5,
+                    run_speed: 5.0,
+                    attack_damage: 13.0,
+                    attack_range: 2.20,
+                    attack_cooldown: 1.30,
+                    sight_range: 24.0,
+                    hearing_range: 18.0,
+                    half_width: 0.42,
+                    height: 2.15,
+                    disposition: MobDisposition::Hostile,
+                    drops: &[(Voxel::DropRawIron, 0, 1)],
+                },
+                EnemyFamily::Banshee => MobSpec {
+                    max_health: 68.0,
+                    walk_speed: 2.7,
+                    run_speed: 5.4,
+                    attack_damage: 12.0,
+                    attack_range: 2.40,
+                    attack_cooldown: 1.25,
+                    sight_range: 24.0,
+                    hearing_range: 20.0,
+                    half_width: 0.38,
+                    height: 2.05,
+                    disposition: MobDisposition::Hostile,
+                    drops: &[(Voxel::DropRawCopper, 1, 2)],
+                },
             },
         }
     }
@@ -1748,10 +1950,12 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("arctic")
         || name.contains("frozen")
     {
-        return Some(match roll % 4 {
-            0 => EnemySubrace::IceTroll,
-            1 => EnemySubrace::CaveGoblin,
-            _ => EnemySubrace::IceTroll,
+        return Some(match roll % 6 {
+            0 | 1 => EnemySubrace::IceTroll,
+            2 => EnemySubrace::SlimeBlue,
+            3 => EnemySubrace::Wraith,
+            4 => EnemySubrace::SkeletonSoldier,
+            _ => EnemySubrace::CaveGoblin,
         });
     }
     if name.contains("ash")
@@ -1761,10 +1965,12 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("obsidian")
         || name.contains("wasteland")
     {
-        return Some(match roll % 3 {
-            0 => EnemySubrace::AshOrc,
-            1 => EnemySubrace::AshOrc,
-            _ => EnemySubrace::DeepTroll,
+        return Some(match roll % 6 {
+            0 | 1 => EnemySubrace::AshOrc,
+            2 => EnemySubrace::SlimeRed,
+            3 => EnemySubrace::SkeletonBrute,
+            4 => EnemySubrace::DeepTroll,
+            _ => EnemySubrace::Wraith,
         });
     }
     if name.contains("swamp")
@@ -1773,8 +1979,12 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("mire")
         || name.contains("mangrove")
     {
-        return Some(match roll % 3 {
+        return Some(match roll % 7 {
             0 | 1 => EnemySubrace::SwampGoblin,
+            2 => EnemySubrace::SlimeGreen,
+            3 => EnemySubrace::Ghoul,
+            4 => EnemySubrace::Banshee,
+            5 => EnemySubrace::SkeletonStalker,
             _ => EnemySubrace::PlainsOrc,
         });
     }
@@ -1786,9 +1996,12 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("crag")
         || name.contains("highland")
     {
-        return Some(match roll % 3 {
+        return Some(match roll % 6 {
             0 => EnemySubrace::RockTroll,
             1 => EnemySubrace::CaveGoblin,
+            2 => EnemySubrace::SkeletonBrute,
+            3 => EnemySubrace::SkeletonSoldier,
+            4 => EnemySubrace::SlimeBlue,
             _ => EnemySubrace::SteppeOrc,
         });
     }
@@ -1798,8 +2011,10 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("badland")
         || name.contains("shrub")
     {
-        return Some(match roll % 3 {
+        return Some(match roll % 5 {
             0 | 1 => EnemySubrace::SteppeOrc,
+            2 => EnemySubrace::SkeletonSoldier,
+            3 => EnemySubrace::SkeletonStalker,
             _ => EnemySubrace::RockTroll,
         });
     }
@@ -1809,20 +2024,32 @@ pub fn pick_biome_enemy(biome: BiomeType, roll: u32) -> Option<EnemySubrace> {
         || name.contains("jungle")
         || name.contains("grove")
     {
-        return Some(match roll % 3 {
+        return Some(match roll % 7 {
             0 | 1 => EnemySubrace::ForestGoblin,
+            2 => EnemySubrace::SlimeGreen,
+            3 => EnemySubrace::SkeletonStalker,
+            4 => EnemySubrace::Ghoul,
+            5 => EnemySubrace::Banshee,
             _ => EnemySubrace::PlainsOrc,
         });
     }
     if name.contains("dark") || name.contains("shadow") || name.contains("cursed") {
-        return Some(match roll % 2 {
+        return Some(match roll % 6 {
             0 => EnemySubrace::DeepTroll,
+            1 => EnemySubrace::Wraith,
+            2 => EnemySubrace::Banshee,
+            3 => EnemySubrace::Ghoul,
+            4 => EnemySubrace::SkeletonBrute,
             _ => EnemySubrace::CaveGoblin,
         });
     }
     // Plains, meadows, river valleys
-    Some(match roll % 3 {
-        0 | 1 => EnemySubrace::PlainsOrc,
-        _ => EnemySubrace::ForestGoblin,
+    Some(match roll % 6 {
+        0 => EnemySubrace::PlainsOrc,
+        1 => EnemySubrace::ForestGoblin,
+        2 => EnemySubrace::SkeletonSoldier,
+        3 => EnemySubrace::SlimeGreen,
+        4 => EnemySubrace::Ghoul,
+        _ => EnemySubrace::Wraith,
     })
 }

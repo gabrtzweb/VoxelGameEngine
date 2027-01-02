@@ -481,6 +481,45 @@ pub fn voxel_item_texture_path(voxel: Voxel) -> Option<&'static str> {
         Voxel::CraftFabricPurple => Some("assets/textures/items/craft_fabric_purple.png"),
         Voxel::CraftFabricRed => Some("assets/textures/items/craft_fabric_red.png"),
         Voxel::CraftFabricYellow => Some("assets/textures/items/craft_fabric_yellow.png"),
+        Voxel::CrystalAmethystCluster => {
+            Some("assets/textures/items/item_crystal_cluster_amethyst.png")
+        }
+        Voxel::CrystalAmethystGlinted => {
+            Some("assets/textures/items/item_crystal_glinted_cluster_amethyst.png")
+        }
+        Voxel::CrystalAquamarineCluster => {
+            Some("assets/textures/items/item_crystal_cluster_aquamarine.png")
+        }
+        Voxel::CrystalAquamarineGlinted => {
+            Some("assets/textures/items/item_crystal_glinted_cluster_aquamarine.png")
+        }
+        Voxel::CrystalCitrineCluster => {
+            Some("assets/textures/items/item_crystal_cluster_citrine.png")
+        }
+        Voxel::CrystalCitrineGlinted => {
+            Some("assets/textures/items/item_crystal_glinted_cluster_citrine.png")
+        }
+        Voxel::CrystalQuartzCluster => {
+            Some("assets/textures/items/item_crystal_cluster_quartz.png")
+        }
+        Voxel::CrystalQuartzGlinted => {
+            Some("assets/textures/items/item_crystal_glinted_cluster_quartz.png")
+        }
+        Voxel::OreCoalCluster => Some("assets/textures/items/item_ore_cluster_coal.png"),
+        Voxel::OreSulfurCluster => Some("assets/textures/items/item_ore_cluster_sulfur.png"),
+        Voxel::OreUraniumCluster => Some("assets/textures/items/item_ore_cluster_uranium.png"),
+        Voxel::OreDiamondCluster => Some("assets/textures/items/item_ore_cluster_diamond.png"),
+        Voxel::OreEmeraldCluster => Some("assets/textures/items/item_ore_cluster_emerald.png"),
+        Voxel::OreJadeCluster => Some("assets/textures/items/item_ore_cluster_jade.png"),
+        Voxel::OreRubyCluster => Some("assets/textures/items/item_ore_cluster_ruby.png"),
+        Voxel::OreSapphireCluster => Some("assets/textures/items/item_ore_cluster_sapphire.png"),
+        Voxel::OreTopazCluster => Some("assets/textures/items/item_ore_cluster_topaz.png"),
+        Voxel::OreCopperCluster => Some("assets/textures/items/item_ore_cluster_copper.png"),
+        Voxel::OreGoldCluster => Some("assets/textures/items/item_ore_cluster_gold.png"),
+        Voxel::OreIronCluster => Some("assets/textures/items/item_ore_cluster_iron.png"),
+        Voxel::OreSilverCluster => Some("assets/textures/items/item_ore_cluster_silver.png"),
+        Voxel::OreTungstenCluster => Some("assets/textures/items/item_ore_cluster_tungsten.png"),
+        Voxel::OreZincCluster => Some("assets/textures/items/item_ore_cluster_zinc.png"),
         _ => None,
     }
 }

@@ -343,6 +343,54 @@ impl TargetFpsLimit {
     }
 }
 
+/// Hybrid PBR material intensity (presets + optional normal/specular sidecar maps).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum HybridPbrMode {
+    Off,
+    Subtle,
+    #[default]
+    Standard,
+    Rich,
+}
+
+impl HybridPbrMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::Subtle => "Subtle",
+            Self::Standard => "Standard",
+            Self::Rich => "Rich",
+        }
+    }
+
+    pub fn strength(self) -> f32 {
+        match self {
+            Self::Off => 0.0,
+            Self::Subtle => 0.55,
+            Self::Standard => 1.0,
+            Self::Rich => 1.40,
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::Subtle,
+            Self::Subtle => Self::Standard,
+            Self::Standard => Self::Rich,
+            Self::Rich => Self::Off,
+        }
+    }
+
+    pub fn prev(self) -> Self {
+        match self {
+            Self::Off => Self::Rich,
+            Self::Subtle => Self::Off,
+            Self::Standard => Self::Subtle,
+            Self::Rich => Self::Standard,
+        }
+    }
+}
+
 /// Coated texture tactile micro-variation intensity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum CoatedTextureMode {
@@ -708,6 +756,10 @@ pub struct LocalConfig {
     #[serde(default = "default_coated_textures")]
     pub coated_textures: CoatedTextureMode,
 
+    /// Hybrid PBR material intensity (Off, Subtle, Standard, Rich).
+    #[serde(default = "default_hybrid_pbr")]
+    pub hybrid_pbr: HybridPbrMode,
+
     /// Experimental painterly (anisotropic Kuwahara) post-processing filter.
     #[serde(default)]
     pub painterly_enabled: bool,
@@ -897,6 +949,10 @@ impl ScreenshotMode {
 
 fn default_coated_textures() -> CoatedTextureMode {
     CoatedTextureMode::Medium
+}
+
+fn default_hybrid_pbr() -> HybridPbrMode {
+    HybridPbrMode::Standard
 }
 
 fn default_waving_foliage() -> bool {
@@ -1181,6 +1237,7 @@ impl Default for LocalConfig {
             grass_density: default_grass_density(),
             grass_particles: default_grass_particles(),
             coated_textures: default_coated_textures(),
+            hybrid_pbr: default_hybrid_pbr(),
             painterly_enabled: false,
             waving_foliage: default_waving_foliage(),
             leaf_culling: default_leaf_culling(),

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 
-use super::super::species::{AnimalKind, EnemyFamily};
+use super::super::species::{AnimalKind, EnemySubrace};
 use super::PX;
 
 /// High-level anatomical role driving procedural bone animation relative to rest pose.
@@ -448,13 +448,9 @@ pub fn load_entity_model_def(kind: AnimalKind, is_baby: bool) -> Option<EntityMo
     }
 }
 
-/// Loads `assets/models/entities/enemy_<family>.json` from disk.
-pub fn load_enemy_model_def(family: EnemyFamily) -> Option<EntityModelDef> {
-    let name = match family {
-        EnemyFamily::Orc => "enemy_orc",
-        EnemyFamily::Goblin => "enemy_goblin",
-        EnemyFamily::Troll => "enemy_troll",
-    };
+/// Loads `assets/models/entities/<model_name>.json` for a hostile enemy subrace.
+pub fn load_enemy_model_def(subrace: EnemySubrace) -> Option<EntityModelDef> {
+    let name = subrace.model_name();
     let path = format!("assets/models/entities/{name}.json");
     let text = std::fs::read_to_string(Path::new(&path)).ok()?;
     match serde_json::from_str::<EntityModelDef>(&text) {

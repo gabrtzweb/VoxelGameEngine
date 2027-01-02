@@ -734,8 +734,14 @@ pub fn teardown_world_session(w: &mut World, deactivate_session: bool) {
     if let Some(mut q) = w.get_resource_mut::<ChunkStreamingQueues>() {
         *q = ChunkStreamingQueues::default();
     }
+    let keep_display_pause = !deactivate_session
+        && w.get_resource::<crate::generation::TerrainGenerator>()
+            .is_some_and(|g| g.block_lab_mode)
+        && w.get_resource::<crate::core::LocalConfig>()
+            .is_some_and(|c| c.display_world_time_paused);
     if let Some(mut env) = w.get_resource_mut::<crate::environment::EnvironmentState>() {
         *env = crate::environment::EnvironmentState::default();
+        env.is_time_paused = keep_display_pause;
     }
     if let Some(mut weather) = w.get_resource_mut::<crate::environment::weather::WeatherManager>() {
         *weather = crate::environment::weather::WeatherManager::default();

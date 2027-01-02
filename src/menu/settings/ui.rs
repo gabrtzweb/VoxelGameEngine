@@ -1256,6 +1256,18 @@ pub(super) fn spawn_settings_menu(
                                                 &kit,
                                             );
 
+                                            // Hybrid PBR Materials Stepper
+                                            spawn_stepper_row(
+                                                col_left,
+                                                loc.t("menu.settings.hybrid_pbr"),
+                                                format_hybrid_pbr(local_config.hybrid_pbr, &loc),
+                                                SettingsAction::DecHybridPbr,
+                                                SettingsAction::IncHybridPbr,
+                                                HybridPbrLabel,
+                                                font_handle.as_ref(),
+                                                &kit,
+                                            );
+
                                             // Painterly Mode (Experimental Kuwahara) Toggle
                                             spawn_toggle_button(
                                                 col_left,

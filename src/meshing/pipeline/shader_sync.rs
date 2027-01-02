@@ -147,7 +147,15 @@ pub fn sync_voxel_shader_settings(
         total_chunks as f32 * crate::world::CHUNK_SIZE as f32 * crate::world::VOXEL_SIZE;
     let border_start = render_radius * 0.72;
     let border_end = render_radius * 0.98;
-    let border_fog_range = Vec4::new(border_start, border_end, border_start * border_start, 0.0);
+    let hybrid_pbr_strength = local_config
+        .as_ref()
+        .map_or(1.0, |cfg| cfg.hybrid_pbr.strength());
+    let border_fog_range = Vec4::new(
+        border_start,
+        border_end,
+        border_start * border_start,
+        hybrid_pbr_strength,
+    );
 
     let env_dirty = needs_static_update
         || opaque_materials
@@ -165,7 +173,11 @@ pub fn sync_voxel_shader_settings(
                         .max_element()
                         > 0.004
                     || (e.border_fog_color - border_fog_color).abs().max_element() > 0.004
-                    || (e.border_fog_range - border_fog_range).abs().max_element() > 0.5
+                    || (e.border_fog_range.truncate() - border_fog_range.truncate())
+                        .abs()
+                        .max_element()
+                        > 0.5
+                    || (e.border_fog_range.w - border_fog_range.w).abs() > 0.01
             });
 
     let push_dirty = opaque_materials

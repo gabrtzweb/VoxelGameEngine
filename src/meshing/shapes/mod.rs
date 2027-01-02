@@ -1,9 +1,11 @@
+pub mod crystal;
 pub mod fixtures;
 pub mod helpers;
 pub mod mushroom;
 pub mod pillars_walls;
 pub mod slabs_stairs;
 
+pub use crystal::*;
 pub use fixtures::*;
 pub use helpers::{
     is_submerged_fixture, mesh_waterlogged_envelope, push_quad_face, push_quad_face_mask,
@@ -1393,6 +1395,61 @@ pub fn mesh_shaped_voxels(
             );
             continue;
         }
+        if voxel.is_crystal_cluster() {
+            let eff_frames = if is_shape_underwater {
+                (frame_count.max(1) as f32) + 4096.0
+            } else {
+                frame_count.max(1) as f32
+            };
+            crystal::mesh_crystal_cluster_3d(
+                buffers,
+                fx,
+                fy,
+                fz,
+                world_voxel,
+                voxel,
+                orientation,
+                side_layer,
+                eff_frames,
+            );
+            continue;
+        }
+        if voxel.is_ore_cluster() || shape == BlockShape::OreCluster {
+            let eff_frames = if is_shape_underwater {
+                (frame_count.max(1) as f32) + 4096.0
+            } else {
+                frame_count.max(1) as f32
+            };
+            crystal::mesh_ore_cluster_3d(
+                buffers,
+                fx,
+                fy,
+                fz,
+                world_voxel,
+                voxel,
+                orientation,
+                side_layer,
+                eff_frames,
+            );
+            if let Some(fluid_voxel) = submerged_fluid_for(world, world_voxel, voxel) {
+                let fluid_buf = if fluid_voxel.is_fluid_opaque() {
+                    &mut *opaque_buffers
+                } else {
+                    &mut *transparent_buffers
+                };
+                mesh_waterlogged_envelope(
+                    world,
+                    fluid_buf,
+                    fluid_voxel,
+                    world_voxel,
+                    fx,
+                    fy,
+                    fz,
+                    textures,
+                );
+            }
+            continue;
+        }
         if voxel.is_cross_billboard() || shape == BlockShape::CrossBillboard {
             let (cross_layer, cross_orient) = if voxel == Voxel::VegeRootlet && orientation == 1 {
                 (top_layer, 0)
@@ -1635,6 +1692,7 @@ pub fn mesh_shaped_voxels(
             | BlockShape::Spire
             | BlockShape::BanyanRoot
             | BlockShape::ConnectedSheet
+            | BlockShape::OreCluster
             | BlockShape::PalmSkirt => unreachable!(),
             BlockShape::Full | BlockShape::Column | BlockShape::Cocoon | BlockShape::Carpet => {
                 mesh_column_cocoon(

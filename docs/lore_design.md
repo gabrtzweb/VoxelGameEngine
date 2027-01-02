@@ -69,11 +69,11 @@ Connected directly to the 3 core races × 3 subraces in `src/player/race.rs`.
 
 ## 5. Creatures, Wildlife & Hostile Factions
 
-Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entities/`, and the Journal Bestiary (**81** total entities: **63** Wildlife, **9** Hostile Enemies, **9** Playable-Race NPCs).
+Connected to `src/entities/`, `assets/models/entities/`, `assets/textures/entities/`, and the Journal Bestiary (**90** total entities: **63** Wildlife, **18** Hostile Enemies, **9** Playable-Race NPCs).
 
-### 5.1 Hostile Factions (9) — `[Lore TBD]`
+### 5.1 Hostile Factions (18) — `[Lore TBD]`
 
-Custom-UV articulated 3D rigs (`assets/models/entities/enemy_orc.json`, `enemy_goblin.json`, `enemy_troll.json`) with **27** hand-shaded pixel-art UV variants (`3` skin/gear tones per subrace), dedicated combat/idle audio, OBB hitboxes, and live 3D isometric portraits.
+Custom-UV articulated 3D rigs (`assets/models/entities/enemy_*.json`) with **54** hand-shaded pixel-art UV variants (`3` skin/gear tones per subrace), **no baked weapons** (ready for future equipped in-game items), dedicated combat/idle audio, OBB hitboxes, hovering/squash-stretch kinematics, and live 3D isometric portraits.
 
 | Family | Subrace | Entity ID | Model / Scale | Habitat / Notes |
 | :--- | :--- | :--- | :--- | :--- |
@@ -86,6 +86,15 @@ Custom-UV articulated 3D rigs (`assets/models/entities/enemy_orc.json`, `enemy_g
 | Trolls | Ice Troll | `troll_ice` | `enemy_troll.json` (`~3.07 m`) | Frozen tundra & glaciers — `[TBD]` |
 | Trolls | Rock Troll | `troll_rock` | `enemy_troll.json` (`~3.07 m`) | Highland crags & mountains — `[TBD]` |
 | Trolls | Deep Troll | `troll_deep` | `enemy_troll.json` (`~3.07 m`) | Deep subterranean strata — `[TBD]` |
+| Skeletons | Skeleton Soldier | `skeleton_soldier` | `enemy_skeleton_soldier.json` (`~1.90 m`) | Crypt, mossy & charred variants — `[TBD]` |
+| Skeletons | Skeleton Stalker | `skeleton_stalker` | `enemy_skeleton_stalker.json` (`~1.74 m`) | Hooded lean scout (crypt/mossy/charred) — `[TBD]` |
+| Skeletons | Skeleton Brute | `skeleton_brute` | `enemy_skeleton_brute.json` (`~2.30 m`) | Heavy iron-bound juggernaut — `[TBD]` |
+| Slimes | Green Slime | `slime_green` | `enemy_slime.json` (`~0.95 m`) | Swamps/forests; drops `DropSlimeBallGreen` |
+| Slimes | Blue Slime | `slime_blue` | `enemy_slime.json` (`~0.95 m`) | Cold/mountain biomes; drops `DropSlimeBallBlue` |
+| Slimes | Red Slime | `slime_red` | `enemy_slime.json` (`~0.95 m`) | Volcanic/ash biomes; drops `DropSlimeBallRed` |
+| Undead | Ghoul | `ghoul` | `enemy_ghoul.json` (`~1.62 m`) | Hunched blocky scavenger — `[TBD]` |
+| Spectral | Wraith | `wraith` | `enemy_wraith.json` (`~2.10 m`, hover) | Hooded void figure with glowing eyes & exposed ribs |
+| Spectral | Banshee | `banshee` | `enemy_banshee.json` (`~2.00 m`, hover) | Translucent wailing spirit with flowing hair |
 
 ### 5.2 Playable-Race NPCs (9) — `[Lore TBD]`
 
@@ -190,6 +199,27 @@ Custom-UV articulated 3D rigs (`assets/models/entities/enemy_orc.json`, `enemy_g
 - **Birds & Aerial:** Strong coverage across 14 species; optional goose/owl/eagle variants later.
 - **Terrestrial Mammals:** Core roster now solid at 16 species; optional smaller critters (squirrel, raccoon, beaver, badger) or herd megafauna (bison, moose).
 - **Reptiles, Amphibians & Insects:** Greatly improved with tortoise, frog, crab, bee, scorpion, and both spiders; optional butterflies, fireflies, dragonflies, snakes, and lizards for future ambient life.
+
+### 5.5 Planned Dark-Fantasy Hostile Backlog (Not Yet Implemented)
+
+Approved future concepts saved for upcoming content waves (kept weapon-free on base rigs so entities can eventually wield in-game items):
+
+| Category | Creature Concept | Archetype / Habitat |
+| :--- | :--- | :--- |
+| **Constructs & Elementals** | Elemental Golems (*Stone*, *Ice/Frost*, *Magma/Ash*, *Moss/Forest*) | Heavy elite guardians with distinct silhouettes per biome |
+| **Beasts & Night Horrors** | Monstrous Vampire (feral winged night hunter, hunched silhouette) | Nocturnal predator in caverns, ruins, and mountain crags |
+| **Beasts & Night Horrors** | Werewolf | Bipedal full-moon apex predator tied to the 8-phase lunar cycle |
+| **Beasts & Night Horrors** | Siren (abyssal/reef hunter) | Aquatic/coastal supernatural threat around reefs and sea stacks |
+| **Beasts & Night Horrors** | Harpy | Airborne cliff & mountain skirmisher |
+| **Beasts & Night Horrors** | Gargoyle | Statue ambush guardian perched on ruins, towers, and peaks |
+| **Dungeon & Ambush** | Mimic | Disguised chest/container ambush (pairs with v0.4 Phase 6 containers) |
+| **Infernal & Draconic** | Imp | Small fast horned skirmisher in volcanic & deep subterranean strata |
+| **Infernal & Draconic** | Abyssal Demon | Large horned elite threat in calderas and deepest rock layers |
+| **Infernal & Draconic** | Wyvern / Drake | Winged mountain/canyon draconic predator (smaller than Elder Dragons) |
+| **Mini-Bosses & Bosses** | Cyclops | One-eyed giant for rare highland/steppe/cavern encounters |
+| **Mini-Bosses & Bosses** | Leshen / Corrupted Ancient Ent | Antlered bark-and-branch forest guardian amid ancient groves |
+| **Mini-Bosses & Bosses** | Bone Lich | Crypt boss commanding skeletons & arcane runes |
+| **Mini-Bosses & Bosses** | Elder Dragon (*Fire/Ash*, *Frost*) | Endgame territorial boss guarding peaks or colossal Phase 5 caverns |
 
 ---
 

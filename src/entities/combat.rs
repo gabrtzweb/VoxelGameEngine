@@ -37,7 +37,22 @@ fn spawn_mob_hit_particles(
         MobKind::Enemy(super::species::EnemySubrace::DeepTroll) => {
             (shared.blood_deep_mat.clone(), shared.blood_dark_mat.clone())
         }
-        MobKind::Enemy(super::species::EnemySubrace::RockTroll) => {
+        MobKind::Enemy(
+            super::species::EnemySubrace::RockTroll
+            | super::species::EnemySubrace::SkeletonSoldier
+            | super::species::EnemySubrace::SkeletonStalker
+            | super::species::EnemySubrace::SkeletonBrute,
+        ) => (shared.blood_rock_mat.clone(), shared.blood_rock_mat.clone()),
+        MobKind::Enemy(super::species::EnemySubrace::Banshee) => {
+            (shared.blood_ice_mat.clone(), shared.blood_deep_mat.clone())
+        }
+        MobKind::Enemy(super::species::EnemySubrace::Wraith) => {
+            (shared.blood_deep_mat.clone(), shared.blood_rock_mat.clone())
+        }
+        MobKind::Enemy(super::species::EnemySubrace::SlimeBlue) => {
+            (shared.blood_ice_mat.clone(), shared.blood_ice_mat.clone())
+        }
+        MobKind::Enemy(super::species::EnemySubrace::SlimeGreen) => {
             (shared.blood_rock_mat.clone(), shared.blood_rock_mat.clone())
         }
         _ => (shared.blood_red_mat.clone(), shared.blood_dark_mat.clone()),

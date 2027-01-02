@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use super::super::{
     ai::MobAi,
     physics::{Mob, MobPhysics},
-    species::{AnimalKind, MobKind},
+    species::{AnimalKind, EnemyFamily, MobKind},
 };
 
 /// Animates articulated wildlife bones, legacy enemy/NPC rigs, hit-flash, and overhead health bars.
@@ -98,6 +98,9 @@ pub fn animate_mob_rigs(
         if rig.uses_model_rig {
             let is_aerial = mob.kind.is_aerial();
             let is_aquatic = mob.kind.is_aquatic();
+            let is_hovering = mob.kind.is_hovering();
+            let is_slime =
+                matches!(mob.kind, MobKind::Enemy(s) if s.family() == EnemyFamily::Slime);
             let is_turtle = matches!(mob.kind, MobKind::Animal(AnimalKind::Turtle));
             let is_croc = matches!(mob.kind, MobKind::Animal(AnimalKind::Crocodile));
             let is_insect = matches!(mob.kind, MobKind::Animal(a) if a.is_insect() || a == AnimalKind::Crab);
@@ -111,19 +114,35 @@ pub fn animate_mob_rigs(
                 };
                 match role {
                     BoneRole::Body => {
-                        let bob = if is_aquatic {
-                            swim_wave * 0.015
+                        if is_slime {
+                            let idle_squash = (t * 2.8 + phase).sin() * 0.045;
+                            let hop = (phys.walk_cycle * 1.15).sin().abs() * speed_ratio.min(1.2);
+                            let sy = (1.0 + hop * 0.24 - idle_squash).clamp(0.76, 1.32);
+                            let sxz = 1.0 / sy.sqrt();
+                            btf.translation = rest.translation + Vec3::Y * (hop * 0.14);
+                            btf.scale = rest.scale * Vec3::new(sxz, sy, sxz);
+                            btf.rotation = rest.rotation * Quat::from_rotation_x(hurt_wobble);
+                        } else if is_hovering {
+                            let float_bob = (t * 2.4 + phase).sin() * 0.075;
+                            let chase_lean = -0.15 * speed_ratio.min(1.0);
+                            btf.translation = rest.translation + Vec3::Y * float_bob;
+                            btf.rotation = rest.rotation
+                                * Quat::from_rotation_x(chase_lean + hurt_wobble);
                         } else {
-                            idle_breath * 0.5 + swing.abs() * 0.015
-                        };
-                        btf.translation = rest.translation + Vec3::Y * bob;
-                        btf.rotation = rest.rotation
-                            * Quat::from_rotation_x(hurt_wobble)
-                            * if is_aquatic {
-                                Quat::from_rotation_y(swim_wave * 0.05 * (0.3 + speed_ratio))
+                            let bob = if is_aquatic {
+                                swim_wave * 0.015
                             } else {
-                                Quat::IDENTITY
+                                idle_breath * 0.5 + swing.abs() * 0.015
                             };
+                            btf.translation = rest.translation + Vec3::Y * bob;
+                            btf.rotation = rest.rotation
+                                * Quat::from_rotation_x(hurt_wobble)
+                                * if is_aquatic {
+                                    Quat::from_rotation_y(swim_wave * 0.05 * (0.3 + speed_ratio))
+                                } else {
+                                    Quat::IDENTITY
+                                };
+                        }
                     }
                     BoneRole::Head | BoneRole::Neck => {
                         let head_bob = (t * 1.8 + phase).sin() * 0.04;

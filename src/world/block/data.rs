@@ -1,4 +1,4 @@
-pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
+pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1116] = [
     ("air", "Air", ""),
     ("occupied", "Occupied", ""),
     ("water_occupied", "Water", "liquid_water_still"),
@@ -218,12 +218,12 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     (
         "crystal_cluster_amethyst",
         "Amethyst Cluster",
-        "crystal_cluster_amethyst",
+        "crystal_solid_amethyst",
     ),
     (
         "crystal_glinted_cluster_amethyst",
         "Glinted Amethyst Cluster",
-        "crystal_glinted_cluster_amethyst",
+        "crystal_glinted_solid_amethyst",
     ),
     (
         "crystal_solid_aquamarine",
@@ -233,12 +233,12 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     (
         "crystal_cluster_aquamarine",
         "Aquamarine Cluster",
-        "crystal_cluster_aquamarine",
+        "crystal_solid_aquamarine",
     ),
     (
         "crystal_glinted_cluster_aquamarine",
         "Glinted Aquamarine Cluster",
-        "crystal_glinted_cluster_aquamarine",
+        "crystal_glinted_solid_aquamarine",
     ),
     (
         "crystal_solid_citrine",
@@ -248,12 +248,12 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     (
         "crystal_cluster_citrine",
         "Citrine Cluster",
-        "crystal_cluster_citrine",
+        "crystal_solid_citrine",
     ),
     (
         "crystal_glinted_cluster_citrine",
         "Glinted Citrine Cluster",
-        "crystal_glinted_cluster_citrine",
+        "crystal_glinted_solid_citrine",
     ),
     (
         "aqua_algae_bullwhip",
@@ -2096,12 +2096,12 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     (
         "crystal_cluster_quartz",
         "Quartz Cluster",
-        "crystal_cluster_quartz",
+        "crystal_solid_quartz",
     ),
     (
         "crystal_glinted_cluster_quartz",
         "Glinted Quartz Cluster",
-        "crystal_glinted_cluster_quartz",
+        "crystal_glinted_solid_quartz",
     ),
     (
         "craft_alchemy_paper",
@@ -2839,4 +2839,96 @@ pub(crate) static VOXEL_DATA: [(&str, &str, &str); 1088] = [
     ("spawn_tortoise", "Tortoise Miniature", ""),
     ("spawn_frog", "Frog Miniature", ""),
     ("spawn_crab", "Crab Miniature", ""),
+    ("spawn_skeleton_soldier", "Skeleton Soldier Miniature", ""),
+    ("spawn_skeleton_stalker", "Skeleton Stalker Miniature", ""),
+    ("spawn_skeleton_brute", "Skeleton Brute Miniature", ""),
+    ("spawn_slime_green", "Green Slime Miniature", ""),
+    ("spawn_slime_blue", "Blue Slime Miniature", ""),
+    ("spawn_slime_red", "Red Slime Miniature", ""),
+    ("spawn_ghoul", "Ghoul Miniature", ""),
+    ("spawn_wraith", "Wraith Miniature", ""),
+    ("spawn_banshee", "Banshee Miniature", ""),
+    ("ore_cluster_coal", "Coal Ore Cluster", "ore_chem_coal_raw"),
+    (
+        "ore_cluster_sulfur",
+        "Sulfur Ore Cluster",
+        "ore_chem_sulfur_raw",
+    ),
+    (
+        "ore_cluster_uranium",
+        "Uranium Ore Cluster",
+        "ore_chem_uranium_raw",
+    ),
+    (
+        "ore_cluster_diamond",
+        "Diamond Ore Cluster",
+        "ore_gem_diamond_rough",
+    ),
+    (
+        "ore_cluster_emerald",
+        "Emerald Ore Cluster",
+        "ore_gem_emerald_rough",
+    ),
+    ("ore_cluster_jade", "Jade Ore Cluster", "ore_gem_jade_rough"),
+    ("ore_cluster_ruby", "Ruby Ore Cluster", "ore_gem_ruby_rough"),
+    (
+        "ore_cluster_sapphire",
+        "Sapphire Ore Cluster",
+        "ore_gem_sapphire_rough",
+    ),
+    (
+        "ore_cluster_topaz",
+        "Topaz Ore Cluster",
+        "ore_gem_topaz_rough",
+    ),
+    (
+        "ore_cluster_copper",
+        "Copper Ore Cluster",
+        "ore_metal_copper_raw",
+    ),
+    (
+        "ore_cluster_gold",
+        "Gold Ore Cluster",
+        "ore_metal_gold_raw",
+    ),
+    (
+        "ore_cluster_iron",
+        "Iron Ore Cluster",
+        "ore_metal_iron_raw",
+    ),
+    (
+        "ore_cluster_silver",
+        "Silver Ore Cluster",
+        "ore_metal_silver_raw",
+    ),
+    (
+        "ore_cluster_tungsten",
+        "Tungsten Ore Cluster",
+        "ore_metal_tungsten_raw",
+    ),
+    (
+        "ore_cluster_zinc",
+        "Zinc Ore Cluster",
+        "ore_metal_zinc_raw",
+    ),
+    (
+        "crystal_glinted_solid_amethyst",
+        "Glinted Amethyst Block",
+        "crystal_glinted_solid_amethyst",
+    ),
+    (
+        "crystal_glinted_solid_aquamarine",
+        "Glinted Aquamarine Block",
+        "crystal_glinted_solid_aquamarine",
+    ),
+    (
+        "crystal_glinted_solid_citrine",
+        "Glinted Citrine Block",
+        "crystal_glinted_solid_citrine",
+    ),
+    (
+        "crystal_glinted_solid_quartz",
+        "Glinted Quartz Block",
+        "crystal_glinted_solid_quartz",
+    ),
 ];

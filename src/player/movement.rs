@@ -3,8 +3,8 @@ use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 use crate::world::VoxelWorld;
 
 use super::{
-    CharacterRace, GameMode, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, Player, PlayerEnvironmentStatus,
-    SelectedRace, SelectedSubrace,
+    CharacterRace, GameMode, PLAYER_EYE_HEIGHT, PLAYER_HEIGHT, PLAYER_WIDTH, Player,
+    PlayerEnvironmentStatus, SelectedRace, SelectedSubrace,
     camera::{InspectorInteraction, PlayerCamera, resolve_third_person_camera_distance},
     collision::{has_headroom, is_grounded, move_with_collisions},
 };
@@ -155,11 +155,17 @@ pub fn creative_movement(
     menu_state: Option<Res<State<crate::menu::MenuState>>>,
     local_config: Res<crate::core::LocalConfig>,
     world: Res<VoxelWorld>,
-    player: Single<(&mut Transform, &mut PlayerMotion), With<Player>>,
-    camera: Single<
-        (&mut Transform, &mut PlayerCamera, &mut Projection),
-        (With<Camera3d>, Without<Player>),
-    >,
+    (player, camera, mob_q): (
+        Single<(&mut Transform, &mut PlayerMotion), With<Player>>,
+        Single<
+            (&mut Transform, &mut PlayerCamera, &mut Projection),
+            (With<Camera3d>, Without<Player>),
+        >,
+        Query<
+            (&Transform, &crate::entities::MobPhysics),
+            (With<crate::entities::Mob>, Without<Player>, Without<Camera3d>),
+        >,
+    ),
     env_status: Res<PlayerEnvironmentStatus>,
     mut vitals: Option<ResMut<super::PlayerVitals>>,
     mut jump_tap: Local<JumpTapState>,
@@ -216,11 +222,13 @@ pub fn creative_movement(
         motion.grounded = false;
         motion.stance = PlayerStance::Standing;
     } else if !motion.flying {
-        motion.grounded = is_grounded(
+        let on_terrain = is_grounded(
             &world,
             player_transform.translation,
             motion.stance_height_for_scale(race_height_scale),
         );
+        let on_mob = is_standing_on_mob(player_transform.translation, &mob_q);
+        motion.grounded = on_terrain || on_mob;
     }
 
     let water_submersion = env_status.submersion;
@@ -510,6 +518,18 @@ pub fn creative_movement(
         );
     }
 
+    // Solid Player <-> Mob collision & stand-on-top riding (skipped in Spectator / flying)
+    if *game_mode != GameMode::Spectator && !motion.flying {
+        resolve_player_mob_collision(
+            &world,
+            &mut player_transform,
+            &mut motion,
+            stance_h,
+            delta_seconds,
+            &mob_q,
+        );
+    }
+
     update_camera_step_offset(&mut motion, delta_seconds);
 
     // View bobbing calculation
@@ -648,6 +668,123 @@ pub fn creative_movement(
         camera_controller.pitch,
         motion.bob_roll,
     );
+}
+
+fn mob_world_xz_aabb(
+    mob_pos: Vec3,
+    phys: &crate::entities::MobPhysics,
+) -> (f32, f32, f32, f32, f32, f32) {
+    let min_l = phys.hitbox_min;
+    let max_l = phys.hitbox_max;
+    let rot = Quat::from_rotation_y(phys.facing_yaw);
+    let mut w_min_x = f32::INFINITY;
+    let mut w_max_x = f32::NEG_INFINITY;
+    let mut w_min_z = f32::INFINITY;
+    let mut w_max_z = f32::NEG_INFINITY;
+    for &lx in &[min_l.x, max_l.x] {
+        for &lz in &[min_l.z, max_l.z] {
+            let p = rot * Vec3::new(lx, 0.0, lz);
+            w_min_x = w_min_x.min(mob_pos.x + p.x);
+            w_max_x = w_max_x.max(mob_pos.x + p.x);
+            w_min_z = w_min_z.min(mob_pos.z + p.z);
+            w_max_z = w_max_z.max(mob_pos.z + p.z);
+        }
+    }
+    let bot = mob_pos.y + min_l.y.max(0.0);
+    let top = mob_pos.y + max_l.y;
+    (w_min_x, w_max_x, w_min_z, w_max_z, bot, top)
+}
+
+fn is_standing_on_mob(
+    player_pos: Vec3,
+    mob_q: &Query<
+        (&Transform, &crate::entities::MobPhysics),
+        (With<crate::entities::Mob>, Without<Player>, Without<Camera3d>),
+    >,
+) -> bool {
+    let pw = PLAYER_WIDTH * 0.5;
+    for (mob_tf, phys) in mob_q {
+        if (mob_tf.translation.x - player_pos.x).abs() > 14.0
+            || (mob_tf.translation.z - player_pos.z).abs() > 14.0
+        {
+            continue;
+        }
+        let (min_x, max_x, min_z, max_z, _, top) = mob_world_xz_aabb(mob_tf.translation, phys);
+        let xz_overlap = player_pos.x + pw > min_x
+            && player_pos.x - pw < max_x
+            && player_pos.z + pw > min_z
+            && player_pos.z - pw < max_z;
+        if xz_overlap && player_pos.y >= top - 0.36 && player_pos.y <= top + 0.14 {
+            return true;
+        }
+    }
+    false
+}
+
+fn resolve_player_mob_collision(
+    world: &VoxelWorld,
+    player_transform: &mut Transform,
+    motion: &mut PlayerMotion,
+    stance_h: f32,
+    dt: f32,
+    mob_q: &Query<
+        (&Transform, &crate::entities::MobPhysics),
+        (With<crate::entities::Mob>, Without<Player>, Without<Camera3d>),
+    >,
+) {
+    let pw = PLAYER_WIDTH * 0.5;
+    for (mob_tf, phys) in mob_q {
+        let p_pos = player_transform.translation;
+        if (mob_tf.translation.x - p_pos.x).abs() > 14.0
+            || (mob_tf.translation.z - p_pos.z).abs() > 14.0
+        {
+            continue;
+        }
+        let (min_x, max_x, min_z, max_z, bot, top) = mob_world_xz_aabb(mob_tf.translation, phys);
+        let ox = (p_pos.x + pw).min(max_x) - (p_pos.x - pw).max(min_x);
+        let oz = (p_pos.z + pw).min(max_z) - (p_pos.z - pw).max(min_z);
+        if ox <= 0.0 || oz <= 0.0 {
+            continue;
+        }
+
+        // Stand-on-top & ride moving mobs (turtles, tortoises, whales, trolls, etc.)
+        if p_pos.y >= top - 0.36 && p_pos.y <= top + 0.14 && motion.velocity.y <= 0.5 {
+            let mut next = p_pos;
+            let lift = top - next.y;
+            if lift > 0.0 {
+                let target_y = Vec3::new(next.x, top, next.z);
+                if has_headroom(world, target_y, stance_h) {
+                    next.y = top;
+                }
+            } else {
+                next.y = top;
+            }
+            let carry = Vec3::new(phys.velocity.x, 0.0, phys.velocity.z) * dt;
+            if carry.length_squared() > 1e-8 {
+                let (carried, _) = move_with_collisions(world, next, carry, false, stance_h);
+                next = carried;
+            }
+            player_transform.translation = next;
+            motion.velocity.y = 0.0;
+            motion.grounded = true;
+            continue;
+        }
+
+        // Solid horizontal separation so the player cannot walk straight through mobs
+        if p_pos.y < top - 0.14 && p_pos.y + stance_h > bot + 0.05 {
+            let cx = (min_x + max_x) * 0.5;
+            let cz = (min_z + max_z) * 0.5;
+            let push = if ox < oz {
+                let sign = if p_pos.x >= cx { 1.0 } else { -1.0 };
+                Vec3::X * (ox * sign)
+            } else {
+                let sign = if p_pos.z >= cz { 1.0 } else { -1.0 };
+                Vec3::Z * (oz * sign)
+            };
+            let (pushed, _) = move_with_collisions(world, p_pos, push, false, stance_h);
+            player_transform.translation = pushed;
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -24,6 +24,37 @@ fn test_build_array() {
 }
 
 #[test]
+fn test_hybrid_pbr_presets_and_assets() {
+    use voxel_game_engine::meshing::textures::{
+        build_voxel_texture_array_with_pbr, classify_pbr_preset,
+    };
+
+    let leaves = classify_pbr_preset("tree_oak_leaves");
+    let wood = classify_pbr_preset("tree_oak_planks");
+    let metal = classify_pbr_preset("ore_metal_gold_raw");
+    let crystal = classify_pbr_preset("crystal_solid_amethyst");
+    let ice = classify_pbr_preset("frost_ice");
+
+    assert!(leaves[0] > 220 && leaves[1] == 0, "Leaves must stay matte");
+    assert!(wood[0] > 190 && wood[2] > 100, "Wood must be matte with grain bump");
+    assert!(metal[1] > 150 && metal[0] < 90, "Gold ore must be metallic and glossy");
+    assert!(crystal[0] < 60 && crystal[3] > 200, "Crystal must be smooth and shiny");
+    assert!(ice[0] < 50 && ice[3] > 200, "Ice must be smooth and shiny");
+
+    let (_img, _reg, pbr) = build_voxel_texture_array_with_pbr();
+    assert_eq!(pbr.material_lut.texture_descriptor.size.width, 2048);
+    assert_eq!(pbr.material_lut.texture_descriptor.size.height, 2);
+    assert!(
+        pbr.normal_array.texture_descriptor.size.depth_or_array_layers >= 2,
+        "Normal array must have at least 2 layers"
+    );
+    assert!(
+        pbr.spec_array.texture_descriptor.size.depth_or_array_layers >= 2,
+        "Spec array must have at least 2 layers"
+    );
+}
+
+#[test]
 fn test_oriented_pillar_textures() {
     let mut registry = VoxelTextureRegistry::default();
     let side = FaceTextureInfo {

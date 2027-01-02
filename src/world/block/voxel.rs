@@ -1107,6 +1107,34 @@ pub enum Voxel {
     SpawnTortoise = 1085,
     SpawnFrog = 1086,
     SpawnCrab = 1087,
+    SpawnSkeletonSoldier = 1088,
+    SpawnSkeletonStalker = 1089,
+    SpawnSkeletonBrute = 1090,
+    SpawnSlimeGreen = 1091,
+    SpawnSlimeBlue = 1092,
+    SpawnSlimeRed = 1093,
+    SpawnGhoul = 1094,
+    SpawnWraith = 1095,
+    SpawnBanshee = 1096,
+    OreCoalCluster = 1097,
+    OreSulfurCluster = 1098,
+    OreUraniumCluster = 1099,
+    OreDiamondCluster = 1100,
+    OreEmeraldCluster = 1101,
+    OreJadeCluster = 1102,
+    OreRubyCluster = 1103,
+    OreSapphireCluster = 1104,
+    OreTopazCluster = 1105,
+    OreCopperCluster = 1106,
+    OreGoldCluster = 1107,
+    OreIronCluster = 1108,
+    OreSilverCluster = 1109,
+    OreTungstenCluster = 1110,
+    OreZincCluster = 1111,
+    CrystalAmethystGlintedSolid = 1112,
+    CrystalAquamarineGlintedSolid = 1113,
+    CrystalCitrineGlintedSolid = 1114,
+    CrystalQuartzGlintedSolid = 1115,
 }
 
 const GROUP_LIQUIDS_FROST: &[Voxel] = &[
@@ -1222,33 +1250,52 @@ const GROUP_ROCKS_PEBBLES: &[Voxel] = &[
 
 const GROUP_ORES: &[Voxel] = &[
     Voxel::OreCoal,
+    Voxel::OreCoalCluster,
     Voxel::OreSulfur,
+    Voxel::OreSulfurCluster,
     Voxel::OreUranium,
+    Voxel::OreUraniumCluster,
     Voxel::OreDiamond,
+    Voxel::OreDiamondCluster,
     Voxel::OreEmerald,
+    Voxel::OreEmeraldCluster,
     Voxel::OreJade,
+    Voxel::OreJadeCluster,
     Voxel::OreRuby,
+    Voxel::OreRubyCluster,
     Voxel::OreSapphire,
+    Voxel::OreSapphireCluster,
     Voxel::OreTopaz,
+    Voxel::OreTopazCluster,
     Voxel::OreCopper,
+    Voxel::OreCopperCluster,
     Voxel::OreGold,
+    Voxel::OreGoldCluster,
     Voxel::OreIron,
+    Voxel::OreIronCluster,
     Voxel::OreSilver,
+    Voxel::OreSilverCluster,
     Voxel::OreTungsten,
+    Voxel::OreTungstenCluster,
     Voxel::OreZinc,
+    Voxel::OreZincCluster,
 ];
 
 const GROUP_CRYSTALS: &[Voxel] = &[
     Voxel::CrystalAmethystSolid,
+    Voxel::CrystalAmethystGlintedSolid,
     Voxel::CrystalAmethystCluster,
     Voxel::CrystalAmethystGlinted,
     Voxel::CrystalAquamarineSolid,
+    Voxel::CrystalAquamarineGlintedSolid,
     Voxel::CrystalAquamarineCluster,
     Voxel::CrystalAquamarineGlinted,
     Voxel::CrystalCitrineSolid,
+    Voxel::CrystalCitrineGlintedSolid,
     Voxel::CrystalCitrineCluster,
     Voxel::CrystalCitrineGlinted,
     Voxel::CrystalQuartzSolid,
+    Voxel::CrystalQuartzGlintedSolid,
     Voxel::CrystalQuartzCluster,
     Voxel::CrystalQuartzGlinted,
 ];
@@ -1921,6 +1968,15 @@ const GROUP_MOB_SPAWNERS: &[Voxel] = &[
     Voxel::SpawnTortoise,
     Voxel::SpawnFrog,
     Voxel::SpawnCrab,
+    Voxel::SpawnSkeletonSoldier,
+    Voxel::SpawnSkeletonStalker,
+    Voxel::SpawnSkeletonBrute,
+    Voxel::SpawnSlimeGreen,
+    Voxel::SpawnSlimeBlue,
+    Voxel::SpawnSlimeRed,
+    Voxel::SpawnGhoul,
+    Voxel::SpawnWraith,
+    Voxel::SpawnBanshee,
 ];
 
 const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
@@ -1945,8 +2001,8 @@ const CATALOG_GROUPS: &[(&str, &[Voxel])] = &[
 ];
 
 impl Voxel {
-    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1087).
-    pub const ALL: [Voxel; 1084] = generate_all_voxels();
+    /// Array containing all active, non-placeholder gameplay voxels (indices 3..=1096).
+    pub const ALL: [Voxel; 1112] = generate_all_voxels();
 
     pub const WORLD_BLOCK_COUNT: usize = 574;
 
@@ -1958,8 +2014,8 @@ impl Voxel {
     /// Safely convert a `u16` id to a `Voxel` variant.
     #[inline(always)]
     pub const fn from_u16(val: u16) -> Option<Self> {
-        if val <= 1087 {
-            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1087.
+        if val <= 1115 {
+            // SAFETY: Voxel is #[repr(u16)] with contiguous discriminants from 0 to 1115.
             Some(unsafe { std::mem::transmute::<u16, Self>(val) })
         } else {
             None
@@ -1971,7 +2027,7 @@ impl Voxel {
     #[inline(always)]
     pub const fn is_mob_spawner(self) -> bool {
         let id = self as u16;
-        id >= Self::SpawnCow as u16 && id <= Self::SpawnCrab as u16
+        id >= Self::SpawnCow as u16 && id <= Self::SpawnBanshee as u16
     }
 
     /// Maps a summoning miniature item to its corresponding `MobKind`.
@@ -2060,6 +2116,15 @@ impl Voxel {
             Self::SpawnTortoise => Some(MobKind::Animal(AnimalKind::Tortoise)),
             Self::SpawnFrog => Some(MobKind::Animal(AnimalKind::Frog)),
             Self::SpawnCrab => Some(MobKind::Animal(AnimalKind::Crab)),
+            Self::SpawnSkeletonSoldier => Some(MobKind::Enemy(EnemySubrace::SkeletonSoldier)),
+            Self::SpawnSkeletonStalker => Some(MobKind::Enemy(EnemySubrace::SkeletonStalker)),
+            Self::SpawnSkeletonBrute => Some(MobKind::Enemy(EnemySubrace::SkeletonBrute)),
+            Self::SpawnSlimeGreen => Some(MobKind::Enemy(EnemySubrace::SlimeGreen)),
+            Self::SpawnSlimeBlue => Some(MobKind::Enemy(EnemySubrace::SlimeBlue)),
+            Self::SpawnSlimeRed => Some(MobKind::Enemy(EnemySubrace::SlimeRed)),
+            Self::SpawnGhoul => Some(MobKind::Enemy(EnemySubrace::Ghoul)),
+            Self::SpawnWraith => Some(MobKind::Enemy(EnemySubrace::Wraith)),
+            Self::SpawnBanshee => Some(MobKind::Enemy(EnemySubrace::Banshee)),
             _ => None,
         }
     }
@@ -2150,6 +2215,15 @@ impl Voxel {
             MobKind::Animal(AnimalKind::Tortoise) => Some(Self::SpawnTortoise),
             MobKind::Animal(AnimalKind::Frog) => Some(Self::SpawnFrog),
             MobKind::Animal(AnimalKind::Crab) => Some(Self::SpawnCrab),
+            MobKind::Enemy(EnemySubrace::SkeletonSoldier) => Some(Self::SpawnSkeletonSoldier),
+            MobKind::Enemy(EnemySubrace::SkeletonStalker) => Some(Self::SpawnSkeletonStalker),
+            MobKind::Enemy(EnemySubrace::SkeletonBrute) => Some(Self::SpawnSkeletonBrute),
+            MobKind::Enemy(EnemySubrace::SlimeGreen) => Some(Self::SpawnSlimeGreen),
+            MobKind::Enemy(EnemySubrace::SlimeBlue) => Some(Self::SpawnSlimeBlue),
+            MobKind::Enemy(EnemySubrace::SlimeRed) => Some(Self::SpawnSlimeRed),
+            MobKind::Enemy(EnemySubrace::Ghoul) => Some(Self::SpawnGhoul),
+            MobKind::Enemy(EnemySubrace::Wraith) => Some(Self::SpawnWraith),
+            MobKind::Enemy(EnemySubrace::Banshee) => Some(Self::SpawnBanshee),
         }
     }
 
@@ -2824,11 +2898,11 @@ impl Voxel {
     }
 }
 
-const fn generate_all_voxels() -> [Voxel; 1084] {
-    let mut arr = [Voxel::Air; 1084];
+const fn generate_all_voxels() -> [Voxel; 1112] {
+    let mut arr = [Voxel::Air; 1112];
     let mut write_idx = 0;
     let mut id = 3u16;
-    while id <= 1087 {
+    while id <= 1115 {
         if id != 674 {
             arr[write_idx] = unsafe { std::mem::transmute::<u16, Voxel>(id) };
             write_idx += 1;
@@ -2839,6 +2913,6 @@ const fn generate_all_voxels() -> [Voxel; 1084] {
 }
 
 const _: () = {
-    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1087);
+    assert!(Voxel::ALL[Voxel::ALL.len() - 1] as u16 == 1115);
     assert!(Voxel::ALL.len() + 4 == crate::world::block::data::VOXEL_DATA.len());
 };

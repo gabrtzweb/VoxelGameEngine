@@ -7,8 +7,8 @@ use ui::*;
 use crate::core::{
     Localization,
     config::{
-        AntiAliasingMode, CloudQuality, CoatedTextureMode, LeavesStyle, ShadowQuality,
-        TargetFpsLimit,
+        AntiAliasingMode, CloudQuality, CoatedTextureMode, HybridPbrMode, LeavesStyle,
+        ShadowQuality, TargetFpsLimit,
     },
 };
 
@@ -108,6 +108,8 @@ pub(super) enum SettingsAction {
     IncBackgroundDimming,
     DecCoatedTextures,
     IncCoatedTextures,
+    DecHybridPbr,
+    IncHybridPbr,
     TogglePainterlyMode,
     ToggleWavingFoliage,
     ToggleLeafCulling,
@@ -164,6 +166,9 @@ pub(super) struct RainPuddlesLabel;
 
 #[derive(Component)]
 pub(super) struct CoatedTexturesLabel;
+
+#[derive(Component)]
+pub(super) struct HybridPbrLabel;
 
 #[derive(Component)]
 pub(super) struct PainterlyModeLabel;
@@ -340,6 +345,15 @@ pub(super) fn format_coated_textures(mode: CoatedTextureMode, loc: &Localization
         CoatedTextureMode::Medium => loc.t("coated_textures.medium").to_string(),
         CoatedTextureMode::High => loc.t("coated_textures.high").to_string(),
         CoatedTextureMode::Ultra => loc.t("coated_textures.ultra").to_string(),
+    }
+}
+
+pub(super) fn format_hybrid_pbr(mode: HybridPbrMode, loc: &Localization) -> String {
+    match mode {
+        HybridPbrMode::Off => loc.t("hybrid_pbr.off").to_string(),
+        HybridPbrMode::Subtle => loc.t("hybrid_pbr.subtle").to_string(),
+        HybridPbrMode::Standard => loc.t("hybrid_pbr.standard").to_string(),
+        HybridPbrMode::Rich => loc.t("hybrid_pbr.rich").to_string(),
     }
 }
 

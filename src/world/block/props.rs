@@ -208,6 +208,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_inventory_only_item()
         && !v.is_flower_bed_const())
         || v.is_crystal_cluster_const()
+        || v.is_ore_cluster_const()
         || v.is_rubble_const()
         || v.is_cocoa_pod()
         || v.is_hanging_fruit()
@@ -231,6 +232,7 @@ const fn compute_voxel_props(v: Voxel) -> VoxelProps {
         && !v.is_pebble_const()
         && !v.is_rubble_const()
         && !v.is_speleothem_const()
+        && !v.is_ore_cluster_const()
         && !v.is_stick_pile()
         && !v.is_cocoa_pod()
         && !v.is_hanging_fruit()
@@ -579,9 +581,13 @@ impl Voxel {
         matches!(
             self,
             Self::CrystalAmethystSolid
+                | Self::CrystalAmethystGlintedSolid
                 | Self::CrystalAquamarineSolid
+                | Self::CrystalAquamarineGlintedSolid
                 | Self::CrystalCitrineSolid
+                | Self::CrystalCitrineGlintedSolid
                 | Self::CrystalQuartzSolid
+                | Self::CrystalQuartzGlintedSolid
         )
     }
 
@@ -620,6 +626,28 @@ impl Voxel {
                 | Self::CrystalCitrineGlinted
                 | Self::CrystalQuartzCluster
                 | Self::CrystalQuartzGlinted
+        )
+    }
+
+    #[inline(always)]
+    pub const fn is_ore_cluster_const(self) -> bool {
+        matches!(
+            self,
+            Self::OreCoalCluster
+                | Self::OreSulfurCluster
+                | Self::OreUraniumCluster
+                | Self::OreDiamondCluster
+                | Self::OreEmeraldCluster
+                | Self::OreJadeCluster
+                | Self::OreRubyCluster
+                | Self::OreSapphireCluster
+                | Self::OreTopazCluster
+                | Self::OreCopperCluster
+                | Self::OreGoldCluster
+                | Self::OreIronCluster
+                | Self::OreSilverCluster
+                | Self::OreTungstenCluster
+                | Self::OreZincCluster
         )
     }
 
@@ -1422,12 +1450,18 @@ impl Voxel {
     }
 
     #[inline(always)]
+    pub fn is_ore_cluster(self) -> bool {
+        self.is_ore_cluster_const()
+    }
+
+    #[inline(always)]
     pub fn has_custom_mesh(self) -> bool {
         (VOXEL_PROPS[self as usize].flags & (FLAG_TORCH | FLAG_CROSS_BILLBOARD)) != 0
             || self.is_leaves_const()
             || self.is_pebble_const()
             || self.is_rubble_const()
             || self.is_speleothem_const()
+            || self.is_ore_cluster_const()
             || self.is_bamboo()
             || self.is_stick_pile()
             || self.is_cocoa_pod()
